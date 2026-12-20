@@ -40,27 +40,52 @@ export function initialize(){
  const W=window,prev=__getKVPV2();
  prev?.stop?.();
  const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
- const S={timer:null,applications:0};
+ const S={timer:null,applications:0,skipped:0,stops:0,lastApplyAt:0,lastFingerprint:null,disabledTotal:0};
  const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
  function disable(obj,keys){
    if(!obj||typeof obj!=='object')return;
-   for(const key of keys??Object.keys(obj))if(typeof obj[key]==='boolean')obj[key]=false;
+   for(const key of keys??Object.keys(obj))
+     if(obj[key]===true){obj[key]=false;S.disabledTotal++;}
+     else if(typeof obj[key]==='boolean')obj[key]=false;
  }
 __esmLocal2=disable;
 
+ // Fingerprint of everything apply() would switch off. The 1s tick used to
+ // call two foreign stop()s and rewrite six configs 86400 times a day even
+ // when nothing had re-enabled; now a tick whose fingerprint is unchanged
+ // (and younger than the 60s safety re-apply) only heartbeats. A legacy
+ // sender flipping any watched boolean changes the fingerprint and is
+ // switched off again on the very next tick.
+ function fingerprint(){
+   const parts=[];
+   const grab=(obj,keys)=>{if(!obj||typeof obj!=='object'){parts.push('-');return;}
+     for(const key of keys??Object.keys(obj))if(typeof obj[key]==='boolean')parts.push(key+'='+(obj[key]?1:0));};
+   grab(__getKVPV4()?.config);
+   grab(__getKVPV0()?.config?.enabled);
+   grab(__getKVPV8()?.config,['autoWeapon','autoWing','autoArm']);
+   grab(__getKVPV6()?.config,['autoFeed']);
+   grab(__getKVPV7()?.config,['autoFeed']);
+   parts.push(__getKVPV1()?'f1':'f0',__getKVPV3()?'s1':'s0');
+   return parts.join('|');
+ }
  function apply(){
    if(!owned())return false;
    try{W.KVPV_BOT_MANAGER?.heartbeat?.('00-material-reserve.js');
      W.KVPV_BOT_MANAGER?.healthSweep?.();}catch(_){}
+   const now=Date.now(),fp=fingerprint();
+   if(fp===S.lastFingerprint&&now-S.lastApplyAt<60000){S.skipped++;return true;}
    // Keep legacy broad senders disabled; approved progression runs through
    // KVPV_APPEARANCE_AUTO with an explicit per-category allow-list.
    __getKVPV1()?.stop?.();
    __getKVPV3()?.stop?.('user_upgrade_disabled');
+   S.stops+=2;
    disable(__getKVPV4()?.config);
    disable(__getKVPV0()?.config?.enabled);
    disable(__getKVPV8()?.config,['autoWeapon','autoWing','autoArm']);
    disable(__getKVPV6()?.config,['autoFeed']);
    disable(__getKVPV7()?.config,['autoFeed']);
+   S.lastFingerprint=fingerprint();
+   S.lastApplyAt=now;
    S.applications++;return true;
  }
 __esmLocal3=apply;
@@ -68,7 +93,7 @@ __esmLocal3=apply;
  function stop(){if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
 __esmLocal4=stop;
 
- function status(){const isOwned=owned();return {active:isOwned&&S.timer!==null,owned:isOwned,actor,reason:isOwned?'legacy_upgrade_senders_disabled_allowlist_managed_by_native_queue':'actor_not_owned_or_halted',timerActive:S.timer!==null,applications:S.applications};}
+ function status(){const isOwned=owned();return {active:isOwned&&S.timer!==null,owned:isOwned,actor,reason:isOwned?'legacy_upgrade_senders_disabled_allowlist_managed_by_native_queue':'actor_not_owned_or_halted',timerActive:S.timer!==null,applications:S.applications,skipped:S.skipped,stops:S.stops,disabledTotal:S.disabledTotal};}
 __esmLocal5=status;
 
  function start(){if(S.timer===null){const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;if(typeof schedule==='function')S.timer=schedule(apply,1000);}apply();return status();}

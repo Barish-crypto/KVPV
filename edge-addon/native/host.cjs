@@ -34,7 +34,7 @@ const {readArtifact,extensionId,watchSources}=require('../../live/project.cjs');
 const {moduleCatalog}=require('../../live/runtime-bundles.cjs');
 const {update:gitAutoUpdate}=require('../../live/git-autoupdate.cjs');
 const {readSyncState,readAutoOptIn}=require('../../live/update-approval.cjs');
-const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus}=require('../../live/ops-state.cjs');
+const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus,appendRecoveryHistory}=require('../../live/ops-state.cjs');
 
 const root=path.resolve(__dirname,'../..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8'));
 
@@ -76,12 +76,14 @@ function emitExtensionStamp(force=false){
   // code changes under it, and defers while a FULL sync is in flight.
   send({type:'extensionReload',stamp});
 }
+let recoveryHistory=[];
+try{recoveryHistory=JSON.parse(fs.readFileSync(path.join(root,'.kvpv-live','ops-status.json'),'utf8')).recoveryHistory||[];}catch(_){}
 function writeOpsStatus(){
   try{
     const sync=readSyncState(root);
     const status=buildOpsStatus({at:Date.now(),diskBuild:diskBuild(),commit:headCommit(),
       pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),
-      extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid});
+      extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid,recoveryHistory});
     fs.mkdirSync(path.join(root,'.kvpv-live'),{recursive:true});
     fs.writeFileSync(path.join(root,'.kvpv-live','ops-status.json'),JSON.stringify(status,null,2)+'\n');
   }catch(_){}
@@ -174,7 +176,9 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
  try{const profiles=readDesktopControls(root);if(profiles!==lastProfiles){lastProfiles=profiles;const key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}}catch(_){}},3000);
  heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000);emitSyncState(true);emitExtensionStamp(true);writeOpsStatus();build();}
 
-const parser=new Parser(message=>{if(message.type==='watch')start();else if(message.type==='sync'&&active){const disk=diskBuild();if(current&&!building&&(!disk||disk===current.build))emitFull();else if(!building)build();emitSyncState(true);}});
+const parser=new Parser(message=>{if(message.type==='watch')start();
+ else if(message.type==='recovery'){recoveryHistory=appendRecoveryHistory(recoveryHistory,message);writeOpsStatus();}
+ else if(message.type==='sync'&&active){const disk=diskBuild();if(current&&!building&&(!disk||disk===current.build))emitFull();else if(!building)build();emitSyncState(true);}});
 
 process.stdin.on('data',bytes=>{try{parser.push(bytes);}catch(e){console.error(e.message);process.exit(2);}});
 

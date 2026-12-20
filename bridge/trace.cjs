@@ -17,7 +17,7 @@ const DROP_KEYS = new Set([
 ]);
 // Exact-match keys missed accessToken/sessionKey/auth spellings
 // (lane 20 safety): any credential-shaped key name is dropped.
-const DROP_KEY_PATTERN = /token|secret|password|passwd|cookie|authorization|auth|session|credential|otp|gg_?id/i;
+const DROP_KEY_PATTERN = /token|secret|password|passwd|cookie|authorization|auth|session|credential|otp|gg_?id|access|refresh|sign|private|api_?key/i;
 
 function loadOrCreateSecret(file) {
   try {
@@ -56,6 +56,10 @@ function createScrubber(secret) {
         .replace(/[A-Za-z]:\\[^\s"']+/g, '<local-path>')
         .replace(/([?&](?:gg_id|token|access_token|refresh_token|session\w*|auth\w*|sign\w*|code|otp|password)=)[^&\s"']+/gi, '$1<redacted>')
         .replace(/\bBearer\s+[\w.-]+/gi, 'Bearer <redacted>')
+        // JSON-embedded credentials and long hex token blobs under
+        // innocent keys (lane 20 round 14).
+        .replace(/("(?:token|access_token|refresh_token|gg_id|session\w*|auth\w*|sign\w*|password|otp|code)"\s*:\s*")[^"]*(")/gi, '$1<redacted>$2')
+        .replace(/\b[0-9a-f]{40,}\b/gi, '<hex-blob>')
         .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, '<email>')
         .replace(/\b\d{9,}\b/g, '<id>')
         .slice(0, 500);

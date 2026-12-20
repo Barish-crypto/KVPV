@@ -182,6 +182,14 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
     throw new TypeError('Invalid stage ownership options');
 
   const holders=new Map();
+  // Cross-key mutual exclusion (lane11 round 7): keys were independent,
+  // so 'daily-trial' (owner combat) and 'stage-resume' (owner stage)
+  // could hold simultaneously and both drive the stage -- callers had
+  // to hand-check each other's holder. Keys in one group now exclude
+  // each other across owners; same owner may hold several keys.
+  const GROUPS={'daily-trial':'stage','stage-resume':'stage'};
+  const groupOf=key=>GROUPS[key]||key;
+  let deniedCrossKey=0;
   const validKey=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
   const leaseMs=value=>Number.isFinite(value)?Math.max(1000,Math.min(60000,value)):ttlMs;
 
@@ -196,7 +204,12 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
     if(!validKey(key)||!validKey(owner))throw new TypeError('Invalid stage ownership key');
     const holder=live(key);
     if(holder&&holder.owner!==owner)return false;
-    holders.set(key,{owner,until:now()+leaseMs(duration)});
+    const at=now();
+    for(const [otherKey,other] of holders){
+      if(otherKey===key||other.owner===owner)continue;
+      if(other.until>at&&groupOf(otherKey)===groupOf(key)){deniedCrossKey++;return false;}
+    }
+    holders.set(key,{owner,until:at+leaseMs(duration)});
     return true;
   }
 
@@ -220,7 +233,8 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
     const at=now();
     for(const [key,holder]of holders)if(holder.until<=at)holders.delete(key);
     return {holders:[...holders.entries()].map(([key,holder])=>({
-      key,owner:holder.owner,expiresInMs:Math.max(0,holder.until-at)}))};
+      key,owner:holder.owner,group:groupOf(key),expiresInMs:Math.max(0,holder.until-at)})),
+      deniedCrossKey};
   }
 
   function reset(){holders.clear();}
@@ -856,7 +870,30 @@ export function initialize(){
     // TuKu and exchangeCashRedPacket T0zT (real money), ExchangeCdkey
     // TMAQ. ShOper/ZhOper stay allowed: material progression verified
     // in client (item-count cost, no premium currency).
-    'Tqjz','TzAn','TrWk','TWDB','TucS','Tbex','TadH','ToKM','TypY','TMAq','TrkF','TzoH','Tucv','Ttrq','TuKu','T0zT','TMAQ']);
+    'Tqjz','TzAn','TrWk','TWDB','TucS','Tbex','TadH','ToKM','TypY','TMAq','TrkF','TzoH','Tucv','Ttrq','TuKu','T0zT','TMAQ',
+    // Round 10 (lane 20): oneKeySwpSlCp TBhw, KNB paid sweep
+    // (client checks ingot >= cost before sending).
+    'TBhw',
+    // Round 11 (lane 20): fctAllInsp TWvx guild inspire.
+    // Arg-guarded below: fctReqInsp Typu ingot mode.
+    'TWvx',
+    // Round 12 (lane 20): buy inspire ftBossInspire Tadt,
+    // FightTeamCopyInspire Tdjs (button label "Mua").
+    'Tadt','Tdjs',
+    // Round 15 (lane 20): guessPlayer Tbat (client checks ingot
+    // vs stage consume before sending), RunFruitMachine TWGY,
+    // ChoiceFruitMachineLucky TuNx, startRunesDial T0xw.
+    'Tbat','TWGY','TuNx','T0xw',
+    // Round 16 (lane 20): onWatchVideoEnd Ttzd,
+    // onWatchVideoAdvertisementEnd TmcJ (fake ad views),
+    // adExchg TBhj material exchange at a price.
+    'Ttzd','TmcJ','TBhj',
+    // Round 22 (lane 20): travelFinish TqjL pays ingot per
+    // remaining travel minute.
+    'TqjL',
+    // Round 23 (lane 20): c2sSingleFinishEudemon TApN behind
+    // first-pay panels, oneKeyFinishEudemon TrWL same family.
+    'TApN','TrWL']);
   // DESTRUCTIVE SMELT HARD BLOCK (lane 20 round 2): smelt/resolve
   // paths whose uid list is chosen by native canResolveList, outside
   // KVPV_SMELT_GUARD -- FourSymbolsEquipSmelt TMbF, SpiritSmelt TXHN,
@@ -879,22 +916,50 @@ export function initialize(){
     'TXXc','TrWJ','TWGE','TBBR','TAQi','TBkm','Tusm',
     // Round 7 (lane 20 coverage audit): kickOutFixedTeamReq TBws,
     // DestroyTeamRoom TyFr. Arg-guarded below: TqKF/TocY/TMbc.
-    'TBws','TyFr']);
+    'TBws','TyFr',
+    // Round 8 (lane 20 wide coverage): setNameSex Tucw,
+    // changeFactionName TuKm, invite others TadD/TXHr/TmDU/TtLs.
+    // Arg-guarded below: TyFJ/TXHh/TzzK/TBBr/TWGX/ToNs/TqRJ.
+    'Tucw','TuKm','TadD','TXHr','TmDU','TtLs',
+    // Round 9 (lane 20): speech/report -- sendChatMsg TyQW,
+    // informChat (report player) ToKx, ReqByGMAccount TmcU.
+    // Bot never chats/reports/contacts GM as the user.
+    'TyQW','ToKx','TmcU',
+    // Round 10 (lane 20): onEnterTeamByQuickInvite TrkT joins a
+    // team from a chat invite link. Arg-guarded below: T0zr.
+    'TrkT',
+    // Round 11 (lane 20): dismissFt TWvC, exitFct Tqjp,
+    // exitFixedTeamReq TWYk, crtFct TzAp, createFixedTeamReq
+    // TzbJ, warBondMerge TBBC, warBondMergeOper TMUm.
+    'TWvC','Tqjp','TWYk','TzAp','TzbJ','TBBC','TMUm',
+    // Round 12 (lane 20): agree/invite/apply-join/impeach-kick/
+    // account-binding/create-team social actions. Arg-guarded
+    // below: blackOpt TucV add-to-blacklist.
+    'TAFr','Tmvm','TrWW','TtJB','Tafu','TtrS','TWee','TXXX','TmGU','TdSk','Ttme','TrBQ','TMbY','TMAC','TdjC','Tndk','TznV','TdjQ','TBkJ','TdjM','TbuS','TWcz','TBMy','TqSW','TrkB',
+    // Round 19 (lane 20): setTitle TyQi, ChangeCurWear TMAy,
+    // changeRideShow TBha, c2sSetHideSvip Tmet.
+    'TyQi','TMAy','TBha','Tmet']);
   // Manual exception (Abigail 2026-12-17: the 100 + 12000 bids were
   // hers by hand): trusted pointer/key input within 15s, or an auction
   // panel already open under the user panel-lock, means the human is
   // driving -- automation stays blocked, her hand does not.
-  function auctionManual(){
+  function auctionManual(kind,id){
     const now=Date.now(),last=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
     if(last&&now-last<15000)return true;
     if(now<Number(W.__KVPV_USER_UI_UNTIL||0)){
+      // Lane 20 round 18: panel-lock exempts auction only. While
+      // she reads the auction panel, purchase/destructive RPCs
+      // still need her actual trusted click.
+      const auctionKind=kind==null||(kind==='panel'&&AUCTION_PANELS.has(Number(id)))||
+        (kind==='feature'&&Number(id)===445)||(kind==='rpc'&&AUCTION_RPC.has(String(id)));
+      if(!auctionKind)return false;
       try{const m=W._ft?._Y4n?.ins;
-        return [903,904].some(id=>m?.isOpened?.(id)===true);}catch(_){}
+        return [903,904].some(pid=>m?.isOpened?.(pid)===true);}catch(_){}
     }
     return false;
   }
   function auctionVerdict(kind,id,args){
-    if(auctionManual())return {blocked:false,reason:'auction_manual_trusted_input'};
+    if(auctionManual(kind,id))return {blocked:false,reason:'auction_manual_trusted_input'};
     if(kind==='panel'&&AUCTION_PANELS.has(Number(id)))
       return {blocked:true,panel:Number(id),reason:'auction_panel_blocked'};
     if(kind==='feature'&&Number(id)===445)
@@ -921,10 +986,35 @@ export function initialize(){
       return {blocked:true,rpc:'TocY',reason:'destructive_rpc_blocked'};
     if(kind==='rpc'&&String(id)==='TMbc'&&Number(args?.[0]?.[0])===0)
       return {blocked:true,rpc:'TMbc',reason:'purchase_rpc_blocked'};
+    // Round 8: native auto-agree/auto-use/auto-finish toggles --
+    // enabling blocked, disabling always passes; accepting a
+    // fixed-team invite/apply blocked, refusing passes.
+    if(kind==='rpc'&&['TyFJ','TXHh','TzzK','TBBr','TWGX'].includes(String(id))&&Number(args?.[0]?.[0])===1)
+      return {blocked:true,rpc:String(id),reason:'destructive_rpc_blocked'};
+    if(kind==='rpc'&&['ToNs','TqRJ'].includes(String(id))&&Number(args?.[0]?.[0])===1)
+      return {blocked:true,rpc:String(id),reason:'destructive_rpc_blocked'};
+    // Round 10: ChangeOneKeyFeedSetting payload [[type,flag]];
+    // enabling one-key bulk feed blocked, disabling passes.
+    if(kind==='rpc'&&String(id)==='T0zr'&&Number(args?.[0]?.[0]?.[1])===1)
+      return {blocked:true,rpc:'T0zr',reason:'destructive_rpc_blocked'};
+    // Round 11: fctReqInsp payload [[selIdx]]; 1 = ingot inspire
+    // blocked, 0 = copper passes.
+    if(kind==='rpc'&&String(id)==='Typu'&&Number(args?.[0]?.[0]?.[0])===1)
+      return {blocked:true,rpc:'Typu',reason:'purchase_rpc_blocked'};
+    // Round 12: blackOpt payload [[target,type]]; type 1 adds to
+    // blacklist (blocked), type 2 removes (passes).
+    if(kind==='rpc'&&String(id)==='TucV'&&Number(args?.[0]?.[0]?.[1])===1)
+      return {blocked:true,rpc:'TucV',reason:'destructive_rpc_blocked'};
     return {blocked:false,reason:'auction_allowed'};
   }
   function denyAuction(verdict,via,args){
     noTouchState.auctionDenied++;noTouchState.lastReason=verdict.reason;
+    // Lane 20 round 13 telemetry: which guard fired, when, and
+    // current set sizes -- one counter could not show coverage.
+    const byReason=noTouchState.blockedByReason??(noTouchState.blockedByReason={});
+    byReason[verdict.reason]=(byReason[verdict.reason]||0)+1;
+    noTouchState.lastBlockedAt=Date.now();
+    noTouchState.guardSizes={purchase:PURCHASE_RPC.size,destructive:DESTRUCTIVE_RPC.size,auction:AUCTION_RPC.size};
     noTouchState.lastTarget={...verdict,via};
     try{const attr=W.KVPV_ATTRIBUTION;
       attr?.record?.({kind:/^(purchase_|destructive_|multi_draw|marriage_)/.test(String(verdict.reason||''))?'spend.blocked':'auction.blocked',
@@ -961,13 +1051,21 @@ export function initialize(){
   function spendBalances(){
     try{const user=W._Ba?._rJ?._O$?.ins;
       const ingot=Number(user?.ingot??user?.getMoneyById?.(90140001));
-      const xj=Number(W._Ba?._itt?._ntt?.instance?.curXjNum);
+      // Lane 20 round 17: curXjNum path alone meant a renamed
+      // native path silently disabled the Tien Ngoc watchdog;
+      // fall back to getMoneyById(94150001) and report liveness.
+      const xjRaw=W._Ba?._itt?._ntt?.instance?.curXjNum??user?.getMoneyById?.(94150001);
+      const xj=Number(xjRaw);
+      noTouchState.spendWatch={ingotSeen:Number.isFinite(ingot),xjSeen:Number.isFinite(xj)};
       return {ingot:Number.isFinite(ingot)?ingot:null,xj:Number.isFinite(xj)?xj:null,
         actor:String(user?.actorId??'')||null};
     }catch(_){return {ingot:null,xj:null,actor:null};}
   }
   function checkSpendWatchdog(){
     const cur=spendBalances();
+    // Lane 20 round 21: relogin/scene transient reads empty actor
+    // with 0 balances -- no actor, no verdict, baseline preserved.
+    if(!cur.actor)return null;
     if(cur.actor&&spendState.actor&&cur.actor!==spendState.actor){
       spendState.ingot=cur.ingot;spendState.xj=cur.xj;spendState.actor=cur.actor;return null;}
     if(cur.actor)spendState.actor=cur.actor;
@@ -1148,6 +1246,7 @@ export function initialize(){
     noTouchState.installed.openByActionId=opened;
     noTouchState.installed.auctionOpen=auctionOpened;
     const net=(typeof _v!=='undefined'?_v?.ins:null)||W._v?.ins;
+    noTouchState.guardSizes={purchase:PURCHASE_RPC.size,destructive:DESTRUCTIVE_RPC.size,auction:AUCTION_RPC.size};
     noTouchState.installed.auctionRpc=wrapNative(net,'send',
       args=>auctionVerdict('rpc',args[0],args.slice(1)),'auction_rpc');
     const user=W._Ba?._rJ?._O$?.ins;
@@ -1247,7 +1346,12 @@ export function initialize(){
     maps:Object.freeze([...NO_TOUCH_MAPS.keys()]),
     features:Object.freeze([...NO_TOUCH_FEATURES.keys()]),
     gatherOccs:Object.freeze([...NO_TOUCH_GATHER_OCCS.keys()]),
-    status:()=>({...noTouchState,installed:{...noTouchState.installed}})});
+    status:()=>({...noTouchState,installed:{...noTouchState.installed},
+      // Lane 20 round 20: one-number guard health for integration.
+      guardHealth:(noTouchState.installed.auctionRpc===true?40:0)+
+        (noTouchState.spendWatch?.ingotSeen?20:0)+
+        (noTouchState.spendWatch?.xjSeen?20:0)+
+        (noTouchState.guardSizes?.purchase>=50&&noTouchState.guardSizes?.destructive>=60?20:0)})});
   installNoTouchGuard();
   // Periodic inside-check: entry can also arrive via server invite /
   // native replay that never called a wrapped method. 1s poll, exit

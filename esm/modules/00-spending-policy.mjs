@@ -35,6 +35,27 @@ export function initialize(){
 
     canDailyInspireKNB:__captureESMFunction((__esmLocal1=(map=>inspireMaps.includes(Number(map)))),"canDailyInspireKNB"),
 
+    // One-call economy snapshot for monitor/lane17: policy + both guards'
+    // counters + effective smelt config as counts (never live sets).
+    status:()=>{const cfg=window.KVPV_SMELT_GUARD?.config?.();
+      const safe=f=>{try{return f()??null;}catch(_){return null;}};
+      const out={allowKNB:false,
+        smelt:safe(()=>window.KVPV_SMELT_GUARD?.stats?.()),
+        itemUse:safe(()=>window.KVPV_ITEM_USE_GUARD?.stats?.()),
+        quickUse:safe(()=>{const q=window.KVPV_QUICK_USE?.status?.();
+          return q?{guardStats:q.guardStats??null,
+            failuresTracked:q.failuresTracked??null,
+            sentTracked:q.sentTracked??null}:null;}),
+        materialReserve:safe(()=>{const m=window.KVPV_MATERIAL_RESERVE?.status?.();
+          return m?{disabledTotal:m.disabledTotal??null,
+            applications:m.applications??null}:null;}),
+        bagOpen:safe(()=>window.KVPV_BAG_OPEN_SESSION?.status?.()?.stats),
+        smeltConfig:cfg?{maxStage:cfg.maxStage,maxStar:cfg.maxStar,
+          protectedItemIds:cfg.protectedItemIds.size,
+          protectedUids:cfg.protectedUids.size}:null};
+      out.sources=['smelt','itemUse','quickUse','materialReserve','bagOpen']
+        .filter(k=>out[k]!==null).length;
+      return out;},
     reason:'No KNB spending. Paid dungeon sweeps and KNB inspiration are off.'}),writable:false,configurable:true});
 
   // Smelt guard (2026-12-14 live session): the game's auto-selected fusion
@@ -118,7 +139,8 @@ export function initialize(){
         if(seen.has(uid))return false; // same item twice in one batch
         seen.add(uid);
         const count=Number(row[1]);
-        // Stacked rows: smelt sends uid only, whole-stack consumption unverified, count!==1 stays (lane20).
+        // Only single items: whether the server consumes a whole stack or
+        // one piece is unverified, so count>1 stays in the bag (fail-closed).
         if(count!==1)return false;
         if(cfg.protectedItemIds.has(String(id))||cfg.protectedUids.has(uid))return false;
         const ss=itemStageStar(id);

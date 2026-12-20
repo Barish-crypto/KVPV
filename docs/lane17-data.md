@@ -170,3 +170,30 @@ sau để delta không mất đoạn qua reset, và tóm tắt từng ngày.
 so ngày trước. Hơn vòng 4 ở chỗ đo được: digest cũ cần người tự
 cắt kỳ và tự truyền current/previous; nay dữ liệu thô nhiều ngày
 vào một lời gọi ra chuỗi ngày + xu hướng.
+
+## Pipeline một lời gọi (vòng 7)
+
+`reportFromRaw(input, options)` trong `event-adapters.mjs`: redact →
+audit → cắt ngày game → xu hướng + digest ngày cuối + cổng học làn
+14 shadow, trả `{ok, audit, buckets, trend, digest, learning,
+report}`. CLI: `node prototype/lane17-data/event-adapters.mjs
+<file.json>` in thẳng báo cáo. Hơn vòng 6: 3 lời gọi tay + tự ghép
+kết quả → 1 lời gọi; dữ liệu bẩn hiện ngay đầu báo cáo.
+
+## Gom nguồn một lời gọi (vòng 8)
+
+`collectAndReport(sources, options)`: nhận `{snapshots, events,
+decisions, freezeHeal, spendHalt, ops, lifeSamples, netSamples,
+reloads}` (mọi trường tuỳ chọn), chạy 6 adapter + dedupe +
+`reportFromRaw`, trả báo cáo kèm `collected` (số event từng nguồn)
+và `sourceErrors` (nguồn hỏng không làm sập báo cáo). Hơn vòng 7:
+8 bước tay → 1. Cùng vòng sửa `redactDeep`: quá trần độ sâu thì
+cắt `[truncated]`, không trả raw (bí mật lồng sâu từng lọt).
+
+## Gói bàn giao tích hợp (vòng 9)
+
+`docs/lane17-integration.json` (sinh bằng
+`node prototype/lane17-data/event-adapters.mjs --integration-pack`):
+schema mọi nguồn/options/output, ranh giới, và ví dụ input/output
+chạy thật từ `collectAndReport`. Pin test chạy lại ví dụ và đối
+chiếu file trên đĩa với pack sinh từ code — doc lệch code là đỏ.

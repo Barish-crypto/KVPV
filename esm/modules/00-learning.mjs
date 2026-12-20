@@ -60,7 +60,7 @@ export function initialize(){
  const STRATEGIES=['retry_alternate_path','reset_module_state','switch_target_or_scene','backoff_then_resume','escalate_priority'];
  const S={enabled:true,arms:Object.create(null),reasons:Object.create(null),events:Object.create(null),
    journal:[],observed:0,rejected:0,diagnoses:0,persist:'none',lastError:'',loaded:false,
-   perception:null,perceptionHistory:[],goals:Object.create(null),discoveries:Object.create(null),shadow:Object.create(null)};
+   perception:null,perceptionHistory:[],goals:Object.create(null),discoveries:Object.create(null),shadow:Object.create(null),brainTicks:0,lastBrainTickAt:0};
  const keyOf=v=>String(v??'').trim().slice(0,80);
  // Client bundle: _Sa.svrTime = server epoch + RTT/2, refreshed every 60s
  // (Laya.timer.once(6e4)). Event schedules/decay/day plans must run on
@@ -332,6 +332,37 @@ export function initialize(){
    }
    return {fed,diagnoses};
  };
+
+ // Nhịp bộ não 60s (vòng 9): nhận thức định kỳ + nạp reason chờ từ
+ // context-brain/daily + autoGoal. Chỉ đọc/ghi nhớ, không đổi hành vi
+ // module nào. Lỗi từng nguồn bị nuốt riêng, nhịp không bao giờ chết.
+ const brainTick=()=>{
+   S.brainTicks++;S.lastBrainTickAt=serverNow();
+   let perception=null,fed=0;
+   try{perception=perceiveNative();}catch(_){}
+   const sources=[['43-context-brain.js',()=>W.KVPV_CONTEXT_BRAIN?.statusLite?.()??W.KVPV_CONTEXT_BRAIN?.status?.()],
+     ['03-daily-core.js',()=>W.KVPV_DAILY?.statusLite?.()??W.KVPV_DAILY?.status?.()]];
+   for(const [mod,read] of sources){
+     try{const st=read();if(!st)continue;
+       const reasons=[st.reason,...(Array.isArray(st.remainingWork)?st.remainingWork.map(r=>r?.reason):[]),
+         ...(Array.isArray(st.blocked)?st.blocked.map(r=>r?.reason):[])];
+       fed+=ingestReasons(mod,reasons).fed;
+     }catch(_){}
+   }
+   // Lịch event thật (vòng 10): readyNative của 05 = native executable
+   // (server xác nhận mở), chuyển false→true mới ghi observeEvent.
+   let eventsObserved=0;
+   try{const rows=W.KVPV_EVENTS25?.status?.()?.rows||W.KVPV_EVENTS13?.status?.()?.rows||[];
+     S.eventSeen=S.eventSeen||{};
+     for(const row of rows){const k=String(row?.key||'');if(!k)continue;
+       const ready=row.readyNative===true;
+       if(ready&&!S.eventSeen[k]&&observeEvent(k,serverNow(),true).ok)eventsObserved++;
+       S.eventSeen[k]=ready;}
+   }catch(_){}
+   let proposed=[];try{proposed=autoGoal().proposed||[];}catch(_){}
+   return {tick:S.brainTicks,completeness:perception?.completeness??null,
+     anomalies:perception?.anomalies||[],reasonsFed:fed,eventsObserved,autoGoals:proposed.map(g=>g.id)};
+ };
  const status=__captureESMFunction((__esmLocal9=(()=>({
    enabled:S.enabled,arms:Object.keys(S.arms).length,observed:S.observed,rejected:S.rejected,
    cleanRatio:S.observed+S.rejected?S.observed/(S.observed+S.rejected):null,
@@ -339,6 +370,7 @@ export function initialize(){
    journal:S.journal.slice(-20),persist:S.persist,loaded:S.loaded,lastError:S.lastError,
    domains:[...DOMAINS],clockSkewMs:clockSkewMs(),currencyIds:CURRENCY_IDS,goals:Object.keys(S.goals).length,
    discoveries:Object.keys(S.discoveries).length,unknownDiscoveries:Object.values(S.discoveries).filter(d=>!d.classified).length,
+   brainTicks:S.brainTicks,lastBrainTickAt:S.lastBrainTickAt,
    shadow:Object.fromEntries(Object.entries(S.shadow).map(([k,v])=>[k,{...v,divergenceRate:v.compared?v.diverged/v.compared:null}])),
    perceptionCompleteness:S.perception?PERCEIVE_FIELDS.filter(f=>S.perception[f]!==undefined).length/PERCEIVE_FIELDS.length:null,
  }))),"status");
@@ -414,9 +446,10 @@ export function initialize(){
  }
  W.KVPV_LEARNING=Object.freeze({observe,rank,pick,noteReason,diagnose,observeEvent,predictEvent,
    planDay,status,snapshot,restore,reset,perceive,setGoal,planGoal,discover,selfEvaluate,
-   perceiveNative,autoGoal,shadowCompare,ingestReasons,goals:()=>Object.values(S.goals),discoveries:()=>Object.values(S.discoveries),perception:()=>S.perception,
+   perceiveNative,autoGoal,shadowCompare,ingestReasons,brainTick,goals:()=>Object.values(S.goals),discoveries:()=>Object.values(S.discoveries),perception:()=>S.perception,
    setEnabled:v=>{S.enabled=!!v;return S.enabled;}});
  load().catch(()=>{});
+ try{const brainTimer=setInterval(()=>{try{brainTick();}catch(_){}},60000);brainTimer?.unref?.();}catch(_){}
 })),""))();
 }
 export {getKVPV_LEARNING} from '../api.mjs';

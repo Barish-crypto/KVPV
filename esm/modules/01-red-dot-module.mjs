@@ -1547,7 +1547,7 @@ export function initialize() {
       timerRecoveries: 0, lastRecoveryAt: 0, lastRecovery: '', lastHandlerId: null, events: [],
       // Read-only timing for lag attribution: no new timers, no behavior change.
       tickRuns: 0, maxTickDurationMs: 0, slowTicks: 0,
-      inspectScans: 0, maxInspectMs: 0, stageRuns: 0, maxStageMs: 0, builtinSyncs: 0
+      inspectScans: 0, maxInspectMs: 0, stageRuns: 0, maxStageMs: 0, builtinSyncs: 0, pluginCatalogWrites: 0, smeltAckSweeps: 0, smeltAckDetectCount: 0, smeltAckDetectTotalMs: 0, smeltAckDetectMaxMs: 0, composeAckDetectCount: 0, composeAckDetectTotalMs: 0, composeAckDetectMaxMs: 0
     };
     const handlerHealth = new Map();
     const handlerFailureLimit = 3, handlerQuarantineMs = 30000, handlerMaxQuarantines = 3, watchdogTimeoutMs = 15000;
@@ -1596,12 +1596,20 @@ export function initialize() {
           const handler = plugin.verified === true;
           const needsHandlerRoute = /chưa có handler/i.test(current?.route || '');
           const policyOff = /tắt (?:cứng )?theo chính sách người dùng|luôn tắt/i.test(current?.route || '');
-          redCatalog.set(id, {
+          const next = {
             name: current?.name || plugin.name || 'Tác vụ đã đăng ký',
             module: current?.module || module,
             route: needsHandlerRoute ? `V8: ${plugin.name || plugin.id}` : current?.route || `V8: ${plugin.name || plugin.id}`,
             automatic: policyOff ? false : current && !needsHandlerRoute ? current.automatic === true : handler
-          });
+          };
+          // Called on blocking/catalog paths with a 500ms memo: identical
+          // re-writes churned a fresh catalog object per plugin id twice
+          // a second. Skip when nothing changed (metric: pluginCatalogWrites).
+          if (!current || current.name !== next.name || current.module !== next.module ||
+              current.route !== next.route || current.automatic !== next.automatic) {
+            redCatalog.set(id, next);
+            runtimeHealth.pluginCatalogWrites++;
+          }
         }
       }
     }
@@ -5832,6 +5840,19 @@ export function initialize() {
       pet: { redId: 850, event: 6297, items: __captureESMFunction((__esmLocal334 = (() => W._Ba?._Ic?._aQ?.ins?.getAnmlFusions?.(850))), "items"), rpc: __captureESMFunction((__esmLocal335 = (() => W._Ba?._Ol?._C0n?.ins)), "rpc"), method: 'oneKeyResolve' }
     };
     const smeltAckOwner = {}, smeltAckCallbacks = {}, smeltAckRegistered = new Set();
+    let smeltAckSweepTimer = null;
+    // ACK event -> sweep in ~50ms instead of waiting for the 1s pending
+    // tick (chain latency quantization). Holy list may still be rebuilding
+    // (2s native timer): that sweep parks as waiting_ack_list_refresh and
+    // the regular 1s tick finishes it, so this is strictly earlier.
+    function scheduleSmeltAckSweep() {
+      if (smeltAckSweepTimer !== null || !S.enabled) return;
+      smeltAckSweepTimer = setTimeout(() => {
+        smeltAckSweepTimer = null;
+        runtimeHealth.smeltAckSweeps++;
+        tickPending();
+      }, 50);
+    }
     let smeltAckEventsReady = false;
     // Native bag-change event 5078 carries the changed bag types
     // (1 equip, 8 holy, 11 pet). Probe smelting ~1s after loot lands
@@ -5860,7 +5881,7 @@ export function initialize() {
       try {
         for (const [key, spec] of Object.entries(smeltSpecs)) {
           if (smeltAckRegistered.has(key)) continue;
-          if (!smeltAckCallbacks[key]) smeltAckCallbacks[key] = __captureESMFunction((__esmLocal337 = (() => { S.smelt[key].ack++; S.smelt[key].ackAt = Date.now(); })), "callback");
+          if (!smeltAckCallbacks[key]) smeltAckCallbacks[key] = __captureESMFunction((__esmLocal337 = (() => { S.smelt[key].ack++; S.smelt[key].ackAt = Date.now(); scheduleSmeltAckSweep(); })), "callback");
           notify.on(spec.event, smeltAckOwner, smeltAckCallbacks[key]);
           smeltAckRegistered.add(key);
         }
@@ -5941,6 +5962,12 @@ export function initialize() {
         // so a new drop joining the list cleared pending while the sent
         // items were still there and the next probe re-sent them.
         if (Array.isArray(after.ids) && sentIds.length && !sentIds.some(id => after.ids.includes(id))) {
+          if (Number(T.ackAt) > Number(T.pending.at)) {
+            const lag = Math.max(0, Date.now() - Number(T.ackAt));
+            runtimeHealth.smeltAckDetectCount++;
+            runtimeHealth.smeltAckDetectTotalMs += lag;
+            if (lag > runtimeHealth.smeltAckDetectMaxMs) runtimeHealth.smeltAckDetectMaxMs = lag;
+          }
           T.pending = null; T.blocked = null; T.reason = 'server_inventory_acknowledged'; T.lastAckAt = Date.now(); S.confirmed++; chainSmelt(key); return;
         }
         if (T.ack > T.pending.ackBefore) {
@@ -6033,7 +6060,7 @@ export function initialize() {
     function installComposeAck() {
       if (composeAckCallback) return true;
       const notify = W._Sa?.notify; if (typeof notify?.on !== 'function') return false;
-      composeAckOwner = {}; composeAckCallback = __captureESMFunction((__esmLocal347 = (() => { const reply = W._Ba?._Zgt?._n6t?.ins?.ComposeReply; S.compose.ack++; S.compose.reply = Array.isArray(reply) ? Number(reply[0]) : null; })), "composeAckCallback");
+      composeAckOwner = {}; composeAckCallback = __captureESMFunction((__esmLocal347 = (() => { const reply = W._Ba?._Zgt?._n6t?.ins?.ComposeReply; S.compose.ack++; S.compose.ackAt = Date.now(); S.compose.reply = Array.isArray(reply) ? Number(reply[0]) : null; scheduleSmeltAckSweep(); })), "composeAckCallback");
       try { notify.on(5225, composeAckOwner, composeAckCallback); return true; } catch (e) { composeAckCallback = null; composeAckOwner = null; S.lastError = String(e); return false; }
     }
     __esmLocal346 = installComposeAck;
@@ -6042,6 +6069,12 @@ export function initialize() {
       const T = S.compose, redId = kind === 1 ? 48 : 49; T.blocking = false;
       if (T.pending) {
         if (T.ack > T.pending.ackBefore) {
+          if (Number(T.ackAt) > Number(T.pending.at)) {
+            const lag = Math.max(0, Date.now() - Number(T.ackAt));
+            runtimeHealth.composeAckDetectCount++;
+            runtimeHealth.composeAckDetectTotalMs += lag;
+            if (lag > runtimeHealth.composeAckDetectMaxMs) runtimeHealth.composeAckDetectMaxMs = lag;
+          }
           const p = T.pending, code = T.reply, current = composeCandidates(p.kind), fresh = current.candidates?.find(__captureESMFunction((__esmLocal349 = (row => row.id === p.recipe.id)), ""));
           T.pending = null; T.blocking = false;
           if (code === 0) { const stale = fresh?.signature === p.recipe.signature; if (stale) { T.blocked.set(p.recipe.id, p.recipe.signature); T.blockedUntil = Date.now() + 5000; } else T.blocked.delete(p.recipe.id); T.confirmed++; S.confirmed++; T.reason = stale ? 'server_ack_waiting_inventory_refresh' : 'server_acknowledged'; }
@@ -6928,7 +6961,7 @@ export function initialize() {
       if (S.pendingTimer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.pendingTimer);
       if (watchdogTimer !== null) { (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(watchdogTimer); watchdogTimer = null; }
       if (S.xianfu.watcher) { try { W._Sa?.notify?.off?.(5410, S.xianfu, S.xianfu.ackOk); W._Sa?.notify?.off?.(5411, S.xianfu, S.xianfu.ackErr); } catch { } S.xianfu.watcher = false; S.xianfu.ackOk = S.xianfu.ackErr = null; }
-      if (smeltAckRegistered.size) { for (const key of smeltAckRegistered) { try { if (key === 'bag') W._Sa?.notify?.off?.(5078, smeltAckOwner, onBagChanged); else if (key === 'bagInit') W._Sa?.notify?.off?.(5074, smeltAckOwner, onBagChanged); else W._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckRegistered.clear(); smeltAckEventsReady = false; }
+      if (smeltAckRegistered.size) { for (const key of smeltAckRegistered) { try { if (key === 'bag') W._Sa?.notify?.off?.(5078, smeltAckOwner, onBagChanged); else if (key === 'bagInit') W._Sa?.notify?.off?.(5074, smeltAckOwner, onBagChanged); else W._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckRegistered.clear(); smeltAckEventsReady = false; if (smeltAckSweepTimer !== null) { clearTimeout(smeltAckSweepTimer); smeltAckSweepTimer = null; } }
       S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
       if (composeAckCallback) { try { W._Sa?.notify?.off?.(5225, composeAckOwner, composeAckCallback); } catch { } composeAckCallback = null; composeAckOwner = null; }
       S.timer = null; S.stageTimer = null; S.pendingTimer = null; S.stageReason = 'stopped';
@@ -7584,7 +7617,7 @@ export function initialize() {
         timing: {
           tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks,
           inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs,
-          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, builtinSyncs: runtimeHealth.builtinSyncs
+          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, builtinSyncs: runtimeHealth.builtinSyncs, pluginCatalogWrites: runtimeHealth.pluginCatalogWrites, smeltAckSweeps: runtimeHealth.smeltAckSweeps, smeltAckDetectAvgMs: runtimeHealth.smeltAckDetectCount ? Math.round(runtimeHealth.smeltAckDetectTotalMs / runtimeHealth.smeltAckDetectCount) : null, smeltAckDetectMaxMs: runtimeHealth.smeltAckDetectMaxMs, composeAckDetectAvgMs: runtimeHealth.composeAckDetectCount ? Math.round(runtimeHealth.composeAckDetectTotalMs / runtimeHealth.composeAckDetectCount) : null, composeAckDetectMaxMs: runtimeHealth.composeAckDetectMaxMs
         },
         reason: S.reason, sent: S.sent, confirmed: S.confirmed, lastError: S.lastError,
         personalDungeon: __getKVPV4()?.status?.() ?? null,

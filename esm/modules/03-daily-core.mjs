@@ -4758,9 +4758,29 @@ __esmLocal242=dispatchFixedWindowV102;
 __esmLocal245=dispatch;
 
 
+  const watchdogFails={};
+  function jobWatchdog(j,t){
+    // General progress watchdog: untimed jobs whose step+scene
+    // fingerprint stands still 600s are stuck by definition; finish
+    // with escalating backoff instead of holding the slot forever.
+    // Timed-window jobs are exempt (their window end exits them).
+    if(['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'].includes(j.type))return false;
+    const fp=j.type+'/'+j.step+'/'+scene();
+    const wd=j.target._wd||(j.target._wd={fp,since:t});
+    if(wd.fp!==fp){wd.fp=fp;wd.since=t;return false;}
+    if(t-wd.since>600000){
+      const prev=watchdogFails[j.type];
+      const fails=(prev&&t-prev.at<3600000?prev.n:0)+1;
+      watchdogFails[j.type]={n:fails,at:t};
+      finish(false,'watchdog: '+fp+' đứng 600s không tiến triển, tự bỏ job lần '+fails,Math.min(1800000,120000*2**Math.min(4,fails-1)));
+      return true;
+    }
+    return false;
+  }
   function follow() {
     claimSceneLease();
     const j = job, t = now(); if (!j) return;
+    if(jobWatchdog(j,t))return;
     if (j.type==='thanthu' && __getKVPV0()?.handlesInfinite?.())
       return finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');
     if (j.type==='crystal') return followCrystal(j,t);
@@ -5125,11 +5145,12 @@ __esmLocal271=reset;
 
       const daoDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.('dao_nguyen');
       timed('daotri','Đào Nguyên Dao Trì',C.enableDaoTri,[[1140,1170]],
-        Array.isArray(daoDays)?daoDays:[0,1,3,4,5],()=>{
+        Array.isArray(daoDays)?daoDays:[0,1,3,4,5],w=>{
           if(daoState.doneDay===daoDayKey()){add('daotri','Đào Nguyên Dao Trì','done','done_today');return;}
           const d=daoData();
           if(!d.m)add('daotri','Đào Nguyên Dao Trì','unknown','model_missing');
           else if(d.remaining===null)add('daotri','Đào Nguyên Dao Trì','unknown','remaining_unproven');
+          else if(d.remaining>0&&!d.open&&!d.inside)waitingOpen('daotri','Đào Nguyên Dao Trì',w);
           else if(d.remaining>0)act('daotri','Đào Nguyên Dao Trì','catches_remaining_'+d.remaining);
           else add('daotri','Đào Nguyên Dao Trì','done','no_catches_remaining');
         });
@@ -5169,10 +5190,11 @@ __esmLocal271=reset;
         else if(!h.eventOpen)waitingOpen('honghoang','Hồng Hoang Bí Bảo',w);
         else act('honghoang','Hồng Hoang Bí Bảo','window_open_not_full');
       });
-      timed('tientuyen','BOSS Chiến Tuyến',true,[[720,745],[1290,1320]],null,()=>{
+      timed('tientuyen','BOSS Chiến Tuyến',true,[[720,745],[1290,1320]],null,w=>{
         const reward=_Ba?._XLt?._YLt?.inst;
         if(!num(reward?.remainTimes))
           add('tientuyen','BOSS Chiến Tuyến','unknown','model_missing');
+        else if(Number(reward.remainTimes)>0&&!timedData('tientuyen').open)waitingOpen('tientuyen','BOSS Chiến Tuyến',w);
         else if(Number(reward.remainTimes)>0)
           act('tientuyen','BOSS Chiến Tuyến',red(110)?'remaining_red_dot_owns_entry':'remaining_known');
         else add('tientuyen','BOSS Chiến Tuyến','done','no_remaining');

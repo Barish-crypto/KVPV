@@ -93,6 +93,12 @@ __esmLocal1=genericBoss;
 
     const current=Number.isFinite(live)&&live>0?live:Number(entry?.intoSce?.[0]);
 
+    // Common scene + not in mission is definitively not the tower:
+    // skip the LINHLUNG statusLite probe and up to 3 floor cfg probes
+    // on every resolve (the common-map majority of ticks).
+    if(entry?.isInMission!==true&&W._Ba?._$a?.SceneUtil?.isCommonScene===true)
+      return {inside:false,current:current>0?current:null,floor:null,
+        entryMap:Number(entry?.intoSce?.[0])||null,entryOk:true,highestFloor:null};
     const model=W._Ba?._tQ?._$Y?.ins,progress=Number(model?.finishLevel);
 
     const run=(__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false));
@@ -143,6 +149,15 @@ __esmLocal2=tower;
 
   
 
+  // Scene config is static per map id; truTien+expedition both probed
+  // getCfgById(current) on every resolve. One shared slot cuts that to 1.
+  let sceneCfgMap=null,sceneCfgValue=null;
+  function sceneCfg(current){
+    if(current>0&&current===sceneCfgMap)return sceneCfgValue;
+    const cfg=W._ft?._po?.ins?.getCfgById?.(current);
+    if(current>0){sceneCfgMap=current;sceneCfgValue=cfg;}
+    return cfg;
+  }
   function rune(){try{
 
     const entry=W._Ba?._$a?._yo?.ins,live=Number(W._C?._Mn?._Cn?.currentID);
@@ -154,7 +169,7 @@ __esmLocal2=tower;
     // RUNE_BOSS status().pending is always null; floor is model.currLv.
     const floor=Number(model?.currLv);
 
-    const cfg=W._ft?._wZ?.ins?.getCfgByLv?.(floor);
+    const cfg=current===2201?W._ft?._wZ?.ins?.getCfgByLv?.(floor):null;
 
     
 
@@ -185,7 +200,7 @@ __esmLocal4=rune;
 
     const entry=W._Ba?._$a?._yo?.ins,live=Number(W._C?._Mn?._Cn?.currentID),current=Number.isFinite(live)&&live>0?live:Number(entry?.intoSce?.[0]);
 
-    const cfg=W._ft?._po?.ins?.getCfgById?.(current),type=Number(cfg?.[7]);
+    const cfg=sceneCfg(current),type=Number(cfg?.[7]);
 
     const inside=current>0&&Number(entry?.intoSce?.[0])===current&&type===52&&W._Ba?._$a?.SceneUtil?.isCommonScene===false;
 
@@ -202,7 +217,7 @@ __esmLocal5=truTien;
     const entry=W._Ba?._$a?._yo?.ins,actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
     const live=Number(W._C?._Mn?._Cn?.currentID),entryMap=Number(entry?.intoSce?.[0]);
     const current=Number.isFinite(live)&&live>0?live:entryMap;
-    const type=Number(W._ft?._po?.ins?.getCfgById?.(current)?.[7]);
+    const type=Number(sceneCfg(current)?.[7]);
     const scene=Number(W._Ba?._$a?.SceneUtil?.curScene);
     const owned=actor!==''&&actor===String(W.__KVPV_OWN_ACTOR_ID??'');
     const inside=owned&&current>0&&current===entryMap&&scene===74&&type===74&&
@@ -282,7 +297,24 @@ __esmLocal5=truTien;
 
     const tt=truTien();if(tt.inside)return {...tt,kind:'TRU_TIEN'};
 
-    let st=null;try{st=__getKVPV4()?.status?.();}catch(_){st=null;}if(st?.inside)return {...st,inside:true,kind:STAGE_KIND};
+    // TQ status() scans every role when the stage boss is unmatched.
+    // Common + not mission + type!=35 cannot be proven inside (nativeStage
+    // needs mission/type-35 boss, observed needs type 35), so skip the
+    // scan on ordinary maps; type-35 common stage still probes.
+    let st=null;
+    const tqEntry=W._Ba?._$a?._yo?.ins;
+    const tqLive=Number(W._C?._Mn?._Cn?.currentID);
+    const tqCurrent=tqLive>0?tqLive:Number(tqEntry?.intoSce?.[0]);
+    const tqType=Number(sceneCfg(tqCurrent)?.[7]);
+    if(tqEntry?.isInMission!==true&&tqType!==35&&
+       W._Ba?._$a?.SceneUtil?.isCommonScene===true){
+      st={inside:false,current:tqCurrent>0?tqCurrent:null,
+        entry:Number(tqEntry?.intoSce?.[0])||null,expected:null,type:tqType,
+        mission:false,observedStageMap:false,stageBossMatches:false};
+    }else{
+      try{st=__getKVPV4()?.status?.();}catch(_){st=null;}
+    }
+    if(st?.inside)return {...st,inside:true,kind:STAGE_KIND};
     const ex=expedition();if(ex.inside)return {...ex,kind:'EXPEDITION'};
     // Nothing resolved. Report which far-ring map is physically live so callers
     // can tell a normal map from a far-ring map whose sub-conditions failed for

@@ -140,7 +140,10 @@ __esmLocal7=row;
       const matchedDamage=skills.reduce(__captureESMFunction((__esmLocal18=((n,r)=>n+r.matchedDamage)),""),0);
       return {key:s.key,bossId:s.bossId,occ:s.occ,scene:s.scene,startedAt:s.startedAt,endedAt:s.endedAt,reason:s.reason,
         bossName:s.bossName??'',actor:s.actor??null,elapsedMs,attackWindowMs,state:s.state,timeMs,recoveryResumes:s.resumes,
-        summary:{matchedDamage,matchedDps:rate(matchedDamage,elapsedMs),attackWindowContributionDps:rate(matchedDamage,attackWindowMs),rolling10sMatchedDps:rate(recentDamage,windowMs),rollingWindowMs:windowMs,rollingBufferTruncated:s.rollingTruncated},groups,burst30s:combatBurstWindow(s),
+        summary:{matchedDamage,matchedDps:rate(matchedDamage,elapsedMs),attackWindowContributionDps:rate(matchedDamage,attackWindowMs),rolling10sMatchedDps:rate(recentDamage,windowMs),rollingWindowMs:windowMs,rollingBufferTruncated:s.rollingTruncated},groups,burst30s:s.burst?{windowMs:30000,elapsedMs:Math.max(0,Math.min(elapsedMs,30000)),
+          complete:elapsedMs>=30000,casts:s.burst.casts,matchedDamage:s.burst.matchedDamage,
+          matchedDps:rate(s.burst.matchedDamage,Math.max(0,Math.min(elapsedMs,30000))),
+          bySkill:[...s.burst.bySkill.values()].map(r=>({...r}))}:combatBurstWindow(s),
         animationAttribution:'FIGHT animation-blocked time attributed to the latest observed controller cast, not proven skill duration or server lock. In-progress waits are included in total only; waits ended by a cast or encounter close are censored.',animationCensored:s.animationCensored,paceMs:s.paceMs,paceReason:s.paceReason,paceHistory:s.paceHistory.map(__captureESMFunction((__esmLocal20=(x=>({...x}))),"")),skills};}
 __esmLocal8=snapshot;
 
@@ -153,7 +156,7 @@ __esmLocal21=close;
       open(info){
 __esmLocal22=__captureESMMethod(this,"open","init");
 if(active?.key===info.key)return;close();const now=at();active={...info,startedAt:now,endedAt:null,reason:'active',
-        lastCastId:null,animation:null,animationCensored:0,updatedAt:now,state:'initializing',timeMs:{},attackWindowMs:0,eligible:false,damageEvents:[],castEvents:[],rollingTruncated:false,skills:new Map(),pending:new Map(),resumes:0,paceMs:null,paceReason:null,paceHistory:[]};},
+        lastCastId:null,animation:null,animationCensored:0,updatedAt:now,state:'initializing',timeMs:{},attackWindowMs:0,eligible:false,damageEvents:[],castEvents:[],rollingTruncated:false,skills:new Map(),pending:new Map(),resumes:0,paceMs:null,paceReason:null,paceHistory:[],burst:{casts:0,matchedDamage:0,bySkill:new Map()}};},
       close,
       state(reason,phase,pace,paceReason){
 __esmLocal23=__captureESMMethod(this,"state","init");
@@ -178,12 +181,19 @@ if(!active)return;charge(at());
       cast(serial,id,pace){
 __esmLocal24=__captureESMMethod(this,"cast","init");
 const r=row(id);if(!r)return;finishAnimation(at(),true);active.lastCastId=id;r.attempts++;r.lastPaceMs=pace;
-        active.castEvents.push({id,at:at()});if(active.castEvents.length>256)active.castEvents.shift();
+        const castAt=at();
+        active.castEvents.push({id,at:castAt});if(active.castEvents.length>256)active.castEvents.shift();
+        if(castAt<active.startedAt+30000){active.burst.casts++;
+          const brow=active.burst.bySkill.get(id)??{id,casts:0,hits:0,matchedDamage:0};
+          brow.casts++;active.burst.bySkill.set(id,brow);}
         if(active.pending.size>=250){const [old,oldId]=active.pending.entries().next().value;row(oldId).interrupted++;active.pending.delete(old);}active.pending.set(serial,id);},
       result(serial,hit,damage=0,interrupted=false){
 __esmLocal25=__captureESMMethod(this,"result","init");
 if(!active?.pending.has(serial))return;const id=active.pending.get(serial),r=row(id);active.pending.delete(serial);
-        if(hit){const amount=Number.isFinite(Number(damage))&&Number(damage)>0?Number(damage):0;r.hits++;r.matchedDamage+=amount;const now=at();active.damageEvents.push({id,damage:amount,at:now});{const ev=active.damageEvents;let drop=0;while(drop<ev.length&&ev[drop].at<=now-30000)drop++;if(ev.length-drop>1024){drop=ev.length-1024;active.rollingTruncated=true;}if(drop)ev.splice(0,drop);}}else if(interrupted)r.interrupted++;else r.unconfirmed++;},
+        if(hit){const amount=Number.isFinite(Number(damage))&&Number(damage)>0?Number(damage):0;r.hits++;r.matchedDamage+=amount;const now=at();active.damageEvents.push({id,damage:amount,at:now});
+        if(amount>0&&now<active.startedAt+30000){active.burst.matchedDamage+=amount;
+          const brow=active.burst.bySkill.get(id)??{id,casts:0,hits:0,matchedDamage:0};
+          brow.hits++;brow.matchedDamage+=amount;active.burst.bySkill.set(id,brow);}{const ev=active.damageEvents;let drop=0;while(drop<ev.length&&ev[drop].at<=now-30000)drop++;if(ev.length-drop>1024){drop=ev.length-1024;active.rollingTruncated=true;}if(drop)ev.splice(0,drop);}}else if(interrupted)r.interrupted++;else r.unconfirmed++;},
       resume(){
 __esmLocal26=__captureESMMethod(this,"resume","init");
 if(active)active.resumes++;},

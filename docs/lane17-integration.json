@@ -1,0 +1,169 @@
+{
+  "version": 1,
+  "lane": "17-data-report",
+  "entry": {
+    "module": "prototype/lane17-data/event-adapters.mjs",
+    "fn": "collectAndReport(sources, options)",
+    "cli": "node prototype/lane17-data/event-adapters.mjs <file.json>",
+    "also": [
+      "reportFromRaw(input, options)",
+      "snapshotFromNative({user, fightModel, governor, at, build, expNeed})"
+    ]
+  },
+  "sources": {
+    "snapshots": "[{at(epoch|ISO), level, exp, expNeed, eraLevel, eraNum, power|fight, baseFight, pkFight, resources{copper,ingot,xj,zq,ttHonor,money9024}, lag{probeDriftEmaMs,driftEmaMs,frameGapEmaMs}, map, build}] — snapshotFromNative sinh đúng dạng này từ native",
+    "events": "[{at, kind: incident|human_touch|decision, module, reason, recoveredBy: auto|human|unresolved, durationMs}]",
+    "decisions": "event kind=decision {domain, context, arm, outcome:{confirmed, reward}} — chỉ confirmed+domain allowlist mới xuất làn 14",
+    "freezeHeal": "KVPV_FREEZE_HEAL.status() nguyên object (đọc history[])",
+    "spendHalt": "02-scene noTouchState.spendHalt {currency,before,after,drop,at} hoặc null",
+    "ops": "{pendingUpdate, quarantine} từ live/update-approval, null nếu không có",
+    "lifeSamples": "[{at, isDead, reviveBy?}] chuỗi mẫu notify 5062",
+    "netSamples": "[{at, readyState, reconnectBy?}] 1=OPEN 3=CLOSED",
+    "reloads": "[{at, by: human|bot|unknown, reason, durationMs?}]"
+  },
+  "options": {
+    "now": "epoch ms mốc báo cáo (mặc định Date.now())",
+    "maxGapHours": "ngưỡng audit đứt mẫu (mặc định 6)",
+    "tzOffsetMinutes": "múi giờ server cho ngày game (mặc định 420 = UTC+7)",
+    "resetHour": "giờ reset ngày game (mặc định 5)"
+  },
+  "output": {
+    "ok": "audit dữ liệu sạch hay không",
+    "audit": "{ok, issues[], snapshots, events}",
+    "buckets": "[{day, startAt, endAt, snapshotCount, eventCount, summary}] theo ngày game",
+    "trend": "text xu hướng nhiều ngày",
+    "digest": "text digest ngày game cuối",
+    "learning": "{wouldObserve[], skipped{unconfirmed,outOfDomain,missingArmOrReward}} — shadow, chưa gọi KVPV_LEARNING",
+    "collected": "{freezeHeal,spendHalt,ops,life,net,reloads} số event từng nguồn",
+    "sourceErrors": "nguồn hỏng (báo cáo vẫn chạy với nguồn còn lại)",
+    "events": "event đã khử trùng, sắp theo thời gian",
+    "report": "text báo cáo đầy đủ sẵn sàng gửi"
+  },
+  "boundaries": [
+    "Chỉ đọc, hàm thuần offline; chưa nối runtime, chưa thu snapshot trong tab (cần phê duyệt riêng).",
+    "Không hồi sinh report pipeline/diagnostics writer cũ (AGENTS.md).",
+    "Redact id/token mọi độ sâu trước khi báo cáo; không đọc actorId/roleName.",
+    "Thiếu dữ liệu = chưa rõ (null), không đoán; incident thiếu kết quả = unresolved.",
+    "Governor đo-only; không guard chặn; không tiêu KNB/Tiên Ngọc."
+  ],
+  "example": {
+    "input": {
+      "snapshots": [
+        {
+          "at": 1797685200000,
+          "level": 967,
+          "exp": 0,
+          "expNeed": 500000,
+          "power": 125000000,
+          "baseFight": 100000000,
+          "pkFight": 25000000,
+          "resources": {
+            "copper": 8000000,
+            "ingot": 1200,
+            "xj": 340
+          },
+          "lag": {
+            "probeDriftEmaMs": 12,
+            "driftEmaMs": 20
+          },
+          "build": "example"
+        },
+        {
+          "at": 1797771600000,
+          "level": 968,
+          "exp": 50000,
+          "expNeed": 520000,
+          "power": 138500000,
+          "baseFight": 110000000,
+          "pkFight": 28500000,
+          "resources": {
+            "copper": 11200000,
+            "ingot": 1250,
+            "xj": 372
+          },
+          "lag": {
+            "probeDriftEmaMs": 18,
+            "driftEmaMs": 26
+          },
+          "build": "example"
+        }
+      ],
+      "freezeHeal": {
+        "history": [
+          {
+            "at": 1797768000000,
+            "state": "cast_frozen",
+            "idleMs": 45000,
+            "action": "soft",
+            "actions": [
+              {
+                "api": "cast-stall",
+                "ok": true
+              }
+            ]
+          }
+        ]
+      },
+      "spendHalt": null,
+      "ops": {
+        "pendingUpdate": null,
+        "quarantine": null
+      },
+      "lifeSamples": [
+        {
+          "at": 1797764400000,
+          "isDead": true
+        },
+        {
+          "at": 1797764460000,
+          "isDead": false
+        }
+      ],
+      "netSamples": [
+        {
+          "at": 1797766200000,
+          "readyState": 1
+        },
+        {
+          "at": 1797766260000,
+          "readyState": 3
+        },
+        {
+          "at": 1797766320000,
+          "readyState": 1
+        }
+      ],
+      "reloads": [
+        {
+          "at": 1797771000000,
+          "by": "human",
+          "reason": "f5_tab"
+        }
+      ],
+      "decisions": [
+        {
+          "at": 1797771300000,
+          "kind": "decision",
+          "domain": "skill",
+          "context": "boss",
+          "arm": "1001",
+          "outcome": {
+            "confirmed": true,
+            "reward": 152000
+          }
+        }
+      ]
+    },
+    "collected": {
+      "freezeHeal": 1,
+      "spendHalt": 0,
+      "ops": 0,
+      "life": 1,
+      "net": 1,
+      "reloads": 1
+    },
+    "eventCount": 5,
+    "learningExported": 1,
+    "report": "Nguồn đã gom: freezeHeal=1 · spendHalt=0 · ops=0 · life=1 · net=1 · reloads=1 · tổng event sau khử trùng 5.\n# Xu hướng theo ngày game (reset 05:00)\n- 2026-12-19: lực chiến +0 · EXP chưa rõ · tự hồi phục chưa rõ% · người chạm 0\n- 2026-12-20: lực chiến +13500000 · EXP +550000 · tự hồi phục 100% · người chạm 1\n  - ⚠ Lag probe p95 tăng 12ms → 18ms.\n\n# Ngày game 2026-12-20\n- Tiến bộ: cấp 967→968 · lực chiến +13500000 (10.8%) · EXP +550000\n- Tự chủ: tự hồi phục 100% (3 sự cố) · người chạm 1 lần (1/ngày)\n- Đáng chú ý:\n  - Lag probe p95 tăng 12ms → 18ms.\n  - Snapshot cuối đã cũ 60 phút.\n\nNhật ký quyết định: xuất shadow cho làn 14 1 dòng (bỏ: chưa xác nhận 0, ngoài domain 0, thiếu arm/reward 0)."
+  }
+}

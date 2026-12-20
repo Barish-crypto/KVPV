@@ -120,7 +120,7 @@ class Adapter{
 function withTimeout(task,ms,label){let t=null;return Promise.race([task,new Promise((_,rej)=>{t=setTimeout(()=>rej(Error(label+' timeout')),ms);})]).finally(()=>clearTimeout(t));}
 function tabBuilds(entry){try{return entry?.bridge?.statusBuilds?.()||[];}catch(_){return [];}}
 function report(tab){return {extVersion:chrome.runtime.getManifest().version,coreStamp:core.stamp||'',nativeState,build:payload?.build||null,commit:payload?.commit||syncState?.commit||'',diskBuild:syncState?.diskBuild||payload?.build||null,
- pending:syncState?.pending||null,failed:syncState?.failed||null,autoOptIn:syncState?.autoOptIn===true,lastGitCheck:syncState?.lastGitCheck||null,
+ pending:syncState?.pending||null,failed:syncState?.failed||null,autoOptIn:syncState?.autoOptIn===true,lastGitCheck:syncState?.lastGitCheck||null,recovery:recovery?{recoveryMs:recovery.recoveryMs??null,stampAt:recovery.stampAt||0,actorAt:recovery.actorAt||0}:null,
  runningBuilds:tabBuilds(tab),
  allTabs:Array.from(tabs,([tabId,entry])=>({tabId,reason:entry.reason,runningBuilds:tabBuilds(entry)})),
  attachAll:attachAllState,attached:!!tab,reason:tab?.reason||'Chưa gắn vào tab này',history:tab?.history.slice(-4)||[],inputClick:tab?.input?.status?.()??{enabled:false}};}
@@ -294,18 +294,31 @@ function schedulePump(delay=PROFILE_PUMP_DEBOUNCE_MS){
  * defers the reload until it settles. Desired tabs + consent persist in
  * storage.local, so the fresh service worker restores attachments itself.
  * Mirrors extensionReloadDecision in live/ops-state.cjs. */
-let pendingExtensionStamp=null,extensionReloadTimer=null;
+let pendingExtensionStamp=null,extensionReloadTimer=null,pendingStampAt=0,recovery=null;
+async function stampRecovery(patch){
+  try{
+    const cur=recovery||(await chrome.storage.local.get('kvpvRecovery')).kvpvRecovery||{};
+    recovery={...cur,...patch};
+    if(recovery.stampAt&&recovery.actorAt)recovery.recoveryMs=recovery.actorAt-recovery.stampAt;
+    await chrome.storage.local.set({kvpvRecovery:recovery});
+    if(patch.actorAt&&Number.isFinite(recovery.recoveryMs)&&port){
+      try{port.postMessage({type:'recovery',recoveryMs:recovery.recoveryMs,at:recovery.actorAt});}catch(_){}
+    }
+  }catch(_){}
+}
 async function maybeExtensionReload(stamp){
   if(!/^[a-f0-9]{16}$/.test(String(stamp||'')))return;
   const stored=(await chrome.storage.local.get('kvpvExtensionStamp')).kvpvExtensionStamp||'';
   if(!stored){await chrome.storage.local.set({kvpvExtensionStamp:stamp});return;}
   if(stored===stamp)return;
+  if(!pendingStampAt)pendingStampAt=Date.now();
   if(transfer||busy||syncInFlight.size){
     pendingExtensionStamp=stamp;
     if(extensionReloadTimer===null)extensionReloadTimer=setTimeout(()=>{extensionReloadTimer=null;const s=pendingExtensionStamp;pendingExtensionStamp=null;void maybeExtensionReload(s);},5000);
     return;
   }
   await chrome.storage.local.set({kvpvExtensionStamp:stamp});
+  await stampRecovery({stampAt:pendingStampAt||Date.now(),reloadAt:Date.now(),restoredAt:0,actorAt:0,recoveryMs:null});
   nativeState='Code extension trên đĩa đã đổi — tự nạp lại extension';
   chrome.runtime.reload();
 }
@@ -432,7 +445,8 @@ async function pump(){
       // Actor watchdog: attached 10m with no recognized actor = stuck at
       // login/loading/session. Bounded reload (3/10m, shared stall
       // budget); mirrors actorWatchdogDecision in live/ops-state.cjs.
-      if(tabBuilds(entry).length)entry.lastActorAt=Date.now();
+      if(tabBuilds(entry).length){entry.lastActorAt=Date.now();
+        if(recovery?.reloadAt&&!recovery.actorAt)void stampRecovery({actorAt:Date.now()});}
       else if(Date.now()-Number(entry.lastActorAt||0)>=600000&&!syncInFlight.has(tabId)){
         const history=(stallReloadHistory.get(tabId)||[]).filter(t=>Date.now()-t<600000);
         if(!(history.length&&Date.now()-Math.max(...history)<60000)&&history.length<3){
@@ -595,4 +609,8 @@ setInterval(pump,PUMP_INTERVAL_MS);
 
 setInterval(()=>{for(const entry of tabs.values())if(entry.input?.status().enabled)void entry.input.tick();},1000);
 
-void restoreDesiredTabs().catch(e=>{nativeState='Lỗi khôi phục tab: '+String(e.message||e);console.error(nativeState);});
+void (async()=>{
+  try{recovery=(await chrome.storage.local.get('kvpvRecovery')).kvpvRecovery||null;}catch(_){}
+  await restoreDesiredTabs();
+  if(recovery?.reloadAt&&!recovery.restoredAt)await stampRecovery({restoredAt:Date.now()});
+})().catch(e=>{nativeState='Lỗi khôi phục tab: '+String(e.message||e);console.error(nativeState);});

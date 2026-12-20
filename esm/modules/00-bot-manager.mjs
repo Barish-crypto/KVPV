@@ -459,6 +459,21 @@ const decision = Object.freeze({
   },
 });
 const leases = new Map();
+// canRun reservations (lane11 round 8): canRun ok reserved nothing, so
+// two modules polling in the same tick both saw ok and both acted.
+// An ok now records a 1500ms reservation at the caller's effective
+// priority; a peer at equal/lower priority sees reserved_by_<file>,
+// a higher-priority peer preempts it, acquire() by the reserver
+// consumes it and acquire() by a peer must respect it. Polling
+// renews it; stopping polling frees it within 1.5s.
+const reservations = new Map();
+let reservationsDenied = 0;
+function liveReservation(name, now) {
+  const r = reservations.get(name);
+  if (!r) return null;
+  if (r.until <= now) { reservations.delete(name); return null; }
+  return r;
+}
 const LEASE_RESOURCES = new Set(['scene', 'ui', 'progression', 'movement', 'cast']);
 let leaseGeneration = 0;
 function liveLease(resource, now) {
@@ -479,6 +494,14 @@ function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   // credit (holder stored at base rank, stealable back within a minute),
   // while an EDF boost frozen below the timed band blocked timed reclaim.
   const eff = effectivePriority(owner, name, deadlineMs, now);
+  const reservation = liveReservation(name, now);
+  if (reservation && reservation.file !== owner && eff >= reservation.priority &&
+      (!current || current.file === reservation.file)) {
+    noteWaiting(name, owner, now); reservationsDenied++;
+    return {ok: false, reason: `waiting_reservation_${reservation.file}`,
+      holder: reservation.file, tier: tierOf(owner)};
+  }
+  if (reservation && reservation.file === owner) reservations.delete(name);
   if (current && current.file !== owner && eff >= (current.priority ?? current.tier * 100 + 50)) {
     noteWaiting(name, owner, now);
     return {ok: false, reason: `waiting_priority_tier${current.tier}_${current.file}`,
@@ -526,22 +549,27 @@ function canRun(file, resource = 'scene', deadlineMs = null) {
   const owner = String(file ?? '').trim();
   if (!LEASE_RESOURCES.has(name))
     return {ok: false, reason: 'invalid-resource', tier: tierOf(owner)};
+  const now = Date.now();
+  const eff = effectivePriority(owner, name, deadlineMs, now);
+  const reservation = liveReservation(name, now);
+  if (reservation && reservation.file !== owner && eff >= reservation.priority) {
+    noteWaiting(name, owner, now); reservationsDenied++;
+    return {ok: false, tier: tierOf(owner), holder: reservation.file,
+      holderTier: tierOf(reservation.file), reason: `reserved_by_${reservation.file}`};
+  }
   const current = holder(name);
-  if (!current || current.file === owner) {
-    // Not waiting anymore: drop aging credit so it cannot be spent hours
-    // later. When ok only via boost against a live holder, keep the
-    // credit until acquire() consumes it.
-    clearWaiting(name, owner);
-    return {ok: true, reason: 'priority_clear', tier: tierOf(owner)};
+  const ok = !current || current.file === owner ||
+    eff < (current.priority ?? current.tier * 100 + 50);
+  if (!ok) {
+    noteWaiting(name, owner, now);
+    return {ok: false, tier: tierOf(owner), holder: current.file, holderTier: current.tier,
+      reason: `waiting_priority_tier${current.tier}_${current.file}`};
   }
-  if (effectivePriority(owner, name, deadlineMs) < (current.priority ?? current.tier * 100 + 50)) {
-    if (priorityOf(owner) >= (current.priority ?? current.tier * 100 + 50))
-      noteWaiting(name, owner, Date.now());
-    return {ok: true, reason: 'priority_clear', tier: tierOf(owner)};
-  }
-  noteWaiting(name, owner, Date.now());
-  return {ok: false, tier: tierOf(owner), holder: current.file, holderTier: current.tier,
-    reason: `waiting_priority_tier${current.tier}_${current.file}`};
+  if (!current || current.file === owner) clearWaiting(name, owner);
+  else if (priorityOf(owner) >= (current.priority ?? current.tier * 100 + 50))
+    noteWaiting(name, owner, now);
+  reservations.set(name, {file: owner, priority: eff, until: now + 1500});
+  return {ok: true, reason: 'priority_clear', tier: tierOf(owner), reservedMs: 1500};
 }
 function leaseStatus() {
   const now = Date.now(), out = {};
@@ -647,6 +675,15 @@ function register(spec) {
   const role = String(spec.role ?? '').trim().slice(0, 80);
   if (!id || !role || typeof spec.handle !== 'function') return {ok: false, reason: 'invalid-spec'};
   const existing = registry.get(id);
+  // Duplicate-id conflict (lane11 round 9): re-registering the same id
+  // with a different role silently replaced the specialist, so delegate
+  // routed work to the wrong handler with no trace. Same id + same role
+  // stays a hot-reload update; a role change is rejected and counted.
+  if (existing && existing.role !== role) {
+    counters.rejected++;
+    try{attrRecord({kind:'register.conflict',module:id,reason:existing.role+'->'+role,result:'rejected'});}catch(_){}
+    return {ok: false, reason: 'id-role-conflict', id, role: existing.role};
+  }
   if (!existing && registry.size >= MAX_ROLES) return {ok: false, reason: 'role-limit'};
   registry.set(id, {
     id, role, owns: ownsOf(spec),
@@ -923,7 +960,7 @@ function status() {
   expireStale(Date.now());
   return {registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
     tiers: {1: MODULE_TIERS[1].length, 2: MODULE_TIERS[2].length, 3: MODULE_TIERS[3].length},
-    leases: leaseStatus(), waiters: waiterStatus(), health: healthStatus(), net: netStatus(),
+    leases: leaseStatus(), waiters: waiterStatus(), reservationsDenied, health: healthStatus(), net: netStatus(),
     gameClock: gameClockStatus(),
     counters: {...counters}, history: history.map(entry => ({...entry})), attribution: attribution.recent(30),
     limits: {maxRoles: MAX_ROLES, maxHistory: MAX_HISTORY, staleMs: STALE_MS}};

@@ -1,14 +1,19 @@
 # Tích hợp native adapter (làn 16 chuẩn bị, làn chính quyết)
 
-Trạng thái đo 2026-12-20 trên branch `lane16-update`: adapter
-`esm/modules/00-native-adapter.mjs` có 14 resolver tự thích nghi
-(user, scene, panelManager, sceneClass/sceneId, stageModel, bag,
-roleManager, config, sceneEntry, configLv, teamModel, sceneUtil,
-taskModel, taskConfig) + selectorRows + status/fingerprint.
-Độ phủ theo lượt gọi đường chính: **1310/2508 = 52,2%** (14 đường;
-manifest hiện tại 334 đường / 2519 lượt sau khi cộng đường peek của
-status). Bundle client hiện tại: 0/334 đường gãy, 23/23 anchor sống,
-mất 0 opcode/event/panel contract (`scripts/native-diff.cjs`).
+Trạng thái đo 2026-12-20 trên branch `lane16-update` (vòng 43):
+adapter `esm/modules/00-native-adapter.mjs` có **303 resolver** tự
+thích nghi + selectorRows + status/fingerprint. Độ phủ theo lượt gọi
+đường chính: **3051/3097 = 98,5%** (303 đường; manifest 334 đường /
+3097 lượt). Bundle client hiện tại: VERDICT OK — 0/334 đường gãy,
+23/23 anchor sống, mất 0 opcode/event/panel contract
+(`scripts/native-diff.cjs`). Fuzz đổi tên đồng loạt 20 segment trên
+bundle thật (vòng 40, độ phủ 97,8%): verdict phân loại 197 đường
+gãy có resolver che / 33 không resolver (vòng 29: 120/107), ứng
+viên đổi tên top1 14/20 trên tập khó hơn (pingZhi trùng, _Cht
+trùng hai đường). Anchor resolver đào từ prototype class trong
+bundle client + anchor đọc được cho namespace (_cm/_Ic/xf/iB/Q9/
+zw/W8t). `native-diff --aux <file>` kiểm tra 6 anchor Laya của
+bundle phụ (đủ 6/6 trên bundle thật).
 
 ## Việc làn tích hợp cần làm (theo thứ tự)
 
@@ -27,25 +32,61 @@ mất 0 opcode/event/panel contract (`scripts/native-diff.cjs`).
 3. Monitor/popup hiển thị `KVPV_NATIVE.status()`:
    `fingerprint`/`changed` (game update sớm qua hash version.bin),
    `paths` khi có `fallback` (tên mới sau đổi tên), `missing` kéo dài.
-   `status()` mặc định peek (rẻ); chỉ gọi `status(true)` khi chủ động
-   chẩn đoán — quét đầy đủ khi mọi native missing tốn ~0,2-0,7s trên
-   namespace cỡ game.
+   `status()` mặc định peek (rẻ, ~0,7ms/lần); chỉ gọi `status(true)`
+   khi chủ động chẩn đoán — quét đầy đủ khi mọi native missing +
+   decoy tốn ~536ms trên namespace cỡ game (đo vòng 27, 113 resolver).
 4. Khi Abigail gửi bundle client mới: chạy
    `node scripts/native-diff.cjs <mới> <cũ> --fail-on-missing` trước
-   khi tích hợp bất cứ thứ gì; báo số đường/lượt gãy + ứng viên đổi tên
-   đã xếp theo ngữ cảnh cấu trúc.
+   khi tích hợp bất cứ thứ gì. Dòng đầu là verdict một dòng
+   (OK/WARN/BROKEN + lý do + ứng viên đổi tên hạng nhất cho đường
+   không resolver); đường gãy đã có resolver che chỉ warn kèm tên
+   resolver. Manifest lệch scan thật cũng warn.
 
 ## Rủi ro / giới hạn đã biết
 
 - Chưa live-verified: mọi resolver mới chỉ pin test synthetic
-  native + đổi tên. Cần một vòng live sau tích hợp: status 14/14
+  native + đổi tên. Cần một vòng live sau tích hợp: status 303/303
   `native`, fingerprint ổn định qua reload thường, `changed` chỉ nổ
   khi resource/path thật sự đổi.
 - Fallback quét chạm `.ins`/`.inst` của tối đa 3 ứng viên điểm anchor
   cao nhất mỗi resolver; decoy thiếu anchor bị loại trước khi chạm.
-- Đuôi dài 320 đường nhỏ ngoài adapter: diff offline che; mở resolver
-  cho từng đường không đáng chi phí bảo trì.
+- Đuôi còn lại 31 đường/46 lượt ngoài adapter: namespace/panel
+  class/anchor generic-trùng-rỗng (_HZ/_RZ/_GZ/_FZ pingZhi,
+  _kRn/_yeh rỗng); diff offline che, mở thêm lợi ích biên thấp.
 - `status()` peek: resolver mới chưa từng được gọi thì `paths` của nó
   là null dù native còn nguyên ở đường chính — peek có đọc đường chính
   nên `native` vẫn đúng, chỉ fallback path mới cần resolver chạy trước
   hoặc `status(true)`.
+
+## Tổng kết làn 16 (vòng 46)
+
+- 306 resolver, độ phủ 98,7% (3062/3103 lượt, 306/334 đường).
+- Đuôi 28 đường/41 lượt chưa phủ, phân loại: anchor rỗng
+  (_tQ._kRn, _j6._yeh, _rnt._GDn, _LJ._eBi/_fBi, _Ytt._yti),
+  prototype trùng (_HZ/_RZ/_GZ/_FZ pingZhi, _JZ equipIds,
+  _iSn pingZhi), panel class generic (_ze._rui, _We._p9i,
+  _CP._K1i._E1i), namespace không anchor đọc được
+  (_$qt, _sst, _T3), đường sâu trùng segment (_n1._sst._Cht).
+  Mở thêm các đường này rủi ro decoy lẫn nhau cao hơn lợi ích;
+  diff offline + verdict che.
+- status() peek không kích hoạt quét mới ở 306 resolver (pin
+  test vòng 46); status(true) chỉ khi chẩn đoán chủ động.
+- Chưa live-verified toàn bộ; tích hợp xong cần vòng live xác
+  nhận status 306/306 native.
+- Vòng 57 rà đuôi 28 đường với file aux (Laya/libs/ThinkingData/
+  GTM): 23 segment đuôi kiểm tra đều 0 lần xuất hiện trong mọi
+  file aux — không có anchor phụ để tách thêm, kết luận vòng 47
+  đứng vững bằng số liệu.
+
+## Cập nhật vòng 49–59
+
+- Opcode presence dạng literal có ngoặc (chống dương tính giả
+  substring); event/panel id trong số dài hơn/hex không tính.
+- Discover tier3 root nhỏ + sắp theo số key: đổi tên
+  root+mid+leaf đồng thời vẫn giải được, kể cả 12 root decoy.
+- Verdict broken khi: mất anchor/bare từng sống, mất >=3
+  event/panel từng sống, mất opcode, đường không resolver gãy.
+- Fingerprint ổn định/changed qua hot-reload đã pin; selectorRows
+  fallback ưu tiên mảng nhiều row (chống decoy 1 phần tử).
+- Trạng thái: 306 resolver, 98,7%, test 640/640, chưa
+  live-verified, khoan push.

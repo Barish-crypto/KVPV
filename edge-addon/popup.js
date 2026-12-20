@@ -55,6 +55,8 @@ function syncLines(r){
  if(opsBad.length)lines.push('Trạng thái vận hành:\n'+opsBad.join('\n'));
  lines.push(r.autoOptIn?'Tự cập nhật: ĐANG BẬT (tắt bằng TAT_TU_CAP_NHAT.bat)':'Tự cập nhật: tắt — git pull tay là đường chính'+(r.pending?' · hoặc DUYET_CAP_NHAT.bat':''));
  if(r.lastGitCheck?.status)lines.push('Kiểm tra GitHub gần nhất: '+r.lastGitCheck.status);
+ if(Number.isFinite(r.recovery?.recoveryMs)){const s=Math.round(r.recovery.recoveryMs/1000);
+   lines.push(r.recovery.recoveryMs>120000?'⚠ Hồi phục lần gần nhất chậm: '+s+'s (ngưỡng 120s)':'Hồi phục lần gần nhất: '+s+'s');}
  if(r.pending&&!r.autoOptIn)lines.push('⏳ Chờ phê duyệt: commit '+r.pending.sha+' — chạy DUYET_CAP_NHAT.bat');
  if(r.failed)lines.push('⛔ Commit '+r.failed.sha+' fail/quarantine ('+r.failed.failures+' lần): '+r.failed.reason+' — chạy DUYET_CAP_NHAT.bat để duyệt lại');
  if(r.inputClick?.enabled)lines.push('Click cấp trình duyệt: đang bật ('+(r.inputClick.reason||'')+')');

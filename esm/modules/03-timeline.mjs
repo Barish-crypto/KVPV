@@ -80,7 +80,7 @@ export function initialize(){
 
   const W=window,NS=W.KVPV||(W.KVPV={});
 
-  if(NS.timeline?.version==='10.2.2')return;
+  if(NS.timeline?.version==='10.2.5')return;
 
   const config={enabled:true, activeHoldMs:90000, maxPreview:12,
 
@@ -361,15 +361,106 @@ __esmLocal15=reservation;
 
   
 
+
+  // Lane 21 round 7: real owner estimates for the shadow planner. Every
+  // automatic event occurrence in the next 12h becomes a job whose duration
+  // is its slot length, deadline its slot end, release its slot start, and
+  // expected value derives from the owner's EVENT_SCHEDULE priority
+  // (priority 1 -> 20, priority 20 -> 1). Coverage is therefore 1 for this
+  // owner instead of the round-6 default estimates. Shadow only: the
+  // reservation order above remains the live decision.
+  let shadowCache={key:'',value:null};
+  // Round 9: learned completion durations. Only server-confirmed samples
+  // count; EWMA alpha 0.35, estimate shrinks toward the slot-length prior
+  // with pseudo-count 2 and is capped at 1.5x slot, so a few fast samples
+  // cannot make the planner recklessly optimistic.
+  const completionStats=new Map();
+  function observeCompletion(key,durationMs,confirmed){
+    if(confirmed!==true)return false;
+    const id=String(key||'').slice(0,60),duration=Number(durationMs);
+    if(!id||!(duration>0)||duration>86400000)return false;
+    const prev=completionStats.get(id);
+    completionStats.set(id,prev
+      ?{n:prev.n+1,ewmaMs:prev.ewmaMs+0.35*(duration-prev.ewmaMs)}
+      :{n:1,ewmaMs:duration});
+    if(completionStats.size>128)completionStats.delete(completionStats.keys().next().value);
+    shadowCache={key:'',value:null};
+    return true;
+  }
+  function durationEstimate(e){
+    const slotMs=Math.max(60000,(e.end-e.start)*60000);
+    const stat=completionStats.get(e.key);
+    if(!stat)return{ms:slotMs,learned:false,samples:0};
+    const blended=(slotMs*2+stat.ewmaMs*stat.n)/(2+stat.n);
+    return{ms:Math.max(60000,Math.min(slotMs*1.5,blended)),learned:true,samples:stat.n};
+  }
+  function shadowPlan({atMs=Date.now(),flags:cfg=null}={}){
+    const planner=W.KVPV_BOT_MANAGER?.planJobs;
+    if(typeof planner!=='function')return null;
+    const flagSig=cfg?Object.values(flags).map(f=>cfg[f]===false?'0':'1').join(''):'null';
+    const cacheKey=Math.floor(atMs/60000)+'|'+registered.length+'|'+flagSig;
+    if(shadowCache.key===cacheKey&&shadowCache.value)return shadowCache.value;
+    const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
+    const seen=new Set(),jobs=[],events=[];let learnedJobs=0,completionSamples=0;
+    for(const e of all){
+      if(e.end<=n||e.start>=n+720||seen.has(e.key))continue;
+      seen.add(e.key);
+      events.push(e);
+      const estimate=durationEstimate(e);
+      if(estimate.learned){learnedJobs++;completionSamples+=estimate.samples;}
+      jobs.push({id:e.key,tier:1,
+        durationMs:estimate.ms,
+        expectedValue:Math.max(1,21-(Number(e.priority)||10)),
+        releaseMs:atMs+(e.start-n)*60000,
+        deadlineMs:atMs+(e.end-n)*60000});
+    }
+    const result=planner(jobs,{now:atMs});
+    const plannedOrder=result.plan.map(job=>job.id);
+    // Round 8 divergence: replay the live ordering rule (active first by
+    // priority/end, then upcoming by start/priority) over the same jobs and
+    // simulate it sequentially, so the shadow gain is a measured EV delta
+    // rather than an assertion. Live reservation remains untouched.
+    const jobById=new Map(jobs.map(job=>[job.id,job]));
+    const currentOrder=events.slice().sort((a,b)=>{
+      const activeA=n>=a.start&&n<a.end,activeB=n>=b.start&&n<b.end;
+      return Number(activeB)-Number(activeA)||
+        (activeA?a.priority-b.priority||a.end-b.end:a.start-b.start||a.priority-b.priority)||
+        a.key.localeCompare(b.key);
+    }).map(e=>e.key);
+    let cursor=atMs,currentExpectedValueOnTime=0;
+    for(const id of currentOrder){
+      const job=jobById.get(id);
+      cursor=Math.max(cursor,job.releaseMs)+job.durationMs;
+      if(cursor<=job.deadlineMs)currentExpectedValueOnTime+=job.expectedValue;
+    }
+    const rank=new Map(plannedOrder.map((id,index)=>[id,index]));
+    let inversions=0,firstDivergenceIndex=-1;
+    for(let i=0;i<currentOrder.length;i++){
+      if(firstDivergenceIndex<0&&currentOrder[i]!==plannedOrder[i])firstDivergenceIndex=i;
+      for(let j=i+1;j<currentOrder.length;j++)
+        if(rank.get(currentOrder[i])>rank.get(currentOrder[j]))inversions++;
+    }
+    const value={jobs:jobs.length,coverage:jobs.length?1:0,
+      plannedOrder,currentOrder,
+      expectedValueOnTime:result.expectedValueOnTime,
+      currentExpectedValueOnTime,
+      evDelta:result.expectedValueOnTime-currentExpectedValueOnTime,
+      inversions,firstDivergenceIndex,
+      lateCount:result.lateCount,exactTiers:result.exactTiers,learnedJobs,completionSamples};
+    shadowCache={key:cacheKey,value};
+    return value;
+  }
+
+
   function status(atMs=Date.now(),cfg=__getKVPV0()?.config||null){
 
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
 
-    return {version:'10.2.2',enabled:config.enabled,scheduleLoaded:registered.length>0,
+    return {version:'10.2.5',enabled:config.enabled,scheduleLoaded:registered.length>0,
 
       eventSlots:registered.length,vietnamDate:clock.key,vietnamTime:clock.hhmm,
 
-      reservation:reservation({atMs,flags:cfg}),
+      reservation:reservation({atMs,flags:cfg}),shadowPlan:shadowPlan({atMs,flags:cfg}),
 
       // Same order the reservation uses, so the panel shows which event would
       // actually win instead of the raw schedule order.
@@ -383,9 +474,9 @@ __esmLocal15=reservation;
 __esmLocal17=status;
 
 
-  NS.timeline=Object.freeze({version:'10.2.2',config,setSchedule,setReadiness,
+  NS.timeline=Object.freeze({version:'10.2.5',config,setSchedule,setReadiness,
 
-    activeAuto,reservation,status,start(){
+    activeAuto,reservation,shadowPlan,observeCompletion,status,start(){
 __esmLocal22=__captureESMMethod(this,"start","init");
 config.enabled=true;return status();},
 
