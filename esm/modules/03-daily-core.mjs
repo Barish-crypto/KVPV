@@ -1725,8 +1725,13 @@ __esmLocal68=tuLaNewDay;
 __esmLocal69=tuLaNotice;
 
   function tuLaRefreshRewards(t){
+    tuLaNewDay();
     const d=tuLaData();
-    if(!C.tuLaClaimReward||!d.inside||!d.r||!d.m)return;
+    if(!C.tuLaClaimReward||!d.r||!d.m)return;
+    // Native Tnff/ToVt have no scene condition and the panel claims
+    // outside the arena: a state-1 reward left after leaving/time-end
+    // must still be claimed from a common map, not stranded forever.
+    if(!d.inside&&!common())return;
     // Read-only refresh every minute; gameplay stays under the native combat AI.
     if(t-tuLaLastClaimQuery>60000&&typeof d.r.getShuraArenaTaskInfo==='function'){
       tuLaLastClaimQuery=t;d.r.getShuraArenaTaskInfo();
@@ -3803,9 +3808,10 @@ __esmLocal193=starHighestUnlocked;
       teamReset();due.tinhthan=t+Math.max(C.tinhThanMs,j.step==='exiting'?C.tinhThanMs:600000);starFightSince=0;
       return finish(j.step==='exiting','Đã rời Tinh Thần');
     }
-    if (scene()!==34) return;
+    if (scene()!==34) {if(!j.target.foreignAt)j.target.foreignAt=t;else if(t-j.target.foreignAt>30000)return finish(false,'Tinh Thần bị kéo sang cảnh lạ, tự bỏ job',60000);return;}
+    if(j.target.foreignAt)j.target.foreignAt=0;
     teamTick(r,t);
-    if (j.step==='team_only') return;
+    if (j.step==='team_only') {if(t-j.at>180000){exitDungeon();j.step='exiting';j.at=t;log('🌟 Tinh Thần team_only quá 180s, tự thoát');}return;}
     if (j.step==='exiting') {
       if (t-j.at>45000) return finish(false,'Thoát Tinh Thần quá thời gian',300000);
       return;
@@ -4240,6 +4246,11 @@ __esmLocal233=enter;
     id=Number(id);
     if(![36,37,44,377].includes(id)||!red(id))return {handled:false,reason:'red_dot_inactive'};
     if(now()<redDotNextAt[id])return {handled:false,reason:'red_dot_dispatch_cooldown'};
+    // finish() backoff (blocks[]) is the failure cooldown; without this the
+    // 10s dispatch cooldown alone re-entered a failing job every ~15-55s
+    // forever, holding the job slot and starving other daily work.
+    const typeById={36:'bossnhom',37:'yeuvuong',44:'manhoang',377:'tienduyen'};
+    if(blocked(typeById[id]))return {handled:false,reason:'job_backoff',nextAt:blocks[typeById[id]]};
     if(job)return {handled:job.redDotId===id,reason:job.redDotId===id?'job_running':'another_job_running'};
     if(!common()||inTeam()||inMission()||_Ba?._rJ?._O$?.ins?.isDead===true)
       return {handled:false,reason:'unsafe_scene_context'};
@@ -4304,6 +4315,8 @@ __esmLocal240=resumeDeferredRedDotJob;
     try{configureTimeline();}
     catch(e){diagWarn('redDotTimeline','[LỊCH KVPV] Lỗi configureTimeline (red-dot tick vẫn chạy):',e);}
     const t=now();
+    // Claim leftover Tu La rewards even with no job / outside the arena.
+    try{if(tuLaClock().m>=1230)tuLaRefreshRewards(t);}catch(e){diagWarn('tuLaReward','[TU LA] Lỗi claim thưởng sót:',e);}
     if(t>=redDotEventCheckAt){
       redDotEventCheckAt=t+250;
       try{
@@ -5039,10 +5052,26 @@ __esmLocal271=reset;
   // gate guards, counting it would self-block. The daily timer may be
   // owned by 04-engine/red-dot, so API presence means owner loaded and
   // per-job config-off is the recorded policy exclusion.
+  const unknownSince=new Map();
   function remainingWork(){
     const at=now(),items=[],seen=new Set();
+    vinhSyncDay();dcSyncDay();
+    // Ghost 03 job: tick() is dead (timer never assigned), only redDotTick
+    // drives this closure. Red off => nobody drives it, yet it reported
+    // current_job actionable forever. Release it for the 04 engine.
+    if(job&&__getKVPV7()?.ownsProgression?.()!==true){
+      deferredRedDotJob=null;
+      finish(false,'red-dot tắt, job 03 không ai lái, tự nhả cho engine');
+    }
     const add=(id,label,state,reason,nextAt=null)=>{
       if(seen.has(id))return;seen.add(id);
+      // Unknown must not block quest-first forever: after 10 continuous
+      // minutes it degrades to deferred with a recheck time.
+      if(state==='unknown'){
+        const key=id+'/'+reason,first=unknownSince.get(key);
+        if(first===undefined)unknownSince.set(key,at);
+        else if(at-first>600000){state='deferred';nextAt=at+600000;reason='unknown_stale_deferred:'+reason;}
+      }else for(const k of unknownSince.keys())if(k.startsWith(id+'/'))unknownSince.delete(k);
       items.push({id,label,state,reason,nextAt,owner:'daily'});};
     const slice=(quality,unknownReason)=>({source:'daily',actor,at,ttlMs:3000,
       enabled:true,manualOff:false,quality,unknownReason,items});
@@ -5146,7 +5175,7 @@ __esmLocal271=reset;
       untimed('tienduyen','Phó Bản Tiên Duyên',C.enableTienDuyen,()=>{
         const d=tienDuyenData();
         if(!d)add('tienduyen','Phó Bản Tiên Duyên','unknown','model_missing');
-        else if(!d.readied)add('tienduyen','Phó Bản Tiên Duyên','unknown','remaining_not_loaded');
+        else if(!d.readied){try{startTienDuyen(d);}catch(e){}add('tienduyen','Phó Bản Tiên Duyên','unknown','remaining_not_loaded');}
         else if(!d.married)add('tienduyen','Phó Bản Tiên Duyên','excluded','not_married');
         else if(d.remaining>0&&C.tienDuyenNoMerge&&d.merge)
           add('tienduyen','Phó Bản Tiên Duyên','excluded','merge_enabled_policy');

@@ -221,8 +221,8 @@ export function initialize(){
 
   const S={enabled:true,timer:null,lease:false,phase:'WAITING',reason:'starting',lastError:'',
 
-    lastRefresh:-Infinity,lastEntry:-Infinity,lastAction:-Infinity,lastTableHook:-Infinity,tableHook:false,idleSince:null,action:'',bossCombatOcc:null,infiniteFight:false,eventExitAt:0,stageAuto:null,hooks:[],bossTrialAt:0,bossQuotaSeen:null,bossFailures:0,bossCandidates:[],manualInside:false,
-    bossRespawnPending:false,lastBossTargetLevel:0,exitTries:0,exitGaveUp:false,
+    lastRefresh:-Infinity,lastEntry:-Infinity,lastAction:-Infinity,lastTableHook:-Infinity,tableHook:false,idleSince:null,action:'',bossCombatOcc:null,infiniteFight:false,eventExitAt:0,stageAuto:null,hooks:[],bossTrialAt:0,bossQuotaSeen:null,bossFailures:0,bossCandidates:[],manualInside:false,manualInsideSince:0,bossWanted:0,bossMismatch:false,bossMismatchCount:0,bossMismatchKey:'',bossMismatchSince:0,bossAdaptedLevel:0,
+    bossRespawnPending:false,lastBossTargetLevel:0,exitTries:0,exitGaveUp:false,deadSince:0,
     infinite:{witnessed:{},defeated:{},diedAt:{},unseenAt:{},selected:null,lastSelectAt:0,donePending:false,exitAttempts:0,exitAt:0,blockedAt:0,gaveUp:false,entryMarked:false}};
 
   if(carry?.actor===actor&&Number.isFinite(carry.lastEntry))S.lastEntry=carry.lastEntry;
@@ -275,10 +275,21 @@ export function initialize(){
     S.bossCandidates=[...new Set(candidates.map(__captureESMFunction((__esmLocal15=(x=>x.level)),"")))];
     const pool=candidates.filter(__captureESMFunction((__esmLocal16=(x=>Number(x.row[1])===bossLayer())),""));
     const used=Number(m?.getMACurPsNum?.())||0;
-    const wanted=manualBossLevel??bossOrder[Math.min(used,bossOrder.length-1)];
+    const wanted=manualBossLevel??(S.bossAdaptedLevel||bossOrder[Math.min(used,bossOrder.length-1)]);
     const preferred=pool.find(__captureESMFunction((__esmLocal17=(x=>x.level===wanted)),""))||pool.find(__captureESMFunction((__esmLocal18=(x=>x.level>wanted)),""))||pool[0];
     const boss=preferred?.row;
     if(preferred)bossLevel=preferred.level;
+    // Fallback to a different boss level must never be silent: expose
+    // wanted vs actual and count each distinct mismatch once.
+    S.bossWanted=wanted;S.bossMismatch=!!preferred&&preferred.level!==wanted;
+    const mismatchKey=S.bossMismatch?wanted+'/'+preferred.level:'';
+    if(mismatchKey&&mismatchKey!==S.bossMismatchKey){S.bossMismatchCount++;S.bossMismatchSince=Date.now();}
+    if(!mismatchKey)S.bossMismatchSince=0;
+    S.bossMismatchKey=mismatchKey;
+    // Same mismatch for 30s: the wanted row is not coming back this
+    // session, adopt the actual level instead of only counting it.
+    if(mismatchKey&&manualBossLevel==null&&Date.now()-S.bossMismatchSince>=30000)
+      S.bossAdaptedLevel=preferred.level;
 
     // Scene ID and native configured map IDs are authoritative even if
     // the floor model has not synchronized after a manual teleport.
@@ -300,7 +311,11 @@ export function initialize(){
 
       const valid=known&&!!row&&Number.isFinite(used)&&used>=0&&Number.isFinite(max)&&max>0;
 
-      return {row,used,max,limit:Math.min(cap,max),remaining:valid?Math.max(0,Math.min(cap,max)-used):null};
+      // Native max is authoritative (boss cfg 232003 via getMAMaxPsNum,
+      // collection max via getNpcCollectionMaxNum): a hard bot cap goes
+      // stale when the game retunes quotas. Cap is only the fallback
+      // display limit while native data is not yet valid.
+      return {row,used,max,limit:valid?max:cap,remaining:valid?Math.max(0,max-used):null};
 
     })),"quota");
 
@@ -671,8 +686,8 @@ __esmLocal47=exit;
       }
     }
     if(handleInfinite(now))return;
-    if(d.inside&&!S.lease&&S.phase!=='ENTERING')S.manualInside=true;
-    if(!d.inside)S.manualInside=false;
+    if(d.inside&&!S.lease&&S.phase!=='ENTERING'){if(!S.manualInside)S.manualInsideSince=now;S.manualInside=true;}
+    if(!d.inside){S.manualInside=false;S.manualInsideSince=0;}
     if(d.known&&d.boss.remaining!==null){
       const count=d.boss.used;
       if(S.bossQuotaSeen===null)S.bossQuotaSeen=count;
@@ -812,7 +827,16 @@ __esmLocal47=exit;
 
     if(!todo.length){if(S.manualInside){S.reason='manual_floor2_complete_no_auto_exit';return;}exit('daily_quotas_completed');return;}
 
-    if(user()?.isDead===true){S.reason='waiting_native_revive';return;}
+    if(user()?.isDead===true){
+      // Native revive (component/panel countdown) normally fires on its own;
+      // waiting forever parks the combat lease and blocks daily/quest. Give
+      // it a bounded window, then leave and let other work run. A manually
+      // entered map is the player's: report the timeout, do not exit it.
+      if(!S.deadSince)S.deadSince=now;
+      if(now-S.deadSince>=45000&&!S.manualInside){S.deadSince=0;exit('revive_timeout_exit');return;}
+      S.reason=now-S.deadSince>=45000?'waiting_native_revive_timeout':'waiting_native_revive';return;
+    }
+    S.deadSince=0;
 
     if(W._Ba?._K_t?._Z7t?.ins?.gathering){S.reason='native_gathering';return;}
 
@@ -836,7 +860,15 @@ __esmLocal47=exit;
         S.action='';S.lastAction=-Infinity;S.idleSince=null;S.lastRefresh=-Infinity;refresh();
         exit('phoenix_collect_stall_90s');return;
       }
-      // Phượng Huyết / boss waiting is part of the quest: stay in the map.
+      // Boss-only respawn wait: parking in the map holds the combat lease
+      // for up to the 2h respawn and blocks daily/quest. Leave after 90s;
+      // the outside path only re-enters when getMABossIsLive is true again.
+      // A manually entered map stays the player's.
+      const bossOnly=d.boss.remaining>0&&d.phoenix.remaining===0&&!dragonPending;
+      if(bossOnly&&now-S.idleSince>=90000&&!S.manualInside){
+        S.action='';S.lastAction=-Infinity;S.idleSince=null;
+        exit('boss_respawn_wait_exit');return;
+      }
       return;
     }
 
@@ -1016,6 +1048,8 @@ __esmLocal63=basicBossTick;
       target_layer_locked:'tầng boss chưa mở',
       scene_reserved:'module khác đang giữ lượt scene',
       waiting_native_revive:'đang chờ hồi sinh',
+      waiting_native_revive_timeout:'chờ hồi sinh quá 45 giây trong map thủ công, không tự thoát',
+      revive_timeout_exit:'chờ hồi sinh quá 45 giây, đã thoát map nhường việc khác',
       native_gathering:'nhân vật đang hái (native gathering)',
       priority_quest:'nhường cho nhiệm vụ ưu tiên',
       waiting_exit_confirmation:'chờ server xác nhận thoát map',
@@ -1025,6 +1059,7 @@ __esmLocal63=basicBossTick;
       boss_stall_max_retries:'boss tầng 2 đứng quá lâu, đang thử lại tại chỗ (không thoát map)',
       phoenix_collect_recheck:'Phượng Huyết không báo sống, đang làm mới bảng node native',
       phoenix_collect_stall_90s:'Phượng Huyết không acknowledged sau 90 giây, đang vào lại map để dựng lại node',
+      boss_respawn_wait_exit:'chờ boss hồi quá 90 giây, đã thoát map nhường việc khác, boss sống lại sẽ vào',
       server_daily_quotas_completed:'đã xong hạn mức ngày',
       three_server_confirmed_boss_kills_daily_continue:'đã đủ 3 boss, chuyển việc khác',
       manual_floor2_complete_no_auto_exit:'map thủ công: xong nhưng không tự thoát',
@@ -1062,7 +1097,11 @@ __esmLocal63=basicBossTick;
       infiniteUnseen:Object.keys(S.infinite.unseenAt||{}).length,
       availableBossLevels:[...S.bossCandidates],bossFailures:S.bossFailures,
 
-      bossLayer:bossLayer(),manualInside:S.manualInside,
+      bossLayer:bossLayer(),manualInside:S.manualInside,manualInsideAgeMs:S.manualInside&&S.manualInsideSince?Date.now()-S.manualInsideSince:0,bossWanted:S.bossWanted,bossMismatch:S.bossMismatch,bossMismatchCount:S.bossMismatchCount,bossAdaptedLevel:S.bossAdaptedLevel||null,
+      // Server-written native auto flag: distinguishes "native auto off"
+      // from "bot hook is holding the native MA sequence back".
+      nativeAutoEnter:model()?.autoEnter===true?true:model()?.autoEnter===false?false:null,
+      deadSinceMs:S.deadSince?Date.now()-S.deadSince:0,
 
       quota:snapshot(),
 

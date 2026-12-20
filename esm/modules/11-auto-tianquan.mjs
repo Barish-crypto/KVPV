@@ -93,7 +93,7 @@ export function initialize(){
     // "exit" per real departure from a TQ instance, one "enter" per accepted
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
-    loop:{stages:0,exits:0,enters:0,lastAt:0,wasInside:false,insideKey:'',key:''},
+    loop:{stages:0,exits:0,enters:0,confirmedEnters:0,pendingEntryAt:0,entryTimeouts:0,lastAt:0,wasInside:false,insideKey:'',key:''},
     autoLatch:{key:'',since:0,at:0,clears:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -283,7 +283,7 @@ export function initialize(){
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
     if(!pressStageAuto(gate.m,gate.scene,'entries','entry_pressed',true))return false;
-    autoVuot.loop.enters++;autoVuot.loop.lastAt=Date.now();
+    autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();
     return true;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
@@ -324,6 +324,9 @@ export function initialize(){
     // a direct TQ -> Linh Lung handoff is also one exit, not a missing one.
     const insideFar=FAR_SCOPES.includes(String(scope?.kind??''))&&scope?.inside===true;
     if(insideFar){
+      // Press != entry (native dedupe/retry/mover wait): only an observed
+      // inside scope confirms the pending entry press.
+      if(autoVuot.loop.pendingEntryAt){autoVuot.loop.confirmedEnters++;autoVuot.loop.pendingEntryAt=0;}
       if(autoVuot.loop.wasInside&&autoVuot.loop.insideKey&&autoVuot.loop.insideKey!==String(scope.kind)){
         autoVuot.loop.exits++;autoVuot.loop.lastAt=Date.now();
       }
@@ -331,6 +334,13 @@ export function initialize(){
     }else if(autoVuot.loop.wasInside){
       autoVuot.loop.wasInside=false;autoVuot.loop.insideKey='';
       autoVuot.loop.exits++;autoVuot.loop.lastAt=Date.now();
+    }
+    // Pending entry press unconfirmed for 30s is a failed entry, not a
+    // wait: clear it so enterFromCommon can press again instead of the
+    // stale press masking a stuck entry forever.
+    if(!insideFar&&autoVuot.loop.pendingEntryAt&&Date.now()-autoVuot.loop.pendingEntryAt>=30000){
+      autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts++;
+      autoVuot.entryArmed=false;autoVuot.lastReason='entry_pending_timeout';
     }
     if(scope?.inside!==true){
       if(enterFromCommon(scope))return;
@@ -440,10 +450,13 @@ export function initialize(){
         autoVuot.nativeAuto=false;autoVuot.lastReason='stale_map_auto_cleared';return;
       }
       const gate=stageGate('tq-auto-map-entry',true,true,scope);
-      if(gate){
-        pressStageAuto(gate.m,gate.scene,'pressed','entry_pressed_from_stage_map',true);
+      if(gate&&pressStageAuto(gate.m,gate.scene,'pressed','entry_pressed_from_stage_map',true)){
+        // Count only a press that actually armed native entry. A refused
+        // press (quest-first, native write/challenge error) used to inflate
+        // mapEntries/loop.enters, so the loop counters claimed re-entry
+        // progress while the actor never moved.
         autoVuot.mapEntries++;
-        autoVuot.loop.enters++;autoVuot.loop.lastAt=Date.now();
+        autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();
       }
       return;
     }
@@ -565,7 +578,7 @@ export function initialize(){
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,
-        loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,enters:autoVuot.loop.enters,
+        loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,enters:autoVuot.loop.enters,confirmedEnters:autoVuot.loop.confirmedEnters,pendingEntryAgeMs:autoVuot.loop.pendingEntryAt?Date.now()-autoVuot.loop.pendingEntryAt:0,entryTimeouts:autoVuot.loop.entryTimeouts,
           inside:autoVuot.loop.wasInside,insideKey:autoVuot.loop.insideKey||'',
           lastAt:autoVuot.loop.lastAt||null,stageKey:autoVuot.loop.key||null},
         maintain:{rewrites:autoVuot.maintain.rewrites,key:autoVuot.maintain.key||null},

@@ -432,7 +432,7 @@ function tick(){
  if(!keeperScope(scope)){releaseHook();stopOwnPath();S.reason=crystalMap()?'crystal_no_standoff':'outside_scope';return;}
  if((scope?.effectiveKind??scope?.kind)==='EXPEDITION'&&!targetEligible(scope,target)&&typeof combat?.setTarget==='function'){
   const boss=__getKVPV3()?.expeditionFinalTarget?.();
-  if(boss&&boss!==target){combat.setTarget(boss);target=combat.target||boss;}
+  if(boss&&boss!==target){combat.setTarget(boss);target=combat.target;}
  }
  // Target reacquire ladder. Every far-ring controller gates on targetEligible(),
  // and nothing re-selected the Boss once the native target was lost: 09 yields

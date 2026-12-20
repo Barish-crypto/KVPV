@@ -585,6 +585,14 @@ __esmLocal1=activity;
   const COMPANION_LABELS=Object.freeze({pet:'Linh Thú',fuwa:'Phúc Oa',ride:'Ngự Thú',
     than_thu:'Thần Thú',mansion:'Dinh Thự'});
   const COMPANION_KEYS=Object.freeze(['pet','fuwa','ride','than_thu','mansion']);
+  // Static labels for panel ids verified in code/live; unknown ids stay
+  // unlabeled rather than guessed. Module const: rebuilt per context()
+  // before, pure allocation churn on the heartbeat path.
+  const PANEL_LABELS=Object.freeze({12:'xac-nhan',22:'ket-qua-thang',23:'ket-qua-thua',
+    31:'online-reward',49:'ket-qua',50:'ket-qua',92:'showcase',96:'loi-ich-roi-mang',
+    118:'nap-dau',138:'chon-thuong',212:'chuc-mung',372:'quick-buy',675:'mat-ket-noi',
+    676:'ket-noi-lai',802:'quick-buy',903:'auction',904:'auction',905:'auction',
+    1293:'ket-qua',1766:'chon-thuong',2013:'ket-qua'});
   const unk=reason=>'? ('+reason+')';
   const agoText=(at,now)=>at?Math.max(0,Math.round((now-at)/100)/10)+'s trước':
     '? (cast_time_unknown)';
@@ -870,6 +878,12 @@ __esmLocal1=activity;
         const openForMs=Date.now()-(panelsCache.firstSeen?.[id]||Date.now());
         if(openForMs>60000)panels.stuck.push({id,openForMs});
       }
+    panels.labels={};panels.openForMs={};
+    if(panels.open)for(const id of panels.open){
+      if(PANEL_LABELS[id])panels.labels[id]=PANEL_LABELS[id];
+      const since=panelsCache.actor===current?panelsCache.firstSeen?.[id]:null;
+      if(since)panels.openForMs[id]=Math.max(0,Date.now()-since);
+    }
     // Pending: chấm đỏ status() nặng (probe hàng loạt) nên không đọc ở đây;
     // monitor EVAL đã có pending[] từ status của nó. Daily từ quickState rẻ.
     const questFirst=farRingGate({force:options?.force===true});
@@ -1731,6 +1745,8 @@ __esmLocal2=plan;
     snapshot,analyse,
     // Context awareness: ảnh chụp đọc được + heartbeat ring/log, kill-switch riêng.
     context,remainingWork,farRingGate,
+    // One bounded line for popup/monitor, reusing the context cache.
+    summary:()=>{try{return context().line.slice(0,600);}catch(_){return 'context unavailable';}},
     heartbeat:Object.freeze({config:contextEngine,status:heartbeatStatus,
       log:limit=>heartbeatRing.slice(-Math.max(1,Math.min(60,Number(limit)||20)))
         .map(row=>({...row})),

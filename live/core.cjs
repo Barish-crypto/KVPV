@@ -94,17 +94,24 @@ function queueInjection(run){
 
 const probe=`(() => {
  const W=window,p=W._Ba?._rJ?._O$?.ins,actor=String(p?.actorId||'');
- if(!p||!(/^[1-9]\\d{4,24}$/).test(actor))return {ready:false};
+ // Ops classification (lane 13): distinguish hidden-tab throttling, WebGL
+ // context loss, socket disconnect panels from a truly hung renderer.
+ // All reads are cheap and fail-soft; panel manager global may be absent.
+ const ops={visibility:String(document.visibilityState||''),webglLost:W._Sa?.isContxtLst===true,webglRestored:W._Sa?.isCtRstord===true,
+   socketOpen:typeof W._v?.ins?.isOpen==='boolean'?W._v.ins.isOpen:null,
+   panel675:(()=>{try{return W._j?.ins?.isOpened?.(675)===true;}catch(_){return false;}})(),
+   panel676:(()=>{try{return W._j?.ins?.isOpened?.(676)===true;}catch(_){return false;}})()};
+ if(!p||!(/^[1-9]\\d{4,24}$/).test(actor))return {ready:false,...ops};
  // The report snapshot and its CDP transfer were removed with the dashboard.
  // The probe only resolves the actor and runtime state needed to inject FULL.
- if(!W._ft||!W._Sa)return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_runtime'};
- if(W.__KVPV_UNIVERSAL_HALTED||W.KVPV_V1&&String(W.__KVPV_OWN_ACTOR_ID)!==actor)return {ready:false,actor,reason:'account_changed_open_new_tab'};
- if(p.isDead===true)return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_revive'};
+ if(!W._ft||!W._Sa)return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_runtime',...ops};
+ if(W.__KVPV_UNIVERSAL_HALTED||W.KVPV_V1&&String(W.__KVPV_OWN_ACTOR_ID)!==actor)return {ready:false,actor,reason:'account_changed_open_new_tab',...ops};
+ if(p.isDead===true)return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_revive',...ops};
  const types=W._d?._Yct,world=W._C?._Ba?.instance,role=world?.getRole?.(Number(actor))||world?.getRole?.(actor);
- if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_components'};
+ if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_components',...ops};
  const ctl=W.KVPV_DESKTOP_CONTROL?.status?.()||{};
  return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:!W.__KVPV_LIVE_BUILD&&Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null,
-   controlReason:String(ctl.reason||''),rejectedProfile:String(ctl.rejectedProfile||'')};
+   controlReason:String(ctl.reason||''),rejectedProfile:String(ctl.rejectedProfile||''),...ops};
 })()`;
 
 // The game lives in a cross-origin iframe. A physical key can land on the
@@ -232,10 +239,25 @@ class GameBridge{
       // Keep advertising the actor for heartbeats even before the runtime is
       // ready, but mark it so dashboard actions cannot target a tab that is
       // still switching actors or waiting for revive.
-      if(state?.actor)this.contextActors.set(key,{actor:String(state.actor),ready:state.ready===true,at:Date.now()});
+      const ops={visibility:String(state?.visibility||''),webglLost:state?.webglLost===true,socketOpen:typeof state?.socketOpen==='boolean'?state.socketOpen:null,panel675:state?.panel675===true,panel676:state?.panel676===true};
+      if(state?.actor)this.contextActors.set(key,{actor:String(state.actor),ready:state.ready===true,at:Date.now(),...ops});
       else this.contextActors.delete(key);
-      if(state?.actor&&state.loaded)this.contextBuilds.set(key,{actor:String(state.actor),build:String(state.loaded),at:Date.now()});
+      if(state?.actor&&state.loaded)this.contextBuilds.set(key,{actor:String(state.actor),build:String(state.loaded),at:Date.now(),...ops});
       else if(!state?.actor)this.contextBuilds.delete(key);
+      // WebGL context lost and not restored for 30s: the canvas will not
+      // recover by waiting (and the client already alerted). Bounded
+      // reload, same budget as build reloads.
+      if(state?.webglLost&&!state?.webglRestored){
+        if(!this.webglLostSince)this.webglLostSince=new Map();
+        const since=this.webglLostSince.get(key)||Date.now();
+        this.webglLostSince.set(key,since);
+        if(Date.now()-since>=30000&&this.reloadAllowed(this.buildReloads,String(state?.actor||key)+'|webgl_lost',Date.now())){
+          this.webglLostSince.delete(key);
+          this.log('WEBGL CONTEXT LOST — tự tải lại tab');
+          try{await this.cdp.send('Page.reload',{ignoreCache:false},context.sessionId);}catch(_){}
+          this.nextProbeAt.set(key,Date.now()+10000);return;
+        }
+      }else this.webglLostSince?.delete(key);
       // Top/other frames have no game actor; install the one-way key bridge
       // there so physical skill keys reach the game iframe even when the
       // top document owns focus. The game frame itself is never re-injected.
@@ -345,7 +367,14 @@ class GameBridge{
       if(now-record.at>heartbeatLeaseMs)continue;
       const id=record.actor+'|'+record.build;
       if(seen.has(id))continue;
-      seen.add(id);out.push({actor:record.actor,build:record.build});
+      // Ops fields only when abnormal, so the normal shape stays {actor,build}.
+      const ops={};
+      if(record.visibility==='hidden')ops.visibility='hidden';
+      if(record.webglLost===true)ops.webglLost=true;
+      if(record.socketOpen===false)ops.socketOpen=false;
+      if(record.panel675===true)ops.panel675=true;
+      if(record.panel676===true)ops.panel676=true;
+      seen.add(id);out.push({actor:record.actor,build:record.build,...ops});
     }
     return out;
   }

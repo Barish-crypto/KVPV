@@ -132,6 +132,15 @@ function companionLaneStatus(){
     skills:companionSkillStatus(elapsed),
     lastLane:companionLanes.lastLane,recent:companionLanes.recent.slice()};
 }
+function companionLaneLite(){
+  // Pollers (freeze-heal, companion adaptive rate) read only enabled,
+  // damagePerSec and per-skill damage; skip the damage/events/recent copies.
+  const elapsed=Math.max(1000,Math.min(companionLanes.windowMs,Date.now()-(companionLanes.lastAt||Date.now()-companionLanes.windowMs)));
+  const damagePerSec={};
+  for(const lane of companionLanes.lanes)
+    damagePerSec[lane]=Math.round((companionLanes.damage[lane]||0)*1000/elapsed);
+  return {enabled:companionLanes.enabled,damagePerSec,skills:companionSkillStatus(elapsed)};
+}
 // Optional strict chain: one cast is armed at commit time and the next sweep is
 // blocked until a unique matching server damage event confirms it. This cannot
 // make a server hit happen; it only prevents the client from firing the next
@@ -749,7 +758,7 @@ __esmLocal10=status;
    // Freeze-heal only needs cast counters; full status copies skill arrays
    // and per-map rotation maps.
    statusLite:()=>({enabled:S.enabled,castVerification:{confirmed:verify.confirmed},
-     companionLanes:companionLaneStatus(),
+     companionLanes:companionLaneLite(),
      rotation:{casts:rotation.total,lastAt:rotation.lastAt}})});
  W.KVPV_COMBAT_VISUAL=Object.freeze({configure:configureVisual,status:visualStatus,enabled:visualEnabled,
    sync:syncVisualHook,start:startVisual,stop:stopVisual,sampleGovernor:sampleVisualGovernor});

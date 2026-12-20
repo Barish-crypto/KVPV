@@ -384,11 +384,11 @@ const capability={
 
  tien_ton:['partial-auto','Tu bat che do ghep tu dong va gui yeu cau ghep native; khong dieu khien tran dau'],
 
- diet_tho_hao:['schedule','Chi co model BOSS Tho Hao; chua xac minh lenh tham chien'],
+ diet_tho_hao:['partial-auto','62-event-priority tu vao 2411/2412, ACK bang map; danh boss do combat owner'],
 
  tranh_ba_tu_phuong:['schedule','Chua co executor vao/danh'],
 
- tien_ma:['schedule','Chua xac minh lenh vao chien truong'],
+ tien_ma:['partial-auto','62-event-priority tu vao 2191-2194, ACK bang map; danh do combat owner'],
 
  tien_duyen_tac_chien:['partial-auto','Da xac minh tu vao map 2811/2813; phan moi Tien Lu chua xu ly'],
 
@@ -396,7 +396,7 @@ const capability={
 
  sa_thanh:['partial-auto','Da xac minh vao map 3101/3102, chua auto toan bo PK'],
 
- tam_tien:['schedule','Chua xac minh executor'],
+ tam_tien:['auto','60-quiz-auto: tu vao 6901, tra loi tu kho server-confirmed, nhan thuong diem; 62 giu stage'],
 
  thien_the:['auto','Module 14 rqEtScene(7101), fc903']};
 
@@ -467,7 +467,10 @@ function range(s,c){const [a,b]=s.split('-');if(!a||!b)return false;
 
  const conv=__captureESMFunction((__esmLocal16=(z=>{const [h,m]=z.split(':').map(Number);return h*60+m;})),"conv");
 
- return c.minute>=conv(a)&&c.minute<conv(b);
+ const from=conv(a),to=conv(b);
+ // Overnight slots (e.g. 06:00-03:00 in the Daily calendar) wrap midnight;
+ // the plain from<=minute<to test could never be active for them.
+ return from<=to?c.minute>=from&&c.minute<to:c.minute>=from||c.minute<to;
 
 }
 __esmLocal15=range;
@@ -489,9 +492,13 @@ function eventTime(item,c){
 __esmLocal17=eventTime;
 
 
+let lichCache=null,lichCacheAt=0;
 function describe(k){
 
- const source=(D.lichEvents?.()||[]).find(__captureESMFunction((__esmLocal21=(x=>x.key===k)),"")), t=eventTime(source,clock());
+ // watch() probes every key each poll; lichEvents() rebuilds the whole
+ // calendar per call. Cache it for 1s (slots are minute-granular).
+ if(!lichCache||Date.now()-lichCacheAt>1000){lichCache=D.lichEvents?.()||[];lichCacheAt=Date.now();}
+ const source=lichCache.find(__captureESMFunction((__esmLocal21=(x=>x.key===k)),"")), t=eventTime(source,clock());
 
  return {key:k,name:source?.name||labels[k],mode:capability[k][0],note:capability[k][1],
 

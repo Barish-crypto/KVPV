@@ -83,7 +83,7 @@ const MODULE_TIERS = Object.freeze({
     '69-marry-rewards.js','70-four-worship.js','89-free-daily-sign.js','91-free-tq-rewards.js',
   ]),
   2: Object.freeze([
-    '03-timeline.js',
+    '03-timeline.js','00-learning.js',
     '04-engine.js','05-event-manager.js','09-boss-unified.js',
     '38-reborn-executors.js',
     '45-monster-plate.js','46-team-coordinator.js','47-boss-team.js',
@@ -161,8 +161,11 @@ function tiers() {
 }
 // Stable tier ordering for start (P1 first) / stop (P3 first) sequences.
 function orderByTier(files, descending = false) {
-  const sign = descending ? -1 : 1;
-  return [...files].sort((a, b) => sign * (priorityOf(a) - priorityOf(b)));
+  // Stop order must be the exact reverse of start order, ties included:
+  // a stable descending sort kept same-priority modules in start order,
+  // so a dependent started later stopped after its dependency.
+  const ordered = [...files].sort((a, b) => priorityOf(a) - priorityOf(b));
+  return descending ? ordered.reverse() : ordered;
 }
 // Shared-resource leases: one holder per resource ('scene', 'movement',
 // 'ui', 'progression', ...). A higher tier preempts a lower-tier holder;
@@ -185,6 +188,23 @@ const WAITER_CREDIT_MS = 120000;
 function waiterKey(resource, file) {
   return String(resource ?? '').trim() + '|' + String(file ?? '').trim();
 }
+// Default EDF deadline (lane11 orchestration round 4): EDF shipped with
+// no production caller passing deadlineMs, so the boost never fired.
+// The one deadline every daily/quest module shares is the 05:00
+// Asia/Saigon reset -- work not finished by then is lost. Derive it
+// centrally for P1 rank-30 (daily/quest/trial/parallel/navigator)
+// files when the caller passes none; explicit deadlineMs always wins,
+// P3 red-dot and cast/safety bands are untouched.
+function defaultDeadlineMs(file, now) {
+  const name = String(file ?? '').trim();
+  if (tierOf(name) !== 1 || rankOf(name) !== 30) return null;
+  try {
+    const at = Number(W.KVPV_DAILY_CLOCK?.nextResetAt?.(now));
+    if (Number.isFinite(at) && at > now) return at;
+  } catch (_) {}
+  const DAY = 86400000, OFFSET = 2 * 3600000;
+  return (Math.floor((now + OFFSET) / DAY) + 1) * DAY - OFFSET;
+}
 function effectivePriority(file, resource = 'scene', deadlineMs = null, now = Date.now()) {
   const base = priorityOf(String(file ?? '').trim());
   let priority = base;
@@ -194,7 +214,7 @@ function effectivePriority(file, resource = 'scene', deadlineMs = null, now = Da
     if (now - waiter.lastSeen > WAITER_CREDIT_MS) waiters.delete(key);
     else priority -= Math.min(35, Math.floor((now - waiter.since) / 60000) * 5);
   }
-  const deadline = Number(deadlineMs);
+  const deadline = Number(deadlineMs) > 0 ? Number(deadlineMs) : defaultDeadlineMs(file, now);
   if (Number.isFinite(deadline) && deadline > 0) {
     const minutesLeft = (deadline - now) / 60000;
     if (minutesLeft >= 0 && minutesLeft <= 10)
@@ -213,6 +233,231 @@ function noteWaiting(resource, file, now) {
   }
 }
 function clearWaiting(resource, file) { waiters.delete(waiterKey(resource, file)); }
+// Interdisciplinary shadow planner (lane 21): exact subset DP for small
+// deadline sets, EDF + expected-value density + bounded aging + travel time
+// otherwise. Pure/read-only: it ranks candidate jobs for
+// the owning module and never acquires a lease, casts, moves, or spends.
+// Hard order is policy/tier first (daily/quest P1 always beats red-dot P3),
+// then feasible-before-infeasible; inside a tier, jobs whose slack is inside
+// the urgent window go by slack, the rest by expected value per minute with
+// at most +50% aging credit after an hour of waiting. Deadlines and `now`
+// are caller-supplied so event planning can anchor to server time.
+function planJobs(jobs, options = {}) {
+  const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+  const urgentSlackMs = clampInt(options.urgentSlackMs, 0, 86400000, 900000);
+  const excluded = [];
+  const pool = [];
+  for (const raw of (Array.isArray(jobs) ? jobs.slice(0, 256) : [])) {
+    const id = String(raw?.id ?? '').trim().slice(0, 80);
+    if (!id) continue;
+    if (raw.policyAllowed === false) { excluded.push({id, reason: 'policy_forbidden'}); continue; }
+    const durationMs = Math.max(1, Math.min(86400000, Number(raw.durationMs) || 0));
+    const travelMs = Math.max(0, Math.min(86400000, Number(raw.travelMs) || 0));
+    const deadlineMs = Number(raw.deadlineMs);
+    const waitingSince = Number(raw.waitingSince);
+    pool.push({
+      id,
+      tier: clampInt(raw.tier, 1, 3, 2),
+      durationMs,
+      travelMs,
+      costMs: durationMs + travelMs,
+      deadlineMs: Number.isFinite(deadlineMs) && deadlineMs > 0 ? deadlineMs : null,
+      expectedValue: Math.max(0, Math.min(1e12, Number(raw.expectedValue) || 0)),
+      waitingMs: Number.isFinite(waitingSince) ? Math.max(0, now - waitingSince) : 0,
+      releaseMs: Number.isFinite(Number(raw.releaseMs)) ? Number(raw.releaseMs) : null,
+    });
+  }
+  const plan = [];
+  let cursor = now;
+  let exactTiers = 0;
+  const exactLimit = clampInt(options.exactLimit, 0, 16, 14);
+  const densityOf = job => job.expectedValue / (job.costMs / 60000);
+  const agingOf = job => 1 + Math.min(job.waitingMs, 3600000) / 7200000;
+  const scoreOf = job => densityOf(job) * agingOf(job);
+  const append = (job, reason) => {
+    pool.splice(pool.indexOf(job), 1);
+    const startMs = Math.max(cursor, job.releaseMs ?? cursor);
+    cursor = startMs + job.costMs;
+    plan.push({id: job.id, tier: job.tier, startMs, finishMs: cursor,
+      deadlineMs: job.deadlineMs,
+      slackMs: job.deadlineMs === null ? null : job.deadlineMs - cursor,
+      expectedValue: job.expectedValue,
+      valuePerMinute: Math.round(densityOf(job) * 1000) / 1000,
+      agingFactor: Math.round(agingOf(job) * 1000) / 1000,
+      onTime: job.deadlineMs === null || cursor <= job.deadlineMs,
+      reason});
+  };
+  while (pool.length) {
+    const tier = Math.min(...pool.map(job => job.tier));
+    const sameTier = pool.filter(job => job.tier === tier);
+    const deadlineJobs = sameTier.filter(job => job.deadlineMs !== null)
+      .sort((a, b) => scoreOf(b) - scoreOf(a) || a.id.localeCompare(b.id));
+    // Exact subset DP for a small same-tier deadline set: greedy EDF/density
+    // can strand two medium jobs behind one urgent job. DP state is the set
+    // already scheduled on time; value is maximized, then job count, then
+    // earliest finish. Larger sets keep the bounded greedy path below.
+    if (deadlineJobs.length && deadlineJobs.length <= exactLimit) {
+      exactTiers++;
+      const n = deadlineJobs.length, size = 1 << n;
+      const finish = new Array(size).fill(Infinity);
+      const value = new Array(size).fill(0);
+      const prevMask = new Int32Array(size).fill(-1);
+      const prevJob = new Int32Array(size).fill(-1);
+      finish[0] = cursor;
+      for (let mask = 1; mask < size; mask++) {
+        const bit = mask & -mask, i = Math.log2(bit);
+        value[mask] = value[mask ^ bit] + deadlineJobs[i].expectedValue;
+      }
+      for (let mask = 0; mask < size; mask++) {
+        if (!Number.isFinite(finish[mask])) continue;
+        for (let i = 0; i < n; i++) {
+          if (mask & (1 << i)) continue;
+          const next = mask | (1 << i);
+          const nextFinish = Math.max(finish[mask], deadlineJobs[i].releaseMs ?? finish[mask]) +
+            deadlineJobs[i].costMs;
+          if (nextFinish <= deadlineJobs[i].deadlineMs && nextFinish < finish[next]) {
+            finish[next] = nextFinish;
+            prevMask[next] = mask;
+            prevJob[next] = i;
+          }
+        }
+      }
+      let best = 0;
+      const popcount = mask => { let c = 0; while (mask) { mask &= mask - 1; c++; } return c; };
+      for (let mask = 1; mask < size; mask++) {
+        if (!Number.isFinite(finish[mask])) continue;
+        if (value[mask] > value[best] ||
+            (value[mask] === value[best] && popcount(mask) > popcount(best)) ||
+            (value[mask] === value[best] && popcount(mask) === popcount(best) &&
+             finish[mask] < finish[best])) best = mask;
+      }
+      const exactOrder = [];
+      for (let mask = best; mask; mask = prevMask[mask]) exactOrder.push(deadlineJobs[prevJob[mask]]);
+      exactOrder.reverse().forEach(job => append(job, 'exact_dp'));
+      sameTier.filter(job => job.deadlineMs === null && pool.includes(job))
+        .sort((a, b) => scoreOf(b) - scoreOf(a) || a.id.localeCompare(b.id))
+        .forEach(job => append(job, 'value_density'));
+      deadlineJobs.filter(job => pool.includes(job))
+        .forEach(job => append(job, 'infeasible_escalate'));
+      continue;
+    }
+    const feasible = sameTier.filter(job => job.deadlineMs === null ||
+      Math.max(cursor, job.releaseMs ?? cursor) + job.costMs <= job.deadlineMs);
+    const candidates = feasible.length ? feasible : sameTier;
+    const scored = candidates.map(job => {
+      const slackMs = job.deadlineMs === null ? null :
+        job.deadlineMs - Math.max(cursor, job.releaseMs ?? cursor) - job.costMs;
+      return {job, slackMs, score: scoreOf(job),
+        urgent: slackMs !== null && slackMs >= 0 && slackMs <= urgentSlackMs};
+    });
+    const urgent = scored.filter(item => item.urgent);
+    const chosen = (urgent.length ? urgent : scored).sort((a, b) =>
+      urgent.length
+        ? a.slackMs - b.slackMs || b.score - a.score || a.job.id.localeCompare(b.job.id)
+        : b.score - a.score || (a.slackMs ?? Infinity) - (b.slackMs ?? Infinity) ||
+          a.job.id.localeCompare(b.job.id))[0];
+    append(chosen.job, chosen.urgent ? 'urgent_slack' :
+      feasible.length ? 'value_density' : 'infeasible_escalate');
+  }
+  return {now, plan, excluded, exactTiers,
+    expectedValueOnTime: plan.filter(job => job.onTime)
+      .reduce((sum, job) => sum + job.expectedValue, 0),
+    lateCount: plan.filter(job => !job.onTime).length,
+    finishMs: cursor};
+}
+// Shadow consumer for the real remainingWork() shape (lane 21 round 6):
+// maps blocking/deferred/excluded items into planJobs without changing any
+// live order. Owners may pass estimates keyed "source:id" or "id" with
+// durationMs/expectedValue/deadlineMs/travelMs; missing estimates are
+// counted as coverage gaps instead of being silently invented. Deferred
+// nextAt becomes releaseMs. Divergence from input order is reported as an
+// inversion count so a future live switch can be judged on measured change.
+function shadowRemainingWork(remaining, options = {}) {
+  const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+  const estimates = options.estimates && typeof options.estimates === 'object'
+    ? options.estimates : {};
+  const tierBySource = {quest: 1, daily: 1, parallel: 1, lilian: 1, context: 1,
+    mail: 3, red_dot: 3};
+  const jobs = [];
+  let estimated = 0;
+  const addItems = (items, state) => {
+    for (const item of (Array.isArray(items) ? items.slice(0, 120) : [])) {
+      const source = String(item?.source ?? item?.owner ?? 'unknown').slice(0, 40);
+      const id = String(item?.id ?? source).slice(0, 80);
+      const estimate = estimates[`${source}:${id}`] ?? estimates[id] ?? null;
+      if (estimate) estimated++;
+      jobs.push({
+        id: `${source}:${id}`,
+        tier: tierBySource[source] ?? 2,
+        durationMs: Number(estimate?.durationMs) || 300000,
+        travelMs: Number(estimate?.travelMs) || 0,
+        expectedValue: Number(estimate?.expectedValue) || 1,
+        deadlineMs: Number(estimate?.deadlineMs) || null,
+        releaseMs: state === 'deferred' ? Number(item?.nextAt) || null : null,
+        policyAllowed: state !== 'excluded',
+      });
+    }
+  };
+  addItems(remaining?.blocking, 'blocking');
+  addItems(remaining?.deferred, 'deferred');
+  addItems(remaining?.excluded, 'excluded');
+  const result = planJobs(jobs, {now});
+  const inputOrder = jobs.filter(job => job.policyAllowed).map(job => job.id);
+  const plannedOrder = result.plan.map(job => job.id);
+  const rank = new Map(plannedOrder.map((id, index) => [id, index]));
+  let inversions = 0;
+  for (let i = 0; i < inputOrder.length; i++)
+    for (let j = i + 1; j < inputOrder.length; j++)
+      if (rank.get(inputOrder[i]) > rank.get(inputOrder[j])) inversions++;
+  return {...result, inputOrder, plannedOrder, inversions,
+    coverage: {jobs: jobs.length, estimated,
+      ratio: jobs.length ? Math.round(estimated / jobs.length * 1000) / 1000 : 1}};
+}
+// Decision-math primitives feeding planJobs (lane 21, from client audit):
+// expected value from a config probability table (never assume uniform),
+// uniform integer without the native getRandomInt endpoint bias, squared
+// radius checks like native testDistance, and path travel time from segment
+// deltas (native calcPathDistance adds an offset per segment, so it is not
+// reused for estimates). All pure; callers own any resulting action.
+const decision = Object.freeze({
+  expectedValue(outcomes) {
+    let ev = 0, totalProbability = 0;
+    for (const item of (Array.isArray(outcomes) ? outcomes.slice(0, 256) : [])) {
+      const probability = Math.max(0, Number(item?.probability) || 0);
+      const value = Math.max(-1e12, Math.min(1e12, Number(item?.value) || 0));
+      ev += probability * value;
+      totalProbability += probability;
+    }
+    return {expectedValue: totalProbability > 0 ? ev / totalProbability : 0,
+      totalProbability};
+  },
+  uniformInt(min, max, random = Math.random) {
+    const lo = Math.ceil(Number(min)), hi = Math.floor(Number(max));
+    if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo) return null;
+    const roll = Math.max(0, Math.min(0.999999999999, Number(random()) || 0));
+    return lo + Math.floor(roll * (hi - lo + 1));
+  },
+  withinRadius(x1, y1, x2, y2, radius) {
+    const dx = Number(x2) - Number(x1), dy = Number(y2) - Number(y1);
+    const r = Number(radius);
+    return Number.isFinite(dx) && Number.isFinite(dy) && Number.isFinite(r) &&
+      dx * dx + dy * dy <= r * r;
+  },
+  pathTravelMs(points, options = {}) {
+    const cellWidth = Math.max(0, Number(options.cellWidth) || 1);
+    const cellHeight = Math.max(0, Number(options.cellHeight) || 1);
+    const speed = Number(options.speedUnitsPerSecond);
+    if (!Array.isArray(points) || points.length < 2 || !(speed > 0)) return null;
+    let distance = 0;
+    for (let i = 1; i < Math.min(points.length, 1024); i++) {
+      const dx = (Number(points[i]?.x) - Number(points[i - 1]?.x)) * cellWidth;
+      const dy = (Number(points[i]?.y) - Number(points[i - 1]?.y)) * cellHeight;
+      if (!Number.isFinite(dx) || !Number.isFinite(dy)) return null;
+      distance += Math.sqrt(dx * dx + dy * dy);
+    }
+    return distance / speed * 1000;
+  },
+});
 const leases = new Map();
 const LEASE_RESOURCES = new Set(['scene', 'ui', 'progression', 'movement', 'cast']);
 let leaseGeneration = 0;
@@ -243,8 +488,16 @@ function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   const preempted = current && current.file !== owner ? current.file : null;
   const renewing = current && current.file === owner;
   const generation = renewing ? current.generation : ++leaseGeneration;
-  const priority = renewing ? Math.min(current.priority ?? eff, eff) : eff;
-  leases.set(name, {file: owner, tier: tierOf(owner), priority, until: now + ttl, generation});
+  // Boost window (lane11 orchestration): an aging/EDF boost is a queue
+  // turn, not a permanent rank. Keeping min(old,eff) on every renew froze
+  // the boosted priority forever, so a peer aging to the same cap could
+  // never preempt a renewing holder (starvation). The holder keeps its
+  // boost for one window to finish its turn, then renewals fall back to
+  // the current effective priority and the queue rotates again.
+  const boostUntil = renewing ? (current.boostUntil ?? now) : now + Math.max(ttl, 60000);
+  const priority = renewing && now < boostUntil
+    ? Math.min(current.priority ?? eff, eff) : eff;
+  leases.set(name, {file: owner, tier: tierOf(owner), priority, until: now + ttl, generation, boostUntil, lastAcquireAt: now});
   try{attrRecord({kind:'lease.acquire',module:owner,reason:preempted?'preempt_'+preempted:'acquire',target:name,result:'ok'});}catch(_){}
   return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted, generation};
 }
@@ -299,6 +552,18 @@ function leaseStatus() {
   }
   return out;
 }
+function waiterStatus() {
+  const now = Date.now();
+  return [...waiters.entries()]
+    .filter(([, w]) => now - w.lastSeen <= WAITER_CREDIT_MS)
+    .map(([key, w]) => {
+      const split = key.indexOf('|');
+      return {resource: key.slice(0, split), file: key.slice(split + 1),
+        waitMs: Math.max(0, now - w.since), lastSeenAgoMs: Math.max(0, now - w.lastSeen)};
+    })
+    .sort((a, b) => b.waitMs - a.waitMs)
+    .slice(0, 20);
+}
 // --- Attribution ring + reward-choice guard (2026-12-17 live audit) -------
 // Extension transitions must name their owner. Ring is bounded (300 events,
 // each field truncated) and unknown/native events stay unknown — never
@@ -308,10 +573,11 @@ const ATTR_MAX=300;
 let attrSeq=0, attrRing=[], attrCurrent=null;
 const attrLogSeen=new Map();
 function attrTrunc(v,n=120){return v==null?null:String(v).slice(0,n);}
+function panelManager(){try{return W._ft?._Y4n?.ins||W._j?.ins||null;}catch(_){return null;}}
 function attrSnapshot(){
   let map=null,panels=[];
   try{map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0])||null;}catch(_){}
-  try{const m=W._ft?._Y4n?.ins||W._j?.ins;const t=m?.openTable||m?._H$t||{};
+  try{const m=panelManager();const t=m?.openTable||m?._H$t||{};
     panels=Object.keys(t).map(Number).filter(id=>{try{return m.isOpened?.(id)===true;}catch(_){return false;}}).slice(0,40);}catch(_){}
   let stageAuto=null;try{stageAuto=W.KVPV_STAGE_AUTO?.status?.()?.holder??null;}catch(_){}
   return {map,panels,stageAuto:attrTrunc(stageAuto,80)};
@@ -439,7 +705,11 @@ function delegate(roleOrId, task) {
   inflight.set(taskId, {id: chosen.id, role: chosen.role, kind, startedAt: now});
   let result;
   try {
-    result = chosen.handle(task);
+    // Attribution (lane11 round 4): attribution.with had zero callers, so
+    // native chokepoints never knew the owning module. Delegate is the
+    // central dispatch -- wrap the handler so scene/panel/spend records
+    // inside it name the specialist instead of native_unknown.
+    result = attrWith(chosen.id, kind, () => chosen.handle(task));
   } catch (error) {
     if (inflight.delete(taskId)) chosen.active = Math.max(0, chosen.active - 1);
     chosen.failed++;
@@ -503,7 +773,7 @@ function registerHealth(spec) {
   const file = String(spec.file ?? '').trim().slice(0, 80);
   if (!file || typeof spec.restart !== 'function') return {ok: false, reason: 'invalid-spec'};
   const existing = health.get(file);
-  if (!existing && health.size >= 32) return {ok: false, reason: 'health-limit'};
+  if (!existing && health.size >= 160) return {ok: false, reason: 'health-limit'}; // lane11 round 6: desktop enrolls every on-module
   health.set(file, {
     file,
     restart: spec.restart,
@@ -536,7 +806,12 @@ function heartbeat(file) {
 // been CLOSED for 20s+ gets a native reconnect() (session resume, queues
 // kept; relogin stays with 02-scene's gated recovery). Login-phase
 // sockets (never seen OPEN), universal halt and manual entry policy are
-// never touched. Cooldown 60s between attempts.
+// never touched. Cooldown starts at 60s and doubles per failed attempt
+// (cap 10min) so a dead server is not hammered forever. Client evidence
+// (modo bundle): the disconnect dialog is panel 676 (do_alertRenet) and
+// native arms a stage-click handler that runs reconnectHandler on the next
+// click; once our reconnect brings the socket back OPEN, close panel 676
+// so no armed handler fires a second reconnect and no dialog stays stuck.
 const netWatch = {seenOpen: false, closedSince: 0, lastReconnectAt: 0, attempts: 0, lastError: ''};
 function netStatus() {
   let readyState = null;
@@ -551,6 +826,16 @@ function sweepNet(now) {
   if (!ins || typeof ins.reconnect !== 'function') return;
   const readyState = ins.readyState;
   if (readyState === 1) {
+    if (netWatch.attempts > 0) {
+      try {
+        const m = panelManager();
+        if (m?.isOpened?.(676) === true && typeof m.close === 'function') {
+          m.close(676);
+          attrRecord({kind: 'net.dialog_close', module: '00-bot-manager.js',
+            reason: 'socket_open_again', target: 'panel:676', result: 'ok'});
+        }
+      } catch (_) {}
+    }
     netWatch.seenOpen = true;
     netWatch.closedSince = 0;
     netWatch.attempts = 0;
@@ -559,7 +844,7 @@ function sweepNet(now) {
   if (readyState !== 3 || !netWatch.seenOpen) return;
   if (!netWatch.closedSince) { netWatch.closedSince = now; return; }
   if (now - netWatch.closedSince < 20000) return;
-  if (now - netWatch.lastReconnectAt < 60000) return;
+  if (now - netWatch.lastReconnectAt < Math.min(600000, 60000 * 2 ** Math.max(0, netWatch.attempts - 1))) return;
   if (W.__KVPV_UNIVERSAL_HALTED === true || W.KVPV_ENTRY_POLICY?.manual === true) return;
   netWatch.lastReconnectAt = now;
   netWatch.attempts++;
@@ -569,10 +854,44 @@ function sweepNet(now) {
   try { attrRecord({kind: 'net.reconnect', module: '00-bot-manager.js',
     reason: 'socket_closed_20s', target: 'W._v.ins', result: ok ? 'ok' : 'error'}); } catch (_) {}
 }
+// Game-clock watch (client evidence): the game runs on Laya.timer, not rAF;
+// currTimer only advances while the engine ticks, scale<=0 freezes it
+// (mini-game pause), and stage.isVisibility tracks tab visibility (native
+// FPS sampler and heartbeat both gate on it). Bot timers keep running when
+// the game clock is frozen, so heartbeat freshness alone cannot tell a live
+// game from a frozen one. Measure-only: report stall in status and attribute
+// each episode once; never block, throttle or restart on this signal.
+const gameClock = {currTimer: null, scale: null, visible: null, lastAdvanceAt: 0, stallAttributed: false};
+function sweepGameClock(now) {
+  let currTimer = null, scale = null, visible = null;
+  try {
+    currTimer = Number(W.Laya?.timer?.currTimer);
+    scale = Number(W.Laya?.timer?.scale);
+    visible = W.Laya?.stage?.isVisibility === true;
+  } catch (_) {}
+  if (!Number.isFinite(currTimer)) return;
+  if (gameClock.currTimer === null || currTimer !== gameClock.currTimer) {
+    gameClock.currTimer = currTimer;
+    gameClock.lastAdvanceAt = now;
+    gameClock.stallAttributed = false;
+  }
+  gameClock.scale = Number.isFinite(scale) ? scale : null;
+  gameClock.visible = visible;
+  if (visible && now - gameClock.lastAdvanceAt >= 15000 && !gameClock.stallAttributed) {
+    gameClock.stallAttributed = true;
+    try { attrRecord({kind: 'gameclock.stall', module: '00-bot-manager.js',
+      reason: 'currTimer_frozen_visible', target: 'Laya.timer', result: 'observed'}); } catch (_) {}
+  }
+}
+function gameClockStatus() {
+  return {currTimer: gameClock.currTimer, scale: gameClock.scale, visible: gameClock.visible,
+    stalledForMs: gameClock.lastAdvanceAt ? Math.max(0, Date.now() - gameClock.lastAdvanceAt) : 0};
+}
 function healthSweep(now = Date.now()) {
   if (now - lastHealthSweepAt < 4000) return [];
   lastHealthSweepAt = now;
   try { sweepNet(now); } catch (_) {}
+  try { sweepGameClock(now); } catch (_) {}
   const swept = [];
   for (const entry of health.values()) {
     let desired = true;
@@ -604,7 +923,8 @@ function status() {
   expireStale(Date.now());
   return {registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
     tiers: {1: MODULE_TIERS[1].length, 2: MODULE_TIERS[2].length, 3: MODULE_TIERS[3].length},
-    leases: leaseStatus(), health: healthStatus(), net: netStatus(),
+    leases: leaseStatus(), waiters: waiterStatus(), health: healthStatus(), net: netStatus(),
+    gameClock: gameClockStatus(),
     counters: {...counters}, history: history.map(entry => ({...entry})), attribution: attribution.recent(30),
     limits: {maxRoles: MAX_ROLES, maxHistory: MAX_HISTORY, staleMs: STALE_MS}};
 }
@@ -621,6 +941,7 @@ function stop() {
   health.clear();
   netWatch.seenOpen = false; netWatch.closedSince = 0;
   netWatch.lastReconnectAt = 0; netWatch.attempts = 0; netWatch.lastError = '';
+  gameClock.currTimer = null; gameClock.lastAdvanceAt = 0; gameClock.stallAttributed = false;
   history = [];
   return status();
 }
@@ -633,7 +954,7 @@ export function initialize() {
   W.__KVPV_BOT_MANAGER_STAMP=stamp;
   W.KVPV_ATTRIBUTION=attribution;W.KVPV_REWARD_GUARD=rewardGuard;
   W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop, attribution, rewardGuard,
-    tierOf, rankOf, priorityOf, effectivePriority, tiers, orderByTier, acquire, release, holder, canRun,
+    tierOf, rankOf, priorityOf, effectivePriority, planJobs, shadowRemainingWork, decision, tiers, orderByTier, acquire, release, holder, canRun,
     registerHealth, unregisterHealth, heartbeat, healthSweep, healthStatus, netStatus,
     buildStamp:stamp});
 }

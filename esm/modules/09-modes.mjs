@@ -402,7 +402,8 @@ __esmLocal5=guardEntryMove;
     if(scope.kind==='ALL_BOSS'&&(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||W.KVPV?.core?.scene?.can?.('combat','hitrun')===false))return;
     const playerPosition=me?.property?.get?.('position'),targetPosition=target?.property?.get?.('position');
     if(!playerPosition||!targetPosition||
-       ![playerPosition.x,playerPosition.y,targetPosition.x,targetPosition.y].every(value=>Number.isFinite(Number(value)))){
+       // Number(null)===''==0 would pass as a fake (0,y) position.
+       ![playerPosition.x,playerPosition.y,targetPosition.x,targetPosition.y].every(value=>value!==null&&value!==''&&Number.isFinite(Number(value)))){
       towerAttempt=null;S.reason='HitRun: chờ tọa độ nhân vật và Boss';return;
     }
 
@@ -1158,6 +1159,11 @@ __esmLocal10=watchMap;
 
   function healSpuriousHalt(reason=''){
     if(W.__KVPV_UNIVERSAL_HALTED!==true)return false;
+    // Lane 20 safety: only an explicit actor_changed halt is spurious.
+    // A spend halt (02-scene watchdog) latches for the session; healing
+    // it after 1.5s resumed automation right after an unexplained
+    // KNB/Tien Ngoc drop. Untagged halts fail closed too.
+    if(W.__KVPV_SPEND_HALTED===true||W.__KVPV_HALT_REASON!=='actor_changed'){haltSpuriousSince=0;return false;}
     const actor=actorNow(),owner=String(W.__KVPV_OWN_ACTOR_ID??'');
     if(owner===''||actor!==owner){haltSpuriousSince=0;return false;}
     const now=Date.now();
@@ -1182,8 +1188,10 @@ __esmLocal10=watchMap;
   // writes a dedicated event: it never adds a STOP entry nor changes S.reason.
   //
   // The halt check is also the only recovery path for a halt that was armed
-  // wrongly. __KVPV_UNIVERSAL_HALTED is written once (04-engine scheduler) and
-  // cleared nowhere in the tree; when the scheduler armed it on an unreadable
+  // wrongly. __KVPV_UNIVERSAL_HALTED has two setters, tagged in
+  // __KVPV_HALT_REASON: actor_changed (04-engine scheduler, healable here)
+  // and spend_decrease_* (02-scene watchdog, latched, never healed).
+  // When the scheduler armed it on an unreadable
   // frame it also stopped rescheduling, so nothing could undo it and every
   // controller stayed frozen. The latch is only provably spurious when the live
   // actor equals the frozen owner: no account change can have happened, because

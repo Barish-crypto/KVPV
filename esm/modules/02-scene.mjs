@@ -228,6 +228,96 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
   return Object.freeze({acquire,renew,release,status,reset});
 }
 
+
+// Scene-entry arbiter (lane11 orchestration, client bundle audit
+// 2026-12-20): native rqEtScene already arbitrates, but by rejection +
+// toast -- a different scene <500ms after the last request, the same
+// scene <3000ms, or any request while one is in flight (<20s, cleared
+// on ReqEnterSceneReply) returns false and toasts "click too fast /
+// sending, retry later" (2241/2281 bypass). With 26 bot modules calling
+// rqEtScene, all-on entry attempts collided with that native window and
+// callers read the rejection as a real denial. This arbiter mirrors the
+// native windows centrally: an identical in-flight request dedupes to
+// true (it is already sent), a colliding different request defers to
+// false without the native toast (same return semantics, attribution
+// names the holder), exit (0) and the native bypass scenes always pass.
+// It never queues/replays a stale entry and adds no new blocking: every
+// decision is one native would have made anyway.
+export function createSceneEntryArbiter({now=Date.now}={}){
+  if(typeof now!=='function')throw new TypeError('Invalid scene entry arbiter options');
+  const BYPASS=new Set([2241,2281]);
+  let last=null; // {target,mode,at,inflight}
+  const counters={sent:0,deduped:0,deferred:0};
+  function decide(args,currentSceneId=null){
+    const target=Number(args?.[0]??0),mode=Number(args?.[1]??1);
+    if(!Number.isSafeInteger(target)||target===0||BYPASS.has(target))
+      return {action:'pass',reason:target===0?'exit':'native_bypass'};
+    const at=now();
+    if(last&&currentSceneId!=null&&Number(currentSceneId)===last.target)
+      last.inflight=false; // arrived: native reply cleared the window
+    if(!last)return {action:'pass',reason:'first'};
+    const age=at-last.at;
+    if(last.target===target&&last.mode===mode&&age<3000&&last.inflight)
+      return {action:'dedupe',reason:'entry_inflight_same_scene',holder:last.target,ageMs:age};
+    if(last.inflight&&age<20000)
+      return {action:'defer',reason:'entry_inflight_other_scene',holder:last.target,ageMs:age};
+    if(last.target!==target&&age<500)
+      return {action:'defer',reason:'entry_too_fast_other_scene',holder:last.target,ageMs:age};
+    if(last.target===target&&age<3000)
+      return {action:'defer',reason:'entry_too_fast_same_scene',holder:last.target,ageMs:age};
+    return {action:'pass',reason:'window_clear'};
+  }
+  function record(args,result){
+    const target=Number(args?.[0]??0),mode=Number(args?.[1]??1);
+    if(!Number.isSafeInteger(target)||target===0)return;
+    if(result===true){last={target,mode,at:now(),inflight:!BYPASS.has(target)};counters.sent++;}
+  }
+  function note(action){if(action==='dedupe')counters.deduped++;else if(action==='defer')counters.deferred++;}
+  function status(){
+    return {last:last?{...last,ageMs:Math.max(0,now()-last.at)}:null,...counters};
+  }
+  function reset(){last=null;}
+  return Object.freeze({decide,record,note,status,reset});
+}
+
+
+// Panel-open arbiter (lane11 orchestration round 3, client audit): the
+// game's own navigation (getWayJump) treats dialogs as a single-owner
+// resource -- closeAllDialog() before openByActionId(destination) --
+// and bot ui-lease holders (44 navigator, 01 red/parallel, 86 xianfu)
+// already claim that ownership. But feature opens from 34/38/04 never
+// checked the ui lease, so all-on operation opened panels over a holder
+// mid-ACK, and the same fc (189 co-bao, 165 arena) has three owners
+// opening it independently. Central gate on openByActionId only
+// (direct open() is native/server-push heavy and stays ungated):
+// identical fc inside 1500ms dedupes, a different feature open while
+// the ui lease is held defers -- except the holder's own open right
+// after acquire (250ms token window; holders acquire then open in the
+// same tick, and attribution.with has no callers to name the opener)
+// and except trusted human input (the player's own click passes).
+// Native openByActionId returns undefined, so dedupe/defer return
+// undefined too; callers retry on their own ticks.
+export function createPanelOpenArbiter({now=Date.now}={}){
+  if(typeof now!=='function')throw new TypeError('Invalid panel open arbiter options');
+  let last=null; // {fc,at}
+  const counters={opened:0,deduped:0,deferred:0};
+  function decide(fc,{uiLease=null,trustedInputAt=0}={}){
+    const id=Number(fc),at=now();
+    if(!Number.isSafeInteger(id)||id===0)return {action:'pass',reason:'invalid_fc'};
+    if(trustedInputAt&&at-trustedInputAt<15000)return {action:'pass',reason:'trusted_human_input'};
+    if(last&&last.fc===id&&at-last.at<1500)
+      return {action:'dedupe',reason:'same_feature_opening',holder:id,ageMs:at-last.at};
+    if(uiLease&&at-Number(uiLease.lastAcquireAt||0)>250)
+      return {action:'defer',reason:'ui_lease_held',holder:uiLease.file,ageMs:at-Number(uiLease.lastAcquireAt||at)};
+    return {action:'pass',reason:'ui_clear'};
+  }
+  function record(fc){const id=Number(fc);if(Number.isSafeInteger(id)&&id!==0){last={fc:id,at:now()};counters.opened++;}}
+  function note(action){if(action==='dedupe')counters.deduped++;else if(action==='defer')counters.deferred++;}
+  function status(){return {last:last?{...last,ageMs:Math.max(0,now()-last.at)}:null,...counters};}
+  function reset(){last=null;}
+  return Object.freeze({decide,record,note,status,reset});
+}
+
 // Splice-safe native hook chain (Abigail 2026-12-16 architecture fix).
 // Legacy hooks captured `original` in a closure and restored only when they
 // were still on top, so stopping modules out of install order either left a
@@ -583,7 +673,7 @@ export function initialize(){
   let stash=W.__KVPV_SCENE_STATE_V1;
   if(!stash||stash.actor!==stashActor){
     stash={actor:stashActor,state:{lease:null,denied:0,grants:0,history:[]},
-      stageOwnership:null,spendState:null,noTouchState:null};
+      stageOwnership:null,spendState:null,noTouchState:null,sceneEntry:null,panelOpen:null};
     try{W.__KVPV_SCENE_STATE_V1=stash;}catch(_){}
   }
   const state=stash.state;
@@ -609,6 +699,12 @@ export function initialize(){
     ?stash.stageOwnership:createStageOwnership({now,ttlMs:15000});
   stash.stageOwnership=stageOwnership;
   W.KVPV_STAGE_OWNERSHIP=stageOwnership;
+  const sceneEntry=(stash.sceneEntry&&typeof stash.sceneEntry.decide==='function')
+    ?stash.sceneEntry:createSceneEntryArbiter({now});
+  stash.sceneEntry=sceneEntry;
+  const panelOpen=(stash.panelOpen&&typeof stash.panelOpen.decide==='function')
+    ?stash.panelOpen:createPanelOpenArbiter({now});
+  stash.panelOpen=panelOpen;
   // Hot-reload: a fresh bundle re-runs initialize(); keep the live chain/gate
   // so wrappers installed by the previous bundle stay removable and the
   // stage.auto holder is not forgotten mid-activity.
@@ -733,6 +829,57 @@ export function initialize(){
   // or native replay). Attribution names the caller or native_unknown.
   const AUCTION_PANELS=new Set([903,904,905]);
   const AUCTION_RPC=new Set(['Tqju','TAQV','TWeg']);
+  // PURCHASE/PAY HARD BLOCK (lane 20 safety, client bundle mining
+  // 2026-12-20): every client RPC whose sender is a buy/pay/recharge
+  // action. No bot module sends these (allowKNB=false); the risk is a
+  // native panel click, native auto or red-dot route reaching one and
+  // spending premium currency hands-off, exactly like the auction
+  // incident. Info/reward-claim RPCs (c2sGet*Info/Award) stay allowed.
+  // Same trusted-manual-input exception as auction: Abigail buying by
+  // hand is never blocked. Opcodes: c2sBuy Tzbh/TbMF, c2sBuyEgg TXtd,
+  // c2sBuyLv TrMw, c2sDicntGiftBuy TMAJ, c2sPay Tafh,
+  // c2sRechargeByXianCoin T0zM, buy Tucc, buyFsRushBuy TWeB, buyGif
+  // TMAr, buyHomeGoods TXiv, buyJiuXiaoLingLevel TWec, buyOpenReward
+  // Tqjb, buyOpenServerCelebrationGift TBMi, buyStoreHomeGoods TtxK,
+  // buyTimeGift Ttxp, buyTravelItem TucN, BuyFlushTimes TMAa,
+  // BuyMarryArenaTimes TWeS, BuyMarryRewardCard TAps, FruitMachineBuy
+  // TBwd, reqDemonTowerBuySkill TtzJ, reqSoulmateBuyMarryRewardCard ToCJ.
+  const PURCHASE_RPC=new Set(['Tzbh','TbMF','TXtd','TrMw','TMAJ','Tafh','T0zM','Tucc','TWeB','TMAr','TXiv','TWec','Tqjb','TBMi','TtxK','Ttxp','TucN','TMAa','TWeS','TAps','TBwd','TtzJ','ToCJ',
+    // Round 2 (lane 20): spend/cash/gamble actions no bot module sends.
+    // freshStoreHome Tqjz is ingot-checked in the client and
+    // refreshFairy TzAn answers goldNotEnghAlert, so both are priced;
+    // refreshMonsterNow TrWk, onRrefreshCardNow TWDB, resetEnterCD
+    // TucS, c2sSweep Tbex, onCopySweep TadH, c2sStartLottery ToKM,
+    // c2sRollGoldDice TypY, c2sRollDice TMAq, DoFightLuckyDraw TrkF,
+    // FightLuckyDrawNextLoop TzoH, hundredXunBao Tucv (100-draw),
+    // c2sOpenEgg Ttrq (egg panel close auto-opens all), withdrawCash
+    // TuKu and exchangeCashRedPacket T0zT (real money), ExchangeCdkey
+    // TMAQ. ShOper/ZhOper stay allowed: material progression verified
+    // in client (item-count cost, no premium currency).
+    'Tqjz','TzAn','TrWk','TWDB','TucS','Tbex','TadH','ToKM','TypY','TMAq','TrkF','TzoH','Tucv','Ttrq','TuKu','T0zT','TMAQ']);
+  // DESTRUCTIVE SMELT HARD BLOCK (lane 20 round 2): smelt/resolve
+  // paths whose uid list is chosen by native canResolveList, outside
+  // KVPV_SMELT_GUARD -- FourSymbolsEquipSmelt TMbF, SpiritSmelt TXHN,
+  // rune resolve TApq. Same risk class as raw quickOneKeyFusion; no
+  // bot handler exists and their red dots are catalog-only. The
+  // guarded paths (119/195/850) stay open. Manual input exempt.
+  const DESTRUCTIVE_RPC=new Set(['TMbF','TXHN','TApq',
+    // Round 3 (lane 20): value-transfer-out and social-destructive
+    // actions no bot module sends -- GiveFriendFlower Tqjw and
+    // giveGoodCard TWvG consume owned items for another player;
+    // quiteFt T0JJ (quit fixed team), transferFtLeader TosJ,
+    // kickMbOutFt TrkJ, DeleteFriend TWeN and
+    // RemoveTeacherStudentReplationship TMUb are irreversible social
+    // actions. Manual input exempt like the rest of this guard.
+    'Tqjw','TWvG','T0JJ','TosJ','TrkJ','TWeN','TMUb',
+    // Round 4 (lane 20): marriage/guild/teacher commitments --
+    // BreakMarriage TXXc, proposeMarriage TrWJ, ApplyTeacher TWGE,
+    // DealWithTeacherApply TBBR, joinFct TAQi, applyFt TBkm,
+    // hdlJoinFt Tusm. Agreeing to a proposal is arg-guarded below.
+    'TXXc','TrWJ','TWGE','TBBR','TAQi','TBkm','Tusm',
+    // Round 7 (lane 20 coverage audit): kickOutFixedTeamReq TBws,
+    // DestroyTeamRoom TyFr. Arg-guarded below: TqKF/TocY/TMbc.
+    'TBws','TyFr']);
   // Manual exception (Abigail 2026-12-17: the 100 + 12000 bids were
   // hers by hand): trusted pointer/key input within 15s, or an auction
   // panel already open under the user panel-lock, means the human is
@@ -746,7 +893,7 @@ export function initialize(){
     }
     return false;
   }
-  function auctionVerdict(kind,id){
+  function auctionVerdict(kind,id,args){
     if(auctionManual())return {blocked:false,reason:'auction_manual_trusted_input'};
     if(kind==='panel'&&AUCTION_PANELS.has(Number(id)))
       return {blocked:true,panel:Number(id),reason:'auction_panel_blocked'};
@@ -754,13 +901,33 @@ export function initialize(){
       return {blocked:true,feature:445,reason:'auction_feature_blocked'};
     if(kind==='rpc'&&AUCTION_RPC.has(String(id)))
       return {blocked:true,rpc:String(id),reason:'auction_rpc_blocked'};
+    if(kind==='rpc'&&PURCHASE_RPC.has(String(id)))
+      return {blocked:true,rpc:String(id),reason:'purchase_rpc_blocked'};
+    if(kind==='rpc'&&DESTRUCTIVE_RPC.has(String(id)))
+      return {blocked:true,rpc:String(id),reason:'destructive_rpc_blocked'};
+    // Xunbao: single draw (mode 0) is the intended free/key path of
+    // modules 34/68; mode 1=10x and 2=50x burn keys/premium in bulk.
+    if(kind==='rpc'&&String(id)==='TWeX'&&Number(args?.[0]?.[1])>0)
+      return {blocked:true,rpc:'TWeX',reason:'multi_draw_blocked'};
+    // Marriage proposal: arg 1 agrees, arg 2 refuses. Automation may
+    // refuse/ignore, never accept a proposal hands-off (lane 20).
+    if(kind==='rpc'&&String(id)==='Tbah'&&Number(args?.[0]?.[1])===1)
+      return {blocked:true,rpc:'Tbah',reason:'marriage_agree_blocked'};
+    // Round 7 arg-guards: enabling native auto-spend / KNB deposit
+    // blocked, the safe direction (disable/withdraw) passes.
+    if(kind==='rpc'&&String(id)==='TqKF'&&args?.[0]?.[0])
+      return {blocked:true,rpc:'TqKF',reason:'purchase_rpc_blocked'};
+    if(kind==='rpc'&&String(id)==='TocY'&&Array.isArray(args?.[0]?.[0])&&args[0][0].map(Number).includes(0))
+      return {blocked:true,rpc:'TocY',reason:'destructive_rpc_blocked'};
+    if(kind==='rpc'&&String(id)==='TMbc'&&Number(args?.[0]?.[0])===0)
+      return {blocked:true,rpc:'TMbc',reason:'purchase_rpc_blocked'};
     return {blocked:false,reason:'auction_allowed'};
   }
   function denyAuction(verdict,via,args){
     noTouchState.auctionDenied++;noTouchState.lastReason=verdict.reason;
     noTouchState.lastTarget={...verdict,via};
     try{const attr=W.KVPV_ATTRIBUTION;
-      attr?.record?.({kind:'auction.blocked',
+      attr?.record?.({kind:/^(purchase_|destructive_|multi_draw|marriage_)/.test(String(verdict.reason||''))?'spend.blocked':'auction.blocked',
         module:attr.current?.()?.module||'native_unknown',
         reason:verdict.reason,target:String(verdict.panel??verdict.feature??verdict.rpc??''),
         result:'denied_'+via,before:attr.snapshot?.()??null});}catch(_){}
@@ -810,8 +977,10 @@ export function initialize(){
       if(before==null||after>=before){spendState[key]=after;continue;}
       const drop=before-after;
       const lastTrusted=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
-      const manual=(lastTrusted&&Date.now()-lastTrusted<30000)||
-        Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0);
+      // Lane 20 round 6: manual excuse needs the click that caused
+      // the purchase (<8s; poll is 1s). Panel lock alone used to
+      // excuse drops for up to 10 minutes of panel reading.
+      const manual=lastTrusted&&Date.now()-lastTrusted<8000;
       let dragon=false;
       if(key==='ingot'&&drop<=200){
         try{const d=W.KVPV_DRAGON_BOAT?.status?.();
@@ -827,6 +996,9 @@ export function initialize(){
       spendState[key]=after;
       const attr=W.KVPV_ATTRIBUTION;
       if(manual||dragon){
+        const exc=noTouchState.spendExcused??(noTouchState.spendExcused={manualCount:0,manualTotal:0,dragonCount:0,dragonTotal:0});
+        if(manual){exc.manualCount++;exc.manualTotal+=drop;}
+        else{exc.dragonCount++;exc.dragonTotal+=drop;}
         try{attr?.record?.({kind:'spend.knb_decrease',
           module:manual?'manual_user':'75-dragon-boat-auto',
           reason:(manual?'manual_ui_recent':'dragon_alt_cheer_cap')+'_'+key,
@@ -834,6 +1006,9 @@ export function initialize(){
           before:{[key]:before},after:{[key]:after}});}catch(_){}
         continue;
       }
+      // Latch with a reason tag: 09-modes healSpuriousHalt may only
+      // clear an actor_changed halt, never a spend halt (lane 20).
+      W.__KVPV_SPEND_HALTED=true;W.__KVPV_HALT_REASON='spend_decrease_'+key;
       W.__KVPV_UNIVERSAL_HALTED=true;
       noTouchState.spendHalt={currency:key,before,after,drop,at:Date.now()};
       noTouchState.lastReason='spend_decrease_halt_'+key;
@@ -897,7 +1072,7 @@ export function initialize(){
       const attr=W.KVPV_ATTRIBUTION;
       let before=null;try{before=attr?.snapshot?.()??null;}catch(_){before=null;}
       const gatherVia=via==='selectTar'||via==='panel215_Agi';
-      if(verdict?.blocked&&String(verdict.reason||'').startsWith('auction_'))
+      if(verdict?.blocked&&/^(auction_|purchase_|destructive_|multi_draw|marriage_)/.test(String(verdict.reason||'')))
         return denyAuction(verdict,via,args);
       if(verdict?.blocked){
         try{attr?.record?.({kind:gatherVia?'gather.request':'scene.request',
@@ -906,7 +1081,32 @@ export function initialize(){
           result:gatherVia?'denied_no_touch_chest':'denied_no_touch',before,after:before});}catch(_){}
         return denyNoTouch(verdict,via);}
       if(verdict?.reason==='scene_cfg_name_unknown')noTouchState.unknown++;
+      if(via==='rqEtScene'){
+        const decision=sceneEntry.decide(args,
+          W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??null);
+        if(decision.action!=='pass'){
+          sceneEntry.note(decision.action);
+          try{attr?.record?.({kind:'scene.entry_'+decision.action,
+            module:attr.current?.()?.module||null,reason:decision.reason,
+            target:String(args[0]??''),result:decision.action==='dedupe'?'already_sent':'deferred_holder_'+decision.holder});}catch(_){}
+          return decision.action==='dedupe';
+        }
+      }
+      if(via==='openByActionId'){
+        const decision=panelOpen.decide(args[0],{
+          uiLease:W.KVPV_BOT_MANAGER?.holder?.('ui')??null,
+          trustedInputAt:Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0)});
+        if(decision.action!=='pass'){
+          panelOpen.note(decision.action);
+          try{attr?.record?.({kind:'panel.open_'+decision.action,
+            module:attr.current?.()?.module||null,reason:decision.reason,
+            target:String(args[0]??''),result:decision.action==='dedupe'?'already_opening':'deferred_holder_'+decision.holder});}catch(_){}
+          return undefined;
+        }
+      }
       const result=original.apply(this,args);
+      if(via==='rqEtScene')sceneEntry.record(args,result);
+      if(via==='openByActionId')panelOpen.record(args[0]);
       try{attr?.record?.({kind:via==='openByActionId'?'panel.open':gatherVia?'gather.request':'scene.request',
         reason:attr.current?.()?.reason||via,target:String(args[1]??args[0]??''),
         result:String(result),before,after:attr.snapshot?.()??null});}catch(_){}
@@ -949,7 +1149,7 @@ export function initialize(){
     noTouchState.installed.auctionOpen=auctionOpened;
     const net=(typeof _v!=='undefined'?_v?.ins:null)||W._v?.ins;
     noTouchState.installed.auctionRpc=wrapNative(net,'send',
-      args=>auctionVerdict('rpc',args[0]),'auction_rpc');
+      args=>auctionVerdict('rpc',args[0],args.slice(1)),'auction_rpc');
     const user=W._Ba?._rJ?._O$?.ins;
     noTouchState.installed.selectTar=wrapNative(user,'selectTar',args=>
       Number(args[0])===3?noTouchGather(args[1]):{blocked:false,reason:'gather_allowed'},
@@ -1042,7 +1242,7 @@ export function initialize(){
     return {inside:true,exiting:true,...verdict};
   }
   W.KVPV_NO_TOUCH_SCENE=Object.freeze({check:noTouchScene,checkFeature:noTouchFeature,
-    checkGather:noTouchGather,interruptGather:interruptNoTouchGather,checkAuction:auctionVerdict,closeAuction:closeAuctionPanels,checkSpend:checkSpendWatchdog,auctionPanels:Object.freeze([...AUCTION_PANELS]),auctionRpc:Object.freeze([...AUCTION_RPC]),
+    checkGather:noTouchGather,interruptGather:interruptNoTouchGather,checkAuction:auctionVerdict,closeAuction:closeAuctionPanels,checkSpend:checkSpendWatchdog,auctionPanels:Object.freeze([...AUCTION_PANELS]),auctionRpc:Object.freeze([...AUCTION_RPC]),purchaseRpc:Object.freeze([...PURCHASE_RPC]),destructiveRpc:Object.freeze([...DESTRUCTIVE_RPC]),
     install:installNoTouchGuard,checkInside:checkNoTouchInside,
     maps:Object.freeze([...NO_TOUCH_MAPS.keys()]),
     features:Object.freeze([...NO_TOUCH_FEATURES.keys()]),
@@ -1290,13 +1490,46 @@ export function initialize(){
       // Native rqEtScene pending gate (_Wot, cleared on reply, 20s cap):
       // while set, further scene requests return false.
       nativePending:nativeController?._Wot===true,
+      nativePendingMs:nativeController?._Wot===true&&Number(nativeController?._Yot)>0
+        ?Math.max(0,Date.now()-Number(nativeController._Yot)):null,
       nativeLastTarget:Number(nativeController?._hut)||null,
       mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
       farKind:farKind||null,farInside:far?.inside===true,
-      leaseOwner:lease()?.who??null,leaseTag:lease()?.tag??null};
+      leaseOwner:lease()?.who??null,leaseTag:lease()?.tag??null,
+      // Native curSceSwitchState: 1=setupNext/enter, 2=map file load,
+      // 3=coordinates set (done). Exiting mid-load fights native.
+      switchState:Number(W._Ba?._$a?._yo?.ins?.curSceSwitchState)||null};
     if(W.__KVPV_UNIVERSAL_HALTED===true)return {...base,action:'wait',reason:'halted'};
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {...base,action:'wait',reason:'dead'};
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true){
+      // Bounded dead wait: revive is owned elsewhere, but plan must say
+      // how long and escalate visibly past 60s instead of wait forever.
+      const now=Date.now();
+      if(!(noTouchState.deadSince>0))noTouchState.deadSince=now;
+      const deadMs=now-noTouchState.deadSince;
+      return {...base,action:'wait',deadMs,
+        reason:deadMs>=60000?'revive_overdue':'dead'};
+    }
+    noTouchState.deadSince=0;
     if(verdict.blocked)return {...base,action:'exit_no_touch',reason:verdict.reason,system:verdict.system};
+    if(base.switchState===1||base.switchState===2){
+      // Bounded wait: a map load stuck at state 1/2 (disconnect mid-load,
+      // missing asset) must self-recover, not wait forever.
+      const now=Date.now();
+      if(noTouchState.transitionMap!==base.map||
+         noTouchState.transitionState!==base.switchState||
+         !(noTouchState.transitionSince>0)){
+        noTouchState.transitionMap=base.map;
+        noTouchState.transitionState=base.switchState;
+        noTouchState.transitionSince=now;
+      }
+      const transitioningMs=now-noTouchState.transitionSince;
+      if(transitioningMs>=30000)
+        return {...base,action:'recover_transition',
+          reason:'scene_transition_stuck',transitioningMs};
+      return {...base,action:'wait',reason:'scene_transitioning',transitioningMs};
+    }
+    noTouchState.transitionSince=0;noTouchState.transitionMap=null;
+    noTouchState.transitionState=null;
     if(['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(farKind)){
       let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
       if(g&&g.allow!==true)
@@ -1318,6 +1551,10 @@ export function initialize(){
         return {...base,action:'exit_unknown_mission',
           reason:'unknown_mission_no_owner',cfgType};
     }
+    // Native pending gate self-expires at 20s; past 25s with no reply the
+    // request is lost (disconnect) — recover instead of staying forever.
+    if(base.nativePendingMs!==null&&base.nativePendingMs>=25000&&!base.leaseOwner)
+      return {...base,action:'recover_pending',reason:'native_pending_stuck'};
     if(targetMap!==undefined){
       const decision=entryDecision(targetMap);
       return {...base,action:decision.allow?'enter':'blocked',
@@ -1330,6 +1567,20 @@ export function initialize(){
     if(plan.action==='exit_no_touch'){
       const result=checkNoTouchInside();
       return {ok:result.inside!==true||result.exiting===true,plan,result};
+    }
+    if(plan.action==='recover_pending'){
+      const result=plan.mission
+        ?requestSceneExit('pending_stuck_auto_recover')
+        :reenterScene('pending_stuck_auto_recover');
+      return {ok:result.ok===true,plan,result};
+    }
+    if(plan.action==='recover_transition'){
+      const result=plan.mission
+        ?requestSceneExit('transition_stuck_auto_recover')
+        :reenterScene('transition_stuck_auto_recover');
+      if(result.ok===true){noTouchState.transitionSince=0;
+        noTouchState.transitionMap=null;noTouchState.transitionState=null;}
+      return {ok:result.ok===true,plan,result};
     }
     if(plan.action==='exit_unknown_mission'){
       const result=requestSceneExit('unknown_mission_auto_recover',
@@ -1352,6 +1603,9 @@ export function initialize(){
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
     plan:scenePlan,autoRecover,
+    // Hook-chain ownership for monitor/diagnostics without UI coupling:
+    // who currently wraps which native, tombstones included.
+    owners(){try{return W.KVPV_HOOK_CHAIN?.owners?.()??[];}catch(_){return [];}},
     lock:lockScene,unlock:unlockScene,sync:syncHold,registerSource,
     exit:requestSceneExit,reenter:reenterScene,recover:recoverStalledScene,install:installSceneEntryGuard,sources:[]});
 
@@ -1613,7 +1867,7 @@ const l=lease(),stage=stageState();return {
       denied:state.denied,grants:state.grants,
 
       canCombat:!conflict('combat'),canDaily:!conflict('daily'),canStage:!conflict('stage'),
-      combatDispatch:combatDispatcher.status(),stageOwnership:stageOwnership.status()};},
+      combatDispatch:combatDispatcher.status(),stageOwnership:stageOwnership.status(),sceneEntry:sceneEntry.status(),panelOpen:panelOpen.status()};},
 
     // Gate probes only need owner/tag; full status() runs conflict() three
     // times (timeline reservation + far-scope each).

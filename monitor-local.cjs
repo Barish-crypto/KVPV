@@ -42,6 +42,23 @@ const TIER_FILE = (() => {
   return new Map([...byName].filter(([, files]) => files.length === 1).map(([name, files]) => [name, files[0]]));
 })();
 
+function readOpsStatus() {
+  // Lane 13 ops snapshot written by native host / git-sync. Bounded fields
+  // only; absent file = host has not run yet on this machine.
+  try {
+    const ops = JSON.parse(fs.readFileSync(path.join(__dirname, '.kvpv-live', 'ops-status.json'), 'utf8'));
+    if (!ops || typeof ops !== 'object') return null;
+    return {
+      at: Number.isFinite(ops.at) ? ops.at : null,
+      autoOptIn: ops.autoOptIn === true,
+      pending: ops.pending?.sha ? String(ops.pending.sha).slice(0, 12) : null,
+      failed: ops.failed?.sha ? String(ops.failed.sha).slice(0, 12) : null,
+      spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
+      lastGitCheck: ops.lastGitCheck?.status ? String(ops.lastGitCheck.status).slice(0, 40) : null
+    };
+  } catch (_) { return null; }
+}
+
 function readLatestBuildId() {
   try {
     const m = JSON.parse(fs.readFileSync(path.join(__dirname, 'MANIFEST.json'), 'utf8'));
@@ -1345,7 +1362,7 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/status' && req.method === 'GET') {
     const data=await cachedPollCharacters(); // cache stamped after the CDP poll; one shared in-flight sweep
     res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
-    res.end(JSON.stringify(data));
+    res.end(JSON.stringify({...data,ops:readOpsStatus()}));
     return;
   }
   if (pathname === '/api/toggle' && req.method === 'POST') {

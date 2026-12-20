@@ -64,6 +64,41 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
 
  'use strict';const W=window,old=__getKVPV0(),previousStatus=old?.status?.(),carry=old?._handoff?.();old?.stop?.();
+ // Attribution (lane11 round 5): install/start/restart run inside
+ // attribution.with(file) so timers created there capture their owner
+ // and native chokepoints name the module instead of native_unknown.
+ const withAttr=(file,reason,fn)=>{const a=W.KVPV_ATTRIBUTION;return a?.with?a.with(file,reason,fn):fn();};
+ // Health enrollment (lane11 round 6): registerHealth covered only the
+ // 3 self-registering 00-* modules (3/124). Desktop already knows which
+ // files are desired-on and how to start them, and timer lastFire
+ // (round 5) is the heartbeat -- enroll every on-module that owns a
+ // timer, heartbeat it while its timers fire, unregister when off.
+ // Restart goes through the same start path; check() re-reads desired
+ // state so manual/profile-off is never resurrected.
+ const healthEnrolled=new Set();
+ function healthTick(){
+  const bm=W.KVPV_BOT_MANAGER;if(!bm?.registerHealth)return;
+  let tasks=[];try{tasks=W.KVPV_V1?.timers?.status?.()?.tasks??[];}catch(_){}
+  const byOwner=new Map();
+  for(const t of tasks){if(!t.owner)continue;const cur=byOwner.get(t.owner);
+   if(!cur||Number(t.lastFireAt||0)>Number(cur.lastFireAt||0))byOwner.set(t.owner,t);
+   const e=byOwner.get(t.owner);e.maxDelay=Math.max(e.maxDelay||0,Number(t.delay||0));}
+  for(const file of schemaFiles){
+   const on=states.get(file)===true,owned=byOwner.get(file);
+   if(!on){if(healthEnrolled.delete(file))bm.unregisterHealth?.(file);continue;}
+   if(!owned)continue;
+   if(!healthEnrolled.has(file)){
+    const names=Array.isArray(schema[file])?schema[file]:[schema[file]];
+    if(!names.some(name=>typeof W[name]?.start==='function'))continue;
+    const staleMs=Math.max(30000,Math.min(180000,(owned.maxDelay||1000)*3));
+    const r=bm.registerHealth({file,staleMs,
+     check:()=>states.get(file)===true,
+     restart:()=>{for(const name of names){if(typeof W[name]?.start==='function')withAttr(file,'health-restart',()=>W[name].start());}}});
+    if(r?.ok)healthEnrolled.add(file);
+   }
+   if(owned.lastFireAt&&Date.now()-owned.lastFireAt<30000)bm.heartbeat?.(file);
+  }
+ }
 
  if(typeof W.KVPV_MATHAN_SUMMON?.status!=='function')W.KVPV_MATHAN_SUMMON={status(){return {enabled:false,running:false,reason:'Engine chưa vào vòng Ma Thần'};},stop(){return this.status();},start(){return this.status();}};
 
@@ -433,7 +468,7 @@ __esmLocal10=receive;
     const install=W.__KVPV_CONTROL_INSTALLERS?.[file];
     if(typeof install!=='function'){installRetryAt.set(file,Date.now()+30000);pendingModules.push(file);continue;}
     operation='install '+file;
-    try{install();}catch(e){startErrors.push({file,module:names[0],error:'install: '+String(e?.message??e)});installRetryAt.set(file,Date.now()+15000);pendingModules.push(file);continue;}
+    try{withAttr(file,'install',install);}catch(e){startErrors.push({file,module:names[0],error:'install: '+String(e?.message??e)});installRetryAt.set(file,Date.now()+15000);pendingModules.push(file);continue;}
     installed=true;apis=names.map(name=>W[name]);
     if(missing()){
      installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;
@@ -446,10 +481,10 @@ __esmLocal10=receive;
      operation='restart '+file;
      let restarted=false;
      for(let i=0;i<apis.length;i++){if(typeof apis[i].start!=='function')continue;
-      try{apis[i].start();restarted=true;}catch(e){startErrors.push({file,module:names[i],error:String(e?.message??e)});}}
+      try{withAttr(file,'restart',()=>apis[i].start());restarted=true;}catch(e){startErrors.push({file,module:names[i],error:String(e?.message??e)});}}
      if(!restarted){ // no-start module self-stopped: reinstall via installer
       const install=W.__KVPV_CONTROL_INSTALLERS?.[file];
-      if(typeof install==='function'){try{install();targets.delete(file);states.set(file,false);}catch(e){startErrors.push({file,module:names[0],error:'reinstall: '+String(e?.message??e)});}}
+      if(typeof install==='function'){try{withAttr(file,'reinstall',install);targets.delete(file);states.set(file,false);}catch(e){startErrors.push({file,module:names[0],error:'reinstall: '+String(e?.message??e)});}}
      }
     }
     continue;
@@ -459,7 +494,7 @@ __esmLocal10=receive;
     if(!installed){
      if(typeof install!=='function'){installRetryAt.set(file,Date.now()+30000);pendingModules.push(file);continue;}
     operation='install '+file;
-    try{install();}catch(e){startErrors.push({file,module:names[0],error:'install: '+String(e?.message??e)});installRetryAt.set(file,Date.now()+15000);pendingModules.push(file);continue;}
+    try{withAttr(file,'install',install);}catch(e){startErrors.push({file,module:names[0],error:'install: '+String(e?.message??e)});installRetryAt.set(file,Date.now()+15000);pendingModules.push(file);continue;}
     apis=names.map(name=>W[name]);
     }
     if(missing()){installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;}
@@ -470,7 +505,7 @@ __esmLocal10=receive;
     for(let index=0;index<apis.length;index++){
       operation='start '+file+' / '+names[index];
       if(typeof apis[index].start!=='function')continue;
-      try{apis[index].start();}
+      try{withAttr(file,'start',()=>apis[index].start());}
       catch(e){startFailed=true;startErrors.push({file,module:names[index],error:String(e?.message??e)});}
     }
     if(startFailed){states.set(file,false);installRetryAt.set(file,Date.now()+15000);pendingModules.push(file);continue;}
@@ -496,6 +531,7 @@ __esmLocal10=receive;
 
   }
 
+  try{healthTick();}catch(_){}
   applied=desired.revision;
   if(questFirstDeferred&&desired.stageAuto===true)reason=questFirstReason;
   // Every module has now had its turn. Anything still pending is reported by
@@ -519,7 +555,7 @@ __esmLocal13=stop;
   statusLite:()=>({reason,profileSource,companionRole:desired?.companionRole??null,
     modules:desired?.modules??{},stageAuto:desired?.stageAuto??null,
     scopeLock:desired?.scopeLock??'ALL',requested:desired?.revision??null}),
-  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,profileSource,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,companionRole:desired?.companionRole??null,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null,questFirstDeferred,questFirstReason:questFirstReason||null,lastReason:reason,scopeLock:desired?.scopeLock??'ALL'}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
+  status:__captureESMFunction((__esmLocal16=(()=>({reason,lastError:error,reloadRequired,rejectedProfile,profileSource,startErrors:startErrors.slice(-8),pendingModules:pendingModules.slice(-16),healthEnrolled:healthEnrolled.size,runtimeModules:Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:[],requested:desired?.revision??null,applied,companionRole:desired?.companionRole??null,modules:desired?.modules??{},redDots:desired?.redDots??null,comboPolicy:desired?.comboPolicy??null,selfInvincibility:desired?.selfInvincibility??null,distance:desired?.distance??null,animationSpeed:desired?.animationSpeed??null,stageAuto:desired?.stageAuto??null,questFirstDeferred,questFirstReason:questFirstReason||null,lastReason:reason,scopeLock:desired?.scopeLock??'ALL'}))),"status"),_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,desired,failedRevision}))),"_handoff")});
 
  timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,1000);
 
