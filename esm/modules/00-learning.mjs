@@ -143,8 +143,13 @@ export function initialize(){
    let diagnosis=null;
    if(row.hits.length>=5&&now-row.lastDiagnosisAt>600000){
      row.episodes++;row.lastDiagnosisAt=now;S.diagnoses++;
+     // Chiến lược thoát kẹt học từ kết quả thật (vòng 14): có mẫu thì
+     // bandit chọn theo reason, chưa có thì xoay vòng như cũ.
+     const samples=rank('strategy',row.reason,STRATEGIES).reduce((s,r)=>s+r.n,0);
+     const learned=samples>=3?pick('strategy',row.reason,STRATEGIES):null;
      diagnosis={module:row.module,reason:row.reason,count:row.hits.length,episode:row.episodes,
-       strategy:STRATEGIES[(row.episodes-1)%STRATEGIES.length]};
+       strategy:learned?.arm||STRATEGIES[(row.episodes-1)%STRATEGIES.length]};
+     row.pending={strategy:diagnosis.strategy,at:now,hitsAt:row.hits.length};
      journal('stuck_diagnosis',diagnosis);scheduleSave();
    }
    return {ok:true,count:row.hits.length,diagnosis};
@@ -286,6 +291,15 @@ export function initialize(){
    if(Array.isArray(user?.hp)){input.hp=Number(user.hp[0]);input.hpMax=Number(user.hp[1]);}
    for(const f of ['level','power','exp'])if(Number.isFinite(Number(user?.[f])))input[f]=Number(user[f]);
    if(Number.isFinite(Number(scene?.curSceneId)))input.mapId=Number(scene.curSceneId);
+   // Giàu hoá nhận thức (vòng 15): quest/event từ owner thật, nâng
+   // completeness từ ~6/14 trường lên 9/14 khi các owner đã nạp.
+   try{const items=W.KVPV_DAILY?.remainingWork?.()?.items;
+     if(Array.isArray(items)){input.questTotal=items.length;
+       input.questDone=items.filter(i=>i.state==='excluded'||i.state==='done').length;}
+   }catch(_){}
+   try{const rows=W.KVPV_EVENTS25?.status?.()?.rows||W.KVPV_EVENTS13?.status?.()?.rows;
+     if(Array.isArray(rows))input.eventActive=rows.filter(r=>r.readyNative===true).length;
+   }catch(_){}
    return perceive(input);
  };
 
@@ -359,9 +373,68 @@ export function initialize(){
        if(ready&&!S.eventSeen[k]&&observeEvent(k,serverNow(),true).ok)eventsObserved++;
        S.eventSeen[k]=ready;}
    }catch(_){}
+   // Giá trị daily-order thật (vòng 11): job daily đang chạy
+   // (remainingWork actionable current_job_*) biến mất = hoàn thành;
+   // reward = 3600/giây-làm (mật độ giá trị), planDay dùng để xếp thứ tự.
+   let dailyLearned=0;
+   try{const items=W.KVPV_DAILY?.remainingWork?.()?.items||[];
+     const cur=items.find(i=>i.state==='actionable'&&String(i.reason||'').startsWith('current_job_'));
+     const nowMs=serverNow();
+     if(S.dailyJob&&(!cur||cur.id!==S.dailyJob.id)){
+       const secs=Math.max(30,(nowMs-S.dailyJob.since)/1000);
+       if(observe({domain:'daily-order',context:'job',arm:String(S.dailyJob.id),
+         reward:Math.min(120,3600/secs),confirmed:true}).ok)dailyLearned++;
+       S.dailyJob=null;}
+     if(cur&&!S.dailyJob)S.dailyJob={id:cur.id,since:nowMs};
+   }catch(_){}
+   // Position learning (vòng 12): mỗi nhịp, vòng đứng (305/310/lệch)
+   // nhận reward = -%HP mất trong nhịp (server hp qua keeper status).
+   // Keeper vẫn chủ vị trí; lõi chỉ học để đề xuất sau khi có số.
+   let positionLearned=0;
+   try{const k=W.KVPV_RANGE_KEEP310?.statusLite?.()??W.KVPV_RANGE_KEEP310?.status?.();
+     const hp=Number(k?.hpPct),dist=Number(k?.distance);
+     if(k&&Number.isFinite(hp)&&Number.isFinite(dist)&&k.scope&&k.scope!=='OUTSIDE'){
+       const arm=Math.abs(dist-305)<=2?'ring305':Math.abs(dist-310)<=2?'ring310':'offband';
+       if(S.posPrev&&S.posPrev.arm===arm&&S.posPrev.scope===k.scope){
+         const reward=Math.max(-100,Math.min(0,-(S.posPrev.hp-hp)));
+         if(observe({domain:'position',context:String(k.scope),arm,reward,confirmed:true}).ok)positionLearned++;}
+       S.posPrev={arm,scope:k.scope,hp};
+     } else S.posPrev=null;
+   }catch(_){}
+   // Đóng vòng strategy: pattern hết lặp 10 phút sau chẩn đoán = gỡ kẹt
+   // (reward 1); còn lặp thêm >=5 = chiến lược thua (reward 0).
+   let strategyLearned=0;
+   try{const nowMs=serverNow();
+     for(const row of Object.values(S.reasons)){
+       if(!row.pending)continue;
+       const lastHit=row.hits.at(-1)||0;
+       if(nowMs-lastHit>600000){
+         if(observe({domain:'strategy',context:row.reason,arm:row.pending.strategy,reward:1,confirmed:true}).ok)strategyLearned++;
+         row.pending=null;
+       }else if(row.hits.length-row.pending.hitsAt>=5){
+         if(observe({domain:'strategy',context:row.reason,arm:row.pending.strategy,reward:0,confirmed:true}).ok)strategyLearned++;
+         row.pending=null;
+       }
+     }
+   }catch(_){}
    let proposed=[];try{proposed=autoGoal().proposed||[];}catch(_){}
    return {tick:S.brainTicks,completeness:perception?.completeness??null,
-     anomalies:perception?.anomalies||[],reasonsFed:fed,eventsObserved,autoGoals:proposed.map(g=>g.id)};
+     anomalies:perception?.anomalies||[],reasonsFed:fed,eventsObserved,dailyLearned,positionLearned,strategyLearned,autoGoals:proposed.map(g=>g.id)};
+ };
+
+ // Báo cáo divergence tổng hợp (vòng 13): một chỗ cho làn tích hợp đọc,
+ // kèm phán quyết thay mầm: đủ 200 lần so + lệch <5% = sẵn sàng bàn thay;
+ // lệch >=20% = lõi đang học khác hẳn mầm, giữ shadow điều tra.
+ const divergenceReport=()=>Object.entries(S.shadow).map(([key,v])=>{
+   const rate=v.compared?v.diverged/v.compared:0;
+   return {key,compared:v.compared,diverged:v.diverged,divergenceRate:rate,
+     verdict:v.compared<200?'collecting':rate<0.05?'ready_to_discuss_replace':rate>=0.2?'investigate_divergence':'keep_shadow'};
+ }).sort((a,b)=>b.compared-a.compared);
+ const summary=()=>{
+   const d=divergenceReport();
+   const parts=d.map(r=>`${r.key} ${r.compared} lần lệch ${(r.divergenceRate*100).toFixed(1)}% [${r.verdict}]`);
+   return `learning arms ${Object.keys(S.arms).length} · clean ${(S.observed+S.rejected?S.observed/(S.observed+S.rejected):1).toFixed(3)} · brainTicks ${S.brainTicks}`+
+     (parts.length?` · shadow: ${parts.join('; ')}`:' · shadow: chưa có dữ liệu');
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({
    enabled:S.enabled,arms:Object.keys(S.arms).length,observed:S.observed,rejected:S.rejected,
@@ -446,7 +519,7 @@ export function initialize(){
  }
  W.KVPV_LEARNING=Object.freeze({observe,rank,pick,noteReason,diagnose,observeEvent,predictEvent,
    planDay,status,snapshot,restore,reset,perceive,setGoal,planGoal,discover,selfEvaluate,
-   perceiveNative,autoGoal,shadowCompare,ingestReasons,brainTick,goals:()=>Object.values(S.goals),discoveries:()=>Object.values(S.discoveries),perception:()=>S.perception,
+   perceiveNative,autoGoal,shadowCompare,ingestReasons,brainTick,divergenceReport,summary,goals:()=>Object.values(S.goals),discoveries:()=>Object.values(S.discoveries),perception:()=>S.perception,
    setEnabled:v=>{S.enabled=!!v;return S.enabled;}});
  load().catch(()=>{});
  try{const brainTimer=setInterval(()=>{try{brainTick();}catch(_){}},60000);brainTimer?.unref?.();}catch(_){}

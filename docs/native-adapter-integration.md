@@ -90,3 +90,35 @@ bundle phụ (đủ 6/6 trên bundle thật).
   fallback ưu tiên mảng nhiều row (chống decoy 1 phần tử).
 - Trạng thái: 306 resolver, 98,7%, test 640/640, chưa
   live-verified, khoan push.
+
+## Cập nhật vòng 60–69
+
+- Manifest lệch kèm độ lớn; aux mất >=3/6 anchor Laya = broken;
+  coveredBroken kèm lượt; verdict reasons khử trùng lặp.
+- Scan contract mở rộng: opcode backtick, event/panel id hex,
+  bare contracts thêm prop sau .ins/.inst
+  (_huanhuaActId/_mgcSelId/_curLv); optional chaining chuẩn hoá
+  về đường chấm đã pin.
+- Trạng thái: 306 resolver, 98,7%, test 647/647, bundle thật
+  VERDICT OK, chưa live-verified, khoan push.
+
+## Cập nhật vòng 70–79
+
+- ANCHORS 26 (thêm getCfgById/openPanelByPanelId/getStageById),
+  bare 6; auxCheck pin đúng 6 anchor Laya.
+- Contract presence nhận opcode backtick + id hex; indexBundle
+  bắt prop nháy đơn/backtick, freq đếm quoted, bare/anchor/cooccur
+  đếm theo biên định danh [\w$].
+- Trạng thái: 306 resolver, 98,7%, test 654/654, bundle thật
+  VERDICT OK, chưa live-verified, khoan push.
+
+## Cập nhật vòng 80–89
+
+- countLit/anchorWindows/affinity theo biên định danh; fuzz đột
+  biến anchor+opcode+panel verdict broken; driftScore tổng hợp
+  in ở CLI (bundle thật 0).
+- COVERED mở namespace cha + lá cùng mid: độ phủ 98,7% →
+  99,36% (319/334 đường, 3083/3103 lượt); đuôi còn 15 đường/
+  20 lượt đã pin.
+- Trạng thái: test 661/661, bundle thật VERDICT OK, chưa
+  live-verified, khoan push (làn chính tự push bản test xanh).

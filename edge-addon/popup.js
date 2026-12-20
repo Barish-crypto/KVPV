@@ -53,10 +53,12 @@ function syncLines(r){
  if(stale.length)lines.push('⚠ Tab đang chạy build cũ khác đĩa — đang tự nạp lại, không cần F5.');
  const opsBad=(r.allTabs||[]).flatMap(t=>(t.runningBuilds||[]).filter(b=>b.webglLost||b.panel675||b.panel676||b.socketOpen===false||b.visibility==='hidden').map(b=>'tab '+t.tabId+': '+[b.webglLost?'WebGL mất context':null,b.panel676?'đang kết nối lại server':null,b.panel675?'mất kết nối server':null,b.socketOpen===false?'socket đóng':null,b.visibility==='hidden'?'tab đang ẩn (có thể bị throttle)':null].filter(Boolean).join(' · ')));
  if(opsBad.length)lines.push('Trạng thái vận hành:\n'+opsBad.join('\n'));
- lines.push(r.autoOptIn?'Tự cập nhật: ĐANG BẬT (tắt bằng TAT_TU_CAP_NHAT.bat)':'Tự cập nhật: tắt — git pull tay là đường chính'+(r.pending?' · hoặc DUYET_CAP_NHAT.bat':''));
+ lines.push(r.autoOptIn?'Tự cập nhật: ĐANG BẬT (mặc định bật; tắt bằng TAT_TU_CAP_NHAT.bat)':'Tự cập nhật: ĐANG TẮT bằng kill-switch — bật lại bằng BAT_BAT_TU_CAP_NHAT.bat'+(r.pending?' · hoặc DUYET_CAP_NHAT.bat':''));
  if(r.lastGitCheck?.status)lines.push('Kiểm tra GitHub gần nhất: '+r.lastGitCheck.status);
  if(Number.isFinite(r.recovery?.recoveryMs)){const s=Math.round(r.recovery.recoveryMs/1000);
-   lines.push(r.recovery.recoveryMs>120000?'⚠ Hồi phục lần gần nhất chậm: '+s+'s (ngưỡng 120s)':'Hồi phục lần gần nhất: '+s+'s');}
+   lines.push(r.recovery.recoveryMs>120000?'⚠ Hồi phục lần gần nhất chậm: '+s+'s (ngưỡng 120s)':'Hồi phục lần gần nhất: '+s+'s'
+     +(Number.isFinite(r.recoveryP50Ms)?' · p50 '+Math.round(r.recoveryP50Ms/1000)+'s ('+r.recoveryCount+' lần)':'')
+     +(r.recoveryTrendWarn?' · ⚠ đang xấu dần':''));}
  if(r.pending&&!r.autoOptIn)lines.push('⏳ Chờ phê duyệt: commit '+r.pending.sha+' — chạy DUYET_CAP_NHAT.bat');
  if(r.failed)lines.push('⛔ Commit '+r.failed.sha+' fail/quarantine ('+r.failed.failures+' lần): '+r.failed.reason+' — chạy DUYET_CAP_NHAT.bat để duyệt lại');
  if(r.inputClick?.enabled)lines.push('Click cấp trình duyệt: đang bật ('+(r.inputClick.reason||'')+')');

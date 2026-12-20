@@ -12,12 +12,12 @@ const crypto = require('node:crypto');
 
 const DEFAULT_CAP_BYTES = 500 * 1024 * 1024;
 const DROP_KEYS = new Set([
-  'actor', 'actorId', 'gg_id', 'ggId', 'name', 'roleName', 'token',
+  'actor', 'actorId', 'gg_id', 'ggId', 'name', 'roleName', 'actorName', 'playerName', 'userId', 'roleId', 'uid', 'accountId', 'token',
   'authorization', 'cookie', 'password', 'otp', 'url', 'title'
 ]);
 // Exact-match keys missed accessToken/sessionKey/auth spellings
 // (lane 20 safety): any credential-shaped key name is dropped.
-const DROP_KEY_PATTERN = /token|secret|password|passwd|cookie|authorization|auth|session|credential|otp|gg_?id|access|refresh|sign|private|api_?key/i;
+const DROP_KEY_PATTERN = /token|secret|password|passwd|cookie|authorization|auth|session|credential|otp|gg_?id|access|refresh|sign|private|api_?key|phone|email|contact|address|birth|dob|device|distinct|^mac$|latitude|longitude|account|login|wallet|bank|credit|cvv|^pin|ssn|idcard|passport|cccd|license|activation|fingerprint|faceid|insurance|policyno|Name$/i;
 
 function loadOrCreateSecret(file) {
   try {
@@ -56,11 +56,15 @@ function createScrubber(secret) {
         .replace(/[A-Za-z]:\\[^\s"']+/g, '<local-path>')
         .replace(/([?&](?:gg_id|token|access_token|refresh_token|session\w*|auth\w*|sign\w*|code|otp|password)=)[^&\s"']+/gi, '$1<redacted>')
         .replace(/\bBearer\s+[\w.-]+/gi, 'Bearer <redacted>')
+        // JWTs and URL userinfo passwords (lane 20 round 27).
+        .replace(/\beyJ[\w-]+\.[\w-]+\.[\w-]+/g, '<jwt>')
+        .replace(/(\/\/[^/\s:@"']+:)[^@\s"']+@/g, '$1<redacted>@')
         // JSON-embedded credentials and long hex token blobs under
         // innocent keys (lane 20 round 14).
         .replace(/("(?:token|access_token|refresh_token|gg_id|session\w*|auth\w*|sign\w*|password|otp|code)"\s*:\s*")[^"]*(")/gi, '$1<redacted>$2')
         .replace(/\b[0-9a-f]{40,}\b/gi, '<hex-blob>')
         .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, '<email>')
+        .replace(/\b(?:\d{1,3}\.){3}\d{1,3}\b/g, '<ip>')
         .replace(/\b\d{9,}\b/g, '<id>')
         .slice(0, 500);
     }

@@ -214,10 +214,14 @@ __esmLocal5=truTien;
   // Require the live and entry maps, native scene type, non-common scene,
   // and owned actor to agree before enabling combat.
   function expedition(){try{
-    const entry=W._Ba?._$a?._yo?.ins,actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
+    const entry=W._Ba?._$a?._yo?.ins;
     const live=Number(W._C?._Mn?._Cn?.currentID),entryMap=Number(entry?.intoSce?.[0]);
     const current=Number.isFinite(live)&&live>0?live:entryMap;
     const type=Number(sceneCfg(current)?.[7]);
+    // Type gate first: curScene getter does a cfg lookup (and logs
+    // throwError when cfg is missing); off type-74 it is pure waste.
+    if(type!==74)return {inside:false,current,entryMap,scene:null,type,owned:false};
+    const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
     const scene=Number(W._Ba?._$a?.SceneUtil?.curScene);
     const owned=actor!==''&&actor===String(W.__KVPV_OWN_ACTOR_ID??'');
     const inside=owned&&current>0&&current===entryMap&&scene===74&&type===74&&
@@ -261,26 +265,27 @@ __esmLocal5=truTien;
       physical:value.physical??null,reason:value.reason??null});
     if(scopeTransitions.length>20)scopeTransitions.splice(0,scopeTransitions.length-20);
   }
-  function status(){
+  function statusRaw(){
     const now=Date.now();
     // Scene change invalidates immediately: serving the previous map's
     // kind for up to 50ms after enter/exit lets gates act on a dead scope.
     const liveMap=Number(W._C?._Mn?._Cn?.currentID);
     const mapKey=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])||null;
     if(statusCache&&mapKey===statusCacheMap&&now>=statusCacheAt&&now-statusCacheAt<50)
-      return copyStatus(statusCache);
+      return statusCache;
     const value=resolveStatus();
     if(value.effectiveKind===undefined)value.effectiveKind=value.inside===true?value.kind:(value.physical??value.kind);
     value.anyMap=anyMapEligible===true;
     noteTransition(value,now);
     statusCache=value;statusCacheAt=now;statusCacheMap=mapKey;
-    return copyStatus(value);
+    return value;
   }
+  function status(){return copyStatus(statusRaw());}
 
   // Cheap gate shape: most combat/scope callers only need these fields,
   // not the full nested status copy. Served from the same 50ms cache.
   function statusLite(){
-    const s=status();
+    const s=statusRaw();
     return {kind:s.kind??null,effectiveKind:s.effectiveKind??null,
       inside:s.inside===true,current:s.current??null,
       floor:s.floor??null,physical:s.physical??null,

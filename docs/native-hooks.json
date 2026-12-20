@@ -1,12 +1,12 @@
 {
   "version": 1,
-  "basis": "static scan esm/modules/*.mjs 2026-12-20",
+  "basis": "static scan esm/modules/*.mjs 2026-12-21",
   "distinctNativePaths": 334,
-  "totalRefs": 3131,
+  "totalRefs": 3134,
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
-      "refs": 381,
+      "refs": 382,
       "files": [
         "00-account-policy.mjs",
         "00-bot-manager.mjs",
@@ -120,7 +120,7 @@
     },
     {
       "path": "_Ba._$a._yo",
-      "refs": 206,
+      "refs": 205,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
@@ -286,7 +286,7 @@
     },
     {
       "path": "_C._Mn._Cn",
-      "refs": 84,
+      "refs": 85,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
@@ -294,12 +294,12 @@
         "00-skill-async-observer.mjs",
         "00-thienquan-scope.mjs",
         "02-scene.mjs",
+        "03-daily-core.mjs",
         "04-engine.mjs",
         "06-range.mjs",
         "09-combat-engine.mjs",
         "09-range-keeper310.mjs",
         "12-basic-outside.mjs",
-        "13-transform-skills.mjs",
         "14-eight-floor.mjs",
         "15-honor-targets.mjs",
         "16-strongest-team.mjs",
@@ -339,7 +339,7 @@
     },
     {
       "path": "_Ba._Ic._aQ",
-      "refs": 80,
+      "refs": 81,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
@@ -382,10 +382,8 @@
         "09-combat-engine.mjs",
         "09-modes.mjs",
         "09-range-keeper310.mjs",
-        "09-tq-ma-than.mjs",
         "10-experimental-boost.mjs",
         "12-basic-outside.mjs",
-        "13-transform-skills.mjs",
         "15-honor-targets.mjs",
         "16-strongest-team.mjs",
         "20-daily-trial.mjs",
@@ -437,32 +435,6 @@
       ]
     },
     {
-      "path": "_ft._Y4n",
-      "refs": 48,
-      "files": [
-        "00-bot-manager.mjs",
-        "00-native-adapter.mjs",
-        "01-parallel-actions.mjs",
-        "02-scene.mjs",
-        "03-daily-core.mjs",
-        "04-engine.mjs",
-        "19-account-features.mjs",
-        "20-daily-trial.mjs",
-        "22-confirm-popups.mjs",
-        "24-summon-boss.mjs",
-        "26-fabao-fast.mjs",
-        "34-fabao-treasure.mjs",
-        "37-reborn-goals.mjs",
-        "38-reborn-executors.mjs",
-        "42-world-eye.mjs",
-        "43-context-brain.mjs",
-        "44-red-navigator.mjs",
-        "61-peak-chest.mjs",
-        "64-eight-chest.mjs",
-        "74-tien-ton-native-auto.mjs"
-      ]
-    },
-    {
       "path": "_ft._po",
       "refs": 49,
       "files": [
@@ -476,7 +448,6 @@
         "09-combat-engine.mjs",
         "09-range-keeper310.mjs",
         "12-basic-outside.mjs",
-        "13-transform-skills.mjs",
         "14-eight-floor.mjs",
         "15-honor-targets.mjs",
         "16-strongest-team.mjs",
@@ -498,6 +469,32 @@
         "85-le-hoi-khu-thu-boss.mjs",
         "86-xianfu-tasks.mjs",
         "93-freeze-heal.mjs"
+      ]
+    },
+    {
+      "path": "_ft._Y4n",
+      "refs": 49,
+      "files": [
+        "00-bot-manager.mjs",
+        "00-native-adapter.mjs",
+        "01-parallel-actions.mjs",
+        "02-scene.mjs",
+        "03-daily-core.mjs",
+        "04-engine.mjs",
+        "19-account-features.mjs",
+        "20-daily-trial.mjs",
+        "22-confirm-popups.mjs",
+        "24-summon-boss.mjs",
+        "26-fabao-fast.mjs",
+        "34-fabao-treasure.mjs",
+        "37-reborn-goals.mjs",
+        "38-reborn-executors.mjs",
+        "42-world-eye.mjs",
+        "43-context-brain.mjs",
+        "44-red-navigator.mjs",
+        "61-peak-chest.mjs",
+        "64-eight-chest.mjs",
+        "74-tien-ton-native-auto.mjs"
       ]
     },
     {
@@ -560,6 +557,18 @@
       ]
     },
     {
+      "path": "_Ba._MT",
+      "refs": 29,
+      "files": [
+        "00-native-adapter.mjs",
+        "01-red-dot-module.mjs",
+        "03-daily-core.mjs",
+        "04-engine.mjs",
+        "19-account-features.mjs",
+        "47-boss-team.mjs"
+      ]
+    },
+    {
       "path": "_ft._gY",
       "refs": 29,
       "files": [
@@ -575,18 +584,6 @@
         "28-appearance-auto.mjs",
         "62-event-priority.mjs",
         "68-festival-free.mjs"
-      ]
-    },
-    {
-      "path": "_Ba._MT",
-      "refs": 29,
-      "files": [
-        "00-native-adapter.mjs",
-        "01-red-dot-module.mjs",
-        "03-daily-core.mjs",
-        "04-engine.mjs",
-        "19-account-features.mjs",
-        "47-boss-team.mjs"
       ]
     },
     {
@@ -685,20 +682,6 @@
       ]
     },
     {
-      "path": "_Ba._s3._ZJ",
-      "refs": 18,
-      "files": [
-        "00-native-adapter.mjs",
-        "01-red-dot-module.mjs",
-        "04-engine.mjs",
-        "08-range-evidence.mjs",
-        "09-combat-engine.mjs",
-        "09-tq-ma-than.mjs",
-        "13-transform-skills.mjs",
-        "50-companion-combat.mjs"
-      ]
-    },
-    {
       "path": "_Ba._K_t._Z7t",
       "refs": 18,
       "files": [
@@ -715,15 +698,17 @@
       ]
     },
     {
-      "path": "_ft._nY",
-      "refs": 17,
+      "path": "_Ba._s3._ZJ",
+      "refs": 18,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
+        "04-engine.mjs",
         "08-range-evidence.mjs",
+        "09-combat-engine.mjs",
+        "09-tq-ma-than.mjs",
         "13-transform-skills.mjs",
-        "32-xa-menh-lv2-cd0.mjs",
-        "90-self-invincibility.mjs"
+        "50-companion-combat.mjs"
       ]
     },
     {
@@ -750,15 +735,15 @@
       ]
     },
     {
-      "path": "_Ba._ke._Le",
-      "refs": 16,
+      "path": "_ft._nY",
+      "refs": 17,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
-        "04-engine.mjs",
-        "28-appearance-auto.mjs",
-        "37-reborn-goals.mjs",
-        "57-free-daily-bag.mjs"
+        "08-range-evidence.mjs",
+        "13-transform-skills.mjs",
+        "32-xa-menh-lv2-cd0.mjs",
+        "90-self-invincibility.mjs"
       ]
     },
     {
@@ -776,6 +761,18 @@
       ]
     },
     {
+      "path": "_Ba._ke._Le",
+      "refs": 16,
+      "files": [
+        "00-native-adapter.mjs",
+        "01-red-dot-module.mjs",
+        "04-engine.mjs",
+        "28-appearance-auto.mjs",
+        "37-reborn-goals.mjs",
+        "57-free-daily-bag.mjs"
+      ]
+    },
+    {
       "path": "_Ba._Do._Ho",
       "refs": 13,
       "files": [
@@ -783,23 +780,12 @@
         "01-red-dot-module.mjs",
         "03-daily-core.mjs",
         "04-engine.mjs",
-        "13-transform-skills.mjs",
         "14-eight-floor.mjs",
         "20-daily-trial.mjs",
         "23-beast-island.mjs",
         "38-reborn-executors.mjs",
         "68-festival-free.mjs",
         "70-four-worship.mjs"
-      ]
-    },
-    {
-      "path": "_Ba._YJ._WJ",
-      "refs": 13,
-      "files": [
-        "00-native-adapter.mjs",
-        "01-red-dot-module.mjs",
-        "04-engine.mjs",
-        "28-appearance-auto.mjs"
       ]
     },
     {
@@ -824,13 +810,13 @@
       ]
     },
     {
-      "path": "_Ba._XLt._YLt",
-      "refs": 12,
+      "path": "_Ba._YJ._WJ",
+      "refs": 13,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
-        "03-daily-core.mjs",
-        "04-engine.mjs"
+        "04-engine.mjs",
+        "28-appearance-auto.mjs"
       ]
     },
     {
@@ -845,13 +831,23 @@
       ]
     },
     {
-      "path": "_Ba._ZE._Qgt",
+      "path": "_Ba._Jtt._unt",
       "refs": 12,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
-        "04-engine.mjs",
-        "40-soul-stone-fast.mjs"
+        "03-daily-core.mjs",
+        "04-engine.mjs"
+      ]
+    },
+    {
+      "path": "_Ba._XLt._YLt",
+      "refs": 12,
+      "files": [
+        "00-native-adapter.mjs",
+        "01-red-dot-module.mjs",
+        "03-daily-core.mjs",
+        "04-engine.mjs"
       ]
     },
     {
@@ -865,12 +861,31 @@
       ]
     },
     {
-      "path": "_Ba._Jtt._unt",
+      "path": "_Ba._ZE._Qgt",
       "refs": 12,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
-        "03-daily-core.mjs",
+        "04-engine.mjs",
+        "40-soul-stone-fast.mjs"
+      ]
+    },
+    {
+      "path": "_Ba._Co._Dit",
+      "refs": 11,
+      "files": [
+        "00-native-adapter.mjs",
+        "02-scene.mjs",
+        "04-engine.mjs",
+        "11-auto-tianquan.mjs"
+      ]
+    },
+    {
+      "path": "_Ba._eW._dEt",
+      "refs": 11,
+      "files": [
+        "00-native-adapter.mjs",
+        "01-red-dot-module.mjs",
         "04-engine.mjs"
       ]
     },
@@ -882,25 +897,6 @@
         "01-red-dot-module.mjs",
         "04-engine.mjs",
         "28-appearance-auto.mjs"
-      ]
-    },
-    {
-      "path": "_Ba._YJ._bgt",
-      "refs": 11,
-      "files": [
-        "00-native-adapter.mjs",
-        "01-red-dot-module.mjs",
-        "04-engine.mjs",
-        "28-appearance-auto.mjs"
-      ]
-    },
-    {
-      "path": "_Ba._eW._dEt",
-      "refs": 11,
-      "files": [
-        "00-native-adapter.mjs",
-        "01-red-dot-module.mjs",
-        "04-engine.mjs"
       ]
     }
   ]

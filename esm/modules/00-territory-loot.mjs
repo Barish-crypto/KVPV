@@ -79,7 +79,13 @@ __esmLocal5=active;
 __esmLocal6=shouldBlock;
 
   function decide({ids,final,selected,target,state,alive,dead=__captureESMFunction((__esmLocal9=(()=>false)),"dead")}){
-    if(state.territoryLoot?.version!==2)state.territoryLoot={version:2,skipped:{},seenGroups:{}};
+    // Same gate as shouldBlock: halted / wrong actor / wrong map / wrong job
+    // must not record permanent skips or declare done. Defer untouched.
+    if(!active()){last={reason:'inactive_gate',selected:selected??null,skipped:[]};return {next:selected??null,done:false};}
+    // Skips are per daily day (05:00 Asia/Saigon reset, 00-daily-clock
+    // formula): yesterday's cutoff skip must not ban today's boss forever.
+    const day=Math.floor((Date.now()+2*3600000)/86400000);
+    if(state.territoryLoot?.version!==2||state.territoryLoot?.day!==day)state.territoryLoot={version:2,day,skipped:{},seenGroups:{}};
     const skipped=state.territoryLoot.skipped,seen=state.territoryLoot.seenGroups,list=Array.isArray(ids)?ids:[],pct=percent(target),occ=Number(prop(target,'occ')),kind=lootKind(prop(target,'name'));
     if(Number(prop(target,'type'))===1&&kind){const observed=list.find(__captureESMFunction((__esmLocal10=(id=>Number(id)===occ)),""));if(observed!==undefined){seen[kind]=true;if(pct!==null&&pct<=cutoff)skipped[String(observed)]=pct;}}
     const eligible=__captureESMFunction((__esmLocal11=(id=>!Object.hasOwn(skipped,String(id))&&alive(id)===true)),"eligible");

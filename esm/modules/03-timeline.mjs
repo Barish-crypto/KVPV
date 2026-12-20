@@ -80,7 +80,7 @@ export function initialize(){
 
   const W=window,NS=W.KVPV||(W.KVPV={});
 
-  if(NS.timeline?.version==='10.2.5')return;
+  if(NS.timeline?.version==='10.2.10')return;
 
   const config={enabled:true, activeHoldMs:90000, maxPreview:12,
 
@@ -376,24 +376,73 @@ __esmLocal15=reservation;
   // with pseudo-count 2 and is capped at 1.5x slot, so a few fast samples
   // cannot make the planner recklessly optimistic.
   const completionStats=new Map();
-  function observeCompletion(key,durationMs,confirmed){
+  const COMPLETION_KEY='kvpv.timeline.completion.v1';
+  try{
+    const saved=JSON.parse(W.localStorage?.getItem(COMPLETION_KEY)||'[]');
+    if(Array.isArray(saved))for(const [key,stat] of saved.slice(0,128)){
+      const n=Math.floor(Number(stat?.n)),ewmaMs=Number(stat?.ewmaMs),at=Number(stat?.at)||0,maeMs=Math.max(0,Number(stat?.maeMs)||0),maeN=Math.floor(Number(stat?.maeN)||0);
+      if(typeof key==='string'&&key&&n>0&&n<=10000&&ewmaMs>0&&ewmaMs<=86400000)
+        completionStats.set(key.slice(0,60),{n,ewmaMs,at,maeMs:Math.min(86400000,maeMs),maeN:Math.min(10000,maeN)});
+    }
+  }catch(_){}
+  function saveCompletionStats(){
+    try{W.localStorage?.setItem(COMPLETION_KEY,
+      JSON.stringify([...completionStats.entries()]));}catch(_){}
+  }
+  function observeCompletion(key,durationMs,confirmed,atMs=Date.now()){
     if(confirmed!==true)return false;
     const id=String(key||'').slice(0,60),duration=Number(durationMs);
     if(!id||!(duration>0)||duration>86400000)return false;
     const prev=completionStats.get(id);
+    // Round 13 forecast MAE: error of the prior EWMA prediction against
+    // this confirmed completion, EWMA-smoothed the same way.
+    const error=prev?Math.abs(duration-prev.ewmaMs):0;
     completionStats.set(id,prev
-      ?{n:prev.n+1,ewmaMs:prev.ewmaMs+0.35*(duration-prev.ewmaMs)}
-      :{n:1,ewmaMs:duration});
+      ?{n:prev.n+1,ewmaMs:prev.ewmaMs+0.35*(duration-prev.ewmaMs),at:atMs,
+        maeMs:prev.maeN?prev.maeMs+0.35*(error-prev.maeMs):error,
+        maeN:(prev.maeN||0)+1}
+      :{n:1,ewmaMs:duration,at:atMs,maeMs:0,maeN:0});
     if(completionStats.size>128)completionStats.delete(completionStats.keys().next().value);
+    saveCompletionStats();
     shadowCache={key:'',value:null};
     return true;
   }
-  function durationEstimate(e){
+  // Round 10 producer: daily remainingWork only reports a timed event
+  // actionable inside its window and done from the server model, so an
+  // actionable -> done transition is a real confirmed completion sample.
+  const DAILY_TO_EVENT={daotri:'dao_nguyen',vinhdu:'vinh_du',tula:'tu_la',
+    dinhcao:'tranh_ba_dinh_cao',honghoang:'honghoang',tientuyen:'tientuyen',
+    lanhdia:'lanhdia'};
+  const pendingStarts=new Map();let producerLearned=0;
+  function observeRemainingWork(items,atMs=Date.now()){
+    if(!Array.isArray(items))return 0;
+    let learned=0;
+    for(const item of items){
+      const key=DAILY_TO_EVENT[item?.id];if(!key)continue;
+      if(item.state==='actionable'){
+        if(!pendingStarts.has(key))pendingStarts.set(key,atMs);
+      }else if(item.state==='done'&&pendingStarts.has(key)){
+        const durationMs=atMs-pendingStarts.get(key);
+        pendingStarts.delete(key);
+        if(durationMs>=60000&&durationMs<=7200000&&
+           observeCompletion(key,durationMs,true,atMs)){learned++;producerLearned++;}
+      }
+    }
+    return learned;
+  }
+  function durationEstimate(e,atMs=Date.now()){
     const slotMs=Math.max(60000,(e.end-e.start)*60000);
     const stat=completionStats.get(e.key);
-    if(!stat)return{ms:slotMs,learned:false,samples:0};
-    const blended=(slotMs*2+stat.ewmaMs*stat.n)/(2+stat.n);
-    return{ms:Math.max(60000,Math.min(slotMs*1.5,blended)),learned:true,samples:stat.n};
+    if(!stat)return{ms:slotMs,learned:false,samples:0,effectiveSamples:0,maeMs:0,maeN:0,safetyMarginMs:0};
+    // Round 12: 14-day half-life on sample weight, so a meta change is
+    // not locked in by old completions (14d -> 0.5x, 30d -> ~0.226x).
+    const ageDays=stat.at?Math.max(0,(atMs-stat.at)/86400000):0;
+    const effectiveSamples=stat.n*Math.pow(0.5,ageDays/14);
+    const blended=(slotMs*2+stat.ewmaMs*effectiveSamples)/(2+effectiveSamples);
+    // Round 14: risk-adjusted duration = estimate + 0.5 x forecast MAE.
+    const safetyMarginMs=0.5*(stat.maeMs||0);
+    return{ms:Math.max(60000,Math.min(slotMs*1.5,blended+safetyMarginMs)),learned:true,
+      samples:stat.n,effectiveSamples,maeMs:stat.maeMs||0,maeN:stat.maeN||0,safetyMarginMs};
   }
   function shadowPlan({atMs=Date.now(),flags:cfg=null}={}){
     const planner=W.KVPV_BOT_MANAGER?.planJobs;
@@ -401,14 +450,15 @@ __esmLocal15=reservation;
     const flagSig=cfg?Object.values(flags).map(f=>cfg[f]===false?'0':'1').join(''):'null';
     const cacheKey=Math.floor(atMs/60000)+'|'+registered.length+'|'+flagSig;
     if(shadowCache.key===cacheKey&&shadowCache.value)return shadowCache.value;
+    try{observeRemainingWork(__getKVPV0()?.remainingWork?.()?.items,atMs);}catch(_){}
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
-    const seen=new Set(),jobs=[],events=[];let learnedJobs=0,completionSamples=0;
+    const seen=new Set(),jobs=[],events=[];let learnedJobs=0,completionSamples=0,effectiveSamples=0,maeWeighted=0,maeSamples=0,safetyMarginMs=0;
     for(const e of all){
       if(e.end<=n||e.start>=n+720||seen.has(e.key))continue;
       seen.add(e.key);
       events.push(e);
-      const estimate=durationEstimate(e);
-      if(estimate.learned){learnedJobs++;completionSamples+=estimate.samples;}
+      const estimate=durationEstimate(e,atMs);
+      if(estimate.learned){learnedJobs++;completionSamples+=estimate.samples;effectiveSamples+=estimate.effectiveSamples;maeWeighted+=estimate.maeMs*estimate.maeN;maeSamples+=estimate.maeN;safetyMarginMs+=estimate.safetyMarginMs;}
       jobs.push({id:e.key,tier:1,
         durationMs:estimate.ms,
         expectedValue:Math.max(1,21-(Number(e.priority)||10)),
@@ -447,7 +497,7 @@ __esmLocal15=reservation;
       currentExpectedValueOnTime,
       evDelta:result.expectedValueOnTime-currentExpectedValueOnTime,
       inversions,firstDivergenceIndex,
-      lateCount:result.lateCount,exactTiers:result.exactTiers,learnedJobs,completionSamples};
+      lateCount:result.lateCount,exactTiers:result.exactTiers,learnedJobs,completionSamples,effectiveSamples:Math.round(effectiveSamples*100)/100,forecastMaeMs:maeSamples?Math.round(maeWeighted/maeSamples):null,forecastMaeSamples:maeSamples,safetyMarginMs:Math.round(safetyMarginMs),producer:{pending:pendingStarts.size,learnedTotal:producerLearned,persistedKeys:completionStats.size}};
     shadowCache={key:cacheKey,value};
     return value;
   }
@@ -457,7 +507,7 @@ __esmLocal15=reservation;
 
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
 
-    return {version:'10.2.5',enabled:config.enabled,scheduleLoaded:registered.length>0,
+    return {version:'10.2.10',enabled:config.enabled,scheduleLoaded:registered.length>0,
 
       eventSlots:registered.length,vietnamDate:clock.key,vietnamTime:clock.hhmm,
 
@@ -475,9 +525,9 @@ __esmLocal15=reservation;
 __esmLocal17=status;
 
 
-  NS.timeline=Object.freeze({version:'10.2.5',config,setSchedule,setReadiness,
+  NS.timeline=Object.freeze({version:'10.2.10',config,setSchedule,setReadiness,
 
-    activeAuto,reservation,shadowPlan,observeCompletion,status,start(){
+    activeAuto,reservation,shadowPlan,observeCompletion,observeRemainingWork,status,start(){
 __esmLocal22=__captureESMMethod(this,"start","init");
 config.enabled=true;return status();},
 

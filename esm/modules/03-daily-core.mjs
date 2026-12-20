@@ -4205,10 +4205,15 @@ __esmLocal227=tuyetHocStatus;
     const t=now();if(t-sceneLeaseClaimAt<60000)return;sceneLeaseClaimAt=t;
     try{window.KVPV_BOT_MANAGER?.acquire?.('scene','03-daily-core.js',180000);}catch(e){}
   }
+  const TIMED_SLOTS={tientuyen:[[720,745],[1290,1320]],lanhdia:[[750,765]],daotri:[[1140,1170]],vinhdu:[[1185,1200]],tula:[[1230,1245]],dinhcao:[[1260,1290]],honghoang:[[690,720],[1245,1260]]};
+  const TIMED_JOB_TYPES=['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'];
   function begin(type, step, target={}) {
+    const vnHour=Number(vnTime()?.hour);
+    if(!TIMED_JOB_TYPES.includes(type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return false;
     job = {type, step, target, at:now(), started:now(), deadAt:0};
     window.KVPV?.core?.scene?.acquire?.('daily',type);
     sceneLeaseClaimAt=0;claimSceneLease();
+    return true;
   }
 __esmLocal228=begin;
 
@@ -4255,7 +4260,7 @@ __esmLocal230=blocked;
 __esmLocal231=startSmelt;
 
   function enter(type, target, call) {
-    begin(type,'entering',target);
+    if(!begin(type,'entering',target))return;
     call();
     log(`⚔️ Gửi yêu cầu vào ${type}`);
   }
@@ -4270,6 +4275,9 @@ __esmLocal233=enter;
     // universally halted (03 previously relied on init-time checks only).
     if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)
       return {handled:false,reason:'actor_or_halt_gate'};
+    const vnHour=Number(vnTime()?.hour);
+    if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
+      return {handled:false,reason:'night_pause_untimed_daily'};
     id=Number(id);
     if(![36,37,44,377].includes(id)||!red(id))return {handled:false,reason:'red_dot_inactive'};
     if(now()<redDotNextAt[id])return {handled:false,reason:'red_dot_dispatch_cooldown'};
@@ -4784,7 +4792,7 @@ __esmLocal245=dispatch;
     // fingerprint stands still 600s are stuck by definition; finish
     // with escalating backoff instead of holding the slot forever.
     // Timed-window jobs are exempt (their window end exits them).
-    if(['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'].includes(j.type))return false;
+    if(TIMED_JOB_TYPES.includes(j.type))return false;
     const fp=j.type+'/'+j.step+'/'+scene();
     const wd=j.target._wd||(j.target._wd={fp,since:t});
     if(wd.fp!==fp){wd.fp=fp;wd.since=t;return false;}
@@ -4801,6 +4809,9 @@ __esmLocal245=dispatch;
     claimSceneLease();
     const j = job, t = now(); if (!j) return;
     if(jobWatchdog(j,t))return;
+    const minute=Number(vnTime()?.hour)*60+Number(vnTime()?.minute);
+    if(TIMED_SLOTS[j.type]&&t-j.started>7200000&&!TIMED_SLOTS[j.type].some(([a,b])=>minute>=a-15&&minute<b+15))
+      return finish(false,'job timed quá slot + ân hạn, tự nhả');
     if (j.type==='thanthu' && __getKVPV0()?.handlesInfinite?.())
       return finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');
     if (j.type==='crystal') return followCrystal(j,t);
@@ -5036,6 +5047,9 @@ __esmLocal267=updateFishTimer;
     if (!timer) return;
     const vnHour=Number(vnTime()?.hour);
     if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){
+      if(job&&!TIMED_JOB_TYPES.includes(job.type)){
+        finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
+      }
       // Untimed daily stays 05-17h, but timed evening events (Tu La 20:30,
       // Hong Hoang 20:45, Thien The hold 21:00) must not depend solely on
       // the red-dot loop calling redDotTick.
@@ -5162,6 +5176,11 @@ __esmLocal271=reset;
       };
       const waitingOpen=(id,label,w)=>
         add(id,label,'deferred','waiting_server_open',Math.min(w.endAt,at+60000));
+      // Native RP red-dot is the client's own "reward available" verdict:
+      // when the model read is unproven, trust RP instead of unknown.
+      const rpClassify=(id,label,rpId)=>{
+        if(red(rpId))act(id,label,'remaining_rp_'+rpId);
+        else add(id,label,'deferred','rp_off_recheck',at+60000);};
 
       const daoDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.('dao_nguyen');
       timed('daotri','Đào Nguyên Dao Trì',C.enableDaoTri,[[1140,1170]],
@@ -5266,26 +5285,26 @@ __esmLocal271=reset;
         if(__getKVPV0()?.handlesInfinite?.()){
           add('thanthu','Thần Thú','excluded','handled_by_infinite_controller');return;}
         const d=thanThuData();
-        if(!d)add('thanthu','Thần Thú','unknown','model_missing');
+        if(!d)rpClassify('thanthu','Thần Thú',561);
         else if(d.yes&&d.tab&&d.t&&d.valid3)act('thanthu','Thần Thú','boss_remaining');
-        else if(d.yes)add('thanthu','Thần Thú','unknown','boss_sync_incomplete');
+        else if(d.yes)act('thanthu','Thần Thú','boss_sync_incomplete_rp_on');
         else add('thanthu','Thần Thú','deferred','no_red_dot',Math.max(due.thanthu,at+60000));
       });
       untimed('bossnhom','Boss Nhóm',true,()=>{
         const d=nhomData();
-        if(!d)add('bossnhom','Boss Nhóm','unknown','model_missing');
+        if(!d)rpClassify('bossnhom','Boss Nhóm',36);
         else if(d.n===0)add('bossnhom','Boss Nhóm','done','no_remaining');
         else if(d.n>0&&d.t&&d.yes)act('bossnhom','Boss Nhóm','remaining_'+d.n);
         else if(d.n>0)add('bossnhom','Boss Nhóm','deferred','waiting_eligible_boss',
           Math.max(due.bossnhom,at+60000));
-        else add('bossnhom','Boss Nhóm','unknown','remaining_unproven');
+        else rpClassify('bossnhom','Boss Nhóm',36);
       });
       untimed('manhoang','Boss Mãn Hoang',true,()=>{
         const d=manData();
-        if(!d)add('manhoang','Boss Mãn Hoang','unknown','model_missing');
+        if(!d)rpClassify('manhoang','Boss Mãn Hoang',44);
         else if(d.autoItem)add('manhoang','Boss Mãn Hoang','excluded','auto_item_policy');
         else if(!Number.isFinite(d.strength))
-          add('manhoang','Boss Mãn Hoang','unknown','remaining_unproven');
+          rpClassify('manhoang','Boss Mãn Hoang',44);
         else if(d.strength<=0)add('manhoang','Boss Mãn Hoang','done','no_strength_remaining');
         else if(d.yes&&d.ids.some(id=>alive(bossFlag(id))))
           act('manhoang','Boss Mãn Hoang','boss_remaining');
@@ -5294,12 +5313,12 @@ __esmLocal271=reset;
       });
       untimed('yeuvuong','Yêu Vương',C.enableYeuVuong,()=>{
         const d=yeuData();
-        if(!d)add('yeuvuong','Yêu Vương','unknown','model_missing');
+        if(!d)rpClassify('yeuvuong','Yêu Vương',37);
         else if(d.n===0)add('yeuvuong','Yêu Vương','done','no_remaining');
         else if(d.n>0&&d.t)act('yeuvuong','Yêu Vương','remaining_'+d.n);
         else if(d.n>0)add('yeuvuong','Yêu Vương','deferred','waiting_eligible_boss',
           Math.max(due.yeuvuong,at+60000));
-        else add('yeuvuong','Yêu Vương','unknown','remaining_unproven');
+        else rpClassify('yeuvuong','Yêu Vương',37);
       });
       untimed('compose','Ghép Đá Hồn/Đạo Cụ',C.enableCompose,()=>{
         if(!composeBag())add('compose','Ghép Đá Hồn/Đạo Cụ','unknown','model_missing');

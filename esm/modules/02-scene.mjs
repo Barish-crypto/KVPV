@@ -893,7 +893,12 @@ export function initialize(){
     'TqjL',
     // Round 23 (lane 20): c2sSingleFinishEudemon TApN behind
     // first-pay panels, oneKeyFinishEudemon TrWL same family.
-    'TApN','TrWL']);
+    'TApN','TrWL',
+    // Round 25 (lane 20): openBox Tocg dig box costs ingot
+    // once free digs run out (goldNotEnghAlert).
+    'Tocg',
+    // Round 37 (lane 20): openXl TmeE paid slot, ingot-checked.
+    'TmeE']);
   // DESTRUCTIVE SMELT HARD BLOCK (lane 20 round 2): smelt/resolve
   // paths whose uid list is chosen by native canResolveList, outside
   // KVPV_SMELT_GUARD -- FourSymbolsEquipSmelt TMbF, SpiritSmelt TXHN,
@@ -945,8 +950,12 @@ export function initialize(){
   // driving -- automation stays blocked, her hand does not.
   function auctionManual(kind,id){
     const now=Date.now(),last=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
-    if(last&&now-last<15000)return true;
-    if(now<Number(W.__KVPV_USER_UI_UNTIL||0)){
+    // Lane 20 round 31: auction keeps 15s (her bids); purchase/
+    // destructive exempt only 8s, aligned with spend watchdog.
+    const auctionKind0=kind==null||(kind==='panel'&&AUCTION_PANELS.has(Number(id)))||
+      (kind==='feature'&&Number(id)===445)||(kind==='rpc'&&AUCTION_RPC.has(String(id)));
+    if(last&&now>=last&&now-last<(auctionKind0?15000:8000))return true;
+    if(now<Number(W.__KVPV_USER_UI_UNTIL||0)&&Number(W.__KVPV_USER_UI_UNTIL||0)-now<=600000){
       // Lane 20 round 18: panel-lock exempts auction only. While
       // she reads the auction panel, purchase/destructive RPCs
       // still need her actual trusted click.
@@ -1005,6 +1014,10 @@ export function initialize(){
     // blacklist (blocked), type 2 removes (passes).
     if(kind==='rpc'&&String(id)==='TucV'&&Number(args?.[0]?.[0]?.[1])===1)
       return {blocked:true,rpc:'TucV',reason:'destructive_rpc_blocked'};
+    // Round 36: lockXl payload [[locked,part,slot]]; unlocking
+    // removes slot protection (blocked), locking passes.
+    if(kind==='rpc'&&String(id)==='TzAb'&&args?.[0]?.[0]===false)
+      return {blocked:true,rpc:'TzAb',reason:'destructive_rpc_blocked'};
     return {blocked:false,reason:'auction_allowed'};
   }
   function denyAuction(verdict,via,args){
@@ -1028,7 +1041,10 @@ export function initialize(){
     if(auctionManual())return 0;
     let closed=0;
     const managers=[W._ft?._Y4n?.ins,(typeof _j!=='undefined'?_j?.ins:null),W._j?.ins,W.window_WinMgr];
-    for(const m of new Set(managers.filter(Boolean)))
+    for(const m of new Set(managers.filter(Boolean))){
+      // A manager without close() can never close anything: skip its
+      // 3 isOpened probes on every 1s poll.
+      if(typeof m.close!=='function')continue;
       for(const id of AUCTION_PANELS){
         // Per-panel isolation: one throwing close must not leave the
         // other auction panels open on every later poll.
@@ -1040,6 +1056,7 @@ export function initialize(){
           }
         }catch(_){}
       }
+    }
     return closed;
   }
   // KNB / Tien Ngoc decrease watchdog: any drop of ingot (Nguyen Bao,
@@ -1066,6 +1083,19 @@ export function initialize(){
     // Lane 20 round 21: relogin/scene transient reads empty actor
     // with 0 balances -- no actor, no verdict, baseline preserved.
     if(!cur.actor)return null;
+    // Lane 20 round 29: spend halt persists across reload (1h,
+    // same actor) -- F5 must not clear it and re-baseline lower.
+    const actorHash=a=>{let h=5381;for(const ch of String(a))h=((h<<5)+h+ch.charCodeAt(0))>>>0;return h.toString(36);};
+    if(W.__KVPV_SPEND_HALTED!==true){
+      try{const saved=JSON.parse(W.localStorage?.getItem('kvpv_spend_halt')||'null');
+        const age=Date.now()-Number(saved?.at||0);
+        if((saved?.actorHash===actorHash(cur.actor)||saved?.actor===cur.actor)&&age>=0&&age<3600000){
+          W.__KVPV_SPEND_HALTED=true;W.__KVPV_UNIVERSAL_HALTED=true;
+          W.__KVPV_HALT_REASON=saved.reason||'spend_decrease_restored';
+          noTouchState.spendHalt=saved;return saved;}
+        if(saved&&Date.now()-Number(saved.at||0)>=3600000)W.localStorage?.removeItem('kvpv_spend_halt');
+      }catch(_){}
+    }
     if(cur.actor&&spendState.actor&&cur.actor!==spendState.actor){
       spendState.ingot=cur.ingot;spendState.xj=cur.xj;spendState.actor=cur.actor;return null;}
     if(cur.actor)spendState.actor=cur.actor;
@@ -1078,9 +1108,9 @@ export function initialize(){
       // Lane 20 round 6: manual excuse needs the click that caused
       // the purchase (<8s; poll is 1s). Panel lock alone used to
       // excuse drops for up to 10 minutes of panel reading.
-      const manual=lastTrusted&&Date.now()-lastTrusted<8000;
+      const manual=lastTrusted&&Date.now()>=lastTrusted&&Date.now()-lastTrusted<8000;
       let dragon=false;
-      if(key==='ingot'&&drop<=200){
+      if(key==='ingot'&&drop===200){
         try{const d=W.KVPV_DRAGON_BOAT?.status?.();
           dragon=d?.role==='clone'&&(d?.entered===true||d?.inMission===true);
         }catch(_){}
@@ -1108,7 +1138,8 @@ export function initialize(){
       // clear an actor_changed halt, never a spend halt (lane 20).
       W.__KVPV_SPEND_HALTED=true;W.__KVPV_HALT_REASON='spend_decrease_'+key;
       W.__KVPV_UNIVERSAL_HALTED=true;
-      noTouchState.spendHalt={currency:key,before,after,drop,at:Date.now()};
+      noTouchState.spendHalt={currency:key,before,after,drop,at:Date.now(),actorHash:actorHash(cur.actor),reason:'spend_decrease_'+key};
+      try{W.localStorage?.setItem('kvpv_spend_halt',JSON.stringify(noTouchState.spendHalt));}catch(_){}
       noTouchState.lastReason='spend_decrease_halt_'+key;
       try{attr?.record?.({kind:'spend.halt',
         module:attr.current?.()?.module||'native_unknown',
@@ -1157,6 +1188,10 @@ export function initialize(){
   }
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
+    // Fast path for the 1s poll: our guard already on top needs no
+    // chain walk (Set alloc + __KVPV_ORIGINAL reads ~7x/second).
+    if(owner[key].__KVPV_NO_TOUCH_GUARD===true&&
+       owner[key].__KVPV_GUARD_VIA===via)return true;
     // A foreign wrapper whose __KVPV_ORIGINAL cycles (self or mutual) used
     // to spin this walk forever inside the 1s poll; stop at a repeat.
     const seen=new Set();
@@ -1214,8 +1249,19 @@ export function initialize(){
     try{owner[key]=wrapped;}catch(_){return false;}
     return owner[key]===wrapped;
   }
+  let lastInstallAt=0,lastInstallKey=null;
   function installNoTouchGuard(){
     const controller=W._Ba?._sst?._Cht?.inst;
+    // entryDecision() installs on every call; memoize 250ms on the
+    // identity fingerprint (controller+managers+net+user). The 1s poll
+    // still reinstalls, so a swapped wrapper is caught within 1s.
+    const key=[controller,W._ft?._Y4n?.ins,W._j?.ins,W.window_WinMgr,
+      W._v?.ins,W._Ba?._rJ?._O$?.ins];
+    const nowMs=Date.now();
+    if(lastInstallKey&&nowMs-lastInstallAt<250&&
+       key.every((v,i)=>v===lastInstallKey[i]))
+      return noTouchState.installed.rqEtScene;
+    lastInstallAt=nowMs;lastInstallKey=key;
     noTouchState.installed.rqEtScene=wrapNative(controller,'rqEtScene',args=>{
       if(Number(args[0])===0)return {blocked:false,reason:'exit_allowed'};
       const targets=[args[0],Number(args[0])===7401?args[1]:null];
@@ -1347,11 +1393,12 @@ export function initialize(){
     features:Object.freeze([...NO_TOUCH_FEATURES.keys()]),
     gatherOccs:Object.freeze([...NO_TOUCH_GATHER_OCCS.keys()]),
     status:()=>({...noTouchState,installed:{...noTouchState.installed},
+      spendHalted:W.__KVPV_SPEND_HALTED===true,
       // Lane 20 round 20: one-number guard health for integration.
       guardHealth:(noTouchState.installed.auctionRpc===true?40:0)+
         (noTouchState.spendWatch?.ingotSeen?20:0)+
         (noTouchState.spendWatch?.xjSeen?20:0)+
-        (noTouchState.guardSizes?.purchase>=50&&noTouchState.guardSizes?.destructive>=60?20:0)})});
+        (noTouchState.guardSizes?.purchase>=56&&noTouchState.guardSizes?.destructive>=65?20:0)})});
   installNoTouchGuard();
   // Periodic inside-check: entry can also arrive via server invite /
   // native replay that never called a wrapped method. 1s poll, exit
@@ -1584,10 +1631,17 @@ export function initialize(){
   // every rung keeps its native authority + throttle. It never enters a
   // new dungeon on its own: entry stays with the owning activity.
   function scenePlan(targetMap){
+    const entry=W._Ba?._$a?._yo?.ins;
     const liveMap=Number(W._C?._Mn?._Cn?.currentID);
-    const map=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-    const verdict=noTouchScene(map);
-    const far=W.KVPV_FAR_SCOPE?.status?.();
+    const map=liveMap>0?liveMap:Number(entry?.intoSce?.[0]);
+    // Halted/dead short-circuit before any scope probe: plan polls in
+    // those states must cost zero far/lease/no-touch reads.
+    const halted=W.__KVPV_UNIVERSAL_HALTED===true;
+    const dead=!halted&&W._Ba?._rJ?._O$?.ins?.isDead===true;
+    const verdict=halted||dead?{blocked:false}:noTouchScene(map);
+    const far=halted||dead?null:
+      (W.KVPV_FAR_SCOPE?.statusLite?.()??W.KVPV_FAR_SCOPE?.status?.());
+    const heldLease=halted||dead?null:lease();
     const farKind=String(far?.effectiveKind??far?.kind??'');
     const nativeController=W._Ba?._sst?._Cht?.inst;
     const base={map:map>0?map:null,common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
@@ -1597,14 +1651,14 @@ export function initialize(){
       nativePendingMs:nativeController?._Wot===true&&Number(nativeController?._Yot)>0
         ?Math.max(0,Date.now()-Number(nativeController._Yot)):null,
       nativeLastTarget:Number(nativeController?._hut)||null,
-      mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
+      mission:entry?.isInMission===true,
       farKind:farKind||null,farInside:far?.inside===true,
-      leaseOwner:lease()?.who??null,leaseTag:lease()?.tag??null,
+      leaseOwner:heldLease?.who??null,leaseTag:heldLease?.tag??null,
       // Native curSceSwitchState: 1=setupNext/enter, 2=map file load,
       // 3=coordinates set (done). Exiting mid-load fights native.
-      switchState:Number(W._Ba?._$a?._yo?.ins?.curSceSwitchState)||null};
-    if(W.__KVPV_UNIVERSAL_HALTED===true)return {...base,action:'wait',reason:'halted'};
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true){
+      switchState:Number(entry?.curSceSwitchState)||null};
+    if(halted)return {...base,action:'wait',reason:'halted'};
+    if(dead){
       // Bounded dead wait: revive is owned elsewhere, but plan must say
       // how long and escalate visibly past 60s instead of wait forever.
       const now=Date.now();
@@ -1648,9 +1702,16 @@ export function initialize(){
        (!farKind||farKind==='OUTSIDE')&&
        !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>Date.now())&&
        !(Number(W.__KVPV_USER_UI_UNTIL||0)>Date.now())){
+      // Scene cfg type is static per map: cache the last lookup so
+      // plan polls on an unknown mission map probe cfg once, not /poll.
       let cfgType=null;
-      try{const cfg=W._ft?._po?.ins?.getCfgById?.(base.map);
-        cfgType=cfg?Number(cfg[7]):null;}catch(_){cfgType=null;}
+      if(noTouchState.cfgTypeMap===base.map)cfgType=noTouchState.cfgTypeValue;
+      else{
+        try{const cfg=W._ft?._po?.ins?.getCfgById?.(base.map);
+          cfgType=cfg?Number(cfg[7]):null;}catch(_){cfgType=null;}
+        if(cfgType!==null&&!Number.isNaN(cfgType)){
+          noTouchState.cfgTypeMap=base.map;noTouchState.cfgTypeValue=cfgType;}
+      }
       if(cfgType!==null&&!Number.isNaN(cfgType)&&cfgType!==0&&cfgType!==35)
         return {...base,action:'exit_unknown_mission',
           reason:'unknown_mission_no_owner',cfgType};
@@ -1954,11 +2015,11 @@ __esmLocal13=__captureESMMethod(this,"acquire","init");
 
     renew(who,tag){
 __esmLocal14=__captureESMMethod(this,"renew","init");
-if(who==='stage'&&yieldStageForCombat())return false;const l=lease();if(!l||l.who!==who||(tag&&l.tag&&l.tag!==String(tag)))return false;l.until=now()+opts.leaseMs;return true;},
+if(who==='stage'&&yieldStageForCombat())return false;const l=lease();if(!l||l.who!==who||(tag&&l.tag&&l.tag!==String(tag)))return false;if(!tag&&l.tag)state.taglessRenew=(state.taglessRenew||0)+1;l.until=now()+opts.leaseMs;return true;},
 
     release(who,tag){
 __esmLocal15=__captureESMMethod(this,"release","init");
-const l=lease();if(l?.who===who&&(!tag||!l.tag||l.tag===String(tag))){state.lease=null;return true;}return false;},
+const l=lease();if(l?.who===who&&(!tag||!l.tag||l.tag===String(tag))){if(!tag&&l.tag)state.taglessRelease=(state.taglessRelease||0)+1;state.lease=null;return true;}return false;},
 
     status(){
 __esmLocal16=__captureESMMethod(this,"status","init");
@@ -1968,7 +2029,7 @@ const l=lease(),stage=stageState();return {
 
       dailyJob:dailyJob(),combatRunning:hitrunRunning(),stage,
 
-      denied:state.denied,grants:state.grants,
+      denied:state.denied,grants:state.grants,taglessRenew:state.taglessRenew||0,taglessRelease:state.taglessRelease||0,
 
       canCombat:!conflict('combat'),canDaily:!conflict('daily'),canStage:!conflict('stage'),
       combatDispatch:combatDispatcher.status(),stageOwnership:stageOwnership.status(),sceneEntry:sceneEntry.status(),panelOpen:panelOpen.status()};},
@@ -1976,7 +2037,8 @@ const l=lease(),stage=stageState();return {
     // Gate probes only need owner/tag; full status() runs conflict() three
     // times (timeline reservation + far-scope each).
     statusLite(){const l=lease();return {owner:l?.who||null,tag:l?.tag||null,
-      ttlMs:l?Math.max(0,l.until-now()):0,stage:stageState()};},
+      ttlMs:l?Math.max(0,l.until-now()):0,stage:stageState(),
+      taglessRenew:state.taglessRenew||0,taglessRelease:state.taglessRelease||0};},
 
     history:__captureESMFunction((__esmLocal17=(()=>state.history.slice())),"history")
 

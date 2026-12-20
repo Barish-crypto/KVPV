@@ -34,6 +34,9 @@
     "trend": "text xu hướng nhiều ngày",
     "digest": "text digest ngày game cuối",
     "learning": "{wouldObserve[], skipped{unconfirmed,outOfDomain,missingArmOrReward}} — shadow, chưa gọi KVPV_LEARNING",
+    "validation": "{ok, errors[], warnings[]} kiểm schema đầu vào trước pipeline",
+    "coverage": "{score 0-100, grade, missing[], parts} độ phủ/mức tin cậy dữ liệu",
+    "csv": "bảng CSV một dòng mỗi ngày game, dán vào Sheets/Excel",
     "collected": "{freezeHeal,spendHalt,ops,life,net,reloads} số event từng nguồn",
     "sourceErrors": "nguồn hỏng (báo cáo vẫn chạy với nguồn còn lại)",
     "events": "event đã khử trùng, sắp theo thời gian",
@@ -164,6 +167,6 @@
     },
     "eventCount": 5,
     "learningExported": 1,
-    "report": "Nguồn đã gom: freezeHeal=1 · spendHalt=0 · ops=0 · life=1 · net=1 · reloads=1 · tổng event sau khử trùng 5.\n# Xu hướng theo ngày game (reset 05:00)\n- 2026-12-19: lực chiến +0 · EXP chưa rõ · tự hồi phục chưa rõ% · người chạm 0\n- 2026-12-20: lực chiến +13500000 · EXP +550000 · tự hồi phục 100% · người chạm 1\n  - ⚠ Lag probe p95 tăng 12ms → 18ms.\n\n# Ngày game 2026-12-20\n- Tiến bộ: cấp 967→968 · lực chiến +13500000 (10.8%) · EXP +550000\n- Tự chủ: tự hồi phục 100% (3 sự cố) · người chạm 1 lần (1/ngày)\n- Đáng chú ý:\n  - Lag probe p95 tăng 12ms → 18ms.\n  - Snapshot cuối đã cũ 60 phút.\n\nNhật ký quyết định: xuất shadow cho làn 14 1 dòng (bỏ: chưa xác nhận 0, ngoài domain 0, thiếu arm/reward 0)."
+    "report": "Độ phủ dữ liệu: 95/100 (cao) — thiếu: snapshot cuối cũ 60 phút\nNguồn đã gom: freezeHeal=1 · spendHalt=0 · ops=0 · life=1 · net=1 · reloads=1 · tổng event sau khử trùng 5.\n# Xu hướng theo ngày game (reset 05:00)\n- 2026-12-19: lực chiến +0 · EXP chưa rõ · tự hồi phục chưa rõ% · người chạm 0\n- 2026-12-20: lực chiến +13500000 · EXP +550000 · tự hồi phục 100% · người chạm 1\n  - ⚠ Lag probe p95 tăng 12ms → 18ms.\n\n# Ngày game 2026-12-20\n- Tiến bộ: cấp 967→968 · lực chiến +13500000 (10.8%) · EXP +550000\n- Tự chủ: tự hồi phục 100% (3 sự cố) · người chạm 1 lần (1/ngày)\n- Đáng chú ý:\n  - Lag probe p95 tăng 12ms → 18ms.\n  - Snapshot cuối đã cũ 60 phút.\n\nNhật ký quyết định: xuất shadow cho làn 14 1 dòng (bỏ: chưa xác nhận 0, ngoài domain 0, thiếu arm/reward 0)."
   }
 }

@@ -34,7 +34,7 @@ const {readArtifact,extensionId,watchSources}=require('../../live/project.cjs');
 const {moduleCatalog}=require('../../live/runtime-bundles.cjs');
 const {update:gitAutoUpdate}=require('../../live/git-autoupdate.cjs');
 const {readSyncState,readAutoOptIn}=require('../../live/update-approval.cjs');
-const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus,appendRecoveryHistory}=require('../../live/ops-state.cjs');
+const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus,appendRecoveryHistory,recoveryStats,recoveryTrend,repairHostManifest,extensionIdFromKey}=require('../../live/ops-state.cjs');
 const {appendConsoleEntries}=require('../../live/console-log.cjs');
 
 const root=path.resolve(__dirname,'../..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8'));
@@ -77,14 +77,14 @@ function emitExtensionStamp(force=false){
   // code changes under it, and defers while a FULL sync is in flight.
   send({type:'extensionReload',stamp});
 }
-let recoveryHistory=[];
+let recoveryHistory=[],updateCycleMs=null,updateCycleStartAt=0;
 try{recoveryHistory=JSON.parse(fs.readFileSync(path.join(root,'.kvpv-live','ops-status.json'),'utf8')).recoveryHistory||[];}catch(_){}
 function writeOpsStatus(){
   try{
     const sync=readSyncState(root);
     const status=buildOpsStatus({at:Date.now(),diskBuild:diskBuild(),commit:headCommit(),
       pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),
-      extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid,recoveryHistory});
+      extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid,recoveryHistory,updateCycleMs});
     fs.mkdirSync(path.join(root,'.kvpv-live'),{recursive:true});
     fs.writeFileSync(path.join(root,'.kvpv-live','ops-status.json'),JSON.stringify(status,null,2)+'\n');
   }catch(_){}
@@ -99,13 +99,14 @@ function emitSyncState(force=false){
     pending:sync.pending?{sha:sync.pending.sha.slice(0,12),at:sync.pending.at}:null,
     failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null,
     autoOptIn:readAutoOptIn(root),extensionStamp:lastExtensionStamp||extensionStamp(),
-    lastGitCheck:lastGitCheck?{status:lastGitCheck.status,at:lastGitCheck.at}:null};
+    lastGitCheck:lastGitCheck?{status:lastGitCheck.status,at:lastGitCheck.at}:null,
+    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory)};
   const signature=JSON.stringify(message);
   if(!force&&signature===lastSyncSignature)return;
   lastSyncSignature=signature;send(message);writeOpsStatus();
 }
-function checkGit(){void gitAutoUpdate().then(r=>{lastGitCheck={status:String(r.status||''),at:Date.now()};writeOpsStatus();
-  if(r.status==='updated'){lastPendingHead='';state('GitHub: updated '+r.head+'; đang build và nạp bản mới vào tab…');emitSyncState(true);build();}
+function checkGit(){const startedAt=Date.now();void gitAutoUpdate().then(r=>{lastGitCheck={status:String(r.status||''),at:Date.now()};writeOpsStatus();
+  if(r.status==='updated'){updateCycleStartAt=startedAt;lastPendingHead='';state('GitHub: updated '+r.head+'; đang build và nạp bản mới vào tab…');emitSyncState(true);build();}
   else if(r.status==='pending_approval'&&r.head!==lastPendingHead){lastPendingHead=r.head;state('GitHub: commit '+r.head+' đang chờ phê duyệt. Chạy DUYET_CAP_NHAT.bat trong thư mục KVPV để duyệt áp dụng, hoặc đặt KVPV_UPDATE_AUTO=1 nếu muốn tự động hoàn toàn.');emitSyncState(true);}
   else if(r.status==='quarantined'){state('GitHub: commit '+r.head+' đã fail build/verify và bị quarantine (không tự retry). Chạy DUYET_CAP_NHAT.bat để duyệt lại tường minh. Lý do: '+String(r.error||'').slice(0,300));emitSyncState(true);}
   else if(r.status==='kept_current')state('GitHub update skipped; current V1 Full retained: '+r.error);
@@ -147,7 +148,7 @@ function build(){if(!active)return;if(building){queued=true;return;}building=tru
 
   building=false;if(error){state('Build lỗi, giữ bản đang chạy'+(current?' '+current.build:'')+'. '+String(stderr||stdout||error.message).slice(-600));emitSyncState(true);}
 
-  else try{current={...readArtifact(root),commit:headCommit(),modules:selectableModules(root)};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build+(current.commit?' @ '+current.commit:''));emitFull();emitSyncState(true);}}catch(e){state(e.message+' (giữ bản đang chạy'+(current?' '+current.build:'')+')');emitSyncState(true);}
+  else try{current={...readArtifact(root),commit:headCommit(),modules:selectableModules(root)};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build+(current.commit?' @ '+current.commit:''));emitFull();if(updateCycleStartAt){updateCycleMs=Date.now()-updateCycleStartAt;updateCycleStartAt=0;}emitSyncState(true);}}catch(e){state(e.message+' (giữ bản đang chạy'+(current?' '+current.build:'')+')');emitSyncState(true);}
 
   if(queued){queued=false;build();}
 
@@ -158,7 +159,18 @@ function changed(){
  clearTimeout(debounce);debounce=setTimeout(()=>{debounce=null;build();},150);
 }
 
-function start(){if(active){if(current&&!building)emitFull();return;}active=true;
+function repairHostManifestFile(){
+  // Self-heal allowed_origins drift (e.g. extension key changed): Chrome
+  // silently refuses native messaging on mismatch, killing auto-update.
+  try{
+    const manifestPath=path.join(__dirname,'host-manifest.json');
+    const current=JSON.parse(fs.readFileSync(manifestPath,'utf8'));
+    const id=extensionIdFromKey(JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8')).key);
+    const {changed,manifest}=repairHostManifest(current,id,path.join(__dirname,'KvpvNativeHost.exe'));
+    if(changed){fs.writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');state('Đã tự sửa allowed_origins trong host-manifest');}
+  }catch(_){}
+}
+function start(){if(active){if(current&&!building)emitFull();return;}active=true;repairHostManifestFile();
 
  watchers=AUTO_REBUILD_ON_FILE_CHANGE?watchSources(root,changed):[];
  updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{

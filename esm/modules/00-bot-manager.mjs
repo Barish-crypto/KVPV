@@ -154,6 +154,68 @@ const MODULE_RANK = new Map([
   ['83-movement-observer.js', 49], ['82-move-visual99.js', 50],
   ['07-tuyet-hoc.js', 50], ['09-combat-engine.js', 50],
   ['09-range-keeper310.js', 50], ['84-basic310-universal.js', 50],
+  // Misc sub-bands by taxonomy layer (lane11 round 12): the 58 modules
+  // without an explicit rank shared misc 50. Sub-band 50+L0..57+L7
+  // orders infra/core before goal/scan inside misc without touching
+  // any existing band (all stay below supervisors 45 in priority).
+  ['00-boss-recovery.js', 53],
+  ['00-boss-session.js', 53],
+  ['00-bot-manager.js', 51],
+  ['00-combat-metrics.js', 53],
+  ['00-daily-clock.js', 51],
+  ['00-far-scope.js', 52],
+  ['00-learning.js', 51],
+  ['00-manual-entry-policy.js', 50],
+  ['00-material-reserve.js', 50],
+  ['00-module-scenarios.js', 51],
+  ['00-native-adapter.js', 51],
+  ['00-skill-async-observer.js', 53],
+  ['00-skill-pacing.js', 53],
+  ['00-territory-loot.js', 52],
+  ['00-thienquan-scope.js', 52],
+  ['00-tq-basic-profile.js', 52],
+  ['05-event-manager.js', 51],
+  ['06-range.js', 52],
+  ['07-hitrun-compat.js', 53],
+  ['09-boss-unified.js', 53],
+  ['09-modes.js', 55],
+  ['09-tq-ma-than.js', 53],
+  ['10-experimental-boost.js', 53],
+  ['13-transform-skills.js', 53],
+  ['19-account-features.js', 50],
+  ['21-quick-use.js', 56],
+  ['26-fabao-fast.js', 55],
+  ['27-craft-low.js', 55],
+  ['28-appearance-auto.js', 55],
+  ['29-quest-goals.js', 55],
+  ['30-tienvi-goals.js', 55],
+  ['31-four-async-scans.js', 55],
+  ['31-map-task-radar.js', 52],
+  ['31-skill-rewards.js', 53],
+  ['32-combat-stall.js', 53],
+  ['32-xa-menh-lv2-cd0.js', 53],
+  ['33-progress-planner.js', 51],
+  ['34-fabao-treasure.js', 55],
+  ['35-equipment-treasure.js', 55],
+  ['37-reborn-goals.js', 55],
+  ['38-reborn-executors.js', 55],
+  ['40-soul-stone-fast.js', 55],
+  ['42-world-eye.js', 52],
+  ['45-monster-plate.js', 55],
+  ['47-boss-team.js', 53],
+  ['51-demon-king-recovery.js', 55],
+  ['52-item-trace.js', 56],
+  ['62-resume-stage.js', 52],
+  ['71-kiem-khieu-basic.js', 53],
+  ['71-kiem-khieu.js', 53],
+  ['72-bag-open-session.js', 56],
+  ['73-frame-click.js', 50],
+  ['79-mathan-rage.js', 53],
+  ['86-dinh-cao-basic-combo.js', 53],
+  ['87-crossserver-achievements.js', 57],
+  ['90-self-invincibility.js', 53],
+  ['93-freeze-heal.js', 51],
+  ['99-manual-entry.js', 50],
 ]);
 function rankOf(file) {
   return MODULE_RANK.get(String(file ?? '')) ?? 50;
@@ -169,7 +231,12 @@ function orderByTier(files, descending = false) {
   // Stop order must be the exact reverse of start order, ties included:
   // a stable descending sort kept same-priority modules in start order,
   // so a dependent started later stopped after its dependency.
-  const ordered = [...files].sort((a, b) => priorityOf(a) - priorityOf(b));
+  // Deterministic tie-break (lane11 round 11): 58/125 modules share the
+  // misc rank 50, so start order among them depended on schema key
+  // order. Filename tie-break makes every permutation of the same set
+  // start identically; stop remains the exact reverse.
+  const ordered = [...files].sort((a, b) =>
+    priorityOf(a) - priorityOf(b) || String(a).localeCompare(String(b)));
   return descending ? ordered.reverse() : ordered;
 }
 // Shared-resource leases: one holder per resource ('scene', 'movement',
@@ -618,11 +685,22 @@ function attrSnapshot(){
   return {map,panels,stageAuto:attrTrunc(stageAuto,80)};
 }
 function attrRecord(entry={}){
+  // Live log audit: every [KVPV ATTR] line was native_unknown at native
+  // chokepoints because callers did not wrap with attribution.with(). The
+  // scene/ui lease holder at that instant is evidence, not a guess: name it
+  // with confidence 'inferred'. No holder -> stays native_unknown.
+  let inferredModule=null;
+  if(!entry.module&&!attrCurrent){
+    const kind=String(entry.kind||'');
+    const resource=kind==='scene.request'||kind==='gather.request'||kind==='gather.interrupt'?'scene'
+      :kind==='panel.open'||kind==='panel.close'?'ui':null;
+    if(resource)inferredModule=liveLease(resource,Date.now())?.file??null;
+  }
   const ev={seq:++attrSeq,at:Date.now(),build:attrTrunc(W.KVPV_V1?.build??W.KVPV_V1?.id,40),
     actor:attrTrunc(W._Ba?._rJ?._O$?.ins?.actorId,40),kind:attrTrunc(entry.kind,60)||'event',
-    module:attrTrunc(entry.module??attrCurrent?.module,80),reason:attrTrunc(entry.reason??attrCurrent?.reason,120),
+    module:attrTrunc(entry.module??attrCurrent?.module??inferredModule,80),reason:attrTrunc(entry.reason??attrCurrent?.reason,120),
     corr:entry.corr??attrCurrent?.corr??null,
-    confidence:['direct','inferred','native_unknown'].includes(entry.confidence)?entry.confidence:(attrCurrent?'direct':'native_unknown'),
+    confidence:['direct','inferred','native_unknown'].includes(entry.confidence)?entry.confidence:(entry.module||attrCurrent?'direct':inferredModule?'inferred':'native_unknown'),
     before:entry.before??null,after:entry.after??null,target:attrTrunc(entry.target,80),
     result:attrTrunc(entry.result,80),leases:leaseStatus(),
     userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0)||null};
@@ -931,9 +1009,61 @@ function gameClockStatus() {
   return {currTimer: gameClock.currTimer, scale: gameClock.scale, visible: gameClock.visible,
     stalledForMs: gameClock.lastAdvanceAt ? Math.max(0, Date.now() - gameClock.lastAdvanceAt) : 0};
 }
+// External enrollment: watchdog used to cover only the three 00-* modules
+// that self-register. Critical owners outside 00-* are auto-enrolled when
+// their global appears: the sweep polls status() (4s throttle), a moving
+// progress marker (checks/updatedAt/lastAt/ticks) is the heartbeat, and a
+// module that stays enabled with a frozen marker past staleMs is restarted
+// stop()->start() with the same backoff. enabled===false (manual off) or
+// universal halt is desired-off and never restarted.
+// Verified against source 2026-12-21: only owners whose status carries a
+// true progress marker are enrolled. 62-event-priority was dropped: its
+// status has no marker and an idle-frozen reason is legitimate, so the
+// round-16 generic enrollment would have restarted it every stale window
+// (and 43-context-brain never enrolled at all: it has no start/stop, the
+// marker lives in heartbeat.status().totalSamples).
+const EXTERNAL_HEALTH = [
+  {file: '79-honghoang-map-ready.js', key: 'KVPV_HONG_MAP_READY', staleMs: 60000,
+   status: api => api.status(), marker: st => st.checks,
+   restart: api => { try { api.stop?.(); } catch (_) {} api.start(); }},
+  {file: '43-context-brain.js', key: 'KVPV_CONTEXT_BRAIN', staleMs: 60000,
+   status: api => api.heartbeat?.status?.(),
+   marker: st => st.totalSamples,
+   desired: st => st.enabled !== false && st.contextEnabled !== false,
+   restart: api => { try { api.stopAutoPve?.(); } catch (_) {} api.startAutoPve?.(); }},
+  {file: '31-four-async-scans.js', key: 'KVPV_FOUR_SCANS', staleMs: 120000,
+   status: api => api.status(), marker: st => st.observer?.count,
+   restart: api => { try { api.stop?.(); } catch (_) {} api.start(); }},
+];
+function enrollExternalHealth() {
+  for (const spec of EXTERNAL_HEALTH) {
+    if (health.has(spec.file)) continue;
+    const api = W[spec.key];
+    if (!api || typeof spec.status !== 'function') continue;
+    let probe = null;
+    try { probe = spec.status(api); } catch (_) { continue; }
+    if (!probe || typeof probe !== 'object') continue;
+    let lastMarker = null;
+    registerHealth({file: spec.file, staleMs: spec.staleMs,
+      check: () => {
+        if (W.__KVPV_UNIVERSAL_HALTED) return false;
+        let st = null;
+        try { st = spec.status(api); } catch (_) { return true; }
+        if (!st || st.enabled === false) return false;
+        if (spec.desired && !spec.desired(st)) return false;
+        const marker = spec.marker(st);
+        if (marker !== null && marker !== undefined && marker !== lastMarker) {
+          lastMarker = marker; heartbeat(spec.file);
+        }
+        return true;
+      },
+      restart: () => spec.restart(api)});
+  }
+}
 function healthSweep(now = Date.now()) {
   if (now - lastHealthSweepAt < 4000) return [];
   lastHealthSweepAt = now;
+  try { enrollExternalHealth(); } catch (_) {}
   try { sweepNet(now); } catch (_) {}
   try { sweepGameClock(now); } catch (_) {}
   const swept = [];

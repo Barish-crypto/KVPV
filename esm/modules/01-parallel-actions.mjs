@@ -163,7 +163,9 @@ __esmLocal3=rewardPolicy;
       }
     }
     W.__KVPV_USER_UI_UNTIL = Date.now() + 5000;
-    W.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
+    // Lane 20 round 33: keydown (WASD) owns UI but is not a
+    // purchase click -- only pointerdown arms manual exempt.
+    if (e.type === 'pointerdown' && (e.button === 0 || e.button === undefined)) W.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
     S.panelLock.lastInputAt = Date.now();
     panelLockTick();
   })),"userInput");

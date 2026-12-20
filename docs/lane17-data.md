@@ -197,3 +197,47 @@ cắt `[truncated]`, không trả raw (bí mật lồng sâu từng lọt).
 schema mọi nguồn/options/output, ranh giới, và ví dụ input/output
 chạy thật từ `collectAndReport`. Pin test chạy lại ví dụ và đối
 chiếu file trên đĩa với pack sinh từ code — doc lệch code là đỏ.
+
+## Validator đầu vào (vòng 10)
+
+`validateIntegrationInput(sources)` → `{ok, errors[], warnings[]}`:
+sai kiểu/thiếu trường bắt buộc là error (snapshot thiếu `at`, power
+không phải số, `recoveredBy` ngoài enum, freezeHeal thiếu
+`history[]`, life/net sample sai dạng...), trường lạ/domain ngoài
+allowlist là warning. `collectAndReport` chạy validator trước và
+đưa lỗi lên đầu báo cáo + trường `validation` trong output. Getter
+module chủ ném lỗi không làm validator sập.
+
+## Độ phủ dữ liệu (vòng 11)
+
+`coverageScore({snapshots, events, collected, sourceErrors, now})`
+→ `{score 0–100, grade, missing[], parts}`: snapshot 40 (số mẫu +
+5 trường lõi), incident có kết quả 20, decision confirmed 15,
+nguồn có mặt 15, độ tươi mẫu cuối 10. `collectAndReport` in điểm
++ phần thiếu ngay đầu báo cáo và trả trường `coverage`.
+
+## Bảng CSV theo ngày (vòng 12)
+
+`buildDailyCsv(buckets, {delimiter, coverageByDay})`: header +
+một dòng mỗi ngày game, 15 cột (day, level/power đầu-cuối-delta,
+exp gained/giờ, incidents, auto_rate_pct, human_touches,
+decisions_exported, snapshots, events, coverage). Số chưa rõ để
+ô trống. `collectAndReport` trả sẵn trường `csv` (coverage gắn
+ngày cuối); delimiter `\t` để dán thẳng vào Sheets.
+
+## Hợp nhất bảng theo ngày (vòng 13)
+
+`mergeDailyCsv(oldCsv, newCsv, {delimiter})` →
+`{csv, days, added, replaced, kept, dropped}`: khử trùng theo
+ngày (dòng mới thắng), map cột theo tên (bảng cũ thiếu/thừa/đảo
+cột vẫn nối được), sắp xếp ngày tăng dần, dòng ngày không hợp lệ
+bị loại và đếm `dropped`. Hợp nhất idempotent.
+
+## Xu hướng từ sổ CSV (vòng 14)
+
+`summarizeDailyCsv(csv, {windowDays=7})` → `{days, medians,
+latest, warnings, text}`: trung vị cửa sổ gần nhất cho EXP/giờ,
+lực chiến/ngày, chạm tay/ngày, tự hồi phục, coverage (ô trống
+loại khỏi mẫu). Cảnh báo khi ngày cuối: EXP/giờ hoặc lực chiến
+tụt >=20% so trung vị, tự hồi phục thấp hơn >=10 điểm, chạm tay
+cao hơn >=2, coverage <60.

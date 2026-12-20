@@ -729,7 +729,13 @@ __esmLocal8=start;
      recent:rotation.recent.slice()}};}
 __esmLocal10=status;
 
- function suiteStatus(){
+ // suiteStatus reads status() from 15 controllers; a monitor polling it
+ // faster than 1s re-ran every controller's full status build each time.
+ // Cache the whole snapshot for 1s; suiteStatus(true) forces a fresh read.
+ let suiteCache=null,suiteCacheAt=0;
+ function suiteStatus(force=false){
+   const nowMs=Date.now();
+   if(!force&&suiteCache&&nowMs-suiteCacheAt<1000)return suiteCache;
    const controllers={};
    for(const [name,key,args] of suiteControllers){
      const controller=W[key],readStatus=controller?.status;
@@ -744,12 +750,14 @@ __esmLocal10=status;
      }
    }
    const results=Object.values(controllers);
-   return {checkedAt:Date.now(),observer:status(),summary:{
+   suiteCache={checkedAt:Date.now(),observer:status(),summary:{
      controllerCount:results.length,
      availableCount:results.filter(result=>result.available).length,
      unavailableCount:results.filter(result=>!result.available).length,
      errorCount:results.filter(result=>typeof result.error==='string'&&result.error.length>0).length
    },controllers};
+   suiteCacheAt=suiteCache.checkedAt;
+   return suiteCache;
  }
 
  W.KVPV_SKILL_CAST_VERIFY=Object.freeze({expect:expectCast,cancel:cancelCast,track:trackCast,cast:castWithVerify,observe:observeCast,observeDamage:onServerDamage,status:verifyStatus,

@@ -1547,7 +1547,7 @@ export function initialize() {
       timerRecoveries: 0, lastRecoveryAt: 0, lastRecovery: '', lastHandlerId: null, events: [],
       // Read-only timing for lag attribution: no new timers, no behavior change.
       tickRuns: 0, maxTickDurationMs: 0, slowTicks: 0,
-      inspectScans: 0, maxInspectMs: 0, stageRuns: 0, maxStageMs: 0, builtinSyncs: 0, pluginCatalogWrites: 0, smeltAckSweeps: 0, smeltAckDetectCount: 0, smeltAckDetectTotalMs: 0, smeltAckDetectMaxMs: 0, composeAckDetectCount: 0, composeAckDetectTotalMs: 0, composeAckDetectMaxMs: 0
+      inspectScans: 0, maxInspectMs: 0, stageRuns: 0, maxStageMs: 0, builtinSyncs: 0, pluginCatalogWrites: 0, smeltAckSweeps: 0, smeltAckDetectCount: 0, smeltAckDetectTotalMs: 0, smeltAckDetectMaxMs: 0, composeAckDetectCount: 0, composeAckDetectTotalMs: 0, composeAckDetectMaxMs: 0, mailEvents: 0, pendingSweeps: 0, pendingSweepTotalMs: 0, maxPendingSweepMs: 0, slowPendingSweeps: 0, lastPendingSweepMs: 0, slowestStepName: null, slowestStepMs: 0, slowSteps: 0
     };
     const handlerHealth = new Map();
     const handlerFailureLimit = 3, handlerQuarantineMs = 30000, handlerMaxQuarantines = 3, watchdogTimeoutMs = 15000;
@@ -1964,6 +1964,21 @@ export function initialize() {
       const fromClock = W.KVPV_DAILY_CLOCK?.key?.(at);
       return typeof fromClock === 'string' && fromClock ? fromClock
         : new Date(Number(at) + 2 * 3600000).toISOString().slice(0, 10);
+    }
+    // When a blocked task can actually retry, mirroring expireBlocked:
+    // meta.at+TTL, or next logic day (05:00 VN) once the daily retry cap
+    // is spent. remainingWork used blocked.at+TTL unconditionally, so a
+    // capped block reported a nextAt in the past forever.
+    function blockedNextRetryAt(task, now = Date.now()) {
+      const blocked = task?.blocked;
+      const retry = blockedRetryMeta.get(task);
+      if (retry && retry.day === logicDayKey(now) && retry.count >= blockedMaxRetriesPerDay) {
+        const shifted = new Date(now + 2 * 3600000);
+        shifted.setUTCHours(24, 0, 0, 0);
+        return shifted.getTime() - 2 * 3600000;
+      }
+      const meta = blocked && typeof blocked === 'object' ? blockedMeta.get(blocked) : null;
+      return Number(meta?.at ?? blocked?.at ?? now) + blockedTtlMs;
     }
     function expireBlocked(now = Date.now()) {
       const day = logicDayKey(now);
@@ -5895,6 +5910,16 @@ export function initialize() {
           notify.on(5074, smeltAckOwner, onBagChanged);
           smeltAckRegistered.add('bagInit');
         }
+        // 5088 = mail list changed (new mail arrived / list emptied,
+        // native emlUuidRef/addUuidAndEmlData). Claim within ~50ms
+        // instead of the next 10s dispatch tick.
+        if (!smeltAckRegistered.has('mail')) {
+          if (!smeltAckCallbacks.mail) smeltAckCallbacks.mail = __captureESMFunction((__esmLocal337 = (() => {
+            runtimeHealth.mailEvents++; S.mailEventDue = true; scheduleSmeltAckSweep();
+          })), "callback");
+          notify.on(5088, smeltAckOwner, smeltAckCallbacks.mail);
+          smeltAckRegistered.add('mail');
+        }
         smeltAckEventsReady = true; return true;
       }
       catch (e) { S.lastError = String(e); return false; }
@@ -6065,6 +6090,42 @@ export function initialize() {
     }
     __esmLocal346 = installComposeAck;
 
+    // Red 173 (equip compose, tcls>=3): native RP = fc249 && _BWh() ->
+    // getTClsIsRP -> getSlassIsRPByDate(row): materials row[5] (equip,
+    // vague/worn counting via getNum(id,true)) + row[6] (items), level
+    // gate row[10] (isOpenCom), stage/star special cases (_zWh/_jWh).
+    // Executor deliberately NOT built: row[5] can consume worn/real
+    // equipment and protect rules are not traceable offline. This probe
+    // only counts recipes whose materials are owned, so live status shows
+    // how much work 173 represents before anyone enables an executor.
+    function equipComposeProbe() {
+      const T = S.compose, now = Date.now();
+      if (T.equipProbe && now - Number(T.equipProbeAt || 0) < 30000) return T.equipProbe;
+      let probe = { ready: false, reason: 'waiting_compose_bag', recipes: 0, materialsReady: 0, sample: [] };
+      try {
+        const bag = W._Ba?._Ic?._aQ?.ins;
+        const rows = W._Sa?.getCfg?.('item_compose');
+        if (bag?.isBagInited === true && typeof bag?.getItemCountById === 'function' && Array.isArray(rows)) {
+          let total = 0, ready = 0; const sample = [];
+          for (const row of rows) {
+            const tcls = Number(row?.[3]?.[0]);
+            if (!Number.isSafeInteger(tcls) || tcls === 1 || tcls === 2) continue;
+            total++;
+            const mats = [...(Array.isArray(row[5]) ? row[5] : []), ...(Array.isArray(row[6]) ? row[6] : [])];
+            if (!mats.length) continue;
+            const ok = mats.every(m => {
+              const itemId = Number(m?.[0]), need = Number(m?.[1]);
+              return Number.isSafeInteger(itemId) && itemId > 0 && Number.isSafeInteger(need) && need > 0 &&
+                Number(bag.getItemCountById(itemId)) >= need;
+            });
+            if (ok) { ready++; if (sample.length < 8) sample.push(Number(row[0])); }
+          }
+          probe = { ready: ready > 0, reason: ready ? 'equip_compose_materials_ready_no_executor' : 'no_equip_compose_materials', recipes: total, materialsReady: ready, sample };
+        }
+      } catch (e) { probe = { ready: false, reason: 'equip_compose_probe_error', recipes: 0, materialsReady: 0, sample: [] }; }
+      T.equipProbe = probe; T.equipProbeAt = now;
+      return probe;
+    }
     function runCompose(kind) {
       const T = S.compose, redId = kind === 1 ? 48 : 49; T.blocking = false;
       if (T.pending) {
@@ -6725,6 +6786,7 @@ export function initialize() {
     // into blocked/backoff, so it self-recovers via expireBlocked.
     const pendingErrorAt = new Map();
     function pendingStep(name, task, fn) {
+      const stepT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
       try { fn(); }
       catch (e) {
         S.lastError = String(e?.stack ?? e);
@@ -6747,9 +6809,34 @@ export function initialize() {
           recordHealthEvent('pending_error_parked', { step: name, ageMs: now - Number(pending.at) });
         }
       }
+      finally {
+        // Per-step cost: names the exact handler eating frame time when
+        // slowPendingSweeps rises. Measure-only, never blocks work.
+        const ms = Math.max(0, ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - stepT0);
+        if (ms > 16) runtimeHealth.slowSteps++;
+        if (ms > runtimeHealth.slowestStepMs) {
+          runtimeHealth.slowestStepMs = Math.round(ms * 10) / 10;
+          runtimeHealth.slowestStepName = name;
+        }
+      }
     }
 
     function processPendingAcks(tickAt) {
+      // Sweep cost telemetry: this runs every 1s plus 50ms ACK-event
+      // sweeps; a slow sweep is frame time stolen from the game. Live
+      // max/avg/slow(>16ms) tells whether red-dot still lags the tab.
+      const sweepT0 = (typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now();
+      try { processPendingAcksInner(tickAt); }
+      finally {
+        const ms = Math.max(0, ((typeof performance !== 'undefined' && performance.now) ? performance.now() : Date.now()) - sweepT0);
+        runtimeHealth.pendingSweeps++;
+        runtimeHealth.pendingSweepTotalMs += ms;
+        runtimeHealth.lastPendingSweepMs = Math.round(ms * 10) / 10;
+        if (ms > runtimeHealth.maxPendingSweepMs) runtimeHealth.maxPendingSweepMs = Math.round(ms * 10) / 10;
+        if (ms > 16) runtimeHealth.slowPendingSweeps++;
+      }
+    }
+    function processPendingAcksInner(tickAt) {
       pendingStep('inspectRed', null, () => inspectRed());
       pendingStep('expireBlocked', null, () => expireBlocked(tickAt));
       pendingStep('expedition', S.expedition, () => { if (S.expedition.pending && tickAt - S.expedition.lastAckProbeAt >= 250) { S.expedition.lastAckProbeAt = tickAt; runExpeditionTasks(S.expedition.pending.redId); } });
@@ -6839,6 +6926,10 @@ export function initialize() {
       try {
         const confirmedBefore = S.confirmed;
         processPendingAcks(Date.now());
+        if (S.mailEventDue && !dispatchHoldReason()) {
+          S.mailEventDue = false;
+          pendingStep('mailEvent', S.mail, () => { if (mailModel()?.hasEml) runMail(); });
+        }
         if (S.smeltProbeDueAt && Date.now() >= S.smeltProbeDueAt && !dispatchHoldReason()) {
           S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
           S.lastSmeltProbeAt = Date.now();
@@ -6961,7 +7052,7 @@ export function initialize() {
       if (S.pendingTimer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.pendingTimer);
       if (watchdogTimer !== null) { (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(watchdogTimer); watchdogTimer = null; }
       if (S.xianfu.watcher) { try { W._Sa?.notify?.off?.(5410, S.xianfu, S.xianfu.ackOk); W._Sa?.notify?.off?.(5411, S.xianfu, S.xianfu.ackErr); } catch { } S.xianfu.watcher = false; S.xianfu.ackOk = S.xianfu.ackErr = null; }
-      if (smeltAckRegistered.size) { for (const key of smeltAckRegistered) { try { if (key === 'bag') W._Sa?.notify?.off?.(5078, smeltAckOwner, onBagChanged); else if (key === 'bagInit') W._Sa?.notify?.off?.(5074, smeltAckOwner, onBagChanged); else W._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckRegistered.clear(); smeltAckEventsReady = false; if (smeltAckSweepTimer !== null) { clearTimeout(smeltAckSweepTimer); smeltAckSweepTimer = null; } }
+      if (smeltAckRegistered.size) { for (const key of smeltAckRegistered) { try { if (key === 'bag') W._Sa?.notify?.off?.(5078, smeltAckOwner, onBagChanged); else if (key === 'bagInit') W._Sa?.notify?.off?.(5074, smeltAckOwner, onBagChanged); else if (key === 'mail') W._Sa?.notify?.off?.(5088, smeltAckOwner, smeltAckCallbacks.mail); else W._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckRegistered.clear(); smeltAckEventsReady = false; if (smeltAckSweepTimer !== null) { clearTimeout(smeltAckSweepTimer); smeltAckSweepTimer = null; } }
       S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
       if (composeAckCallback) { try { W._Sa?.notify?.off?.(5225, composeAckOwner, composeAckCallback); } catch { } composeAckCallback = null; composeAckOwner = null; }
       S.timer = null; S.stageTimer = null; S.pendingTimer = null; S.stageReason = 'stopped';
@@ -7383,7 +7474,7 @@ export function initialize() {
         for (const [key, task] of Object.entries(S.smelt)) {
           const label = { equip: 'Dung luyện trang bị', holy: 'Dung luyện thánh trang', pet: 'Dung luyện thần thú' }[key];
           if (task.pending) items.push(rwItem('smelt_' + key, label, 'actionable', 'waiting_smelt_ack', 'red_dot', Number(task.pending.at || now) + 25000));
-          else if (task.blocked) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_blocked_no_retry', 'red_dot', Math.max(nextProbeAt, Number(task.blocked.at || now) + blockedTtlMs)));
+          else if (task.blocked) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_blocked_no_retry', 'red_dot', Math.max(nextProbeAt, blockedNextRetryAt(task, now))));
           else if (Number(task.readyItems) > 0) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_items_ready_' + task.readyItems, 'red_dot', nextProbeAt));
           else if (task.probeReason === 'smelt_guard_unavailable' || task.probeReason === 'smelt_guard_error' || task.probeReason === 'smelt_list_error')
             items.push(rwItem('smelt_' + key, label, 'deferred', task.probeReason, 'red_dot', now + RW_RECHECK_MS));
@@ -7466,7 +7557,7 @@ export function initialize() {
           : state.delPending ? 'mail_delete_already_pending' : 'delete_only_mail';
         if (!T.pending && T.blocked?.phase === 'delete' && T.blocked.signature === state.signature) {
           itemState = 'deferred'; reason = 'mail_delete_blocked_no_retry';
-          nextAt = Math.max(now + RW_RECHECK_MS, Number(T.blocked.at || 0) + blockedTtlMs);
+          nextAt = Math.max(now + RW_RECHECK_MS, blockedNextRetryAt(T, now));
         }
         items.push(rwItem('mail_cleanup', 'Thư đã đọc chờ xóa (' + Math.max(deleteCount, T.pending?.ids?.length || 0) + ')',
           itemState, reason, 'mail', nextAt));
@@ -7617,7 +7708,7 @@ export function initialize() {
         timing: {
           tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks,
           inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs,
-          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, builtinSyncs: runtimeHealth.builtinSyncs, pluginCatalogWrites: runtimeHealth.pluginCatalogWrites, smeltAckSweeps: runtimeHealth.smeltAckSweeps, smeltAckDetectAvgMs: runtimeHealth.smeltAckDetectCount ? Math.round(runtimeHealth.smeltAckDetectTotalMs / runtimeHealth.smeltAckDetectCount) : null, smeltAckDetectMaxMs: runtimeHealth.smeltAckDetectMaxMs, composeAckDetectAvgMs: runtimeHealth.composeAckDetectCount ? Math.round(runtimeHealth.composeAckDetectTotalMs / runtimeHealth.composeAckDetectCount) : null, composeAckDetectMaxMs: runtimeHealth.composeAckDetectMaxMs
+          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, builtinSyncs: runtimeHealth.builtinSyncs, pluginCatalogWrites: runtimeHealth.pluginCatalogWrites, smeltAckSweeps: runtimeHealth.smeltAckSweeps, smeltAckDetectAvgMs: runtimeHealth.smeltAckDetectCount ? Math.round(runtimeHealth.smeltAckDetectTotalMs / runtimeHealth.smeltAckDetectCount) : null, smeltAckDetectMaxMs: runtimeHealth.smeltAckDetectMaxMs, composeAckDetectAvgMs: runtimeHealth.composeAckDetectCount ? Math.round(runtimeHealth.composeAckDetectTotalMs / runtimeHealth.composeAckDetectCount) : null, composeAckDetectMaxMs: runtimeHealth.composeAckDetectMaxMs, mailEvents: runtimeHealth.mailEvents, pendingSweeps: runtimeHealth.pendingSweeps, pendingSweepAvgMs: runtimeHealth.pendingSweeps ? Math.round(runtimeHealth.pendingSweepTotalMs / runtimeHealth.pendingSweeps * 10) / 10 : null, maxPendingSweepMs: runtimeHealth.maxPendingSweepMs, slowPendingSweeps: runtimeHealth.slowPendingSweeps, lastPendingSweepMs: runtimeHealth.lastPendingSweepMs, slowestStepName: runtimeHealth.slowestStepName, slowestStepMs: runtimeHealth.slowestStepMs, slowSteps: runtimeHealth.slowSteps
         },
         reason: S.reason, sent: S.sent, confirmed: S.confirmed, lastError: S.lastError,
         personalDungeon: __getKVPV4()?.status?.() ?? null,
@@ -7715,7 +7806,7 @@ export function initialize() {
           probeReason: task.probeReason ?? null, lastAckAt: task.lastAckAt ?? null,
           nextProbeInMs: Math.max(0, Math.min(Number(S.lastSmeltProbeAt || 0) + 30000, Number(S.smeltProbeDueAt || Infinity)) - Date.now())
         }])), ""))),
-        compose: { reason: S.compose.reason, pending: !!S.compose.pending, blocking: S.compose.blocking, ack: S.compose.ack, confirmed: S.compose.confirmed, failed: S.compose.failed, blockedUntil: S.compose.blockedUntil, probe: S.compose.probe },
+        compose: { reason: S.compose.reason, pending: !!S.compose.pending, blocking: S.compose.blocking, ack: S.compose.ack, confirmed: S.compose.confirmed, failed: S.compose.failed, blockedUntil: S.compose.blockedUntil, probe: S.compose.probe, equip173: equipComposeProbe() },
         tombGear: { reason: S.tombGear.reason, pending: !!S.tombGear.pending, blocked: !!S.tombGear.blocked, probe: (__captureESMFunction((__esmLocal495 = (() => { const p = tombGearState(); return { ready: p.ready, reason: p.reason, stage: p.stage, choice: p.choice }; })), ""))() },
         cloakSoul: { reason: S.cloakSoul.reason, pending: !!S.cloakSoul.pending, blocked: !!S.cloakSoul.blocked },
         transform: { reason: S.transform.reason, pending: !!S.transform.pending, blocked: !!S.transform.blocked },
