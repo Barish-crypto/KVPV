@@ -1,7 +1,12 @@
 /* ===== KVPV SRC =====
- * Không tự vào Phù Văn và không tự ra map. Server không cho quay lại tầng cũ.
- * Đang đứng map 2201 thì giữ việc đánh. Nút vào và tầng kế của game giữ nguyên.
- * Sự kiện lớn đang opening thì nhường: thoát, không mở tầng mới trong lúc hold.
+ * Tự vào Phù Văn tầng kế (Abigail, 2026-12-20: "Linh lung, phù văn
+ * tương tự" — đủ 3 stack Tự Vượt thì vào map, đứng cách boss 305 cast).
+ * Client panel goBtn: rqEtScene(2201, cfg[0]) với cfg=getCfgByLv(currLv),
+ * currLv=finishLv+1, cfg[0]===currLv; hết cfg là tầng tối đa, không vào.
+ * Vào khi cổng far-ring mở (quest xong hoặc stack đủ 3 ở 43), map
+ * thường, không event/manual/dead/UI/halt; trong map hết quái thì xin
+ * tầng kế sau settle. Server không cho quay lại tầng cũ. Sự kiện lớn
+ * đang opening thì nhường: thoát, không mở tầng mới trong lúc hold.
  * Không tiêu KNB.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_MODE as __getKVPV5,getKVPV_RUNE_BOSS as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
@@ -62,7 +67,8 @@ export function initialize(){
 
     reason:'waiting',lastError:'',requests:same?carry.requests:0,eventExitError:'',
     questFirstDeferred:same?carry.questFirstDeferred===true:false,questFirstReason:'',
-    questFirstExitAt:0,questFirstExitError:'',questFirstLogAt:0};
+    questFirstExitAt:0,questFirstExitError:'',questFirstLogAt:0,
+    entries:0,lastEntryAt:0,entryFloor:0,entryBackoffUntil:0,emptySince:0};
   // Quest-first: unfinished quest/task/daily/free red/mail blocks arming
   // Phù Văn and any next floor. Already inside: finish the current live
   // fight, then exit/defer at safe settle/no target; never yank mid-boss.
@@ -100,6 +106,35 @@ export function initialize(){
   const current=__captureESMFunction((__esmLocal4=(()=>Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]))),"current");
 
   const common=__captureESMFunction((__esmLocal5=(()=>W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true)),"common");
+
+  // Native entry, exactly the panel goBtn call: rqEtScene(2201, cfg[0])
+  // where cfg=getCfgByLv(currLv) and cfg[0]===currLv. No cfg = max floor.
+  // Bounded: one press per floor per 30s, exponential backoff on repeats
+  // that never land inside, so a rejected entry cannot spam the RPC.
+  function tryEnter(kind){
+    const now=Date.now();
+    if(now<S.entryBackoffUntil){S.reason='phu_van_entry_backoff';return true;}
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';return true;}
+    if(now<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='manual_ui';return true;}
+    const floor=Number(model()?.currLv);
+    let cfg=null;
+    try{cfg=W._ft?._wZ?.ins?.getCfgByLv?.(floor);}catch(_){}
+    if(!Number.isSafeInteger(floor)||floor<=0||Number(cfg?.[0])!==floor){
+      S.reason='phu_van_max_floor_or_no_cfg';return true;}
+    if(S.entryFloor===floor&&now-S.lastEntryAt<30000){
+      S.reason='phu_van_entry_pending';return true;}
+    const rpc=W._Ba?._sst?._Cht?.inst;
+    if(typeof rpc?.rqEtScene!=='function'){S.reason='phu_van_entry_rpc_unavailable';return true;}
+    if(S.entryFloor===floor){
+      // Same floor pressed again after 30s without landing: back off.
+      S.entryBackoffUntil=now+Math.min(300000,30000*Math.pow(2,Math.min(4,S.entries)));
+    }
+    S.entryFloor=floor;S.lastEntryAt=now;S.entries++;S.requests++;
+    try{rpc.rqEtScene(2201,floor);}
+    catch(e){S.lastError=String(e);S.reason='phu_van_entry_error';return true;}
+    S.reason=kind==='next_floor'?'phu_van_next_floor_pressed':'phu_van_entry_pressed';
+    return true;
+  }
 
   function tick(){if(__getKVPV2()?.manual===true)return;try{
     if(pauseForFocus())return;
@@ -145,10 +180,19 @@ export function initialize(){
     if(__getKVPV0()?.beforeTask?.()===true){S.reason='priority_popup';return;}
 
     if(current()===2201&&!common()){
-      S.reason='hitrun_far_combat';return;
+      // Inside: combat owns the fight at the 305 ring. Once the floor is
+      // empty and the model has advanced, ask for the next floor the same
+      // way the panel goBtn does; a 5s settle lets the server finishLv /
+      // currLv setters land first.
+      if(liveMonsters()>0){S.emptySince=0;S.reason='hitrun_far_combat';return;}
+      if(!S.emptySince)S.emptySince=Date.now();
+      if(Date.now()-S.emptySince<5000){S.reason='phu_van_floor_settle';return;}
+      if(tryEnter('next_floor'))return;
+      return;
     }
-
-    S.reason='old_floor_unavailable';
+    S.emptySince=0;
+    if(!common()){S.reason='not_common_scene';return;}
+    if(tryEnter('enter'))return;
 
   }catch(e){S.lastError=String(e);S.reason='error';__getKVPV8()?.diagnostics?.record?.(e);}}
 __esmLocal8=tick;
@@ -177,9 +221,9 @@ return S.enabled;},start,stop,sync:tick,
 
     status:__captureESMFunction((__esmLocal12=(()=>({enabled:S.enabled,focusPaused:S.focusPaused,focusOff:focusOff(),actor,reason:S.reason,lastReason:S.reason,questFirstDeferred:S.questFirstDeferred,questFirstReason:S.questFirstReason||null,questFirstExitError:S.questFirstExitError,pending:null,
 
-      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),requests:S.requests,lastError:S.lastError,eventExitError:S.eventExitError,
+      floor:Number(model()?.currLv),finished:Number(model()?.finishLv),requests:S.requests,entries:S.entries,lastEntryAt:S.lastEntryAt||null,lastError:S.lastError,eventExitError:S.eventExitError,
 
-      goalDistance:302,recoveryEnabled:true,finishBossHpPct:2,allowKNB:false}))),"status"),
+      goalDistance:305,recoveryEnabled:true,finishBossHpPct:2,allowKNB:false}))),"status"),
 
     _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,enabled:S.enabled,requests:S.requests,questFirstDeferred:S.questFirstDeferred}))),"_handoff")});
 

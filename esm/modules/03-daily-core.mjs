@@ -1073,8 +1073,10 @@ __esmLocal26=tvFail;
 
     
     // CRITICAL: any assigned job owns navigation, including non-common PvP scenes.
-    
-    if(job) {
+    // Exception (Abigail, 2026-12-20): đủ 3 stack thì bấm Tự Vượt vào
+    // Thiên Quan — a full stack preempts the daily job instead of being
+    // cleared by it; the job resumes after the stage.
+    if(job&&!tuVuotWaveReady(d.m.curWare,d.needed)) {
       if(r && !r.entered)tuVuot.run=null;
       tvDisable();
       return;
@@ -1141,9 +1143,10 @@ __esmLocal27=tuVuotObserve;
     if(!C.enableTuVuot||tuVuot.stopped)return false;
     if(now()<tuVuot.nextTryAt)return false;
     const d=tvData();
-    if(!d.valid||!common()||job||inTeam()||inMission())return false;
+    if(!d.valid||!common()||inTeam()||inMission())return false;
     if(d.m.auto)return false;
     // Chỉ cần 3 quái/wave đã tích thì bật auto; không chờ đủ d.needed.
+    // Đủ 3 stack cũng vượt job daily đang chạy (Abigail, 2026-12-20).
     if(!tuVuotWaveReady(d.m.curWare,d.needed))return false;
     // Same settle as the in-stage path: native auto challenges on the same
     // tick it is written, so give every boss/mob on every map time to spawn.

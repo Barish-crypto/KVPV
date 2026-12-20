@@ -1043,8 +1043,44 @@ __esmLocal1=activity;
       remainingCache.value=value;}
     return value;
   }
+  // Stack trigger (Abigail, 2026-12-20): "đủ 3 stack thì bấm tự vượt cho
+  // nó vào map thiên quan, đứng xa boss 305 khoảng cách để cast; Linh
+  // lung, phù văn tương tự". The Thiên Kiếp stack is the stage model's
+  // curWare (client _Eit() challenges only at curWare === cfg[2]); once
+  // it reaches 3 (or the stage's own smaller needed) the far rings open
+  // immediately instead of waiting for every quest/daily/red-dot/mail
+  // item to clear. The stack is consumed by the challenge, so this is a
+  // bounded preemption, not a repeal of quest-first: below 3 stacks the
+  // gate is exactly as before. Linh Lung / Phù Văn have no stack of
+  // their own (floor towers), so they share this trigger and keep their
+  // own entry gates (Linh Lung power gate, Phù Văn next-floor cfg).
+  // Manual-off, event hold, dead, user-UI and spend halts still apply in
+  // the entry modules; this only lifts the quest-first wait.
+  function tuVuotStack(){
+    try{
+      const m=W._Ba?._Co?._Mo?.ins;
+      if(!m)return null;
+      const wave=Number(m.curWare);
+      if(!Number.isFinite(wave))return null;
+      let needed=NaN;
+      try{needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(m.curLv)?.[2]);}catch(_){}
+      const gate=Number.isFinite(needed)&&needed>=0?Math.min(3,needed):3;
+      return {wave,needed:Number.isFinite(needed)?needed:null,gate,
+        ready:wave>=gate,level:Number(m.curLv)||null};
+    }catch(_){return null;}
+  }
   function farRingGate(options){
-    try{return remainingWork(options);}
+    try{
+      const work=remainingWork(options);
+      if(work.allow===true)return work;
+      const stack=tuVuotStack();
+      if(stack?.ready===true){
+        return {...work,decision:'clear',allow:true,
+          reason:'tu_vuot_stack_ready',stack,
+          questFirstReason:work.reason};
+      }
+      return {...work,stack};
+    }
     catch(e){return {version:1,actor:sessionActor(),at:Date.now(),ageMs:0,
       decision:'unknown',allow:false,reason:'quest_first_gate_error',
       blocking:[{id:'gate',label:null,state:'unknown',

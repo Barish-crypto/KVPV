@@ -32,10 +32,10 @@ test('native-diff: đổi tên _O$ -> báo đường gãy, segment mất, ứng 
   assert.deepEqual(r.lostAnchors, []);
 });
 
-test('native-diff: quét bot thật khớp manifest 334 đường / 3122 lượt', () => {
+test('native-diff: quét bot thật khớp manifest 334 đường / 3127 lượt', () => {
   const bot = scanBotPaths(modulesDir);
   assert.equal(bot.size, 334);
-  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3122);
+  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3127);
 });
 
 test('native-diff CLI: --fail-on-missing thoát 1 khi có đường gãy', () => {

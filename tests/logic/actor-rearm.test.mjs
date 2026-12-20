@@ -120,7 +120,7 @@ test('25 rune boss: actor mismatch pauses, owned actor resumes', async () => {
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/25-rune-boss.mjs')).href);
   mod.initialize();
   const api = globalThis.KVPV_RUNE_BOSS;
-  assert.equal(api.status().reason, 'hitrun_far_combat');
+  assert.equal(api.status().reason, 'phu_van_floor_settle', 'trong Phù Văn hết quái: settle rồi xin tầng kế');
 
   user.actorId = '';
   fireTimers(); api.sync(); api.sync();
@@ -130,7 +130,7 @@ test('25 rune boss: actor mismatch pauses, owned actor resumes', async () => {
   assert.ok(intervals.size >= 1, 'watcher timer kept');
 
   user.actorId = ACTOR; api.sync();
-  assert.equal(api.status().reason, 'hitrun_far_combat', 'resumed without reload');
+  assert.equal(api.status().reason, 'phu_van_floor_settle', 'resumed without reload');
 
   user.actorId = '99999'; globalThis.__KVPV_UNIVERSAL_HALTED = true;
   api.sync();

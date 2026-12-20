@@ -186,6 +186,57 @@ test('source pins: gate at every far-ring entry chokepoint, no EXP override', ()
   assert.match(read('edge-addon/popup.js'), /quest_first_unfinished_quest/);
 });
 
+test('stack trigger: đủ 3 stack mở far-ring dù quest chưa xong (2026-12-20)', () => {
+  owners.quest = () => slice('quest', [{ id: 'q1', label: 'Đạt cấp 970',
+    state: 'actionable', reason: 'quest_level_goal_unmet', nextAt: null, owner: 'quest' }]);
+  const model = globalThis._Ba._Co._Mo.ins;
+  globalThis._ft = { _h$: { ins: { getCfgByLv: () => [2997, 0, 3] } } };
+
+  model.curWare = 2;
+  let gate = brain.farRingGate({ force: true });
+  assert.equal(gate.allow, false, '2 stack vẫn chờ quest-first');
+  assert.equal(gate.reason, 'quest_first_unfinished_quest');
+  assert.equal(gate.stack.ready, false);
+
+  model.curWare = 3;
+  gate = brain.farRingGate({ force: true });
+  assert.equal(gate.allow, true, 'đủ 3 stack thì bấm Tự Vượt vào Thiên Quan');
+  assert.equal(gate.decision, 'clear');
+  assert.equal(gate.reason, 'tu_vuot_stack_ready');
+  assert.equal(gate.questFirstReason, 'quest_first_unfinished_quest');
+  assert.equal(gate.stack.wave, 3);
+
+  // Stage cần ít hơn 3: đủ số của ải là mở.
+  globalThis._ft = { _h$: { ins: { getCfgByLv: () => [2997, 0, 2] } } };
+  model.curWare = 2;
+  gate = brain.farRingGate({ force: true });
+  assert.equal(gate.allow, true);
+  assert.equal(gate.stack.gate, 2);
+
+  model.curWare = 0;
+  owners.quest = () => slice('quest', [done('main_quest')]);
+});
+
+test('source pins: stack trigger + Phù Văn auto-entry + vòng 305', () => {
+  const brain43 = read('esm/modules/43-context-brain.mjs');
+  assert.match(brain43, /tu_vuot_stack_ready/);
+  assert.match(brain43, /curWare/);
+
+  const daily = read('esm/modules/03-daily-core.mjs');
+  assert.match(daily, /đủ 3 stack thì bấm Tự Vượt/);
+  assert.ok(!/if\(!d\.valid\|\|!common\(\)\|\|job\|\|inTeam/.test(daily),
+    'job daily không chặn Tự Vượt khi đủ 3 stack');
+
+  const rune = read('esm/modules/25-rune-boss.mjs');
+  assert.match(rune, /rqEtScene\(2201,floor\)/);
+  assert.match(rune, /phu_van_next_floor_pressed/);
+  assert.match(rune, /goalDistance:305/);
+
+  const keeper = read('esm/modules/09-range-keeper310.mjs');
+  assert.match(keeper, /farDistance:305/);
+  assert.match(read('AGENTS.md'), /Stack trigger \(Abigail, 2026-12-20/);
+});
+
 test('owner slices exist and stay leaf (no context-brain call inside remainingWork)', () => {
   for (const f of ['esm/modules/01-quest-priority.mjs', 'esm/modules/03-daily-core.mjs',
                    'esm/modules/01-red-dot-module.mjs', 'esm/modules/01-parallel-actions.mjs',

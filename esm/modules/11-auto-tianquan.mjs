@@ -578,6 +578,9 @@ export function initialize(){
       const settle=Number.isFinite(raw)&&raw>=0?raw:TU_VUOT_SETTLE_MS;
       const at=Number(W.__KVPV_AUTO_VUOT_READY_AT)||0;
       return {requested,goal:farStandoffGoal(),waveGate:TU_VUOT_WAVE_GATE,
+        stack:(()=>{const s=stageWave();return {wave:Number.isFinite(s.wave)?s.wave:null,
+          needed:Number.isFinite(s.needed)?s.needed:null,
+          ready:tuVuotWaveReady(s.wave,s.needed)};})(),
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
