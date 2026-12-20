@@ -1547,7 +1547,7 @@ export function initialize() {
       timerRecoveries: 0, lastRecoveryAt: 0, lastRecovery: '', lastHandlerId: null, events: [],
       // Read-only timing for lag attribution: no new timers, no behavior change.
       tickRuns: 0, maxTickDurationMs: 0, slowTicks: 0,
-      inspectScans: 0, maxInspectMs: 0, stageRuns: 0, maxStageMs: 0
+      inspectScans: 0, maxInspectMs: 0, stageRuns: 0, maxStageMs: 0, builtinSyncs: 0
     };
     const handlerHealth = new Map();
     const handlerFailureLimit = 3, handlerQuarantineMs = 30000, handlerMaxQuarantines = 3, watchdogTimeoutMs = 15000;
@@ -1620,7 +1620,12 @@ export function initialize() {
       if (!u || typeof rp?.getRpKeyState !== 'function') { redScanReady = false; return; }
       try {
         const keys = typeof u.keys === 'function' ? [...u.keys()] : Object.keys(u);
-        redActive = new Set(keys.slice(0, 4096).map(Number).filter(__captureESMFunction((__esmLocal6 = (id => Number.isSafeInteger(id) && id >= 0 && rp.getRpKeyState(id) === true)), "")));
+        // Native getRpKeyState(id) = featureGate && _Uu[id], so a falsy
+        // _Uu entry can never be active: skip the native call (and its
+        // feature-gate walk) for the ~700 registered-but-dark ids and
+        // only verify the lit ones. inspectRed runs every dispatch tick.
+        const lit = typeof u.keys === 'function' ? keys : keys.filter(id => u[id] === true);
+        redActive = new Set(lit.slice(0, 4096).map(Number).filter(__captureESMFunction((__esmLocal6 = (id => Number.isSafeInteger(id) && id >= 0 && rp.getRpKeyState(id) === true)), "")));
         redScanReady = true; redScanEverOk = true;
         try { learnerObserve(scanAt); } catch (_) {}
         for (const id of redActive) {
@@ -5863,6 +5868,12 @@ export function initialize() {
           notify.on(5078, smeltAckOwner, onBagChanged);
           smeltAckRegistered.add('bag');
         }
+        // 5074 = all bag types initialized (login/reconnect): probe once
+        // the holy list rebuild lands instead of waiting out the 30s scan.
+        if (!smeltAckRegistered.has('bagInit')) {
+          notify.on(5074, smeltAckOwner, onBagChanged);
+          smeltAckRegistered.add('bagInit');
+        }
         smeltAckEventsReady = true; return true;
       }
       catch (e) { S.lastError = String(e); return false; }
@@ -5899,7 +5910,18 @@ export function initialize() {
     // the ACK tick instead; dispatchHoldReason keeps P3 yielding to
     // event/daily/lease holds exactly like the 30s probe in tick().
     function chainSmelt(except) {
-      if (!S.enabled || dispatchHoldReason()) return;
+      if (!S.enabled) return;
+      if (dispatchHoldReason()) {
+        // Hold (user UI / event / lease) at the ACK tick used to drop the
+        // chain entirely: the next type waited for the 30s scan or a bag
+        // event. Defer to the early-probe slot instead; tickPending
+        // re-checks the hold every 1s and fires as soon as it clears.
+        const due = Date.now() + 1000;
+        if (!S.smeltProbeDueAt || S.smeltProbeDueAt > due) {
+          S.smeltProbeDueAt = due; S.smeltProbeFirstAt = S.smeltProbeFirstAt || Date.now();
+        }
+        return;
+      }
       // Rotate after the finished type so a refilling equip list cannot
       // starve pet on every chain (equip-first order always won).
       const keys = Object.keys(S.smelt), start = keys.indexOf(except);
@@ -6594,12 +6616,10 @@ export function initialize() {
       if (!quanHungDeferred || !otherRedDotReady) {
         if (isDirectActionEnabled(892) && !redActive.has(892) && !redActionInFlight() && Date.now() - S.quanHung.lastFallbackAt >= 500) {
           S.quanHung.lastFallbackAt = Date.now();
-          if (quanHungSnapshot().active) {
-            runQuanHung();
-            if (S.quanHung.pending) {
-              S.reason = 'quanhung_priority_' + String(S.quanHung.reason || 'waiting');
-              return true;
-            }
+          pendingStep('quanHungFallback', S.quanHung, () => { if (quanHungSnapshot().active) runQuanHung(); });
+          if (S.quanHung.pending) {
+            S.reason = 'quanhung_priority_' + String(S.quanHung.reason || 'waiting');
+            return true;
           }
         }
       }
@@ -6621,11 +6641,8 @@ export function initialize() {
       }
 
       if (!redActionInFlight()) {
-        if (isDirectActionEnabled(3)) {
-          const petBless = linhThuState(3);
-          if (petBless.ready) runLinhThu(3);
-        }
-        if (isDirectActionEnabled(12) && !S.linhThu.pending && !S.linhThu.bulkBless && mountState(12).ready) runMount(12);
+        if (isDirectActionEnabled(3)) pendingStep('linhThuDispatch', S.linhThu, () => { if (linhThuState(3).ready) runLinhThu(3); });
+        if (isDirectActionEnabled(12) && !S.linhThu.pending && !S.linhThu.bulkBless) pendingStep('mountDispatch', S.mount, () => { if (mountState(12).ready) runMount(12); });
       }
       return false;
     }
@@ -6792,14 +6809,18 @@ export function initialize() {
         if (S.smeltProbeDueAt && Date.now() >= S.smeltProbeDueAt && !dispatchHoldReason()) {
           S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
           S.lastSmeltProbeAt = Date.now();
-          for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) runSmelt(key);
+          for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) pendingStep('smeltBagProbe_' + key, S.smelt[key], () => runSmelt(key));
         }
         // ACK-chain smoothness: a confirmed step used to wait for the next
         // 10s dispatch tick even though handler cooldowns are ~0.7-2.5s.
         // Dispatch the next step on this 1s tick instead (handlers still
         // enforce their own cooldown/pending/guards). Worst-case chain step
         // latency drops from ~10s to ~1s + cooldown.
-        if (S.confirmed > confirmedBefore && !dispatchHoldReason() && W.KVPV_BOT_MANAGER?.acquire?.('ui', '01-red-dot-module.js', 2500)?.ok !== false) dispatchRegisteredHandlers();
+        if (S.confirmed > confirmedBefore) S.chainDispatchDue = true;
+        if (S.chainDispatchDue && !dispatchHoldReason() && W.KVPV_BOT_MANAGER?.acquire?.('ui', '01-red-dot-module.js', 2500)?.ok !== false) {
+          S.chainDispatchDue = false;
+          dispatchRegisteredHandlers();
+        }
       }
       catch (e) {
         S.lastError = String(e?.stack ?? e);
@@ -6830,20 +6851,20 @@ export function initialize() {
         S.expGroup.blocking = expSession?.type === 2 && expSession.leader === expMainId && expSession.ids?.length === 2 && expPair.every(__captureESMFunction((__esmLocal383 = (id => expSession.ids.includes(id))), ""));
         if (S.expGroup.blocking) { S.expGroup.reason = String(expTeamState.reason || 'group_dungeon_active'); S.reason = 'group_exp_priority_' + S.expGroup.reason; return; }
         else if (!api.isActive(53)) S.expGroup.reason = 'red_dot_clear';
-        refreshThanhVanRedDots();
-        refreshCloakRedDots();
+        pendingStep('refreshThanhVan', null, () => refreshThanhVanRedDots());
+        pendingStep('refreshCloak', null, () => refreshCloakRedDots());
         inspectRed(true);
-        syncBuiltInHandlers();
+        pendingStep('syncBuiltInHandlers', null, () => syncBuiltInHandlers());
         if (tickAt - (S.lastSmeltProbeAt || 0) >= 30000) {
           S.lastSmeltProbeAt = tickAt; S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
-          for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) runSmelt(key);
+          for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) pendingStep('smeltProbe_' + key, S.smelt[key], () => runSmelt(key));
         }
-        if (!S.inventoryUse.pending && tickAt - S.inventoryUse.lastBagFullProbeAt >= 1000 && clonePropBagFull() && !api.isActive(118)) {
-          S.inventoryUse.lastBagFullProbeAt = tickAt; runInventoryUse();
+        if (!S.inventoryUse.pending && tickAt - S.inventoryUse.lastBagFullProbeAt >= 1000 && !api.isActive(118)) {
+          pendingStep('inventoryBagFull', S.inventoryUse, () => { if (clonePropBagFull()) { S.inventoryUse.lastBagFullProbeAt = tickAt; runInventoryUse(); } });
         }
-        if (!S.coBao.pending && S.coBao.chainPlacement) runCoBao(159);
-        if (S.adventure.blocking) runAdventure();
-        if (!S.mail.pending && mailModel()?.hasEml) runMail();
+        if (!S.coBao.pending && S.coBao.chainPlacement) pendingStep('coBaoChain', S.coBao, () => runCoBao(159));
+        if (S.adventure.blocking) pendingStep('adventureTick', S.adventure, () => runAdventure());
+        if (!S.mail.pending) pendingStep('mailTick', S.mail, () => { if (mailModel()?.hasEml) runMail(); });
         if (!S.mount.pending && S.mount.bulkBless) {
           if (isDirectActionEnabled(12) && mountState(12).ready) runMount(12);
           else restoreBulkBless(S.mount);
@@ -6907,7 +6928,7 @@ export function initialize() {
       if (S.pendingTimer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.pendingTimer);
       if (watchdogTimer !== null) { (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(watchdogTimer); watchdogTimer = null; }
       if (S.xianfu.watcher) { try { W._Sa?.notify?.off?.(5410, S.xianfu, S.xianfu.ackOk); W._Sa?.notify?.off?.(5411, S.xianfu, S.xianfu.ackErr); } catch { } S.xianfu.watcher = false; S.xianfu.ackOk = S.xianfu.ackErr = null; }
-      if (smeltAckRegistered.size) { for (const key of smeltAckRegistered) { try { if (key === 'bag') W._Sa?.notify?.off?.(5078, smeltAckOwner, onBagChanged); else W._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckRegistered.clear(); smeltAckEventsReady = false; }
+      if (smeltAckRegistered.size) { for (const key of smeltAckRegistered) { try { if (key === 'bag') W._Sa?.notify?.off?.(5078, smeltAckOwner, onBagChanged); else if (key === 'bagInit') W._Sa?.notify?.off?.(5074, smeltAckOwner, onBagChanged); else W._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckRegistered.clear(); smeltAckEventsReady = false; }
       S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
       if (composeAckCallback) { try { W._Sa?.notify?.off?.(5225, composeAckOwner, composeAckCallback); } catch { } composeAckCallback = null; composeAckOwner = null; }
       S.timer = null; S.stageTimer = null; S.pendingTimer = null; S.stageReason = 'stopped';
@@ -6974,8 +6995,15 @@ export function initialize() {
       const dispatch = typeof tasks?.dispatch === 'function' ? tasks.dispatch :
         typeof daily?.redDotDispatch === 'function' ? daily.redDotDispatch : null;
       const dispatchOwner = tasks?.dispatch === dispatch ? tasks : daily, now = Date.now();
-      if (dispatch === builtinDispatch && dispatchOwner === builtinDispatchOwner && now - builtinSyncAt < 500) return;
+      // Built-in registrations are static; only the daily dispatch owner
+      // can appear/change. Identity memo (was 500ms: ~150 register() +
+      // closure allocations on every 10s tick and catalog() call).
+      // Sentinel 141 keeps the self-heal: an external register() that
+      // overwrites a built-in handler forces a full re-sync.
+      if (dispatch === builtinDispatch && dispatchOwner === builtinDispatchOwner &&
+          registeredHandlers.get(141) === runAdventure) return;
       builtinDispatch = dispatch; builtinDispatchOwner = dispatchOwner; builtinSyncAt = now;
+      runtimeHealth.builtinSyncs++;
       register(141, { name: 'Kỳ Ngộ – Thám Hiểm', module: 'esm/01-red-dot-module.mjs', route: 'red dot 141; dispatch the verified adventure event-list workflow only while active; free native claims/exploration, wait for event-state ACK; no purchases', automatic: true, handler: runAdventure });
       for (let type = 1; type <= 4; type++) {
         const id = 202 + type, name = ['Thiên', 'Địa', 'Huyền', 'Hoàng'][type - 1];
@@ -7318,7 +7346,7 @@ export function initialize() {
       // so a guard-held or unsafe-context bag cannot block far-ring entry
       // forever; an in-flight ACK is actionable until it lands (<=25s).
       if (S.enabled && gate.manualOff !== true && !gate.unknownReason) {
-        const nextProbeAt = Math.max(now, Number(S.lastSmeltProbeAt || 0) + 30000);
+        const nextProbeAt = Math.max(now, Math.min(Number(S.lastSmeltProbeAt || 0) + 30000, Number(S.smeltProbeDueAt || Infinity)));
         for (const [key, task] of Object.entries(S.smelt)) {
           const label = { equip: 'Dung luyện trang bị', holy: 'Dung luyện thánh trang', pet: 'Dung luyện thần thú' }[key];
           if (task.pending) items.push(rwItem('smelt_' + key, label, 'actionable', 'waiting_smelt_ack', 'red_dot', Number(task.pending.at || now) + 25000));
@@ -7556,7 +7584,7 @@ export function initialize() {
         timing: {
           tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks,
           inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs,
-          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs
+          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, builtinSyncs: runtimeHealth.builtinSyncs
         },
         reason: S.reason, sent: S.sent, confirmed: S.confirmed, lastError: S.lastError,
         personalDungeon: __getKVPV4()?.status?.() ?? null,
@@ -7652,7 +7680,7 @@ export function initialize() {
           items: task.pending?.ids?.length ?? 0, readyItems: task.readyItems ?? null,
           blocked: !!task.blocked, blockedItems: task.blocked?.ids?.length ?? 0,
           probeReason: task.probeReason ?? null, lastAckAt: task.lastAckAt ?? null,
-          nextProbeInMs: Math.max(0, Number(S.lastSmeltProbeAt || 0) + 30000 - Date.now())
+          nextProbeInMs: Math.max(0, Math.min(Number(S.lastSmeltProbeAt || 0) + 30000, Number(S.smeltProbeDueAt || Infinity)) - Date.now())
         }])), ""))),
         compose: { reason: S.compose.reason, pending: !!S.compose.pending, blocking: S.compose.blocking, ack: S.compose.ack, confirmed: S.compose.confirmed, failed: S.compose.failed, blockedUntil: S.compose.blockedUntil, probe: S.compose.probe },
         tombGear: { reason: S.tombGear.reason, pending: !!S.tombGear.pending, blocked: !!S.tombGear.blocked, probe: (__captureESMFunction((__esmLocal495 = (() => { const p = tombGearState(); return { ready: p.ready, reason: p.reason, stage: p.stage, choice: p.choice }; })), ""))() },

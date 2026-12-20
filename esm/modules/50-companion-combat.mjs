@@ -368,7 +368,8 @@ export function initialize(){
     dispatchedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
     lastAttemptAtByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
     pendingCastByCompanion:{},
-    selectionMismatchesByCompanion:Object.fromEntries(['pet','fuwa','ride','than_thu','mansion'].map(key=>[key,carry?.actor===actor?Math.max(0,Number(carry.selectionMismatchesByCompanion?.[key])||0):0])),
+    signalLatencyByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},
+    selectionMismatchesByCompanion:Object.fromEntries(['pet','fuwa','ride','than_thu','mansion'].map(key=>[key,carry?.actor===actor?Math.max(0,Number(carry.selectionMismatchesByCompanion?.[key])||0):0])),errorsByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
     lastSelectionMismatchByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},
     inRangeByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},
     cooldownWaitByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null}};
@@ -615,7 +616,10 @@ export function initialize(){
     const thanThu=family==='than_thu';
     const ids=thanThu?THAN_THU_SKILL_IDS:RIDE_LANE_SKILL_IDS;
     const cursorKey=thanThu?'thanThuCursor':'rideCursor';
-    const existing=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])].filter(row=>ids.has(Number(row?.[0])));
+    // Client combat() hard-blocks ride skills 3812/3835 in scene 2403
+    // (silent return): picking them burns attempt/cooldown for nothing.
+    const scene2403=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??W._C?._Mn?._Cn?.currentID)===2403;
+    const existing=[...(Array.isArray(selector?._rtt)?selector._rtt:[]),...(Array.isArray(selector?._wet)?selector._wet:[])].filter(row=>ids.has(Number(row?.[0]))&&!(scene2403&&(Number(row?.[0])===3812||Number(row?.[0])===3835)));
     if(!existing.length)return null;
     const candidates=existing.map(row=>Number(row[0]));
     const cursor=((Number(S[cursorKey])||0)%candidates.length+candidates.length)%candidates.length;
@@ -623,6 +627,9 @@ export function initialize(){
     if(!picked)return null;
     const id=picked.id;
     const source=existing.find(candidate=>Number(candidate?.[0])===id);
+    // Keep native duration fresh like pet/generic lanes: catalog CD can
+    // drift on game updates, row[2] is the client's own duration.
+    if(Number(source?.[2])>0)companionCooldown.nativeDuration[id]=Number(source[2]);
     const row=[...source];
     if(RIDE_FORCE_COOLDOWN)row[1]=0;
     return {id,row,cursorKey,cursorValue:picked.cursor};
@@ -703,7 +710,11 @@ export function initialize(){
     if(Date.now()-(skillUcb.rankAt?.[lane]||0)>=2000){(skillUcb.rankAt??={})[lane]=Date.now();
     skillUcb.rank[lane]=companionSkillRank(lane,list).map(r=>({id:r.id,
       score:Math.round(r.score*1000)/1000,mean:Math.round(r.mean*1000)/1000,
-      prior:Math.round(r.prior*1000)/1000,n:r.n}));}
+      prior:Math.round(r.prior*1000)/1000,n:r.n}));
+    try{const shadowPick=W.KVPV_LEARNING?.pick('companion',lane,list.map(String));
+      if(shadowPick&&skillUcb.rank[lane][0]){const sh=skillUcb.shadow??(skillUcb.shadow={compared:0,diverged:0,lastLane:null,lastShadow:null,lastActual:null});
+        sh.compared++;sh.lastLane=lane;sh.lastShadow=shadowPick.arm;sh.lastActual=skillUcb.rank[lane][0].id;
+        if(String(shadowPick.arm)!==String(skillUcb.rank[lane][0].id))sh.diverged++;}}catch(_){}}
     return {id,cursor:((list.indexOf(id)+1)%list.length+list.length)%list.length};
   }
   // 7703 (team revive + 5s invincible shield + heal, CD 60s) and 5613
@@ -821,6 +832,10 @@ export function initialize(){
         const prev=Number(score[id])>0?Number(score[id]):companionSkillPrior(lane,id,priorOrder);
         score[id]=prev>0?prev*0.6+perCast*0.4:perCast;
         totals[id]=(Number(totals[id])||0)+delta;
+        // Lane 14 shadow consumer: same server-confirmed 1012 damage feeds
+        // KVPV_LEARNING; SKILL_UCB still owns the pick until divergence is
+        // measured. Optional-chained so learning can never break combat.
+        try{W.KVPV_LEARNING?.observe({domain:'companion',context:lane,arm:String(id),reward:perCast,confirmed:true});}catch(_){}
         samples++;
       }
     }
@@ -998,6 +1013,9 @@ __esmLocal10=playerSkill;
     if(pending&&Date.now()-Number(pending.at||0)>5000){delete S.pendingCastByCompanion[key];return;}
     if(!pending||Number(skillId)!==pending.skillId||String(targetId)!==pending.targetId)return;
     delete S.pendingCastByCompanion[key];
+    const latency=Math.max(0,Date.now()-Number(pending.at||Date.now()));
+    const lat=S.signalLatencyByCompanion[key]||(S.signalLatencyByCompanion[key]={last:null,total:0,count:0});
+    lat.last=latency;lat.total+=latency;lat.count++;
     S.dispatchedByCompanion[key]=(S.dispatchedByCompanion[key]||0)+1;
     S.lastCastAtByCompanion[key]=Date.now();
     S.lastSkill=pending.skillId;S.lastSkillByCompanion[key]=pending.skillId;
@@ -1047,7 +1065,7 @@ __esmLocal14=setMansion;
     if(inRoad()){dispatchRoad(role,target);return;}
     const p=settings();
     const companionOrder=orderedCompanions(p);
-    S.dispatching=true;try{for(const [key,type,on] of companionOrder){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e,'player_cast_burst')){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}
+    S.dispatching=true;try{for(const [key,type,on] of companionOrder){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e,'player_cast_burst')){S.errorsByCompanion[key]=(S.errorsByCompanion[key]||0)+1;S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}
 
   }catch(e){if(!blockOnStackError(e,'player_cast')){S.lastError=String(e?.message??e);S.reason='error';}}}
 __esmLocal15=onPlayerCast;
@@ -1070,7 +1088,7 @@ __esmLocal15=onPlayerCast;
         try{
           S.nativeAutoAttempts+=followBurst(key,type,role,target);
         }
-        catch(e){if(!blockOnStackError(e,'native_companion_dispatch')){S.lastError=String(e?.message??e);S.reason='error';}}
+        catch(e){if(!blockOnStackError(e,'native_companion_dispatch')){S.errorsByCompanion[key]=(S.errorsByCompanion[key]||0)+1;S.lastError=String(e?.message??e);S.reason='error';}}
         if(S.stackBlocked)break;
       }
     }finally{S.dispatching=false;}
@@ -1078,7 +1096,7 @@ __esmLocal15=onPlayerCast;
 __esmLocal16=dispatchNativeCompanions;
 
   let lastRoadDispatch=-Infinity;
-  function dispatchRoad(role,target){if(S.dispatching)stackDiag.reentries++;if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true||S.dispatching||S.stackBlocked||Date.now()-lastRoadDispatch<1||!live(role)||Number(prop(role,'type'))!==4||!live(target)||Number(prop(target,'type'))!==1||component(role,'_Het')?.isValidTarget?.()!==true)return;lastRoadDispatch=Date.now();S.dispatching=true;try{const p=settings();for(const [key,type,on] of orderedCompanions(p,true)){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e,'road_dispatch')){S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}}
+  function dispatchRoad(role,target){if(S.dispatching)stackDiag.reentries++;if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true||S.dispatching||S.stackBlocked||Date.now()-lastRoadDispatch<1||!live(role)||Number(prop(role,'type'))!==4||!live(target)||Number(prop(target,'type'))!==1||component(role,'_Het')?.isValidTarget?.()!==true)return;lastRoadDispatch=Date.now();S.dispatching=true;try{const p=settings();for(const [key,type,on] of orderedCompanions(p,true)){if(!on)continue;try{followBurst(key,type,role,target);}catch(e){if(!blockOnStackError(e,'road_dispatch')){S.errorsByCompanion[key]=(S.errorsByCompanion[key]||0)+1;S.lastError=String(e?.message??e);S.reason='error';}}if(S.stackBlocked)break;}}finally{S.dispatching=false;}}
 __esmLocal17=dispatchRoad;
 
   // Target-HP gate, companion lane (logic đợt 3): same package config as the
@@ -1362,6 +1380,7 @@ __esmLocal19=unbind;
     S.reasonByCompanion[key]=reason||S.reason;}
   // Light context diagnostic for KVPV_CONTEXT_BRAIN.context(): maintained
   // per-lane fields only, no status() rebuild, no selector row scans.
+  const noRowsSinceByCompanion={};
   function contextDiag(){
     const lanes={};
     for(const [key,type,ctxKey] of [['pet',2,'petContext'],['fuwa',9,'fuwaContext'],
@@ -1381,15 +1400,35 @@ __esmLocal19=unbind;
         candidateRowIds=selectorRowIds.filter(id=>!familyIds.includes(id)&&!knownOther?.has(id)&&
           !HOLY_RELIC_NON_CAST.has(id)&&!COMPANION_PASSIVE_NON_CAST.has(id));
       }catch(_){selectorRowIds=null;}
+      const noRowsReason=present===false?'context_absent':
+          selectorRowIds&&familyIds&&!selectorRowIds.some(id=>familyIds.includes(id))?
+            'no_rows_for_family':null;
+      if(noRowsReason){if(!noRowsSinceByCompanion[key])noRowsSinceByCompanion[key]=Date.now();}
+      else delete noRowsSinceByCompanion[key];
+      // Ride no-rows cause, measured from the native learned list
+      // (_Ba._rJ._O$.ins.skills [[id,lv]]): selector _c7t() drops rows by
+      // scene allowlist cfg[17], so learned-but-absent means scene filter,
+      // absent-from-learned means the action-2 skill was never learned.
+      let learnedAction2Ids=null,noRowsCause=null;
+      if(key==='ride'){
+        try{const learned=W._Ba?._rJ?._O$?.ins?.skills;
+          learnedAction2Ids=Array.isArray(learned)?[...new Set(learned.map(r=>Number(r?.[0])).filter(id=>RIDE_NATIVE_SKILL_ORDER.includes(id)))].sort((a,b)=>a-b):null;
+        }catch(_){learnedAction2Ids=null;}
+        noRowsCause=noRowsReason!=='no_rows_for_family'?null:
+          learnedAction2Ids===null?'unknown':learnedAction2Ids.length?'scene_allowlist_filtered':'action2_not_learned';
+      }
+      const lat=S.signalLatencyByCompanion[key];
       lanes[key]={type,present,enabled:S.sources[key]!==false,
         casts:S.dispatchedByCompanion[key]||0,attempted:S.attemptedByCompanion[key]||0,
         dispatched:S.dispatchedByCompanion[key]||0,
         selectorRowIds,familyIds,candidateRowIds,
         selectionMismatches:S.selectionMismatchesByCompanion[key]||0,
         lastSelectionMismatch:S.lastSelectionMismatchByCompanion[key]?{...S.lastSelectionMismatchByCompanion[key]}:null,
-        noRowsReason:present===false?'context_absent':
-          selectorRowIds&&familyIds&&!selectorRowIds.some(id=>familyIds.includes(id))?
-            'no_rows_for_family':null,
+        noRowsReason,noRowsCause,learnedAction2Ids,
+        noRowsSince:noRowsSinceByCompanion[key]||null,
+        noRowsMs:noRowsSinceByCompanion[key]?Math.max(0,Date.now()-noRowsSinceByCompanion[key]):0,
+        lastSignalLatencyMs:lat?lat.last:null,
+        avgSignalLatencyMs:lat&&lat.count?Math.round(lat.total/lat.count):null,
         nativeDue:'unknown',serverCooldown:'unknown',botGate:S.reasonByCompanion[key]||null,
         rejected:S.rejectedByCompanion[key]||0,
         lastSkill:S.lastSkillByCompanion[key]??null,
@@ -1412,6 +1451,16 @@ __esmLocal19=unbind;
         reason:!ctx?'cloak_context_absent':!ids.length?'cloak_context_no_3901_3925_rows':'cloak_rows_present',
         lastSkill:null,lastCastAt:null};
     }catch(_){lanes.cloak={type:13,present:null,ids:[],reason:'cloak_context_unknown'};}
+    // Warcraft (Ma Than) context: client filter type0/1 action7, rows
+    // 7901..7924. Diagnostic only until live evidence shows native AI is
+    // not already casting them; a second sender would double-spend.
+    try{const ctx=prop(S.role,'warcraftContext'),sel=component(ctx,'_Eet');
+      const rows=[...new Set([...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].map(r=>Number(r?.[0])).filter(id=>id>0))];
+      const ids=rows.filter(id=>id>=7901&&id<=7924);
+      lanes.warcraft={present:S.role?live(ctx):null,selectorRowIds:rows.slice(0,32),ids,
+        reason:!ctx?'warcraft_context_absent':!ids.length?'warcraft_context_no_7901_7924_rows':'warcraft_rows_present',
+        lastSkill:null,lastCastAt:null};
+    }catch(_){lanes.warcraft={present:null,selectorRowIds:null,ids:[],reason:'warcraft_context_unknown',lastSkill:null,lastCastAt:null};}
     return {enabled:S.enabled===true,reason:S.reason||null,lastError:S.lastError||'',
       continuous:S.continuous===true,lanes};
   }
@@ -1626,7 +1675,7 @@ __esmLocal20=sync;
   function statusImpl(){return {
 
     appliedScopeKey,
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},approachDistance:{...S.approachDistance},approachFallbackUntil:{...S.approachFallbackUntil},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,actor,owned:owned(),scanTimerAlive:S.timer!==null,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,effectiveMaxPerSec:effectiveMaxPerSec(),lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},skillUcb:{enabled:skillUcb.enabled,explore:SKILL_UCB.explore,pseudoCasts:SKILL_UCB.pseudoCasts,minCasts:SKILL_UCB.minCasts,lastReason:skillUcb.lastReason,scores:Object.fromEntries(Object.entries(skillUcb.score).map(([lane,row])=>[lane,{...row}])),casts:Object.fromEntries(Object.entries(skillUcb.casts).map(([lane,row])=>[lane,{...row}])),rank:Object.fromEntries(Object.entries(skillUcb.rank).map(([lane,row])=>[lane,row.map(r=>({...r}))]))},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,hpGate:{...SKILL_PACKAGE.hpGate,holds:hpGateStats.holds,capReleases:hpGateStats.capReleases,lastReason:hpGateStats.lastReason},companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],nativeRideSkillIds:[...RIDE_NATIVE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},approachDistance:{...S.approachDistance},approachFallbackUntil:{...S.approachFallbackUntil},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,actor,owned:owned(),scanTimerAlive:S.timer!==null,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,effectiveMaxPerSec:effectiveMaxPerSec(),lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},skillUcb:{enabled:skillUcb.enabled,explore:SKILL_UCB.explore,pseudoCasts:SKILL_UCB.pseudoCasts,minCasts:SKILL_UCB.minCasts,lastReason:skillUcb.lastReason,scores:Object.fromEntries(Object.entries(skillUcb.score).map(([lane,row])=>[lane,{...row}])),casts:Object.fromEntries(Object.entries(skillUcb.casts).map(([lane,row])=>[lane,{...row}])),rank:Object.fromEntries(Object.entries(skillUcb.rank).map(([lane,row])=>[lane,row.map(r=>({...r}))]))},shadow:skillUcb.shadow?{...skillUcb.shadow,divergenceRate:skillUcb.shadow.compared?skillUcb.shadow.diverged/skillUcb.shadow.compared:null}:null,parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,hpGate:{...SKILL_PACKAGE.hpGate,holds:hpGateStats.holds,capReleases:hpGateStats.capReleases,lastReason:hpGateStats.lastReason},companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],nativeRideSkillIds:[...RIDE_NATIVE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,castRejected:S.castRejected,castAccepted:S.attempts-S.castRejected,selectionRetargets:S.selectionRetargets,selectionMismatchesByCompanion:{...S.selectionMismatchesByCompanion},lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
     // Pet split telemetry: basicGapMs is the throttle for 8012, petSkills
@@ -1635,7 +1684,7 @@ __esmLocal20=sync;
 
     nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,thanThuAnimationBypass:true,rideAnimationBypass:true,rideNoCooldown:rideNoCooldown.enabled,clientSkillWaitMs:null,
 
-    companions:Object.fromEntries([['pet',2,'petContext'],['fuwa',9,'fuwaContext'],['ride',7,'rideContext'],['than_thu',7,'rideContext'],['mansion',12,'mansionContext']].map(([key,type,ctxKey])=>{const ctx=prop(S.role,ctxKey),sel=component(ctx,'_Eet');const rows=[...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].map(r=>Number(r?.[0])).filter(id=>id>0&&!HOLY_RELIC_NON_CAST.has(id)&&!COMPANION_PASSIVE_NON_CAST.has(id));return [key,{type,present:live(ctx)&&Number(prop(ctx,'type'))===type,enabled:S.sources[key]!==false,casts:S.perCompanion[key]||0,rejected:S.rejectedByCompanion[key]||0,selectionMismatches:S.selectionMismatchesByCompanion[key]||0,lastSelectionMismatch:S.lastSelectionMismatchByCompanion[key]?{...S.lastSelectionMismatchByCompanion[key]}:null,lastSkill:S.lastSkillByCompanion[key],reason:S.reasonByCompanion[key],skillIds:[...new Set(rows)].slice(0,32)}];})),
+    companions:Object.fromEntries([['pet',2,'petContext'],['fuwa',9,'fuwaContext'],['ride',7,'rideContext'],['than_thu',7,'rideContext'],['mansion',12,'mansionContext']].map(([key,type,ctxKey])=>{const ctx=prop(S.role,ctxKey),sel=component(ctx,'_Eet');const rows=[...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].map(r=>Number(r?.[0])).filter(id=>id>0&&!HOLY_RELIC_NON_CAST.has(id)&&!COMPANION_PASSIVE_NON_CAST.has(id));return [key,{type,present:live(ctx)&&Number(prop(ctx,'type'))===type,enabled:S.sources[key]!==false,casts:S.perCompanion[key]||0,rejected:S.rejectedByCompanion[key]||0,selectionMismatches:S.selectionMismatchesByCompanion[key]||0,errors:S.errorsByCompanion[key]||0,lastSelectionMismatch:S.lastSelectionMismatchByCompanion[key]?{...S.lastSelectionMismatchByCompanion[key]}:null,lastSkill:S.lastSkillByCompanion[key],reason:S.reasonByCompanion[key],skillIds:[...new Set(rows)].slice(0,32)}];})),
     contexts:['pet','fuwa','ride','mansion'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),onlyCommon:sel?.onlyCommon===true,position:actorPosition(ctx),mover:typeof component(ctx,'_zet')?.moveTo==='function',skills:[...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>Array.isArray(r)?r.slice(0,3):[Number(r?.[0])||0])),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
 __esmLocal21=status;
 

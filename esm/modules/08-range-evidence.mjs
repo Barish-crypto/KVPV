@@ -1160,6 +1160,9 @@ __esmLocal45=keepRecentHit;
   // so it wasted roughly 9% of casts on the runner-up forever and could not
   // recover from a single fluke crit taking the head.
   const BASIC_UCB={explore:0.35,pseudoHits:4};
+  // Lane 14 shadow: cumulative evidence deltas feed KVPV_LEARNING at most
+  // every 5s; BASIC_UCB still owns the order until divergence is measured.
+  const learningShadow={at:0,seen:new Map()};
 
   // Gated on luoFeng.enabled, not luoFengActive(): the recent-sample mean must
   // work on every map, not only inside the tower scope (see luoFeng comment).
@@ -2716,13 +2719,28 @@ __esmLocal175=tqActiveExtraIds;
       const bonus=BASIC_UCB.explore*Math.max(mean,prior)*Math.sqrt(Math.log(totalHits+2)/(n+n0+1));
       return {rank:1,score:mean+bonus,tie:rateOf(row)??0,fallback:0};
     };
-    return finishBasicOrder(ids.slice().sort((a,b)=>{
+    const ranked=finishBasicOrder(ids.slice().sort((a,b)=>{
       const sa=score(a),sb=score(b);
       if(sa.rank!==sb.rank)return sb.rank-sa.rank;
       if(sa.rank>0&&sa.score!==sb.score)return sb.score-sa.score;
       if(sa.rank>0&&sa.tie!==sb.tie)return sb.tie-sa.tie;
       return sa.fallback-sb.fallback||Number(a)-Number(b);
     }));
+    try{
+      const nowMs=Date.now();
+      if(W.KVPV_LEARNING&&nowMs-learningShadow.at>=5000&&ranked.length){
+        learningShadow.at=nowMs;
+        for(const id of ids){
+          const row=evidence?.get?.(Number(id)),att=attemptsOf(row),dmg=Number(row?.damage)||0;
+          const prev=learningShadow.seen.get(Number(id))||{att:0,dmg:0};
+          const dAtt=att-prev.att,dDmg=dmg-prev.dmg;
+          learningShadow.seen.set(Number(id),{att,dmg});
+          if(dAtt>0&&dDmg>=0)W.KVPV_LEARNING.observe({domain:'skill',context:'basic',arm:String(id),reward:dDmg/dAtt,confirmed:true});
+        }
+        W.KVPV_LEARNING.shadowCompare('skill','basic',String(ranked[0]),ids.map(String));
+      }
+    }catch(_){}
+    return ranked;
   }
   function comboReadyRows(ids,active,common,now){
     const rows=[...active,...common].filter(row=>{
