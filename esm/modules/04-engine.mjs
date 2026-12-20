@@ -6224,6 +6224,7 @@ __esmLocal5=rearm;
 
         slots.clear();
 
+        window.__KVPV_HALT_REASON='actor_changed';
         window.__KVPV_UNIVERSAL_HALTED=true;
 
         try{__getKVPV52()?.pause?.();}catch(_){try{__getKVPV21()?.stop?.();}catch(__){__getKVPV94()?.diagnostics?.record(__);}}
@@ -6609,6 +6610,10 @@ __esmLocal13=status;
 
     tinhThanTang: 6,
 
+    timedEntryRetryMs: 15000,
+
+    timedEntryMaxAttempts: 40, // retry to window end (15s spacing), server-open gates remain
+
     enableTinhThan: true, 
 
     autoTeam: true, 
@@ -6888,7 +6893,7 @@ __esmLocal13=status;
 
   const blocks = {};                    
 
-  const attempts = {tientuyen:'', lanhdia:''};
+  const attempts = {tientuyen:{slot:'',count:0,nextAt:0}, lanhdia:{slot:'',count:0,nextAt:0}};
 
   const completed = {};
 
@@ -7007,6 +7012,14 @@ __esmLocal81=vnTime;
     stoppedAt:0, noticed:false, yieldExitError:''
 
   };
+
+  // The merged KVPV_DAILY facade is split across two closures: 03 owns
+  // tuVuotCanRun/Idle/ProgressTick, this copy overwrites Start/Stop/Reset/
+  // Status. Captured at merge time (below) so Start/Stop/Reset drive BOTH
+  // closures - otherwise a 03 lock after 3 losses could never be opened by
+  // tuVuotReset()/the module-11 heal, and tuVuotStop() would not stop the
+  // 03 idle path.
+  let coreTuVuot=null;
 
   function tvData() {
 
@@ -7355,6 +7368,8 @@ __esmLocal89=tuVuotIdle;
 
     tvDisable();
 
+    try{coreTuVuot?.stop?.();}catch(e){}
+
     console.log('[TỰ VƯỢT] Da dung thu cong; Auto Daily van chay.');
 
     return tuVuotStatus();
@@ -7389,6 +7404,8 @@ __esmLocal90=tuVuotStop;
 
     asyncStagePriorityAt=0;
 
+    try{coreTuVuot?.start?.();}catch(e){}
+
     console.log('[TỰ VƯỢT] Da bat (toi da 3 thua lien tiep); se tiep tuc khi ranh.');
 
     return tuVuotStatus();
@@ -7409,6 +7426,8 @@ __esmLocal91=tuVuotStart;
 
     tuVuot.noticed=false;
 
+    try{coreTuVuot?.reset?.();}catch(e){}
+
     return tuVuotStart();
 
   }
@@ -7418,6 +7437,9 @@ __esmLocal92=tuVuotReset;
   function tuVuotStatus(print=true) {
 
     const d=tvData();
+
+    let coreLocked=false,coreReason='';
+    try{const cs=coreTuVuot?.status?.(false);coreLocked=cs?.locked===true;coreReason=cs?.reason||'';}catch(e){}
 
     const wave=Number(d.m?.curWare);
 
@@ -7435,7 +7457,7 @@ __esmLocal92=tuVuotReset;
 
       rejected:tuVuot.rejected,maxRejected:C.tuVuotMaxRejectedEntries,
 
-      locked:tuVuot.stopped,reason:tuVuot.reason,lastReason:tuVuot.reason,
+      locked:tuVuot.stopped||coreLocked,reason:tuVuot.reason||coreReason,lastReason:tuVuot.reason||coreReason,
       questFirstDeferred:qfGateDailyDeferred,questFirstReason:qfGateDailyReason||null,
 
       inStage:!!tuVuot.run?.entered,
@@ -8366,10 +8388,15 @@ __esmLocal130=tuLaNotice;
 
 
   function tuLaRefreshRewards(t){
+    tuLaNewDay();
 
     const d=tuLaData();
 
-    if(!C.tuLaClaimReward||!d.inside||!d.r||!d.m)return;
+    if(!C.tuLaClaimReward||!d.r||!d.m)return;
+    // Native Tnff/ToVt have no scene condition and the panel claims
+    // outside the arena: a state-1 reward left after leaving/time-end
+    // must still be claimed from a common map, not stranded forever.
+    if(!d.inside&&!common())return;
 
     // Read-only refresh every minute; gameplay stays under the native combat AI.
 
@@ -11850,6 +11877,8 @@ __esmLocal245=teamLeader;
 __esmLocal247=teamTick;
 
 
+  let starTierCap=0,starFightSince=0;
+
   function startStar() {
 
     const r=starRefs();
@@ -11912,13 +11941,15 @@ __esmLocal249=adoptStar;
 
       const type=Number(p._bvt),layer=Number(p._wvt),line=Number(p._Tvt);
 
-      if (type!==C.tinhThanTang) {
+      const targetTier=starTierCap?Math.min(C.tinhThanTang,starTierCap):C.tinhThanTang;
+
+      if (type!==targetTier) {
 
         
 
         
 
-        const idx=C.tinhThanTang-1, list=p._wWn;
+        const idx=targetTier-1, list=p._wWn;
 
         if (!j.target.tierChangeAttempted && list && Array.isArray(list.arrs) &&
 
@@ -11928,7 +11959,7 @@ __esmLocal249=adoptStar;
 
           let unlocked=false;
 
-          try{unlocked=p._CJ(C.tinhThanTang)===true;}catch(e){
+          try{unlocked=p._CJ(targetTier)===true;}catch(e){
 
             log('🌟 Chưa đọc được điều kiện mở Tinh Thần: '+String(e));
 
@@ -11942,7 +11973,7 @@ __esmLocal249=adoptStar;
 
               list.selIdx=idx;p._gRn.call(p);
 
-              log('🌟 Tinh Thần: chọn loại/tầng '+C.tinhThanTang+' bằng nút native');
+              log('🌟 Tinh Thần: chọn loại/tầng '+targetTier+' bằng nút native');
 
               return; 
 
@@ -11962,7 +11993,7 @@ __esmLocal249=adoptStar;
 
         r.ui.close?.(605);
 
-        return finish(false,'Không chọn được loại Tinh Thần '+C.tinhThanTang+' (chưa mở hoặc UI chưa tải)',15000);
+        return finish(false,'Không chọn được loại Tinh Thần '+targetTier+' (chưa mở hoặc UI chưa tải)',15000);
 
       }
 
@@ -12020,17 +12051,18 @@ __esmLocal249=adoptStar;
 
     if (common()) {
 
-      teamReset();due.tinhthan=t+C.tinhThanMs;
+      teamReset();due.tinhthan=t+Math.max(C.tinhThanMs,j.step==='exiting'?C.tinhThanMs:600000);starFightSince=0;
 
       return finish(j.step==='exiting','Đã rời Tinh Thần');
 
     }
 
-    if (scene()!==34) return;
+    if (scene()!==34) {if(!j.target.foreignAt)j.target.foreignAt=t;else if(t-j.target.foreignAt>30000)return finish(false,'Tinh Thần bị kéo sang cảnh lạ, tự bỏ job',60000);return;}
+    if(j.target.foreignAt)j.target.foreignAt=0;
 
     teamTick(r,t);
 
-    if (j.step==='team_only') return;
+    if (j.step==='team_only') {if(t-j.at>180000){exitDungeon();j.step='exiting';j.at=t;log('🌟 Tinh Thần team_only quá 180s, tự thoát');}return;}
 
     if (j.step==='exiting') {
 
@@ -12052,9 +12084,9 @@ __esmLocal249=adoptStar;
 
     if (live) {
 
-      
+      if(!starFightSince)starFightSince=t;
 
-      
+      if(t-starFightSince>180000){starTierCap=Math.max(1,(Number(j.target.type)||1)-1);starFightSince=0;due.tinhthan=t+600000;exitDungeon();j.step='exiting';j.at=t;log('🌟 Tinh Thần kẹt boss >180s, hạ tầng tối đa '+starTierCap+' và backoff 10 phút');return;}
 
       j.deadAt=0;
 
@@ -12073,6 +12105,8 @@ __esmLocal249=adoptStar;
       return;
 
     }
+
+    starFightSince=0;
 
     if (!j.deadAt) {j.deadAt=t;return;}
 
@@ -12878,6 +12912,34 @@ __esmLocal291=enter;
 
 
 
+  function timedEntryState(kind,slot){
+    const state=attempts[kind];
+    if(state.slot!==slot){
+      state.slot=slot;state.count=0;state.nextAt=0;
+    }
+    return state;
+  }
+
+  function startTimedEntry(kind,map,slot,t){
+    const state=timedEntryState(kind,slot),enterApi=api();
+    if(state.count>=C.timedEntryMaxAttempts||t<state.nextAt)return false;
+    if(typeof enterApi?.rqEtScene!=='function'){
+      state.nextAt=t+C.timedEntryRetryMs;
+      return false;
+    }
+    state.count++;state.nextAt=t+C.timedEntryRetryMs;
+    begin(kind,'entering',{map,slot,attempt:state.count});
+    try{enterApi.rqEtScene(map);}
+    catch(e){
+      console.warn('[LỊCH KVPV] Gửi yêu cầu vào '+kind+' thất bại:',e);
+      state.nextAt=now()+C.timedEntryRetryMs;
+      finish(false,'lệnh vào event lỗi; sẽ thử lại có giới hạn');
+      return false;
+    }
+    log(`⚔️ ${kind}: gửi yêu cầu vào map ${map} (lần ${state.count}/${C.timedEntryMaxAttempts})`);
+    return true;
+  }
+
   function dispatchFixedWindowV102(t,c){
 
     const planner=window.KVPV?.timeline;
@@ -12979,19 +13041,15 @@ __esmLocal291=enter;
 
         case 'tientuyen':
 
-          if(common()&&c.frontline&&attempts.tientuyen!==`${c.key}/${c.frontline}`&&
+          if(common()&&c.frontline&&!blocked('tientuyen')){
 
-             !blocked('tientuyen')){
+            const slot=`${c.key}/${c.frontline}`,attempt=timedEntryState('tientuyen',slot);
 
             const d=timedData('tientuyen'),reward=_Ba?._XLt?._YLt?.inst;
 
-            if(d.open&&d.ready&&num(reward?.remainTimes)&&Number(reward.remainTimes)>0){
+            if(attempt.count<C.timedEntryMaxAttempts&&t>=attempt.nextAt&&d.open&&d.ready&&num(reward?.remainTimes)&&Number(reward.remainTimes)>0){
 
-              attempts.tientuyen=`${c.key}/${c.frontline}`;
-
-              enter('tientuyen',{map:d.map,slot:c.frontline},__captureESMFunction((__esmLocal294=(()=>api()?.rqEtScene?.(d.map))),""));
-
-              return true;
+              if(startTimedEntry('tientuyen',d.map,slot,t))return true;
 
             }
 
@@ -13001,17 +13059,17 @@ __esmLocal291=enter;
 
         case 'lanhdia':
 
-          if(common()&&c.territory&&attempts.lanhdia!==c.key&&!blocked('lanhdia')){
+          if(common()&&c.territory&&!blocked('lanhdia')){
+
+            const attempt=timedEntryState('lanhdia',c.key);
 
             const d=timedData('lanhdia'),m=_Ba?._zLt?._VLt?.ins;
 
-            if(d.open&&m?.actionActIsOpen?.()===true&&
+            if(attempt.count<C.timedEntryMaxAttempts&&t>=attempt.nextAt&&d.open&&m?.actionActIsOpen?.()===true&&
 
               Number(m?.enterTime||0)<=Number(typeof _Sa!=='undefined'?_Sa.svrTime:t)){
 
-              attempts.lanhdia=c.key;
-
-              enter('lanhdia',{map:2164},__captureESMFunction((__esmLocal295=(()=>api()?.rqEtScene?.(2164))),""));return true;
+              if(startTimedEntry('lanhdia',2164,c.key,t))return true;
 
             }
 
@@ -13252,33 +13310,33 @@ __esmLocal293=dispatchFixedWindowV102;
     // be the second rqEtScene for one window.
     const redDotOwnsEvents = __getKVPV58()?.ownsProgression?.() === true;
 
-    if (!redDotOwnsEvents && c.territory && attempts.lanhdia !== c.key && !blocked('lanhdia')) {
+    if (!redDotOwnsEvents && c.territory && !blocked('lanhdia')) {
+
+      const attempt=timedEntryState('lanhdia',c.key);
 
       const s = timedData('lanhdia');
 
       const model = _Ba?._zLt?._VLt?.ins;
 
-      if (s.open && model?.actionActIsOpen?.() === true &&
+      if (attempt.count<C.timedEntryMaxAttempts&&t>=attempt.nextAt&&s.open && model?.actionActIsOpen?.() === true &&
 
           Number(model?.enterTime || 0) <= Number(typeof _Sa !== 'undefined' ? _Sa.svrTime : t)) {
 
-        attempts.lanhdia = c.key;
-
-        enter('lanhdia',{map:2164},__captureESMFunction((__esmLocal297=(() => api()?.rqEtScene?.(2164))),"")); return;
+        if(startTimedEntry('lanhdia',2164,c.key,t))return;
 
       }
 
     }
 
-    if (!redDotOwnsEvents && c.frontline && attempts.tientuyen !== `${c.key}/${c.frontline}` && !blocked('tientuyen')) {
+    if (!redDotOwnsEvents && c.frontline && !blocked('tientuyen')) {
+
+      const slot=`${c.key}/${c.frontline}`,attempt=timedEntryState('tientuyen',slot);
 
       const s = timedData('tientuyen'), reward = _Ba?._XLt?._YLt?.inst;
 
-      if (s.open && s.ready && num(reward?.remainTimes) && Number(reward.remainTimes) > 0) {
+      if (attempt.count<C.timedEntryMaxAttempts&&t>=attempt.nextAt&&s.open && s.ready && num(reward?.remainTimes) && Number(reward.remainTimes) > 0) {
 
-        attempts.tientuyen = `${c.key}/${c.frontline}`;
-
-        enter('tientuyen',{map:s.map,slot:c.frontline},__captureESMFunction((__esmLocal298=(() => api()?.rqEtScene?.(s.map))),"")); return;
+        if(startTimedEntry('tientuyen',s.map,slot,t))return;
 
       }
 
@@ -13823,7 +13881,14 @@ __esmLocal296=dispatch;
 
       }
 
-      if (t-j.at > C.enterTimeoutMs) return finish(false,'vào bản đồ quá 45 giây',120000);
+      if (t-j.at > C.enterTimeoutMs) {
+        if(j.type==='tientuyen'||j.type==='lanhdia'){
+          const slot=j.target.slot;
+          if(slot)timedEntryState(j.type,slot).nextAt=t+C.timedEntryRetryMs;
+          return finish(false,'chưa xác nhận vào event; sẽ thử lại nếu event còn mở');
+        }
+        return finish(false,'vào bản đồ quá 45 giây',120000);
+      }
 
       return;
 
@@ -13891,6 +13956,12 @@ __esmLocal296=dispatch;
       if (j.type==='thanthu') {
 
         if (s!==48) return finish(false,'không còn trong Thần Thú',120000);
+
+        // Progress watchdog: rows/id mismatch below returns forever and
+        // thanthu is exempt from fightTimeoutMs, so bound no-progress time.
+        const killed0=Object.keys(j.target.defeated||{}).length;
+        if(j.target.progressKilled!==killed0){j.target.progressKilled=killed0;j.target.progressAt=t;}
+        else if(t-(j.target.progressAt||j.at)>300000){exitDungeon();return finish(false,'Thần Thú không tiến triển 300s (rows/id lệch hoặc kẹt boss), tự thoát',600000);}
 
         const model = _Ba?._dP?._P5t?.ins;
 
@@ -14155,6 +14226,9 @@ __esmLocal320=updateFishTimer;
     try { eventScheduleTick(); }
 
     catch(e) { console.warn('[LỊCH KVPV] Lỗi lịch sự kiện (Auto Daily vẫn chạy):',e); }
+
+    // Claim leftover Tu La rewards even with no job / outside the arena.
+    try{if(tuLaClock().m>=1230)tuLaRefreshRewards(now());}catch(e){console.warn('[TU LA] Lỗi claim thưởng sót:',e);}
 
     try { tuVuotObserve(); }
 
@@ -14438,6 +14512,9 @@ __esmLocal333=lichDay;
   // 03 owns configureTimeline/redDotDispatch/redDotTick/tuVuotCanRun/tuVuotIdle/
   // tuVuotProgressTick; this legacy scheduler owns start() and its own tick state.
   // Mutating in place preserves object identity for modules that captured it.
+  const prevDaily=window.KVPV_DAILY||{};
+  if(typeof prevDaily.tuVuotStart==='function'&&prevDaily.tuVuotStart!==tuVuotStart)
+    coreTuVuot={start:prevDaily.tuVuotStart,stop:prevDaily.tuVuotStop,reset:prevDaily.tuVuotReset,status:prevDaily.tuVuotStatus};
   window.KVPV_DAILY=Object.assign(window.KVPV_DAILY||{},{quickState:__captureESMFunction((__esmLocal339=(()=>({running:!!timer,owner:__getKVPV58()?.ownsProgression?.()===true?'red-dot':timer?'daily':'stopped',stoppedReason:schedulerStopped,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
     delegateThanThu:__captureESMFunction((()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;}),"delegateThanThu"),
 
@@ -19228,13 +19305,17 @@ C.enabled=false;if(S.timer)__KVPV29.cancel(S.timer);S.timer=null;
 
     maxChallengesPerQuest:10, // never buy extra daily attempts
 
+    maxFlushesPerDay:10,flushCooldownMs:30000, // free opponent refresh, same cap as reborn arena
+
+    sameStateRetryMs:600000, // swallowed challenge ACK: retry after 10min, not never
+
     allowBuyAttempts:false,allowResetCooldown:false};
 
   const S={timer:null,pluginId:'v865_kingArenaFight',enabled:true,
 
     navAt:0,infoAt:0,lastSig:'',lastRequestAt:0,attempts:new Map(),
 
-    questId:'',quests:new Map(),day:'',totalSent:0,step:'init',lastInfo:'',lastInfoAt:0};
+    questId:'',quests:new Map(),day:'',totalSent:0,step:'init',lastInfo:'',lastInfoAt:0,flushes:0,lastFlushAt:0};
 
   const now=__captureESMFunction((__esmLocal842=(()=>Date.now())),"now");
 
@@ -19340,7 +19421,7 @@ __esmLocal854=idle;
 
     const day=dateVN();
 
-    if(S.day!==day){S.day=day;S.quests.clear();S.attempts.clear();S.lastSig='';S.totalSent=0;}
+    if(S.day!==day){S.day=day;S.quests.clear();S.attempts.clear();S.lastSig='';S.totalSent=0;S.flushes=0;S.lastFlushAt=0;}
 
     if(q?.id!==S.questId){S.questId=q?.id??'';S.lastSig='';S.lastRequestAt=0;S.attempts.clear();}
 
@@ -19380,7 +19461,13 @@ __esmLocal856=snapshot;
 
     const prev=S.attempts.get(p.sig)||0;
 
-    if(prev>=C.maxRequestsSameState)return false;
+    // Two sends into a silently-swallowing server used to latch this
+    // exact state forever; after sameStateRetryMs the quest may try
+    // again (attempts/attempt caps still bound total sends).
+    if(prev>=C.maxRequestsSameState){
+      if(now()-S.lastRequestAt<C.sameStateRetryMs)return false;
+      S.attempts.set(p.sig,0);
+    }
 
     if(S.lastSig===p.sig&&now()-S.lastRequestAt<C.cooldownAfterRequestMs)return false;
 
@@ -19460,6 +19547,19 @@ __esmLocal863=runFight;
 
     }
 
+    // All three opponents stronger than the safety margin used to stall
+    // the quest until the list changed on its own. flushArena is the
+    // free native refresh button; bounded per day like 38-reborn.
+    if(p.step==='no-safe-opponent'&&S.flushes<C.maxFlushesPerDay&&
+      now()-S.lastFlushAt>=C.flushCooldownMs&&typeof api()?.flushArena==='function'){
+
+      S.lastFlushAt=now();S.flushes++;api().flushArena();
+      l('LAM MOI doi thu Arena mien phi',S.flushes+'/'+C.maxFlushesPerDay);
+
+      return;
+
+    }
+
     if(p.step==='need-data'&&now()-S.infoAt>=C.infoCooldownMs&&typeof api()?.getArena==='function'){
 
       S.infoAt=now();api().getArena();l('Yeu cau du lieu luot danh Arena');
@@ -19502,7 +19602,7 @@ __esmLocal867=scan;
 
     chosen:p.target,quickSelected:p.quick,quickAllowed:p.quickAllowed,roleDay:p.age,
 
-    attemptedForQuest:p.questCount,canFight:permit(p),totalSent:S.totalSent,
+    attemptedForQuest:p.questCount,canFight:permit(p),totalSent:S.totalSent,flushesToday:S.flushes,
 
     autoNextQuest:typeof __getKVPV115()?.next==='function'};
 
