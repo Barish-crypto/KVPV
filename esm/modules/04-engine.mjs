@@ -13688,10 +13688,30 @@ __esmLocal296=dispatch;
 
 
 
+  const watchdogFails={};
+  function jobWatchdog(j,t){
+    // General progress watchdog: untimed jobs whose step+scene
+    // fingerprint stands still 600s are stuck by definition; finish
+    // with escalating backoff instead of holding the slot forever.
+    // Timed-window jobs are exempt (their window end exits them).
+    if(['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'].includes(j.type))return false;
+    const fp=j.type+'/'+j.step+'/'+scene();
+    const wd=j.target._wd||(j.target._wd={fp,since:t});
+    if(wd.fp!==fp){wd.fp=fp;wd.since=t;return false;}
+    if(t-wd.since>600000){
+      const prev=watchdogFails[j.type];
+      const fails=(prev&&t-prev.at<3600000?prev.n:0)+1;
+      watchdogFails[j.type]={n:fails,at:t};
+      finish(false,'watchdog: '+fp+' đứng 600s không tiến triển, tự bỏ job lần '+fails,Math.min(1800000,120000*2**Math.min(4,fails-1)));
+      return true;
+    }
+    return false;
+  }
   function follow() {
     claimSceneLease();
 
     const j = job, t = now(); if (!j) return;
+    if(jobWatchdog(j,t))return;
 
     if (j.type==='crystal') return followCrystal(j,t);
 
@@ -22807,7 +22827,7 @@ const p=snapshot();if(!p.type||p.next===null)return false;
 
  const S={timer:null,rows:new Map(),attached:new Set(),preserved:new Set(),
 
-   navAttempt:new Set(),moduleStarted:new Set(),history:[],newQuests:0,
+   navAttempt:new Map(),moduleStarted:new Set(),history:[],newQuests:0,
 
    lastTask:null,lastProgress:null,lastState:null,serverUpdates:0,
 
@@ -22998,9 +23018,15 @@ __esmLocal1147=alreadyAttached;
      // Open only native quest actionId; this is navigation, NOT gameplay completion.
 
      // User order 2026-12-12: action 21 (Linh Lung Thap) must never auto-route; its native panel enters the tower.
-     if(C.autoNavigateUnknownOnce&&d.actionId>0&&d.actionId!==21&&!S.navAttempt.has(id)&&!busy){
+     // Bounded re-open: once-forever left unknown quests held after the
+     // first panel close/scene change. 02-scene wraps openByActionId
+     // with the no-touch/spend guard; action 21 stays excluded above.
+     const navKey=id+'|'+JSON.stringify(quest.progress??null);
+     const navPrev=S.navAttempt.get(navKey);
+     if(C.autoNavigateUnknownOnce&&d.actionId>0&&d.actionId!==21&&!busy&&
+        (!navPrev||(navPrev.n<3&&now()-navPrev.at>=300000))){
 
-       S.navAttempt.add(id);
+       S.navAttempt.set(navKey,{n:(navPrev?.n||0)+1,at:now()});
 
        try{open(d.actionId,'AUTO_ROUTE');}
 
