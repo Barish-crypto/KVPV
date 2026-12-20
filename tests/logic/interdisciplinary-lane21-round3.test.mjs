@@ -159,3 +159,85 @@ test('learned completion durations replace slot-length upper bound', () => {
   assert.equal(after.expectedValueOnTime, 56);
   assert.equal(after.lateCount, 0);
 });
+
+test('daily remainingWork transition is a real completion producer', () => {
+  const timeline = globalThis.KVPV.timeline;
+  timeline.setSchedule([
+    {key: 'honghoang', name: 'Hong Hoang', slots: ['20:45-21:00'], action: 'auto', priority: 1},
+  ]);
+  const atMs = Date.UTC(2026, 11, 20, 13, 45); // 20:45 VN
+  assert.equal(timeline.observeRemainingWork([{id: 'honghoang', state: 'actionable'}], atMs), 0);
+  assert.equal(timeline.observeRemainingWork([{id: 'honghoang', state: 'done'}], atMs + 7 * MIN), 1);
+  const shadow = timeline.shadowPlan({atMs, flags: {}});
+  assert.equal(shadow.learnedJobs, 1);
+  assert.equal(shadow.completionSamples, 1);
+  assert.equal(shadow.producer.learnedTotal, 1);
+  assert.equal(shadow.producer.pending, 0);
+});
+
+test('completion stats persist across restart', async () => {
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: key => store.get(key) ?? null,
+    setItem: (key, value) => store.set(key, String(value)),
+  };
+  delete globalThis.KVPV.timeline;
+  let mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/03-timeline.mjs')).href + '?lane21r11a=1');
+  mod.initialize();
+  assert.equal(globalThis.KVPV.timeline.observeCompletion('thien_the', 5 * MIN, true), true);
+  assert.ok(store.has('kvpv.timeline.completion.v1'));
+  delete globalThis.KVPV.timeline; // simulate F5: in-memory stats gone
+  mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/03-timeline.mjs')).href + '?lane21r11b=1');
+  mod.initialize();
+  const timeline = globalThis.KVPV.timeline;
+  timeline.setSchedule([
+    {key: 'thien_the', name: 'Thien The', slots: ['21:00-21:30'], action: 'auto', priority: 2},
+  ]);
+  const shadow = timeline.shadowPlan({atMs: Date.UTC(2026, 11, 20, 14, 0), flags: {}});
+  assert.equal(shadow.learnedJobs, 1);
+  assert.equal(shadow.completionSamples, 1);
+  assert.equal(shadow.producer.persistedKeys, 1);
+});
+
+test('completion sample weight decays with 14-day half-life', async () => {
+  const atMs = Date.UTC(2026, 11, 20, 14, 0);
+  const seed = async (ageDays, tag) => {
+    const store = new Map([['kvpv.timeline.completion.v1', JSON.stringify([
+      ['thien_the', {n: 8, ewmaMs: 5 * MIN, at: atMs - ageDays * 86400000}],
+    ])]]);
+    globalThis.localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v))};
+    delete globalThis.KVPV.timeline;
+    const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/03-timeline.mjs')).href + '?lane21r12=' + tag);
+    mod.initialize();
+    globalThis.KVPV.timeline.setSchedule([
+      {key: 'thien_the', name: 'Thien The', slots: ['21:00-21:30'], action: 'auto', priority: 2},
+    ]);
+    return globalThis.KVPV.timeline.shadowPlan({atMs, flags: {}});
+  };
+  const fresh = await seed(0, 'fresh');
+  assert.equal(fresh.effectiveSamples, 8);
+  const aged14 = await seed(14, 'aged14');
+  assert.equal(aged14.completionSamples, 8);
+  assert.equal(aged14.effectiveSamples, 4);
+  const aged30 = await seed(30, 'aged30');
+  assert.equal(aged30.effectiveSamples, 1.81);
+});
+
+test('forecast MAE measures prior estimate against completion', async () => {
+  const store = new Map();
+  globalThis.localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v))};
+  delete globalThis.KVPV.timeline;
+  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/03-timeline.mjs')).href + '?lane21r13=1');
+  mod.initialize();
+  const timeline = globalThis.KVPV.timeline;
+  timeline.observeCompletion('thien_the', 5 * MIN, true);
+  timeline.observeCompletion('thien_the', 9 * MIN, true); // error 4m
+  timeline.observeCompletion('thien_the', 9 * MIN, true); // error 2.6m
+  timeline.setSchedule([
+    {key: 'thien_the', name: 'Thien The', slots: ['21:00-21:30'], action: 'auto', priority: 2},
+  ]);
+  const shadow = timeline.shadowPlan({atMs: Date.UTC(2026, 11, 20, 14, 0), flags: {}});
+  assert.equal(shadow.forecastMaeSamples, 2);
+  assert.equal(shadow.forecastMaeMs, Math.round(3.51 * MIN));
+  assert.equal(shadow.safetyMarginMs, Math.round(1.755 * MIN));
+});

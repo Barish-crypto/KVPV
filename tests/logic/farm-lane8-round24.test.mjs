@@ -12,7 +12,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 
 test('down streak of 3 shrinks the train slice cap', () => {
-  assert.match(farm, /const maxSlices=\(\(\(F\.watchdogRests\|\|0\)>=3\|\|\(F\.downStreak\|\|0\)>=3\|\|\(F\.gradeTransitions\|\|0\)>=5\)&&\(F\.upStreak\|\|0\)<3\)\?1:FARM_MAX_SLICES;/);
+  assert.match(farm, /const maxSlices=\(\(\(F\.watchdogRests\|\|0\)>=3\|\|\(F\.downStreak\|\|0\)>=3\|\|\(F\.gradeTransitions\|\|0\)>=5\)&&\(F\.upStreak\|\|0\)<3&&\(F\.stableRuns\|\|0\)<3\)\?1:FARM_MAX_SLICES;/);
 });
 
 test('health min and max are tracked', () => {

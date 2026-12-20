@@ -772,7 +772,7 @@ __esmLocal16=status;
 __esmLocal20=start;
 
 
- function stopMonitor(){clearInterval(timer);timer=null;return true;}
+ function stopMonitor(){try{__getKVPV12()?.timers?.clearInterval(timer);}catch(_){}clearInterval(timer);timer=null;return true;}
 __esmLocal22=stopMonitor;
 
 
@@ -808,7 +808,7 @@ const c=__getKVPV2()?.config;
 
  try{start();}catch(e){console.warn('[V927] Main startup:',String(e));note=String(e);}
 
- timer=setInterval(monitor,10000);
+ timer=__getKVPV12()?.timers?.setInterval(monitor,10000)??setInterval(monitor,10000); // lane11 r14: stagger/attribution/health
 
  console.info('[V927] Tinh Than + Tien Duyen priority loaded. Tower remains manual. KVPV_FAST927.status()');
 

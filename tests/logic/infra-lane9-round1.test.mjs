@@ -67,7 +67,10 @@ test('waiter credit expires when the waiter stops polling', () => {
   assert.equal(bm.acquire('scene', '03-daily-core.js', 600000).ok, true);
   assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false);
   advance(2 * 3600000);
-  assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', null, now),
+  // Past deadline isolates waiter credit from the EDF default reset
+  // deadline: advancing 2h from ~02:50 VN lands inside the 10-minute
+  // pre-reset boost window and made this assertion time-of-day flaky.
+  assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', now - 1, now),
     bm.priorityOf('20-daily-trial.js'), 'stale waiter credit gone');
   bm.stop();
 });

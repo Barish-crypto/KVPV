@@ -50,6 +50,6 @@ test('won battle records tier, win and score gain', () => {
     [1, 0, 25, 2, true]);
   const { avgBattleMs, ...persisted } = o;
   assert.ok(avgBattleMs >= 0);
-  assert.deepEqual(JSON.parse(store['kvpv.arena.outcomes.v1']), persisted,
+  assert.deepEqual(JSON.parse(store['kvpv.arena.outcomes.v1.actor1']), persisted,
     'outcomes persist across reload');
 });

@@ -266,7 +266,7 @@ test('scene guards: exit native-check first, spend manual OR, frozen verdict (la
     'checkEnterScene denial happens before stage.auto is killed');
   // Lane 20 round 6: manual excuse is trusted-click <8s only; panel
   // lock alone (up to 10min) no longer excuses a spend drop.
-  assert.match(src, /const manual=lastTrusted&&Date\.now\(\)-lastTrusted<8000;/);
+  assert.match(src, /const manual=lastTrusted&&Date\.now\(\)>=lastTrusted&&Date\.now\(\)-lastTrusted<8000;/);
   assert.match(src, /Object\.freeze\(noTouchSceneUncached\(id\)\)/);
   assert.match(src, /let before=null;try\{before=attr\?\.snapshot\?\.\(\)/);
 });

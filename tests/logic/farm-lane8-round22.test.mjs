@@ -12,7 +12,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 
 test('health under 70 forces the watchdog long rest', () => {
-  assert.match(farm, /const watchdogLong=F\.expZeroSlices>=4\|\|\(S\.area\.moveFails\|\|0\)>=3\|\|lane8Health\(\)<70\|\|\(\(F\.healthSamples\|\|0\)>=5&&F\.healthSum\/F\.healthSamples<70\);/);
+  assert.match(farm, /const watchdogLong=F\.expZeroSlices>=4\|\|\(S\.area\.moveFails\|\|0\)>=3\|\|lane8Health\(\)<70\|\|\(\(F\.healthSamples\|\|0\)>=5&&F\.healthSum\/F\.healthSamples<70\)\|\|\(F\.volatileEpisodes\|\|0\)>=3;/);
 });
 
 test('health trend compares against previous rest decision', () => {

@@ -466,7 +466,12 @@ function status(){
   myAccuracy:Number(model()?.getAccuracy?.(actor))||0,
   playerCount:Array.isArray(model()?.getPlayerLst?.())?model().getPlayerLst().length:0,
   topScore:Array.isArray(model()?.getPlayerLst?.())?Math.max(0,...model().getPlayerLst().map(r=>Number(r?.[2])||0)):0,
-  gapToTop:(()=>{const lst=model()?.getPlayerLst?.();
+  followRank:(()=>{const f=model()?.getFollowId?.(actor);
+ return f?Number(model()?.getRank?.(f))||0:0;})(),
+nxtQstWaitMs:Number(model()?.nxtQstWaitTm)||null,
+nativeSelected:[0,1].includes(model()?.selAnswerNo)?model().selAnswerNo:null,
+syncChat:!!model()?.getSyncChat?.(),
+gapToTop:(()=>{const lst=model()?.getPlayerLst?.();
    if(!Array.isArray(lst)||!lst.length)return null;
    return Math.max(0,Math.max(...lst.map(r=>Number(r?.[2])||0))-(Number(model()?.getScore?.(actor))||0));})(),
   finalScore:Number(model()?.finalScore)||0,

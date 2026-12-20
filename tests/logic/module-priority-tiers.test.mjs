@@ -85,7 +85,7 @@ test('lease: same rank first-come, expiry frees, stop drops leases', async () =>
 test('start order by P1 rank, stop exact reverse, stable within rank', () => {
   const files = ['21-quick-use.js', '01-red-dot-module.js', '62-event-priority.js', '42-world-eye.js', '03-daily-core.js'];
   assert.deepEqual(bm.orderByTier(files),
-    ['62-event-priority.js', '03-daily-core.js', '01-red-dot-module.js', '21-quick-use.js', '42-world-eye.js']);
+    ['62-event-priority.js', '03-daily-core.js', '01-red-dot-module.js', '42-world-eye.js', '21-quick-use.js']); // misc sub-band: 42 L2 rank52 < 21 L5 rank55
   // Stop order is the exact reverse of start order, ties included
   // (lane11: stable descending sort stopped same-priority dependents
   // after their dependencies).

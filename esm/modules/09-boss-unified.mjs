@@ -53,6 +53,10 @@ export function initialize(){
    return '';
  }
  function status(){return {...S,timer:S.timer!==null,actor,singleSender:true,observer:__getKVPV3()?.status?.()??null};}
+ // Cheap poll surface: status() spreads S and pulls the observer's full
+ // status on every call; pollers only need enabled/mode/reason.
+ function statusLite(){return {enabled:S.enabled,mode:S.mode,reason:S.reason,
+   timer:S.timer!==null,modeOwned:S.modeOwned,modeRestarts:S.modeRestarts,lastError:S.lastError};}
 __esmLocal2=status;
 
  function stop(){
@@ -138,7 +142,7 @@ __esmLocal4=tick;
  }
 __esmLocal5=start;
 
- W.KVPV_BOSS_UNIFIED=Object.freeze({start,stop,tick,status,legacyModes:modes});
+ W.KVPV_BOSS_UNIFIED=Object.freeze({start,stop,tick,status,statusLite,legacyModes:modes});
 })),""))();
 
 }

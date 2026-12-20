@@ -146,6 +146,7 @@ test('transform adopts a late actor, dedupes native rows, and checks TQ scope', 
   globalThis.KVPV_SKILL_PACKAGE_PLAYER.sync = () => { throw new Error('package sync boom'); };
   assert.doesNotThrow(() => intervals[0].fn(), 'a throwing package sync must not kill the transform tick');
   assert.match(api.status().lastError, /package sync boom/);
+  assert.deepEqual(api.status().activationStats, { requests: 0, confirmed: 0, ackTimeouts: 0, rate: null });
   api.stop();
 });
 
@@ -475,4 +476,48 @@ test('low confirm-rate skill is deprioritized when alternative exists', async ()
   const before = calls.length;
   api.sync(false); advance(10000); api.sync(false);
   assert.ok(!calls.slice(before).includes(9201), 'pick avoids low-rate 9201');
+  assert.deepEqual(api.status().approachStats.pet, { moves: 0, throttled: 0, moverRunning: 0, timeouts: 0, effectiveMaxWaitMs: 3000 });
+});
+
+test('skillStats decay on scene change lets deprioritized skill recover', async () => {
+  const calls = [];
+  const selector = { _rtt: [[9201, 0, 1000], [9202, 0, 1000]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; } };
+  const mansion = companionContext(12, selector, calls);
+  const { api } = await initCompanion({ mansion });
+  api.configure({ pet: false, fuwa: false, ride: false, than_thu: false, mansion: true });
+  for (let i = 0; i < 40; i++) {
+    const n = calls.length; api.sync(false);
+    if (calls[n] === 9202) mansion.handlers[1039](999, 9202);
+    advance(10000);
+  }
+  const before = api.status().companions.mansion.skillStats[9201].attempts;
+  assert.ok(before >= 5);
+  globalThis._Ba._$a._yo.ins.intoSce = [3002];
+  globalThis._C._Mn._Cn.currentID = 3002;
+  const n = calls.length;
+  for (let i = 0; i < 6; i++) { api.sync(false); advance(10000); }
+  const after = api.status().companions.mansion.skillStats[9201].attempts;
+  assert.ok(after < before + 6, 'attempts decayed on scene change');
+  assert.ok(calls.slice(n).includes(9201), '9201 picked again after decay');
+});
+
+test('skillStats decay over time on same scene', async () => {
+  const calls = [];
+  const selector = { _rtt: [[9201, 0, 1000], [9202, 0, 1000]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; } };
+  const mansion = companionContext(12, selector, calls);
+  const { api } = await initCompanion({ mansion });
+  api.configure({ pet: false, fuwa: false, ride: false, than_thu: false, mansion: true });
+  for (let i = 0; i < 40; i++) {
+    const n = calls.length; api.sync(false);
+    if (calls[n] === 9202) mansion.handlers[1039](999, 9202);
+    advance(10000);
+  }
+  const before = api.status().companions.mansion.skillStats[9201].attempts;
+  assert.ok(before >= 5);
+  advance(11 * 60 * 1000);
+  const n = calls.length;
+  for (let i = 0; i < 6; i++) { api.sync(false); advance(10000); }
+  assert.ok(calls.slice(n).includes(9201), '9201 recovered after time decay');
 });

@@ -14,7 +14,7 @@ const farm = read('esm/modules/12-basic-outside.mjs');
 const team = read('esm/modules/16-strongest-team.mjs');
 
 test('four EXP-zero slices force a watchdog long rest', () => {
-  assert.match(farm, /const watchdogLong=F\.expZeroSlices>=4\|\|\(S\.area\.moveFails\|\|0\)>=3\|\|lane8Health\(\)<70\|\|\(\(F\.healthSamples\|\|0\)>=5&&F\.healthSum\/F\.healthSamples<70\);/);
+  assert.match(farm, /const watchdogLong=F\.expZeroSlices>=4\|\|\(S\.area\.moveFails\|\|0\)>=3\|\|lane8Health\(\)<70\|\|\(\(F\.healthSamples\|\|0\)>=5&&F\.healthSum\/F\.healthSamples<70\)\|\|\(F\.volatileEpisodes\|\|0\)>=3;/);
   assert.match(farm, /F\.restKind=watchdogLong\?'watchdog_long':ratioOver\?'ratio_long':longRest\?'long':'short';/);
 });
 

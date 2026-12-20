@@ -89,6 +89,10 @@ function autoUpdateFile(root) {
 // Missing file (fresh clone, never ran a BAT) means ON, so a pushed fix
 // applies overnight with zero manual steps once the poller/host is running.
 function readAutoOptIn(root) {
+  // Default ON since Abigail's 2026-12-20 evening order: new tested builds
+  // apply without manual pull/reload. The file is now a kill switch —
+  // TAT_TU_CAP_NHAT.bat writes 0/off; BAT_BAT writes 1. Missing file = ON.
+  // It lives in .git/ so a merged commit cannot plant or flip it.
   try {
     const first = fs.readFileSync(autoUpdateFile(root), 'utf8').trim().split(/\s+/)[0].toLowerCase();
     return !(first === '0' || first === 'off' || first === 'no' || first === 'false' || first === 'tat');

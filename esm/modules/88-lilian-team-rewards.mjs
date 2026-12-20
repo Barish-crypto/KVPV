@@ -70,7 +70,7 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV1(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),storageKey='KVPV_LILIAN_TEAM_REWARDS_V1_'+actor;
-  const S={enabled:true,timer:null,lastClaim:0,sentAt:[],locks:new Map(),retryCounts:new Map(),exhausted:new Set(),acked:0,reason:'waiting_models',lastError:'',day:''};
+  const S={enabled:true,timer:null,lastClaim:0,sentAt:[],locks:new Map(),retryCounts:new Map(),exhausted:new Set(),exhaustedAt:new Map(),acked:0,reason:'waiting_models',lastError:'',day:''};
   // Task ids repeat daily; exhausted/retry state must not leak across days
   // in a tab that stays open (or in sessionStorage after a reload).
   const dayKey=()=>new Date(Date.now()+7*3600000).toISOString().slice(0,10);
@@ -85,20 +85,20 @@ export function initialize(){
     !W.__KVPV_UNIVERSAL_HALTED&&__getKVPV0()?.manual!==true;}
 __esmLocal7=owned;
 
-  function persist(){try{sessionStorage.setItem(storageKey,JSON.stringify({day:S.day,sentAt:S.sentAt,locks:[...S.locks],retryCounts:[...S.retryCounts],exhausted:[...S.exhausted]}));}catch(_){}}
+  function persist(){try{sessionStorage.setItem(storageKey,JSON.stringify({day:S.day,sentAt:S.sentAt,locks:[...S.locks],retryCounts:[...S.retryCounts],exhausted:[...S.exhausted],exhaustedAt:[...S.exhaustedAt]}));}catch(_){}}
 __esmLocal8=persist;
 
   function restore(){
     if(carry?.actor===actor){S.sentAt=carry.sentAt||[];S.acked=carry.acked||0;
-      if(carry.day===S.day){S.locks=new Map(carry.locks||[]);S.retryCounts=new Map(carry.retryCounts||[]);S.exhausted=new Set(carry.exhausted||[]);}return;}
+      if(carry.day===S.day){S.locks=new Map(carry.locks||[]);S.retryCounts=new Map(carry.retryCounts||[]);S.exhausted=new Set(carry.exhausted||[]);S.exhaustedAt=new Map(carry.exhaustedAt||[]);}return;}
     try{const x=JSON.parse(sessionStorage.getItem(storageKey)||'null');
       if(x&&Array.isArray(x.sentAt)&&Array.isArray(x.locks)){S.sentAt=x.sentAt;
-        if(x.day===S.day){S.locks=new Map(x.locks);S.retryCounts=new Map(x.retryCounts||[]);S.exhausted=new Set(x.exhausted||[]);}}}
+        if(x.day===S.day){S.locks=new Map(x.locks);S.retryCounts=new Map(x.retryCounts||[]);S.exhausted=new Set(x.exhausted||[]);S.exhaustedAt=new Map(x.exhaustedAt||[]);}}}
     catch(_){}
   }
 __esmLocal9=restore;
 
-  function ack(key){if(S.locks.delete(key)){S.acked++;S.exhausted.delete(key);S.retryCounts.delete(key);persist();}}
+  function ack(key){if(S.locks.delete(key)){S.acked++;S.exhausted.delete(key);S.exhaustedAt.delete(key);S.retryCounts.delete(key);persist();}}
 __esmLocal10=ack;
 
   function candidates(){
@@ -139,7 +139,7 @@ __esmLocal11=candidates;
     if(!owned()){S.reason=actor?'actor_or_manual_guard':'waiting_actor';return;}
     try{
       const now=t();
-      if(dayKey()!==S.day){S.day=dayKey();S.locks.clear();S.retryCounts.clear();S.exhausted.clear();persist();}
+      if(dayKey()!==S.day){S.day=dayKey();S.locks.clear();S.retryCounts.clear();S.exhausted.clear();S.exhaustedAt.clear();persist();}
       S.sentAt=S.sentAt.map(x=>Number.isFinite(x)?{at:x,kind:'lian'}:x).filter(x=>x&&Number.isFinite(x.at)&&now-x.at<60*60*1000);
       // A lock whose native state still says "claimable" after 30s means the
       // ACK was lost. Release it so the reward is not lost for the whole day.
@@ -149,10 +149,14 @@ __esmLocal11=candidates;
           const tries=Number(S.retryCounts.get(k)||0)+1;
           S.retryCounts.set(k,tries);
           S.locks.delete(k);timedOut=true;
-          if(tries>=3)S.exhausted.add(k);
+          if(tries>=3){S.exhausted.add(k);S.exhaustedAt.set(k,now);}
         }
       }
       if(timedOut)persist();
+      // Exhausted is a 30m defer, not a lost day: native state still says
+      // claimable, so a fresh bounded budget retries after the defer.
+      for(const k of S.exhausted)if(now-Number(S.exhaustedAt.get(k)||0)>30*60*1000){
+        S.exhausted.delete(k);S.exhaustedAt.delete(k);S.retryCounts.delete(k);persist();}
       // Caps/cooldowns are per kind: a capped lian queue must not block a
       // team reward (and vice versa). Claim the first eligible candidate.
       const pool=candidates().filter(x=>x.ready&&!S.locks.has(x.key)&&!S.exhausted.has(x.key));
@@ -293,7 +297,7 @@ __esmLocal21=status;
 
   restore();
   W.KVPV_LILIAN_TEAM_REWARDS=Object.freeze({start,stop,tick,status,remainingWork,
-    _handoff:__captureESMFunction((__esmLocal23=(()=>({actor,day:S.day,sentAt:S.sentAt,locks:[...S.locks.entries()],acked:S.acked,retryCounts:[...S.retryCounts],exhausted:[...S.exhausted]}))),"_handoff")});
+    _handoff:__captureESMFunction((__esmLocal23=(()=>({actor,day:S.day,sentAt:S.sentAt,locks:[...S.locks.entries()],acked:S.acked,retryCounts:[...S.retryCounts],exhausted:[...S.exhausted],exhaustedAt:[...S.exhaustedAt]}))),"_handoff")});
   start();
 })),""))();
 

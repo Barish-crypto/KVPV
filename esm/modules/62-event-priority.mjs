@@ -463,7 +463,7 @@ function entryPlan(event){
  }
  if(event.key==='tien_duyen_tac_chien'){
   if(typeof W.KVPV_TIEN_DUYEN_DAI_CHIEN?.start!=='function')return null;
-  return {map:2813,send:()=>W.KVPV_TIEN_DUYEN_DAI_CHIEN.start(),
+  return {map:2813,send:()=>W.KVPV_TIEN_DUYEN_DAI_CHIEN?.start?.(),
    inside:()=>currentMap()===2811||currentMap()===2813};
  }
  if(event.key==='kiem_khieu_quan_hung'){

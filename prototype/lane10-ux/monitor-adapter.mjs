@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { runAll } from './unified-snapshot.mjs';
+import { runAll, summaryLine } from './unified-snapshot.mjs';
 
 const NEEDED_FIELDS = [
   'generatedAt', 'actor.recognized', 'actor.isDead', 'build.disk',
@@ -91,6 +91,52 @@ export function fromMonitorExport(payload = {}, rowIndex = 0) {
     coveragePct: Math.round((mapped.length / NEEDED_FIELDS.length) * 100),
     note: 'Monitor không xuất daily.remaining/quiz/events/session/governor/profileSynced — các module đó báo unknown cho tới khi monitor bổ sung trường.',
   };
+}
+
+// Vòng 19: một dòng tóm tắt cho mỗi nhân vật trong payload monitor
+// nhiều tab, xếp nhân vật cần chú ý nhất lên đầu: chết > build lệch
+// > chạm còn lại nhiều > còn lại. Tên hiển thị, không lộ actor id.
+export function actorSummaryLines(payload = {}) {
+  const data = payload && typeof payload === 'object' ? payload : {};
+  const rows = Array.isArray(data.rows) ? data.rows : [];
+  const lines = rows.map((row, index) => {
+    const adapted = fromMonitorExport(data, index);
+    const snap = adapted.snapshot;
+    const all = runAll(snap, { now: snap.now });
+    const name = String(row?.name ?? `nhân vật ${index + 1}`).trim() || `nhân vật ${index + 1}`;
+    const dead = row?.isDead === true;
+    const buildMismatch = Boolean(snap.build?.disk && snap.build?.running
+      && snap.build.disk !== snap.build.running);
+    const severity = (dead ? 100 : 0) + (buildMismatch ? 50 : 0)
+      + (all.touchesRemaining ?? 0) * 10;
+    const flags = [
+      dead ? 'ĐÃ CHẾT' : '',
+      buildMismatch ? `build lệch ${snap.build.running}≠${snap.build.disk}` : '',
+    ].filter(Boolean).join(' · ');
+    return {
+      name,
+      severity,
+      line: `${name}: ${flags ? `${flags} · ` : ''}${summaryLine(snap, { now: snap.now })}`,
+    };
+  });
+  lines.sort((a, b) => b.severity - a.severity);
+  return lines;
+}
+
+// Vòng 20: digest một đoạn cho Abigail liếc nhanh — đầu đoạn là số
+// nhân vật + số cần chú ý, sau đó tối đa 3 dòng nghiêm trọng nhất,
+// phần còn lại gộp thành đếm. Trần 500 ký tự.
+export function actorDigest(payload = {}) {
+  const lines = actorSummaryLines(payload);
+  if (!lines.length) return 'Chưa có nhân vật nào trong snapshot monitor.';
+  const attention = lines.filter((l) => l.severity >= 50);
+  const head = `${lines.length} nhân vật, ${attention.length} cần chú ý.`;
+  const shown = lines.slice(0, 3).map((l) => l.line);
+  const rest = lines.length - shown.length;
+  let digest = [head, ...shown, rest > 0 ? `…và ${rest} nhân vật còn lại ổn hơn.` : '']
+    .filter(Boolean).join(' ');
+  if (digest.length > 500) digest = `${digest.slice(0, 497)}…`;
+  return digest;
 }
 
 export function demoMonitorPayload(nowMs = Date.now()) {

@@ -52,7 +52,7 @@ export function initialize(){
 const affiliateIds=()=>{const cfg=__getKVPV1()?.config??{};return [String(cfg.tinhThanMainId||actor||''),String(cfg.tinhThanCloneId||'')].filter(Boolean);};
 const selectedAccount=()=>affiliateIds().includes(actor);
 
-const S={timer:null,pending:same?c.pending:null,retryAfter:same?Number(c.retryAfter)||0:0,lastAction:same?c.lastAction:-Infinity,queriedAt:0,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,award:same?c.award:null,awardFails:same&&c.awardFails&&typeof c.awardFails==='object'?c.awardFails:{},outcomes:same&&c.outcomes?c.outcomes:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.arena.outcomes.v1')||'null');
+const S={timer:null,pending:same?c.pending:null,retryAfter:same?Number(c.retryAfter)||0:0,lastAction:same?c.lastAction:-Infinity,queriedAt:0,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,award:same?c.award:null,awardFails:same&&c.awardFails&&typeof c.awardFails==='object'?c.awardFails:{},outcomes:same&&c.outcomes?c.outcomes:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.arena.outcomes.v1.'+actor)||'null');
  return o&&Number.isFinite(o.wins)?{wins:o.wins|0,losses:o.losses|0,scoreGain:o.scoreGain|0,lastTier:o.lastTier??null,lastWon:o.lastWon??null,byTier:o.byTier&&typeof o.byTier==='object'?o.byTier:{},battleMs:o.battleMs|0,battleCount:o.battleCount|0}
  :{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{},battleMs:0,battleCount:0};}catch(_){return{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{},battleMs:0,battleCount:0};}})(),reason:'waiting_idle',error:''};
 
@@ -108,7 +108,7 @@ S.pending=null;S.confirmed++;S.reason='free_refresh_confirmed';}else{S.reason='w
   if(won)S.outcomes.wins++;else if(count<p.count)S.outcomes.losses++;
   S.outcomes.byTier??={};const bt=S.outcomes.byTier[p.tier]??={wins:0,losses:0,gain:0};
   if(won)bt.wins++;else if(count<p.count)bt.losses++;bt.gain+=gain;
-  try{W.localStorage?.setItem('kvpv.arena.outcomes.v1',JSON.stringify(S.outcomes));}catch(_){}
+  try{W.localStorage?.setItem('kvpv.arena.outcomes.v1.'+actor,JSON.stringify(S.outcomes));}catch(_){}
   release();S.pending=null;S.confirmed++;S.reason='battle_return_confirmed';}else{W.KVPV?.core?.scene?.renew?.('daily');S.reason='waiting_battle_ack_no_retry';return;}}
 
 }
@@ -212,6 +212,24 @@ curLev:Number(model()?.getCurLev?.())||null,
 rankName:model()?.getCurRankName?.(Number(model()?.getCurLev?.()))||null,
 upNeedScore:Number(model()?.getUpNeedScore?.())||null,
 curProScore:Number(model()?.getCurProScore?.())||0,
+weakestOpponentPower:(()=>{const l=model()?.getFightInfo?.();
+ if(!Array.isArray(l))return null;
+ const ps=l.filter(x=>Array.isArray(x)&&Number(x[3])===0).map(x=>Number(x[1])).filter(Number.isFinite);
+ return ps.length?Math.min(...ps):null;})(),
+strongestWeakerPower:(()=>{const l=model()?.getFightInfo?.(),tp=Number(model()?.getTotalFightVal?.());
+ if(!Array.isArray(l)||!(tp>0))return null;
+ const ps=l.filter(x=>Array.isArray(x)&&Number(x[3])===0&&Number(x[1])<tp).map(x=>Number(x[1]));
+ return ps.length?Math.max(...ps):null;})(),
+myScoreDetail:Number(model()?.getScoreDetail?.()?.[0])||0,
+wifeScoreDetail:Number(model()?.getScoreDetail?.()?.[1])||0,
+dailySeg:Number(model()?.getDailyState?.()?.seg)||0,
+dailyState:Number(model()?.getDailyState?.()?.state)||0,
+segName:String(model()?.getCurSegName?.()||''),
+myRankLevel:Number(model()?.getMyRankLevel?.())||0,
+myRankSmallLev:Number(model()?.getMyRankSmalLev?.())||0,
+teamRank:Number(model()?.getTeamRank?.())||0,
+teamRankScore:Number(model()?.getTeamRankScore?.())||0,
+lastTimeRank:Number(model()?.getLasTimetRank?.())||0,
 lastWinRankScore:Array.isArray(model()?.winAwdScore)?Number(model().winAwdScore[0])||0:null,
 lastWinSegScore:Array.isArray(model()?.winAwdScore)?Number(model().winAwdScore[1])||0:null,
 winsToPromotion:(()=>{const need=Number(model()?.getUpNeedScore?.()),pro=Number(model()?.getCurProScore?.());

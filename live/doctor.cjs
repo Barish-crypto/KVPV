@@ -39,6 +39,22 @@ try {
   check('Extension core export', core.includes('gameTabCandidates'), '', 'Chạy: node build-edge-addon.cjs rồi reload extension');
 } catch (e) { check('Extension core', false, e.message, 'Chạy: node build-edge-addon.cjs'); }
 
+try {
+  // Native host manifest must allow exactly our extension ID, or Chrome
+  // silently refuses the native connection and auto-update never runs.
+  const { extensionIdFromKey } = require('./ops-state.cjs');
+  const expectedId = extensionIdFromKey(
+    JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon', 'manifest.json'), 'utf8')).key);
+  const hostManifest = JSON.parse(
+    fs.readFileSync(path.join(ROOT, 'edge-addon', 'native', 'host-manifest.json'), 'utf8'));
+  const origins = Array.isArray(hostManifest.allowed_origins) ? hostManifest.allowed_origins : [];
+  check('Native host allowed_origins', !!expectedId && origins.includes('chrome-extension://' + expectedId + '/'),
+    origins.join(', ') || 'rỗng',
+    'Chạy lại CAI_DONG_BO_CHROME.bat để sinh host-manifest đúng extension ID');
+} catch (_) {
+  console.log('INFO Native host allowed_origins: chưa có host-manifest.json (install.ps1 sinh khi cài)');
+}
+
 if (process.platform === 'win32') {
   // Abigail plays in Chrome since 2026-12-19; Edge registration is a bonus.
   const regQuery = key => {
@@ -51,12 +67,37 @@ if (process.platform === 'win32') {
   check('Native host registry (Chrome)', !!chromeReg, chromeReg ? 'đã đăng ký' : 'chưa đăng ký',
     'Chạy CAI_DONG_BO_CHROME.bat');
   console.log('INFO Native host registry (Edge): ' + (edgeReg ? 'đã đăng ký' : 'chưa đăng ký (không bắt buộc)'));
+
+  // Which Chrome profiles actually have the unpacked extension loaded?
+  // Read-only scan of each profile's Secure Preferences.
+  try {
+    const { findUnpackedExtension, extensionIdFromKey } = require('./ops-state.cjs');
+    const userData = path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'User Data');
+    const expected = path.join(ROOT, 'edge-addon');
+    let expectedId = null;
+    try { expectedId = extensionIdFromKey(JSON.parse(fs.readFileSync(path.join(expected, 'manifest.json'), 'utf8')).key); } catch (_) {}
+    const loaded = [];
+    for (const name of fs.readdirSync(userData)) {
+      if (name !== 'Default' && !/^Profile \d+$/.test(name)) continue;
+      try {
+        const prefs = JSON.parse(fs.readFileSync(path.join(userData, name, 'Secure Preferences'), 'utf8'));
+        const hit = findUnpackedExtension(prefs, expected);
+        if (hit.found) loaded.push(name + (hit.enabled ? '' : ' (đang tắt)')
+          + (expectedId && hit.id !== expectedId ? ' (ID lệch manifest key!)' : ''));
+      } catch (_) {}
+    }
+    check('Extension trong profile Chrome', loaded.some(n => !n.includes('đang tắt')),
+      loaded.length ? 'đã nạp ở: ' + loaded.join(', ') : 'chưa profile nào nạp ' + expected,
+      'Chạy CAI_DONG_BO_CHROME.bat rồi Load unpacked trong đúng profile chơi game');
+  } catch (_) {
+    console.log('INFO Extension trong profile Chrome: không đọc được User Data');
+  }
 } else {
   console.log('SKIP Native host registry — chỉ kiểm tra trên Windows');
 }
 
 try {
-  const { opsStatusHealth, recoveryStats } = require('./ops-state.cjs');
+  const { opsStatusHealth, recoveryStats, recoveryTrend } = require('./ops-state.cjs');
   let ops = null;
   try { ops = JSON.parse(fs.readFileSync(path.join(ROOT, '.kvpv-live', 'ops-status.json'), 'utf8')); } catch (_) {}
   if (!ops) {
@@ -65,7 +106,7 @@ try {
   const health = opsStatusHealth(ops);
   if (!ops) console.log('INFO Ops status: chưa có (host chưa chạy lần nào — gắn đồng bộ tab game một lần)');
   else check('Ops status (native host)', health.ok,
-    health.ok ? 'host sống · ' + (health.reason === 'auto_opt_in' ? 'tự cập nhật đang bật' : 'git pull tay là đường chính')
+    health.ok ? 'host sống · ' + (health.reason === 'auto_opt_in' ? 'tự cập nhật đang bật (mặc định)' : 'tự cập nhật đang tắt bằng kill-switch')
       : 'không khoẻ: ' + health.reason,
     health.reason.startsWith('spawn_error')
       ? 'Cài lại native host: CAI_DONG_BO_CHROME.bat'
@@ -74,6 +115,11 @@ try {
   if (stats.count) console.log('INFO Hồi phục extension: ' + stats.count + ' lần gần nhất · p50 '
     + Math.round(stats.p50Ms / 1000) + 's · max ' + Math.round(stats.maxMs / 1000) + 's'
     + (stats.maxMs > 120000 ? ' · có lần vượt ngưỡng 120s' : ''));
+  if (ops && Number.isFinite(ops.updateCycleMs)) console.log('INFO Chu kỳ cập nhật gần nhất (checkGit→merge→build→inject): '
+    + Math.round(ops.updateCycleMs / 1000) + 's');
+  const trend = recoveryTrend(ops && ops.recoveryHistory);
+  if (trend.level === 'warn') console.log('WARN Hồi phục đang xấu dần: p50 gần đây '
+    + Math.round(trend.recentP50Ms / 1000) + 's so với trước ' + Math.round(trend.olderP50Ms / 1000) + 's');
 } catch (_) {}
 
 for (const lock of ['update.lock', 'maintenance.lock', 'git-auto-sync.pid']) {

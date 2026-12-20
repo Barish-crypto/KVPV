@@ -359,7 +359,7 @@ export function initialize(){
 
 
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
-    farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachSince:{pet:0,fuwa:0},approachMoves:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},approachDistance:{pet:null,fuwa:null},approachFallbackUntil:{pet:0,fuwa:0},lastApproach:null,
+    farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachSince:{pet:0,fuwa:0},approachMoves:{pet:0,fuwa:0},approachThrottled:{pet:0,fuwa:0},approachRunning:{pet:0,fuwa:0},approachTimeouts:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},approachDistance:{pet:null,fuwa:null},approachFallbackUntil:{pet:0,fuwa:0},lastApproach:null,
 
     attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},skillCastsByCompanion:{pet:Object.create(null),fuwa:Object.create(null),ride:Object.create(null),than_thu:Object.create(null),mansion:Object.create(null),other:Object.create(null)},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,mansionCursor:0,reasonByCompanion:{pet:'not_checked',fuwa:'not_checked',ride:'not_checked',than_thu:'not_checked',mansion:'not_checked'},rejectedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},rejectedBySkillByCompanion:{pet:{},fuwa:{},ride:{},than_thu:{},mansion:{}},
     sources:{pet:true,fuwa:true,ride:true,than_thu:true,cloak:true,mansion:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true,stackRecoveries:0,stackRecoveredAt:0,
@@ -458,13 +458,17 @@ export function initialize(){
     // farSupport and let SelectSkill/combat/server decide the hit.
     const nowFallback=Date.now();
     if(!Number(S.approachSince[key]))S.approachSince[key]=nowFallback;
-    const maxWaitMs=Number(approach.maxWaitMs);
+    const baseMaxWait=Number(approach.maxWaitMs);
+    const timeouts=Number(S.approachTimeouts?.[key])||0;
+    // Repeated approach timeouts mean the follower cannot close: shrink
+    // the cast-blocking wait (floor 1000ms) instead of paying 3s forever.
+    const maxWaitMs=Number.isFinite(baseMaxWait)?Math.max(1000,baseMaxWait-Math.max(0,timeouts-2)*250):baseMaxWait;
     if(Number.isFinite(maxWaitMs)&&maxWaitMs>=0&&nowFallback-S.approachSince[key]>=maxWaitMs){
       // Latch the fallback: resetting approachSince alone re-blocked casting
       // for another maxWaitMs on the very next tick, so a companion that
       // could not close (player dragged, path blocked) cast ~1 tick per 3s.
       // Keep issuing the native move, but do not hold casts for 10s.
-      S.approachReason[key]='approach_timeout_fallback';S.approachSince[key]=0;
+      S.approachTimeouts[key]=(Number(S.approachTimeouts[key])||0)+1;S.approachReason[key]='approach_timeout_fallback';S.approachSince[key]=0;
       S.approachFallbackUntil[key]=nowFallback+10000;return false;
     }
     if(Number(S.approachFallbackUntil[key]||0)>0){
@@ -484,8 +488,8 @@ export function initialize(){
     const trigger=Number(approach.distance)||240,stop=farRing?Math.max(Number(approach.stopDistance)||30,castAt-20):Number(approach.stopDistance)||30;
     if(d<=trigger)return true;
     const now=Date.now(),gapMs=Number(approach.minGapMs)||0;
-    if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachReason[key]='approach_throttled';return true;}
-    if(mover.running?.()===true){S.approachReason[key]='companion_mover_running';return true;}
+    if(now-(Number(S.approachAt[key])||-Infinity)<gapMs){S.approachThrottled[key]=(Number(S.approachThrottled[key])||0)+1;S.approachReason[key]='approach_throttled';return true;}
+    if(mover.running?.()===true){S.approachRunning[key]=(Number(S.approachRunning[key])||0)+1;S.approachReason[key]='companion_mover_running';return true;}
     const travel=d-stop;
     if(!Number.isFinite(travel)||travel<=5){S.approachReason[key]='approach_destination_too_close';return true;}
     S.approachAt[key]=now;
@@ -698,7 +702,31 @@ export function initialize(){
       return {id,score:base+bonus,mean,prior,n,index};
     }).sort((a,b)=>b.score-a.score||a.index-b.index);
   }
+  let statsScene=null,statsDecayAt=0;
+  function halveSkillStats(){
+    for(const lane of ['pet','fuwa','ride','than_thu','mansion']){
+      for(const id of Object.keys(S.attemptsBySkillByCompanion[lane]||{}))
+        S.attemptsBySkillByCompanion[lane][id]=Math.floor(S.attemptsBySkillByCompanion[lane][id]/2);
+      const casts=S.skillCastsByCompanion[lane]||{};
+      for(const id of Object.keys(casts))casts[id]=Math.floor(casts[id]/2);
+    }
+  }
+  function decaySkillStatsOnSceneChange(){
+    const now=Date.now();
+    if(!statsDecayAt)statsDecayAt=now;
+    // Long same-map sessions: evidence halves every 10 minutes so a
+    // deprioritized skill periodically re-proves itself.
+    if(now-statsDecayAt>=600000){statsDecayAt=now;halveSkillStats();}
+    const scene=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??W._C?._Mn?._Cn?.currentID);
+    if(!Number.isFinite(scene)||scene===statsScene)return;
+    const first=statsScene===null;statsScene=scene;if(first)return;
+    // Scene rules (allowlist, blocked ids) differ per map: halve the
+    // evidence so a deprioritized skill can recover instead of being
+    // banned forever by another scene's failures.
+    halveSkillStats();
+  }
   function companionSkillPick(lane,ids,cursor){
+    decaySkillStatsOnSceneChange();
     const list=[...new Set(ids.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0))];
     if(!list.length)return null;
     const start=((Number(cursor)||0)%list.length+list.length)%list.length;
@@ -1682,7 +1710,7 @@ __esmLocal20=sync;
   function statusImpl(){return {
 
     appliedScopeKey,
-    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},approachReason:{...S.approachReason},approachDistance:{...S.approachDistance},approachFallbackUntil:{...S.approachFallbackUntil},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,actor,owned:owned(),scanTimerAlive:S.timer!==null,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,effectiveMaxPerSec:effectiveMaxPerSec(),lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},skillUcb:{enabled:skillUcb.enabled,explore:SKILL_UCB.explore,pseudoCasts:SKILL_UCB.pseudoCasts,minCasts:SKILL_UCB.minCasts,lastReason:skillUcb.lastReason,scores:Object.fromEntries(Object.entries(skillUcb.score).map(([lane,row])=>[lane,{...row}])),casts:Object.fromEntries(Object.entries(skillUcb.casts).map(([lane,row])=>[lane,{...row}])),rank:Object.fromEntries(Object.entries(skillUcb.rank).map(([lane,row])=>[lane,row.map(r=>({...r}))]))},shadow:skillUcb.shadow?{...skillUcb.shadow,divergenceRate:skillUcb.shadow.compared?skillUcb.shadow.diverged/skillUcb.shadow.compared:null}:null,parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,hpGate:{...SKILL_PACKAGE.hpGate,holds:hpGateStats.holds,capReleases:hpGateStats.capReleases,lastReason:hpGateStats.lastReason},companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],nativeRideSkillIds:[...RIDE_NATIVE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
+    sources:{...S.sources},coverage:'global_verified_monster_target',farSupport:S.farSupport!==false,farSupportAllMaps:S.farSupport!==false,farSupportScopes:[...FAR_SUPPORT_SCOPES],farRingMapsMandatory:true,currentFarRing:farRingScope(),farSupportSkips:S.farSupportSkips,lastFarSupport:S.lastFarSupport,approach:{...approach,farRingHold:false},farRingHoldTargets:['player','ride'],approachMoves:{...S.approachMoves},shadow:skillUcb.shadow?{...skillUcb.shadow,divergenceRate:skillUcb.shadow.compared?skillUcb.shadow.diverged/skillUcb.shadow.compared:null}:null,approachStats:Object.fromEntries(['pet','fuwa'].map(k=>[k,{moves:Number(S.approachMoves[k])||0,throttled:Number(S.approachThrottled?.[k])||0,moverRunning:Number(S.approachRunning?.[k])||0,timeouts:Number(S.approachTimeouts?.[k])||0,effectiveMaxWaitMs:Math.max(1000,(Number(approach.maxWaitMs)||3000)-Math.max(0,(Number(S.approachTimeouts?.[k])||0)-2)*250)}])),approachReason:{...S.approachReason},approachDistance:{...S.approachDistance},approachFallbackUntil:{...S.approachFallbackUntil},lastApproach:S.lastApproach,nativeStackGuard:S.stackBlocked,stackRecoveries:S.stackRecoveries,stackRecoveredAt:S.stackRecoveredAt,stackRecovery:{enabled:stackRecovery.enabled,delayMs:stackRecovery.delayMs,reducedMs:stackRecovery.reducedMs,recoveries:stackRecovery.recoveries,reduced:Date.now()<Number(stackRecovery.reducedUntil||0)},stackDiag:{enabled:stackDiag.enabled,frames:stackDiag.frames,lastDepth:stackDiag.lastDepth,maxDepth:stackDiag.maxDepth,samples:stackDiag.samples,reentries:stackDiag.reentries,last:stackDiag.last?{...stackDiag.last,frames:stackDiag.last.frames.slice()}:null,events:stackDiag.events.map(e=>({...e,frames:e.frames.slice()}))},mansionAttempts:S.mansionAttempts,rideFollow:settings().rideFollow!==false,rideForced:S.sources.ride!==false,thanThuForced:S.sources.than_thu!==false,thanThuPresent:!!S.ride,mansionFollow:settings().mansionFollow===true,mansionForced:S.sources.mansion!==false,mansionPresent:!!S.mansion,mansionVisual:{...mansionVisual},mansionNativeRangeGate:S.farSupport!==true,enabled:S.enabled,actor,owned:owned(),scanTimerAlive:S.timer!==null,mode:'pet_fuwa_ride_than_thu_mansion_native_basic_and_skills',reason:S.reason,lastError:S.lastError,tempo:{...tempo},scanMs:tempo.scanMs,pollIntervalMs:S.timerMs,clientSkillCooldownMs:null,nativeAutoAttempts:S.nativeAutoAttempts,perCompanion:{...S.perCompanion},lastCompanion:S.lastCompanion,continuous:S.continuous,companionTurn:S.companionTurn,companionCursor:S.companionCursor,castRate:{...rate,effectiveMaxPerSec:effectiveMaxPerSec(),lanes:{...rate.lanes},laneCounts:{...rate.laneCounts}},adaptiveLanes:{enabled:adaptiveLanes.enabled,intervalMs:adaptiveLanes.intervalMs,lastAt:adaptiveLanes.lastAt,ticks:adaptiveLanes.ticks,lastReason:adaptiveLanes.lastReason,gaps:{...adaptiveLanes.gaps},bounds:{...adaptiveLanes.bounds},scores:{...adaptiveLanes.score},history:adaptiveLanes.history.map(h=>({...h,scores:{...h.scores},gaps:{...h.gaps}}))},skillUcb:{enabled:skillUcb.enabled,explore:SKILL_UCB.explore,pseudoCasts:SKILL_UCB.pseudoCasts,minCasts:SKILL_UCB.minCasts,lastReason:skillUcb.lastReason,scores:Object.fromEntries(Object.entries(skillUcb.score).map(([lane,row])=>[lane,{...row}])),casts:Object.fromEntries(Object.entries(skillUcb.casts).map(([lane,row])=>[lane,{...row}])),rank:Object.fromEntries(Object.entries(skillUcb.rank).map(([lane,row])=>[lane,row.map(r=>({...r}))]))},parallelLanes:true,nativeCooldownGate:S.continuous!==true,phucOaCursor:S.phucOaCursor,phucOaForceCooldown:PHUCOA_FORCE_COOLDOWN,hpGate:{...SKILL_PACKAGE.hpGate,holds:hpGateStats.holds,capReleases:hpGateStats.capReleases,lastReason:hpGateStats.lastReason},companionCooldown:{enabled:companionCooldown.enabled,scale:companionCooldown.scale,thanThuScale:companionCooldown.thanThuScale,lastAt:{...companionCooldown.lastAt},nativeDuration:{...companionCooldown.nativeDuration}},thanThuNoCooldown:thanThuNoCooldown.enabled,holyRelicSkills:{passive:[...HOLY_RELIC_SKILLS.passive],proc:[...HOLY_RELIC_SKILLS.proc]},phucOaFocus:{skillId:phucOaFocus.skillId,cooldownMs:phucOaFocus.cooldownMs,readyAt:phucOaFocus.readyAt,casts:phucOaFocus.casts},phucOaBasicFocus:{...phucOaBasicFocus,farRingUsesTienKy:true},petBasicFocus:{skillId:petBasicFocus.skillId,cooldownMs:petBasicFocus.cooldownMs,readyAt:petBasicFocus.readyAt,casts:petBasicFocus.casts},thanThuCursor:S.thanThuCursor,rideCursor:S.rideCursor,rideSkillCursor:S.rideCursor,thanThuSkillOrder:[...THAN_THU_SKILL_ORDER],rideSkillOrder:[...MOUNT_SKILL_ORDER],nativeRideSkillIds:[...RIDE_NATIVE_SKILL_ORDER],mountBasicSkillIds:[...MOUNT_BASIC_SKILL_ORDER],mountIllusionSkillIds:[...MOUNT_ILLUSION_SKILL_ORDER],rideForceCooldown:RIDE_FORCE_COOLDOWN,
 
     attempts:S.attempts,nativeCastSignals:S.nativeCastSignals,castRejected:S.castRejected,castAccepted:S.attempts-S.castRejected,selectionRetargets:S.selectionRetargets,selectionMismatchesByCompanion:{...S.selectionMismatchesByCompanion},lastSkill:S.lastSkill,lastSkillByCompanion:{...S.lastSkillByCompanion},lastTarget:S.lastTarget,
     // Pet split telemetry: basicGapMs is the throttle for 8012, petSkills

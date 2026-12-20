@@ -149,6 +149,9 @@ __esmLocal9=disableAuto;
         if(S.matchStuckRetries>=3){S.matchStuckRetries=0;S.matchStuckAt=now;S.matchStuckUntil=now+60000;S.reason='native_match_restart_backoff';return;}
         S.matchStuckRetries++;S.matchStuckAt=now;S.matchStuckUntil=now+20000;
         model().atMatch=false;model().atMatch=true;S.ownedAuto=true;
+        // Cancel the stale queue first (client close path calls
+        // rqcelMatch); re-begin alone can be ignored while queued.
+        if(typeof rpc()?.rqcelMatch==='function'){try{rpc().rqcelMatch();}catch(_){}}
         rpc().rqBeginMatch();
         S.matchRestarts++;note('native_match_restarted');S.reason='native_match_restarted';return;
       }

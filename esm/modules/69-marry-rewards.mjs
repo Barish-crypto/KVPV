@@ -38,7 +38,7 @@ export function initialize(){
 const affiliateIds=()=>{const cfg=__getKVPV0()?.config??{};return [String(cfg.tinhThanMainId||actor||''),String(cfg.tinhThanCloneId||'')].filter(Boolean);};
 const selectedAccount=()=>affiliateIds().includes(actor);
 
-const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),attempts:new Map(same?c.attempts:[]),requests:same?c.requests:0,confirmed:same?c.confirmed:0,deferKey:same?c.deferKey||'':'',last:-Infinity,reason:'waiting',error:''};
+const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),attempts:new Map(same?c.attempts:[]),requests:same?c.requests:0,confirmed:same?c.confirmed:0,deferKey:same?c.deferKey||'':'',exhaustedAt:new Map(same?c.exhaustedAt:[]),last:-Infinity,reason:'waiting',error:''};
 
 // One lost reward ACK used to block every remaining arena reward row, because the
 // pending check returns before the row loop. Dropping the pending unblocks the
@@ -56,9 +56,11 @@ if(!selectedAccount()||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KV
 
 const model=m(),rpc=r();if(!model||!rpc)return;
 
-if(S.pending){const p=S.pending,d=model.getDailyState?.(),ok=p.kind==='rank'?model.getSegAwdState?.(p.id)===2:d?.seg===p.id&&d?.state===2;if(ok){S.pending=null;S.confirmed++;}else if(Date.now()-Number(p.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;if(p.key&&Number(S.attempts.get(p.key)||0)<MAX_SENDS_PER_KEY){S.sent.delete(p.key);S.deferKey=p.key;}S.reason='reward_ack_timeout_retry';return;}else{S.reason='waiting_reward_ack_no_retry';return;}}
+if(S.pending){const p=S.pending,d=model.getDailyState?.(),ok=p.kind==='rank'?model.getSegAwdState?.(p.id)===2:d?.seg===p.id&&d?.state===2;if(ok){S.pending=null;S.confirmed++;}else if(Date.now()-Number(p.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;if(p.key&&Number(S.attempts.get(p.key)||0)<MAX_SENDS_PER_KEY){S.sent.delete(p.key);S.deferKey=p.key;}else if(p.key)S.exhaustedAt.set(p.key,Date.now());S.reason='reward_ack_timeout_retry';return;}else{S.reason='waiting_reward_ack_no_retry';return;}}
 
-for(const k of S.sent)if(!k.startsWith(day()+'/')){S.sent.delete(k);S.attempts.delete(k);}
+for(const k of S.sent)if(!k.startsWith(day()+'/')){S.sent.delete(k);S.attempts.delete(k);S.exhaustedAt.delete(k);}
+// Exhausted is a 30m defer, not a lost day.
+for(const [k,at] of S.exhaustedAt)if(Date.now()-Number(at||0)>30*60*1000){S.exhaustedAt.delete(k);S.sent.delete(k);S.attempts.delete(k);}
 const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<2000)return;
 
 const wife=model.getWifeInfo?.();if(!Array.isArray(wife)||wife.length<2){S.reason='waiting_couple_data';return;}
@@ -70,12 +72,16 @@ const rows=model.getSegAwdInfos?.()??W._ft?._KXh?.ins?.geArenatCfg?.()??[];
 const readyRows=[];
 for(const row of rows){const id=Number(row?.[0]),key=day()+'/rank/'+id;if(Number.isSafeInteger(id)&&id>0&&model.getSegAwdState?.(id)===0&&!S.sent.has(key)&&typeof rpc.GetMarryArenaSegAward==='function')readyRows.push({id,key});}
 readyRows.sort((a,b)=>(a.key===S.deferKey)-(b.key===S.deferKey));
+const d=model.getDailyState?.(),dailyId=Number(d?.seg),dailyKey=day()+'/daily/'+dailyId;
+const dailyReady=Number.isSafeInteger(dailyId)&&dailyId>0&&d?.state===0&&model.hasDailyAwd?.()===true&&!S.sent.has(dailyKey)&&typeof rpc.GetMarryArenaDailyAward==='function';
+// Daily defers behind nothing but a non-deferred rank row: a deferred rank
+// row must not block daily for its whole retry budget either.
+if(dailyReady&&dailyKey!==S.deferKey&&(!readyRows.length||readyRows[0].key===S.deferKey)){
+S.sent.add(dailyKey);S.attempts.set(dailyKey,Number(S.attempts.get(dailyKey)||0)+1);S.pending={kind:'daily',id:dailyId,key:dailyKey,at:Date.now()};S.last=Date.now();S.requests++;rpc.GetMarryArenaDailyAward(dailyId);S.reason='claim_daily_reward';return;}
 if(readyRows.length){const{id,key}=readyRows[0];if(key===S.deferKey)S.deferKey='';
 S.sent.add(key);S.attempts.set(key,Number(S.attempts.get(key)||0)+1);S.pending={kind:'rank',id,key,at:Date.now()};S.last=Date.now();S.requests++;rpc.GetMarryArenaSegAward(id);S.reason='claim_rank_reward';return;}
-
-const d=model.getDailyState?.(),id=Number(d?.seg),key=day()+'/daily/'+id;
-
-if(Number.isSafeInteger(id)&&id>0&&d?.state===0&&model.hasDailyAwd?.()===true&&!S.sent.has(key)&&typeof rpc.GetMarryArenaDailyAward==='function'){S.sent.add(key);S.attempts.set(key,Number(S.attempts.get(key)||0)+1);S.pending={kind:'daily',id,key,at:Date.now()};S.last=Date.now();S.requests++;rpc.GetMarryArenaDailyAward(id);S.reason='claim_daily_reward';return;}
+if(dailyReady){if(dailyKey===S.deferKey)S.deferKey='';
+S.sent.add(dailyKey);S.attempts.set(dailyKey,Number(S.attempts.get(dailyKey)||0)+1);S.pending={kind:'daily',id:dailyId,key:dailyKey,at:Date.now()};S.last=Date.now();S.requests++;rpc.GetMarryArenaDailyAward(dailyId);S.reason='claim_daily_reward';return;}
 
 S.reason='no_ready_rank_or_daily_reward';
 
@@ -87,7 +93,7 @@ function stop(){if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearI
 __esmLocal5=stop;
 
 
-W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal6=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,pending:S.pending,sent:[...S.sent].slice(-200),attempts:[...S.attempts].slice(-200),deferKey:S.deferKey,requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
+W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal6=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,pending:S.pending,sent:[...S.sent].slice(-200),attempts:[...S.attempts].slice(-200),deferKey:S.deferKey,exhaustedAt:[...S.exhaustedAt],requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 
 S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,2000);tick();
 

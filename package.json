@@ -20,7 +20,8 @@
     "qa:stuck": "node tools/qa-simulation.cjs --scenario stuck",
     "qa:event": "node tools/qa-simulation.cjs --scenario event",
     "qa:reset": "node tools/qa-simulation.cjs --scenario reset",
-    "qa:soak": "node tools/qa-simulation.cjs --scenario soak"
+    "qa:soak": "node tools/qa-simulation.cjs --scenario soak",
+    "qa:sweep": "node tools/qa-simulation.cjs --scenario sweep --minutes 5"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

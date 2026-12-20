@@ -302,7 +302,7 @@ test('integration pack: schema covers every source, example reruns to same count
   for (const key of ['snapshots', 'events', 'decisions', 'freezeHeal', 'spendHalt', 'ops', 'lifeSamples', 'netSamples', 'reloads']) {
     assert.ok(pack.sources[key], `missing schema for ${key}`);
   }
-  for (const key of ['ok', 'audit', 'buckets', 'trend', 'digest', 'learning', 'collected', 'sourceErrors', 'events', 'report']) {
+  for (const key of ['ok', 'audit', 'buckets', 'trend', 'digest', 'learning', 'validation', 'coverage', 'csv', 'collected', 'sourceErrors', 'events', 'report']) {
     assert.ok(pack.output[key], `missing output doc for ${key}`);
   }
   const rerun = collectAndReport(pack.example.input, {
@@ -316,4 +316,177 @@ test('integration pack: schema covers every source, example reruns to same count
   assert.equal(onDisk.version, pack.version);
   assert.deepEqual(onDisk.example.collected, pack.example.collected);
   assert.equal(onDisk.example.report, pack.example.report);
+});
+
+import { validateIntegrationInput } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('validateIntegrationInput catches wrong types before the pipeline', () => {
+  const good = validateIntegrationInput(buildIntegrationPack().example.input);
+  assert.equal(good.ok, true);
+  assert.deepEqual(good.errors, []);
+  const bad = validateIntegrationInput({
+    snapshots: [{ level: '967' }, { at: Date.now(), power: 'manh' }],
+    events: [{ at: Date.now(), kind: 'incident', recoveredBy: 'tu-khoi' }],
+    freezeHeal: { state: 'idle' },
+    spendHalt: { before: 1 },
+    lifeSamples: [{ at: Date.now(), isDead: 'yes' }],
+    netSamples: [{ at: Date.now(), readyState: 9 }],
+    snapshost: [],
+    decisions: [{ at: Date.now(), domain: 'spend', outcome: { confirmed: true } }],
+  });
+  assert.equal(bad.ok, false);
+  assert.ok(bad.errors.some((e) => /snapshots\[0\]\.at/.test(e)));
+  assert.ok(bad.errors.some((e) => /power phải là số/.test(e)));
+  assert.ok(bad.errors.some((e) => /recoveredBy/.test(e)));
+  assert.ok(bad.errors.some((e) => /history/.test(e)));
+  assert.ok(bad.errors.some((e) => /spendHalt/.test(e)));
+  assert.ok(bad.errors.some((e) => /lifeSamples/.test(e)));
+  assert.ok(bad.errors.some((e) => /netSamples/.test(e)));
+  assert.ok(bad.warnings.some((w) => /snapshost/.test(w)));
+  assert.ok(bad.warnings.some((w) => /ngoài allowlist/.test(w)));
+  assert.equal(validateIntegrationInput(null).ok, false);
+  assert.equal(validateIntegrationInput({}).ok, true);
+});
+
+test('collectAndReport surfaces validation errors at the top', () => {
+  const out = collectAndReport({ snapshots: 'khong-phai-mang' });
+  assert.equal(out.validation.ok, false);
+  assert.match(out.report, /Đầu vào sai schema/);
+});
+
+import { coverageScore } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('coverageScore grades data completeness and names what is missing', () => {
+  const now = Date.now();
+  const full = coverageScore({
+    snapshots: [
+      { at: now - 3600000, level: 967, exp: 0, power: 100, resources: { copper: 1 }, lag: { driftEmaMs: 1 } },
+      { at: now - 60000, level: 968, exp: 5, power: 110, resources: { copper: 2 }, lag: { driftEmaMs: 2 } },
+    ],
+    events: [
+      { kind: 'incident', recoveredBy: 'auto' },
+      { kind: 'decision', domain: 'skill', arm: '1', outcome: { confirmed: true } },
+    ],
+    collected: { freezeHeal: 1, spendHalt: 0, ops: 0, life: 0, net: 0, reloads: 0 },
+    now,
+  });
+  assert.equal(full.score, 100);
+  assert.equal(full.grade, 'cao');
+  assert.deepEqual(full.missing, []);
+  const empty = coverageScore({ now });
+  assert.equal(empty.score, 0);
+  assert.equal(empty.grade, 'rất thấp');
+  assert.ok(empty.missing.length >= 5);
+  const partial = coverageScore({
+    snapshots: [{ at: now - 86400000, level: 967 }],
+    events: [{ kind: 'incident', recoveredBy: 'unresolved' }],
+    collected: { freezeHeal: 1 },
+    sourceErrors: ['net: hong'],
+    now,
+  });
+  assert.ok(partial.score > 0 && partial.score < 35);
+  assert.ok(partial.missing.some((m) => /chỉ 1 snapshot/.test(m)));
+  assert.ok(partial.missing.some((m) => /chưa rõ kết quả/.test(m)));
+  assert.ok(partial.missing.some((m) => /thiếu nguồn/.test(m)));
+  const out = collectAndReport({ snapshots: [] });
+  assert.match(out.report, /Độ phủ dữ liệu: \d+\/100/);
+  assert.equal(typeof out.coverage.score, 'number');
+});
+
+import { buildDailyCsv, DAILY_CSV_COLUMNS } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('buildDailyCsv: one row per game day, unknown stays empty, TSV paste works', () => {
+  const pack = buildIntegrationPack();
+  const out = collectAndReport(pack.example.input, {
+    now: Date.parse('2026-12-20T21:00:00+07:00'), maxGapHours: 48,
+  });
+  const lines = out.csv.split('\n');
+  assert.equal(lines[0], DAILY_CSV_COLUMNS.join(','));
+  assert.equal(lines.length, 1 + out.buckets.length);
+  const last = lines[lines.length - 1].split(',');
+  assert.equal(last[0], '2026-12-20');
+  assert.equal(last[2], '968');
+  assert.equal(last[5], '13500000');
+  assert.equal(last[9], '100');
+  assert.equal(last[14], String(out.coverage.score));
+  // Ngày không đủ mẫu: ô số chưa rõ để trống, không điền 0 giả.
+  const first = lines[1].split(',');
+  assert.equal(first[6], '');
+  assert.equal(first[9], '');
+  const tsv = buildDailyCsv(out.buckets, { delimiter: '\t' });
+  assert.equal(tsv.split('\n')[0].split('\t').length, DAILY_CSV_COLUMNS.length);
+  assert.equal(buildDailyCsv([]), DAILY_CSV_COLUMNS.join(','));
+  assert.equal(buildDailyCsv(null).split('\n').length, 1);
+});
+
+import { mergeDailyCsv } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('mergeDailyCsv dedupes by day, new row wins, maps reordered/subset columns', () => {
+  const oldCsv = [
+    'day,level_to,power_to,coverage,legacy_col',
+    '2026-12-18,966,120000000,80,x',
+    '2026-12-19,967,125000000,85,y',
+    'not-a-day,1,2,3,z',
+  ].join('\n');
+  const pack = buildIntegrationPack();
+  const out = collectAndReport(pack.example.input, {
+    now: Date.parse('2026-12-20T21:00:00+07:00'), maxGapHours: 48,
+  });
+  const merged = mergeDailyCsv(oldCsv, out.csv);
+  assert.equal(merged.days, 3);
+  assert.equal(merged.added, 1);
+  assert.equal(merged.replaced, 1);
+  assert.equal(merged.kept, 1);
+  assert.equal(merged.dropped, 1);
+  const lines = merged.csv.split('\n');
+  assert.equal(lines[0], DAILY_CSV_COLUMNS.join(','));
+  assert.ok(lines[1].startsWith('2026-12-18,'));
+  assert.ok(lines[1].includes(',966,'));
+  assert.ok(lines[2].startsWith('2026-12-19,967,967,125000000,125000000,0'));
+  assert.ok(lines[3].startsWith('2026-12-20,'));
+  // Hợp nhất lại chính nó: không đổi, không trùng.
+  const again = mergeDailyCsv(merged.csv, out.csv);
+  assert.equal(again.csv, merged.csv);
+  assert.equal(mergeDailyCsv('', '').days, 0);
+});
+
+import { summarizeDailyCsv } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('summarizeDailyCsv: 7-day medians ignore blanks, latest drop warns', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH, power, auto, touches, coverage) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, {
+      day, exp_per_hour: expH, power_delta: power,
+      auto_rate_pct: auto, human_touches: touches, coverage,
+    });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header,
+    row('2026-12-14', 1000, 100000, 100, 0, 90),
+    row('2026-12-15', 1100, 110000, 100, 1, 92),
+    row('2026-12-16', '', 90000, '', 0, ''),
+    row('2026-12-17', 900, 95000, 90, 1, 88),
+    row('2026-12-18', 1050, 105000, 100, 0, 91),
+    row('2026-12-19', 950, 100000, 95, 1, 90),
+    row('2026-12-20', 500, 40000, 70, 4, 45),
+  ].join('\n');
+  const out = summarizeDailyCsv(csv);
+  assert.equal(out.days, 7);
+  assert.equal(out.medians.expPerHour, 975);
+  assert.equal(out.medians.humanTouchesPerDay, 1);
+  assert.equal(out.latest.day, '2026-12-20');
+  assert.ok(out.warnings.some((w) => /EXP\/giờ/.test(w)));
+  assert.ok(out.warnings.some((w) => /Lực chiến/.test(w)));
+  assert.ok(out.warnings.some((w) => /Tự hồi phục/.test(w)));
+  assert.ok(out.warnings.some((w) => /Chạm tay/.test(w)));
+  assert.ok(out.warnings.some((w) => /Coverage/.test(w)));
+  assert.match(out.text, /Trung vị EXP\/giờ 975/);
+  const empty = summarizeDailyCsv('');
+  assert.equal(empty.days, 0);
+  const stable = summarizeDailyCsv([header,
+    row('2026-12-19', 1000, 100000, 100, 0, 95),
+    row('2026-12-20', 1020, 101000, 100, 0, 96),
+  ].join('\n'));
+  assert.deepEqual(stable.warnings, []);
 });

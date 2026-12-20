@@ -30,10 +30,16 @@ const ANCHORS = ['actorId', 'isDead', 'selectTar', 'curSceneId', 'intoSce',
   // _C._Mn._Cn.currentID, _Ba._Co._Mo.ins.curLv/curWare,
   // _Ba._Ic._aQ.ins.getItemCountById, _C._Ba.instance.getRole/getRoles.
   'currentID', 'curLv', 'curWare', 'getItemCountById', 'getItemsByBagType',
-  'getRole', 'getRoles', 'getConfigVersion'];
+  'getRole', 'getRoles', 'getConfigVersion',
+  // Vòng 71: tên nóng bot gọi trực tiếp (15/7/6 lượt), bundle thật còn.
+  'getCfgById', 'openPanelByPanelId', 'getStageById'];
 // Contract segment trần: không có root namespace nên quét đường không thấy,
 // nhưng bot chạm trực tiếp (selector _rtt/_wet, selector nội bộ _f7t).
-const BARE_CONTRACTS = ['_rtt', '_wet', '_f7t'];
+const BARE_CONTRACTS = ['_rtt', '_wet', '_f7t',
+  // Vòng 69: prop sau .ins/.inst bot chạm trực tiếp, quét đường không thấy.
+  '_huanhuaActId', '_mgcSelId', '_curLv', '_curExp',
+  // Vòng 96: prop game bot đọc trực tiếp trên model/row.
+  '_mtItemID', '_curtimes', '_bollZD', '_curprogress'];
 const OBFUSCATED = /^_[A-Za-z0-9$]{1,5}$/;
 
 function scanBotPaths(modulesDir) {
@@ -56,16 +62,25 @@ function scanBotContracts(modulesDir) {
   const opcodes = new Map(), eventIds = new Map();
   for (const name of fs.readdirSync(modulesDir).filter(n => n.endsWith('.mjs'))) {
     const src = fs.readFileSync(path.join(modulesDir, name), 'utf8');
-    for (const m of src.matchAll(/\.send\(\s*["']([A-Za-z0-9]{4})["']/g))
+    for (const m of src.matchAll(/\.send\(\s*["'`]([A-Za-z0-9]{4})["'`]/g))
       opcodes.set(m[1], (opcodes.get(m[1]) ?? 0) + 1);
     for (const m of src.matchAll(/\.(?:on|off|event)\(\s*([0-9]{4})\b/g))
       eventIds.set(m[1], (eventIds.get(m[1]) ?? 0) + 1);
+    // Vòng 67: event id viết hex (0x413) quy về thập phân.
+    for (const m of src.matchAll(/\.(?:on|off|event)\(\s*0x([0-9a-fA-F]+)\b/g)) {
+      const id = String(parseInt(m[1], 16));
+      eventIds.set(id, (eventIds.get(id) ?? 0) + 1);
+    }
   }
   const panelIds = new Map();
   for (const name of fs.readdirSync(modulesDir).filter(n => n.endsWith('.mjs'))) {
     const src = fs.readFileSync(path.join(modulesDir, name), 'utf8');
     for (const m of src.matchAll(/\.(?:open|openByActionId|isOpened|close|getPanelById)\(\s*([0-9]{2,4})\b/g))
       panelIds.set(m[1], (panelIds.get(m[1]) ?? 0) + 1);
+    for (const m of src.matchAll(/\.(?:open|openByActionId|isOpened|close|getPanelById)\(\s*0x([0-9a-fA-F]+)\b/g)) {
+      const id = String(parseInt(m[1], 16));
+      panelIds.set(id, (panelIds.get(id) ?? 0) + 1);
+    }
   }
   return { opcodes, eventIds, panelIds };
 }
@@ -75,18 +90,20 @@ function contractPresence(text, contracts) {
   // substring trần cho dương tính giả khi opcode nằm trong token dài
   // hơn (vd XTocTY), verdict sẽ báo OK trong khi đường gửi đã gãy.
   const missingOpcodes = [...contracts.opcodes.keys()]
-    .filter(o => !text.includes(`"${o}"`) && !text.includes(`'${o}'`));
+    .filter(o => !text.includes(`"${o}"`) && !text.includes(`'${o}'`) && !text.includes('`'+o+'`'));
   const presentEvents = new Set();
   if (contracts.eventIds.size) {
     const re = new RegExp(`\\b(${[...contracts.eventIds.keys()].join('|')})\\b`, 'g');
     for (const m of text.matchAll(re)) presentEvents.add(m[1]);
   }
+  for (const m of text.matchAll(/\b0x([0-9a-fA-F]+)\b/g)) presentEvents.add(String(parseInt(m[1], 16)));
   const missingEventIds = [...contracts.eventIds.keys()].filter(e => !presentEvents.has(e));
   const presentPanels = new Set();
   if (contracts.panelIds?.size) {
     const re = new RegExp(`\\b(${[...contracts.panelIds.keys()].join('|')})\\b`, 'g');
     for (const m of text.matchAll(re)) presentPanels.add(m[1]);
   }
+  for (const m of text.matchAll(/\b0x([0-9a-fA-F]+)\b/g)) presentPanels.add(String(parseInt(m[1], 16)));
   const missingPanelIds = [...(contracts.panelIds?.keys() ?? [])].filter(e => !presentPanels.has(e));
   return { missingOpcodes, missingEventIds, missingPanelIds };
 }
@@ -96,18 +113,23 @@ function indexBundle(text) {
   // regex riêng trên 17,6MB + 3 lượt bare + 1 lượt anchor).
   const props = new Set();
   const freq = new Map();
-  for (const m of text.matchAll(/\.([A-Za-z_$][\w$]*)|"([A-Za-z_$][\w$]*)"|\b(_Ba|_C|_ft|_v|_j)\b/g)) {
-    const name = m[1] ?? m[2] ?? m[3];
+  for (const m of text.matchAll(/\.([A-Za-z_$][\w$]*)|"([A-Za-z_$][\w$]*)"|'([A-Za-z_$][\w$]*)'|`([A-Za-z_$][\w$]*)`|\b(_Ba|_C|_ft|_v|_j)\b/g)) {
+    const name = m[1] ?? m[2] ?? m[3] ?? m[4] ?? m[5];
     props.add(name);
-    if (m[1]) freq.set(name, (freq.get(name) ?? 0) + 1);
+    freq.set(name, (freq.get(name) ?? 0) + 1); // vòng 78: quoted cũng tính tần
   }
   const anchors = Object.fromEntries(ANCHORS.map(a => [a, 0]));
-  for (const m of text.matchAll(new RegExp(`\\b(${ANCHORS.join('|')})\\b`, 'g')))
+  for (const m of text.matchAll(new RegExp(`(?<![\\w$])(${ANCHORS.join('|')})(?![\\w$])`, 'g')))
     anchors[m[1]]++;
   const bare = {};
   for (const b of BARE_CONTRACTS) {
+    // Vòng 76: substring trần đếm cả _rttX/X_rtt; chỉ đếm khi
+    // hai phía không phải ký tự định danh.
     let n = 0, i = -1;
-    while ((i = text.indexOf(b, i + 1)) >= 0) n++;
+    while ((i = text.indexOf(b, i + 1)) >= 0) {
+      const before = text[i - 1] ?? '', after = text[i + b.length] ?? '';
+      if (!/[\w$]/.test(before) && !/[\w$]/.test(after)) n++;
+    }
     bare[b] = n;
   }
   return { props, freq, anchors, bare, bytes: Buffer.byteLength(text) };
@@ -174,6 +196,15 @@ const COVERED = {
   '_Ba._kAt._LAt': 'shQiFragment', '_Ba._kAt._IMi': 'shenQiModel',
   '_ft._Qyn': 'stoneConfig', '_Ba._dP._P5t': 'autoFightModel',
   '_Ba._ze._Ve': 'quickUse', '_Ba._Je._bJ': 'nineCommand', '_ft._WNn': 'showIdConfig', '_Ba._QV._Bri': 'godPageModel', '_Ba._n4t._oun': 'trigramCopy', '_Ba._tQ._vJt': 'sweepModel', '_Ba.__W._Kon': 'zodiacModel', '_Ba._G_n.__Yn': 'xianweiInfo', '_Ba._n1._Pln._Fln': 'expeditionModel', '_Ba._a5n._zva': 'lvAwardModel', '_Ba._s6t._f6t': 'onlineReward', '_Ba._rnt._vnt': 'amuletModel', '_ft._wHt': 'happyConfig', '_Ba._hE._olt': 'targetPosModel', '_Ba._Ab._VIt': 'adventureModel', '_Ba._d_t._p_t': 'gatherCountModel', '_ft._ubt': 'needNumConfig','_Ba._dCi._kCi': 'funStateModel','_Ba._wAt._bAt': 'trCheckModel','_ft._xUt': 'bossFloorConfig','_ft._s$': 'fashionPkgConfig','_ft._gci': 'maBossConfig','_ft._$st': 'bossMapConfig','_ft._XZ': 'festivalSkillConfig','_Ba._m8._gmi': 'fairyEscort','_Ba._a1._qvn': 'ftBossModel','_Ba._B_._I_t': 'gatherWaveModel','_Ba._$d._X_t': 'worldOverlord','_Ba._$d._oet': 'overlordState','_ft._oZ': 'exchangeConfig','_Ba._vlt._hcn': 'quizAnswerModel','_Ba._EEt._OEt': 'dbaoModel','_Ba._Lk._yQ': 'partStrongModel','_Ba._$qt._tKt': 'taskElementModel', '_ft.__qt': 'petFeedConfig','_ft._ryh': 'lvConfig3','_ft._Eqt': 'pingZhiConfig','_ft._VKt': 'attrIndicesConfig','_Ba._MJ._O0n': 'weekCardInfo','_Ba._s6t._e6t': 'onlineRewardDic','_Ba._cm._u3n': 'memberSkillModel','_Ba._sj._cFt': 'seveDayModel','_Ba._Be._Pe': 'weekInfoModel','_Ba._dJ._pJ': 'monCardModel','_Ba._g5n._qAh': 'scrollRewardModel','_Ba._aFt._uFt': 'funNodesModel','_Ba._sBt._uBt': 'taskListModel','_Ba.__Ft._pFt': 'weekPayModel','_Ba._eri._Mri': 'killGradeModel','_Ba._eri._Sri': 'xiangyaoModel','_Ba._oBt._mBt': 'payRewardModel','_Ba._iRt._aRt': 'dcTaskModel','_Ba._iRt._uRt': 'kuanghaiModel','_Ba._dYt._rpn': 'emlDataModel','_Ba._n1._k7._eet': 'miningInfoModel','_Ba._Be._Sln': 'weekActive2', '_Ba._oBt._kBt': 'payBroadcastModel','_Ba._dYt._pYt': 'emailModel','_ft._CY': 'unlockConfig','_ft._Tyt': 'huanhuaSkillConfig','_ft._lDt': 'crossPvpConfig','_ft._vqt': 'petAbConfig','_Ba._vf._lf': 'hurtListModel','_Ba._of._x_t': 'pioneerModel','_ft._gZ': 'sceneTypeConfig','_Ba._hE._D1n': 'shuraArenaModel','_Ba._d_t._aIt': 'swimmingModel','_ft._TZ': 'gradeConfig','_ft._xat': 'layerBossConfig','_ft._pat': 'dropConfig','_ft._nqt': 'crossPvpBuffConfig','_ft._UZ': 'activateConfig', '_Ba._gg._Z5t': 'holdPosModel','_Ba._gg._Rhn': 'crossPvpCamp','_ft._BKt': 'handFeedConfig','_ft._NY': 'unlockConfig2','_ft._Ftt': 'fairyGoodsConfig','_Ba._k6._rRt': 'makeCheckModel','_Ba._a1._Rvn': 'teamBossMvp','_ft._uph': 'layerAwdConfig','_Ba._Xit._hst': 'peakMatchModel','_ft._Esi': 'trigramConfig','_Ba._j6.__vt': 'autoBuildModel','_ft._Yrs': 'rankTableConfig','_Ba._aJ._hJ': 'quickUseItemModel','_ft._Bwt': 'vipLimitConfig','_Ba._Lk._Qan': 'quickUseEquipModel','_ft._MWi': 'infoByTypeConfig', '_Ba._iB._C$': 'prvChatModel','_Ba._ze._pmt': 'tarPointModel','_ft._wZ': 'awardLvConfig','_Ba._ke._bYt': 'svipAwardModel','_ft._mNt': 'minesRwdConfig','_ft._yvi': 'skillLvConfig','_ft._hSn': 'towerDefenseConfig','_Ba._BI._ugt': 'signModel','_Ba._Yo.__Gt': 'marriageSeeking','_ft._Qqs': 'resonateConfig','_ft._NWi': 'specialSkillConfig','_ft._MOi': 'goodsSkillConfig','_Ba._cm._Y2n': 'videoRewardModel','_Ba._sj._vFt': 'seveDayAward','_ft._cki': 'dcTaskConfig','_ft._$Ah': 'popedTypesConfig', '_ft._i$': 'vitalConfig','_Ba._dJ._N6t': 'bsRkRecordModel','_Ba._g5n.__5n': 'passLevelGift','_ft._QUh': 'bigFlagConfig','_Ba._aFt._rFt': 'fsRankDaily','_Ba._sBt._rBt': 'investAwardModel','_ft.__ci': 'campScoreConfig','_Ba._zY._jY': 'buyStateModel','_ft._VY': 'rechargeTypeConfig','_Ba._x5n._LEh': 'killCountModel','_ft._kEh': 'bossIdsConfig','_ft._OOi': 'skillInfoConfig','_ft._DZ': 'typeLvConfig','_ft._obt': 'idsByTypeConfig', '_ft._CEh': 'areaTableConfig','_ft._lGh': 'stageConfig','_Ba._FBt._EBt': 'dicntGiftModel','_Ba._Nf._Cf': 'vipCfgModel','_ft._uXs': 'cellRankConfig','_Ba._LI._E6a': 'lotteryModel','_ft._JUh': 'recallConfig','_ft._ori': 'bsEraConfig','_ft._fZ': 'sIdConfig','_ft._Hqt': 'fuhunLvConfig','_ft._YZ': 'expenseConfig','_ft._t$': 'equipIdsConfig','_ft._yoh': 'arenaLayerConfig','_ft._Dli': 'refineAttrConfig', '_ft._YUh': 'maxLevelConfig','_ft._MEh': 'bossCfgConfig2','_ft._IKt': 'fuhunSkillConfig','_Ba._Ol._M0n': 'smeltInfoModel','_ft._CZ': 'awakeConfig','_ft._nXn': 'xTipsConfig','_ft._sSn': 'mainIdsConfig','_ft._JW': 'scienceConfig','_ft._qZ': 'bigTypeConfig','_Ba._af._qwt': 'rechargeRpModel','_Ba._zIt._tLh': 'mergeTimeModel','_ft._kZ': 'nextLvConfig','_ft._EZ': 'partLevelConfig','_ft._mci': 'npcRankConfig', '_Ba._n1._k7._hln': 'expeditionMines','_Ba._ZEt._hFt': 'loginAwardModel','_Ba._af._hf': 'rechargeRewardModel','_Ba._Dvt._Hon': 'autoStrengthModel','_Ba._t8._Scn': 'eightCopyModel','_Ba._T3._E2n': 'strongestTeamModel','_Ba._B_t._KLt': 'oneKeyCheckModel','_Ba._dP._l0n': 'mythicalAnimalModel','_Ba._F_t._E_t': 'extraAwardModel','_Ba._Ic._Xo._Ko': 'rpKeyStateModel','_Ba._tYt._aYt': 'skillHandbookModel','_Ba._Iwt._Dwt': 'storeDataModel','_Ba._Iwt._rLt': 'auctionShopModel','_ft._KXh': 'arenaCfgConfig', '_Ba._ZEt._$Et': 'nodeInfoModel','_ft._JEt': 'cfgBytypeConfig','_ft._Q8t': 'baseAttrConfig','_Ba._t8._w_t': 'firstBossModel','_Ba._T3._G_t': 'bossCfgPosModel','_ft._Cdh': 'mcRewardConfig','_ft._Iqt': 'skillPureConfig','_ft._pLi': 'fuhunTypeConfig','_Ba._tYt._hYt': 'initiativeRedModel','_Ba._We._eJ': 'objListModel','_Ba._vlt._llt': 'followStageModel','_ft._vZ': 'csmRewardConfig','_Ba._EEt._GEt': 'payRewardRunModel','_Ba._Dd._C3n': 'fightFourModel', '_Ba._T_t._k_t': 'keepOutModel','_Ba._T_t._O3n': 'pvnChallengeModel','_ft._UAh': 'ruleAwardConfig','_ft._Gdt': 'buildPetConfig','_Ba._Dd._Kpt': 'npcTargetPosModel','_Ba._ogt._egt': 'tianguanMgcModel','_Ba._a2t._P3n': 'nameModel','_ft._AY': 'unlockConfig3','_ft._CBn': 'skillPureConfig2', '_Ba._cm': 'cmNamespace','_Ba._Ic': 'icNamespace', '_Ba._xf': 'xfNamespace','_Ba._iB': 'ibNamespace','_Ba._Q9': 'q9Namespace','_Ba._zw': 'zwNamespace','_Ba._W8t': 'w8tNamespace', '_Ba._s6t._XWn': 'panelListClass','_Ba._d6t._MBn': 'panelItemsClass','_Ba._k6._Rji': 'showUiClass',
+  // Vòng 86: namespace cha được resolver con quét qua mid.
+  '_Ba._$qt': 'taskElementModel', '_Ba._T3': 'strongestTeamModel',
+  '_Ba._sst': 'sceneEntry', '_Ba._n1._sst._Cht': 'sceneEntry',
+  '_Ba._sst._Rqn': 'sceneEntry',
+  // Vòng 88: lá cùng mid với resolver anh em (quét namespace mid).
+  '_Ba._tQ._kRn': 'sweepModel', '_Ba._j6._yeh': 'autoBuildModel',
+  '_Ba._rnt._GDn': 'amuletModel', '_Ba._ze._rui': 'quickUse',
+  '_Ba._B_t._P_t': 'oneKeyCheckModel', '_Ba._F_t._eUs': 'extraAwardModel',
+  '_Ba._We._p9i': 'objListModel', '_Ba._eW._NTi': 'zhModel',
 };
 
 // Verdict một dòng cho làn chính: ok = tích hợp được; warn = có contract/
@@ -288,8 +319,11 @@ function analyze(newText, oldText, botPaths, contracts) {
       // ứng viên đúng chỉ còn top1 5/20. Segment trước (pred) mới là
       // dấu vân tay vị trí, successor chỉ là điểm phụ có trần.
       const countLit = (text, needle) => {
+        // Vòng 81: .pred._Qq9X không tính là .pred._Qq9.
         let n = 0, i = -1;
-        while ((i = text.indexOf(needle, i + 1)) >= 0) n++;
+        while ((i = text.indexOf(needle, i + 1)) >= 0) {
+          if (!/[\w$]/.test(text[i + needle.length] ?? '')) n++;
+        }
         return n;
       };
       const pool = gainedAll.slice(0, 300);
@@ -302,6 +336,8 @@ function analyze(newText, oldText, botPaths, contracts) {
         for (const a of anchors) {
           let i = -1, n = 0;
           while ((i = text.indexOf(a, i + 1)) >= 0 && n < 100) {
+            // Vòng 82: anchor dính định danh (xactorId) không mở cửa sổ.
+            if (/[\w$]/.test(text[i - 1] ?? '') || /[\w$]/.test(text[i + a.length] ?? '')) continue;
             windows.push(text.slice(Math.max(0, i - 160), i + 160));
             n++;
           }
@@ -311,7 +347,7 @@ function analyze(newText, oldText, botPaths, contracts) {
       report.renameCandidates = report.lostBotSegments.map(l => {
         // Anchor từng đứng cạnh segment cũ trong bundle cũ.
         const oldHay = anchorWindows(oldText, [l.segment]);
-        const affinity = ANCHORS.filter(a => oldHay.includes(a));
+        const affinity = ANCHORS.filter(a => new RegExp(`(?<![\\w$])${a}(?![\\w$])`).test(oldHay));
         const newHay = anchorWindows(newText, affinity.length ? affinity : ANCHORS);
         // Segment trước/sau segment cũ trong đường bot + bundle cũ.
         const preds = new Set(), succs = new Set(['ins', 'inst', 'instance']);
@@ -346,7 +382,7 @@ function analyze(newText, oldText, botPaths, contracts) {
             ? -Math.abs(Math.log(g.freq / oldFreq)) : -99;
           return {
             segment: g.segment, freq: g.freq, context, freqClose,
-            cooccur: count(newHay, new RegExp(`\\${esc(g.segment)}\\b`, 'g')),
+            cooccur: count(newHay, new RegExp(`(?<![\\w$])${esc(g.segment)}(?![\\w$])`, 'g')),
             succ: succScore.get(g.segment) ?? 0,
           };
         });
@@ -367,6 +403,16 @@ function analyze(newText, oldText, botPaths, contracts) {
     }
   }
   report.verdict = verdict(report);
+  // Vòng 84: điểm drift tổng hợp để so mức update giữa các bundle.
+  report.driftScore = report.brokenRefs
+    + 100 * (report.lostAnchors?.length ?? 0)
+    + 100 * (report.lostBare?.length ?? 0)
+    + 50 * (report.contracts?.missingOpcodes.length ?? 0)
+    + 10 * ((report.contracts?.missingEventIds.length ?? 0)
+      + (report.contracts?.missingPanelIds.length ?? 0));
+  report.driftLevel = report.driftScore === 0 ? 'none'
+    : report.driftScore < 50 ? 'minor'
+    : report.driftScore < 200 ? 'major' : 'critical';
   return report;
 }
 
@@ -434,7 +480,7 @@ function main(argv) {
     console.log(`VERDICT ${report.verdict.level.toUpperCase()}` +
       (report.verdict.reasons.length ? `: ${report.verdict.reasons.join('; ')}` : ' — tích hợp được'));
     console.log(`Bot: ${report.botPaths} đường native, ${report.botRefs} lượt gọi. Bundle mới ${report.newBytes} byte.`);
-    console.log(`Gãy (segment biến mất): ${report.brokenPaths} đường / ${report.brokenRefs} lượt gọi.`);
+    console.log(`Gãy (segment biến mất): ${report.brokenPaths} đường / ${report.brokenRefs} lượt gọi. driftScore=${report.driftScore} (${report.driftLevel})`);
     for (const b of report.broken.slice(0, 30))
       console.log(`  ${b.refs}\t${b.path}\tmất: ${b.missing.join(',')}`);
     if (report.contracts)

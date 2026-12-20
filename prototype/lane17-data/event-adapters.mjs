@@ -408,6 +408,7 @@ export function reportFromRaw(input, options = {}) {
 // thiếu thì ghi sourceErrors và đi tiếp với nguồn còn lại — một
 // module chủ hỏng không được làm sập cả báo cáo.
 export function collectAndReport(sources = {}, options = {}) {
+  const validation = validateIntegrationInput(sources);
   const collected = {};
   const sourceErrors = [];
   const run = (name, fn) => {
@@ -435,12 +436,24 @@ export function collectAndReport(sources = {}, options = {}) {
     { snapshots: sources.snapshots ?? [], events },
     options,
   );
+  const coverage = coverageScore({
+    snapshots: sources.snapshots ?? [], events, collected, sourceErrors,
+    now: options.now ?? Date.now(),
+  });
   const header = [
+    `Độ phủ dữ liệu: ${coverage.score}/100 (${coverage.grade})`
+    + (coverage.missing.length ? ` — thiếu: ${coverage.missing.join('; ')}` : ''),
+    ...(validation.errors.length ? [`⚠ Đầu vào sai schema: ${validation.errors.join('; ')}`] : []),
+    ...(validation.warnings.length ? [`Lưu ý đầu vào: ${validation.warnings.join('; ')}`] : []),
     `Nguồn đã gom: ${Object.entries(collected).map(([k, v]) => `${k}=${v}`).join(' · ')}`
     + ` · tổng event sau khử trùng ${events.length}.`,
     ...(sourceErrors.length ? [`⚠ Nguồn lỗi (báo cáo thiếu phần này): ${sourceErrors.join('; ')}`] : []),
   ].join('\n');
-  return { ...result, collected, sourceErrors, events, report: `${header}\n${result.report}` };
+  const lastDay = result.buckets?.[result.buckets.length - 1]?.day;
+  const csv = buildDailyCsv(result.buckets, {
+    coverageByDay: lastDay ? { [lastDay]: coverage.score } : {},
+  });
+  return { ...result, validation, coverage, csv, collected, sourceErrors, events, report: `${header}\n${result.report}` };
 }
 
 // Gói bàn giao tích hợp (vòng 9): schema + ví dụ chạy thật để làn
@@ -498,6 +511,9 @@ export function buildIntegrationPack() {
       trend: 'text xu hướng nhiều ngày',
       digest: 'text digest ngày game cuối',
       learning: '{wouldObserve[], skipped{unconfirmed,outOfDomain,missingArmOrReward}} — shadow, chưa gọi KVPV_LEARNING',
+      validation: '{ok, errors[], warnings[]} kiểm schema đầu vào trước pipeline',
+      coverage: '{score 0-100, grade, missing[], parts} độ phủ/mức tin cậy dữ liệu',
+      csv: 'bảng CSV một dòng mỗi ngày game, dán vào Sheets/Excel',
       collected: '{freezeHeal,spendHalt,ops,life,net,reloads} số event từng nguồn',
       sourceErrors: 'nguồn hỏng (báo cáo vẫn chạy với nguồn còn lại)',
       events: 'event đã khử trùng, sắp theo thời gian',
@@ -518,6 +534,335 @@ export function buildIntegrationPack() {
       report: exampleOutput.report,
     },
   };
+}
+
+
+// Validator đầu vào tích hợp (vòng 10): báo trường sai kiểu/thiếu/
+// lạ TRƯỚC khi pipeline chạy, để nối sai là biết ngay thay vì báo
+// cáo rỗng lặng lẽ. errors = chắc chắn mất dữ liệu; warnings = lạ
+// nhưng pipeline vẫn chạy (trường thừa, domain ngoài allowlist...).
+const KNOWN_SOURCES = new Set([
+  'snapshots', 'events', 'decisions', 'freezeHeal', 'spendHalt',
+  'ops', 'lifeSamples', 'netSamples', 'reloads',
+]);
+
+export function validateIntegrationInput(sources) {
+  const errors = [];
+  const warnings = [];
+  if (!sources || typeof sources !== 'object' || Array.isArray(sources)) {
+    return { ok: false, errors: ['sources phải là object {snapshots, events, ...}.'], warnings };
+  }
+  for (const key of Object.keys(sources)) {
+    if (!KNOWN_SOURCES.has(key)) warnings.push(`Trường lạ "${key}" — pipeline sẽ bỏ qua (sai chính tả?).`);
+  }
+  const isTime = (v) => Number.isFinite(Number(v)) && Number(v) > 0 || Number.isFinite(Date.parse(v));
+  // Getter của module chủ có thể ném lỗi — validator không được sập.
+  const safe = (key) => { try { return sources[key]; } catch (_) { return undefined; } };
+  const checkArray = (name, itemCheck) => {
+    const value = safe(name);
+    if (value === undefined || value === null) return;
+    if (!Array.isArray(value)) { errors.push(`${name} phải là mảng, đang là ${typeof value}.`); return; }
+    value.forEach((item, i) => itemCheck(item, i));
+  };
+  checkArray('snapshots', (s, i) => {
+    if (!s || typeof s !== 'object') { errors.push(`snapshots[${i}] phải là object.`); return; }
+    if (!isTime(s.at)) errors.push(`snapshots[${i}].at thiếu/không đọc được thời gian.`);
+    for (const field of ['level', 'exp', 'power', 'fight', 'baseFight', 'pkFight']) {
+      if (s[field] !== undefined && !Number.isFinite(Number(s[field]))) {
+        errors.push(`snapshots[${i}].${field} phải là số.`);
+      }
+    }
+    if (s.resources !== undefined && (typeof s.resources !== 'object' || s.resources === null)) {
+      errors.push(`snapshots[${i}].resources phải là object {copper, ingot, ...}.`);
+    }
+  });
+  const checkEvent = (name) => (e, i) => {
+    if (!e || typeof e !== 'object') { errors.push(`${name}[${i}] phải là object.`); return; }
+    if (!isTime(e.at)) errors.push(`${name}[${i}].at thiếu/không đọc được thời gian.`);
+    if (e.kind !== undefined && !['incident', 'human_touch', 'decision'].includes(e.kind)) {
+      warnings.push(`${name}[${i}].kind "${e.kind}" lạ — chỉ incident|human_touch|decision được đếm.`);
+    }
+    if (e.recoveredBy !== undefined && !['auto', 'human', 'unresolved'].includes(e.recoveredBy)) {
+      errors.push(`${name}[${i}].recoveredBy phải là auto|human|unresolved.`);
+    }
+  };
+  checkArray('events', checkEvent('events'));
+  checkArray('decisions', (e, i) => {
+    checkEvent('decisions')(e, i);
+    if (e?.domain !== undefined && !LEARNING_DOMAINS.has(e.domain)) {
+      warnings.push(`decisions[${i}].domain "${e.domain}" ngoài allowlist làn 14 — sẽ không xuất học.`);
+    }
+    if (e?.outcome?.confirmed === true && !e.arm) {
+      warnings.push(`decisions[${i}] confirmed nhưng thiếu arm — không xuất học được.`);
+    }
+  });
+  const freezeHeal = safe('freezeHeal');
+  if (freezeHeal !== undefined && freezeHeal !== null) {
+    if (typeof freezeHeal !== 'object' || !Array.isArray(freezeHeal.history)) {
+      errors.push('freezeHeal phải là KVPV_FREEZE_HEAL.status() có history[] — đang thiếu history.');
+    }
+  }
+  const spendHalt = safe('spendHalt');
+  if (spendHalt !== undefined && spendHalt !== null) {
+    if (typeof spendHalt !== 'object' || !spendHalt.currency) {
+      errors.push('spendHalt phải là {currency, before, after, drop, at} hoặc null.');
+    }
+  }
+  const ops = safe('ops');
+  if (ops !== undefined && ops !== null && typeof ops !== 'object') {
+    errors.push('ops phải là {pendingUpdate, quarantine}.');
+  }
+  checkArray('lifeSamples', (s, i) => {
+    if (!isTime(s?.at) || typeof s?.isDead !== 'boolean') {
+      errors.push(`lifeSamples[${i}] phải là {at, isDead:boolean}.`);
+    }
+  });
+  checkArray('netSamples', (s, i) => {
+    if (!isTime(s?.at) || ![0, 1, 2, 3].includes(Number(s?.readyState))) {
+      errors.push(`netSamples[${i}] phải là {at, readyState:0..3}.`);
+    }
+  });
+  checkArray('reloads', (r, i) => {
+    if (!isTime(r?.at)) errors.push(`reloads[${i}].at thiếu/không đọc được thời gian.`);
+    if (r?.by !== undefined && !['human', 'bot', 'unknown'].includes(r.by)) {
+      warnings.push(`reloads[${i}].by "${r.by}" lạ — sẽ tính unresolved.`);
+    }
+  });
+  return { ok: errors.length === 0, errors, warnings };
+}
+
+
+// Độ phủ dữ liệu (vòng 11): báo cáo tự nói mức tin cậy thay vì để
+// người đọc coi mọi con số như nhau. Chấm 5 thành phần có trọng số:
+// snapshot (số mẫu + trường lõi), event có kết quả, decision
+// confirmed, nguồn trạng thái có mặt, độ tươi mẫu cuối. Thiếu gì
+// liệt kê rõ trong missing — điểm thấp phải chỉ ra cách nâng.
+export function coverageScore({ snapshots = [], events = [], collected = {}, sourceErrors = [], now = Date.now() } = {}) {
+  const missing = [];
+  const snaps = Array.isArray(snapshots) ? snapshots : [];
+  const evs = Array.isArray(events) ? events : [];
+  // Snapshot 40đ: >=2 mẫu 15, trường lõi level/exp/power/resources/lag mỗi trường 5.
+  let snapScore = 0;
+  if (snaps.length >= 2) snapScore += 15;
+  else missing.push(snaps.length === 1 ? 'chỉ 1 snapshot (cần >=2 để đo delta)' : 'không có snapshot');
+  const hasField = (fn) => snaps.some(fn);
+  const fields = [
+    ['level', (x) => Number.isFinite(Number(x?.level))],
+    ['exp', (x) => Number.isFinite(Number(x?.exp))],
+    ['power', (x) => Number.isFinite(Number(x?.power ?? x?.fight))],
+    ['resources', (x) => x?.resources && Object.keys(x.resources).length > 0],
+    ['lag', (x) => x?.lag && Object.keys(x.lag).length > 0],
+  ];
+  for (const [name, fn] of fields) {
+    if (hasField(fn)) snapScore += 5;
+    else missing.push(`snapshot thiếu trường ${name}`);
+  }
+  // Event 20đ: tỉ lệ incident có kết quả auto/human.
+  const incidents = evs.filter((e) => e?.kind === 'incident');
+  const resolved = incidents.filter((e) => ['auto', 'human'].includes(e.recoveredBy));
+  const eventScore = incidents.length ? Math.round(20 * resolved.length / incidents.length) : 0;
+  if (!incidents.length) missing.push('không có incident nào (chưa đo được tự hồi phục)');
+  else if (resolved.length < incidents.length) missing.push(`${incidents.length - resolved.length} incident chưa rõ kết quả`);
+  // Decision 15đ: tỉ lệ confirmed xuất học được.
+  const decisions = evs.filter((e) => e?.kind === 'decision');
+  const confirmed = decisions.filter((e) => e.outcome?.confirmed === true && e.arm && LEARNING_DOMAINS.has(e.domain));
+  const decisionScore = decisions.length ? Math.round(15 * confirmed.length / decisions.length) : 0;
+  if (!decisions.length) missing.push('không có decision (làn 14 không có gì để học)');
+  // Nguồn 15đ: 6 adapter có mặt trong collected, trừ nguồn lỗi.
+  const sourceKeys = ['freezeHeal', 'spendHalt', 'ops', 'life', 'net', 'reloads'];
+  const present = sourceKeys.filter((k) => k in collected);
+  const sourceScore = Math.max(0, Math.round(15 * present.length / sourceKeys.length) - sourceErrors.length * 3);
+  if (present.length < sourceKeys.length) missing.push(`thiếu nguồn: ${sourceKeys.filter((k) => !present.includes(k)).join(', ')}`);
+  if (sourceErrors.length) missing.push(`${sourceErrors.length} nguồn lỗi khi gom`);
+  // Độ tươi 10đ: mẫu cuối trong 15 phút = 10, trong 2 giờ = 5.
+  const lastAt = snaps.reduce((m, x) => Math.max(m, Number(x?.at) || Date.parse(x?.at) || 0), 0);
+  const ageMin = lastAt ? (now - lastAt) / 60000 : Infinity;
+  const freshScore = ageMin <= 15 ? 10 : ageMin <= 120 ? 5 : 0;
+  if (freshScore < 10) missing.push(lastAt ? `snapshot cuối cũ ${Math.round(ageMin)} phút` : 'không rõ độ tươi snapshot');
+  const score = snapScore + eventScore + decisionScore + sourceScore + freshScore;
+  const grade = score >= 85 ? 'cao' : score >= 60 ? 'khá' : score >= 35 ? 'thấp' : 'rất thấp';
+  return {
+    score, grade, missing,
+    parts: { snapshots: snapScore, events: eventScore, decisions: decisionScore, sources: sourceScore, freshness: freshScore },
+  };
+}
+
+
+// Xuất bảng một dòng mỗi ngày game (vòng 12): dán thẳng vào
+// Sheets/Excel theo dõi dài hạn. Số chưa rõ để ô trống — không
+// điền 0 giả làm hỏng biểu đồ. delimiter '\t' cho dán trực tiếp,
+// ',' cho file CSV.
+export const DAILY_CSV_COLUMNS = [
+  'day', 'level_from', 'level_to', 'power_from', 'power_to',
+  'power_delta', 'exp_gained', 'exp_per_hour', 'incidents',
+  'auto_rate_pct', 'human_touches', 'decisions_exported',
+  'snapshots', 'events', 'coverage',
+];
+
+export function buildDailyCsv(buckets = [], { delimiter = ',', coverageByDay = {} } = {}) {
+  const cell = (value) => {
+    if (value === null || value === undefined) return '';
+    const str = String(value);
+    return /["\n]/.test(str) || str.includes(delimiter)
+      ? `"${str.replace(/"/g, '""')}"` : str;
+  };
+  const rows = [DAILY_CSV_COLUMNS.join(delimiter)];
+  for (const bucket of Array.isArray(buckets) ? buckets : []) {
+    const summary = bucket?.summary ?? {};
+    const progress = summary.progress ?? {};
+    const values = {
+      day: bucket?.day ?? '',
+      level_from: progress.level?.from,
+      level_to: progress.level?.to,
+      power_from: progress.power?.from,
+      power_to: progress.power?.to,
+      power_delta: progress.power?.delta,
+      exp_gained: progress.exp?.gained,
+      exp_per_hour: progress.exp?.perHour,
+      incidents: summary.recovery?.incidents,
+      auto_rate_pct: summary.recovery?.autoRatePct,
+      human_touches: summary.human?.touches,
+      decisions_exported: summary.decisions?.exportedForLearning,
+      snapshots: bucket?.snapshotCount,
+      events: bucket?.eventCount,
+      coverage: coverageByDay[bucket?.day],
+    };
+    rows.push(DAILY_CSV_COLUMNS.map((col) => cell(values[col])).join(delimiter));
+  }
+  return rows.join('\n');
+}
+
+
+// Hợp nhất bảng theo ngày qua các lần chạy (vòng 13): khử trùng
+// theo ngày, dòng mới thắng, cột cũ thiếu/thừa/đảo thứ tự đều map
+// theo tên cột về chuẩn DAILY_CSV_COLUMNS. Dòng không có ngày hợp
+// lệ bị loại và đếm trong dropped — không âm thầm giữ rác.
+function parseCsvRows(text, delimiter) {
+  const rows = [];
+  let row = [];
+  let cell = '';
+  let quoted = false;
+  const src = String(text ?? '');
+  for (let i = 0; i < src.length; i += 1) {
+    const ch = src[i];
+    if (quoted) {
+      if (ch === '"' && src[i + 1] === '"') { cell += '"'; i += 1; }
+      else if (ch === '"') quoted = false;
+      else cell += ch;
+    } else if (ch === '"') quoted = true;
+    else if (ch === delimiter) { row.push(cell); cell = ''; }
+    else if (ch === '\n' || ch === '\r') {
+      if (ch === '\r' && src[i + 1] === '\n') i += 1;
+      row.push(cell); cell = '';
+      if (row.some((c) => c.trim() !== '')) rows.push(row);
+      row = [];
+    } else cell += ch;
+  }
+  row.push(cell);
+  if (row.some((c) => c.trim() !== '')) rows.push(row);
+  return rows;
+}
+
+export function mergeDailyCsv(oldCsv, newCsv, { delimiter = ',' } = {}) {
+  const byDay = new Map();
+  let dropped = 0;
+  const ingest = (text, isNew) => {
+    const rows = parseCsvRows(text, delimiter);
+    if (!rows.length) return { added: 0, replaced: 0 };
+    const header = rows[0].map((h) => h.trim());
+    let added = 0;
+    let replaced = 0;
+    for (const cells of rows.slice(1)) {
+      const record = {};
+      header.forEach((name, i) => { record[name] = cells[i] ?? ''; });
+      const day = String(record.day ?? '').trim();
+      if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) { dropped += 1; continue; }
+      if (byDay.has(day)) replaced += isNew ? 1 : 0;
+      else added += isNew ? 1 : 0;
+      byDay.set(day, DAILY_CSV_COLUMNS.map((col) => record[col] ?? ''));
+    }
+    return { added, replaced };
+  };
+  ingest(oldCsv, false);
+  const keptBefore = byDay.size;
+  const { added, replaced } = ingest(newCsv, true);
+  const days = [...byDay.keys()].sort();
+  const escape = (value) => (/["\n]/.test(value) || value.includes(delimiter)
+    ? `"${value.replace(/"/g, '""')}"` : value);
+  const csv = [
+    DAILY_CSV_COLUMNS.join(delimiter),
+    ...days.map((day) => byDay.get(day).map(escape).join(delimiter)),
+  ].join('\n');
+  return { csv, days: days.length, added, replaced, kept: keptBefore - replaced, dropped };
+}
+
+
+// Đọc ngược sổ CSV tích luỹ thành xu hướng (vòng 14): trung vị
+// cửa sổ ngày gần nhất (mặc định 7) cho EXP/giờ, lực chiến/ngày,
+// chạm tay/ngày, tự hồi phục, coverage; ngày cuối tụt so với trung
+// vị thì cảnh báo. Trung vị kháng ngày bất thường tốt hơn trung
+// bình; ô trống bị loại khỏi mẫu, không tính 0.
+export function summarizeDailyCsv(csv, { windowDays = 7, delimiter = ',' } = {}) {
+  const rows = parseCsvRows(csv, delimiter);
+  if (rows.length < 2) {
+    return { days: 0, medians: {}, latest: null, warnings: ['Sổ CSV chưa có dòng ngày nào.'], text: 'Sổ CSV trống — chưa có xu hướng.' };
+  }
+  const header = rows[0].map((h) => h.trim());
+  const records = rows.slice(1)
+    .map((cells) => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])))
+    .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.day ?? '').trim()))
+    .sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  const window = records.slice(-Math.max(1, windowDays));
+  const numOf = (r, col) => {
+    const v = Number(r[col]);
+    return r[col] !== '' && r[col] !== undefined && Number.isFinite(v) ? v : null;
+  };
+  const median = (values) => {
+    const sorted = values.filter((v) => v !== null).sort((a, b) => a - b);
+    if (!sorted.length) return null;
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  };
+  const metrics = {
+    expPerHour: 'exp_per_hour',
+    powerDeltaPerDay: 'power_delta',
+    humanTouchesPerDay: 'human_touches',
+    autoRatePct: 'auto_rate_pct',
+    coverage: 'coverage',
+  };
+  const medians = {};
+  for (const [name, col] of Object.entries(metrics)) {
+    medians[name] = median(window.map((r) => numOf(r, col)));
+  }
+  const latestRow = records[records.length - 1];
+  const latest = { day: latestRow.day };
+  for (const [name, col] of Object.entries(metrics)) latest[name] = numOf(latestRow, col);
+  const warnings = [];
+  const dropWarn = (name, label, pct) => {
+    if (latest[name] !== null && medians[name] > 0 && latest[name] < medians[name] * (1 - pct)) {
+      warnings.push(`${label} ngày ${latest.day} tụt ${Math.round((1 - latest[name] / medians[name]) * 100)}% so với trung vị ${window.length} ngày.`);
+    }
+  };
+  dropWarn('expPerHour', 'EXP/giờ', 0.2);
+  dropWarn('powerDeltaPerDay', 'Lực chiến/ngày', 0.2);
+  if (latest.autoRatePct !== null && medians.autoRatePct !== null
+    && latest.autoRatePct <= medians.autoRatePct - 10) {
+    warnings.push(`Tự hồi phục ngày ${latest.day} ${latest.autoRatePct}% thấp hơn trung vị ${medians.autoRatePct}% >=10 điểm.`);
+  }
+  if (latest.humanTouchesPerDay !== null && medians.humanTouchesPerDay !== null
+    && latest.humanTouchesPerDay >= medians.humanTouchesPerDay + 2) {
+    warnings.push(`Chạm tay ngày ${latest.day} ${latest.humanTouchesPerDay} lần, cao hơn trung vị ${medians.humanTouchesPerDay} >=2.`);
+  }
+  if (latest.coverage !== null && latest.coverage < 60) {
+    warnings.push(`Coverage ngày ${latest.day} chỉ ${latest.coverage}/100 — số liệu ngày này kém tin cậy.`);
+  }
+  const fmt = (v) => (v === null ? 'chưa rõ' : Math.round(v * 10) / 10);
+  const text = [
+    `Xu hướng ${window.length} ngày gần nhất (sổ ${records.length} ngày, tới ${latest.day}):`,
+    `· Trung vị EXP/giờ ${fmt(medians.expPerHour)} · lực chiến/ngày ${fmt(medians.powerDeltaPerDay)} · chạm tay/ngày ${fmt(medians.humanTouchesPerDay)} · tự hồi phục ${fmt(medians.autoRatePct)}% · coverage ${fmt(medians.coverage)}/100.`,
+    ...(warnings.length ? warnings.map((w) => `⚠ ${w}`) : ['Không có tụt đáng kể so với trung vị.']),
+  ].join('\n');
+  return { days: records.length, windowDays: window.length, medians, latest, warnings, text };
 }
 
 // CLI: node prototype/lane17-data/event-adapters.mjs <file.json>

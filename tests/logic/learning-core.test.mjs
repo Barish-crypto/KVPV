@@ -250,3 +250,58 @@ test('brainTick learns event starts only on readyNative transition', () => {
   assert.ok(L.predictEvent('boss_test').samples >= 1);
   delete globalThis.KVPV_EVENTS25;
 });
+
+test('brainTick learns daily-order value from job completion duration', () => {
+  let items = [{ id: 'phuVan', state: 'actionable', reason: 'current_job_running' }];
+  globalThis.KVPV_DAILY = { remainingWork: () => ({ items }) };
+  L.brainTick();
+  items = [];
+  const r = L.brainTick();
+  assert.equal(r.dailyLearned, 1);
+  const ranked = L.rank('daily-order', 'job', ['phuVan', 'other']);
+  assert.ok(ranked[0].n >= 1);
+  delete globalThis.KVPV_DAILY;
+});
+
+test('brainTick position learning: ring arm rewarded by hp loss', () => {
+  let hp = 100;
+  globalThis.KVPV_RANGE_KEEP310 = { statusLite: () => ({ hpPct: hp, distance: 305.2, scope: 'FAR' }) };
+  L.brainTick();
+  hp = 97;
+  assert.equal(L.brainTick().positionLearned, 1);
+  const ranked = L.rank('position', 'FAR', ['ring305', 'ring310']);
+  assert.equal(ranked.find(r => r.arm === 'ring305').n >= 1, true);
+  delete globalThis.KVPV_RANGE_KEEP310;
+});
+
+test('divergenceReport verdicts + summary one line', () => {
+  for (let i = 0; i < 210; i++) L.shadowCompare('skill', 'verdict-test', 'a', ['a', 'b']);
+  const row = L.divergenceReport().find(r => r.key === 'skill|verdict-test');
+  assert.equal(row.compared, 210);
+  assert.ok(['ready_to_discuss_replace', 'keep_shadow', 'investigate_divergence'].includes(row.verdict));
+  assert.match(L.summary(), /learning arms \d+ · clean/);
+  assert.match(L.summary(), /skill\|verdict-test 210 lần/);
+});
+
+test('strategy learning: resolved stuck pattern rewards its escape strategy', () => {
+  const past = Date.now() - 700000;
+  let diag = null;
+  for (let i = 0; i < 5; i++) diag = L.noteReason('mod-x', 'stuck_reason_test', past + i * 1000).diagnosis || diag;
+  assert.ok(diag && diag.strategy);
+  const r = L.brainTick();
+  assert.ok(r.strategyLearned >= 1);
+  const ranked = L.rank('strategy', 'stuck_reason_test', [diag.strategy]);
+  assert.ok(ranked[0].n >= 1 && ranked[0].mean > 0);
+});
+
+test('perceiveNative enriches quest/event fields, completeness rises', () => {
+  globalThis.KVPV_NATIVE = { user: () => ({ hp: [900, 1000], level: 130, power: 2000000, exp: 5 }), scene: () => ({ curSceneId: 7 }) };
+  globalThis.KVPV_DAILY = { remainingWork: () => ({ items: [{ state: 'actionable' }, { state: 'excluded' }, { state: 'deferred' }] }) };
+  globalThis.KVPV_EVENTS25 = { status: () => ({ rows: [{ readyNative: true }, { readyNative: false }] }) };
+  const p = L.perceiveNative();
+  assert.equal(p.snapshot.questTotal, 3);
+  assert.equal(p.snapshot.questDone, 1);
+  assert.equal(p.snapshot.eventActive, 1);
+  assert.ok(p.completeness >= 9 / 14);
+  delete globalThis.KVPV_NATIVE; delete globalThis.KVPV_DAILY; delete globalThis.KVPV_EVENTS25;
+});

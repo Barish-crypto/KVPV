@@ -4477,7 +4477,8 @@ __esmLocal238=dungeonFinishBasic;
     if(!(Number(damage)>0)){
       const zeroId=Number(marker)/10000;
       if(Number.isSafeInteger(zeroId)&&zeroId>0){
-        ST.zeroById[zeroId]=(ST.zeroById[zeroId]||0)+1;
+        if(ST.zeroById[zeroId]!==undefined||Object.keys(ST.zeroById).length<64)
+          ST.zeroById[zeroId]=(ST.zeroById[zeroId]||0)+1;
         // Evasion accounting. A damage-0 event is the client reporting that the
         // cast produced nothing (a dodge carries flag 8 with damage 0, and the
         // marker still names the skill). It still consumed a cast, so it has to
@@ -4516,7 +4517,10 @@ __esmLocal238=dungeonFinishBasic;
     if(!candidate(id)&&!isBasic(id)){
       const amount=Number(damage),row=ST.foreignById[id];
       ST.foreignHits++;ST.foreignDamage+=amount;
-      if(row){row.hits++;row.damage+=amount;}else ST.foreignById[id]={hits:1,damage:amount};
+      if(row){row.hits++;row.damage+=amount;}
+      else if(Object.keys(ST.foreignById).length<64)ST.foreignById[id]={hits:1,damage:amount};
+      // Totals above still count; only the per-id table is capped so a
+      // long session with many foreign skill ids cannot grow it forever.
       reject('unsupported_skill');return;
     }
 
@@ -4624,7 +4628,11 @@ __esmLocal238=dungeonFinishBasic;
 
     metrics?.result(cast.serial,true,damage);settle(cast,true);
 
-    const k=key(cast.occ,id),set=ST.proofs.get(k)||new Set();set.add(cast.serial);ST.proofs.set(k,set);boundMap(ST.proofs,64);
+    const k=key(cast.occ,id),set=ST.proofs.get(k)||new Set();set.add(cast.serial);
+    // verified() only needs size>=minCastConfirmations; cap the serial
+    // set so a long session cannot grow it without bound.
+    while(set.size>Math.max(16,CFG.minCastConfirmations*4))set.delete(set.values().next().value);
+    ST.proofs.set(k,set);boundMap(ST.proofs,64);
 
     const observations=ST.evidence.get(k)||[];observations.push({castDistance:cast.distance,hitDistance:d});if(observations.length>100)observations.shift();ST.evidence.set(k,observations);boundMap(ST.evidence,64);
 
@@ -6826,10 +6834,11 @@ __esmLocal318=stop;
       .filter(row=>isTuyetHocSkill(Number(row?.[0]))).slice(0,16)
       .map(row=>({id:Number(row[0]),readyAt:Number(row[1]),ready:Number.isFinite(Number(row[1]))&&Number(row[1])<Date.now()}));
     return {
-      hitDiagnostics:JSON.parse(JSON.stringify(hitDiagnostics)),
-      foreignDamage:{hits:ST.foreignHits,damage:ST.foreignDamage,byId:JSON.parse(JSON.stringify(ST.foreignById)),
+      hitDiagnostics:{...hitDiagnostics,rejected:{...hitDiagnostics.rejected},
+        recent:hitDiagnostics.recent.map(x=>({...x})),thRecent:hitDiagnostics.thRecent.map(x=>({...x}))},
+      foreignDamage:{hits:ST.foreignHits,damage:ST.foreignDamage,byId:Object.fromEntries(Object.entries(ST.foreignById).map(([k,v])=>[k,{...v}])),
         note:'Our own damage from sources the selector cannot offer (learned off-row skills, marker-0 procs, mount line). Counted for reporting only: never calibRow, thMeasured or mixed. Off-row skills cannot be scheduled: the native combat component only dispatches what selectSkill() chose, and it never offers an id outside _rtt/_wet (measured: native_selector_cannot_offer_2016).'},
-      zeroDamage:{byId:JSON.parse(JSON.stringify(ST.zeroById)),unconfirmedById:JSON.parse(JSON.stringify(ST.unconfirmedById)),
+      zeroDamage:{byId:{...ST.zeroById},unconfirmedById:{...ST.unconfirmedById},
         note:'Both counters share one reset boundary (target change), so they are read as a pair. byId[id]>0 means the cast reached the server and missed; unconfirmedById[id]>byId[id] means that many casts were never processed at all.'},
       thHitGap:{gapsMs:ST.thHitAt.slice(1).map((t,i)=>t-ST.thHitAt[i]),count:ST.thHitAt.length,attemptBudget:thAttemptBudget(),seen:ST.thSeen,landed:ST.thLanded,
         note:'gapsMs is between damage numbers, not casts: one Tuyet Hoc cast can land the normal number plus the huixin/shens components 0..400 ms apart, so a 0-1 ms gap is one cast. seen/landed count casts only (expired vs uniquely matched); landed is independent of tqFive, so attemptBudget survives flag flips and stage changes.'},
@@ -6850,8 +6859,11 @@ __esmLocal318=stop;
       },
       burst:{
         enabled:burst.enabled,experimental:true,minBatchGapMs:Math.max(100,CFG.scanMs),maxSkillsPerBatch:8,
-        resultWaitScope:'per_skill',nativeRows:tuyetHocRows,lastPass:JSON.parse(JSON.stringify(burst.lastPass)),
-        batches:JSON.parse(JSON.stringify(burst.history)),
+        resultWaitScope:'per_skill',nativeRows:tuyetHocRows,lastPass:burst.lastPass?{...burst.lastPass,readyIds:burst.lastPass.readyIds?.slice(),attempted:burst.lastPass.attempted?.slice(),selectorRejected:burst.lastPass.selectorRejected?.slice(),confirmed:burst.lastPass.confirmed?.slice()}:null,
+        // Shallow copies with sliced arrays instead of a JSON round-trip
+        // of up to 30 batch groups on every report() call.
+        batches:burst.history.map(g=>({...g,readyIds:g.readyIds?.slice(),attempted:g.attempted?.slice(),
+          selectorRejected:g.selectorRejected?.slice(),confirmed:g.confirmed?.slice()})),
         note:'Client calls in one JS turn; matched damage is required for each skill. Not guaranteed simultaneous server execution. Native per-skill readiness is preserved.'
       },
       performance:metrics?.report()??null,build:__getKVPV20()?.build??null,

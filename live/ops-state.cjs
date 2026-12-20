@@ -78,7 +78,7 @@ function shortSha(value) {
 
 /* One bounded snapshot for .kvpv-live/ops-status.json: dashboard/popup read
  * this instead of guessing from MANIFEST + pending files separately. */
-function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory }) {
+function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory, updateCycleMs }) {
   return {
     at: Number.isFinite(at) ? at : Date.now(),
     diskBuild: String(diskBuild || '').slice(0, 32),
@@ -99,7 +99,8 @@ function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, ext
     recoveryHistory: Array.isArray(recoveryHistory)
       ? recoveryHistory.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0)
         .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
-      : []
+      : [],
+    updateCycleMs: Number.isFinite(updateCycleMs) && updateCycleMs >= 0 ? Math.round(updateCycleMs) : null
   };
 }
 
@@ -175,6 +176,73 @@ function recoveryStats(history) {
   return { count: values.length, p50Ms: values[Math.floor((values.length - 1) / 2)], maxMs: values[values.length - 1] };
 }
 
+/* Is our unpacked extension actually loaded in a Chrome profile?
+ * Secure Preferences (read-only) lists extensions.settings.<id>.path;
+ * state 1 = enabled. Path compare is slash/case-insensitive. */
+function normalizeWinPath(p) {
+  return String(p || '').replace(/\\/g, '/').replace(/\/{2,}/g, '/').replace(/\/+$/, '').toLowerCase();
+}
+function findUnpackedExtension(prefs, expectedPath) {
+  const settings = prefs && prefs.extensions && prefs.extensions.settings;
+  if (!settings || typeof settings !== 'object') return { found: false, enabled: false, id: null };
+  const want = normalizeWinPath(expectedPath);
+  for (const [id, entry] of Object.entries(settings)) {
+    if (!entry || typeof entry !== 'object') continue;
+    if (normalizeWinPath(entry.path) === want) {
+      return { found: true, enabled: entry.state === 1, id: String(id).slice(0, 32) };
+    }
+  }
+  return { found: false, enabled: false, id: null };
+}
+
+/* Chrome extension ID from manifest "key": SHA-256 of the DER public key,
+ * first 16 bytes, each nibble mapped 0-15 -> a-p. Same algorithm
+ * install.ps1 uses for allowed_origins; doctor compares it against the
+ * ID actually present in a profile's Secure Preferences. */
+function extensionIdFromKey(key) {
+  if (typeof key !== 'string' || !/^[A-Za-z0-9+/=\s]+$/.test(key)) return null;
+  let der;
+  try { der = Buffer.from(key, 'base64'); } catch (_) { return null; }
+  if (!der.length) return null;
+  const hash = require('node:crypto').createHash('sha256').update(der).digest();
+  let id = '';
+  for (let i = 0; i < 16; i++) id += String.fromCharCode(97 + (hash[i] >> 4), 97 + (hash[i] & 15));
+  return id;
+}
+
+/* Recovery trend: p50 of the recent half vs the older half of history.
+ * Warn only when recent is both >1.5x older and over 60s, so fast noise
+ * does not cry wolf. Needs at least 4 samples. */
+function recoveryTrend(history) {
+  const values = (Array.isArray(history) ? history : [])
+    .map(r => r && r.recoveryMs).filter(v => Number.isFinite(v) && v >= 0);
+  if (values.length < 4) return { level: 'insufficient', olderP50Ms: null, recentP50Ms: null };
+  const half = Math.floor(values.length / 2);
+  const olderP50Ms = recoveryStats(values.slice(0, half).map(ms => ({ recoveryMs: ms }))).p50Ms;
+  const recentP50Ms = recoveryStats(values.slice(half).map(ms => ({ recoveryMs: ms }))).p50Ms;
+  const warn = recentP50Ms > olderP50Ms * 1.5 && recentP50Ms > 60000;
+  return { level: warn ? 'warn' : 'stable', olderP50Ms, recentP50Ms };
+}
+
+/* Repair only allowed_origins in the native host manifest; name/path/type
+ * are install-owned and preserved. Returns changed=false when already
+ * correct or input is unusable. */
+function repairHostManifest(manifest, extensionId, expectedExePath) {
+  if (!manifest || typeof manifest !== 'object' || !/^[a-p]{32}$/.test(String(extensionId || ''))) {
+    return { changed: false, manifest };
+  }
+  const want = ['chrome-extension://' + extensionId + '/'];
+  const current = Array.isArray(manifest.allowed_origins) ? manifest.allowed_origins : [];
+  const originsOk = current.length === 1 && current[0] === want[0];
+  // Repo moved directory: manifest path points at a dead exe and Chrome
+  // cannot start the host at all. Repair to the exe beside this host.
+  const pathOk = !expectedExePath || normalizeWinPath(manifest.path) === normalizeWinPath(expectedExePath);
+  if (originsOk && pathOk) return { changed: false, manifest };
+  const next = { ...manifest, allowed_origins: want };
+  if (!pathOk) next.path = String(expectedExePath);
+  return { changed: true, manifest: next };
+}
+
 module.exports = {
   EXTENSION_FILES,
   extensionStampFromContents,
@@ -188,5 +256,9 @@ module.exports = {
   recoveryHealth,
   appendRecoveryHistory,
   recoveryStats,
+  findUnpackedExtension,
+  extensionIdFromKey,
+  recoveryTrend,
+  repairHostManifest,
   buildOpsStatus
 };

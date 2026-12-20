@@ -258,3 +258,28 @@ test('TQ status probe skipped off stage, kept on type-35 (lane5 r15)', async () 
   api.status();
   assert.equal(tq, 1, 'type-35 stage still probes TQ scope');
 });
+
+test('expedition curScene probe zero off type-74 (lane5 r16)', async () => {
+  let curSceneReads = 0;
+  const api = await load(g => {
+    Object.defineProperty(g._Ba._$a.SceneUtil, 'curScene',
+      { get: () => { curSceneReads++; return 0; } });
+  });
+  assert.equal(api.status().kind, 'OUTSIDE');
+  assert.equal(curSceneReads, 0, 'no curScene cfg lookup off expedition maps');
+});
+
+test('statusLite skips nested status copy (lane5 r17)', async () => {
+  let bossReads = 0;
+  const detail = {};
+  Object.defineProperty(detail, 'boss',
+    { enumerable: true, get: () => { bossReads++; return 'a'; } });
+  const api = await load(g => {
+    g._Ba._$a._yo.ins.isInMission = true;
+    g.KVPV_TQ_SCOPE = { status: () => ({ inside: false, detail }) };
+  });
+  api.statusLite();
+  assert.equal(bossReads, 0, 'lite gate never copies nested detail');
+  api.status();
+  assert.ok(bossReads > 0, 'full status still copies nested detail');
+});

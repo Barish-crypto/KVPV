@@ -1,12 +1,12 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demoUnifiedSnapshot, runAll, summarizeSession } from './unified-snapshot.mjs';
+import { demoUnifiedSnapshot, runAll, summarizeSession, touchesTrend, buildVerdict, summaryLine } from './unified-snapshot.mjs';
 
 const NOW = Date.parse('2026-12-20T10:00:00+07:00');
 
-test('một snapshot chung nuôi đủ 8 module quyết định', () => {
+test('một snapshot chung nuôi đủ 10 module quyết định', () => {
   const all = runAll(demoUnifiedSnapshot(NOW), { now: NOW });
-  assert.equal(all.modules, 8);
+  assert.equal(all.modules, 10);
   assert.ok(all.results.dailyReport);
   assert.ok(all.results.whyPanel);
   assert.ok(all.results.healthCard);
@@ -36,6 +36,65 @@ test('thiếu mẫu: unknown, không kết luận', () => {
 
 test('snapshot rỗng: runAll không crash, module tự báo unknown', () => {
   const all = runAll({}, { now: NOW });
-  assert.equal(all.modules, 8);
+  assert.equal(all.modules, 10);
   assert.equal(all.results.session.verdict, 'unknown');
+});
+
+test('pin vòng 16: xu hướng chạm người cải thiện/xấu đi/ít dữ liệu', () => {
+  const H = 3600000;
+  const improving = touchesTrend([
+    { at: NOW - 4 * H, touches: 0 }, { at: NOW - 3 * H, touches: 4 },
+    { at: NOW - 2 * H, touches: 8 }, { at: NOW - H, touches: 9 },
+    { at: NOW, touches: 10 },
+  ]);
+  assert.equal(improving.verdict, 'improving');
+  assert.ok(improving.secondTouchesPerHour < improving.firstTouchesPerHour);
+  const worsening = touchesTrend([
+    { at: NOW - 4 * H, touches: 0 }, { at: NOW - 3 * H, touches: 1 },
+    { at: NOW - 2 * H, touches: 2 }, { at: NOW - H, touches: 6 },
+    { at: NOW, touches: 10 },
+  ]);
+  assert.equal(worsening.verdict, 'worsening');
+  assert.equal(touchesTrend([{ at: NOW, touches: 1 }]).verdict, 'unknown');
+  assert.equal(touchesTrend([
+    { at: NOW - 60000, touches: 0 }, { at: NOW - 40000, touches: 1 },
+    { at: NOW - 20000, touches: 2 }, { at: NOW, touches: 3 },
+  ]).verdict, 'unknown');
+});
+
+test('pin vòng 17: thẻ giữ/rollback theo build', () => {
+  const H = 3600000;
+  const worse = buildVerdict([
+    { at: NOW - 4 * H, build: 'old', tasksDone: 0, errors: 0, touches: 0 },
+    { at: NOW - 2 * H, build: 'old', tasksDone: 20, errors: 2, touches: 2 },
+    { at: NOW - H, build: 'new', tasksDone: 20, errors: 2, touches: 2 },
+    { at: NOW, build: 'new', tasksDone: 30, errors: 6, touches: 6 },
+  ]);
+  assert.equal(worse.verdict, 'consider_rollback');
+  const better = buildVerdict([
+    { at: NOW - 4 * H, build: 'old', tasksDone: 0, errors: 0, touches: 0 },
+    { at: NOW - 2 * H, build: 'old', tasksDone: 20, errors: 4, touches: 4 },
+    { at: NOW - H, build: 'new', tasksDone: 20, errors: 4, touches: 4 },
+    { at: NOW, build: 'new', tasksDone: 32, errors: 5, touches: 5 },
+  ]);
+  assert.equal(better.verdict, 'keep');
+  assert.equal(buildVerdict([{ at: NOW, build: 'x', tasksDone: 1 }]).verdict, 'unknown');
+});
+
+test('pin vòng 18: một dòng monitor, rollback đứng đầu, trần 160 ký tự', () => {
+  const H = 3600000;
+  const snap = demoUnifiedSnapshot(NOW);
+  snap.session.samples = [
+    { at: NOW - 4 * H, build: 'old', tasksDone: 0, errors: 0, touches: 0 },
+    { at: NOW - 2 * H, build: 'old', tasksDone: 20, errors: 2, touches: 2 },
+    { at: NOW - H, build: 'newbuild123', tasksDone: 20, errors: 2, touches: 2 },
+    { at: NOW, build: 'newbuild123', tasksDone: 30, errors: 6, touches: 6 },
+  ];
+  const line = summaryLine(snap, { now: NOW });
+  assert.ok(line.startsWith('⚠ cân nhắc rollback'), line);
+  assert.ok(line.length <= 160, line);
+  assert.match(line, /chạm còn/);
+  const empty = summaryLine({}, { now: NOW });
+  assert.ok(empty.length <= 160);
+  assert.match(empty, /cập nhật/);
 });

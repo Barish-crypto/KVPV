@@ -87,7 +87,7 @@ export function initialize(){
 
     requests:carry?.actor===actor?carry.requests:0,skipCache:new Map(),closeSeen:new Map(carry?.actor===actor?carry.closeSeen:[]),
     skipSeen:new Map(carry?.actor===actor?carry.skipSeen:[]),
-    skippedCloseMs:carry?.actor===actor&&Number.isFinite(carry.skippedCloseMs)?carry.skippedCloseMs:20000,
+    skippedCloseMs:carry?.actor===actor&&Number.isFinite(carry.skippedCloseMs)?Math.min(30000,Math.max(0,carry.skippedCloseMs)):20000,
     reason:'starting',lastError:'',skipped:[],history:[],
     disconnectAuto:carry?.actor===actor?carry.disconnectAuto!==false:true};
 
@@ -95,12 +95,30 @@ export function initialize(){
   // openTable (675 disconnect notice especially): isOpened is the fallback.
   const FIXED_IDS=Object.freeze([118,372,802,92,12,22,23,49,50,2013,1293,675]);
   const FIXED_SET=new Set(FIXED_IDS);
+  // Permanent HUD panels (live log + native unclose list): opening one
+  // never needs a popup tick wake.
+  const HUD_IDS=new Set([1,2,3,4,5,6,28,692]);
+
 
   const ui=__captureESMFunction((__esmLocal1=(()=>(W.KVPV_NATIVE?.panelManager()??W._ft?._Y4n?.ins))),"ui");
 
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
-  const norm=__captureESMFunction((__esmLocal3=(text=>String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase())),"norm");
+  // Short strings (button labels, titles) repeat every tick for every
+  // panel; cache their normalization. Long content is never cached.
+  const normCache=new Map();
+  const norm=text=>{
+    const raw=String(text??'');
+    if(raw.length<=64){
+      const hit=normCache.get(raw);
+      if(hit!==undefined)return hit;
+      const value=raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase();
+      if(normCache.size>=64)normCache.delete(normCache.keys().next().value);
+      normCache.set(raw,value);
+      return value;
+    }
+    return raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase();
+  };
 
   // Parenthesized figure is normally a countdown, which overshoots
   // negative live ("Dong y (-1)" on the failure popup, 2026-12-15);
@@ -143,7 +161,7 @@ __esmLocal5=detach;
   // to handle it; the same showing still skipped after skippedCloseMs is
   // closed (declined) — never agreed, so no spend and no no-touch upgrade.
   // User-UI window and an explicit disconnectAuto=false are respected.
-  function noteSkip(manager,id,panel,generation,reason){
+  function noteSkip(manager,id,panel,generation,reason,urgent){
     const now=Date.now(),prev=S.skipSeen.get(id);
     // Native WinMgr.open on an already-open panel only re-params it, but our
     // hook bumps generation each call; keying dwell on generation let spam
@@ -160,7 +178,7 @@ __esmLocal5=detach;
     // a skipped paid/unverified box with "Dong y(n)" must be declined now,
     // not after the dwell, or the game spends by itself.
     const countdown=/\(\s*\d+\s*\)\s*$/.test(String(panel?.okBtn?.label??''));
-    if(!countdown&&now-since<S.skippedCloseMs)return false;
+    if(!urgent&&!countdown&&now-since<S.skippedCloseMs)return false;
     if(id===675&&S.disconnectAuto!==true)return false;
     if(now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     const cancel=panel?.cancelBtn;
@@ -189,7 +207,13 @@ __esmLocal6=schedule;
     // unbounded wrapper chain until every open() blew the call stack
     // (live RangeError 2026-12-19, _iAh.wrapped <-> _iAh.fn). If our hook is
     // anywhere in the __KVPV_ORIGINAL chain, it is already installed.
-    if(S.hook?.obj===manager){for(let f=manager?.open;f;f=f.__KVPV_ORIGINAL)if(f===S.hook.fn)return;}
+    if(S.hook?.obj===manager){
+      // Top of chain unchanged since last verified walk: skip re-walking
+      // it every tick. A new wrapper on top changes identity and re-walks.
+      if(manager?.open===S.hook.topSeen)return;
+      for(let f=manager?.open;f;f=f.__KVPV_ORIGINAL)
+        if(f===S.hook.fn){S.hook.topSeen=manager.open;return;}
+    }
 
     detach();if(typeof manager?.open!=='function')return;
 
@@ -197,10 +221,10 @@ __esmLocal6=schedule;
 
     const native=manager.open,fn=__captureESMFunction((__esmLocal9=(function(id,...args){const result=native.call(this,id,...args),key=Number(id);
 
-      S.generations.set(key,(S.generations.get(key)||0)+1);if(S.generations.size>200)S.generations.delete(S.generations.keys().next().value);schedule();return result;})),"fn");
+      S.generations.set(key,(S.generations.get(key)||0)+1);if(S.generations.size>200)S.generations.delete(S.generations.keys().next().value);if(!HUD_IDS.has(key))schedule();return result;})),"fn");
 
     fn.__KVPV_ORIGINAL=native;fn.__KVPV_POPUP_HOOK=true;
-    Object.defineProperty(manager,'open',{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});S.hook={obj:manager,fn,descriptor};
+    Object.defineProperty(manager,'open',{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});S.hook={obj:manager,fn,descriptor,topSeen:fn};
 
   }
 __esmLocal8=attach;
@@ -338,10 +362,11 @@ __esmLocal8=attach;
       // serving the stale skip reason for that showing forever.
       let skipHash=5381;for(let i=0;i<rawContent.length;i++)skipHash=((skipHash<<5)+skipHash+rawContent.charCodeAt(i))|0;
       const skipSig=rawContent.length+':'+skipHash,cachedSkip=S.skipCache.get(id);
-      if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason,title:cachedSkip.title||''});noteSkip(manager,id,panel,generation,cachedSkip.reason);continue;}
+      const countdownUrgent=()=>{const cd=Number(norm(button.label).match(/\(\s*(\d+(?:\.\d+)?)\s*\)/)?.[1]||0);return cd>0&&cd<=60;};
+      if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason,title:cachedSkip.title||''});noteSkip(manager,id,panel,generation,cachedSkip.reason,countdownUrgent());continue;}
       const skipTitle=String(panel.titleTxt?.text||panel.tittle2?.text||panel.title||'')
         .replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
-      const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason,title:skipTitle});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason,title:skipTitle});noteSkip(manager,id,panel,generation,reason);};
+      const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason,title:skipTitle});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason,title:skipTitle});noteSkip(manager,id,panel,generation,reason,countdownUrgent());};
       const content=norm(rawContent);
       // Reward-choice panels are never auto-agreed, even with Chi tiêu 0.
       if(id===138||id===1766){rememberSkip('no_touch_reward_choice_panel');continue;}
@@ -376,6 +401,22 @@ __esmLocal8=attach;
       // even next to an explicit "Chi tieu 0" (lane 20 safety).
       const paidScan=content.replace(/\bmien phi\b/g,'');
       const paidText=/\b(knb|nguyen bao|tien ngoc|kim cuong|yuanbao|ingot|nap tien|thanh toan|mua|tieu hao|tieu ton|chi phi|phi|so tien|tong tien|gia mua|gia ban)\b/.test(paidScan)||
+        /\d+\s*(dong|vang|xu)\b/.test(paidScan)||
+        /\d+\s*k\b/.test(paidScan)||
+        /\bgia\s*[:]?\s*\d/.test(paidScan)||
+        /\bton\s*[:]?\s*\d/.test(paidScan)||
+        /\bcan\s*[:]?\s*\d/.test(paidScan)||
+        /\bnop\s*[:]?\s*\d/.test(paidScan)||
+        /\bban\s*[:]?\s*\d/.test(paidScan)||
+        /\bgui\s*[:]?\s*\d/.test(paidScan)||
+        /\btru\s*[:]?\s*\d/.test(paidScan)||
+        /\bdat\s*[:]?\s*\d/.test(paidScan)||
+        /\bcuoc\s*[:]?\s*\d/.test(paidScan)||
+        /\bvay\s*[:]?\s*\d/.test(paidScan)||
+        /\bthue\s*[:]?\s*\d/.test(paidScan)||
+        /\bgop\s*[:]?\s*\d/.test(paidScan)||
+        /\btra\s*[:]?\s*\d/.test(paidScan)||
+        /\bchuoc\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.
@@ -393,6 +434,8 @@ __esmLocal8=attach;
       // positive number in the label is a price (lane 20 round 16).
       const labelPositive=Number(norm(button.label).match(/\(\s*(\d+(?:\.\d+)?)\s*\)/)?.[1]||0);
       if(labelPositive>60&&!result){rememberSkip('potential_currency_cost');continue;}
+      const labelK=/\(\s*\d+(?:\.\d+)?\s*k\s*\)/.test(norm(button.label));
+      if(labelK&&!result){rememberSkip('potential_currency_cost');continue;}
 
       const nativeGeneric=id===12&&typeof panel._aBn==='function';
       const information=id===12&&typeof panel._oBn?.run!=='function';
@@ -462,17 +505,38 @@ __esmLocal10=tick;
 
   
 
-  function beforeTask(){if(!S.enabled||!owned())return false;const now=Date.now();
-
-    if(now-S.lastPriorityScan>=200){S.lastPriorityScan=now;if(tick()===true)return true;} // 50ms let 66 callers drive tick 20x/s
-
+  function beforeTask(){
+    // Halt is checked first and never cached; inside the 10ms priority
+    // window the answer is already true, so 66 callers skip owned().
+    if(!S.enabled||W.__KVPV_UNIVERSAL_HALTED)return false;
+    const now=Date.now();
+    if(now<S.priorityUntil)return true;
+    if(now-S.lastPriorityScan>=200){S.lastPriorityScan=now;
+      if(owned()&&tick()===true)return true;} // 200ms scan shared by callers
     return now<S.priorityUntil;}
 __esmLocal13=beforeTask;
 
 
-  function status(){return {enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'close_after_dwell',skippedCloseMs:S.skippedCloseMs,asynchronous:true,pollMs:200,requests:S.requests,
-
-    reason:S.reason,lastError:S.lastError,skipped:S.skipped.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")),history:S.history.map(__captureESMFunction((__esmLocal16=(x=>({...x}))),""))};}
+  // Cached by the fields that can change between reads: monitor polls
+  // status() and copying 60 history + skipped objects each time was churn.
+  let statusCache=null;
+  function status(){
+    const last=S.history[S.history.length-1];
+    if(statusCache&&statusCache.skipped===S.skipped&&
+       statusCache.skippedLength===S.skipped.length&&
+       statusCache.historyLength===S.history.length&&statusCache.last===last&&
+       statusCache.reason===S.reason&&statusCache.requests===S.requests&&
+       statusCache.enabled===S.enabled&&statusCache.confirmAll===S.confirmAll&&
+       statusCache.disconnectAuto===S.disconnectAuto&&
+       statusCache.skippedCloseMs===S.skippedCloseMs&&
+       statusCache.lastError===S.lastError)return statusCache.value;
+    const value={enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'close_after_dwell',skippedCloseMs:S.skippedCloseMs,asynchronous:true,pollMs:200,requests:S.requests,
+      reason:S.reason,lastError:S.lastError,skipped:S.skipped.map(x=>({...x})),history:S.history.map(x=>({...x}))};
+    statusCache={skipped:S.skipped,skippedLength:S.skipped.length,
+      historyLength:S.history.length,last,reason:S.reason,requests:S.requests,
+      enabled:S.enabled,confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,
+      skippedCloseMs:S.skippedCloseMs,lastError:S.lastError,value};
+    return value;}
 __esmLocal14=status;
   // Cheap read for context heartbeat: no history/skipped object copies.
   // Cached by skipped-array identity+length: tick replaces S.skipped each
@@ -516,7 +580,7 @@ __esmLocal18=start;
 
 
   W.KVPV_CONFIRM_POPUPS=Object.freeze({start,stop,status,statusLite,summary,sync:schedule,beforeTask,
-    configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Confirm popups config must be an object');if(config.disconnectAuto!==undefined){if(typeof config.disconnectAuto!=='boolean')throw Error('Confirm popups disconnectAuto must be boolean');S.disconnectAuto=config.disconnectAuto;S.skipCache.clear();}if(config.skippedCloseMs!==undefined){const ms=Number(config.skippedCloseMs);if(!Number.isFinite(ms)||ms<0||ms>300000)throw Error('Confirm popups skippedCloseMs must be 0..300000');S.skippedCloseMs=ms;}schedule();return status();},
+    configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Confirm popups config must be an object');if(config.disconnectAuto!==undefined){if(typeof config.disconnectAuto!=='boolean')throw Error('Confirm popups disconnectAuto must be boolean');S.disconnectAuto=config.disconnectAuto;S.skipCache.clear();}if(config.skippedCloseMs!==undefined){const ms=Number(config.skippedCloseMs);if(!Number.isFinite(ms)||ms<0||ms>30000)throw Error('Confirm popups skippedCloseMs must be 0..30000');S.skippedCloseMs=ms;}schedule();return status();},
 
     setAll(value){
 __esmLocal19=__captureESMMethod(this,"setAll","init");

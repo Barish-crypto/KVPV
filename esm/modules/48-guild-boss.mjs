@@ -240,7 +240,13 @@ __esmLocal11=restore;
 
   if(p.enterSent&&p.enterAt&&Date.now()-p.enterAt>ENTRY_PENDING_MAX_MS){
    failEntry(p);restore();release();S.reason='team_boss_entry_ack_timeout';return;}
-  if(!p.enterSent&&typeof rpc?.rqEtScene==='function'){p.enterSent=true;p.enterAt=Date.now();rpc.rqEtScene(3301);}
+  // Entry retry inside the ACK window: one swallowed rqEtScene used to
+  // burn the whole 60s, fatal when little inspiration time remained.
+  if(typeof rpc?.rqEtScene==='function'&&(!p.enterSent||
+     (Number(p.enterTries||1)<3&&Date.now()-Number(p.enterLastAt||p.enterAt||0)>=20000))){
+   if(!p.enterSent){p.enterSent=true;p.enterAt=Date.now();p.enterTries=1;}
+   else p.enterTries=Number(p.enterTries||1)+1;
+   p.enterLastAt=Date.now();rpc.rqEtScene(3301);}
 
   S.reason=Date.now()-p.at>30000?'team_boss_entry_timeout_no_retry':'waiting_team_boss_entry_ack';
 

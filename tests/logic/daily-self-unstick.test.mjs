@@ -177,7 +177,7 @@ test('watchdog tổng quát: vân tay step+scene đứng 600s tự finish backof
     assert.match(src, /t-wd\.since>600000/);
     assert.match(src, /Math\.min\(1800000,120000\*2\*\*Math\.min\(4,fails-1\)\)/);
     assert.match(src, /if\(jobWatchdog\(j,t\)\)return;/);
-    assert.match(src, /\['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'\]\.includes\(j\.type\)/);
+    assert.match(src, /TIMED_JOB_TYPES=\['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'\]/);
   }
 });
 
@@ -193,6 +193,42 @@ test('remainingWork: trong slot cứng nhưng server chưa mở thì deferred, k
   const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
   assert.match(fn, /else if\(d\.remaining>0&&!d\.open&&!d\.inside\)waitingOpen\('daotri','Đào Nguyên Dao Trì',w\);/);
   assert.match(fn, /else if\(Number\(reward\.remainTimes\)>0&&!timedData\('tientuyen'\)\.open\)waitingOpen\('tientuyen','BOSS Chiến Tuyến',w\);/);
+});
+
+test('remainingWork: unknown boss đối chiếu RP native, không unknown mù', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /const rpClassify=\(id,label,rpId\)=>\{/);
+  assert.match(fn, /if\(red\(rpId\)\)act\(id,label,'remaining_rp_'\+rpId\);/);
+  assert.match(fn, /else add\(id,label,'deferred','rp_off_recheck',at\+60000\);/);
+  for (const [id, rp] of [['thanthu', 561], ['bossnhom', 36], ['manhoang', 44], ['yeuvuong', 37]])
+    assert.match(fn, new RegExp(`rpClassify\\('${id}','[^']+',${rp}\\)`));
+});
+
+test('ngoài 05-17h: job untimed tự nhả, redDotDispatch không dispatch boss đêm', () => {
+  for (const src of [core, engine]) {
+    assert.match(src, /if\(job&&!TIMED_JOB_TYPES\.includes\(job\.type\)\)\{/);
+    assert.match(src, /finish\(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng'\);/);
+  }
+  assert.match(core, /const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)\n      return \{handled:false,reason:'night_pause_untimed_daily'\};/);
+});
+
+test('manual/idle 04: ngoài 05-17h không dispatch/follow smelt đêm', () => {
+  const tick = slice(engine, '  function tick() {', '  function start(opts) {');
+  assert.match(tick, /if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return;\n\n      try\{if\(job\)\{if\(job\.type==='smelt'\)follow\(\);\}else dispatch\(\);\}/);
+});
+
+test('begin() là choke-point: untimed ngoài 05-17h không tạo job, enter không gửi RPC', () => {
+  for (const src of [core, engine]) {
+    assert.match(src, /function begin\(type, step, target=\{\}\) \{\n(?:\n)?    const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(!TIMED_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return false;/);
+    assert.match(src, /if\(!begin\(type,'entering',target\)\)return;/);
+  }
+});
+
+test('follow: job timed ngoài mọi slot + ân hạn 15p và tuổi >2h tự nhả', () => {
+  for (const src of [core, engine]) {
+    assert.match(src, /const TIMED_SLOTS=\{tientuyen:\[\[720,745\],\[1290,1320\]\],lanhdia:\[\[750,765\]\],daotri:\[\[1140,1170\]\],vinhdu:\[\[1185,1200\]\],tula:\[\[1230,1245\]\],dinhcao:\[\[1260,1290\]\],honghoang:\[\[690,720\],\[1245,1260\]\]\};/);
+    assert.match(src, /if\(TIMED_SLOTS\[j\.type\]&&t-j\.started>7200000&&!TIMED_SLOTS\[j\.type\]\.some\(\(\[a,b\]\)=>minute>=a-15&&minute<b\+15\)\)\n      return finish\(false,'job timed quá slot \+ ân hạn, tự nhả'\);/);
+  }
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

@@ -670,7 +670,9 @@ __esmLocal8=stop;
 function start(){S.enabled=true;if(!owned())S.reason='waiting_actor';if(S.timer===null&&typeof W.setInterval==='function'){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}return status();}
 __esmLocal9=start;
 
-W.KVPV_RANGE_KEEP310=Object.freeze({tick,start,stop,status});
+function statusLite(){return {enabled:S.enabled,reason:S.reason,scope:S.scope,
+ distance:S.distance,timer:S.timer!==null,blockedApproaches,error:S.error};}
+W.KVPV_RANGE_KEEP310=Object.freeze({tick,start,stop,status,statusLite});
 start();
 })),""))();
 

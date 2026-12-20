@@ -439,7 +439,11 @@ __esmLocal17=stop;
  void tick();return state();}
 __esmLocal18=start;
 
- W.KVPV_COMBAT_ENGINE=Object.freeze({start,stop,tick,status:state,skillIds:ids.slice()});
+ // Cheap poll surface: state() slices knownSkillIds/confirmedRanged and
+ // spreads reasonCounts on every call.
+ function statusLite(){return {enabled:S.enabled,armed:S.armed,reason:S.reason,
+  casts:S.casts,lastSkill:S.lastSkill,error:S.error};}
+ W.KVPV_COMBAT_ENGINE=Object.freeze({start,stop,tick,status:state,statusLite,skillIds:ids.slice()});
  // Startup is timerless in preflight; in the real game, arm once and wait for boss scope.
  start();
 })),""))();

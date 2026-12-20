@@ -154,7 +154,13 @@ __esmLocal4=idle;
 
   if(m.isChampion===true&&[1,2,3].includes(Number(m.stageStat))){
 
-   if(idle()&&m.keepOutSize===false&&typeof rpc?.reqKeepOutSize==='function')once(day+'/keep-champion',__captureESMFunction((__esmLocal9=(()=>rpc.reqKeepOutSize(1))),""));
+   if(idle()&&m.keepOutSize===false&&typeof rpc?.reqKeepOutSize==='function'){
+    // keepOutSize is a toggle setting, not a reward: a swallowed ACK
+    // used to lose the whole day via the once key. Retry every 20min
+    // while the server still reports false.
+    const k=day+'/keep-champion',at=Number(attempts[k]||0);
+    if(!at||Date.now()-at>=20*60*1000){delete attempts[k];S.keepRetries=(S.keepRetries||0)+1;once(k,__captureESMFunction((__esmLocal9=(()=>rpc.reqKeepOutSize(1))),""));}
+   }
 
    S.reason='champion_wait_native_round';return;
 
