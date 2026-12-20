@@ -68,9 +68,9 @@ function resolveBind(env = process.env) {
 }
 
 // ---------- token ----------
-function tokenFile(root) { return path.join(root, '.kvpv-live', 'bridge-token.txt'); }
-function loadOrCreateToken(root) {
-  const file = tokenFile(root);
+function tokenFile(root, name = 'bridge-token.txt') { return path.join(root, '.kvpv-live', name); }
+function loadOrCreateToken(root, name = 'bridge-token.txt') {
+  const file = tokenFile(root, name);
   try {
     const existing = fs.readFileSync(file, 'utf8').trim();
     if (/^[0-9a-f]{64}$/.test(existing)) return { token: existing, created: false, file };
@@ -80,8 +80,8 @@ function loadOrCreateToken(root) {
   fs.writeFileSync(file, token + '\n', { mode: 0o600 });
   return { token, created: true, file };
 }
-function rotateToken(root) {
-  const file = tokenFile(root);
+function rotateToken(root, name = 'bridge-token.txt') {
+  const file = tokenFile(root, name);
   const token = crypto.randomBytes(32).toString('hex');
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, token + '\n', { mode: 0o600 });
@@ -216,20 +216,28 @@ function createBridgeServer(opts = {}) {
   const bind = opts.bind || resolveBind(env);
   const port = Number(opts.port ?? env.KVPV_BRIDGE_PORT ?? DEFAULT_PORT);
   const rawInput = opts.rawInput ?? (env.KVPV_BRIDGE_RAW_INPUT === '1');
+  // Console relay mode (Abigail refused Tailscale, 2026-12-20): this
+  // instance is exposed through an SSH tunnel (localhost.run, built into
+  // Windows OpenSSH) so Muse can read the in-game console remotely.
+  // It must therefore serve ONLY GET /api/console, with its own relay
+  // token (never the control bridge token), so a leaked relay URL/token
+  // can read scrubbed console lines and nothing else.
+  const consoleOnly = opts.consoleOnly ?? (env.KVPV_BRIDGE_CONSOLE_ONLY === '1');
+  const tokenName = consoleOnly ? 'relay-token.txt' : 'bridge-token.txt';
   const deps = opts.deps || defaultDeps(root);
   const now = opts.now || (() => Date.now());
   const heartbeatTimeoutMs = opts.heartbeatTimeoutMs || HEARTBEAT_TIMEOUT_MS;
-  let token = opts.token ? opts.token : loadOrCreateToken(root).token;
+  let token = opts.token ? opts.token : loadOrCreateToken(root, tokenName).token;
   let tokenMtimeMs = 0;
   // rotate-token writes the file from another process: hot-reload on change
   // so the old token really dies without a bridge restart.
   function currentToken() {
     if (!opts.token) {
       try {
-        const st = fs.statSync(tokenFile(root));
+        const st = fs.statSync(tokenFile(root, tokenName));
         if (st.mtimeMs !== tokenMtimeMs) {
           tokenMtimeMs = st.mtimeMs;
-          const fresh = fs.readFileSync(tokenFile(root), 'utf8').trim();
+          const fresh = fs.readFileSync(tokenFile(root, tokenName), 'utf8').trim();
           if (/^[0-9a-f]{64}$/.test(fresh)) token = fresh;
         }
       } catch (_) {}
@@ -487,6 +495,10 @@ function createBridgeServer(opts = {}) {
       }
       state.authFailures.delete(source);
 
+      if (consoleOnly && !(req.method === 'GET' && route === '/api/console')) {
+        return sendJson(res, 403, { ok: false, error: 'console_only_relay' });
+      }
+
       if (req.method === 'GET' && route === '/api/health') {
         if (!rateOk('read', 2)) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
         const snap = await deps.snapshot();
@@ -580,7 +592,7 @@ function createBridgeServer(opts = {}) {
   });
 
   return {
-    server, state, bind, port, sessionId, journalFile,
+    server, state, bind, port, sessionId, journalFile, consoleOnly,
     trace,
     listen: () => new Promise(resolve => server.listen(port, bind, () => resolve(server.address()))),
     close: () => new Promise(resolve => {
@@ -599,9 +611,12 @@ if (require.main === module) {
     process.exit(0);
   }
   const env = process.env;
+  if (process.argv[2] === 'console-relay') env.KVPV_BRIDGE_CONSOLE_ONLY = '1';
+  if (env.KVPV_BRIDGE_CONSOLE_ONLY === '1' && !env.KVPV_BRIDGE_PORT) env.KVPV_BRIDGE_PORT = '3941';
   let bind;
   try { bind = resolveBind(env); } catch (e) { console.error('[KVPV Bridge] ' + e.message); process.exit(1); }
-  const { token, created, file } = loadOrCreateToken(ROOT);
+  const consoleOnly = env.KVPV_BRIDGE_CONSOLE_ONLY === '1';
+  const { token, created, file } = loadOrCreateToken(ROOT, consoleOnly ? 'relay-token.txt' : 'bridge-token.txt');
   const bridge = createBridgeServer({ bind }); // no fixed token: rotate-token hot-reloads
   bridge.listen().then(addr => {
     console.log(`[KVPV Bridge] http://${addr.address}:${addr.port} (bind ${bind}, raw input ${env.KVPV_BRIDGE_RAW_INPUT === '1' ? 'BAT' : 'TAT'})`);
@@ -611,7 +626,13 @@ if (require.main === module) {
     } else {
       console.log('[KVPV Bridge] Dung token cu trong ' + file + ' (rotate: node bridge/server.cjs rotate-token).');
     }
-    console.log('[KVPV Bridge] Dang nhap game truoc, roi bao Muse "vao di". Dong cua so nay = dung bridge.');
+    if (consoleOnly) {
+      console.log('[KVPV Relay] Console-only: chi GET /api/console, token relay rieng o ' + file);
+      console.log('[KVPV Relay] Mo tunnel (cua so khac): ssh -o StrictHostKeyChecking=accept-new -R 80:127.0.0.1:' + addr.port + ' nokey@localhost.run');
+      console.log('[KVPV Relay] Gui Muse URL https://....lhr.life in ra + token relay. Dong cua so = dung relay.');
+    } else {
+      console.log('[KVPV Bridge] Dang nhap game truoc, roi bao Muse "vao di". Dong cua so nay = dung bridge.');
+    }
   });
   const shutdown = async () => {
     console.log('[KVPV Bridge] Dang dung: all_off truoc khi thoat...');
@@ -624,6 +645,6 @@ if (require.main === module) {
 }
 
 module.exports = {
-  createBridgeServer, resolveBind, isLoopback, isTailnetIp, detectTailnetIp,
+  createBridgeServer, resolveBind, tokenFile, isLoopback, isTailnetIp, detectTailnetIp,
   loadOrCreateToken, rotateToken, tokenMatches, DEFAULT_PORT, HEARTBEAT_TIMEOUT_MS
 };

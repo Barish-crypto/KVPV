@@ -47,6 +47,7 @@ async function startBridge(t, opts = {}) {
   const bridge = createBridgeServer({
     root, bind: '127.0.0.1', port: 0, token: TOKEN, deps,
     rawInput: opts.rawInput === true,
+    consoleOnly: opts.consoleOnly === true,
     heartbeatTimeoutMs: opts.heartbeatTimeoutMs || 60 * 1000,
     now: opts.now
   });
@@ -213,5 +214,34 @@ test('trace cap deletes oldest sessions', () => {
     fresh.close();
     assert.equal(fs.existsSync(path.join(root, '.kvpv-live', 'traces', 'old-session')), false);
     assert.equal(fs.existsSync(path.join(root, '.kvpv-live', 'traces', 'new-session')), true);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('console relay mode serves only GET /api/console', async (t) => {
+  const { call, deps } = await startBridge(t, { consoleOnly: true });
+  const ok = await call('GET', '/api/console?limit=5');
+  assert.equal(ok.status, 200);
+  assert.equal(ok.json.ok, true);
+  for (const [method, route, body] of [
+    ['GET', '/api/health'], ['GET', '/api/state'], ['GET', '/api/screenshot'],
+    ['POST', '/api/session/start', { reason: 'x' }],
+    ['POST', '/api/module', { id: 'KVPV_DAILY', enable: true, reason: 'x' }],
+    ['POST', '/api/stop-all', { reason: 'x' }]
+  ]) {
+    const r = await call(method, route, body);
+    assert.equal(r.status, 403, route);
+    assert.equal(r.json.error, 'console_only_relay', route);
+  }
+  assert.equal(deps.calls.toggle.length, 0);
+  assert.equal(deps.calls.allOff, 0);
+});
+
+test('relay token file is separate from bridge token', () => {
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-relay-token-'));
+  try {
+    const bridge = loadOrCreateToken(root);
+    const relay = loadOrCreateToken(root, 'relay-token.txt');
+    assert.notEqual(bridge.token, relay.token);
+    assert.match(relay.file, /relay-token\.txt$/);
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });

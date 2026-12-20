@@ -44,15 +44,23 @@ extension gắn vào tab, và object lồng sâu chỉ hiện preview CDP gửi 
    - Nếu popup báo native host chưa kết nối: chạy
      `edge-addon\native\install.ps1` một lần (đăng ký native host cho
      Chrome/Edge của user hiện tại), rồi Reload extension.
-4. Để Muse ở xa đọc được: chạy bridge trên tailnet (một lần, để cửa sổ
-   mở khi muốn Muse check):
-   `set KVPV_BRIDGE_TAILNET=1 && node bridge\server.cjs`
-   Bridge in token một lần — gửi token + IP tailnet `100.x.x.x` cho Muse
-   qua chat. Token lưu ở `.kvpv-live\bridge-token.txt`, không commit.
-   Muse gọi `GET http://100.x.x.x:3940/api/console` với
-   `Authorization: Bearer <token>`.
-   - Không chạy bridge thì log vẫn nằm ở `.kvpv-live\console.jsonl` trên
-     máy Abigail; Muse chỉ đọc từ xa được khi bridge đang chạy.
+4. Để Muse ở xa đọc được, **không cần Tailscale** (Abigail từ chối cài
+   2026-12-20): chạy relay console-only + SSH tunnel có sẵn trên Windows:
+   `powershell -ExecutionPolicy Bypass -File bridge\console-relay.ps1`
+   Script mở bridge relay ở `127.0.0.1:3941` (chỉ phục vụ
+   `GET /api/console`, token relay riêng ở `.kvpv-live\relay-token.txt`,
+   không phải token điều khiển) và tunnel `localhost.run` cho URL
+   `https://....lhr.life`. Gửi Muse URL đó + token relay in ở cửa sổ
+   relay. Muse gọi `GET https://....lhr.life/api/console` với
+   `Authorization: Bearer <token relay>` — mở URL trần trong trình duyệt
+   sẽ ra `bad_token` là đúng, vì thiếu header Authorization.
+   - Lộ URL/token relay cũng chỉ đọc được console đã scrub, không điều
+     khiển được game; đóng cửa sổ tunnel/relay là cắt. Muốn đổi token:
+     xoá `.kvpv-live\relay-token.txt` rồi chạy lại relay.
+   - Token bridge điều khiển đã từng gửi qua chat thì rotate:
+     `node bridge/server.cjs rotate-token`.
+   - Không chạy relay thì log vẫn nằm ở `.kvpv-live\console.jsonl` trên
+     máy Abigail; Muse chỉ đọc từ xa được khi relay đang chạy.
 
 ## Giới hạn
 
