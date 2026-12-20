@@ -35,6 +35,7 @@ const {moduleCatalog}=require('../../live/runtime-bundles.cjs');
 const {update:gitAutoUpdate}=require('../../live/git-autoupdate.cjs');
 const {readSyncState,readAutoOptIn}=require('../../live/update-approval.cjs');
 const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus,appendRecoveryHistory}=require('../../live/ops-state.cjs');
+const {appendConsoleEntries}=require('../../live/console-log.cjs');
 
 const root=path.resolve(__dirname,'../..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8'));
 
@@ -176,7 +177,8 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
  try{const profiles=readDesktopControls(root);if(profiles!==lastProfiles){lastProfiles=profiles;const key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}}catch(_){}},3000);
  heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000);emitSyncState(true);emitExtensionStamp(true);writeOpsStatus();build();}
 
-const parser=new Parser(message=>{if(message.type==='watch')start();
+const parser=new Parser(message=>{if(message.type==='consoleLog'){try{appendConsoleEntries(root,message.entries);}catch(_){}}
+ else if(message.type==='watch')start();
  else if(message.type==='recovery'){recoveryHistory=appendRecoveryHistory(recoveryHistory,message);writeOpsStatus();}
  else if(message.type==='sync'&&active){const disk=diskBuild();if(current&&!building&&(!disk||disk===current.build))emitFull();else if(!building)build();emitSyncState(true);}});
 

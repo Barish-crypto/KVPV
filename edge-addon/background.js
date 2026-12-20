@@ -1,7 +1,7 @@
 
  
 
-importScripts('core.js','input-click.js');
+importScripts('core.js','input-click.js','console-bridge.js');
 
 /* The dashboard/report pipeline is gone. What remains is actor detection,
  * bundle injection and desktop-profile delivery; topology is cached for 2 s.
@@ -11,6 +11,31 @@ importScripts('core.js','input-click.js');
 const PUMP_INTERVAL_MS=4000,PUMP_TAB_TIMEOUT_MS=3000,PROFILE_PUMP_DEBOUNCE_MS=250,NATIVE_SILENT_MS=90000;
 
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
+/* Console bridge: CDP Runtime/Log events from the game tab + iframe are
+ * formatted/bounded by console-bridge.js, batched to the native host,
+ * which appends .kvpv-live/console.jsonl for Muse (bridge /api/console).
+ * Buffered while the host is down; never blocks the pump. */
+const consoleBuffer=self.KVPV_CONSOLE_BRIDGE.createConsoleBuffer(1000);
+let consoleFlushTimer=null;
+function flushConsole(){
+  consoleFlushTimer=null;
+  if(!port)return;
+  let batch=consoleBuffer.drain();
+  while(batch.length){
+    try{port.postMessage({type:'consoleLog',entries:batch});}catch(_){return;}
+    if(batch.length<self.KVPV_CONSOLE_BRIDGE.MAX_BATCH)break;
+    batch=consoleBuffer.drain();
+  }
+}
+function queueConsole(entry){
+  if(!consoleBuffer.push(entry))return;
+  if(consoleFlushTimer===null)consoleFlushTimer=setTimeout(flushConsole,1000);
+}
+function enableConsoleDomains(tabId,sessionId){
+  const target={tabId,...(sessionId?{sessionId}:{})};
+  chrome.debugger.sendCommand(target,'Runtime.enable',{}).catch(()=>{});
+  chrome.debugger.sendCommand(target,'Log.enable',{}).catch(()=>{});
+}
 
 let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',syncState=null,queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
 let restoreTimer=null,restorePromise=null,attachConsent=false,attachAllState=null,attachAllPromise=null,pumpSuppressed=0,nativeDisconnectedSince=0;
@@ -123,7 +148,7 @@ function report(tab){return {extVersion:chrome.runtime.getManifest().version,cor
  pending:syncState?.pending||null,failed:syncState?.failed||null,autoOptIn:syncState?.autoOptIn===true,lastGitCheck:syncState?.lastGitCheck||null,recovery:recovery?{recoveryMs:recovery.recoveryMs??null,stampAt:recovery.stampAt||0,actorAt:recovery.actorAt||0}:null,
  runningBuilds:tabBuilds(tab),
  allTabs:Array.from(tabs,([tabId,entry])=>({tabId,reason:entry.reason,runningBuilds:tabBuilds(entry)})),
- attachAll:attachAllState,attached:!!tab,reason:tab?.reason||'Chưa gắn vào tab này',history:tab?.history.slice(-4)||[],inputClick:tab?.input?.status?.()??{enabled:false}};}
+ attachAll:attachAllState,attached:!!tab,reason:tab?.reason||'Chưa gắn vào tab này',history:tab?.history.slice(-4)||[],inputClick:tab?.input?.status?.()??{enabled:false},consoleBridge:consoleBuffer.status()};}
 function updateBadge(){
   try{
     if(!port&&tabs.size&&nativeDisconnectedSince&&Date.now()-nativeDisconnectedSince>120000){chrome.action.setBadgeText({text:'!'});chrome.action.setBadgeBackgroundColor({color:'#b3261e'});chrome.action.setTitle({title:'KVPV: bộ theo dõi (native host) ngắt hơn 2 phút — đang tự kết nối lại'});}
@@ -222,6 +247,7 @@ async function attachInner(tabId){
     // Page domain events let us auto-close the game's bare alert() (WebGL
     // context loss blocks the main thread until a human clicks OK).
     await chrome.debugger.sendCommand({tabId},'Page.enable',{}).catch(()=>{});
+    enableConsoleDomains(tabId);
     // Sleeping/discarded tabs look exactly like a hung game. Best effort:
     // no extra permission is requested for this.
     try{await chrome.tabs.update(tabId,{autoDiscardable:false});}catch(_){}
@@ -258,7 +284,7 @@ function connect(){
     nativeState=error||'Bộ theo dõi đã ngắt';scheduleNativeReconnect();
   });
 
-  try{nextPort.postMessage({type:'watch'});}
+  try{nextPort.postMessage({type:'watch'});flushConsole();}
   catch(e){nativeState='Lỗi gửi lệnh theo dõi: '+String(e.message||e);nextPort.disconnect();}
 
 }
@@ -527,6 +553,11 @@ function attachAll(){
 
 chrome.debugger.onEvent.addListener((source,method,params)=>{const entry=tabs.get(source.tabId);if(!entry)return;
 
+  if(method==='Runtime.consoleAPICalled'||method==='Runtime.exceptionThrown'||method==='Log.entryAdded'){
+    queueConsole(self.KVPV_CONSOLE_BRIDGE.formatConsoleEvent(method,params,source.tabId,Date.now()));
+    return;
+  }
+
   if(method==='Page.javascriptDialogOpening'){
     // Only alert dialogs on the attached game tab: the client has no
     // confirm()/prompt() call sites, spend confirmations are in-game
@@ -546,6 +577,7 @@ chrome.debugger.onEvent.addListener((source,method,params)=>{const entry=tabs.ge
     adapter.children.set(params.targetInfo.targetId,{sessionId:params.sessionId,info:{...params.targetInfo,parentId:parent}});
 
     chrome.debugger.sendCommand({tabId:source.tabId,sessionId:params.sessionId},'Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true}).catch(()=>{});
+    enableConsoleDomains(source.tabId,params.sessionId);
 
   }
 

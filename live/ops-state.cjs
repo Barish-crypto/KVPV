@@ -11,6 +11,7 @@ const EXTENSION_FILES = [
   'edge-addon/background.js',
   'edge-addon/core.js',
   'edge-addon/input-click.js',
+  'edge-addon/console-bridge.js',
   'edge-addon/popup.html',
   'edge-addon/popup.css',
   'edge-addon/popup.js',

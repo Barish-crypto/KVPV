@@ -63,7 +63,8 @@ test('D panel filter-first, scene proof, context cfg label', () => {
   const c = mod('43-context-brain.mjs');
   assert.match(c, /mission_flag_stale_vs_cfg_type/);
   assert.match(c, /unknown_scene_/);
-  assert.match(c, /Tiên Phủ #2241 type15/);
+  assert.match(c, /2241:'Tiên Phủ'/);
+  assert.match(c, /2141:'Đào Nguyên Dao Trì'/);
   assert.match(c, /cfgName/);
 });
 

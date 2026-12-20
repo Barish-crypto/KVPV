@@ -36,8 +36,10 @@ test('team coordinator never starts EXP room inside far ring', () => {
 test('daily defers other dungeons inside Thien Quan (no switch banner)', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.ok(s.includes('isCommonScene === true && !inFarRing()'));
-  assert.ok(s.includes('if (inFarRing()) return;'));
-  assert.ok(s.includes('if (inFarRing()) return false;'));
+  // Untimed daily still defers in far ring; only the timed big-event
+  // switch runs there (Abigail 2026-12-20: Dao Tri never entered from TQ).
+  assert.ok(s.includes('if (inFarRing()) { dispatchFixedWindowV102(t,c); return; }'));
+  assert.ok(!s.includes('function dispatchFixedWindowV102(t,c){\n    if (inFarRing()) return false;'));
   const e = read('esm/modules/04-engine.mjs');
   assert.ok(e.includes('KVPV_FAR_SCOPE?.status?.()?.inside !== true'));
 });

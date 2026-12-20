@@ -25,6 +25,7 @@ const crypto = require('node:crypto');
 const ROOT = path.join(__dirname, '..');
 const { STATE_EXPR } = require('./state-expr.cjs');
 const { createTraceRecorder, createScrubber, loadOrCreateSecret } = require('./trace.cjs');
+const { readConsoleEntries } = require('../live/console-log.cjs');
 
 const DEFAULT_PORT = 3940;
 const HEARTBEAT_TIMEOUT_MS = 2 * 60 * 1000;
@@ -516,6 +517,18 @@ function createBridgeServer(opts = {}) {
         if (trace) trace.screenshot(shot.jpeg, 'manual', state.sessionActor);
         res.writeHead(200, { 'Content-Type': 'image/jpeg', 'Cache-Control': 'no-store', 'X-KVPV-Contains-Identity': 'true' });
         return res.end(shot.jpeg);
+      }
+      if (req.method === 'GET' && route === '/api/console') {
+        // In-game console captured by the extension (CDP Runtime/Log ->
+        // native host -> .kvpv-live/console.jsonl). Read-only, same
+        // auth/rate gate as every route; scrubbed on write and on read.
+        if (!rateOk('read', 2)) return sendJson(res, 429, { ok: false, error: 'rate_limited' });
+        const entries = readConsoleEntries(root, {
+          since: Number(url.searchParams.get('since') || 0),
+          limit: Number(url.searchParams.get('limit') || 200),
+          level: url.searchParams.get('level') || ''
+        });
+        return sendJson(res, 200, scrub({ ok: true, entries }));
       }
       if (req.method === 'GET' && (route === '/api/logs' || route === '/api/session-log')) {
         if (!rateOk('read', 2)) return sendJson(res, 429, { ok: false, error: 'rate_limited' });

@@ -52,3 +52,18 @@ test('timeline reserves big auto events diet_tho_hao/dua_thuyen with lead', () =
   const s = read('esm/modules/03-timeline.mjs');
   assert.match(s, /diet_tho_hao:5, dua_thuyen:5/);
 });
+
+test('03: big event enters straight from far-ring train map (Dao Tri live 2026-12-20)', () => {
+  const s = read('esm/modules/03-daily-core.mjs');
+  assert.ok(!s.includes('function dispatchFixedWindowV102(t,c){\n    if (inFarRing()) return false;'),
+    'timed-event switch must run inside far ring');
+  assert.match(s, /if \(inFarRing\(\)\) \{ dispatchFixedWindowV102\(t,c\); return; \}/,
+    'untimed daily defers, timed events enter');
+  assert.match(s, /\(scene\(\)===22\|\|\(\(common\(\)\|\|inFarRing\(\)\)&&t>=due\.daotri&&daoWindow\(\)\)\)/,
+    'dao_nguyen case reachable from train map');
+  for (const r of ['daoState', 'vinhReason', 'dcReason', 'tuLaReason', 'hongReason'])
+    assert.match(s, new RegExp('!common\\(\\)&&!inFarRing\\(\\).*'+r),
+      r + ' common gate bypassed in far ring');
+  assert.match(s, /inMission\(\)&&!inFarRing\(\)\).*daoState\.reason='waiting_mission'/,
+    'mission latch does not block Dao Tri entry from train map');
+});

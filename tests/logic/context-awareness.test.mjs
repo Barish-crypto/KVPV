@@ -211,6 +211,33 @@ test('map mặc định không bị context nhận nhầm Thiên Quan (Abigail l
   }
 });
 
+test('Đào Nguyên Dao Trì 2141 type22 không còn unknown_scene (Abigail live 2026-12-20)', () => {
+  const keepScope = globalThis.KVPV_FAR_SCOPE;
+  const keepMap = globalThis._C._Mn._Cn.currentID;
+  const keepInto = globalThis._Ba._$a._yo.ins.intoSce;
+  const keepPo = globalThis._ft._po;
+  try {
+    globalThis._C._Mn._Cn.currentID = 2141;
+    globalThis._Ba._$a._yo.ins.intoSce = [2141];
+    globalThis._ft._po = { ins: { getCfgById: id => id === 2141
+      ? [2141, '', 0, 0, 0, 0, 0, 22] : null } };
+    globalThis.KVPV_FAR_SCOPE = { status: () => ({ inside: false, kind: 'OUTSIDE',
+      effectiveKind: null, physical: null, current: 2141, floor: null }) };
+    brain.snapshot({ force: true });
+    const ctx = brain.context({ force: true });
+    assert.equal(ctx.map.id, 2141);
+    assert.equal(ctx.map.label, 'Đào Nguyên Dao Trì #2141 type22');
+    assert.ok(!ctx.line.includes('unknown_scene_2141'), ctx.line);
+    assert.match(ctx.line, /Map: Đào Nguyên Dao Trì #2141 type22/);
+  } finally {
+    globalThis.KVPV_FAR_SCOPE = keepScope;
+    globalThis._C._Mn._Cn.currentID = keepMap;
+    globalThis._Ba._$a._yo.ins.intoSce = keepInto;
+    globalThis._ft._po = keepPo;
+    brain.context({ force: true });
+  }
+});
+
 test('missing diag sources become unknown+reason, never guessed 305', () => {
   const keepSkill = globalThis.KVPV_SKILL_PACKAGE_PLAYER;
   const keepComp = globalThis.KVPV_COMPANION_COMBAT;

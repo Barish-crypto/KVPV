@@ -582,6 +582,16 @@ __esmLocal1=activity;
   const heartbeatState={samples:0,lastAt:0,lastLogAt:0,lastSignature:''};
   const MAP_LABELS=Object.freeze({THIEN_QUAN:'Thiên Quan',LINH_LUNG:'Linh Lung',
     PHU_VAN:'Phù Văn',TRU_TIEN:'Tru Tiên',EXPEDITION:'Viễn Chinh',ALL_BOSS:'Boss'});
+  // Event/dungeon scene ids verified in source/live whose cfg name is
+  // missing or unproven, so context printed unknown_scene_<id>_type_<t>
+  // (Abigail live 2026-12-20: inside Dao Nguyen Dao Tri 2141 type22).
+  const KNOWN_SCENE_LABELS=Object.freeze({2091:'Phó Bản Nhóm EXP',
+    2141:'Đào Nguyên Dao Trì',2151:'BOSS Chiến Tuyến',2152:'BOSS Chiến Tuyến',
+    2161:'Tranh Bá Đỉnh Cao',2162:'Chiến Trường Vinh Dự',2164:'Lãnh Địa BOSS',
+    2181:'Hồng Hoang Bí Bảo',2191:'Tiên Ma Quyết Chiến',2192:'Tiên Ma Quyết Chiến',
+    2193:'Tiên Ma Quyết Chiến',2194:'Tiên Ma Quyết Chiến',2241:'Tiên Phủ',
+    2411:'Diệt Thổ Hào',2412:'Diệt Thổ Hào',2641:'Đua Thuyền Rồng',
+    2711:'Boss Ma Thần',2811:'Tiên Duyên Tác Chiến',2813:'Tiên Duyên Tác Chiến'});
   const COMPANION_LABELS=Object.freeze({pet:'Linh Thú',fuwa:'Phúc Oa',ride:'Ngự Thú',
     than_thu:'Thần Thú',mansion:'Dinh Thự'});
   const COMPANION_KEYS=Object.freeze(['pet','fuwa','ride','than_thu','mansion']);
@@ -724,11 +734,10 @@ __esmLocal1=activity;
     const kind=scope.inside===true&&rawKind&&
       (!scope.current||!snap.map?.id||scope.current===snap.map.id)?rawKind:null;
     // Naming without guessing: far-scope label, else proven cfg name, else
-    // known Tiên Phủ task scene 2241 (client rqEtScene(2241,variant) from
-    // XianFu task Đến), else explicit unknown_scene_<id>_type_<cfgType>.
+    // verified known event scene id, else unknown_scene_<id>_type_<cfgType>.
     const label=(kind&&MAP_LABELS[kind])||
       (snap.map?.proof&&snap.map.name?snap.map.name+' #'+snap.map.id+' type'+(snap.map.cfgType??'?'):null)||
-      (snap.map?.id===2241?'Tiên Phủ #2241 type15':null)||
+      (KNOWN_SCENE_LABELS[snap.map?.id]?KNOWN_SCENE_LABELS[snap.map.id]+' #'+snap.map.id+' type'+(snap.map?.cfgType??'?'):null)||
       (snap.map?.id?'unknown_scene_'+snap.map.id+'_type_'+(snap.map?.cfgType??'unknown'):null);
     if(!label)miss('map.label',kind?'scope_kind_'+kind:'scope_kind_unknown');
     if(!snap.map?.name)miss('map.name',snap.map?.proofReason||'native_map_name_not_read');

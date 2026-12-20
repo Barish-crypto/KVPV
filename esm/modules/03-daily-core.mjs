@@ -1314,9 +1314,9 @@ __esmLocal39=vinhRefresh;
     }
     if(adopt){vinhReason='waiting_adopt';return false;}
     if(!vinhWindow()){vinhReason='outside_1945_2000';return false;}
-    if(!common()){vinhReason='waiting_common_map';return false;}
+    if(!common()&&!inFarRing()){vinhReason='waiting_common_map';return false;}
     if(inTeam()){vinhReason='waiting_leave_team';return false;}
-    if(inMission()){vinhReason='waiting_mission_end';return false;}
+    if(inMission()&&!inFarRing()){vinhReason='waiting_mission_end';return false;}
     if(!d.hasTeam){
       vinhReason='need_fight_team';
       vinhNotice('no-team','Chưa gia nhập Chiến Đội. Game bắt buộc có Chiến Đội trước khi vào Vinh Dự.');
@@ -1553,9 +1553,9 @@ __esmLocal55=dcWarn;
       dcEntries++;log('🏔️ Tiếp quản Tranh Bá Đỉnh Cao scene 14');return true;}
     if(adopt){dcReason='waiting_adopt';return false;}
     if(!dcWindow()){dcReason='outside_2100_2130';return false;}
-    if(!common()){dcReason='waiting_common_map';return false;}
+    if(!common()&&!inFarRing()){dcReason='waiting_common_map';return false;}
     if(inTeam()){dcReason='waiting_leave_team';return false;}
-    if(inMission()){dcReason='waiting_mission_end';return false;}
+    if(inMission()&&!inFarRing()){dcReason='waiting_mission_end';return false;}
     if(C.dinhCaoRequireConfigMatch&&(!d.configMatch||!d.eventTimeMatch)){
       dcReason='waiting_config_match';
       dcWarn('config','Config ID120 chưa khớp scene14/map2161 và lịch 21:00-21:30; KHÔNG vào nhầm. Xem KVPV_DAILY.dinhCaoStatus()');
@@ -1805,9 +1805,9 @@ __esmLocal71=tuLaTarget;
     if(tuLaDoneDay===tuLaDate){tuLaReason='done_today';return false;}
     if(adopt){tuLaReason='adopt_only';return false;}
     if(!tuLaWindow()){tuLaReason='waiting_window';return false;}
-    if(!common()){tuLaReason='waiting_common_map';return false;}
+    if(!common()&&!inFarRing()){tuLaReason='waiting_common_map';return false;}
     if(inTeam()){tuLaReason='waiting_leave_team';return false;}
-    if(inMission()){tuLaReason='waiting_mission_end';return false;}
+    if(inMission()&&!inFarRing()){tuLaReason='waiting_mission_end';return false;}
     if(!d.m){tuLaReason='waiting_native_model';return false;}
     if(d.m.funIsOpen!==true){tuLaReason='waiting_function_open';return false;}
     if(!d.opened){tuLaReason='waiting_server_open';return false;}
@@ -1998,9 +1998,9 @@ __esmLocal81=daoData;
     }
     if(adopt){daoState.reason='adopt_only';return false;}
     if(!daoWindow()){daoState.reason='outside_window';return false;}
-    if(!common()){daoState.reason='waiting_common_map';return false;}
+    if(!common()&&!inFarRing()){daoState.reason='waiting_common_map';return false;}
     if(inTeam()){daoState.reason='waiting_team';return false;}
-    if(inMission()){daoState.reason='waiting_mission';return false;}
+    if(inMission()&&!inFarRing()){daoState.reason='waiting_mission';return false;}
     if(!d.open){daoState.reason='waiting_server_open';return false;}
     if(!d.mapValid){daoState.reason='map_config_mismatch';return false;}
     const tNow=now();
@@ -2718,9 +2718,9 @@ __esmLocal133=hongData;
       log('🎁 Hồng Hoang ưu tiên số 1: chỉ Rương Pháp Thuật');
       return true;
     }
-    if (!common()) { hongReason='waiting_common_map'; return false; }
+    if (!common()&&!inFarRing()) { hongReason='waiting_common_map'; return false; }
     if (inTeam()) { hongReason='waiting_leave_team'; return false; }
-    if (inMission()) { hongReason='waiting_mission_end'; return false; }
+    if (inMission()&&!inFarRing()) { hongReason='waiting_mission_end'; return false; }
     if (!h.eventOpen) { hongReason='waiting_server_open'; return false; }
     if (h.full) { hongDoneSlot=slot;hongReason='done_full'; return false; }
     if (hongAttempts>=4) { hongReason='entry_attempt_limit_slot'; return false; }
@@ -4393,7 +4393,12 @@ __esmLocal241=redDotTick;
   // V10.2: eligibility callbacks contain only read-only model checks.
   // The timeline remains standalone and can be unit-tested without the game.
   function dispatchFixedWindowV102(t,c){
-    if (inFarRing()) return false;
+    // Big timed events outrank train (Abigail 2026-12-20): inside a far
+    // ring this switch is the ONLY daily work allowed, and entry goes
+    // straight rqEtScene(eventMap) from the train map. Live 2026-12-20
+    // 19:11: exitDungeon rqEtScene(0,1) never left Thien Quan, this
+    // early return + common()/inMission() gates in start* meant Dao Tri
+    // was never entered; Abigail entered 2141 by hand and it worked.
     const planner=window.KVPV?.timeline;
     if(!planner?.config?.enabled)return false;
     const active=planner.activeAuto({atMs:t,flags:C});
@@ -4401,28 +4406,28 @@ __esmLocal241=redDotTick;
       switch(e.key){
         case 'dao_nguyen':
           if(C.enableDaoTri&&!blocked('daotri') &&
-             (scene()===22||(common()&&t>=due.daotri&&daoWindow()))){
+             (scene()===22||((common()||inFarRing())&&t>=due.daotri&&daoWindow()))){
             if(startDaoTri(scene()===22))return true;
             due.daotri=t+C.daoTriCheckMs;
           }
           break;
         case 'vinh_du':
           if(C.enableVinhDu&&!blocked('vinhdu') &&
-             (scene()===42||(common()&&t>=due.vinhdu&&vinhWindow()))){
+             (scene()===42||((common()||inFarRing())&&t>=due.vinhdu&&vinhWindow()))){
             if(startVinhDu(scene()===42))return true;
             due.vinhdu=t+C.vinhDuCheckMs;
           }
           break;
         case 'tu_la':
           if(C.enableTuLa&&!blocked('tula') &&
-             (tuLaInside()||(common()&&t>=due.tula&&tuLaWindow()))){
+             (tuLaInside()||((common()||inFarRing())&&t>=due.tula&&tuLaWindow()))){
             if(startTuLa(tuLaInside()))return true;
             due.tula=t+6000;
           }
           break;
         case 'tranh_ba_dinh_cao':
           if(C.enableDinhCao&&!blocked('dinhcao') &&
-             (dcInside()||(common()&&t>=due.dinhcao&&dcWindow()))){
+             (dcInside()||((common()||inFarRing())&&t>=due.dinhcao&&dcWindow()))){
             if(startDinhCao(dcInside()))return true;
             due.dinhcao=t+6000;
           }
@@ -4432,7 +4437,7 @@ __esmLocal241=redDotTick;
           const hold=scene()===17?null:planner.reservation({atMs:t,flags:C,forTask:'honghoang',
             excludeKeys:['honghoang']});
           if(!hold&&C.enableHongHoang&&!blocked('honghoang')&&
-             (scene()===17||(common()&&t>=due.honghoang))){
+             (scene()===17||((common()||inFarRing())&&t>=due.honghoang))){
             if(startHong())return true;
             due.honghoang=t+C.hongHoangMs;
           }
@@ -4446,7 +4451,7 @@ __esmLocal241=redDotTick;
           break;
         }
         case 'tientuyen':
-          if(common()&&c.frontline&&!blocked('tientuyen')&&!red(110)){ // red-dot 110 owns entry while its dot is active; daily is re-entry fallback only
+          if((common()||inFarRing())&&c.frontline&&!blocked('tientuyen')&&!red(110)){ // red-dot 110 owns entry while its dot is active; daily is re-entry fallback only
             const slot=`${c.key}/${c.frontline}`,attempt=timedEntryState('tientuyen',slot);
             const d=timedData('tientuyen'),reward=_Ba?._XLt?._YLt?.inst;
             if(attempt.count<C.timedEntryMaxAttempts&&t>=attempt.nextAt&&d.open&&d.ready&&
@@ -4456,7 +4461,7 @@ __esmLocal241=redDotTick;
           }
           break;
         case 'lanhdia':
-          if(common()&&c.territory&&!blocked('lanhdia')){
+          if((common()||inFarRing())&&c.territory&&!blocked('lanhdia')){
             const attempt=timedEntryState('lanhdia',c.key);
             const d=timedData('lanhdia'),m=_Ba?._zLt?._VLt?.ins;
             if(attempt.count<C.timedEntryMaxAttempts&&t>=attempt.nextAt&&d.open&&m?.actionActIsOpen?.()===true&&
@@ -4474,10 +4479,10 @@ __esmLocal242=dispatchFixedWindowV102;
 
   
   function dispatch() {
-    // Defer every other dungeon/daily while inside Thien Quan/far ring;
-    // retry naturally on the next tick after exit (no banner spam).
-    if (inFarRing()) return;
+    // Defer untimed dungeon/daily while inside Thien Quan/far ring, but
+    // big timed events still enter straight from the train map.
     const t = now(), c = vnTime();
+    if (inFarRing()) { dispatchFixedWindowV102(t,c); return; }
     if (window.KVPV?.core?.scene?.can?.('daily')===false) return;
     vinhSyncDay();
     if (t < idleUntil) return;
