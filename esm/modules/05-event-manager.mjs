@@ -500,9 +500,13 @@ function describe(k){
  if(!lichCache||Date.now()-lichCacheAt>1000){lichCache=D.lichEvents?.()||[];lichCacheAt=Date.now();}
  const source=lichCache.find(__captureESMFunction((__esmLocal21=(x=>x.key===k)),"")), t=eventTime(source,clock());
 
+ const c=clock(),starts=[...(source?.slots||[]).map(x=>x.split('-')[0]),...(source?.instants||[])]
+  .map(x=>{const [h,m]=x.split(':').map(Number);return h*60+m;})
+  .filter(x=>Number.isFinite(x)&&x>c.minute).sort((a,b)=>a-b);
  return {key:k,name:source?.name||labels[k],mode:capability[k][0],note:capability[k][1],
 
   active:t.active,reason:t.reason,dayList:source?.days??null,
+  minutesUntilNext:t.active?0:(starts.length?starts[0]-c.minute:null),
 
   times:[...(source?.slots||[]),...(source?.instants||[])]};
 

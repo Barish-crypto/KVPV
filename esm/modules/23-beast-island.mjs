@@ -221,7 +221,7 @@ export function initialize(){
 
   const S={enabled:true,timer:null,lease:false,phase:'WAITING',reason:'starting',lastError:'',
 
-    lastRefresh:-Infinity,lastEntry:-Infinity,lastAction:-Infinity,lastTableHook:-Infinity,tableHook:false,idleSince:null,action:'',bossCombatOcc:null,infiniteFight:false,eventExitAt:0,stageAuto:null,hooks:[],bossTrialAt:0,bossQuotaSeen:null,bossFailures:0,bossCandidates:[],manualInside:false,manualInsideSince:0,bossWanted:0,bossMismatch:false,bossMismatchCount:0,bossMismatchKey:'',bossMismatchSince:0,bossAdaptedLevel:0,
+    lastRefresh:-Infinity,lastEntry:-Infinity,lastAction:-Infinity,lastTableHook:-Infinity,tableHook:false,idleSince:null,action:'',bossCombatOcc:null,infiniteFight:false,eventExitAt:0,stageAuto:null,hooks:[],bossTrialAt:0,bossQuotaSeen:null,bossFailures:0,bossCandidates:[],manualInside:false,manualInsideSince:0,bossWanted:0,bossMismatch:false,bossMismatchCount:0,bossMismatchKey:'',bossMismatchSince:0,bossAdaptedLevel:0,bossAdaptedDay:0,
     bossRespawnPending:false,lastBossTargetLevel:0,exitTries:0,exitGaveUp:false,deadSince:0,
     infinite:{witnessed:{},defeated:{},diedAt:{},unseenAt:{},selected:null,lastSelectAt:0,donePending:false,exitAttempts:0,exitAt:0,blockedAt:0,gaveUp:false,entryMarked:false}};
 
@@ -288,8 +288,12 @@ export function initialize(){
     S.bossMismatchKey=mismatchKey;
     // Same mismatch for 30s: the wanted row is not coming back this
     // session, adopt the actual level instead of only counting it.
-    if(mismatchKey&&manualBossLevel==null&&Date.now()-S.bossMismatchSince>=30000)
-      S.bossAdaptedLevel=preferred.level;
+    // Adapted level expires at the 05:00 VN game-day reset: a new day
+    // retries the wanted row instead of staying adapted forever.
+    const gameDay=Math.floor((Date.now()+2*3600000)/86400000);
+    if(S.bossAdaptedLevel&&S.bossAdaptedDay!==gameDay){S.bossAdaptedLevel=0;S.bossAdaptedDay=0;}
+    if(mismatchKey&&manualBossLevel==null&&Date.now()-S.bossMismatchSince>=30000){
+      S.bossAdaptedLevel=preferred.level;S.bossAdaptedDay=gameDay;}
 
     // Scene ID and native configured map IDs are authoritative even if
     // the floor model has not synchronized after a manual teleport.

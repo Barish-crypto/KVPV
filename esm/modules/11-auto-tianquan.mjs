@@ -93,7 +93,7 @@ export function initialize(){
     // "exit" per real departure from a TQ instance, one "enter" per accepted
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
-    loop:{stages:0,exits:0,enters:0,confirmedEnters:0,pendingEntryAt:0,entryTimeouts:0,lastAt:0,wasInside:false,insideKey:'',key:''},
+    loop:{stages:0,exits:0,enters:0,confirmedEnters:0,pendingEntryAt:0,entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},
     autoLatch:{key:'',since:0,at:0,clears:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -280,6 +280,7 @@ export function initialize(){
   // paths; only the lease owner and status counter differ.
   function enterFromCommon(scope){
     if(String(scope?.kind??'')!=='OUTSIDE'||scope?.inside===true)return false;
+    if(Date.now()<autoVuot.loop.entryBackoffUntil){autoVuot.lastReason='entry_backoff';return false;}
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
     if(!pressStageAuto(gate.m,gate.scene,'entries','entry_pressed',true))return false;
@@ -326,7 +327,7 @@ export function initialize(){
     if(insideFar){
       // Press != entry (native dedupe/retry/mover wait): only an observed
       // inside scope confirms the pending entry press.
-      if(autoVuot.loop.pendingEntryAt){autoVuot.loop.confirmedEnters++;autoVuot.loop.pendingEntryAt=0;}
+      if(autoVuot.loop.pendingEntryAt){autoVuot.loop.confirmedEnters++;autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;}
       if(autoVuot.loop.wasInside&&autoVuot.loop.insideKey&&autoVuot.loop.insideKey!==String(scope.kind)){
         autoVuot.loop.exits++;autoVuot.loop.lastAt=Date.now();
       }
@@ -340,6 +341,9 @@ export function initialize(){
     // stale press masking a stuck entry forever.
     if(!insideFar&&autoVuot.loop.pendingEntryAt&&Date.now()-autoVuot.loop.pendingEntryAt>=30000){
       autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts++;
+      // Repeated unconfirmed entries back off exponentially (30s,60s,
+      // 120s... cap 300s) instead of pressing into a broken entry loop.
+      autoVuot.loop.entryBackoffUntil=Date.now()+Math.min(300000,30000*Math.pow(2,autoVuot.loop.entryTimeouts-1));
       autoVuot.entryArmed=false;autoVuot.lastReason='entry_pending_timeout';
     }
     if(scope?.inside!==true){
@@ -578,7 +582,7 @@ export function initialize(){
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,
-        loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,enters:autoVuot.loop.enters,confirmedEnters:autoVuot.loop.confirmedEnters,pendingEntryAgeMs:autoVuot.loop.pendingEntryAt?Date.now()-autoVuot.loop.pendingEntryAt:0,entryTimeouts:autoVuot.loop.entryTimeouts,
+        loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,enters:autoVuot.loop.enters,confirmedEnters:autoVuot.loop.confirmedEnters,pendingEntryAgeMs:autoVuot.loop.pendingEntryAt?Date.now()-autoVuot.loop.pendingEntryAt:0,entryTimeouts:autoVuot.loop.entryTimeouts,entryBackoffRemainingMs:Math.max(0,autoVuot.loop.entryBackoffUntil-Date.now()),
           inside:autoVuot.loop.wasInside,insideKey:autoVuot.loop.insideKey||'',
           lastAt:autoVuot.loop.lastAt||null,stageKey:autoVuot.loop.key||null},
         maintain:{rewrites:autoVuot.maintain.rewrites,key:autoVuot.maintain.key||null},

@@ -9191,7 +9191,7 @@ __esmLocal147=vnClock;
 
           const start=today+offset*1440+atMinute(a);
 
-          const end=today+offset*1440+atMinute(b);
+          let end=today+offset*1440+atMinute(b);if(end<=start)end+=1440;
 
           entries.push({key:ev.key,name:ev.name,start,end,dateKey,
 
@@ -12777,11 +12777,21 @@ __esmLocal285=tuyetHocStatus;
 
 
 
+  let sceneLeaseClaimAt=0;
+  function claimSceneLease(){
+    // Daily/quest P1 must pull the bot off world-map training: farm
+    // (12-basic-outside, rank 40) yields on a scene lease holder, but
+    // daily never claimed one, so only quickState job visibility
+    // preempted farm. Claim on begin, renew throttled, release on finish.
+    const t=now();if(t-sceneLeaseClaimAt<60000)return;sceneLeaseClaimAt=t;
+    try{window.KVPV_BOT_MANAGER?.acquire?.('scene','04-engine.js',180000);}catch(e){}
+  }
   function begin(type, step, target={}) {
 
     job = {type, step, target, at:now(), started:now(), deadAt:0};
 
     window.KVPV?.core?.scene?.acquire?.('daily',type);
+    sceneLeaseClaimAt=0;claimSceneLease();
 
   }
 __esmLocal286=begin;
@@ -12800,6 +12810,7 @@ __esmLocal286=begin;
     job = null;
 
     window.KVPV?.core?.scene?.release?.('daily',k);
+    try{window.KVPV_BOT_MANAGER?.release?.('scene','04-engine.js');}catch(e){}
 
     const safelyBackInTown = ok && common() && !inMission() && !inTeam();
 
@@ -13678,6 +13689,7 @@ __esmLocal296=dispatch;
 
 
   function follow() {
+    claimSceneLease();
 
     const j = job, t = now(); if (!j) return;
 

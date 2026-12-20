@@ -53,8 +53,8 @@ const affiliateIds=()=>{const cfg=__getKVPV1()?.config??{};return [String(cfg.ti
 const selectedAccount=()=>affiliateIds().includes(actor);
 
 const S={timer:null,pending:same?c.pending:null,retryAfter:same?Number(c.retryAfter)||0:0,lastAction:same?c.lastAction:-Infinity,queriedAt:0,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,award:same?c.award:null,awardFails:same&&c.awardFails&&typeof c.awardFails==='object'?c.awardFails:{},outcomes:same&&c.outcomes?c.outcomes:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.arena.outcomes.v1')||'null');
- return o&&Number.isFinite(o.wins)?{wins:o.wins|0,losses:o.losses|0,scoreGain:o.scoreGain|0,lastTier:o.lastTier??null,lastWon:o.lastWon??null}
- :{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null};}catch(_){return{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null};}})(),reason:'waiting_idle',error:''};
+ return o&&Number.isFinite(o.wins)?{wins:o.wins|0,losses:o.losses|0,scoreGain:o.scoreGain|0,lastTier:o.lastTier??null,lastWon:o.lastWon??null,byTier:o.byTier&&typeof o.byTier==='object'?o.byTier:{}}
+ :{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{}};}catch(_){return{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{}};}})(),reason:'waiting_idle',error:''};
 
 const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Yo?.marryFight?._Z9t?.ins)),"model"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Yo?.marryFight?._qGt?.ins)),"rpc");
 
@@ -105,6 +105,8 @@ S.pending=null;S.confirmed++;S.reason='free_refresh_confirmed';}else{S.reason='w
   const gain=Math.max(0,(Number(m.getCurScore?.())||0)-Number(p.scoreBefore||0));
   S.outcomes.scoreGain+=gain;S.outcomes.lastTier=p.tier;S.outcomes.lastWon=won;
   if(won)S.outcomes.wins++;else if(count<p.count)S.outcomes.losses++;
+  S.outcomes.byTier??={};const bt=S.outcomes.byTier[p.tier]??={wins:0,losses:0,gain:0};
+  if(won)bt.wins++;else if(count<p.count)bt.losses++;bt.gain+=gain;
   try{W.localStorage?.setItem('kvpv.arena.outcomes.v1',JSON.stringify(S.outcomes));}catch(_){}
   release();S.pending=null;S.confirmed++;S.reason='battle_return_confirmed';}else{W.KVPV?.core?.scene?.renew?.('daily');S.reason='waiting_battle_ack_no_retry';return;}}
 
@@ -155,7 +157,7 @@ const count=Number(m.getRemainCount?.()),wife=m.getWifeInfo?.(),knownList=m.getF
 // The readonly query used to fire once per reload: a swallowed reply left
 // count/wife/list empty and the arena idle until F5. Re-ask (readonly,
 // 60s apart) only while that state is actually missing.
-if(Date.now()-S.queriedAt>QUERY_STALE_MS&&(!Number.isInteger(count)||!Array.isArray(wife)||wife.length<2||!Array.isArray(knownList)||!knownList.length||typeof m.hasDailyAwd?.()!=='boolean'||typeof m.hasLastTimeReward?.()!=='boolean')){S.queriedAt=Date.now();S.lastAction=Date.now();r.GetMarryArenaInfo?.();r.GetMarryArenaRankInfo?.();r.GetMarryArenaChallengeList?.();S.reason='refreshing_readonly_state';return;}
+if(Date.now()-S.queriedAt>QUERY_STALE_MS&&(!Number.isInteger(count)||!Array.isArray(wife)||wife.length<2||!Array.isArray(knownList)||!knownList.length||typeof m.hasDailyAwd?.()!=='boolean'||typeof m.hasLastTimeReward?.()!=='boolean'||!(Number(m.getTotalFightVal?.())>0))){S.queriedAt=Date.now();S.lastAction=Date.now();r.GetMarryArenaInfo?.();r.GetMarryArenaRankInfo?.();r.GetMarryArenaChallengeList?.();S.reason='refreshing_readonly_state';return;}
 if(!Number.isInteger(count)||count<1){S.reason='no_available_challenge_turns';return;}if(!Array.isArray(wife)||wife.length<2){S.reason='waiting_couple_data';return;}
 
 const list=m.getFightInfo?.();if(!Array.isArray(list)||!list.length){S.reason='waiting_opponent_list';return;}
@@ -167,6 +169,12 @@ const candidates=available.filter(__captureESMFunction((__esmLocal10=(x=>teamPow
 // any loss drops back to the weakest beatable. Never fight stronger.
 const proven=S.outcomes.wins>=3&&S.outcomes.losses===0;
 if(proven)candidates.reverse();
+// Per-tier evidence: a tier lost more than won is skipped while a weaker
+// alternative exists; never gamble a free turn on a proven-bad tier.
+if(candidates.length>1){
+ const bt=S.outcomes.byTier?.[candidates[0][2]];
+ if(bt&&bt.losses>bt.wins)candidates.shift();
+}
 
 if(candidates.length){const tier=candidates[0][2],entry=W._Ba?._sst?._Cht?.inst;if(typeof entry?.rqEtScene!=='function'||W.KVPV?.core?.scene?.acquire?.('daily','marry-arena')!==true){S.reason='waiting_scene_permission';return;}
 
@@ -190,7 +198,11 @@ function stop(reason){if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.
 __esmLocal12=stop;
 
 
-W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,teamPower:model()?.getTotalFightVal?.()??null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,award:S.award?{kind:S.award.kind,seg:S.award.seg,at:S.award.at}:null,awardFails:{...S.awardFails},retryInMs:Math.max(0,S.retryAfter-Date.now()),
+W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,teamPower:model()?.getTotalFightVal?.()??null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,
+freeRefreshInSec:(()=>{const t=Number(model()?.getRefFightCtDown?.()),svr=Number(W._Sa?.svrTime);
+ return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,t-svr):null;})(),
+turnRestoreInSec:(()=>{const t=Number(model()?.getFightFlushTime?.()),svr=Number(W._Sa?.svrTime);
+ return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,t-svr):null;})(),pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,award:S.award?{kind:S.award.kind,seg:S.award.seg,at:S.award.at}:null,awardFails:{...S.awardFails},retryInMs:Math.max(0,S.retryAfter-Date.now()),
 dailyAward:model()?.hasDailyAwd?.()===true,seasonAward:model()?.hasLastTimeReward?.()===true,
 segAward:model()?.hasSatgeAwd?.()===true,
 segAwardsClaimable:(()=>{const lev=Number(model()?.getCurLev?.()),claimed=model()?.getSegAwdList?.();

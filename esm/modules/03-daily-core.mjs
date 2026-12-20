@@ -1150,11 +1150,11 @@ __esmLocal27=tuVuotObserve;
     if(!tuVuotSettleElapsed(d.level,d.m.curWare))return false;
     tuVuot.run={level:d.level,map:d.targetMap,requestedAt:now(),
       entered:false,enteredAt:0,leftAt:0};
-    if(window.KVPV?.core?.scene?.acquire?.('stage','tu-vuot')===false)return false;
+    if(window.KVPV?.core?.scene?.acquire?.('stage','tu-vuot')===false){tuVuot.run=null;return false;}
     let stageGranted=false;
     try {stageGranted=W.KVPV_STAGE_AUTO?.request?.(d.m,'03-daily-tuvuot',true,{priority:50,ttlMs:30000})===true;}
     catch(e){window.KVPV?.core?.scene?.release?.('stage');throw e;}
-    if(!stageGranted){window.KVPV?.core?.scene?.release?.('stage');
+    if(!stageGranted){window.KVPV?.core?.scene?.release?.('stage');tuVuot.run=null;
       tuVuot.reason='quest_first_unfinished_quest';return false;}
     tuVuotSettleClear();
     log('✅ Tự Vượt bật (thua '+tuVuot.failures+' / tối đa 3 lần liên tiếp)');
@@ -1975,9 +1975,10 @@ __esmLocal81=daoData;
     daoFishAckState.watching=false;
   }
 
-  const daoState={reason:'idle',doneDay:'',attempts:0,lastTryAt:0};
+  const daoState={reason:'idle',doneDay:'',day:'',attempts:0,lastTryAt:0};
   function daoDayKey(){try{return vnTime().key;}catch(_){return '';}}
   function startDaoTri(adopt=false) {
+    if(daoState.day!==daoDayKey()){daoState.day=daoDayKey();daoState.attempts=0;daoState.lastTryAt=0;}
     if(!C.enableDaoTri){daoState.reason='disabled';return false;}
     if(blocked('daotri')){daoState.reason='blocked_backoff';return false;}
     if(daoState.doneDay===daoDayKey()&&scene()!==22){daoState.reason='done_today';return false;}
@@ -4180,9 +4181,19 @@ __esmLocal226=followTuyetHoc;
 __esmLocal227=tuyetHocStatus;
 
 
+  let sceneLeaseClaimAt=0;
+  function claimSceneLease(){
+    // Daily/quest P1 must pull the bot off world-map training: farm
+    // (12-basic-outside, rank 40) yields on a scene lease holder, but
+    // daily never claimed one, so only quickState job visibility
+    // preempted farm. Claim on begin, renew throttled, release on finish.
+    const t=now();if(t-sceneLeaseClaimAt<60000)return;sceneLeaseClaimAt=t;
+    try{window.KVPV_BOT_MANAGER?.acquire?.('scene','03-daily-core.js',180000);}catch(e){}
+  }
   function begin(type, step, target={}) {
     job = {type, step, target, at:now(), started:now(), deadAt:0};
     window.KVPV?.core?.scene?.acquire?.('daily',type);
+    sceneLeaseClaimAt=0;claimSceneLease();
   }
 __esmLocal228=begin;
 
@@ -4194,6 +4205,7 @@ __esmLocal228=begin;
     log(`${ok ? '✅' : '⚠️'} ${k}: ${msg}`);
     job = null;
     window.KVPV?.core?.scene?.release?.('daily',k);
+    try{window.KVPV_BOT_MANAGER?.release?.('scene','03-daily-core.js');}catch(e){}
     const safelyBackInTown = ok && common() && !inMission() && !inTeam();
     // V8.6.28: fast next task ONLY when server scene is already confirmed safe.
     // Failure or uncertain scene transitions retain the previous 4s barrier.
@@ -4747,6 +4759,7 @@ __esmLocal245=dispatch;
 
 
   function follow() {
+    claimSceneLease();
     const j = job, t = now(); if (!j) return;
     if (j.type==='thanthu' && __getKVPV0()?.handlesInfinite?.())
       return finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');

@@ -21,7 +21,7 @@ const nav = read('esm/modules/44-red-navigator.mjs');
 test('12: bounded 90s farm slice, 1s cached preempt check, 5s resume grace, scene reset, renew on expiry', () => {
   assert.match(farm, /FARM_SLICE_MS=90000,FARM_CHECK_MS=1000,FARM_GRACE_MS=5000/);
   assert.match(farm, /if\(sliceExpired\|\|now-F\.checkedAt>=FARM_CHECK_MS\)\{F\.checkedAt=now;F\.signal=farmSignal\(now\);\}/);
-  assert.match(farm, /if\(sliceExpired\)\{F\.startedAt=now;F\.renewals\+\+;/);
+  assert.match(farm, /if\(sliceExpired\)\{F\.trainMs\+=FARM_SLICE_MS;F\.startedAt=now;F\.renewals\+\+;/);
   assert.match(farm, /if\(now-F\.clearSince<FARM_GRACE_MS\)return F\.yieldSrc;/);
   assert.match(farm, /if\(F\.scene!==scene\)\{F\.scene=scene;F\.startedAt=now;/);
   assert.match(farm, /S\.reason='farm_yield_'\+farmYield/);
@@ -195,8 +195,8 @@ test('44 vm: openRedPanel acquires ui lease, denial defers open, close/stop rele
   assert.deepEqual(leases.at(-1), ['release', 'ui', '44-red-navigator.js'], 'stop releases lease');
 });
 
-test('12: no continuous farming - max 3 slices then 60s rest', () => {
-  assert.match(farm, /FARM_MAX_SLICES=3,FARM_REST_MS=60000/);
-  assert.match(farm, /if\(F\.slices>=FARM_MAX_SLICES\)\{F\.restUntil=now\+FARM_REST_MS;F\.rests\+\+;return 'farm_rest';\}/);
+test('12: world train limit - max 2 slices then 120s rest, 300s long rest', () => {
+  assert.match(farm, /FARM_MAX_SLICES=2,FARM_REST_MS=120000,FARM_LONG_REST_MS=300000/);
+  assert.match(farm, /F\.restUntil=now\+\(longRest\?FARM_LONG_REST_MS:FARM_REST_MS\);return 'farm_rest';/);
   assert.match(farm, /if\(F\.restUntil&&now<F\.restUntil\)return 'farm_rest';/);
 });

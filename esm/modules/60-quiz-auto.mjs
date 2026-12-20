@@ -171,10 +171,8 @@ try {
     for(const [q,a] of Object.entries(oldRows))if(typeof a==='string'&&norm(q)&&norm(a))legacy.set(norm(q),norm(a));
   }
 } catch(_) {}
-// Keep previous client's answer preference, but do not mark it "server-confirmed".
-for(const q of ['"Trứng muối" làm từ trứng nào?','Trứng muối làm từ trứng nào?']){
-  if(!legacy.has(norm(q)))legacy.set(norm(q),norm('Trứng vịt'));
-}
+// No hardcoded answer seeds: quiz answers are learned from the server only,
+// never guessed. Legacy rows from storage stay unverified hints.
 const same=carry?.actor===actor;
 const S={enabled:true,timer:null,reason:'waiting_event',error:'',selected:same?carry.selected:null,
   answered:same?carry.answered:0,learned:same?carry.learned:0,chatRequested:same?carry.chatRequested:null,
@@ -305,7 +303,19 @@ async function backfillFile(handle){
   for(const line of text.split(/\r?\n/)){
     if(!line.trim())continue;
     try{const row=JSON.parse(line);const key=norm(row?.question)||row?.questionKey;
-      if(key&&typeof row?.answer==='string')inFile.set(key,norm(row.answer));}catch(_){}
+      if(key&&typeof row?.answer==='string'){
+        inFile.set(key,norm(row.answer));
+        // Two-way sync: rows the file has (e.g. learned on another profile)
+        // that this bank lacks are imported, server-confirmed only, newer
+        // updatedAt wins -- same rule as importJSON.
+        if(row.serverConfirmed===true){
+          const active=verified.get(key);
+          if(!active||Number(row.updatedAt)>Number(active.updatedAt)){
+            const restored={...row,questionKey:key,answer:norm(row.answer)};
+            verified.set(key,restored);writeRecord(restored);S.unknown.delete(key);
+          }
+        }
+      }}catch(_){}
   }
   const missing=[...verified.values()].filter(row=>inFile.get(row.questionKey)!==row.answer);
   if(!missing.length)return;
@@ -438,11 +448,17 @@ function status(){
   indexedDBReady:S.ready,pendingWrites:S.pendingWrites,savedWrites:S.savedWrites,
   fileState:S.fileState,fileWrites:S.fileWrites,fileError:S.fileError,
   resultEvents:typeof W._Sa?.notify?.on==='function',unknownPolicy:'wait_no_guess',
-  unknownSeen:S.unknown.size,unknownQuestions:[...S.unknown.values()].slice(0,20),
+  unknownSeen:S.unknown.size,unknownQuestions:[...S.unknown.values()].slice(0,50),
   // Native model diagnostics (client _llt): rewarded-question count, hook
   // (hang-up) time left, double-score time left, final score/accuracy.
   joinAttempts:S.joinAttempts,session:{...S.session},
-  scoreRewardsClaimable:Array.isArray(model()?._VVh)?model()._VVh.filter(r=>r?.[2]===1).length:0,doneRewardQuestions:Number(model()?.getDoneRwdQNum?.())||0,
+  scoreRewardsClaimable:Array.isArray(model()?._VVh)?model()._VVh.filter(r=>r?.[2]===1).length:0,
+  minutesUntilNextWindow:(()=>{const d=new Date(Date.now()+25200000);
+   const day=d.getUTCDay(),minute=d.getUTCHours()*60+d.getUTCMinutes();
+   let best=Infinity;for(let add=0;add<8;add++){const wd=(day+add)%7;
+    if(wd!==2&&wd!==6)continue;const diff=add*1440+(1140-minute);
+    if(diff>0&&diff<best)best=diff;}
+   return Number.isFinite(best)?best:null;})(),doneRewardQuestions:Number(model()?.getDoneRwdQNum?.())||0,
   leftHookMs:Number(model()?.getLeftHookTime?.())||0,
   leftDoubleMs:Number(model()?.getLeftDoubleTime?.())||0,
   finalScore:Number(model()?.finalScore)||0,
@@ -570,7 +586,9 @@ function tick(){try{
   if(r[0]!==1){claimScoreReward(m);S.reason='waiting_answer_phase';return;}
   const time=Number(W._Sa?.svrTime);
   if(!Number.isFinite(time)||!Number.isFinite(r[1])||r[1]<=time){S.reason='expired_or_unknown_clock';return;}
-  const wanted=verified.get(q)?.answer??legacy.get(q);
+  // Server-confirmed answers only: a legacy hint is unverified, answering
+  // from it is guessing. Wait for the server result to teach it instead.
+  const wanted=verified.get(q)?.answer;
   const indices=opts.map(__captureESMFunction((__esmLocal62=((x,i)=>x===wanted?i:-1)),"")).filter(__captureESMFunction((__esmLocal63=(i=>i>=0)),""));
   if(indices.length!==1){
     // Track unknown questions (bounded) so the bank gap is visible in

@@ -452,8 +452,8 @@ function entryPlan(event){
  // Sa Thành entry is owned by the ACK-guarded e25_siege_guard plugin; this
  // layer only reserves/yields the stage so that plugin can run from a common
  // scene. Adding a second sender here would double-send rqEtScene.
- // Other notice events (tranh_ba_tu_phuong, chien_doi, tam_tien)
- // have no verified entry RPC; they remain reservation-only for manual entry.
+ // tam_tien entry is owned by 60-quiz-auto (6901); this module only
+ // reserves the stage. tranh_ba_tu_phuong/chien_doi remain reservation-only.
  return null;
 }
 function resetEntry(reason){

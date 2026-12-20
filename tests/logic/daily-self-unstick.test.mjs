@@ -153,6 +153,23 @@ test('job 03 ma khi red tắt: remainingWork tự nhả, không báo current_job
   assert.match(fn, /deferredRedDotJob=null;/);
 });
 
+test('daily giành scene lease khỏi farm train map thế giới (03+04)', () => {
+  for (const [src, file] of [[core, '03-daily-core.js'], [engine, '04-engine.js']]) {
+    assert.match(src, new RegExp(`KVPV_BOT_MANAGER\\?\\.acquire\\?\\.\\('scene','${file.replace('.', '\\.')}',180000\\)`));
+    assert.match(src, new RegExp(`KVPV_BOT_MANAGER\\?\\.release\\?\\.\\('scene','${file.replace('.', '\\.')}'\\)`));
+    assert.match(src, /function claimSceneLease\(\)\{/);
+  }
+});
+
+test('nhóm nhỏ: tuVuotIdle reject sạch run, dao attempts reset ngày, slot qua nửa đêm', () => {
+  const idle = slice(core, 'function tuVuotIdle() {', 'function tuVuotStop() {');
+  assert.match(idle, /acquire\?\.\('stage','tu-vuot'\)===false\)\{tuVuot\.run=null;return false;\}/);
+  assert.match(idle, /if\(!stageGranted\)\{window\.KVPV\?\.core\?\.scene\?\.release\?\.\('stage'\);tuVuot\.run=null;/);
+  assert.match(core, /if\(daoState\.day!==daoDayKey\(\)\)\{daoState\.day=daoDayKey\(\);daoState\.attempts=0;daoState\.lastTryAt=0;\}/);
+  const occ = slice(engine, 'function eventOccurrences(daysForward=7) {', 'function eventScheduleStatus()');
+  assert.match(occ, /let end=today\+offset\*1440\+atMinute\(b\);if\(end<=start\)end\+=1440;/);
+});
+
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {
   assert.doesNotMatch(engine, /sinceEnd\*60000>C\.vinhDuExitGraceMs/);
   assert.match(engine, /if\(vinhMinute\(\)>=1200\)\{\s*j\.step='exiting';j\.at=t;/);

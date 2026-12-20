@@ -39,6 +39,6 @@ test('unknown tracked once, cleared after server teaches it', () => {
   assert.equal(quiz.answerCount(), 1);
   const st = quiz.status();
   assert.deepEqual([st.doneRewardQuestions, st.leftHookMs, st.finalScore], [12, 60000, 340]);
-  assert.deepEqual([st.knownAnswers, st.verifiedAnswers, st.legacyUnverified], [3, 1, 2]);
-  assert.equal(quiz.status().knownAnswers, 3, 'cached counts stable');
+  assert.deepEqual([st.knownAnswers, st.verifiedAnswers, st.legacyUnverified], [1, 1, 0]);
+  assert.equal(quiz.status().knownAnswers, 1, 'cached counts stable');
 });
