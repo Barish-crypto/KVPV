@@ -159,6 +159,16 @@ function deferInBossScope(){
  return (scope?.inside===true||!!scope?.physical)&&BOSS_DEFER_KINDS.includes(scope.effectiveKind??scope.kind);
 }
 const FAR_BOSS_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+// Big timed events (Abigail, 2026-12-20: "sự kiện lớn phải ưu tiên hàng
+// đầu, hơn cả train"): EVENT_SCHEDULE priority 1-9 (priority 20 rows are
+// notices/long windows) plus the manual priority list. A big event is
+// never deferred behind far-ring train/farm: hold() stays up inside
+// Linh Lung/Phù Văn/Thiên Quan and yieldStage() exits the train map so
+// entry lands on time. Safety/manual-off/dead/spend halts still win.
+function isBigEvent(r){
+ return !!r&&(C.manualPriorityKeys?.[r.key]===true||
+  (Number.isInteger(Number(r.priority))&&Number(r.priority)>=1&&Number(r.priority)<=9));
+}
 function farBossInside(){
  const scope=__getKVPV4()?.status?.();
  return scope?.inside===true&&FAR_BOSS_KINDS.includes(scope.kind);
@@ -226,7 +236,7 @@ function manualReservation(daily){
   if(e.unlock&&!verifiedUnlock)return null;
   // Only entries from Daily's authoritative calendar can reserve the stage.
   const known=C.manualPriorityKeys?.[e.key]===true||verifiedUnlock;
-  const highPriority=phase==='opening'&&Number.isInteger(e.priority)&&e.priority>=1&&e.priority<=3;
+  const highPriority=Number.isInteger(e.priority)&&e.priority>=1&&e.priority<=9;
   // Having a `time` string is not enough. Ordinary boss maps (Thien Quan,
   // Linh Lung, Phu Van, Than Thu) are scheduled too; treating every timed
   // entry as a manual event made yieldStage() call exitDungeon on the very
@@ -296,13 +306,13 @@ function hold(){
   // Upcoming automatic events reserve the stage early (5m lead). While the
   // actor is actually fighting on a far-ring boss, keep casting until the
   // event opens; yieldStage() still runs at opening time, so entry is kept.
-  if(reservation&&reservation.phase==='upcoming'&&reservation.requiresManualEntry!==true&&farBossInside()){
+  if(reservation&&reservation.phase==='upcoming'&&reservation.requiresManualEntry!==true&&farBossInside()&&!isBigEvent(reservation)){
    const deferredKey=reservation.key+'/upcoming_far';
    if(S.deferredKey!==deferredKey){S.deferredKey=deferredKey;
     note('event_deferred_upcoming_far_boss',reservation.key);}
    S.hold=null;S.reason='event_deferred_upcoming_far_boss';return null;
   }
-  if(reservation&&reservation.requiresManualEntry!==true&&deferInBossScope()){
+  if(reservation&&reservation.requiresManualEntry!==true&&deferInBossScope()&&!isBigEvent(reservation)){
    if(S.deferredKey!==reservation.key){S.deferredKey=reservation.key;
     note('event_deferred_uninterruptible_boss',reservation.key);}
    S.hold=null;S.reason='event_deferred_uninterruptible_boss';return null;
@@ -313,6 +323,7 @@ function hold(){
     minutesUntil:reservation.minutesUntil??null,
     priority:Number.isFinite(Number(reservation.priority))?Number(reservation.priority):null,
     dateKey:new Date(serverMs()+7*3600000).toISOString().slice(0,10),
+    big:isBigEvent(reservation),
     mode:reservation.requiresManualEntry===true?'manual':'auto',
     requiresManualEntry:reservation.requiresManualEntry===true}:null;
   try{const bm=globalThis.KVPV_BOT_MANAGER;
@@ -329,7 +340,7 @@ __esmLocal23=hold;
 
 function yieldStage(event=hold()){
  if(!event||!owned()||__getKVPV2()?.manual===true)return false;
- if(deferInBossScope()&&event?.requiresManualEntry!==true){S.reason='event_deferred_uninterruptible_boss';return false;}
+ if(deferInBossScope()&&event?.requiresManualEntry!==true&&!isBigEvent(event)){S.reason='event_deferred_uninterruptible_boss';return false;}
  const m=model(),sc=scene();
  if(!m)return false;
  const map=stageMap(),inside=sc?.SceneUtil?.isCommonScene===false&&
@@ -356,7 +367,8 @@ function yieldStage(event=hold()){
   if(!S.pausedAuto)S.pausedAuto={actor,map:currentMap(),at:Date.now()};
   W.KVPV_STAGE_AUTO?.request?.(m,'62-event-priority',false,{priority:85,ttlMs:180000});NS.core?.scene?.release?.('stage');S.paused++;note('stage_auto_paused',event.key);
  }
-  if((inside||tqInside)&&C.exitStageForEvent){
+  const farInside=farBossInside();
+  if((inside||tqInside||(farInside&&isBigEvent(event)))&&C.exitStageForEvent){
   const now=Date.now(),tag=event.key+'/'+map;
   // Leave fast enough to be free when the window opens: a 15 s exit retry could
   // keep the character inside the dungeon past the entry minute.
@@ -370,7 +382,7 @@ function yieldStage(event=hold()){
   }
  }
  S.reason='yield_to_'+event.key;
- return wasAuto||inside||tqInside;
+ return wasAuto||inside||tqInside||farInside;
 }
 __esmLocal24=yieldStage;
 
@@ -551,6 +563,7 @@ __esmLocal29=status;
 // hold(); a manual event hold still vetoes every stage writer.
 function canStageNow(owner='stage'){
  const h=hold();if(!h)return true;
+ if(isBigEvent(h))return false; // big event outranks far-ring train
  const scope=__getKVPV4()?.status?.();
  const far=(scope?.inside===true||!!scope?.physical)&&
   ['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.effectiveKind??scope?.kind??''));

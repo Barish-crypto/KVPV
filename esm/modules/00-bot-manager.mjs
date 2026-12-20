@@ -112,7 +112,7 @@ function tierOf(file) {
 // Rank inside P1 (the only ordering now that everything is P1):
 // quest-first is a hard gate, so its owners must outrank the far-ring/farm
 // scene holders they gate (live: farm once held ~12min).
-// Rank bands: safety/context 0 < timed/popup 10 < cast 08/50 20 <
+// Rank bands: safety/context 0 < big timed events 5 < popup 10 < cast 08/50 20 <
 // remaining-work owners quest/daily/trial/mail/parallel/88/04/team 30
 // < red-dot 35 (daily/quest before red-dot, Abigail 2026-12-20)
 // < far-ring/farm 40 < supervisors 45 < misc 50. 59 before 12, 83 before 82.
@@ -121,22 +121,29 @@ const MODULE_RANK = new Map([
   ['43-context-brain.js', 0], ['02-scene.js', 0], ['72-desktop-control.js', 0],
   ['22-confirm-popups.js', 10], ['00-spending-policy.js', 0],
   ['00-account-policy.js', 0], ['00-preflight.js', 0],
-  ['62-event-priority.js', 10], ['75-dragon-boat-auto.js', 10],
-  ['74-tien-ton-native-auto.js', 10],
+  // Big timed events first (Abigail, 2026-12-20: "sự kiện lớn phải ưu
+  // tiên hàng đầu, hơn cả train"): event reservation/executors sit at
+  // rank 5, above popup/cast/daily/red-dot/far-ring train/farm. Only
+  // safety/context/spending (0) stays above them.
+  ['62-event-priority.js', 5], ['03-timeline.js', 5],
+['75-dragon-boat-auto.js', 5],
+  ['74-tien-ton-native-auto.js', 5], ['60-quiz-auto.js', 5],
+  ['86-tien-duyen-dai-chien.js', 5], ['85-le-hoi-khu-thu-boss.js', 5],
+  ['14-eight-floor.js', 5],
   ['08-range-evidence.js', 20], ['50-companion-combat.js', 20],
   ['01-quest-priority.js', 30], ['03-daily-core.js', 30],
   ['20-daily-trial.js', 30], ['01-red-dot-module.js', 35],
   ['44-red-navigator.js', 30], ['01-parallel-actions.js', 30],
   ['88-lilian-team-rewards.js', 30], ['86-xianfu-tasks.js', 30], ['04-engine.js', 30],
   ['46-team-coordinator.js', 30],
-  ['14-eight-floor.js', 30], ['15-honor-targets.js', 30], ['16-strongest-team.js', 30],
+  ['15-honor-targets.js', 30], ['16-strongest-team.js', 30],
   ['23-beast-island.js', 30], ['24-summon-boss.js', 30], ['25-rune-boss.js', 30],
   ['34-co-bao-native.js', 30], ['48-guild-boss.js', 30], ['49-adventure.js', 30],
   ['55-crystal-capture.js', 30], ['58-idle-daily.js', 30], ['63-peak-completion.js', 30],
   ['65-marry-arena.js', 30], ['79-honghoang-map-ready.js', 30], ['80-diet-tho-hao-auto.js', 30],
-  ['85-le-hoi-khu-thu-boss.js', 30], ['86-tien-duyen-dai-chien.js', 30], ['99-z-pb-boss-daily.js', 30],
+  ['99-z-pb-boss-daily.js', 30],
   ['31-cuu-tieu-lenh.js', 30], ['41-season-rewards.js', 30], ['56-free-treasure.js', 30],
-  ['57-free-daily-bag.js', 30], ['60-quiz-auto.js', 30], ['61-peak-chest.js', 30],
+  ['57-free-daily-bag.js', 30], ['61-peak-chest.js', 30],
   ['64-eight-chest.js', 30], ['66-pet-travel.js', 30], ['67-login-streak.js', 30],
   ['68-festival-free.js', 30], ['69-marry-rewards.js', 30], ['70-four-worship.js', 30],
   ['89-free-daily-sign.js', 30], ['91-free-tq-rewards.js', 30],
