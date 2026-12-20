@@ -122,6 +122,7 @@ import {initialize as __initialize134,api as __api134} from "./modules/00-module
 import {initialize as __initialize135,api as __api135} from "./modules/91-free-tq-rewards.mjs";
 import {initialize as __initialize138,api as __api138} from "./modules/93-freeze-heal.mjs";
 import {initialize as __initialize140,api as __api140} from "./modules/00-native-adapter.mjs";
+import {initialize as __initialize141,api as __api141} from "./modules/00-learning.mjs";
 import {call_KVPV_ACCOUNT_POLICY_pollingGap as __function0_0} from "./modules/00-account-policy.mjs";
 import {call_KVPV_ACCOUNT_POLICY_status as __function0_1} from "./modules/00-account-policy.mjs";
 import {local_anonymous_6_1_0 as __function0_2} from "./modules/00-account-policy.mjs";
@@ -14437,6 +14438,41 @@ import {local_scene_2 as __function140_7} from "./modules/00-native-adapter.mjs"
 import {local_panelManager_3 as __function140_8} from "./modules/00-native-adapter.mjs";
 import {local_selectorRows_4 as __function140_9} from "./modules/00-native-adapter.mjs";
 import {local_status_5 as __function140_10} from "./modules/00-native-adapter.mjs";
+import {call_KVPV_LEARNING_observe as __function141_0} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_rank as __function141_1} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_pick as __function141_2} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_noteReason as __function141_3} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_diagnose as __function141_4} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_observeEvent as __function141_5} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_predictEvent as __function141_6} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_planDay as __function141_7} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_status as __function141_8} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_snapshot as __function141_9} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_restore as __function141_10} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_reset as __function141_11} from "./modules/00-learning.mjs";
+import {local_anonymous_1 as __function141_12} from "./modules/00-learning.mjs";
+import {local_observe_1 as __function141_13} from "./modules/00-learning.mjs";
+import {local_rank_2 as __function141_14} from "./modules/00-learning.mjs";
+import {local_pick_3 as __function141_15} from "./modules/00-learning.mjs";
+import {local_noteReason_4 as __function141_16} from "./modules/00-learning.mjs";
+import {local_diagnose_5 as __function141_17} from "./modules/00-learning.mjs";
+import {local_observeEvent_6 as __function141_18} from "./modules/00-learning.mjs";
+import {local_predictEvent_7 as __function141_19} from "./modules/00-learning.mjs";
+import {local_planDay_8 as __function141_20} from "./modules/00-learning.mjs";
+import {local_status_9 as __function141_21} from "./modules/00-learning.mjs";
+import {local_snapshot_10 as __function141_22} from "./modules/00-learning.mjs";
+import {local_restore_11 as __function141_23} from "./modules/00-learning.mjs";
+import {local_reset_12 as __function141_24} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_perceive as __function141_25} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_setGoal as __function141_26} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_planGoal as __function141_27} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_discover as __function141_28} from "./modules/00-learning.mjs";
+import {call_KVPV_LEARNING_selfEvaluate as __function141_29} from "./modules/00-learning.mjs";
+import {local_perceive_13 as __function141_30} from "./modules/00-learning.mjs";
+import {local_setGoal_14 as __function141_31} from "./modules/00-learning.mjs";
+import {local_planGoal_15 as __function141_32} from "./modules/00-learning.mjs";
+import {local_discover_16 as __function141_33} from "./modules/00-learning.mjs";
+import {local_selfEvaluate_17 as __function141_34} from "./modules/00-learning.mjs";
 export const moduleFunctions=Object.freeze({
   "00-account-policy.js":Object.freeze({"call_KVPV_ACCOUNT_POLICY_pollingGap":__function0_0,"call_KVPV_ACCOUNT_POLICY_status":__function0_1,"local_anonymous_6_1_0":__function0_2,"local_focused_1":__function0_3,"local_pollingGap_2":__function0_4,"local_status_3":__function0_5,"local_anonymous_39_87_4":__function0_6}),
   "00-boss-recovery.js":Object.freeze({"call_KVPV_BOSS_RECOVERY_geometry":__function1_0,"local_anonymous_5_1_0":__function1_2,"local_geometry_1":__function1_3}),
@@ -14558,6 +14594,7 @@ export const moduleFunctions=Object.freeze({
   "91-free-tq-rewards.js":Object.freeze({"call_KVPV_FREE_TQ_REWARDS_start":__function133_0,"call_KVPV_FREE_TQ_REWARDS_stop":__function133_1,"call_KVPV_FREE_TQ_REWARDS_sync":__function133_2,"call_KVPV_FREE_TQ_REWARDS_status":__function133_3}),
   "93-freeze-heal.js":Object.freeze({}),
   "00-native-adapter.js":Object.freeze({"call_KVPV_NATIVE_user":__function140_0,"call_KVPV_NATIVE_scene":__function140_1,"call_KVPV_NATIVE_panelManager":__function140_2,"call_KVPV_NATIVE_selectorRows":__function140_3,"call_KVPV_NATIVE_status":__function140_4,"local_anonymous_1":__function140_5,"local_user_1":__function140_6,"local_scene_2":__function140_7,"local_panelManager_3":__function140_8,"local_selectorRows_4":__function140_9,"local_status_5":__function140_10}),
+  "00-learning.js":Object.freeze({"call_KVPV_LEARNING_observe":__function141_0,"call_KVPV_LEARNING_rank":__function141_1,"call_KVPV_LEARNING_pick":__function141_2,"call_KVPV_LEARNING_noteReason":__function141_3,"call_KVPV_LEARNING_diagnose":__function141_4,"call_KVPV_LEARNING_observeEvent":__function141_5,"call_KVPV_LEARNING_predictEvent":__function141_6,"call_KVPV_LEARNING_planDay":__function141_7,"call_KVPV_LEARNING_status":__function141_8,"call_KVPV_LEARNING_snapshot":__function141_9,"call_KVPV_LEARNING_restore":__function141_10,"call_KVPV_LEARNING_reset":__function141_11,"local_anonymous_1":__function141_12,"local_observe_1":__function141_13,"local_rank_2":__function141_14,"local_pick_3":__function141_15,"local_noteReason_4":__function141_16,"local_diagnose_5":__function141_17,"local_observeEvent_6":__function141_18,"local_predictEvent_7":__function141_19,"local_planDay_8":__function141_20,"local_status_9":__function141_21,"local_snapshot_10":__function141_22,"local_restore_11":__function141_23,"local_reset_12":__function141_24,"call_KVPV_LEARNING_perceive":__function141_25,"call_KVPV_LEARNING_setGoal":__function141_26,"call_KVPV_LEARNING_planGoal":__function141_27,"call_KVPV_LEARNING_discover":__function141_28,"call_KVPV_LEARNING_selfEvaluate":__function141_29,"local_perceive_13":__function141_30,"local_setGoal_14":__function141_31,"local_planGoal_15":__function141_32,"local_discover_16":__function141_33,"local_selfEvaluate_17":__function141_34}),
 });
 export const moduleInitializers=Object.freeze({
   "00-account-policy.js":__initialize0,
@@ -14683,6 +14720,7 @@ export const moduleInitializers=Object.freeze({
   "00-module-scenarios.js":__initialize134,
   "91-free-tq-rewards.js":__initialize135,
   "93-freeze-heal.js":__initialize138,
+  "00-learning.js":__initialize141,
 });
 export const moduleApis=Object.freeze({
   "00-account-policy.js":__api0,
@@ -14808,6 +14846,7 @@ export const moduleApis=Object.freeze({
   "00-module-scenarios.js":__api134,
   "91-free-tq-rewards.js":__api135,
   "93-freeze-heal.js":__api138,
+  "00-learning.js":__api141,
 });
 let initialized=false;
 const __initErrors={};
@@ -14825,6 +14864,7 @@ export function initializeAll(){
   if(initialized)return moduleApis;
   __safeInit('136',()=>{__initialize136();});
   __safeInit('140',()=>{__initialize140();});
+  __safeInit('141',()=>{__initialize141();});
   __safeInit('1',()=>{__initialize1();});
   __safeInit('2',()=>{__initialize2();});
   __safeInit('8',()=>{__initialize8();});
