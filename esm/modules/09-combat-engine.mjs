@@ -143,7 +143,10 @@ __esmLocal2=ring;
  // Mirror the client selector without mutating cooldown rows before allowlist checks.
  function previewNativeSelection(skill){
   if(skill.property?.get?.('type')==4){
-   const forced=W._Ba?._rJ?._O$?.ins?.skillIdIsPlayBySer;
+   // Peek the server-forced queue head directly: the native
+   // skillIdIsPlayBySer getter SHIFTs the queue, so a preview read would
+   // consume a forced skill that may never be cast.
+   const forced=W._Ba?._rJ?._O$?.ins?._$$?.[0];
    if(forced)return {id:Number(forced),rows:[...(skill._rtt??[]),...(skill._wet??[])],forced:true};
   }
   let ready=skill._rtt??[],common=skill._wet??[],mode=1;
@@ -155,6 +158,9 @@ __esmLocal2=ring;
   else if(skill._Net==4)mode=4;
   else if(skill._Net==7)mode=5;
   const now=Date.now();
+  // One shared rows array per preview: callers only read it, and building
+  // [...ready,...common] at every return allocated several arrays per tick.
+  const allRows=ready.concat(common);
   let id=-1,nextReady=null,nextReadyAt=null;
   if(!skill._Cet)for(const row of ready){
    const readyAt=Number(row?.[1]);
@@ -170,7 +176,7 @@ __esmLocal2=ring;
     if(row){
      const readyAt=Number(row?.[1]);
      if(readyAt<now)id=Number(row[0]);
-     else if(Number.isFinite(readyAt)&&readyAt<=now+25)return {id:Number(row[0]),rows:[...ready,...common],boundary:true,waitMs:Math.max(0,readyAt-now)};
+     else if(Number.isFinite(readyAt)&&readyAt<=now+25)return {id:Number(row[0]),rows:allRows,boundary:true,waitMs:Math.max(0,readyAt-now)};
     }
    }else{
     index=(skill._Tet+1)%common.length;
@@ -178,11 +184,11 @@ __esmLocal2=ring;
     id=Number(common[index]?.[0]??-1);
    }
   }
-  if(id===-1&&nextReady!==null)return {id:nextReady,rows:[...ready,...common],boundary:true,waitMs:Math.max(0,nextReadyAt-now)};
-  const selectedRow=[...ready,...common].find(row=>Number(row?.[0])===id);
+  if(id===-1&&nextReady!==null)return {id:nextReady,rows:allRows,boundary:true,waitMs:Math.max(0,nextReadyAt-now)};
+  const selectedRow=allRows.find(row=>Number(row?.[0])===id);
   const selectedReadyAt=Number(selectedRow?.[1]);
   const boundary=Number.isFinite(selectedReadyAt)&&selectedReadyAt>now&&selectedReadyAt<=now+25;
-  return {id,rows:[...ready,...common],boundary,waitMs:boundary?selectedReadyAt-now:null};
+  return {id,rows:allRows,boundary,waitMs:boundary?selectedReadyAt-now:null};
  }
  function restoreMove(){
   try{if(MOVE.obj&&MOVE.obj.speed===MOVE.applied)MOVE.obj.speed=MOVE.base;}
@@ -276,7 +282,10 @@ __esmLocal7=recordReason;
    let nativeTarget=combat.target;
    if(scope?.kind==='EXPEDITION'&&__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)!==true){
     const boss=__getKVPV5()?.expeditionFinalTarget?.();
-    if(boss&&boss!==nativeTarget&&typeof combat.setTarget==='function'){combat.setTarget(boss);nativeTarget=combat.target||boss;}
+    if(boss&&boss!==nativeTarget&&typeof combat.setTarget==='function'){combat.setTarget(boss);
+     // Native setTarget silently keeps the old target when testTarget
+     // rejects; only the read-back counts, never the intended boss.
+     nativeTarget=combat.target;}
    }
    const rawType=nativeTarget?.property?.get?.('type');
    const type=rawType==null?NaN:Number(rawType);

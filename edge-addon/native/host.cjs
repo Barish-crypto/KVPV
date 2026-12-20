@@ -33,7 +33,8 @@ const {packet,payloadPackets,Parser}=require('./protocol.cjs');
 const {readArtifact,extensionId,watchSources}=require('../../live/project.cjs');
 const {moduleCatalog}=require('../../live/runtime-bundles.cjs');
 const {update:gitAutoUpdate}=require('../../live/git-autoupdate.cjs');
-const {readSyncState}=require('../../live/update-approval.cjs');
+const {readSyncState,readAutoOptIn}=require('../../live/update-approval.cjs');
+const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus}=require('../../live/ops-state.cjs');
 
 const root=path.resolve(__dirname,'../..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8'));
 
@@ -51,7 +52,40 @@ function headCommit(){try{const head=fs.readFileSync(path.join(root,'.git','HEAD
   return /^[0-9a-f]{40}$/i.test(sha)?sha.slice(0,12):'';}catch(_){return '';}}
 /* Visibility: popup/badge/dashboard must answer "pending? failed? disk build
    vs tab build?" without guessing. Sent on start and whenever it changes. */
-function isAncestorOfHead(sha){try{require('node:child_process').execFileSync('git',['merge-base','--is-ancestor',sha,'HEAD'],{cwd:root,timeout:5000,stdio:'ignore'});return true;}catch(_){return false;}}
+const ancestorCache=new Map();
+function isAncestorOfHead(sha){
+  // Relay polls every 3s; spawning git each time while a pending/failed
+  // record exists is pure waste. The answer only changes when HEAD moves.
+  const key=sha+'@'+headCommit();
+  if(ancestorCache.has(key))return ancestorCache.get(key);
+  let result=false;
+  try{require('node:child_process').execFileSync('git',['merge-base','--is-ancestor',sha,'HEAD'],{cwd:root,timeout:5000,stdio:'ignore'});result=true;}catch(_){}
+  if(ancestorCache.size>32)ancestorCache.clear();
+  ancestorCache.set(key,result);return result;
+}
+let lastExtensionStamp='',lastGitCheck=null;
+function extensionStamp(){
+  try{return extensionStampFromContents(EXTENSION_FILES.map(name=>({name,content:fs.readFileSync(path.join(root,name),'utf8')})));}
+  catch(_){return '';}
+}
+function emitExtensionStamp(force=false){
+  const stamp=extensionStamp();
+  if(!stamp||(!force&&stamp===lastExtensionStamp))return;
+  lastExtensionStamp=stamp;
+  // Background adopts the first stamp it sees, reloads once when the disk
+  // code changes under it, and defers while a FULL sync is in flight.
+  send({type:'extensionReload',stamp});
+}
+function writeOpsStatus(){
+  try{
+    const sync=readSyncState(root);
+    const status=buildOpsStatus({at:Date.now(),diskBuild:diskBuild(),commit:headCommit(),
+      pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),
+      extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid});
+    fs.mkdirSync(path.join(root,'.kvpv-live'),{recursive:true});
+    fs.writeFileSync(path.join(root,'.kvpv-live','ops-status.json'),JSON.stringify(status,null,2)+'\n');
+  }catch(_){}
+}
 function emitSyncState(force=false){
   const sync=readSyncState(root);
   // Manual pull can move HEAD past a quarantined/pending commit; that stale
@@ -60,12 +94,14 @@ function emitSyncState(force=false){
   if(sync.pending&&isAncestorOfHead(sync.pending.sha)){try{fs.unlinkSync(path.join(root,'.kvpv-live','pending-update.json'));}catch(_){}sync.pending=null;}
   const message={type:'syncState',diskBuild:diskBuild(),commit:headCommit(),
     pending:sync.pending?{sha:sync.pending.sha.slice(0,12),at:sync.pending.at}:null,
-    failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null};
+    failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null,
+    autoOptIn:readAutoOptIn(root),extensionStamp:lastExtensionStamp||extensionStamp(),
+    lastGitCheck:lastGitCheck?{status:lastGitCheck.status,at:lastGitCheck.at}:null};
   const signature=JSON.stringify(message);
   if(!force&&signature===lastSyncSignature)return;
-  lastSyncSignature=signature;send(message);
+  lastSyncSignature=signature;send(message);writeOpsStatus();
 }
-function checkGit(){void gitAutoUpdate().then(r=>{
+function checkGit(){void gitAutoUpdate().then(r=>{lastGitCheck={status:String(r.status||''),at:Date.now()};writeOpsStatus();
   if(r.status==='updated'){lastPendingHead='';state('GitHub: updated '+r.head+'; đang build và nạp bản mới vào tab…');emitSyncState(true);build();}
   else if(r.status==='pending_approval'&&r.head!==lastPendingHead){lastPendingHead=r.head;state('GitHub: commit '+r.head+' đang chờ phê duyệt. Chạy DUYET_CAP_NHAT.bat trong thư mục KVPV để duyệt áp dụng, hoặc đặt KVPV_UPDATE_AUTO=1 nếu muốn tự động hoàn toàn.');emitSyncState(true);}
   else if(r.status==='quarantined'){state('GitHub: commit '+r.head+' đã fail build/verify và bị quarantine (không tự retry). Chạy DUYET_CAP_NHAT.bat để duyệt lại tường minh. Lý do: '+String(r.error||'').slice(0,300));emitSyncState(true);}
@@ -125,6 +161,7 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
  updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{
   /* Path A (git-sync poller) merges+builds on disk without telling the host.
      Poll the disk MANIFEST: a new disk build must reach the running tab. */
+  emitExtensionStamp();
   const disk=diskBuild();
   // Build-failure backoff: retrying a failing build every 3s spawned
   // verify forever and ate CPU. Same disk build retries at most 1/min;
@@ -135,7 +172,7 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
   emitSyncState();
  }catch(_){}
  try{const profiles=readDesktopControls(root);if(profiles!==lastProfiles){lastProfiles=profiles;const key=profileKey(profiles);/* The 27 KB profile used to be re-sent over native messaging every second even when unchanged; emitFull() already delivers it on every watch/reconnect, and a real edit changes profileKey. */if(key!==profileSignature)emitProfiles(profiles,key);}}catch(_){}},3000);
- heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000);emitSyncState(true);build();}
+ heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000);emitSyncState(true);emitExtensionStamp(true);writeOpsStatus();build();}
 
 const parser=new Parser(message=>{if(message.type==='watch')start();else if(message.type==='sync'&&active){const disk=diskBuild();if(current&&!building&&(!disk||disk===current.build))emitFull();else if(!building)build();emitSyncState(true);}});
 

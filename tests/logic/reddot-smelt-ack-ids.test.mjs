@@ -291,6 +291,7 @@ test('smelt: bag-change event 5078 probes early instead of 30s scan', async () =
   api.start();
   const pendingTimer = [...started, ...timers].filter(t => t.ms === 1000).at(-1);
   assert.equal(typeof callbacks[5078], 'function', 'bag listener installed');
+  assert.equal(typeof callbacks[5074], 'function', 'bag-init listener installed');
   assert.deepEqual(sends, [], 'nothing to smelt yet');
 
   equip = [row(101)]; // loot lands, bag type 1 changes
@@ -307,5 +308,200 @@ test('smelt: bag-change event 5078 probes early instead of 30s scan', async () =
   callbacks[5078]([0]); // prop bag only
   advance(2000); pendingTimer.fn();
   assert.deepEqual(sends, [[101]], 'prop-bag change does not probe smelt');
+  callbacks[5074](); // bag init (login/reconnect) probes after holy rebuild
+  advance(3000); pendingTimer.fn();
+  assert.deepEqual(sends, [[101], [102]], 'bag-init probes smelt');
+  api.stop();
+});
+
+test('dispatch: throwing direct call does not starve later handlers', async () => {
+  // mailModel() reads _Ba._dYt._rpn.ins in tick() before dispatch; a
+  // throwing native getter there used to abort the whole tick, so the
+  // lit red-dot handlers behind it never dispatched.
+  const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._et = {
+    getCfgById: () => [777, 'Đan Hồi Phục', 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+    getTypeById: () => 2,
+  };
+  const ba = baseBa();
+  Object.defineProperty(ba, '_dYt', { get() { throw new Error('mail_broken'); } });
+  ba._Xo = { _Ko: { instance: { _Uu: { 118: true }, getRpKeyState: id => id === 118 } } };
+  ba._Ic = {
+    _aQ: { ins: {
+      isBagInited: true,
+      getItemsByBagType: () => [[777, 2, 9001, 0, 0, [0, 0, 0]]],
+      getCanFusionItems: () => [], getAnmlFusions: () => [],
+    } },
+    BeiBaoTool: { checkItemCanUseOrNotice: () => true },
+    _oJ: { instance: { c2sUseBagItem: (...a) => sends.push(a), c2sOneKeyFusion: () => {} } },
+  };
+  ba._MT = { immortalsEquipSb: {
+    _Mtt: { ins: { getSmeltRank: () => [] } },
+    _xtt: { ins: { oneKeySmelt: () => {} } },
+  } };
+  ba._Ol = { _C0n: { ins: { oneKeyResolve: () => {} } } };
+  globalThis._Ba = ba;
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(sends.length, 1, 'inventory handler dispatched despite throwing mail model');
+  api.stop();
+  delete globalThis._et;
+});
+
+test('inspectRed: dark RP ids skip native getRpKeyState', async () => {
+  let calls = 0;
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  const ba = baseBa();
+  const uu = {}; for (let i = 0; i < 700; i++) uu[i] = false; uu[118] = true; uu[119] = true;
+  ba._Xo = { _Ko: { instance: { _Uu: uu, getRpKeyState: id => { calls++; return uu[id] === true; } } } };
+  ba._Ic = {
+    _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+    _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+  };
+  ba._MT = { immortalsEquipSb: {
+    _Mtt: { ins: { getSmeltRank: () => [] } },
+    _xtt: { ins: { oneKeySmelt: () => {} } },
+  } };
+  ba._Ol = { _C0n: { ins: { oneKeyResolve: () => {} } } };
+  globalThis._Ba = ba;
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.ok(calls <= 10, `only lit ids verified natively, got ${calls} calls`);
+  const active = globalThis.KVPV_RED_DOT.activeIds();
+  assert.ok(active.includes(118) && active.includes(119) && !active.includes(120), 'lit set preserved');
+  api.stop();
+});
+
+test('smelt chain: dispatch hold at ACK tick defers, not drops', async () => {
+  let equip = [row(101)]; const holy = [row(201)];
+  const sends = { equip: [], holy: [] };
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.equip.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => holy } },
+      _xtt: { ins: { oneKeySmelt: ids => sends.holy.push([...ids]) } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const pendingTimer = [...started, ...timers].filter(t => t.ms === 1000).at(-1);
+  assert.deepEqual(sends.equip, [[101]]);
+  globalThis.__KVPV_USER_UI_UNTIL = now + 60000; // user in UI at ACK tick
+  equip = [];
+  advance(1000); pendingTimer.fn();
+  assert.equal(api.status().smelt.equip.pending, false, 'ACK still processed under hold');
+  assert.deepEqual(sends.holy, [], 'holy yields to user UI');
+  globalThis.__KVPV_USER_UI_UNTIL = 0;
+  advance(1500); pendingTimer.fn();
+  assert.deepEqual(sends.holy, [[201]], 'deferred chain fires ~1s after hold clears, not 30s scan');
+  api.stop();
+});
+
+test('ACK-chain dispatch: hold at confirm tick defers to next pending tick', async () => {
+  let equip = [row(101)]; let dispatched = 0;
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  const ba = baseBa();
+  ba._Xo = { _Ko: { instance: { _Uu: { 999: true }, getRpKeyState: id => id === 999 } } };
+  globalThis._Ba = { ...ba,
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.register(999, { name: 'test', automatic: true, handler: () => { dispatched++; } });
+  api.start();
+  const pendingTimer = [...started, ...timers].filter(t => t.ms === 1000).at(-1);
+  const baseline = dispatched;
+  globalThis.__KVPV_USER_UI_UNTIL = now + 60000;
+  equip = [];
+  advance(1000); pendingTimer.fn(); // smelt ACK confirms under hold
+  assert.equal(dispatched, baseline, 'no dispatch under user-UI hold');
+  globalThis.__KVPV_USER_UI_UNTIL = 0;
+  advance(1000); pendingTimer.fn();
+  assert.ok(dispatched > baseline, 'deferred chain dispatch fires on pending tick after hold clears');
+  api.stop();
+});
+
+test('remainingWork: smelt nextAt honors early bag probe', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  const ba = baseBa();
+  ba._$a._yo.ins.isInMission = true; // unsafe context: ready but not sent
+  globalThis._Ba = { ...ba,
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [row(101)], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => { throw new Error('must not send in mission'); } } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const slice = () => api.remainingWork().red_dot.items.find(i => i.id === 'smelt_equip');
+  assert.ok(slice(), 'ready smelt slice present');
+  callbacks[5078]([1]); // loot: early probe in ~1s
+  const item = slice();
+  assert.ok(item.nextAt - now <= 1500, `nextAt reflects early probe, got +${item.nextAt - now}ms`);
+  api.stop();
+});
+
+test('syncBuiltInHandlers: identity memo, sentinel self-heal', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const syncs = () => api.status().timing.builtinSyncs;
+  const first = syncs();
+  assert.ok(first >= 1);
+  advance(60000);
+  globalThis.KVPV_RED_DOT.catalog();
+  globalThis.KVPV_RED_DOT.catalog();
+  assert.equal(syncs(), first, 'no re-register churn while dispatch identity unchanged');
+  api.register(141, { name: 'overwrite', automatic: true, handler: () => {} });
+  globalThis.KVPV_RED_DOT.catalog();
+  assert.equal(syncs(), first + 1, 'sentinel overwrite forces self-heal re-sync');
   api.stop();
 });

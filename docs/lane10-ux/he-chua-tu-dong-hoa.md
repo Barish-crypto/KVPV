@@ -42,10 +42,14 @@ tay thì là việc của làn sở hữu tối ưu tiếp, không phải hệ m
    bot tự đổi món miễn phí tốt nhất trước hạn xoá chạm canh hạn mỗi
    sự kiện. Rủi ro: chọn món là quyết định giá trị — cần quy tắc mặc
    định Abigail chốt một lần.
-3. **Mini-game** (`addSmallGameNoti` 130 lượt, `recordSmallGame`,
-   `enterByGameType` 100 lượt). Client có khung small-game riêng;
-   nếu có lượt chơi/thưởng ngày thì đây là chạm ngày chưa ai chạm.
-   Chưa rõ game nào, cần đào tiếp theo `gameType`.
+3. **Mini-game** (`addSmallGameNoti` 131 lượt, `recordSmallGame` 35,
+   `enterByGameType` 104, `SmallGame` 206). Đào tiếp 2026-12-20:
+   `enterByGameType(N)` với N số nguyên, thấy ít nhất các type
+   1–19 và 30 — tức khung small-game có hàng chục loại game con,
+   vào bằng một cửa `enterByGameType(gameType)`. Tên/thưởng từng
+   type nằm ở config (mpacks thiếu trong bộ file) nên chưa gán được
+   game nào là lượt ngày miễn phí. Nếu có lượt ngày, một handler
+   theo gameType xoá chạm chơi tay mỗi ngày.
 4. **Xem quảng cáo nhận thưởng** (`n_watchVideoAdvertisement`, 32
    lượt — namespace lớn thứ hai sau túi đồ). Chạm giảm tiềm năng lớn
    nhưng **rủi ro chính sách/tài khoản cao**: tự động xem/giả lập xem

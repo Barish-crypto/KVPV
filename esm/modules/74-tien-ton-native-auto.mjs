@@ -89,7 +89,7 @@ __esmLocal8=note;
    if(Date.now()-S.claimAt<15000){S.reason='waiting_award_claim_ack';return true;}
    if(S.claimAttempts>=3){
     // Do not let one unacknowledged claim block matching/auto-enable forever.
-    S.claimKey=null;S.claimAt=0;S.claimAttempts=0;S.claimBackoff=Date.now()+15000;
+    S.claimKey=null;S.claimAt=0;S.claimAttempts=0;S.claimBackoff=Date.now()+300000; // 5min: 15s re-claimed 3x/min all window
     S.reason='award_claim_retry_limit_backoff';return false;
    }
   }else{
@@ -99,7 +99,7 @@ __esmLocal8=note;
    S.claimKey=d.day+'/'+index;S.claimAttempts=0;
   }
   const index=Number(S.claimKey.split('/').pop()),claimRpc=rpc();
-  if(typeof claimRpc?.getTtiJoinAward!=='function'){S.reason='native_award_claim_unavailable';return true;}
+  if(typeof claimRpc?.getTtiJoinAward!=='function'){S.claimKey=null;S.claimAt=0;S.claimAttempts=0;S.claimBackoff=Date.now()+60000;S.reason='native_award_claim_unavailable_backoff';return false;} // never block matching on a missing claim RPC
   S.claimAt=Date.now();S.claimAttempts++;
   claimRpc.getTtiJoinAward(index);
   S.reason='native_award_claim_requested';note('award_claim_requested_'+index);

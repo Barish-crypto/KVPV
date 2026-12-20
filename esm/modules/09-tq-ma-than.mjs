@@ -127,7 +127,13 @@ __esmLocal1=scope;
             rpc.Transforming();
             if (m?.sendTrans === true) { S.requests++; S.lastAt = now; S.sendSince = now; S.pending = { at: now, strength: energy, sent: true }; say(S.strengthKnown ? 'native_transform_requested' : 'native_transform_requested_unknown_strength'); }
             else { S.retryAt = now + LOCAL_RETRY_MS; say('native_locally_blocked_retry'); }
-        } catch (e) { S.lastError = String(e?.message ?? e); say('native_error_no_retry'); }
+        } catch (e) {
+            // Bounded retry, not a 100ms throw loop: a persistently throwing
+            // native call must back off like every other wait in this module.
+            S.lastError = String(e?.message ?? e);
+            S.retryAt = Date.now() + LOCAL_RETRY_MS;
+            say('native_error_retry');
+        }
     }
 __esmLocal2=tick;
 
@@ -176,7 +182,7 @@ __esmLocal3=stop;
         native_cooldown: 'client đang trong hồi chiêu nên chưa cho biến thân',
         native_rpc_unavailable: 'không tìm thấy hàm Transforming của client',
         native_locally_blocked_retry: 'client từ chối tại chỗ, sẽ thử lại',
-        native_error_no_retry: 'lỗi khi gọi client',
+        native_error_retry: 'lỗi khi gọi client, sẽ thử lại sau giãn cách',
         native_flag_stale_retry: 'cờ sendTrans của client bị kẹt, đã gỡ và gửi lệnh thật'
     });
     function diagnosis() {

@@ -94,6 +94,7 @@ export function getKVPV_KHAM_DA_HON(){return globalThis.KVPV_KHAM_DA_HON;}
 export function getKVPV_KIEM_KHIEU(){return globalThis.KVPV_KIEM_KHIEU;}
 export function getKVPV_KIEM_KHIEU_BASIC(){return globalThis.KVPV_KIEM_KHIEU_BASIC;}
 export function getKVPV_LANH_DIA(){return globalThis.KVPV_LANH_DIA;}
+export function getKVPV_LEARNING(){return globalThis.KVPV_LEARNING;}
 export function getKVPV_LILIAN_TEAM_REWARDS(){return globalThis.KVPV_LILIAN_TEAM_REWARDS;}
 export function getKVPV_LINHLUNG922(){return globalThis.KVPV_LINHLUNG922;}
 export function getKVPV_LINHLUNG_TH(){return globalThis.KVPV_LINHLUNG_TH;}

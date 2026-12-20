@@ -13,7 +13,7 @@ const PUMP_INTERVAL_MS=4000,PUMP_TAB_TIMEOUT_MS=3000,PROFILE_PUMP_DEBOUNCE_MS=25
 const tabs=new Map(),desiredTabs=new Set(),core=self.KVPV_EDGE_CORE;
 
 let desktopControls=[],port=null,payload=null,transfer=null,profilesReady=false,nativeState='Chưa kết nối bộ theo dõi',syncState=null,queue=Promise.resolve(),busy=false,pumpAgain=false,reconnectTimer=null,reconnectDelay=1000,stableConnectionTimer=null,lastNativeAt=0,pumpTimer=null;
-let restoreTimer=null,restorePromise=null,attachConsent=false,attachAllState=null,attachAllPromise=null,pumpSuppressed=0;
+let restoreTimer=null,restorePromise=null,attachConsent=false,attachAllState=null,attachAllPromise=null,pumpSuppressed=0,nativeDisconnectedSince=0;
 // A wedged renderer must not be hammered by the 4 s pump: each timed-out
 // CDP command (incl. 4.3 MB FULL) queues up in the browser process until it
 // runs out of memory and stops responding (Abigail live 2026-12-18: browser
@@ -22,7 +22,7 @@ let restoreTimer=null,restorePromise=null,attachConsent=false,attachAllState=nul
 // Bounded self-heal: 2 consecutive timed-out pumps -> one Page.reload per
 // tab per 60 s; successful pumps clear the strikes (no latch). Back off
 // after a reload so no CDP command is stacked onto the wedged renderer.
-const stallStrikes=new Map(),stallReloads=new Map(),stallCountedTimeout=new Map(),stallStrikeAt=new Map();
+const stallStrikes=new Map(),stallReloads=new Map(),stallCountedTimeout=new Map(),stallStrikeAt=new Map(),stallReloadHistory=new Map();
 // ROOT FIX: bounded() is Promise.race — on timeout it does NOT cancel the
 // underlying sync(), which keeps issuing CDP commands (each 5 s, sequential:
 // getTargets -> attach/getFrameTree per page+iframe -> evaluate/inject 4.3 MB
@@ -56,8 +56,13 @@ async function healStalledTab(tabId,entry){
   const strikes=Number(stallStrikes.get(tabId)||0)+1;
   stallStrikes.set(tabId,strikes);stallStrikeAt.set(tabId,now);
   if(strikes<2)return false;
-  if(now-Number(stallReloads.get(tabId)||0)<60000)return false;
-  stallReloads.set(tabId,now);stallStrikes.delete(tabId);
+  // Budget: 60s cooldown AND at most 3 stall reloads per 10 minutes.
+  // Cooldown alone reloaded a wedged tab once a minute forever.
+  const history=(stallReloadHistory.get(tabId)||[]).filter(t=>now-t<600000);
+  if(history.length&&now-Math.max(...history)<60000)return false;
+  if(history.length>=3){entry.reason='Tab game treo dai — đã tự tải lại 3 lần/10 phút, chờ ngân sách hồi phục';return false;}
+  history.push(now);stallReloadHistory.set(tabId,history);
+  stallReloads.set(tabId,now);stallStrikes.delete(tabId);syncInFlight.delete(tabId);
   entry.reason='Tab game không phản hồi — tự tải lại tab (~5s)';
   nativeState='Tự sửa: tab '+tabId+' treo CDP, đang tải lại';
   try{await withTimeout(chrome.debugger.sendCommand({tabId},'Page.reload',{ignoreCache:false}),5000,'stall reload');}
@@ -115,13 +120,14 @@ class Adapter{
 function withTimeout(task,ms,label){let t=null;return Promise.race([task,new Promise((_,rej)=>{t=setTimeout(()=>rej(Error(label+' timeout')),ms);})]).finally(()=>clearTimeout(t));}
 function tabBuilds(entry){try{return entry?.bridge?.statusBuilds?.()||[];}catch(_){return [];}}
 function report(tab){return {extVersion:chrome.runtime.getManifest().version,coreStamp:core.stamp||'',nativeState,build:payload?.build||null,commit:payload?.commit||syncState?.commit||'',diskBuild:syncState?.diskBuild||payload?.build||null,
- pending:syncState?.pending||null,failed:syncState?.failed||null,
+ pending:syncState?.pending||null,failed:syncState?.failed||null,autoOptIn:syncState?.autoOptIn===true,lastGitCheck:syncState?.lastGitCheck||null,
  runningBuilds:tabBuilds(tab),
  allTabs:Array.from(tabs,([tabId,entry])=>({tabId,reason:entry.reason,runningBuilds:tabBuilds(entry)})),
  attachAll:attachAllState,attached:!!tab,reason:tab?.reason||'Chưa gắn vào tab này',history:tab?.history.slice(-4)||[],inputClick:tab?.input?.status?.()??{enabled:false}};}
 function updateBadge(){
   try{
-    if(syncState?.failed){chrome.action.setBadgeText({text:'!'});chrome.action.setBadgeBackgroundColor({color:'#b3261e'});chrome.action.setTitle({title:'KVPV: commit '+syncState.failed.sha+' fail/quarantine — chạy DUYET_CAP_NHAT.bat để duyệt lại'});}
+    if(!port&&tabs.size&&nativeDisconnectedSince&&Date.now()-nativeDisconnectedSince>120000){chrome.action.setBadgeText({text:'!'});chrome.action.setBadgeBackgroundColor({color:'#b3261e'});chrome.action.setTitle({title:'KVPV: bộ theo dõi (native host) ngắt hơn 2 phút — đang tự kết nối lại'});}
+    else if(syncState?.failed){chrome.action.setBadgeText({text:'!'});chrome.action.setBadgeBackgroundColor({color:'#b3261e'});chrome.action.setTitle({title:'KVPV: commit '+syncState.failed.sha+' fail/quarantine — chạy DUYET_CAP_NHAT.bat để duyệt lại'});}
     else if(syncState?.pending){chrome.action.setBadgeText({text:'1'});chrome.action.setBadgeBackgroundColor({color:'#e65100'});chrome.action.setTitle({title:'KVPV: commit '+syncState.pending.sha+' chờ phê duyệt — chạy DUYET_CAP_NHAT.bat'});}
     else{chrome.action.setBadgeText({text:''});chrome.action.setTitle({title:'KVPV đồng bộ'});}
   }catch(_){}
@@ -205,7 +211,7 @@ async function attachInner(tabId){
     if(!targetInfo)targetInfo=(await withTimeout(chrome.debugger.getTargets(),5000,'getTargets')).find(t=>t.tabId===tabId&&t.type==='page');
     if(!targetInfo)throw Error('Không tìm thấy debugger target của tab');
 
-    const adapter=new Adapter(tabId,targetInfo.id,targetInfo.url||tab.url),entry={adapter,reason:'Đang đợi nhân vật tải xong',history:[]};
+    const adapter=new Adapter(tabId,targetInfo.id,targetInfo.url||tab.url),entry={adapter,reason:'Đang đợi nhân vật tải xong',history:[],lastActorAt:Date.now()};
 
     entry.bridge=new core.GameBridge(adapter,text=>{entry.reason=text;entry.history.push(text);if(entry.history.length>20)entry.history.shift();});
 
@@ -213,6 +219,12 @@ async function attachInner(tabId){
     tabs.set(tabId,entry);
 
     await withTimeout(chrome.debugger.sendCommand({tabId},'Target.setAutoAttach',{autoAttach:true,waitForDebuggerOnStart:false,flatten:true}),5000,'setAutoAttach');
+    // Page domain events let us auto-close the game's bare alert() (WebGL
+    // context loss blocks the main thread until a human clicks OK).
+    await chrome.debugger.sendCommand({tabId},'Page.enable',{}).catch(()=>{});
+    // Sleeping/discarded tabs look exactly like a hung game. Best effort:
+    // no extra permission is requested for this.
+    try{await chrome.tabs.update(tabId,{autoDiscardable:false});}catch(_){}
 
     // Consent/desired persist only after a successful attach: a failed
     // attach must not grant rediscovery or leave a desired tab retrying.
@@ -233,7 +245,7 @@ function connect(){
   try{nextPort=chrome.runtime.connectNative('com.kvpv.localwatch');}
   catch(e){nativeState='Lỗi kết nối bộ theo dõi: '+String(e.message||e);scheduleNativeReconnect();return;}
 
-  port=nextPort;lastNativeAt=Date.now();nativeState='Đang kết nối file trên máy…';
+  port=nextPort;lastNativeAt=Date.now();nativeDisconnectedSince=0;updateBadge();nativeState='Đang kết nối file trên máy…';
   stableConnectionTimer=setTimeout(()=>{reconnectDelay=1000;stableConnectionTimer=null;},60000);
 
   nextPort.onMessage.addListener(message=>{lastNativeAt=Date.now();queue=queue.then(()=>receive(message)).catch(e=>{nativeState='Lỗi dữ liệu: '+e.message;transfer=null;});});
@@ -241,7 +253,7 @@ function connect(){
   nextPort.onDisconnect.addListener(()=>{
     const error=chrome.runtime.lastError?.message;
     if(port!==nextPort)return;
-    port=null;transfer=null;profilesReady=false;
+    port=null;transfer=null;profilesReady=false;if(!nativeDisconnectedSince)nativeDisconnectedSince=Date.now();
     if(stableConnectionTimer){clearTimeout(stableConnectionTimer);stableConnectionTimer=null;}
     nativeState=error||'Bộ theo dõi đã ngắt';scheduleNativeReconnect();
   });
@@ -274,11 +286,37 @@ function schedulePump(delay=PROFILE_PUMP_DEBOUNCE_MS){
  pumpTimer=setTimeout(()=>{pumpTimer=null;void pump();},delay);
 }
 
+/* Extension self-reload: the host hashes the extension files on disk and
+ * sends the stamp on connect and whenever it changes (manual git pull is
+ * still the main update path; this only removes the manual Reload click
+ * after the files already changed). First stamp is adopted without
+ * reloading, a changed stamp reloads once, and a busy FULL transfer/sync
+ * defers the reload until it settles. Desired tabs + consent persist in
+ * storage.local, so the fresh service worker restores attachments itself.
+ * Mirrors extensionReloadDecision in live/ops-state.cjs. */
+let pendingExtensionStamp=null,extensionReloadTimer=null;
+async function maybeExtensionReload(stamp){
+  if(!/^[a-f0-9]{16}$/.test(String(stamp||'')))return;
+  const stored=(await chrome.storage.local.get('kvpvExtensionStamp')).kvpvExtensionStamp||'';
+  if(!stored){await chrome.storage.local.set({kvpvExtensionStamp:stamp});return;}
+  if(stored===stamp)return;
+  if(transfer||busy||syncInFlight.size){
+    pendingExtensionStamp=stamp;
+    if(extensionReloadTimer===null)extensionReloadTimer=setTimeout(()=>{extensionReloadTimer=null;const s=pendingExtensionStamp;pendingExtensionStamp=null;void maybeExtensionReload(s);},5000);
+    return;
+  }
+  await chrome.storage.local.set({kvpvExtensionStamp:stamp});
+  nativeState='Code extension trên đĩa đã đổi — tự nạp lại extension';
+  chrome.runtime.reload();
+}
+
 async function receive(m){
 
   if(m.type==='profilesBegin'){profilesReady=false;if(busy)pumpAgain=true;return;}
 
   if(m.type==='heartbeat'){lastNativeAt=Date.now();return;}
+
+  if(m.type==='extensionReload'){void maybeExtensionReload(m.stamp);return;}
 
   if(m.type==='profilesReady'){profilesReady=true;schedulePump();return;}
 
@@ -287,7 +325,7 @@ async function receive(m){
 
   if(m.type==='state'){nativeState=m.text;return;}
 
-  if(m.type==='syncState'){syncState={diskBuild:typeof m.diskBuild==='string'?m.diskBuild:'',commit:typeof m.commit==='string'?m.commit:'',pending:m.pending&&typeof m.pending.sha==='string'?m.pending:null,failed:m.failed&&typeof m.failed.sha==='string'?m.failed:null};updateBadge();return;}
+  if(m.type==='syncState'){syncState={diskBuild:typeof m.diskBuild==='string'?m.diskBuild:'',commit:typeof m.commit==='string'?m.commit:'',pending:m.pending&&typeof m.pending.sha==='string'?m.pending:null,failed:m.failed&&typeof m.failed.sha==='string'?m.failed:null,autoOptIn:m.autoOptIn===true,extensionStamp:typeof m.extensionStamp==='string'?m.extensionStamp.slice(0,32):'',lastGitCheck:m.lastGitCheck&&typeof m.lastGitCheck.status==='string'?{status:m.lastGitCheck.status.slice(0,40),at:Number(m.lastGitCheck.at)||0}:null};updateBadge();return;}
 
   if(m.type==='begin'){
 
@@ -391,6 +429,18 @@ async function pump(){
       // bounded race times out (the original keeps running after a timeout).
       task.catch(()=>{}).finally(()=>{if(syncInFlight.get(tabId)===taskToken)syncInFlight.delete(tabId);});
       const ok=await bounded(task,PUMP_TAB_TIMEOUT_MS);
+      // Actor watchdog: attached 10m with no recognized actor = stuck at
+      // login/loading/session. Bounded reload (3/10m, shared stall
+      // budget); mirrors actorWatchdogDecision in live/ops-state.cjs.
+      if(tabBuilds(entry).length)entry.lastActorAt=Date.now();
+      else if(Date.now()-Number(entry.lastActorAt||0)>=600000&&!syncInFlight.has(tabId)){
+        const history=(stallReloadHistory.get(tabId)||[]).filter(t=>Date.now()-t<600000);
+        if(!(history.length&&Date.now()-Math.max(...history)<60000)&&history.length<3){
+          history.push(Date.now());stallReloadHistory.set(tabId,history);entry.lastActorAt=Date.now();
+          entry.reason='Chưa nhận diện nhân vật sau 10 phút — tự tải lại tab';
+          try{await withTimeout(chrome.debugger.sendCommand({tabId},'Page.reload',{ignoreCache:false}),5000,'actor watchdog reload');}catch(_){}
+        }
+      }
       // bounded timing out only means the real sync is still running (it is
       // NOT cancelled). Count it for backoff, but do NOT reload on it: a
       // healthy 4.3 MB inject routinely exceeds 3 s. The in-flight gate
@@ -417,14 +467,14 @@ async function pump(){
         for(const id of ids){
           try{const t=await chrome.tabs.get(id);if(t.active){keep=id;break;}}catch(_){}
         }
-        for(const id of ids)if(id!==keep)await detach(id);
+        for(const id of ids)if(id!==keep)await detach(id,true);
       }
     }catch(_){}
   }finally{busy=false;if(pumpAgain||payload!==snapshot){pumpAgain=false;void pump();}}
 
 }
 
-async function detach(tabId,forget=false){await desiredTabsReady;desiredTabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);stallCountedTimeout.delete(tabId);stallStrikeAt.delete(tabId);syncInFlight.delete(tabId);if(forget&&!desiredTabs.size)attachConsent=false;await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
+async function detach(tabId,forget=false){await desiredTabsReady;if(forget)desiredTabs.delete(tabId);stallStrikes.delete(tabId);stallReloads.delete(tabId);stallCountedTimeout.delete(tabId);stallStrikeAt.delete(tabId);syncInFlight.delete(tabId);if(forget&&!desiredTabs.size)attachConsent=false;await persistDesiredTabs();tabs.get(tabId)?.input?.setEnabled(false);tabs.delete(tabId);await chrome.debugger.detach({tabId}).catch(()=>{});if(!tabs.size){disconnectNative();nativeState='Đã ngắt đồng bộ';}}
 
 function attachAll(){
   // Attach ONLY, lightweight: cap 4 tabs, skip already-attached instantly,
@@ -462,6 +512,18 @@ function attachAll(){
 }
 
 chrome.debugger.onEvent.addListener((source,method,params)=>{const entry=tabs.get(source.tabId);if(!entry)return;
+
+  if(method==='Page.javascriptDialogOpening'){
+    // Only alert dialogs on the attached game tab: the client has no
+    // confirm()/prompt() call sites, spend confirmations are in-game
+    // panels, never JS dialogs. Mirrors dialogDecision in ops-state.
+    if(params?.type==='alert'&&core.gameURL(entry.adapter?.url||'')){
+      chrome.debugger.sendCommand({tabId:source.tabId,...(source.sessionId?{sessionId:source.sessionId}:{})},'Page.handleJavaScriptDialog',{accept:true})
+        .then(()=>{entry.reason='Đã tự đóng hộp thoại alert của game (WebGL/context)';})
+        .catch(()=>{});
+    }
+    return;
+  }
 
   if(method==='Target.attachedToTarget'&&params.targetInfo?.type==='iframe'){
 
@@ -527,7 +589,7 @@ chrome.runtime.onMessage.addListener((m,sender,reply)=>{
 
 });
 
-setInterval(()=>{if(port&&Date.now()-lastNativeAt>NATIVE_SILENT_MS){nativeState='Bộ theo dõi im lặng; kết nối lại';port.disconnect();}},30000);
+setInterval(()=>{if(port&&Date.now()-lastNativeAt>NATIVE_SILENT_MS){nativeState='Bộ theo dõi im lặng; kết nối lại';port.disconnect();}updateBadge();},30000);
 setInterval(pump,PUMP_INTERVAL_MS);
 
 

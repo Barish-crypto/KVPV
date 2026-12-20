@@ -30,8 +30,14 @@ function shaMatches(approved, remoteHead) {
 
 // Pure decision, separated from IO so it can be unit-tested.
 const APPROVAL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
-function approvalDecision({ remoteHead, env = {}, approvedFileContent = '', now = Date.now(), approvedFileMtimeMs = null }) {
+function approvalDecision({ remoteHead, env = {}, approvedFileContent = '', now = Date.now(), approvedFileMtimeMs = null, autoOptIn = false }) {
   if (String(env.KVPV_UPDATE_AUTO || '') === '1') return { approved: true, via: 'env_auto_opt_in' };
+  // One-time opt-in written by BAT_BAT_TU_CAP_NHAT.bat into
+  // .git/kvpv-auto-update.txt. Unlike an env var, the running browser/host
+  // sees it on the next poll without a restart; like the approval file it
+  // lives in .git/ so a merged commit cannot plant it. Default off:
+  // manual git pull stays the main path until the user opts in once.
+  if (autoOptIn === true) return { approved: true, via: 'auto_opt_in_file' };
   if (shaMatches(env.KVPV_APPROVED_UPDATE, remoteHead)) return { approved: true, via: 'env_approved_sha' };
   for (const raw of String(approvedFileContent || '').split(/\r?\n/)) {
     const line = raw.trim();
@@ -64,6 +70,17 @@ function approvalFile(root) {
   return path.join(dotGit, 'kvpv-approved-update.txt');
 }
 
+function autoUpdateFile(root) {
+  return path.join(path.dirname(approvalFile(root)), 'kvpv-auto-update.txt');
+}
+
+function readAutoOptIn(root) {
+  try {
+    const first = fs.readFileSync(autoUpdateFile(root), 'utf8').trim().split(/\s+/)[0].toLowerCase();
+    return first === '1' || first === 'auto' || first === 'on';
+  } catch (_) { return false; }
+}
+
 function checkApproval(root, remoteHead, env = process.env) {
   let content = '', mtimeMs = null;
   try {
@@ -71,7 +88,7 @@ function checkApproval(root, remoteHead, env = process.env) {
     content = fs.readFileSync(file, 'utf8');
     mtimeMs = fs.statSync(file).mtimeMs;
   } catch (_) {}
-  return approvalDecision({ remoteHead, env, approvedFileContent: content, approvedFileMtimeMs: mtimeMs });
+  return approvalDecision({ remoteHead, env, approvedFileContent: content, approvedFileMtimeMs: mtimeMs, autoOptIn: readAutoOptIn(root) });
 }
 
 function recordPending(root, { from, to }) {
@@ -226,6 +243,8 @@ module.exports = { APPROVAL_TTL_MS,
   approvalDecision,
   checkApproval,
   approvalFile,
+  autoUpdateFile,
+  readAutoOptIn,
   recordPending,
   clearPending,
   readFailedUpdate,

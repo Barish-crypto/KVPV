@@ -4,6 +4,7 @@ const fs=require('node:fs'),os=require('node:os'),path=require('node:path');
 const {execFile}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const {readArtifact}=require('./project.cjs');
+const {maintenanceLockDecision}=require('./ops-state.cjs');
 const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval}=require('./update-approval.cjs');
 const gitCandidates=[
  process.env.KVPV_GIT_PATH,
@@ -27,7 +28,12 @@ async function update(){
   // Shared with git-sync/auto-pull.cjs: the two updaters must never race.
   releaseLock=acquireUpdateLock(root);
   if(!releaseLock)return {status:'busy'};
-  if(fs.existsSync(path.join(root,'.kvpv-live','maintenance.lock')))return {status:'maintenance'};
+  const maintenanceLock=path.join(root,'.kvpv-live','maintenance.lock');
+  if(fs.existsSync(maintenanceLock)){
+    let mtimeMs=0;try{mtimeMs=fs.statSync(maintenanceLock).mtimeMs;}catch(_){}
+    if(maintenanceLockDecision({mtimeMs}).action==='remove_stale'){try{fs.unlinkSync(maintenanceLock);}catch(_){return {status:'maintenance'};}}
+    else return {status:'maintenance'};
+  }
   if(!gitCandidates.some(x=>x!=='git'&&fs.existsSync(x))&&process.platform==='win32'){
     // PATH may still contain git; distinguish missing Git via the first command error.
   }

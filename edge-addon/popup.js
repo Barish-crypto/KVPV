@@ -27,13 +27,13 @@ async function runMonitor(){try{const r=await chrome.runtime.sendMessage({type:'
   const leases=c.priority?Object.entries(c.priority.leases||{}):[];
   // Only actionable lines: old-build F5 warning, or who holds a lease now.
   // The running/disk build pair already shows in the sync status above.
-  const leaseLine=!c.priority?'<div class="lease-line">⚠ Tab đang chạy bản cũ (chưa có ưu tiên 3 cấp) — F5 tab game để nạp bản mới.</div>'
+  const leaseLine=!c.priority?'<div class="lease-line">⚠ Tab đang chạy bản cũ (chưa có ưu tiên 3 cấp) — đang tự nạp lại.</div>'
     :leases.length?`<div class="lease-line">Đang giữ quyền: ${leases.map(([res,l])=>`<b>${esc(res)}</b> → <span class="tier p${esc(l.tier)}">P${esc(l.tier)}</span>${esc(l.file)}${Number.isFinite(l.expiresInMs)?' (còn '+Math.ceil(l.expiresInMs/1000)+'s)':''}`).join(' · ')}</div>`
     :'';
   const lockLine=c.noTouchLabel?`<div class="notouch-line">🔒 7 hệ khóa, không đụng: ${esc(c.noTouchLabel)}</div>`:'';
   const ctxLine=c.ctx&&c.ctx.line
     ?`<div class="lease-line"><b>Context:</b> ${esc(c.ctx.line)}${Array.isArray(c.ctx.missing)&&c.ctx.missing.length?' · thiếu '+c.ctx.missing.length+' mục':''}${c.ctx.heartbeat&&c.ctx.heartbeat.reason&&c.ctx.heartbeat.reason!=='sampling'?' · heartbeat: '+esc(c.ctx.heartbeat.reason):''}</div>`
-    :'<div class="lease-line"><b>Context:</b> ? (context_brain_unavailable — tab build cũ, cần F5)</div>';
+    :'<div class="lease-line"><b>Context:</b> ? (context_brain_unavailable — tab build cũ, đang tự nạp lại)</div>';
   const perfLine=c.perf?`<div class="lease-line"><b>Frame:</b> governor level ${esc(c.perf.level)} · floor ${esc(c.perf.scanFloorMs)}ms · probe drift ${esc(c.perf.probeDriftEmaMs??'?')}ms · timers ${esc(c.perf.intervals??'?')} · coalesced ${esc(c.perf.coalescedSkips??0)}${c.perf.classification?' · '+esc(c.perf.classification):''}</div>`:'';
   return `<div class="char-card"><div class="char-head"><span>${esc(title)}</span><span class="char-map">${esc((c.map||'? (map_unknown)')+badge)}</span></div>${ctxLine}${perfLine}${leaseLine}${lockLine}<table class="mod-table">${body}</table></div>`;
  }).join('');}catch(e){monitorOutput.textContent=e.message;}}
@@ -50,8 +50,12 @@ function syncLines(r){
  lines.push(running.length?'Tab đang chạy:\n'+running.join('\n'):'Tab đang chạy: chưa nhận diện được build trong tab');
  const disk=r.diskBuild||r.build;
  const stale=(r.allTabs||[]).flatMap(t=>(t.runningBuilds||[]).filter(b=>disk&&b.build&&b.build!==disk));
- if(stale.length)lines.push('⚠ Tab đang chạy build cũ khác đĩa — đợi đồng bộ nạp lại, hoặc F5 tab game.');
- if(r.pending)lines.push('⏳ Chờ phê duyệt: commit '+r.pending.sha+' — chạy DUYET_CAP_NHAT.bat');
+ if(stale.length)lines.push('⚠ Tab đang chạy build cũ khác đĩa — đang tự nạp lại, không cần F5.');
+ const opsBad=(r.allTabs||[]).flatMap(t=>(t.runningBuilds||[]).filter(b=>b.webglLost||b.panel675||b.panel676||b.socketOpen===false||b.visibility==='hidden').map(b=>'tab '+t.tabId+': '+[b.webglLost?'WebGL mất context':null,b.panel676?'đang kết nối lại server':null,b.panel675?'mất kết nối server':null,b.socketOpen===false?'socket đóng':null,b.visibility==='hidden'?'tab đang ẩn (có thể bị throttle)':null].filter(Boolean).join(' · ')));
+ if(opsBad.length)lines.push('Trạng thái vận hành:\n'+opsBad.join('\n'));
+ lines.push(r.autoOptIn?'Tự cập nhật: ĐANG BẬT (tắt bằng TAT_TU_CAP_NHAT.bat)':'Tự cập nhật: tắt — git pull tay là đường chính'+(r.pending?' · hoặc DUYET_CAP_NHAT.bat':''));
+ if(r.lastGitCheck?.status)lines.push('Kiểm tra GitHub gần nhất: '+r.lastGitCheck.status);
+ if(r.pending&&!r.autoOptIn)lines.push('⏳ Chờ phê duyệt: commit '+r.pending.sha+' — chạy DUYET_CAP_NHAT.bat');
  if(r.failed)lines.push('⛔ Commit '+r.failed.sha+' fail/quarantine ('+r.failed.failures+' lần): '+r.failed.reason+' — chạy DUYET_CAP_NHAT.bat để duyệt lại');
  if(r.inputClick?.enabled)lines.push('Click cấp trình duyệt: đang bật ('+(r.inputClick.reason||'')+')');
  if(r.history?.length)lines.push('Gần đây: '+r.history.join(' · '));

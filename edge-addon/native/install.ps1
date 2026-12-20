@@ -1,4 +1,4 @@
-param([switch]$BuildOnly,[ValidateSet('Edge','Chrome','Both')][string]$Browser='Edge')
+param([switch]$BuildOnly,[ValidateSet('Edge','Chrome','Both')][string]$Browser='Both')
 $ErrorActionPreference='Stop'
 $addonRoot=[IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 $projectRoot=[IO.Path]::GetFullPath((Join-Path $addonRoot '..'))
@@ -46,7 +46,7 @@ $hostManifest=Join-Path $PSScriptRoot 'host-manifest.json'
 $data=@{name='com.kvpv.localwatch';description='KVPV local file watcher';path=$exePath;type='stdio';allowed_origins=@('chrome-extension://'+$extensionId+'/')}
 [IO.File]::WriteAllText($hostManifest,($data|ConvertTo-Json -Depth 4),(New-Object Text.UTF8Encoding($false)))
 if($BuildOnly){Write-Output 'Native host compiled; registry unchanged.';exit 0}
-if($Browser -eq 'Edge' -or $Browser -eq 'Both'){& (Join-Path $projectRoot 'live\stop.ps1')}
+& (Join-Path $projectRoot 'live\stop.ps1')
 $registrations=@{
   Edge='HKCU:\Software\Microsoft\Edge\NativeMessagingHosts\com.kvpv.localwatch'
   Chrome='HKCU:\Software\Google\Chrome\NativeMessagingHosts\com.kvpv.localwatch'

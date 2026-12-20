@@ -38,7 +38,7 @@ test('skip cache keys on full content and clears on config change', () => {
 // (declined, never agreed), respecting user-UI and disconnectAuto=false.
 test('skipped popup closes after dwell instead of waiting for a human', () => {
   assert.match(src, /function noteSkip\(manager,id,panel,generation,reason\)/);
-  assert.match(src, /if\(now-since<S\.skippedCloseMs\)return false;/);
+  assert.match(src, /if\(!countdown&&now-since<S\.skippedCloseMs\)return false;/);
   assert.match(src, /if\(id===675&&S\.disconnectAuto!==true\)return false;/);
   assert.match(src, /kind:'skipped_panel_close',skipReason:reason/);
   assert.match(src, /noteSkip\(manager,id,panel,generation,cachedSkip\.reason\)/);
@@ -46,4 +46,27 @@ test('skipped popup closes after dwell instead of waiting for a human', () => {
   assert.match(src, /skippedCloseMs must be 0\.\.300000/);
   // Spam re-open bumps generation but must not reset the dwell.
   assert.match(src, /prev\.reason===reason&&now-\(prev\.lastAt\|\|0\)<5000\?prev\.since:now/);
+});
+
+// summary() one bounded line; skipped carries a bounded panel title.
+test('popup summary line and skipped title', () => {
+  assert.match(src, /function summary\(\)\{const wait=S\.skipped\.slice\(0,4\)/);
+  assert.match(src, /status,statusLite,summary,sync:schedule/);
+  assert.match(src, /S\.skipped\.push\(\{id,reason,title:skipTitle\}\)/);
+});
+
+// Native confirm dialog: countdown auto-clicks ok; close() runs the close
+// handler, cancel runs p_no. Skipped countdown box declines immediately
+// via cancelBtn when visible.
+test('skipped countdown popup declines immediately via cancel', () => {
+  assert.match(src, /const countdown=\/\\\(\\s\*\\d\+\\s\*\\\)\\s\*\$\/\.test/);
+  assert.match(src, /if\(!countdown&&now-since<S\.skippedCloseMs\)return false;/);
+  assert.match(src, /cancel\.event\('click'\);S\.reason='skipped_panel_cancelled';/);
+});
+
+// Perf: one openSet per tick from native isOpen, no per-branch isOpened.
+test('tick builds one openSet from openTable isOpen', () => {
+  assert.match(src, /const openSet=new Set\(openIds\.filter/);
+  assert.match(src, /entry&&'isOpen' in entry\?entry\.isOpen===true/);
+  assert.doesNotMatch(src, /manager\?\.isOpened\?\.\(id\)!==true/);
 });

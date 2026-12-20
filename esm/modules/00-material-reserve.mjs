@@ -68,13 +68,13 @@ __esmLocal3=apply;
  function stop(){if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
 __esmLocal4=stop;
 
- function status(){return {active:true,actor,reason:'legacy_upgrade_senders_disabled_allowlist_managed_by_native_queue',timerActive:S.timer!==null,applications:S.applications};}
+ function status(){const isOwned=owned();return {active:isOwned&&S.timer!==null,owned:isOwned,actor,reason:isOwned?'legacy_upgrade_senders_disabled_allowlist_managed_by_native_queue':'actor_not_owned_or_halted',timerActive:S.timer!==null,applications:S.applications};}
 __esmLocal5=status;
 
  function start(){if(S.timer===null){const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;if(typeof schedule==='function')S.timer=schedule(apply,1000);}apply();return status();}
 __esmLocal6=start;
 
- W.KVPV_MATERIAL_RESERVE=Object.freeze({active:true,apply,start,stop,status,_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,saved:{}}))),"_handoff")});
+ W.KVPV_MATERIAL_RESERVE=Object.freeze({get active(){return owned()&&S.timer!==null;},apply,start,stop,status,_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,saved:{}}))),"_handoff")});
  try{W.KVPV_BOT_MANAGER?.registerHealth?.({file:'00-material-reserve.js',staleMs:30000,
    check:()=>owned(),restart:()=>{stop();start();}});}catch(_){}
  if(owned())start();

@@ -1,0 +1,112 @@
+/* Lane 21 round 3: EDF + expected-value density + aging + travel planner.
+ *   node --test tests/logic/interdisciplinary-lane21-round3.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+globalThis.window = globalThis;
+delete globalThis.KVPV_BOT_MANAGER;
+const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-bot-manager.mjs')).href + '?lane21r3=1');
+mod.initialize();
+const bm = globalThis.KVPV_BOT_MANAGER;
+const MIN = 60000;
+const job = (id, duration, deadline, expectedValue, extra = {}) => ({
+  id, tier: 2, durationMs: duration * MIN, deadlineMs: deadline * MIN,
+  expectedValue, ...extra,
+});
+
+test('hybrid planner beats EDF-only and value-density-only on the pinned benchmark', () => {
+  const jobs = [
+    job('A', 20, 25, 100), job('B', 20, 60, 180), job('C', 10, 15, 70),
+    job('D', 30, 90, 240), job('E', 15, 40, 90), job('F', 10, 100, 120),
+  ];
+  const result = bm.planJobs(jobs, {now: 0});
+  assert.deepEqual(result.plan.map(item => item.id), ['A', 'E', 'B', 'D', 'F', 'C']);
+  assert.equal(result.expectedValueOnTime, 730);
+  assert.equal(result.lateCount, 1);
+  assert.equal(result.exactTiers, 1);
+  assert.equal(result.plan.at(-1).reason, 'infeasible_escalate');
+  // Baselines on the same six jobs: EDF-only = 70 on time / 5 late;
+  // value-density-only = 540 on time / 3 late; round-3 greedy = 700 / 1.
+  // Exact DP finds the 730 optimum greedy missed (+35.2% over density).
+});
+
+test('tier and policy are hard constraints above expected value', () => {
+  const result = bm.planJobs([
+    job('red-dot', 1, 100, 100000, {tier: 3}),
+    job('daily', 30, 100, 1, {tier: 1}),
+    job('auction', 1, 100, 100000, {tier: 1, policyAllowed: false}),
+  ], {now: 0});
+  assert.deepEqual(result.plan.map(item => item.id), ['daily', 'red-dot']);
+  assert.deepEqual(result.excluded, [{id: 'auction', reason: 'policy_forbidden'}]);
+});
+
+test('travel time counts toward feasibility', () => {
+  const result = bm.planJobs([
+    job('far', 10, 25, 1000, {travelMs: 20 * MIN}),
+    job('near', 10, 25, 10),
+  ], {now: 0});
+  assert.deepEqual(result.plan.map(item => item.id), ['near', 'far']);
+  assert.equal(result.plan[1].onTime, false);
+  assert.equal(result.plan[1].reason, 'infeasible_escalate');
+});
+
+test('bounded aging lets a long-waiting job pass a slightly denser peer', () => {
+  const result = bm.planJobs([
+    job('fresh', 10, 1000, 100),
+    job('waiting', 10, 1000, 90, {waitingSince: -60 * MIN}),
+  ], {now: 0});
+  assert.deepEqual(result.plan.map(item => item.id), ['waiting', 'fresh']);
+  assert.equal(result.plan[0].agingFactor, 1.5);
+});
+
+test('exact DP does not strand two medium jobs behind one urgent job', () => {
+  const result = bm.planJobs([
+    job('urgent', 6, 6, 60),
+    job('medium-b', 5, 10, 49),
+    job('medium-c', 5, 10, 49),
+  ], {now: 0});
+  assert.deepEqual(result.plan.map(item => item.id), ['medium-b', 'medium-c', 'urgent']);
+  assert.equal(result.expectedValueOnTime, 98);
+  assert.equal(result.lateCount, 1);
+});
+
+test('decision math: EV table, uniform endpoints, squared radius, path travel', () => {
+  assert.deepEqual(bm.decision.expectedValue([
+    {value: 100, probability: 0.1}, {value: 10, probability: 0.9},
+  ]), {expectedValue: 19, totalProbability: 1});
+  assert.equal(bm.decision.uniformInt(1, 6, () => 0), 1);
+  assert.equal(bm.decision.uniformInt(1, 6, () => 0.999999), 6);
+  assert.equal(bm.decision.uniformInt(1, 6, () => 0.5), 4);
+  assert.equal(bm.decision.withinRadius(0, 0, 3, 4, 5), true);
+  assert.equal(bm.decision.withinRadius(0, 0, 3, 4, 4.99), false);
+  assert.equal(bm.decision.pathTravelMs(
+    [{x: 0, y: 0}, {x: 3, y: 4}],
+    {cellWidth: 10, cellHeight: 10, speedUnitsPerSecond: 50}), 1000);
+  assert.equal(bm.decision.pathTravelMs([{x: 0, y: 0}], {speedUnitsPerSecond: 50}), null);
+});
+
+test('release time is honored by exact DP and shadow remainingWork', () => {
+  const released = bm.planJobs([
+    job('later', 5, 20, 100, {releaseMs: 10 * MIN}),
+    job('now', 5, 20, 1),
+  ], {now: 0});
+  assert.equal(released.plan.find(item => item.id === 'later').startMs, 10 * MIN);
+
+  const shadow = bm.shadowRemainingWork({
+    blocking: [
+      {id: 'smelt', source: 'red_dot', state: 'actionable'},
+      {id: 'quest-1', source: 'quest', state: 'actionable'},
+    ],
+    deferred: [{id: 'event', source: 'daily', state: 'deferred', nextAt: 30 * MIN}],
+    excluded: [{id: 'auction', source: 'red_dot', state: 'excluded'}],
+  }, {now: 0, estimates: {'quest:quest-1': {durationMs: 10 * MIN, expectedValue: 50}}});
+  assert.deepEqual(shadow.plannedOrder, ['quest:quest-1', 'daily:event', 'red_dot:smelt']);
+  assert.equal(shadow.plan[1].startMs, 30 * MIN);
+  assert.deepEqual(shadow.excluded, [{id: 'red_dot:auction', reason: 'policy_forbidden'}]);
+  assert.deepEqual(shadow.coverage, {jobs: 4, estimated: 1, ratio: 0.25});
+  assert.ok(shadow.inversions >= 1);
+});

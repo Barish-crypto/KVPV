@@ -397,7 +397,7 @@ test('LIFE-STATIC-5', 'REAL-SOURCE', '72-desktop-control only installs a module 
   const start = text.indexOf('function receive(rows)');
   const body = text.slice(start);
   assert.match(body, /const missing=\(\)=>apis\.some\(api=>!api\);/, 'only a missing global counts as not installed (stop-less read-only APIs are valid)');
-  assert.match(body, /operation='install '\+file;\s*try\{install\(\);\}/, 'install is wrapped so one module throw cannot kill boot');
+  assert.match(body, /operation='install '\+file;\s*try\{withAttr\(file,'install',install\);}/, 'install is wrapped so one module throw cannot kill boot');
 });
 
 test('LIFE-STATIC-6', 'REAL-SOURCE', '11/17 stop previous instance before re-init (P1-5)', () => {

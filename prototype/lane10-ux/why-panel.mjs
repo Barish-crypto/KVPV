@@ -60,6 +60,52 @@ const REASON_TEXT = new Map([
   ['waiting_mission_end', 'chờ nhiệm vụ hiện tại kết thúc'],
   ['waiting_leave_team', 'chờ rời tổ đội'],
   ['waiting_mail_delete_ack', 'chờ server xác nhận xoá thư'],
+  ['quest_first_unknown_remaining_work', 'chưa rõ còn việc gì nên tạm chưa vào tháp (nợ tự động hoá: cần phủ executor/nhận diện)'],
+  ['quest_first_gate_error', 'cổng kiểm tra nhiệm vụ lỗi, tạm chưa vào tháp'],
+  ['waiting_player', 'chờ nhân vật sẵn sàng'],
+  ['waiting_expedition_cast_distance', 'chờ vào đúng khoảng cách tung chiêu viễn chinh'],
+  ['waiting_timer_api', 'chờ API hẹn giờ của game'],
+  ['waiting_floor9', 'chờ tầng 9'],
+  ['waiting_damage', 'chờ ghi nhận sát thương'],
+  ['waiting_avatar', 'chờ avatar nhân vật tải xong'],
+  ['waiting_valid_target', 'chờ mục tiêu hợp lệ'],
+  ['waiting_boss_target', 'chờ mục tiêu boss'],
+  ['waiting_task', 'chờ nhiệm vụ cập nhật'],
+  ['waiting_respawn', 'chờ quái/boss hồi sinh'],
+  ['waiting_party_leader', 'chờ trưởng nhóm'],
+  ['waiting_own_visible_actor', 'chờ thấy nhân vật của mình trong scene'],
+  ['waiting_mining_state', 'chờ trạng thái đào khoáng'],
+  ['waiting_distance_305', 'chờ đứng đúng vòng 305'],
+  ['waiting_core', 'chờ lõi bot sẵn sàng'],
+  ['waiting_event', 'chờ sự kiện'],
+  ['waiting_position', 'chờ vị trí phù hợp'],
+  ['waiting_server_ack_', 'chờ server xác nhận'],
+  ['waiting_frontline_exit', 'chờ rời tuyến đầu'],
+  ['waiting_frontline_entry', 'chờ vào tuyến đầu'],
+  ['waiting_eligible_boss', 'chờ boss đủ điều kiện'],
+  ['waiting_red_dot', 'chờ chấm đỏ'],
+  ['waiting_ring_recovery', 'chờ hồi về vòng đứng'],
+  ['waiting_models', 'chờ dữ liệu nhân vật từ game'],
+  ['waiting_role', 'chờ dữ liệu nhân vật'],
+  ['waiting_adopt', 'chờ nhận nuôi/nhận thưởng'],
+  ['waiting_enter_cooldown', 'chờ hồi lượt vào'],
+  ['waiting_burst_gap', 'chờ nhịp xả chiêu'],
+  ['waiting_stage_stop', 'chờ dừng tầng'],
+  ['waiting_idle_context', 'chờ ngữ cảnh rảnh'],
+  ['waiting_components', 'chờ thành phần game tải xong'],
+  ['waiting_tianquan_boss_proof', 'chờ bằng chứng boss Thiên Quan'],
+  ['waiting_target_spawn', 'chờ mục tiêu xuất hiện'],
+  ['waiting_stage_complete_settle', 'chờ tầng hoàn tất ổn định'],
+  ['waiting_common_scene', 'chờ scene chung'],
+  ['waiting_popup', 'chờ popup đóng'],
+  ['waiting_boss', 'chờ boss'],
+  ['waiting_shared_queue', 'chờ hàng đợi chung'],
+  ['waiting_tasks', 'chờ danh sách nhiệm vụ'],
+  ['waiting_scene', 'chờ scene sẵn sàng'],
+  ['waiting_local_profile', 'chờ hồ sơ cục bộ'],
+  ['waiting_game', 'chờ game sẵn sàng'],
+  ['waiting_pace', 'chờ nhịp'],
+  ['waiting_native_', 'chờ game'],
 ]);
 
 const HUMAN_REASONS = new Set([
@@ -67,7 +113,106 @@ const HUMAN_REASONS = new Set([
   'waiting_revive',
   'waiting_user_or_revive',
   'quest_first_gate_unavailable',
+  'quest_first_unknown_remaining_work',
+  'quest_first_gate_error',
 ]);
+
+// Runtime có ~502 mã waiting_*/quest_first_* phân biệt (quét tĩnh
+// 2026-12-20); bảng dịch tay không phủ hết. Mẫu chắc chắn theo hậu tố
+// được dịch tự động, còn lại hiện mã gốc kèm gợi ý đọc được.
+const PATTERN_RULES = [
+  [/^waiting_(.+)_ack_no_retry$/, (m) => `chờ server xác nhận ${m[1].replace(/_/g, ' ')} (không gửi lại)`],
+  [/^waiting_(.+)_ack$/, (m) => `chờ server xác nhận ${m[1].replace(/_/g, ' ')}`],
+  [/^waiting_native_(.+)$/, (m) => `chờ game: ${m[1].replace(/_/g, ' ')}`],
+  [/^waiting_(.+)_(model|data|state|components|component)$/, (m) => `chờ dữ liệu ${m[1].replace(/_/g, ' ')} từ game`],
+  [/^quest_first_(.+)$/, (m) => `cổng nhiệm vụ-trước: ${m[1].replace(/_/g, ' ')}`],
+  [/^waiting_scene_(\d+)$/, (m) => `chờ vào scene ${m[1]}`],
+  [/^waiting_(.+)_entry$/, (m) => `chờ vào ${m[1].replace(/_/g, ' ')}`],
+  [/^waiting_(.+)_exit$/, (m) => `chờ rời ${m[1].replace(/_/g, ' ')}`],
+  [/^waiting_(.+)_(info|list|roster)$/, (m) => `chờ dữ liệu ${m[1].replace(/_/g, ' ')} từ game`],
+  [/^waiting_verified_(.+)$/, (m) => `chờ kiểm chứng ${m[1].replace(/_/g, ' ')}`],
+  [/^waiting_(.+)_target$/, (m) => `chờ mục tiêu ${m[1].replace(/_/g, ' ')}`],
+  [/^waiting_(.+)_cooldown$/, (m) => `chờ hồi ${m[1].replace(/_/g, ' ')}`],
+  [/^waiting_(.+)_window$/, (m) => `chờ khung giờ ${m[1].replace(/_/g, ' ')}`],
+  [/^waiting_(.+)_idle$/, (m) => `chờ ${m[1].replace(/_/g, ' ')} rảnh`],
+  [/^waiting_(.+)_rpc$/, (m) => `chờ server trả lời ${m[1].replace(/_/g, ' ')}`],
+];
+
+// Tầng 3 (vòng 11): từ điển từ vựng. Mã waiting_* mà mọi từ đều có
+// trong từ điển thì dịch ghép được; còn từ lạ thì vẫn unknown, không
+// đoán. Đây là tiến hoá cơ chế thay vì thêm từng mã tay.
+const WORD_VI = new Map(Object.entries({
+  safe: 'an toàn', unsafe: 'không an toàn', context: 'ngữ cảnh', scene: 'scene',
+  common: 'chung', stage: 'tầng', boss: 'boss', team: 'đội', group: 'nhóm',
+  dungeon: 'phó bản', config: 'cấu hình', data: 'dữ liệu', info: 'thông tin',
+  refresh: 'làm mới', sync: 'đồng bộ', claimed: 'đã nhận', fragment: 'mảnh',
+  festival: 'lễ hội', task: 'nhiệm vụ', daily: 'hằng ngày', monster: 'quái',
+  bag: 'túi', slots: 'ô trống', module: 'module', disabled: 'đang tắt',
+  not: 'chưa', owned: 'sở hữu', priority: 'ưu tiên', popup: 'popup',
+  gold: 'vàng', valid: 'hợp lệ', range: 'khoảng cách', distance: 'khoảng cách',
+  sample: 'mẫu đo', target: 'mục tiêu', available: 'khả dụng', eligible: 'đủ điều kiện',
+  for: '', or: 'hoặc', and: 'và', with: 'với', after: 'sau khi', clear: 'sạch',
+  idle: 'rảnh', event: 'sự kiện', events: 'sự kiện', unconfirmed: 'chưa xác nhận',
+  objective: 'mục tiêu nhiệm vụ', feature: 'tính năng', unlock: 'mở khoá',
+  function: 'chức năng', open: 'mở', server: 'server', map: 'bản đồ',
+  choice: 'lựa chọn', ambiguous: 'mơ hồ', mission: 'nhiệm vụ', marriage: 'kết hôn',
+  copy: 'phó bản', times: 'lượt', window: 'khung giờ', end: 'kết thúc',
+  claim: 'nhận thưởng', double: 'gấp đôi', flag: 'cờ', fairy: 'tiên',
+  waves: 'đợt', spawn: 'xuất hiện', form: 'hình thái', free: 'miễn phí',
+  strength: 'sức mạnh', scope: 'phạm vi', job: 'việc', enemy: 'địch',
+  player: 'người chơi', sweep: 'quét', count: 'số lượng', confirmation: 'xác nhận',
+  crystal: 'tinh thạch', position: 'vị trí', ticket: 'vé', selection: 'lựa chọn',
+  resource: 'tài nguyên', worker: 'tiến trình', existing: 'đang có', request: 'yêu cầu',
+  selector: 'bộ chọn', class: 'lớp', territory: 'lãnh thổ', furnace: 'lò',
+  recipe: 'công thức', energy: 'năng lượng', handbook: 'sổ tay', ids: 'danh sách id',
+  legacy: 'cũ', plugin: 'plugin', api: 'API', user: 'người dùng', ui: 'giao diện',
+  refreshed: 'làm mới', prop: 'vật phẩm', compose: 'ghép', bloodline: 'huyết mạch',
+  soul: 'hồn', force: 'lực', clone: 'phân thân', peer: 'đồng cấp', magic: 'phép',
+  currency: 'tiền tệ', coordinator: 'điều phối', actor: 'nhân vật', ownership: 'quyền sở hữu',
+  navigation: 'điều hướng', blocking: 'đang chặn', eligibility: 'điều kiện',
+  minigame: 'mini-game', result: 'kết quả', match: 'khớp', chest: 'rương',
+  type1: 'loại 1', tomb: 'mộ', native: 'game', dismantle: 'phân giải',
+  inventory: 'túi đồ', cobao: 'cổ bảo', quanhung: 'quần hùng',
+  xianfa: 'tiên pháp', tq: 'Thiên Quan', id: 'id',
+  ack: 'xác nhận server', observer: 'quan sát', join: 'tham gia', type: 'loại',
+  main: 'chính', invitation: 'lời mời', inspiration: 'cổ vũ', activity: 'hoạt động',
+  adapter: 'adapter', alt: 'clone phụ', answer: 'trả lời', phase: 'giai đoạn',
+  arena: 'đấu trường', red: 'chấm đỏ', dot: '', material: 'vật liệu', materials: 'vật liệu',
+  both: 'cả hai', accounts: 'tài khoản', account: 'tài khoản', canvas: 'canvas',
+  chat: 'chat', retry: 'thử lại', executor: 'executor', companion: 'đồng hành',
+  approach: 'tiếp cận', craft: 'chế tạo', panel: 'panel', verification: 'kiểm chứng',
+  current: 'hiện tại', combat: 'chiến đấu', cuu: 'Cửu', tieu: 'Tiêu', lenh: 'Lệnh',
+  accept: 'chấp nhận', desktop: 'desktop', calendar: 'lịch', exact: 'chính xác',
+  party: 'đội', breakthrough: 'đột phá', era: 'kỷ nguyên', reward: 'thưởng',
+  queue: 'hàng đợi', four: 'bốn', tool: 'công cụ', purchase: 'mua', treasure: 'kho báu',
+  tower: 'tháp', goal: 'mục tiêu', key: 'chìa khoá', draw: 'quay', leader: 'trưởng nhóm',
+  low: 'thấp', hp: 'HP', tier: 'bậc', pair: 'cặp', profiles: 'hồ sơ', exp: 'EXP',
+  room: 'phòng', apply: 'xin vào', old: 'cũ', elimination: 'loại trừ', other: 'khác',
+  finish: 'hoàn tất', cast: 'tung chiêu', previous: 'trước', stone: 'đá',
+  private: 'riêng', setting: 'cài đặt', models: 'dữ liệu', question: 'câu hỏi',
+  rank: 'hạng', remaining: 'còn lại', work: 'việc', owners: 'chủ việc', revive: 'hồi sinh',
+  road: 'đường', root: 'gốc', controller: 'bộ điều khiển', permission: 'quyền',
+  selected: 'đã chọn', attempts: 'lượt thử', state2: 'trạng thái', no: 'không',
+  shared: 'chung', upgrade: 'nâng cấp', yield: 'nhường quyền', strongest: 'mạnh nhất',
+  inside: 'bên trong', create: 'tạo', power: 'lực chiến', thien: 'Thiên', quan: 'Quan',
+  progress: 'tiến độ', countdown: 'đếm ngược', trigger: 'kích hoạt', trip: 'chuyến',
+  completion: 'hoàn thành', resources: 'tài nguyên', unclaimed: 'chưa nhận',
+  skill: 'kỹ năng', warehouse: 'kho', turn: 'lượt', xianfu: 'tiên phủ', list: 'danh sách',
+}));
+
+function humanizeWaiting(code) {
+  if (!code.startsWith('waiting_')) return null;
+  const words = code.slice('waiting_'.length).split('_').filter(Boolean);
+  if (!words.length) return null;
+  const translated = [];
+  for (const word of words) {
+    if (/^\d+$/.test(word)) { translated.push(word); continue; }
+    if (!WORD_VI.has(word)) return null;
+    const vi = WORD_VI.get(word);
+    if (vi) translated.push(vi);
+  }
+  return translated.length ? `chờ ${translated.join(' ')}` : null;
+}
 
 export function explainReason(rawReason) {
   const code = String(rawReason ?? '').trim();
@@ -92,7 +237,14 @@ export function explainReason(rawReason) {
       category: HUMAN_REASONS.has(code) ? 'human' : 'normal',
     };
   }
-  return { code, text: `chưa có bản dịch cho mã "${code}"`, category: 'unknown' };
+  for (const [pattern, render] of PATTERN_RULES) {
+    const match = code.match(pattern);
+    if (match) return { code, text: render(match), category: 'normal' };
+  }
+  const humanized = humanizeWaiting(code);
+  if (humanized) return { code, text: humanized, category: 'normal' };
+  const hint = code.replace(/^waiting_/, '').replace(/_/g, ' ');
+  return { code, text: `chưa có bản dịch cho mã "${code}" (đọc tạm: chờ ${hint})`, category: 'unknown' };
 }
 
 function parseTime(value) {

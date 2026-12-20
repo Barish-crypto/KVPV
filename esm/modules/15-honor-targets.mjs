@@ -177,7 +177,7 @@ __esmLocal9=findPlayer;
 
   function tick(){try{
 
-    if(!S.enabled||!owned()){stop();return;}
+    if(!S.enabled)return;if(!owned()){S.reason='waiting_actor';return;} // transient relogin mismatch must not kill timer/listener
 
     if(!inside()){S.inside=false;S.entryPlayerPending=false;S.pending=null;S.reason='outside_vinh_du';return;}
 

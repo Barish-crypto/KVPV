@@ -82,7 +82,11 @@ export function initialize(){
  // pending. If the leader abandons that invite, the pending row can stay
  // forever (joinSent=true, no ack) and keep KVPV_MODE off for hours. Bound it.
  const PENDING_TTL_MS=120000;
- const S={enabled:true,timer:null,locks:new Set(same?carry.locks:[]),pending:same?carry.pending:null,leader:same?carry.leader:null,roster:same?carry.roster:[],saved:same?carry.saved:null,inviteAt:same&&carry.inviteAt?carry.inviteAt:{},createKey:'',createAttempts:0,createAt:0,reason:'waiting_boss',error:'',refreshAt:0};
+ // Bounded retries must self-recover: a create/invite budget spent on a
+ // refused or swallowed ACK used to be final until F5 (create) or an
+ // unbounded 15s invite spam (clone). Cooldown, then a fresh budget.
+ const CREATE_COOLDOWN_MS=300000,INVITE_MAX=8,INVITE_COOLDOWN_MS=300000;
+ const S={enabled:true,timer:null,locks:new Set(same?carry.locks:[]),pending:same?carry.pending:null,leader:same?carry.leader:null,roster:same?carry.roster:[],saved:same?carry.saved:null,inviteAt:same&&carry.inviteAt?carry.inviteAt:{},inviteCounts:same&&carry.inviteCounts?carry.inviteCounts:{},inviteCooldownUntil:same&&carry.inviteCooldownUntil?carry.inviteCooldownUntil:{},createKey:same?carry.createKey||'':'',createAttempts:same?Number(carry.createAttempts)||0:0,createAt:same?Number(carry.createAt)||0:0,createGen:same?Number(carry.createGen)||0:0,reason:'waiting_boss',error:'',refreshAt:0};
 
  const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._MT?.the_secret_of_the_stars?._Gvt?.instance)),"model"),rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._MT?.the_secret_of_the_stars?._jvt?.ins)),"rpc");
 
@@ -207,10 +211,15 @@ __esmLocal13=restore;
 
    if(!data.length){
     if(S.createKey!==key){S.createKey=key;S.createAttempts=0;S.createAt=0;}
-    if(S.createAttempts>=4){refresh();S.reason='create_ack_timeout_no_retry';return;}
+    if(S.createAttempts>=4){
+     if(Date.now()-S.createAt<CREATE_COOLDOWN_MS){refresh();S.reason='create_ack_timeout_cooldown';return;}
+     // Fresh budget under a new generation: the carried locks still hold
+     // the old attempt keys, and reusing them would wedge create forever.
+     S.createAttempts=0;S.createAt=0;S.createGen++;
+    }
     if(S.createAttempts===0||Date.now()-S.createAt>=15000){
      const attempt=S.createAttempts+1;
-     if(call(key+'/create/'+attempt,'CreateStarsSecretTeam')){S.createAttempts=attempt;S.createAt=Date.now();}
+     if(call(key+'/create/'+S.createGen+'/'+attempt,'CreateStarsSecretTeam')){S.createAttempts=attempt;S.createAt=Date.now();}
     }
     refresh();S.reason='waiting_boss_team_create_ack';return;
    }
@@ -220,12 +229,17 @@ __esmLocal13=restore;
 
    if(Number(m.autoAgreeApplyStarsSecretTeam)===1){call(key+'/private','setAutoAgreeApplyStarsSecretTeam',0);S.reason='waiting_private_team_setting';return;}
 
+   let inviteCooldown=false;
    for(const id of S.roster.filter(__captureESMFunction((__esmLocal19=(id=>id!==actor&&!ids.includes(id))),""))){
+    if(Date.now()<Number(S.inviteCooldownUntil[id]||0)){inviteCooldown=true;continue;}
     if(Date.now()-Number(S.inviteAt[id]||0)<15000||typeof r.InviteOutMapUserJoinTeam!=='function')continue;
-    S.inviteAt[id]=Date.now();r.InviteOutMapUserJoinTeam(Number(id));
+    if(Number(S.inviteCounts[id]||0)>=INVITE_MAX){S.inviteCounts[id]=0;S.inviteCooldownUntil[id]=Date.now()+INVITE_COOLDOWN_MS;inviteCooldown=true;continue;}
+    S.inviteAt[id]=Date.now();S.inviteCounts[id]=Number(S.inviteCounts[id]||0)+1;r.InviteOutMapUserJoinTeam(Number(id));
    }
 
-   S.reason=S.roster.every(__captureESMFunction((__esmLocal20=(id=>ids.includes(id))),""))?'private_boss_team_complete':'private_clone_invitations_sent';return;
+   const complete=S.roster.every(__captureESMFunction((__esmLocal20=(id=>ids.includes(id))),""));
+   if(complete)for(const id of S.roster){delete S.inviteCounts[id];delete S.inviteCooldownUntil[id];}
+   S.reason=complete?'private_boss_team_complete':inviteCooldown?'clone_invitation_cooldown':'private_clone_invitations_sent';return;
 
   }
 
@@ -237,7 +251,7 @@ __esmLocal13=restore;
 
    if(!hold()){S.reason='combat_scene_lease_denied';return;}if(data.length&&!ids.includes(p.leader)){
 
-    if(!p.oldTeamLeaveSent&&typeof r.ExitStarsSecretTeam==='function'){p.oldTeamLeaveSent=true;r.ExitStarsSecretTeam();}S.reason='waiting_old_boss_team_exit_ack';return;
+    if(typeof r.ExitStarsSecretTeam==='function'&&(!p.oldTeamLeaveSent||Date.now()-Number(p.oldTeamLeaveAt||0)>=15000)){p.oldTeamLeaveSent=true;p.oldTeamLeaveAt=Date.now();r.ExitStarsSecretTeam();}S.reason='waiting_old_boss_team_exit_ack';return;
 
    }
 
@@ -245,7 +259,9 @@ __esmLocal13=restore;
 
    if(!common()&&!(atBoss&&Number(m.curmapidScene)===p.map&&Number(m.curMapLvScene)===p.level&&Number(m.curlineScene)===p.line)){
 
-    if(!p.exitSent&&typeof W._Ba?._sst?._Cht?.inst?.rqEtScene==='function'){p.exitSent=true;W._Ba._sst._Cht.inst.rqEtScene(0);}
+    // Exit sends retry like the join send: one refused rqEtScene(0) used to
+    // burn the whole 120s pending TTL with the clone profile yielded.
+    if(typeof W._Ba?._sst?._Cht?.inst?.rqEtScene==='function'&&(!p.exitSent||Date.now()-Number(p.exitAt||0)>=15000)){p.exitSent=true;p.exitAt=Date.now();W._Ba._sst._Cht.inst.rqEtScene(0);}
 
     S.reason='waiting_current_activity_exit_ack';return;
 
@@ -255,7 +271,7 @@ __esmLocal13=restore;
 
    if(ordinary?.getHasTeams?.()===true){const type=Number(ordinary.teamtype),leave=W._Ba?._cm?._u3t?.ins;
 
-    if(!p.roomLeaveSent&&Number.isSafeInteger(type)&&type>0&&typeof leave?.exitSerAreRoom==='function'){p.roomLeaveSent=true;leave.exitSerAreRoom([type]);}
+    if(Number.isSafeInteger(type)&&type>0&&typeof leave?.exitSerAreRoom==='function'&&(!p.roomLeaveSent||Date.now()-Number(p.roomLeaveAt||0)>=15000)){p.roomLeaveSent=true;p.roomLeaveAt=Date.now();leave.exitSerAreRoom([type]);}
 
     S.reason='waiting_old_dungeon_team_exit_ack';return;
 
@@ -299,7 +315,7 @@ __esmLocal21=stop;
 
  W.KVPV_BOSS_TEAM=Object.freeze({sync:tick,stop,ownsBossTeams:__captureESMFunction((__esmLocal22=(()=>S.enabled)),"ownsBossTeams"),priority:__captureESMFunction((__esmLocal23=(()=>S.enabled&&(!!S.pending||__getKVPV4()?.priority?.()===true))),"priority"),status:__captureESMFunction((__esmLocal24=(()=>({enabled:S.enabled,role:localRole(),leader:S.leader,roster:S.roster,pending:S.pending,createAttempts:S.createAttempts,reason:S.reason,lastError:S.error,allowKNB:false}))),"status"),
 
-  _handoff:__captureESMFunction((__esmLocal25=(()=>({actor,locks:[...S.locks],pending:S.pending,leader:S.leader,roster:S.roster,saved:S.saved,inviteAt:S.inviteAt}))),"_handoff")});
+  _handoff:__captureESMFunction((__esmLocal25=(()=>({actor,locks:[...S.locks],pending:S.pending,leader:S.leader,roster:S.roster,saved:S.saved,inviteAt:S.inviteAt,inviteCounts:S.inviteCounts,inviteCooldownUntil:S.inviteCooldownUntil,createKey:S.createKey,createAttempts:S.createAttempts,createAt:S.createAt,createGen:S.createGen}))),"_handoff")});
 
  S.timer=(__getKVPV8()?.timers?.setInterval??W.setInterval)(tick,500);tick();
 

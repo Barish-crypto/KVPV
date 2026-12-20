@@ -63,13 +63,13 @@ __esmLocal4=owned;
   function readyGate(){return W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(471)===true;}
 __esmLocal5=readyGate;
 
-  function persist(){try{sessionStorage.setItem(storageKey,JSON.stringify({sentAt:S.sentAt,claims:[...S.claims]}));}catch(_){}}
+  function persist(){try{sessionStorage.setItem(storageKey,JSON.stringify({sentAt:S.sentAt,claims:[...S.claims],retryCounts:[...S.retryCounts]}));}catch(_){}}
 __esmLocal6=persist;
 
   function restore(){
-    if(carry?.actor===actor){S.sentAt=carry.sentAt||[];S.claims=new Map(carry.claims||[]);S.acked=carry.acked||0;return;}
+    if(carry?.actor===actor){S.sentAt=carry.sentAt||[];S.claims=new Map(carry.claims||[]);S.retryCounts=new Map(carry.retryCounts||[]);S.acked=carry.acked||0;return;}
     try{const x=JSON.parse(sessionStorage.getItem(storageKey)||'null');
-      if(x&&Array.isArray(x.sentAt)&&Array.isArray(x.claims)){S.sentAt=x.sentAt;S.claims=new Map(x.claims);}}
+      if(x&&Array.isArray(x.sentAt)&&Array.isArray(x.claims)){S.sentAt=x.sentAt;S.claims=new Map(x.claims);if(Array.isArray(x.retryCounts))S.retryCounts=new Map(x.retryCounts);}}
     catch(_){}
   }
 __esmLocal7=restore;
@@ -80,7 +80,7 @@ __esmLocal7=restore;
     try{
       const t=now(),m=model(),r=api(),rows=m?.crossServerCopyAchievement;
       if(!m||!r){S.reason='waiting_crossserver_model';return;}
-      if(t-S.lastQuery>=10*60*1000&&typeof r.GetCrossServerCopyAchievementInfo==='function'){
+      if(t-S.lastQuery>=(Array.isArray(rows)?10*60*1000:60*1000)&&typeof r.GetCrossServerCopyAchievementInfo==='function'){
         S.lastQuery=t;r.GetCrossServerCopyAchievementInfo();
       }
       if(!Array.isArray(rows)){S.reason='waiting_achievement_data';return;}
@@ -94,13 +94,18 @@ __esmLocal7=restore;
         const lock=S.claims.get(id);
         if(state===2&&lock){S.claims.delete(id);S.retryCounts.delete(id);S.acked++;persist();continue;}
         if(lock&&t-Number(lock.at||0)>30000){
-          // Native state still 1 after timeout: ACK was lost; allow a bounded retry.
-          const tries=Number(S.retryCounts.get(id)||0)+1;
-          S.retryCounts.set(id,tries);S.claims.delete(id);
+          // Native state still 1 after timeout: ACK was lost; allow a
+          // bounded retry. Three lost ACKs used to blacklist the row for
+          // the whole session even if the server recovered minutes
+          // later; defer 30 minutes instead, then try again.
+          const prev=S.retryCounts.get(id),tries=(Number(prev?.n??prev)||0)+1;
+          S.retryCounts.set(id,{n:tries,retryAfter:tries>=3?t+30*60*1000:0});
+          S.claims.delete(id);persist();
           if(tries>=3)continue;
         }
         if(state!==1)continue;
-        if(lock||S.retryCounts.get(id)>=3||!readyGate())continue;
+        const retry=S.retryCounts.get(id);
+        if(lock||Number(retry?.retryAfter||0)>t||!readyGate())continue;
         if(typeof r.GetCrossServerCopyAchievementReward!=='function'){S.reason='waiting_native_reward_api';return;}
         const record={status:'waiting_server_ack',at:t};
         S.claims.set(id,record);S.sentAt.push(t);S.lastClaim=t;persist();
@@ -131,7 +136,7 @@ __esmLocal12=status;
 
   restore();
   W.KVPV_CROSSSERVER_ACHIEVEMENTS=Object.freeze({start,stop,tick,status,
-    _handoff:__captureESMFunction((__esmLocal14=(()=>({actor,sentAt:S.sentAt,claims:[...S.claims.entries()],acked:S.acked}))),"_handoff")});
+    _handoff:__captureESMFunction((__esmLocal14=(()=>({actor,sentAt:S.sentAt,claims:[...S.claims.entries()],retryCounts:[...S.retryCounts.entries()],acked:S.acked}))),"_handoff")});
   start();
 })),""))();
 

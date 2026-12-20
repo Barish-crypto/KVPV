@@ -191,3 +191,26 @@ test('hot-reload preserves standoff/focus/anyMap opt-ins (lane5 r6)', async () =
   assert.equal(globalThis.KVPV_FAR_STANDOFF.goal, 305, 'fresh tab defaults 305');
   assert.equal(globalThis.KVPV_FAR_SCOPE.anyMap, true);
 });
+
+test('statusLite is the cheap gate shape (lane5 r7)', async () => {
+  const api = await load(tqInside);
+  globalThis._C._Mn._Cn.currentID = 2999;
+  const lite = api.statusLite();
+  assert.deepEqual(Object.keys(lite).sort(),
+    ['anyMap', 'current', 'effectiveKind', 'floor', 'inside', 'kind', 'physical']);
+  assert.equal(lite.kind, 'THIEN_QUAN');
+  assert.equal(lite.inside, true);
+});
+
+test('status cache invalidates immediately on scene change (lane5 r10)', async () => {
+  const api = await load();
+  assert.equal(api.status().kind, 'OUTSIDE');
+  // Enter Thien Quan within the 50ms cache window.
+  globalThis.KVPV_TQ_SCOPE = { status: () =>
+    ({ inside: true, type: 35, mission: true, current: 2999 }) };
+  globalThis._C._Mn._Cn.currentID = 2999;
+  globalThis._Ba._$a._yo.ins.intoSce = [2999];
+  assert.equal(api.status().kind, 'THIEN_QUAN',
+    'no stale OUTSIDE after scene change');
+  assert.equal(api.statusLite().inside, true);
+});

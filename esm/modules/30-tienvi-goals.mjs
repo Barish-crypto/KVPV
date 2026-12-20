@@ -126,7 +126,7 @@ __esmLocal7=goal;
 
   function sync(){try{
 
-    if(!S.enabled)return;if(!valid()){stop();return;}
+    if(!S.enabled)return;if(!valid()){S.reason='waiting_actor';return;} // transient relogin mismatch must not kill the timer
 
     S.tasks=read();S.reason=S.tasks.length?'tracking_native_tasks':'waiting_tasks';
 

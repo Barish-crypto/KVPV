@@ -33,7 +33,7 @@ export function initialize(){
  'use strict';
  const W=window,previous=__getKVPV0();previous?.stop?.();
  const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
- const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false};
+ const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false,modeRestarts:0,lastRestartAt:0};
  const valid=__captureESMFunction((__esmLocal1=(()=>!!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
  const modes=Object.freeze({BOSS:'BOSS'});
  const pvpOwners=['KVPV_LE_HOI_KHU_THU','KVPV_STRONGEST_TEAM','KVPV_HONOR_TARGET'];
@@ -76,7 +76,21 @@ __esmLocal3=stop;
    // All native casts remain under exactly one existing combat coordinator.
    // Never call native combat() from an observer or secondary module.
    const mode=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false));
-   if(mode?.mode==='OFF')S.reason='waiting_native_mode';
+   if(mode?.mode==='OFF'){
+     // Owned mode died under us (scope exit, external stop): restart it on
+     // an escalating cadence instead of waiting_native_mode forever. A mode
+     // we do not own is never restarted here.
+     const now=Date.now(),gap=Math.min(60000,5000*2**Math.min(S.modeRestarts,4));
+     if(S.modeOwned&&now-S.lastRestartAt>=gap){
+       S.lastRestartAt=now;
+       try{
+         const started=__getKVPV2()?.start?.(modes[S.mode]??'BOSS');
+         if(started?.mode===(modes[S.mode]??'BOSS')){S.modeRestarts++;S.reason='native_mode_restarted';return;}
+         S.lastError=String(started?.reason??started?.lastError??'restart_failed');
+       }catch(e){S.lastError=String(e?.message??e);}
+     }
+     S.reason='waiting_native_mode';
+   }
    else S.reason='native_single_owner_'+String(mode?.mode??'unknown');
  }
 __esmLocal4=tick;

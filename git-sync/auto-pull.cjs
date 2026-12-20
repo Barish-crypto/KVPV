@@ -13,7 +13,8 @@ const statusFile=path.join(stateDir,'git-auto-sync-status.json');
 const logFile=path.join(stateDir,'git-auto-sync.log');
 const intervalMs=Number(process.env.KVPV_GIT_SYNC_MS)||60000;
 const {blockingTrackedChanges}=require('./generated-changes.cjs');
-const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,rollbackDecision,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval}=require('../live/update-approval.cjs');
+const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,rollbackDecision,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval,readAutoOptIn,readSyncState}=require('../live/update-approval.cjs');
+const {buildOpsStatus,maintenanceLockDecision}=require('../live/ops-state.cjs');
 fs.mkdirSync(stateDir,{recursive:true});
 function writeStatus(status,detail=''){
  const data={at:new Date().toISOString(),status,detail:String(detail).slice(0,1000)};
@@ -22,6 +23,17 @@ function writeStatus(status,detail=''){
    const line=`${data.at} ${data.status}: ${data.detail}\n`;
    if(fs.existsSync(logFile)&&fs.statSync(logFile).size>1048576)fs.renameSync(logFile,logFile+'.old');
    fs.appendFileSync(logFile,line);
+ }catch(_){}
+ // Merge into the shared ops snapshot the host/dashboard/doctor read,
+ // preserving host-owned fields (extension stamp, disk build).
+ try{
+   const opsFile=path.join(stateDir,'ops-status.json');
+   let prev={};try{prev=JSON.parse(fs.readFileSync(opsFile,'utf8'));}catch(_){}
+   const sync=readSyncState(root);
+   const ops=buildOpsStatus({at:Date.now(),diskBuild:prev.diskBuild||'',commit:prev.commit||'',
+     pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),
+     extensionStamp:prev.extensionStamp||'',lastGitCheck:{status,at:Date.now()},hostPid:prev.hostPid||null});
+   fs.writeFileSync(opsFile,JSON.stringify(ops,null,2)+'\n');
  }catch(_){}
  console.log(data.at,status,data.detail);
 }
@@ -55,8 +67,8 @@ function check(){
   if(fs.existsSync(maintenance)){
    // Orphaned maintenance lock (holder killed mid-merge) must not pause
    // updates forever: stale after 30 minutes.
-   let stale=false;try{stale=Date.now()-fs.statSync(maintenance).mtimeMs>30*60*1000;}catch(_){}
-   if(!stale){writeStatus('paused','KVPV maintenance.lock exists');return;}
+   let mtimeMs=0;try{mtimeMs=fs.statSync(maintenance).mtimeMs;}catch(_){}
+   if(maintenanceLockDecision({mtimeMs}).action!=='remove_stale'){writeStatus('paused','KVPV maintenance.lock exists');return;}
    try{fs.unlinkSync(maintenance);}catch(_){}
   }
   if(git(['rev-parse','--is-inside-work-tree'])!=='true')throw Error('Thư mục chưa phải Git repository');

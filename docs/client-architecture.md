@@ -15,12 +15,12 @@ Nguyên tắc của họ: **một namespace toàn cục + singleton + config tá
 
 ## KVPV sắp xếp lại theo cùng phân lớp
 
-Manifest máy đọc: `docs/module-layers.json` (pin test `tests/logic/module-layers.test.mjs` bảo đảm đủ 123 module, mỗi module đúng một lớp). Đây là sắp xếp taxonomy/đăng ký, **không đổi hành vi runtime, không đổi tên file** để không phá import/build.
+Manifest máy đọc: `docs/module-layers.json` (pin test `tests/logic/module-layers.test.mjs` bảo đảm đủ 124 module, mỗi module đúng một lớp). Đây là sắp xếp taxonomy/đăng ký, **không đổi hành vi runtime, không đổi tên file** để không phá import/build.
 
 | Lớp KVPV | Số module | Tương ứng |
 |---|---:|---|
 | L0-platform | 9 | Nền tảng/chính sách tài khoản, điều khiển desktop, entry thủ công (tương ứng SDK/platform của client) |
-| L1-core | 15 | Lõi điều phối: bot manager, engine, event, supervisor, context (tương ứng manager/model trung tâm) |
+| L1-core | 16 | Lõi điều phối: bot manager, engine, event, supervisor, context (tương ứng manager/model trung tâm) |
 | L2-scene | 12 | Scene/context: phạm vi map, far-ring, điều hướng (tương ứng scene manager của client) |
 | L3-combat | 32 | Combat/skill nhân vật: rotation, range, boss, Tuyệt Học (tương ứng battle/skill model) |
 | L4-companion | 2 | Companion: Linh Thú/Phúc Oa/Ngự Thú/Thần Thú/Dinh Thự |
@@ -32,9 +32,9 @@ Manifest máy đọc: `docs/module-layers.json` (pin test `tests/logic/module-la
 
 `00-account-policy.mjs`, `00-manual-entry-policy.mjs`, `00-material-reserve.mjs`, `00-preflight.mjs`, `00-spending-policy.mjs`, `19-account-features.mjs`, `72-desktop-control.mjs`, `73-frame-click.mjs`, `99-manual-entry.mjs`
 
-### L1-core (15)
+### L1-core (16)
 
-`00-bot-manager.mjs`, `00-daily-clock.mjs`, `00-module-scenarios.mjs`, `01-parallel-actions.mjs`, `01-quest-priority.mjs`, `03-timeline.mjs`, `04-engine.mjs`, `05-event-manager.mjs`, `18-supervisors.mjs`, `33-progress-planner.mjs`, `43-context-brain.mjs`, `62-event-priority.mjs`, `82-move-visual99.mjs`, `83-movement-observer.mjs`, `93-freeze-heal.mjs`
+`00-bot-manager.mjs`, `00-native-adapter.mjs`, `00-daily-clock.mjs`, `00-module-scenarios.mjs`, `01-parallel-actions.mjs`, `01-quest-priority.mjs`, `03-timeline.mjs`, `04-engine.mjs`, `05-event-manager.mjs`, `18-supervisors.mjs`, `33-progress-planner.mjs`, `43-context-brain.mjs`, `62-event-priority.mjs`, `82-move-visual99.mjs`, `83-movement-observer.mjs`, `93-freeze-heal.mjs`
 
 ### L2-scene (12)
 
@@ -110,7 +110,7 @@ Manifest máy đọc: `docs/native-hooks.json` (334 đường native khác nhau,
 
 `window.Laya` với `__packages`/`__classmap`/`__sysClass` là registry class của engine; render WebGL (137 lượt), `requestAnimationFrame` chỉ 4 lượt — engine gói RAF thành timer/frameLoop cho game dùng. Bot không gọi `Laya.timer`/`frameLoop` trực tiếp (0 lượt) mà dùng scheduler riêng; điểm chạm engine thật là `getActionTween`/`timeScale` trên avatar (tăng tốc pose) — đây là lớp ổn định nhất vì tên thuộc engine, không bị obfuscate theo bản game.
 
-### Đối chiếu module KVPV (123 module, 110.974 dòng)
+### Đối chiếu module KVPV (124 module, 110.974 dòng)
 
 - **Phình bất thường**: `04-engine.mjs` 47.514 dòng = 43% toàn bộ code, 1.369 function, 629 lượt móc native. Kế tiếp `01-red-dot-module` 7.562, `08-range-evidence` 7.127, `03-daily-core` 5.393. Bốn file này là 61% code.
 - **Phụ thuộc chéo lớp**: chỉ 25 import chéo lớp (ESM import thật rất ít; coupling chính qua 318 global `KVPV_*`). Chéo đáng chú ý: L1-core -> L3/L5 (04-engine, 18-supervisors, 33-progress-planner), L0 -> L3/L6 (00-preflight, 99-manual-entry). Lớp thấp gọi lớp cao qua global nên taxonomy hiện là mô tả, chưa phải biên enforce.

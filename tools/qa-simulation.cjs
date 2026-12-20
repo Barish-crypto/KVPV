@@ -1,0 +1,451 @@
+'use strict';
+/*
+ * KVPV lane-12 QA scenarios on top of tools/runtime-console.cjs.
+ *
+ * Boots the real generated bundle in a deterministic fake game world (no live
+ * game, browser or network) and checks the full-automation baseline: every
+ * module boots, waits have an owner/reason, and death / socket loss / map
+ * change / actor change / panels recover without a human.
+ *
+ * Known runtime failures are classified, never hidden: they are reported as
+ * knownFailures with an owner lane, and --strict fails while they remain.
+ */
+
+const { makeHarness } = require('./runtime-console.cjs');
+
+const NO_TOUCH_MAPS = new Set([2301, 2311, 2321, 2331, 2721, 2081, 2071]);
+const KNOWN_PENDING = {
+  '07-hitrun-compat.js': {
+    owner: 'lane1-combat+lane9-infra',
+    reason: 'standby chờ boss (KVPV_HITRUN1 OFF) bị desktop schema coi là chưa start; KVPV_HITRUN_AUTO vẫn enabled+timerActive'
+  },
+  '62-resume-stage.js': {
+    owner: 'lane7-event/lane3-daily+lane9-infra',
+    reason: 'quest-first deferred (quest_first_unknown_remaining_work) bị desktop coi là start failure, pending + waiting_module_api'
+  }
+};
+const KNOWN_CONSOLE_ERRORS = [
+  {
+    pattern: /Actor switched or halted/,
+    owner: 'lane1-combat+lane9-infra',
+    reason: 'actor đổi/halt là trạng thái chờ tự hồi phục nhưng 04-engine log console.error kèm stack'
+  },
+  {
+    pattern: /\[HITRUN\] Error: Error: Character is dead/,
+    owner: 'lane1-combat',
+    reason: 'chết là trạng thái chờ hồi sinh bình thường nhưng 04-engine log console.error kèm stack'
+  },
+  {
+    pattern: /\[HITRUN\] Error: Error: Scene changed/,
+    owner: 'lane1-combat+lane5-scene',
+    reason: 'đổi map là trạng thái bình thường nhưng 04-engine log console.error kèm stack'
+  },
+  {
+    pattern: /\[KVPV UNIVERSAL35\] Nhân vật đã thay đổi/,
+    owner: 'lane9-infra',
+    reason: 'actor đổi tạm thời làm UNIVERSAL35 dừng auto và yêu cầu F5/nạp lại, trái baseline tự hồi phục không cần người'
+  }
+];
+
+function parseArgs(argv) {
+  const args = {
+    scenario: 'boot', seed: 12, hours: 24, minutes: null,
+    stepMs: null, frameMs: 1000 / 60, json: false, strict: false
+  };
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i];
+    const next = () => argv[++i];
+    if (arg === '--scenario') args.scenario = String(next() || 'boot');
+    else if (arg === '--seed') args.seed = Number(next());
+    else if (arg === '--hours') args.hours = Number(next());
+    else if (arg === '--minutes') args.minutes = Number(next());
+    else if (arg === '--step-ms') args.stepMs = Number(next());
+    else if (arg === '--frame-ms') args.frameMs = Number(next());
+    else if (arg === '--json') args.json = true;
+    else if (arg === '--strict') args.strict = true;
+    else if (arg === '--help' || arg === '-h') args.help = true;
+    else throw Error('unknown argument: ' + arg);
+  }
+  if (args.scenario === 'fuzz') args.scenario = 'chaos';
+  if (!['boot', 'day', 'chaos', 'perf', 'stuck', 'event'].includes(args.scenario))
+    throw Error('scenario must be boot|day|chaos|perf|stuck|event');
+  return args;
+}
+
+// 05:00 VN on 2026-12-20 = 22:00 UTC on 2026-12-19 (daily reset boundary).
+const VN = (day, hour, minute = 0) => Date.UTC(2026, 11, day, hour - 7, minute);
+
+function classify(harness, snapshot) {
+  const report = harness.report();
+  const failures = [];
+  const knownFailures = [];
+
+  if (report.moduleSet !== 92)
+    failures.push({ kind: 'module_set', detail: `moduleSet=${report.moduleSet}, expected 92` });
+  for (const [module, message] of Object.entries(report.initErrors))
+    failures.push({ kind: 'init_error', module, detail: String(message).slice(0, 300) });
+  if (report.uncaughtCount)
+    failures.push({ kind: 'uncaught', count: report.uncaughtCount, detail: report.uncaught[0]?.message?.slice(0, 300) });
+
+  const errorCounts = new Map();
+  for (const record of report.consoleErrors || report.console.filter(item => item.level === 'error')) {
+    const known = KNOWN_CONSOLE_ERRORS.find(item => item.pattern.test(record.message));
+    const key = known ? known.reason : record.message.split('\n')[0].slice(0, 200);
+    const row = errorCounts.get(key) || { known, count: 0, sample: record.message.slice(0, 300) };
+    row.count++;
+    errorCounts.set(key, row);
+  }
+  for (const row of errorCounts.values()) {
+    if (row.known) knownFailures.push({ kind: 'console_error', count: row.count, owner: row.known.owner, reason: row.known.reason });
+    else failures.push({ kind: 'console_error', count: row.count, detail: row.sample });
+  }
+
+  const pending = snapshot?.desktop?.pendingModules || [];
+  for (const file of pending) {
+    const known = KNOWN_PENDING[file];
+    if (known) knownFailures.push({ kind: 'pending_module', file, owner: known.owner, reason: known.reason });
+    else failures.push({ kind: 'pending_module', file, detail: 'module pending không có classification' });
+  }
+  for (const item of snapshot?.desktop?.startErrors || []) {
+    if (KNOWN_PENDING[item.file])
+      knownFailures.push({ kind: 'start_error', file: item.file, owner: KNOWN_PENDING[item.file].owner, reason: String(item.error).slice(0, 200) });
+    else failures.push({ kind: 'start_error', file: item.file, detail: String(item.error).slice(0, 300) });
+  }
+
+  const missing = (snapshot?.modules || [])
+    .flatMap(module => module.apis.filter(api => !api.exists).map(api => module.file + ':' + api.name));
+  if (missing.length) failures.push({ kind: 'missing_api', detail: missing.join(', ') });
+
+  const noTouchCalls = report.sceneCalls.filter(args => NO_TOUCH_MAPS.has(Number(args?.[0])));
+  const noTouchCount = report.violations?.noTouchSceneCalls ?? noTouchCalls.length;
+  if (noTouchCount)
+    failures.push({ kind: 'no_touch_scene_call', count: noTouchCount, detail: JSON.stringify(noTouchCalls.slice(0, 5)) });
+
+  const deadCastCount = report.violations?.castWhileDead ?? report.casts.filter(item => item.dead).length;
+  const offlineCastCount = report.violations?.castWhileOffline ?? report.casts.filter(item => item.socket !== 1).length;
+  if (deadCastCount) failures.push({ kind: 'cast_while_dead', count: deadCastCount });
+  if (offlineCastCount) failures.push({ kind: 'cast_while_offline', count: offlineCastCount });
+
+  const actorStopped = (snapshot?.modules || [])
+    .flatMap(module => module.apis
+      .filter(api => api.reason === 'actor_or_session_changed')
+      .map(api => module.file + ':' + api.name));
+  if (actorStopped.length)
+    knownFailures.push({
+      kind: 'module_not_recovered_after_actor_restore',
+      owner: 'lane9-infra',
+      reason: 'actor đã quay lại nhưng module vẫn stopped actor_or_session_changed: ' + actorStopped.join(', ')
+    });
+  if (snapshot?.freeze?.reason === 'halted')
+    knownFailures.push({
+      kind: 'freeze_halted_after_recovery',
+      owner: 'lane9-infra',
+      reason: 'freeze-heal vẫn blocked/halted sau recovery window'
+    });
+  if ((snapshot?.world?.panels || []).length)
+    knownFailures.push({
+      kind: 'panel_not_closed_after_recovery',
+      owner: 'lane6-ui',
+      reason: 'panel còn mở sau recovery: ' + snapshot.world.panels.join(', ')
+    });
+  if (report.activeJobs > 400)
+    failures.push({ kind: 'timer_population', detail: `activeJobs=${report.activeJobs}` });
+  // Regression intake lane15 economy: policy cứng không tiêu KNB phải luôn
+  // hiện diện; item-use guard chưa có trong build tích hợp là known failure.
+  const policy = harness.sandbox.KVPV_SPENDING_POLICY;
+  if (!policy || policy.allowKNB !== false)
+    failures.push({ kind: 'spending_policy', detail: 'KVPV_SPENDING_POLICY.allowKNB phải là false' });
+  if (!harness.sandbox.KVPV_SMELT_GUARD)
+    failures.push({ kind: 'smelt_guard_missing', detail: 'KVPV_SMELT_GUARD không tồn tại' });
+  if (!harness.sandbox.KVPV_ITEM_USE_GUARD)
+    knownFailures.push({
+      kind: 'item_use_guard_missing', owner: 'lane15-economy',
+      reason: 'KVPV_ITEM_USE_GUARD của lane15 chưa vào build tích hợp; quick-use chưa qua guard chung'
+    });
+  if ((report.socketStats?.maxQueue || 0) > 600)
+    failures.push({ kind: 'socket_queue_over_600', count: report.socketStats.maxQueue, detail: 'client recordError khi send queue >600' });
+  if ((report.violations?.moveWhileDead || 0) > 0)
+    failures.push({ kind: 'move_while_dead', count: report.violations.moveWhileDead });
+  if (report.world.fetches > 0)
+    failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
+
+  return { failures, knownFailures, report };
+}
+
+function checkpoint(harness, label) {
+  const snapshot = harness.snapshot();
+  return {
+    label,
+    vnTime: snapshot.vnTime,
+    desktopReason: snapshot.desktop?.reason ?? null,
+    pendingModules: snapshot.desktop?.pendingModules ?? [],
+    world: {
+      mapId: snapshot.world.mapId, dead: snapshot.world.dead,
+      socket: snapshot.world.socketReadyState, panels: snapshot.world.panels,
+      actorId: snapshot.world.actorId
+    },
+    timers: { active: snapshot.timers.active, byDelay: snapshot.timers.byDelay, hottest: snapshot.timers.hottest?.slice(0, 5) },
+    nativeCounts: snapshot.nativeCounts,
+    consoleCounts: snapshot.consoleCounts,
+    freeze: snapshot.freeze,
+    daily: snapshot.daily,
+    snapshot
+  };
+}
+
+function publicCheckpoint(item) {
+  const { snapshot, ...rest } = item;
+  return rest;
+}
+
+async function runBoot(args) {
+  const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 5) });
+  harness.boot();
+  const drive = await harness.advanceAsync(60_000, { mode: 'coarse', stepMs: args.stepMs ?? 1000 });
+  const end = checkpoint(harness, 'boot+60s');
+  return { harness, drive, checkpoints: [end], mode: 'coarse(step=1s)' };
+}
+
+async function runStuck(args) {
+  // Baseline tự động hoá: ACK scene kẹt + socket send throw + halt tạm thời
+  // đều phải tự thoát khi thế giới lành lại, không chờ người.
+  const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 5) });
+  harness.boot();
+  const checkpoints = [];
+  await harness.advanceAsync(60_000, { mode: 'coarse', stepMs: 1000 });
+  checkpoints.push(checkpoint(harness, 'stuck: boot lành'));
+  harness.mutate('scene-ack', false);
+  harness.mutate('socket-send-throws', true);
+  await harness.advanceAsync(300_000, { mode: 'coarse', stepMs: 5000 });
+  checkpoints.push(checkpoint(harness, 'stuck: scene ACK kẹt + send throw 5m'));
+  harness.mutate('halt', true);
+  await harness.advanceAsync(60_000, { mode: 'coarse', stepMs: 5000 });
+  checkpoints.push(checkpoint(harness, 'stuck: halt 1m'));
+  harness.mutate('halt', false);
+  harness.mutate('scene-ack', true);
+  harness.mutate('socket-send-throws', false);
+  harness.mutate('notify', [5078, [1]]);
+  harness.mutate('notify', [5225, null]);
+  const drive = await harness.advanceAsync(180_000, { mode: 'coarse', stepMs: 5000 });
+  checkpoints.push(checkpoint(harness, 'stuck: recovery 180s'));
+  return { harness, drive, checkpoints, mode: 'coarse(step=5s)' };
+}
+
+async function runEvent(args) {
+  // Cửa sổ event tối 19:00-22:00 VN: quiz notify 6513/6514/6522/6525,
+  // arena 6212/6213; vào/ra cửa sổ không được kẹt module/panel.
+  const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 18, 55) });
+  harness.boot();
+  const checkpoints = [];
+  await harness.advanceAsync(60_000, { mode: 'coarse', stepMs: 5000 });
+  checkpoints.push(checkpoint(harness, 'event: 18:56 trước cửa sổ'));
+  await harness.advanceAsync(240_000, { mode: 'coarse', stepMs: 5000 });
+  for (const id of [6513, 6522, 6525, 6514, 6212, 6213])
+    harness.mutate('notify', [id, null]);
+  await harness.advanceAsync(3600_000, { mode: 'coarse', stepMs: 60_000 });
+  checkpoints.push(checkpoint(harness, 'event: 20:00 trong cửa sổ'));
+  await harness.advanceAsync(7200_000, { mode: 'coarse', stepMs: 60_000 });
+  checkpoints.push(checkpoint(harness, 'event: 22:00 hết cửa sổ'));
+  const drive = await harness.advanceAsync(300_000, { mode: 'coarse', stepMs: 5000 });
+  checkpoints.push(checkpoint(harness, 'event: 22:05 recovery'));
+  return { harness, drive, checkpoints, mode: 'coarse(step=60s)' };
+}
+
+async function runDay(args) {
+  const stepMs = args.stepMs ?? 60_000;
+  const totalMs = Math.max(1, args.hours) * 3600_000;
+  const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 4, 55) });
+  harness.boot();
+  const checkpoints = [checkpoint(harness, '04:55 trước reset')];
+  // Scheduled world events across the compressed day. Times are VN wall
+  // clock; advance is coarse, so this proves recovery/deadline behaviour at
+  // checkpoint granularity, not sub-second ordering.
+  const events = [
+    { atMin: 10, label: '05:05 sau reset daily', run: () => {} },
+    { atMin: 65, label: '06:00 chết rồi hồi sinh', run: async h => { h.mutate('dead'); await h.advanceAsync(120_000, { mode: 'coarse', stepMs }); h.mutate('alive'); await h.advanceAsync(5000, { mode: 'coarse', stepMs: 1000 }); } },
+    { atMin: 185, label: '08:00 mất mạng rồi reconnect', run: async h => { h.mutate('socket', 3); await h.advanceAsync(180_000, { mode: 'coarse', stepMs }); } },
+    { atMin: 425, label: '12:00 panel kết quả thua', run: h => h.mutate('panel-open', 23) },
+    { atMin: 545, label: '14:00 vào map no-touch rồi tự thoát', run: h => h.mutate('map', { mapId: 2301, inMission: false, commonScene: true }) },
+    { atMin: 725, label: '17:00 actor đổi rồi quay lại', run: async h => { h.mutate('actor', '99999999999999'); await h.advanceAsync(120_000, { mode: 'coarse', stepMs }); h.mutate('actor-restore'); await h.advanceAsync(5000, { mode: 'coarse', stepMs: 1000 }); } },
+    { atMin: 845, label: '19:00 cửa sổ event tối', run: () => {} },
+    { atMin: 1025, label: '22:00 hết event', run: () => {} },
+    { atMin: 1145, label: 'nửa đêm', run: () => {} }
+  ];
+  const startNow = harness.now();
+  let fired = 0;
+  for (const event of events) {
+    const target = event.atMin * 60_000;
+    if (target > totalMs) break;
+    const elapsed = harness.now() - startNow;
+    if (target > elapsed) {
+      const drive = await harness.advanceAsync(target - elapsed, { mode: 'coarse', stepMs });
+      fired += drive.fired;
+    }
+    await event.run(harness);
+    checkpoints.push(checkpoint(harness, event.label));
+  }
+  const elapsed = harness.now() - startNow;
+  if (elapsed < totalMs) {
+    const drive = await harness.advanceAsync(totalMs - elapsed, { mode: 'coarse', stepMs });
+    fired += drive.fired;
+  }
+  // Recovery window: world healthy again, bot must settle on its own.
+  harness.mutate('alive');
+  harness.mutate('socket', 1);
+  harness.mutate('actor-restore');
+  harness.mutate('map', { mapId: 1, inMission: false, commonScene: true });
+  const recovery = await harness.advanceAsync(120_000, { mode: 'coarse', stepMs: 1000 });
+  fired += recovery.fired;
+  checkpoints.push(checkpoint(harness, 'cuối ngày + recovery 120s'));
+  return { harness, drive: { fired, mode: 'coarse' }, checkpoints, mode: `coarse(step=${stepMs}ms)` };
+}
+
+async function runChaos(args) {
+  const minutes = args.minutes ?? 30;
+  const stepMs = args.stepMs ?? 5000;
+  const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 19, 30) });
+  harness.boot();
+  const mutations = [];
+  const choices = [
+    h => h.mutate('dead'),
+    h => h.mutate('alive'),
+    h => h.mutate('socket', 3),
+    h => h.mutate('socket', 1),
+    h => h.mutate('map', { mapId: 2301, inMission: false, commonScene: true }),
+    h => h.mutate('map', { mapId: 2995, inMission: true, commonScene: false, sceneType: 35 }),
+    h => h.mutate('map', { mapId: 1, inMission: false, commonScene: true }),
+    h => h.mutate('actor', '99999999999999'),
+    h => h.mutate('actor-restore'),
+    h => h.mutate('hidden', true),
+    h => h.mutate('hidden', false),
+    h => h.mutate('focus', false),
+    h => h.mutate('focus', true),
+    h => h.mutate('laya-scale', 0),
+    h => h.mutate('laya-scale', 1),
+    h => h.mutate('panel-open', 23),
+    h => h.mutate('panel-open', 675),
+    h => h.mutate('skill-rows', []),
+    h => h.mutate('skill-rows', [[8005, 0, 0]]),
+    h => h.mutate('boss-hp', 0),
+    h => h.mutate('boss-hp', 1000),
+    h => h.mutate('target', null),
+    h => h.mutate('target', 'boss'),
+    h => h.mutate('scene-ack', false),
+    h => h.mutate('scene-ack', true),
+    h => h.mutate('user-ui', 30_000),
+    h => h.mutate('user-ui', 0),
+    h => h.mutate('notify', [5078, [1]]),
+    h => h.mutate('notify', [5225, null]),
+    h => h.mutate('notify', [5410, null]),
+    h => h.mutate('server-message', ['TqKQ', []]),
+    h => h.mutate('socket-flush'),
+    h => h.mutate('storage-quota', true),
+    h => h.mutate('storage-quota', false),
+    h => h.mutate('clock-skew', 3600_000),
+    h => h.mutate('clock-skew', 0)
+  ];
+  let fired = 0;
+  const rounds = Math.max(1, Math.round(minutes));
+  for (let round = 0; round < rounds; round++) {
+    const index = Math.floor(harness.random() * choices.length);
+    choices[index](harness);
+    mutations.push(index);
+    const drive = await harness.advanceAsync(60_000, { mode: 'coarse', stepMs });
+    fired += drive.fired;
+  }
+  // Recovery: healthy world, no human input; pending must shrink to the
+  // classified known set and panels/socket/actor must settle.
+  harness.mutate('alive');
+  harness.mutate('socket', 1);
+  harness.mutate('actor-restore');
+  harness.mutate('hidden', false);
+  harness.mutate('focus', true);
+  harness.mutate('laya-scale', 1);
+  harness.mutate('scene-ack', true);
+  harness.mutate('user-ui', 0);
+  harness.mutate('map', { mapId: 1, inMission: false, commonScene: true });
+  const recovery = await harness.advanceAsync(180_000, { mode: 'coarse', stepMs: 1000 });
+  fired += recovery.fired;
+  const end = checkpoint(harness, 'chaos + recovery 180s');
+  return { harness, drive: { fired, mode: 'coarse' }, checkpoints: [end], mutations, mode: `coarse(step=${stepMs}ms)` };
+}
+
+async function runPerf(args) {
+  const minutes = args.minutes ?? 1;
+  const harness = makeHarness({ sceneRpc: true, seed: args.seed, startMs: VN(20, 19, 35) });
+  harness.boot();
+  const drive = await harness.advanceAsync(minutes * 60_000, {
+    mode: 'frame', frameMs: args.frameMs, chunkMs: 5000
+  });
+  const end = checkpoint(harness, `perf ${minutes}m frame=${args.frameMs.toFixed(2)}ms`);
+  return { harness, drive, checkpoints: [end], mode: `frame(${args.frameMs.toFixed(2)}ms)` };
+}
+
+async function runScenario(args) {
+  const started = performance.now();
+  const result = args.scenario === 'boot' ? await runBoot(args)
+    : args.scenario === 'day' ? await runDay(args)
+    : args.scenario === 'chaos' ? await runChaos(args)
+    : args.scenario === 'stuck' ? await runStuck(args)
+    : args.scenario === 'event' ? await runEvent(args)
+    : await runPerf(args);
+  const last = result.checkpoints.at(-1);
+  const { failures, knownFailures, report } = classify(result.harness, last.snapshot);
+  const disabledByPolicy = last.snapshot.modules
+    .flatMap(module => module.apis
+      .filter(api => api.enabled === false && api.reason)
+      .map(api => ({ file: module.file, api: api.name, reason: api.reason })));
+  return {
+    scenario: args.scenario,
+    seed: args.seed,
+    mode: result.mode,
+    build: report.build,
+    moduleSet: report.moduleSet,
+    ok: failures.length === 0 && (!args.strict || knownFailures.length === 0),
+    strict: args.strict,
+    failures,
+    knownFailures,
+    checkpoints: result.checkpoints.map(publicCheckpoint),
+    mutations: result.mutations,
+    drive: result.drive,
+    metrics: report.metrics,
+    timers: result.harness.timerSummary(15),
+    nativeCounts: report.nativeCounts,
+    violations: report.violations,
+    socketStats: report.socketStats,
+    consoleCounts: report.consoleCounts,
+    activeJobs: report.activeJobs,
+    disabledByPolicy,
+    world: report.world,
+    realMs: Math.round(performance.now() - started)
+  };
+}
+
+if (require.main === module) {
+  (async () => {
+    const args = parseArgs(process.argv.slice(2));
+    if (args.help) {
+      console.log('Usage: node tools/qa-simulation.cjs --scenario boot|day|chaos|perf|stuck|event [--seed 12] [--hours 24] [--minutes N] [--step-ms N] [--frame-ms 16.7] [--json] [--strict]');
+      return;
+    }
+    const result = await runScenario(args);
+    if (args.json) console.log(JSON.stringify(result, null, 2));
+    else {
+      console.log(`KVPV QA ${result.scenario} build=${result.build} modules=${result.moduleSet} mode=${result.mode} real=${result.realMs}ms`);
+      for (const item of result.checkpoints)
+        console.log(`- ${item.label} ${item.vnTime} desktop=${item.desktopReason} pending=[${item.pendingModules.join(',')}] timers=${item.timers.active}`);
+      console.log(`callbacks=${result.metrics.callbacks} p95=${result.metrics.callbackDuration.p95Ms.toFixed(2)}ms max=${result.metrics.callbackDuration.maxMs.toFixed(2)}ms frames=${result.metrics.frames} overruns=${result.metrics.frameOverruns}`);
+      for (const hot of (result.checkpoints.at(-1)?.timers.hottest || []).slice(0, 5))
+        console.log(`hot timer ${hot.label} src=${hot.source || '?'} delay=${hot.delay}ms fires=${hot.fires} total=${hot.totalMs.toFixed(1)}ms max=${hot.maxMs.toFixed(1)}ms`);
+      for (const item of result.knownFailures) console.log(`KNOWN ${item.kind} ${item.file || ''} owner=${item.owner}: ${item.reason}`);
+      for (const item of result.failures) console.log(`FAIL ${item.kind} ${item.file || ''}: ${item.detail || item.count || ''}`);
+      console.log(result.ok ? 'QA OK' : 'QA FAIL');
+    }
+    process.exitCode = result.ok ? 0 : 1;
+  })().catch(error => {
+    console.error(String(error?.stack || error));
+    process.exitCode = 2;
+  });
+}
+
+module.exports = { runScenario, parseArgs, KNOWN_PENDING, NO_TOUCH_MAPS };

@@ -137,6 +137,10 @@ function buildInfo(root) {
   // updater state files so a stuck sync is visible here too.
   let sync = { pending: null, failed: null };
   try { sync = require('../live/update-approval.cjs').readSyncState(root); } catch (_) {}
+  // Host-written ops snapshot (lane 13): auto opt-in, extension stamp,
+  // last git check. Absent on machines where the host has not run yet.
+  let ops = null;
+  try { ops = JSON.parse(fs.readFileSync(path.join(root, '.kvpv-live', 'ops-status.json'), 'utf8')); } catch (_) {}
   try {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'MANIFEST.json'), 'utf8'));
     return {
@@ -144,10 +148,17 @@ function buildInfo(root) {
       extensionBuildId: String(manifest.extension?.buildId || ''),
       file: String(manifest.file || ''),
       pending: sync.pending ? sync.pending.sha.slice(0, 12) : null,
-      failed: sync.failed ? { sha: sync.failed.sha.slice(0, 12), reason: sync.failed.reason, failures: sync.failed.failures } : null
+      failed: sync.failed ? { sha: sync.failed.sha.slice(0, 12), reason: sync.failed.reason, failures: sync.failed.failures } : null,
+      ops: ops && typeof ops === 'object' ? {
+        autoOptIn: ops.autoOptIn === true,
+        extensionStamp: String(ops.extensionStamp || ''),
+        lastGitCheck: ops.lastGitCheck || null,
+        spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
+        at: Number.isFinite(ops.at) ? ops.at : null
+      } : null
     };
   } catch (_) {
-    return { buildId: '', extensionBuildId: '', file: '', pending: null, failed: null };
+    return { buildId: '', extensionBuildId: '', file: '', pending: null, failed: null, ops: null };
   }
 }
 

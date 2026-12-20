@@ -1,0 +1,172 @@
+# Làn 17 — Dữ liệu/báo cáo: sổ đo tiến bộ
+
+Mục tiêu: đo tiến bộ bằng số — cấp, EXP, lực chiến, tài nguyên, lag,
+tỉ lệ tự hồi phục, số lần người phải chạm tay — và ghi nhật ký quyết
+định để làn 14 (tự học) học từ kết quả thật. Báo cáo ngắn, thiếu dữ
+liệu thì ghi "chưa rõ", không đoán.
+
+## Ranh giới (đọc trước khi tích hợp)
+
+- Đây là **hàm thuần offline + CLI đọc JSON** (`prototype/lane17-data/`),
+  chưa nối runtime. Report pipeline/diagnostics writer cũ đã bị gỡ theo
+  AGENTS.md và **không được hồi sinh** qua làn này: không ghi file chẩn
+  đoán từ tab game, không dashboard relay, không lịch sử không trần.
+  Muốn nối runtime phải có quyết định riêng của Abigail/làn chính,
+  với trần bộ nhớ + actor-scoped + chỉ đọc như các status hiện có.
+- Không trùng việc đã có: báo cáo ngày của làn 10
+  (`prototype/lane10-ux/daily-report.mjs`) trả lời "việc gì xong/còn/
+  kẹt hôm nay"; sổ này trả lời "tiến bộ bao nhiêu qua một kỳ, bot tự
+  hồi phục tốt cỡ nào, người chạm mấy lần" và xuất dữ liệu học.
+  `00-combat-metrics` đo một trận đánh; `93-freeze-heal` đo lag/hồi
+  phục tại chỗ — sổ này chỉ tổng hợp số của chúng qua thời gian.
+- Không guard chặn, không điều khiển module, governor vẫn đo-only.
+
+## Nguồn số liệu (kiểm chứng trên client Abigail gửi 2026-12-20)
+
+| Chỉ số | Đường native / global | Ghi chú |
+|---|---|---|
+| Cấp, EXP, kỷ nguyên | `_Ba._rJ._O$.ins.level` / `.exp` / `.eraLevel` / `.eraNum` | mảng gốc `playerBaseAttr` `_Y$`: [0]roleName [1]occ [2]eraLevel [3]eraNum [4]level [5]exp [6]ingot [7]money9024 [8]copper [9]zq [10]contri [11]ttHonor |
+| EXP cần lên cấp | `_ft.__Z.ins.getExp(level)` | thiếu thì đoạn qua cấp = chưa rõ |
+| Lực chiến | `_Ba._qo._Ro.ins.fight` (+ `baseFight`, `pkFight`, `fightOld`) | server đẩy `updFight([fight, baseFight, pkFight])` rồi notify 5054; client render `numPower` từ `fight`. `getFightNumByType` chỉ tra config 56001/56002 cho toast, không phải breakdown |
+| Đồng (copper) | `user.copper` = `getMoneyById(90330001)` | `_Y$[8]` |
+| KNB (ingot) | `user.ingot` = `getMoneyById(90140001)` | `_Y$[6]`; chỉ đo, không bao giờ tiêu |
+| Tiên Ngọc | `getMoneyById(94150001)` (`curXjNum`) | spend watchdog 02-scene cùng id |
+| Tài nguyên khác | `getMoneyById`: 90240001 `_Y$[7]`, 90430001 = chính EXP `_Y$[5]` (không đo như tiền), 90530001 `zq` `_Y$[9]`, 92340001 `ttHonor` `_Y$[11]` | switch trong client bundle |
+| Lag | `__KVPV_PERF_GOVERNOR` {probeDriftEmaMs, driftEmaMs, frameGapEmaMs, level} | 93-freeze-heal, đo-only từ 2026-12-19 |
+| Hồi phục | `KVPV_FREEZE_HEAL.status()` {castHeals, mapHeals, exitHeals, recoverHeals, history[]} | đếm heal được API chủ sở hữu nhận, không đếm heal hụt |
+| Sự kiện đổi số | `_Sa.notify` 5046 level, 5047 exp, 5048 contri, 5049 money, 5051 zq, 5053 ttHonor, 5054 fight, 5060 era, 5061 hp, 5062 dead, 5063 maxHp, 5645 xj | bộ thu tương lai lấy mẫu theo sự kiện (`NOTIFY_TRIGGERS`), khỏi poll |
+| Mốc ngày/giờ server | `_Sa.svrTime`, reset 05:00 (`getDayNum1` dùng mốc 5h), `openDay`/`creRoleDay` | kỳ báo cáo cắt theo 05:00 giờ server, không theo giờ máy |
+
+Analytics SDK (ThinkingData/GTM/VNG) **không** phải nguồn: đó là
+telemetry của nhà phát hành ở top page, log của nó từng chứa
+account_id/token — sổ này redact mọi khóa id/bí mật ở mọi độ sâu
+trước khi báo cáo/xuất, và không bao giờ chép log SDK vào dữ liệu.
+
+## Schema đầu vào
+
+```jsonc
+{
+  "snapshots": [{
+    "at": "ISO hoặc epoch ms", "level": 967, "exp": 120000,
+    "expNeed": 500000,              // EXP cần để lên cấp kế, tại cấp này
+    "power": 125000000,             // _qo._Ro.ins.fight
+    "resources": { "copper": 0, "ingot": 0, "xj": 0 },
+    "lag": { "probeDriftEmaMs": 12, "driftEmaMs": 20 },
+    "map": 0, "build": "abc123"
+  }],
+  "events": [
+    { "at": "...", "kind": "incident", "module": "93-freeze-heal",
+      "reason": "cast_frozen", "recoveredBy": "auto|human|unresolved",
+      "durationMs": 45000 },
+    { "at": "...", "kind": "human_touch", "reason": "reload_tab" },
+    { "at": "...", "kind": "decision", "module": "08-range-evidence",
+      "domain": "skill", "context": "boss", "arm": "1001",
+      "reason": "ucb_pick", "expected": "...",
+      "outcome": { "confirmed": true, "reward": 152000,
+                   "result": "server_damage_confirmed" } }
+  ]
+}
+```
+
+Quy tắc đo:
+
+- EXP qua đúng 1 cấp tính được khi biết `expNeed` của cấp trước;
+  nhảy >1 cấp/thiếu need/EXP tụt = đoạn chưa rõ, tổng EXP là cận dưới
+  và báo cáo ghi rõ số đoạn chưa rõ.
+- Tài nguyên chỉ tính delta khi có mẫu ở cả đầu và cuối kỳ; khóa
+  thiếu một đầu báo delta chưa rõ, không bịa 0.
+- Lag: trung bình/p95/max + % mẫu vượt ngưỡng (probe 35ms, drift
+  80ms — mốc 93 từng coi là xấu, giữ làm mốc báo cáo, không chặn).
+- Tỉ lệ tự hồi phục = incident `recoveredBy:"auto"` / tổng incident;
+  incident không ghi kết quả tính là chưa rõ, không tính là tự khỏi.
+- Người chạm tay đếm từ event `human_touch` (reload, F5, duyệt update,
+  bấm tay cứu kẹt...). Baseline toàn tự động nghĩa là con số này phải
+  tiến về 0; mỗi lần chạm cần `reason` để làn chủ sửa cơ chế.
+- Nhật ký quyết định xuất cho làn 14 **chỉ** khi
+  `outcome.confirmed===true`, có `reward` số, có `arm`, và domain nằm
+  trong allowlist của làn 14 (`skill|companion|position|daily-order|
+  event|strategy`). Chưa xác nhận/ngoài domain đếm riêng, không xuất.
+  Định dạng xuất khớp `KVPV_LEARNING.observe({domain, context, arm,
+  reward, confirmed:true, at})`.
+
+`snapshotFromNative({user, fightModel, governor, at, build, expNeed})`
+là adapter thuần từ object giống native sang snapshot của sổ (không
+đọc actorId/roleName); `comparePeriods(kỳNày, kỳTrước)` cảnh báo hồi
+quy: tự hồi phục tụt ≥10 điểm %, người chạm/ngày tăng, EXP/giờ hoặc
+lực chiến/giờ tụt ≥20%, lag p95 tăng ≥50% — chỉ khi cả hai kỳ có số.
+
+## Chạy
+
+```bash
+node prototype/lane17-data/progress-ledger.mjs --demo
+node prototype/lane17-data/progress-ledger.mjs ledger.json
+node prototype/lane17-data/progress-ledger.mjs ledger.json --json
+node prototype/lane17-data/progress-ledger.mjs ledger.json --learning-export
+node --test tests/logic/data-progress-ledger.test.mjs
+```
+
+## Hàng đợi vòng sau
+
+1. Bộ thu snapshot chỉ-đọc (nếu Abigail duyệt nối runtime): mẫu thưa
+   (5–15 phút) từ các đường ở bảng trên, trần cứng số mẫu, actor-scoped,
+   không timer nhanh, không ghi file từ tab.
+2. Nối event incident/human_touch từ nguồn có sẵn: freeze-heal history,
+   ops pending/quarantine (làn 13), spend halt (02-scene) — mỗi nguồn
+   một adapter nhỏ, không sửa module chủ.
+3. So sánh kỳ/kỳ (ngày này vs ngày trước, build này vs build trước)
+   và cảnh báo hồi quy: autoRate tụt, human touches tăng, EXP/giờ tụt.
+4. Xuất nhật ký quyết định tự động sang làn 14 khi cả hai cùng có mặt
+   trong runtime (hiện xuất JSON thủ công qua CLI).
+
+## Adapter sự cố/chạm tay (vòng 3)
+
+`prototype/lane17-data/event-adapters.mjs` — hàm thuần đọc trạng thái
+module chủ, không sửa module chủ:
+
+- `eventsFromFreezeHeal(status)`: history 93 → incident; chỉ tính
+  `auto` khi API chủ nhận (`ok===true`/`result:'sent'`), `skip`/bị
+  từ chối = `unresolved`; `state:'manual'` thêm `human_touch` và
+  incident tính `human`.
+- `eventsFromSpendHalt(spendHalt)` (02-scene): incident
+  `spend_halt_<currency>` unresolved; chưa tính chạm tay vì người
+  chưa hành động.
+- `eventsFromOpsState({pendingUpdate, quarantine})`: pending duyệt
+  update = `human_touch`, quarantine = incident unresolved.
+- `dedupeEvents`: khử trùng khi đọc history lặp lại mỗi kỳ.
+- `shadowLearningFeed(events, observeFn?)`: cổng làn 14 ở mức
+  shadow — báo sẽ gửi gì/bỏ gì, chỉ gọi `observeFn` khi được truyền.
+- `regressionByBuild([{build, summary}])`: cảnh báo hồi quy gắn
+  nhãn cặp build kề nhau.
+
+## Adapter vòng 4 + báo cáo digest
+
+- `eventsFromLifeSignals(samples)`: chuỗi mẫu `isDead` → incident
+  `character_dead`, hồi sinh đóng với duration thật (`reviveBy:'human'`
+  thêm human_touch), còn chết cuối chuỗi = unresolved.
+- `eventsFromConnectivity(samples)`: mẫu `readyState`, chỉ OPEN→CLOSED
+  mới tính disconnect (login-phase không tính, khớp net-watch làn 9),
+  nối lại đóng incident.
+- `eventsFromReloads(reloads)`: người reload = human_touch, bot tự
+  reload cứu kẹt = incident auto, không rõ ai = unresolved.
+- `buildDigestReport({current, previous, label})`: báo cáo ngày/tuần
+  ngắn — tiến bộ + tự chủ + chỉ thay đổi đáng chú ý (hồi quy/cảnh
+  báo); ổn định thì nói một dòng.
+
+## Kiểm chất lượng dữ liệu (vòng 5)
+
+`auditLedgerInput(input, {maxGapHours})`: báo snapshot trùng thời
+gian, đứt mẫu dài, build đổi giữa kỳ, lực chiến tụt >20%, cấp giảm
+(đổi nhân vật?), event thiếu kind/thời gian, incident thiếu
+`recoveredBy`, decision confirmed thiếu `arm`. Chỉ báo, không tự
+sửa/loại dữ liệu.
+
+## Cắt ngày game + xu hướng (vòng 6)
+
+`gameDayStart(at)` cắt mốc 05:00 giờ server (UTC+7 mặc định).
+`bucketByGameDay(input)` gom snapshot/event thô nhiều ngày thành
+từng ngày game, mang snapshot cuối ngày trước làm mốc mở đầu ngày
+sau để delta không mất đoạn qua reset, và tóm tắt từng ngày.
+`buildTrendDigest(input)` in mỗi ngày một dòng + cảnh báo hồi quy
+so ngày trước. Hơn vòng 4 ở chỗ đo được: digest cũ cần người tự
+cắt kỳ và tự truyền current/previous; nay dữ liệu thô nhiều ngày
+vào một lời gọi ra chuỗi ngày + xu hướng.

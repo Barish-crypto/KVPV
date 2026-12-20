@@ -178,8 +178,18 @@ for(const q of ['"Trứng muối" làm từ trứng nào?','Trứng muối làm 
 const same=carry?.actor===actor;
 const S={enabled:true,timer:null,reason:'waiting_event',error:'',selected:same?carry.selected:null,
   answered:same?carry.answered:0,learned:same?carry.learned:0,chatRequested:same?carry.chatRequested:null,
-  question:null,joinKey:same?carry.joinKey:null,selectedAt:0,rwdPending:null,rwdInfoAt:0,lastCopy:null,ready:false,pendingWrites:0,savedWrites:0,
-  fileWrites:0,fileState:'not_connected',fileError:'',panel:null,lastResult:null,joinAt:0};
+  question:null,joinKey:same?carry.joinKey:null,selectedAt:0,rwdPending:null,rwdInfoAt:0,lastCopy:null,unknown:new Map(),ready:false,pendingWrites:0,savedWrites:0,
+  fileWrites:0,fileState:'not_connected',fileError:'',panel:null,lastResult:null,joinAt:0,joinAttempts:0,selectedIndex:null,
+  session:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.quiz.session.v1')||'null');
+   return o&&Number.isFinite(o.correct)?{correct:o.correct|0,wrong:o.wrong|0}:{correct:0,wrong:0};}catch(_){return{correct:0,wrong:0};}})()};
+// Unknown questions persist too: the bank gap stays visible across reload
+// instead of resetting every F5.
+try{for(const [k,v] of JSON.parse(W.localStorage?.getItem('kvpv.quiz.unknown.v1')||'[]').slice(0,50))
+  if(typeof k==='string'&&typeof v==='string')S.unknown.set(k,v);}catch(_){}
+function persistQuizLearning(){
+  try{W.localStorage?.setItem('kvpv.quiz.session.v1',JSON.stringify(S.session));
+      W.localStorage?.setItem('kvpv.quiz.unknown.v1',JSON.stringify([...S.unknown].slice(0,50)));}catch(_){}
+}
 // One entry request per day used to be final: if rqEtScene(6901) was refused the
 // quiz never opened again until the next day, with reason 'entry_requested_wait_server'.
 const JOIN_RETRY_MS=20000;
@@ -233,8 +243,14 @@ async function initialize(){
         const cursor=req.result;if(!cursor){resolve();return;}
         const row=cursor.value;
         if(row?.serverConfirmed===true&&typeof row.questionKey==='string'&&typeof row.answer==='string'){
-          const active=verified.get(row.questionKey);
-          if(!active||Number(row.updatedAt)>Number(active.updatedAt))verified.set(row.questionKey,row);
+          // Re-key from the question text: if norm() ever changed, stored
+          // keys would silently miss every lookup and the whole bank would
+          // look unknown. The corrected row is written back after load.
+          const key=norm(row.question)||row.questionKey;
+          const fixed=key===row.questionKey?row:{...row,questionKey:key};
+          if(fixed!==row)queuedWrites.set(key,fixed);
+          const active=verified.get(key);
+          if(!active||Number(row.updatedAt)>Number(active.updatedAt))verified.set(key,fixed);
         }
         cursor.continue();
       })),"onsuccess");
@@ -249,7 +265,11 @@ async function initialize(){
       rememberedHandle=await request(tx.objectStore('meta').get('fileHandle'))||null;
       if(rememberedHandle?.queryPermission){
         const permission=await rememberedHandle.queryPermission({mode:'readwrite'});
-        if(permission==='granted'){fileHandle=rememberedHandle;S.fileState='connected';}
+        if(permission==='granted'){
+          fileHandle=rememberedHandle;S.fileState='connected';
+          fileQueue=fileQueue.then(()=>backfillFile(fileHandle))
+            .catch(error=>{S.fileState='file_write_error';S.fileError='restore_backfill: '+String(error?.message||error);});
+        }
         else S.fileState='reconnect_required';
       }
     }catch(error){S.fileError='restore_file: '+String(error?.message||error);}
@@ -274,6 +294,30 @@ async function appendToFile(row){
 }
 __esmLocal29=appendToFile;
 
+// Append-only backfill: rows the file lacks (or holds with an older
+// answer) are appended; earlier lines stay recoverable. Shared by manual
+// connectFile and the automatic handle restore after reload, so answers
+// learned while the file was disconnected still reach it with no click.
+async function backfillFile(handle){
+  const existing=await handle.getFile();
+  const text=existing.size?await existing.text():'';
+  const inFile=new Map();
+  for(const line of text.split(/\r?\n/)){
+    if(!line.trim())continue;
+    try{const row=JSON.parse(line);const key=norm(row?.question)||row?.questionKey;
+      if(key&&typeof row?.answer==='string')inFile.set(key,norm(row.answer));}catch(_){}
+  }
+  const missing=[...verified.values()].filter(row=>inFile.get(row.questionKey)!==row.answer);
+  if(!missing.length)return;
+  const writer=await handle.createWritable({keepExistingData:true});
+  try{
+    await writer.seek(existing.size);
+    if(text&&!text.endsWith('\n'))await writer.write('\n');
+    for(const row of missing)await writer.write(JSON.stringify(row)+'\n');
+    await writer.close();S.fileWrites+=missing.length;
+  }catch(error){try{await writer.abort();}catch(_){}throw error;}
+}
+
 async function connectFile(){
   if(!W.showSaveFilePicker&&!rememberedHandle)throw Error('Trình duyệt/game-frame không hỗ trợ chọn file tự động. Dùng exportJSON().');
   // A click on the panel is necessary for the browser's filesystem permission prompt.
@@ -296,25 +340,7 @@ async function connectFile(){
   // fileQueue with fileHandle set first so answers learned mid-backfill
   // queue behind it instead of being dropped.
   fileHandle=handle;rememberedHandle=handle;
-  fileQueue=fileQueue.then(async()=>{
-    const existing=await handle.getFile();
-    const text=existing.size?await existing.text():'';
-    const inFile=new Map();
-    for(const line of text.split(/\r?\n/)){
-      if(!line.trim())continue;
-      try{const row=JSON.parse(line);const key=norm(row?.question)||row?.questionKey;
-        if(key&&typeof row?.answer==='string')inFile.set(key,norm(row.answer));}catch(_){}
-    }
-    const missing=[...verified.values()].filter(row=>inFile.get(row.questionKey)!==row.answer);
-    if(!missing.length)return;
-    const writer=await handle.createWritable({keepExistingData:true});
-    try{
-      await writer.seek(existing.size);
-      if(text&&!text.endsWith('\n'))await writer.write('\n');
-      for(const row of missing)await writer.write(JSON.stringify(row)+'\n');
-      await writer.close();S.fileWrites+=missing.length;
-    }catch(error){try{await writer.abort();}catch(_){}throw error;}
-  });
+  fileQueue=fileQueue.then(()=>backfillFile(handle));
   try{await fileQueue;}catch(error){S.fileState='file_write_error';S.fileError='connect_file: '+String(error?.message||error);throw error;}
   S.fileState='connected';S.fileError='';
   await storeHandle(handle);
@@ -332,7 +358,7 @@ function serverResult(question,options,index){
   const now=Date.now(),row={questionKey,question:String(question),answer,answerText:String(options[index]),
     options:options.map(String),correctIndex:index,serverConfirmed:true,source:'server_result',
     firstSeenAt:previous?.firstSeenAt??now,updatedAt:now};
-  verified.set(questionKey,row);S.learned++;
+  verified.set(questionKey,row);S.learned++;S.unknown.delete(questionKey);
   writeRecord(row);void appendToFile(row);updatePanel();
 }
 __esmLocal33=serverResult;
@@ -395,20 +421,39 @@ async function importJSON(file){
 }
 __esmLocal43=importJSON;
 
-function status(){return {enabled:S.enabled,inside:inside(),reason:S.reason,lastError:S.error,
-  knownAnswers:new Set([...legacy.keys(),...verified.keys()]).size,verifiedAnswers:verified.size,
-  legacyUnverified:[...legacy.keys()].filter(__captureESMFunction((__esmLocal46=(q=>!verified.has(q))),"")).length,selected:S.answered,learned:S.learned,
+let statusCountCache=null;
+function status(){
+  // Monitor polls status often; rebuilding a Set over the whole bank per
+  // call is waste. Counts only change when a map size changes.
+  if(!statusCountCache||statusCountCache.v!==verified.size||statusCountCache.l!==legacy.size){
+    let legacyUnverified=0;
+    for(const q of legacy.keys())if(!verified.has(q))legacyUnverified++;
+    statusCountCache={v:verified.size,l:legacy.size,legacyUnverified,
+      known:verified.size+legacyUnverified};
+  }
+  return {enabled:S.enabled,inside:inside(),reason:S.reason,lastError:S.error,
+  knownAnswers:statusCountCache.known,verifiedAnswers:verified.size,
+  legacyUnverified:statusCountCache.legacyUnverified,selected:S.answered,learned:S.learned,
   question:S.question,autoJoin:true,continueAfterRewardLimit:true,
   indexedDBReady:S.ready,pendingWrites:S.pendingWrites,savedWrites:S.savedWrites,
   fileState:S.fileState,fileWrites:S.fileWrites,fileError:S.fileError,
   resultEvents:typeof W._Sa?.notify?.on==='function',unknownPolicy:'wait_no_guess',
+  unknownSeen:S.unknown.size,unknownQuestions:[...S.unknown.values()].slice(0,20),
+  // Native model diagnostics (client _llt): rewarded-question count, hook
+  // (hang-up) time left, double-score time left, final score/accuracy.
+  joinAttempts:S.joinAttempts,session:{...S.session},
+  scoreRewardsClaimable:Array.isArray(model()?._VVh)?model()._VVh.filter(r=>r?.[2]===1).length:0,doneRewardQuestions:Number(model()?.getDoneRwdQNum?.())||0,
+  leftHookMs:Number(model()?.getLeftHookTime?.())||0,
+  leftDoubleMs:Number(model()?.getLeftDoubleTime?.())||0,
+  finalScore:Number(model()?.finalScore)||0,
+  finalAccuracy:Number(model()?.finalAccuracy)||0,
   storage:'IndexedDB on this browser profile; optional user-authorized append-only .jsonl on PC; bounded by available disk/quota, not by a hardcoded question count'};}
 __esmLocal45=status;
 
 function updatePanel(){
   if(!S.panel)return;
   const node=S.panel.querySelector('[data-quiz-state]');
-  if(node)node.textContent=`Đã xác nhận ${verified.size} câu | Bộ nhớ: ${S.ready?'OK':'chưa sẵn sàng'} | File: ${S.fileState}`;
+  if(node)node.textContent=`Đã xác nhận ${verified.size} câu | Chưa biết ${S.unknown.size} câu | Đúng ${S.session.correct}/Sai ${S.session.wrong} | Bộ nhớ: ${S.ready?'OK':'chưa sẵn sàng'} | File: ${S.fileState}`;
 }
 __esmLocal47=updatePanel;
 
@@ -446,12 +491,22 @@ function autoJoin(){
   const st=W._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(69);
   if(Number(st?.[2])!==2){S.reason='waiting_event_open';return;}
   const cfg=W._ft?._po?.ins?.getCfgById?.(6901),api=W._Ba?._sst?._Cht?.inst;
-  if(Number(cfg?.[7])!==69||W._Ba?._$a?.SceneUtil?.isCommonScene!==true||q?.job&&!['rảnh','ranh','idle'].includes(String(q.job))){S.reason='waiting_common_idle';return;}
+  // With the stage reserved for the quiz (62 hold tam_tien opening), a
+  // busy daily job label no longer blocks entry: the reservation already
+  // made daily yield, and waiting for the label to flip loses the window.
+  const reserved=W.KVPV_EVENT_PRIORITY?.hold?.()?.key==='tam_tien';
+  if(Number(cfg?.[7])!==69||W._Ba?._$a?.SceneUtil?.isCommonScene!==true||(!reserved&&q?.job&&!['rảnh','ranh','idle'].includes(String(q.job)))){S.reason='waiting_common_idle';return;}
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||typeof api?.rqEtScene!=='function'||api.checkEnterScene?.(6901,false)!==true){S.reason='waiting_native_entry';return;}
   const day=vnDayKey(),joinKey=day+'/6901';
-  if(S.joinKey===joinKey&&Date.now()-Number(S.joinAt||0)<JOIN_RETRY_MS){S.reason='entry_requested_wait_server';return;}
+  if(S.joinKey!==joinKey){S.joinKey=joinKey;S.joinAttempts=0;S.joinAt=0;}
+  // Bounded exponential backoff: a server that keeps refusing entry (e.g.
+  // reward limit reached but checkEnterScene still true) must not get the
+  // same rqEtScene every 20s for the whole window. 20s -> 5min cap, still
+  // retries inside the window; attempts reset once inside.
+  const retryMs=Math.min(JOIN_RETRY_MS*2**Math.min(S.joinAttempts,4),300000);
+  if(Date.now()-Number(S.joinAt||0)<retryMs){S.reason='entry_requested_wait_server';return;}
   const gate=W.KVPV?.core?.scene;if(gate?.acquire&&gate.acquire('daily','quiz-auto-entry')!==true){S.reason='scene_lease_denied';return;}
-  S.joinKey=joinKey;S.joinAt=Date.now();try{api.rqEtScene(6901);S.reason='entry_requested';}finally{gate?.release?.('daily');}
+  S.joinAt=Date.now();S.joinAttempts++;try{api.rqEtScene(6901);S.reason='entry_requested';}finally{gate?.release?.('daily');}
 }
 __esmLocal58=autoJoin;
 
@@ -482,7 +537,15 @@ function claimScoreReward(m){
 
 function tick(){try{
   if(!S.enabled||!own())return;
-  if(!inside()){S.lastResult=null;autoJoin();return;}
+  if(!inside()){
+    S.lastResult=null;
+    // Score rewards are claimable from the native panel outside the copy
+    // too; claiming here means an event that ends mid-claim does not leave
+    // rewards waiting until the next quiz window.
+    claimScoreReward(model());
+    autoJoin();return;
+  }
+  S.joinAttempts=0;
   const m=model(),r=m?.getCopyInfo?.();
   // Perf: getCopyInfo returns the same _zpt array until the next server
   // update. While waiting out the re-issue window on that identical
@@ -493,7 +556,13 @@ function tick(){try{
   S.question={text:r[2].slice(0,500),options:r[3].map(__captureESMFunction((__esmLocal61=(x=>x.slice(0,300))),"")),phase:r[0]};
   if(r[0]===3&&[0,1].includes(r[4])){
     const resultKey=JSON.stringify([signature,r[4]]);
-    if(S.lastResult!==resultKey){S.lastResult=resultKey;serverResult(r[2],r[3],r[4]);}
+    if(S.lastResult!==resultKey){
+      S.lastResult=resultKey;
+      if(S.selected===signature&&S.selectedIndex!==null){
+        if(S.selectedIndex===r[4])S.session.correct++;else S.session.wrong++;persistQuizLearning();
+      }
+      serverResult(r[2],r[3],r[4]);
+    }
     claimScoreReward(m);
     S.reason='learned_server_result';return;
   }
@@ -503,7 +572,12 @@ function tick(){try{
   if(!Number.isFinite(time)||!Number.isFinite(r[1])||r[1]<=time){S.reason='expired_or_unknown_clock';return;}
   const wanted=verified.get(q)?.answer??legacy.get(q);
   const indices=opts.map(__captureESMFunction((__esmLocal62=((x,i)=>x===wanted?i:-1)),"")).filter(__captureESMFunction((__esmLocal63=(i=>i>=0)),""));
-  if(indices.length!==1){S.reason='unknown_answer_no_guess';return;}
+  if(indices.length!==1){
+    // Track unknown questions (bounded) so the bank gap is visible in
+    // status/panel instead of silently losing the same point every event.
+    if(!S.unknown.has(q)&&S.unknown.size<50){S.unknown.set(q,r[2].slice(0,300));persistQuizLearning();}
+    S.reason='unknown_answer_no_guess';return;
+  }
   // Native choiceAnswer only sets the movement target (model _llt:
   // selAnswerNo + pending-send flag); the RPC fires on arrival. If movement
   // is blocked the send never happens, and selecting once lost the point.
@@ -513,7 +587,7 @@ function tick(){try{
   if(m.getSyncChat?.()!==false){if(S.chatRequested!==signature&&typeof W._Ba?._vlt?._hcn?.ins?.setAnswerSyncChat==='function'){S.chatRequested=signature;W._Ba._vlt._hcn.ins.setAnswerSyncChat([false]);}S.reason='waiting_chat_disabled';return;}
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||typeof m.choiceAnswer!=='function'){S.reason='waiting_native_player';return;}
   const reselected=S.selected===signature;
-  S.selected=signature;S.selectedAt=Date.now();S.lastCopy=r;if(!reselected)S.answered++;
+  S.selected=signature;S.selectedIndex=indices[0];S.selectedAt=Date.now();S.lastCopy=r;if(!reselected)S.answered++;
   m.choiceAnswer(indices[0],true);S.reason=reselected?'reselected_native_movement':'selected_native_movement';
 }catch(error){S.error=String(error?.message||error);S.reason='error_no_retry';}}
 __esmLocal59=tick;
@@ -523,7 +597,13 @@ function stop(){S.enabled=false;for(const id of [6513,6514])W._Sa?.notify?.off?.
   if(S.panel){S.panel.remove();S.panel=null;}}
 __esmLocal64=stop;
 
-function onResult(){if(!S.enabled||!own())return;try{if(model()?.getCopyInfo?.()?.[0]===3)tick();}catch(error){S.error=String(error?.message||error);}}
+function onResult(){if(!S.enabled||!own())return;try{
+  // Notify-driven tick for the answer phase too: score scales with answer
+  // speed, so waiting up to 500ms for the poll tick loses points on every
+  // known question. tick() itself dedupes via signature/re-issue window.
+  const phase=model()?.getCopyInfo?.()?.[0];
+  if(phase===3||phase===1)tick();
+}catch(error){S.error=String(error?.message||error);}}
 __esmLocal65=onResult;
 
 W.KVPV_QUIZ_AUTO=Object.freeze({sync:tick,stop,status,panel,connectFile,exportJSON,exportCSV,importJSON,

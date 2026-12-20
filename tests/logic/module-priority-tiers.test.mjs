@@ -84,10 +84,13 @@ test('start order P1->P3, stop order P3->P1, stable within tier', () => {
   const files = ['21-quick-use.js', '01-red-dot-module.js', '62-event-priority.js', '42-world-eye.js', '03-daily-core.js'];
   assert.deepEqual(bm.orderByTier(files),
     ['62-event-priority.js', '03-daily-core.js', '01-red-dot-module.js', '21-quick-use.js', '42-world-eye.js']);
+  // Stop order is the exact reverse of start order, ties included
+  // (lane11: stable descending sort stopped same-priority dependents
+  // after their dependencies).
   assert.deepEqual(bm.orderByTier(files, true),
-    ['21-quick-use.js', '42-world-eye.js', '01-red-dot-module.js', '03-daily-core.js', '62-event-priority.js']);
+    [...bm.orderByTier(files)].reverse());
   const st = bm.status();
-  assert.deepEqual(st.tiers, {1: 90, 2: 9, 3: 25});
+  assert.deepEqual(st.tiers, {1: 90, 2: 10, 3: 25});
   // Rank bands: timed10 < cast20 < RW30 < far40; 44 same as red/parallel.
   assert.ok(bm.priorityOf('62-event-priority.js') < bm.priorityOf('08-range-evidence.js'));
   assert.ok(bm.priorityOf('50-companion-combat.js') < bm.priorityOf('01-quest-priority.js'));

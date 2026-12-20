@@ -216,7 +216,7 @@ __esmLocal5=truTien;
   // status() is read by every combat/scope gate in the same tick. Keep a
   // sub-tick snapshot so the 5-6 native probes run once instead of repeatedly;
   // a copy is returned so callers cannot mutate the cached scope.
-  let statusCacheAt=0,statusCache=null;
+  let statusCacheAt=0,statusCache=null,statusCacheMap=null;
   // Copy nested plain objects/arrays one level too: resolveStatus spreads
   // the TQ scope status shallowly, so a caller mutating s.detail used to
   // poison every cached status() for the rest of the 50ms window.
@@ -248,15 +248,29 @@ __esmLocal5=truTien;
   }
   function status(){
     const now=Date.now();
-    if(statusCache&&now>=statusCacheAt&&now-statusCacheAt<50)return copyStatus(statusCache);
+    // Scene change invalidates immediately: serving the previous map's
+    // kind for up to 50ms after enter/exit lets gates act on a dead scope.
+    const liveMap=Number(W._C?._Mn?._Cn?.currentID);
+    const mapKey=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])||null;
+    if(statusCache&&mapKey===statusCacheMap&&now>=statusCacheAt&&now-statusCacheAt<50)
+      return copyStatus(statusCache);
     const value=resolveStatus();
     if(value.effectiveKind===undefined)value.effectiveKind=value.inside===true?value.kind:(value.physical??value.kind);
     value.anyMap=anyMapEligible===true;
     noteTransition(value,now);
-    statusCache=value;statusCacheAt=now;
+    statusCache=value;statusCacheAt=now;statusCacheMap=mapKey;
     return copyStatus(value);
   }
 
+  // Cheap gate shape: most combat/scope callers only need these fields,
+  // not the full nested status copy. Served from the same 50ms cache.
+  function statusLite(){
+    const s=status();
+    return {kind:s.kind??null,effectiveKind:s.effectiveKind??null,
+      inside:s.inside===true,current:s.current??null,
+      floor:s.floor??null,physical:s.physical??null,
+      anyMap:s.anyMap===true};
+  }
   function resolveStatus(){    const ll=tower();
 
     // Physical map wins over module state. The TQ focus pause switches
@@ -531,7 +545,7 @@ __esmLocal11=expeditionFinalBoss;
   // Shared owner check for every force-enabled module. A PvP/event sender must
   // not stop or overwrite a combat mode that belongs to one of the three rings.
   function isFarRing(kind=status().effectiveKind){return [STAGE_KIND,TOWER_KIND,RUNE_KIND].includes(String(kind??''));}
-  W.KVPV_FAR_SCOPE=Object.freeze({status,transitions:()=>scopeTransitions.map(t=>({...t})),tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),isFarRing,eligible,genericBoss,
+  W.KVPV_FAR_SCOPE=Object.freeze({status,statusLite,transitions:()=>scopeTransitions.map(t=>({...t})),tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),isFarRing,eligible,genericBoss,
     get anyMap(){return anyMapEligible===true;},
     setAnyMap(enabled){anyMapEligible=enabled!==false;farState.anyMap=anyMapEligible;statusCache=null;return {anyMap:anyMapEligible};},
     setAllBosses(){

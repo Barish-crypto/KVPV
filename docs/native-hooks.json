@@ -2,16 +2,17 @@
   "version": 1,
   "basis": "static scan esm/modules/*.mjs 2026-12-20",
   "distinctNativePaths": 334,
-  "totalRefs": 2499,
+  "totalRefs": 2538,
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
-      "refs": 376,
+      "refs": 379,
       "files": [
         "00-account-policy.mjs",
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
         "00-material-reserve.mjs",
+        "00-native-adapter.mjs",
         "00-preflight.mjs",
         "00-skill-async-observer.mjs",
         "00-skill-pacing.mjs",
@@ -119,10 +120,11 @@
     },
     {
       "path": "_Ba._$a._yo",
-      "refs": 202,
+      "refs": 205,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
+        "00-native-adapter.mjs",
         "00-skill-async-observer.mjs",
         "00-skill-pacing.mjs",
         "00-territory-loot.mjs",
@@ -189,9 +191,10 @@
     },
     {
       "path": "_Ba._$a",
-      "refs": 156,
+      "refs": 158,
       "files": [
         "00-far-scope.mjs",
+        "00-native-adapter.mjs",
         "00-thienquan-scope.mjs",
         "01-parallel-actions.mjs",
         "01-quest-priority.mjs",
@@ -248,9 +251,10 @@
     },
     {
       "path": "_Ba._Co._Mo",
-      "refs": 82,
+      "refs": 84,
       "files": [
         "00-far-scope.mjs",
+        "00-native-adapter.mjs",
         "00-thienquan-scope.mjs",
         "01-quest-priority.mjs",
         "01-red-dot-module.mjs",
@@ -282,8 +286,9 @@
     },
     {
       "path": "_Ba._Ic._aQ",
-      "refs": 78,
+      "refs": 80,
       "files": [
+        "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
         "03-daily-core.mjs",
         "04-engine.mjs",
@@ -308,10 +313,11 @@
     },
     {
       "path": "_C._Mn._Cn",
-      "refs": 77,
+      "refs": 82,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
+        "00-native-adapter.mjs",
         "00-skill-async-observer.mjs",
         "00-thienquan-scope.mjs",
         "02-scene.mjs",
@@ -360,10 +366,11 @@
     },
     {
       "path": "_C._Ba",
-      "refs": 73,
+      "refs": 75,
       "files": [
         "00-account-policy.mjs",
         "00-far-scope.mjs",
+        "00-native-adapter.mjs",
         "00-skill-async-observer.mjs",
         "00-skill-pacing.mjs",
         "00-thienquan-scope.mjs",
@@ -402,8 +409,9 @@
     },
     {
       "path": "_Ba._sst._Cht",
-      "refs": 51,
+      "refs": 55,
       "files": [
+        "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
         "02-scene.mjs",
         "03-daily-core.mjs",
@@ -429,9 +437,10 @@
     },
     {
       "path": "_ft._Y4n",
-      "refs": 49,
+      "refs": 48,
       "files": [
         "00-bot-manager.mjs",
+        "00-native-adapter.mjs",
         "01-parallel-actions.mjs",
         "02-scene.mjs",
         "03-daily-core.mjs",
@@ -454,9 +463,10 @@
     },
     {
       "path": "_ft._po",
-      "refs": 47,
+      "refs": 49,
       "files": [
         "00-far-scope.mjs",
+        "00-native-adapter.mjs",
         "00-thienquan-scope.mjs",
         "02-scene.mjs",
         "03-daily-core.mjs",
@@ -491,9 +501,10 @@
     },
     {
       "path": "_ft._h$",
-      "refs": 36,
+      "refs": 38,
       "files": [
         "00-far-scope.mjs",
+        "00-native-adapter.mjs",
         "00-thienquan-scope.mjs",
         "01-red-dot-module.mjs",
         "02-scene.mjs",
@@ -511,8 +522,9 @@
     },
     {
       "path": "_Ba._Yo",
-      "refs": 34,
+      "refs": 36,
       "files": [
+        "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
         "03-daily-core.mjs",
         "04-engine.mjs",
@@ -523,8 +535,9 @@
     },
     {
       "path": "_Ba._cm._q3t",
-      "refs": 29,
+      "refs": 31,
       "files": [
+        "00-native-adapter.mjs",
         "01-quest-priority.mjs",
         "01-red-dot-module.mjs",
         "03-daily-core.mjs",
@@ -557,8 +570,9 @@
     },
     {
       "path": "_ft._gY",
-      "refs": 27,
+      "refs": 29,
       "files": [
+        "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
         "03-daily-core.mjs",
         "04-engine.mjs",
@@ -574,8 +588,9 @@
     },
     {
       "path": "_Ba._zIt._FIt",
-      "refs": 24,
+      "refs": 26,
       "files": [
+        "00-native-adapter.mjs",
         "01-quest-priority.mjs",
         "04-engine.mjs",
         "20-daily-trial.mjs",
@@ -590,8 +605,9 @@
     },
     {
       "path": "_ft.__Z",
-      "refs": 22,
+      "refs": 24,
       "files": [
+        "00-native-adapter.mjs",
         "01-quest-priority.mjs",
         "04-engine.mjs",
         "19-account-features.mjs",
@@ -643,7 +659,7 @@
     },
     {
       "path": "_Ba._sst._ist",
-      "refs": 17,
+      "refs": 18,
       "files": [
         "01-quest-priority.mjs",
         "01-red-dot-module.mjs",

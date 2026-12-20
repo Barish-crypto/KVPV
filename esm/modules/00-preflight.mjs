@@ -56,11 +56,12 @@ __esmLocal2=check;
     check('single Boss combat',__captureESMFunction((__esmLocal6=(()=>typeof __getKVPV2()?.status==='function'&&__callKVPV0()?.singleSender===true)),""));
     check('combat log',__captureESMFunction((__esmLocal7=(()=>typeof __getKVPV0()?.start==='function')),""));
     const rustCore=W.__KVPV_RUST_CORE;
-    if(typeof rustCore?.preflightReady!=='function')throw Error('Rust/WASM preflight core unavailable');
-    if(checks.length>32)throw Error('Rust/WASM preflight supports at most 32 checks');
+    const wasm=typeof rustCore?.preflightReady==='function'&&checks.length<=32;
     const checkMask=checks.reduce(__captureESMFunction((__esmLocal8=((mask,item,index)=>item.ok?mask|(1<<index):mask)),""),0);
     const requiredMask=checks.length===32?0xFFFF_FFFF:(1<<checks.length)-1;
-    return {ready:rustCore.preflightReady(checkMask,requiredMask)===1,build:__getKVPV4()?.build??null,checks,diagnostics:__getKVPV4()?.diagnostics?.status?.()??null,
+    let ready=checks.every(item=>item.ok===true);
+    if(wasm){try{ready=rustCore.preflightReady(checkMask,requiredMask)===1;}catch(_){}}
+    return {ready,wasm,build:__getKVPV4()?.build??null,checks,diagnostics:__getKVPV4()?.diagnostics?.status?.()??null,
 
       note:'Readiness only; game movement, healing and server reach still require an observed fight.'};
 

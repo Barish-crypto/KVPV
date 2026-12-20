@@ -6,6 +6,7 @@
  * Mặc định chỉ dung luyện bậc <=10 và sao <=1; bậc/sao không đọc được thì giữ lại.
  * Chỉnh qua KVPV_DAILY.config: smeltMaxStage, smeltMaxStar,
  * smeltProtectedItemIds, smeltProtectedUids. Que diêm/pháo hoa không bao giờ tự dùng.
+ * KVPV_ITEM_USE_GUARD: cổng dùng vật phẩm dùng chung — chặn KNB/choice-box/no-touch/hộp tự chọn/id-uid bảo vệ, id không đọc được thì chặn.
  */
 
 export function call_KVPV_SPENDING_POLICY_canDailyInspireKNB(...args){const target=globalThis["KVPV_SPENDING_POLICY"];const fn=globalThis["KVPV_SPENDING_POLICY"]?.["canDailyInspireKNB"];if(typeof fn!=='function')throw Error("KVPV_SPENDING_POLICY.canDailyInspireKNB is not available");return Reflect.apply(fn,target,args);}
@@ -26,13 +27,15 @@ export function initialize(){
   const inspireMaps=Object.freeze([]);
 
   // Policy dùng chung. Module tiêu tiền phải đọc object này trước khi gửi.
-  window.KVPV_SPENDING_POLICY=Object.freeze({allowKNB:false,
+  // writable:false — phép gán thường không đè được policy/guard; initialize
+  // lại (hot-reload) thay qua defineProperty configurable.
+  Object.defineProperty(window,'KVPV_SPENDING_POLICY',{value:Object.freeze({allowKNB:false,
 
     dailyInspireKNBMaps:inspireMaps,
 
     canDailyInspireKNB:__captureESMFunction((__esmLocal1=(map=>inspireMaps.includes(Number(map)))),"canDailyInspireKNB"),
 
-    reason:'No KNB spending. Paid dungeon sweeps and KNB inspiration are off.'});
+    reason:'No KNB spending. Paid dungeon sweeps and KNB inspiration are off.'}),writable:false,configurable:true});
 
   // Smelt guard (2026-12-14 live session): the game's auto-selected fusion
   // list included Bậc 14 gear and thần thú items. Never trust that list raw.
@@ -40,18 +43,42 @@ export function initialize(){
   // (id/1e5>>0)%100, getStarById = (id/1e3>>0)%10-1); prefer native _et when
   // present, fall back to the same arithmetic. Unreadable => keep the item.
   const smeltDefaults=Object.freeze({maxStage:10,maxStar:1});
+  // Config cache (lane15 round8): keyed by a snapshot of both sources, so
+  // unchanged config skips Set construction (~31us -> target <10us/check)
+  // while any change, including in-place array edits, applies next call.
+  let smeltCacheSnap=null,smeltCacheValue=null;
+  const sameList=(a,b)=>a===b||(Array.isArray(a)&&Array.isArray(b)&&
+    a.length===b.length&&a.every((v,i)=>v===b[i]));
   const smeltConfig=()=>{
     const c=window.KVPV_DAILY?.config||{}, o=window.KVPV_SMELT_GUARD_CONFIG||{};
+    const p=smeltCacheSnap;
+    if(p&&o.maxStage===p[0]&&c.smeltMaxStage===p[1]&&o.maxStar===p[2]&&
+      c.smeltMaxStar===p[3]&&sameList(o.protectedItemIds,p[4])&&
+      sameList(c.smeltProtectedItemIds,p[5])&&sameList(o.protectedUids,p[6])&&
+      sameList(c.smeltProtectedUids,p[7]))return smeltCacheValue;
+    const snap=[o.maxStage,c.smeltMaxStage,o.maxStar,c.smeltMaxStar,
+      Array.isArray(o.protectedItemIds)?[...o.protectedItemIds]:o.protectedItemIds,
+      Array.isArray(c.smeltProtectedItemIds)?[...c.smeltProtectedItemIds]:c.smeltProtectedItemIds,
+      Array.isArray(o.protectedUids)?[...o.protectedUids]:o.protectedUids,
+      Array.isArray(c.smeltProtectedUids)?[...c.smeltProtectedUids]:c.smeltProtectedUids];
     // Fail closed: an invalid override must not widen the guard back to
     // defaults over a tighter daily config, and protected lists from both
     // sources union (an empty/non-array override never erases protection).
-    const num=(a,b,d)=>{const vals=[a,b].map(Number).filter(n=>Number.isFinite(n)&&n>=0);
-      return vals.length?Math.min(...vals):d;};
+    // Present-but-invalid (negative/Infinity/boolean/garbage) must fail
+    // closed to 0, never widen back to the default; only absent/empty/null
+    // means unset. A valid tighter value from either source still wins.
+    const num=(a,b,d)=>{const present=[a,b].filter(v=>v!==undefined&&v!==null&&v!=='');
+      if(!present.length)return d;
+      const vals=present.filter(v=>typeof v==='number'||typeof v==='string')
+        .map(Number).filter(n=>Number.isFinite(n)&&n>=0);
+      return vals.length?Math.min(...vals):0;};
     const ids=(a,b)=>new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].map(String));
-    return {maxStage:num(o.maxStage,c.smeltMaxStage,smeltDefaults.maxStage),
+    smeltCacheSnap=snap;
+    smeltCacheValue={maxStage:num(o.maxStage,c.smeltMaxStage,smeltDefaults.maxStage),
       maxStar:num(o.maxStar,c.smeltMaxStar,smeltDefaults.maxStar),
       protectedItemIds:ids(o.protectedItemIds,c.smeltProtectedItemIds),
       protectedUids:ids(o.protectedUids,c.smeltProtectedUids)};
+    return smeltCacheValue;
   };
   const itemStageStar=id=>{
     const n=Number(id);
@@ -64,30 +91,99 @@ export function initialize(){
     if(!Number.isInteger(stage)||stage<0||!Number.isInteger(star)||star<-1)return null;
     return {stage,star:Math.max(0,star)};
   };
-  const normName=t=>String(t??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
-  window.KVPV_SMELT_GUARD=Object.freeze({
+  // Measurable guard diagnostics (lane15 round7): exact counters, copied
+  // out by stats(); byReason keys are the fixed reason strings only.
+  const smeltStats={filterCalls:0,rowsIn:0,kept:0,dropped:0};
+  const useStats={checks:0,blocked:0,allowed:0,byReason:{}};
+  const recordUse=v=>{useStats.checks++;
+    if(v.blocked){useStats.blocked++;useStats.byReason[v.reason]=(useStats.byReason[v.reason]||0)+1;}
+    else useStats.allowed++;
+    return v;};
+  const normName=t=>{const s=String(t??'');
+    return /^[\x00-\x7F]*$/.test(s)?s.toLowerCase()
+      :s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();};
+  Object.defineProperty(window,'KVPV_SMELT_GUARD',{value:Object.freeze({
     defaults:smeltDefaults,
     config:smeltConfig,
     // rows: native bag rows [itemId, count, uid, ...]. Returns kept rows only.
+    stats:()=>({...smeltStats}),
     filter(rows){
+      smeltStats.filterCalls++;
       if(!Array.isArray(rows))return [];
-      const cfg=smeltConfig();
-      return rows.filter(row=>{
+      smeltStats.rowsIn+=rows.length;
+      const cfg=smeltConfig(),seen=new Set();
+      const kept=rows.filter(row=>{
         if(!Array.isArray(row)||row[2]==null)return false;
         const id=Number(row[0]),uid=String(row[2]);
+        if(seen.has(uid))return false; // same item twice in one batch
+        seen.add(uid);
+        const count=Number(row[1]);
+        // Stacked rows: smelt sends uid only, whole-stack consumption unverified, count!==1 stays (lane20).
+        if(count!==1)return false;
         if(cfg.protectedItemIds.has(String(id))||cfg.protectedUids.has(uid))return false;
         const ss=itemStageStar(id);
         if(!ss)return false; // fail-closed: unreadable tier/star stays in bag
         return ss.stage<=cfg.maxStage&&ss.star<=cfg.maxStar;
       });
+      smeltStats.kept+=kept.length;
+      smeltStats.dropped+=rows.length-kept.length;
+      return kept;
     },
     // Abigail accumulates fireworks matches (que diêm) to open more layers:
     // never auto-use matches / fireworks items from bag or quick-use popup.
     isFireworksItem(id,name){
-      const n=normName(name??window._et?.getNameById?.(Number(id))??'');
+      let raw=name;
+      if(raw==null){try{raw=window._et?.getNameById?.(Number(id));}catch(_){raw='';}}
+      const n=normName(raw??'');
       return n.includes('que diem')||n.includes('phao hoa');
     },
-  });
+  }),writable:false,configurable:true});
+
+  // Shared item-use gate (lane15): every auto-use path (quick-use popup,
+  // bag openers) asks here before consuming. Exact IDs first (KNB item and
+  // the seven no-touch/choice-box ids, duplicated from KVPV_REWARD_GUARD so
+  // the gate holds even if bot-manager has not installed yet), then the
+  // protected id/uid lists, then name keywords for self-choice/ingot bags.
+  // Unreadable id fails closed. Normal consumables pass untouched.
+  const noTouchUseIds=new Set([90140001,39950155,11430001,11930001,12430001,
+    14230001,10930001,10530001,11430003]);
+  // Client getMoneyById table (17.6MB bundle): every currency id, KNB
+  // 90140001 and Tien Ngoc 94150001 included (90430001 excluded: it is
+  // EXP itself, _Y$[5], not money). Currency is spent through
+  // priced actions only, never auto-used as a bag item.
+  const currencyIds=new Set([90140001,90240001,90330001,90530001,
+    92340001,91830001,91930001,93430001,94150001,94840001,95650001,96640001,
+    96850001]);
+  Object.defineProperty(window,'KVPV_ITEM_USE_GUARD',{value:Object.freeze({
+    ids:Object.freeze([...noTouchUseIds]),
+    currencies:Object.freeze([...currencyIds]),
+    stats:()=>({checks:useStats.checks,blocked:useStats.blocked,
+      allowed:useStats.allowed,byReason:{...useStats.byReason}}),
+    check(id,name,uid){
+      const n=Number(id);
+      if(!Number.isSafeInteger(n)||n<=0)return recordUse({blocked:true,itemId:null,reason:'item_id_unreadable'});
+      if(noTouchUseIds.has(n))return recordUse({blocked:true,itemId:n,reason:n===90140001?'knb_item_never_auto_use':'no_touch_reward_choice_id'});
+      if(currencyIds.has(n))return recordUse({blocked:true,itemId:n,reason:'currency_item_never_auto_use'});
+      // Client BeiBaoTool.isManualGift(id)=floor(id*1e-5)%100==99: the whole
+      // self-choice gift family carries subtype 99, known box or not.
+      // Native isManualGift/isManualGift2 (cfg package type 3) also blocks.
+      if(Math.floor(n*1e-5)%100===99)return recordUse({blocked:true,itemId:n,reason:'manual_gift_choice_box'});
+      try{const tool=window._Ba?._Ic?.BeiBaoTool;
+        if(tool?.isManualGift?.(n)===true||tool?.isManualGift2?.(n)===true)
+          return recordUse({blocked:true,itemId:n,reason:'manual_gift_choice_box'});}catch(_){}
+      const cfg=smeltConfig();
+      if(cfg.protectedItemIds.has(String(n)))return recordUse({blocked:true,itemId:n,reason:'protected_item_id'});
+      if(uid!=null&&cfg.protectedUids.has(String(uid)))return recordUse({blocked:true,itemId:n,reason:'protected_item_uid'});
+      let raw=name;
+      if(raw==null){try{raw=window._et?.getNameById?.(n);}catch(_){raw='';}}
+      const label=normName(raw??'');
+      if(label.includes('que diem')||label.includes('phao hoa'))
+        return recordUse({blocked:true,itemId:n,reason:'fireworks_match_reserved'});
+      if(label.includes('tu chon')||label.includes('chon 1')||label.includes('nguyen bao')||label.includes('knb'))
+        return recordUse({blocked:true,itemId:n,reason:'choice_or_ingot_item_needs_decision'});
+      return recordUse({blocked:false,itemId:n,reason:'item_use_allowed'});
+    },
+  }),writable:false,configurable:true});
 
 })),""))();
 

@@ -204,6 +204,44 @@ Abigail nói rõ từng ranh giới.
 - Chạm xoá: mỗi lần đổi chế độ bằng tay trên dashboard; còn sót một
   lần chốt danh sách module cho 4 preset.
 
+## Prototype vòng 5: xuất log che ID tự động
+
+- `prototype/lane10-ux/redact-log.mjs` — hàm thuần `redactLog(text)`
+  + CLI. Che trường định danh analytics (`#account_id`,
+  `#distinct_id`, `#device_id`, `gg_id`, token/session/uid...), UUID,
+  chuỗi số ≥15 chữ số, email. Giữ nguyên nội dung chẩn đoán: mã lý
+  do, panel/scene id, cấp, build ngắn.
+- Kiểm chứng trên log live thật (`pasted-text.txt`, chỉ đếm tổng):
+  2.453 chỗ được che, 0 long-id/UUID còn sót, 20 dòng
+  `quest_first_unknown_remaining_work` giữ nguyên.
+- Chạm xoá: xoá tay từng ID mỗi lần gửi log báo bug. Tích hợp: nút
+  "Xuất log" trong monitor chạy hàm này trước khi copy/tải; log gốc
+  không rời máy.
+
+## Prototype vòng 7: kế hoạch sao lưu kho quiz tự động
+
+- `prototype/lane10-ux/quiz-backup-plan.mjs` — logic thuần quyết
+  định sao lưu kho Tầm Tiên Vấn Đạo. Làn 7 đã sửa `connectFile()`
+  backfill + `importJSON()` đáp án confirmed mới thay cũ; chạm còn
+  sót là bấm chọn file một lần (quyền trình duyệt) và không ai kiểm
+  chứng bản sao lưu còn khớp kho.
+- Luật: chưa kết nối file → rủi ro cao, đúng 1 chạm người; đã kết
+  nối mà chưa có mốc/học thêm ≥10 câu/sao lưu cũ >24 giờ → bot tự
+  sao lưu; sao lưu nhiều câu hơn kho → kiểm chứng, không ghi đè;
+  khớp + mới → ok, 0 chạm. Tên snapshot `kvpv-quiz-bank-<mốc>-<n>cau.jsonl`,
+  append-only.
+- Tích hợp thuộc làn event/quiz + UI; làn 10 giữ logic quyết định.
+
+## Prototype vòng 9: tự kiểm chứng sau cập nhật
+
+- `prototype/lane10-ux/update-verify.mjs` — gộp thẻ sức khoẻ với
+  build kỳ vọng + bằng chứng daily/queue đang chạy thành một kết
+  luận: đạt / chưa đạt / chưa rõ. Chưa rõ không bao giờ tính đạt.
+- Xoá chạm tự nhìn console xác nhận build + nhận diện + daily sau
+  mỗi lần pull/reload/F5. Tab chạy build cũ là chạm người duy nhất
+  còn lại (reload extension + F5); còn việc daily mà không việc nào
+  chạy thì bot tự xếp lại hàng đợi P1.
+
 ## Cần Abigail chốt (theo thứ tự)
 
 1. Báo cáo ngày có được tích hợp thật không (thay quyết định gỡ report

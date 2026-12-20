@@ -82,4 +82,7 @@ test('entered battle past 30s keeps its lease; return to common confirms', () =>
   arena.sync();
   assert.equal(arena.status().confirmed, 1);
   assert.equal(releases, 1, 'lease released on confirmed return');
+  // Award state unknown (no hasDailyAwd on model): re-query, not idle.
+  const q = queries; now += 66000; arena.sync();
+  assert.equal(queries, q + 1, 'unknown award state re-queried');
 });

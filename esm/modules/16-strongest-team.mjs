@@ -76,7 +76,7 @@ export function initialize(){
 
     lastEntry:-Infinity,lastRefresh:-Infinity,lastAction:-Infinity,closedAt:null,session:false,lease:false,stageAuto:null,
 
-    requested:new Set(),pending:new Set(),rewardConfirmed:0,lastError:'',history:[],exitSentAt:0,exitTries:0,exitGaveUp:false};
+    requested:new Set(),pending:new Set(),rewardConfirmed:0,lastError:'',history:[],exitSentAt:0,exitTries:0,exitGaveUp:false,deadSince:0};
 
   const EXIT_RETRY_MS=15000,EXIT_MAX_TRIES=6;
 
@@ -180,7 +180,11 @@ __esmLocal10=rewards;
 
     const nodes=m.getCollectInfo?.()||[],bossNode=nodes.find(__captureESMFunction((__esmLocal13=(x=>x&&!x.areaId)),""));
 
-    const boss=bossNode&&world?.findNearMonster?.(0,0,Number.MAX_VALUE,bossNode.npcId);
+    // Native findNearMonster(x,y,...) returns the monster nearest the GIVEN
+    // point. Passing (0,0) picked the boss nearest the map origin, not the
+    // character, when several same-occ bosses were alive.
+    const mePos=prop(world?.getRole?.(Number(actor)),'position');
+    const boss=bossNode&&world?.findNearMonster?.(Number(mePos?.x)||0,Number(mePos?.y)||0,Number.MAX_VALUE,bossNode.npcId);
 
     if(boss&&boss.isValid!==false){const hp=prop(boss,'hp'),id=prop(boss,'id')??boss.id;
 
@@ -266,7 +270,18 @@ __esmLocal15=refresh;
 
       }else S.closedAt=null;
 
-      if(user()?.isDead===true){S.reason='waiting_revive';return;}
+      if(user()?.isDead===true){
+        // Native revive normally fires by itself; an unbounded wait keeps
+        // renewing the combat lease and blocks daily/quest behind a corpse.
+        // After the bounded window, exit through the existing bounded
+        // EXITING retry path and hand the scene back.
+        if(!S.deadSince)S.deadSince=time;
+        if(time-S.deadSince>=45000){S.deadSince=0;S.phase='EXITING';S.exitSentAt=time;S.exitTries=1;
+          if(typeof W._Ba?._sst?._Cht?.inst?.rqEtScene==='function')W._Ba._sst._Cht.inst.rqEtScene(0);
+          note('REVIVE-TIMEOUT-EXIT');S.reason='revive_timeout_exit';return;}
+        S.reason='waiting_revive';return;
+      }
+      S.deadSince=0;
 
       if(time-S.lastAction>=4000){S.lastAction=time;chooseAction();}return;
 

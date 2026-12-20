@@ -40,16 +40,37 @@ try {
 } catch (e) { check('Extension core', false, e.message, 'Chạy: node build-edge-addon.cjs'); }
 
 if (process.platform === 'win32') {
-  let reg = null;
-  try {
-    reg = execFileSync('reg', ['query', 'HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.kvpv.localwatch', '/ve'],
-      { encoding: 'utf8', timeout: 10000 });
-  } catch (_) {}
-  check('Native host registry (Edge)', !!reg, reg ? 'đã đăng ký' : 'chưa đăng ký',
-    'Chạy edge-addon\\native\\install.ps1');
+  // Abigail plays in Chrome since 2026-12-19; Edge registration is a bonus.
+  const regQuery = key => {
+    try {
+      return execFileSync('reg', ['query', key, '/ve'], { encoding: 'utf8', timeout: 10000 });
+    } catch (_) { return null; }
+  };
+  const chromeReg = regQuery('HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.kvpv.localwatch');
+  const edgeReg = regQuery('HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.kvpv.localwatch');
+  check('Native host registry (Chrome)', !!chromeReg, chromeReg ? 'đã đăng ký' : 'chưa đăng ký',
+    'Chạy CAI_DONG_BO_CHROME.bat');
+  console.log('INFO Native host registry (Edge): ' + (edgeReg ? 'đã đăng ký' : 'chưa đăng ký (không bắt buộc)'));
 } else {
-  console.log('SKIP Native host registry — chỉ kiểm tra trên Windows/Edge');
+  console.log('SKIP Native host registry — chỉ kiểm tra trên Windows');
 }
+
+try {
+  const { opsStatusHealth } = require('./ops-state.cjs');
+  let ops = null;
+  try { ops = JSON.parse(fs.readFileSync(path.join(ROOT, '.kvpv-live', 'ops-status.json'), 'utf8')); } catch (_) {}
+  if (!ops) {
+    try { ops = JSON.parse(fs.readFileSync(path.join(ROOT, '.kvpv-live', 'host-status.json'), 'utf8')); } catch (_) {}
+  }
+  const health = opsStatusHealth(ops);
+  if (!ops) console.log('INFO Ops status: chưa có (host chưa chạy lần nào — gắn đồng bộ tab game một lần)');
+  else check('Ops status (native host)', health.ok,
+    health.ok ? 'host sống · ' + (health.reason === 'auto_opt_in' ? 'tự cập nhật đang bật' : 'git pull tay là đường chính')
+      : 'không khoẻ: ' + health.reason,
+    health.reason.startsWith('spawn_error')
+      ? 'Cài lại native host: CAI_DONG_BO_CHROME.bat'
+      : 'Mở tab game + gắn đồng bộ để host chạy, hoặc kiểm tra extension');
+} catch (_) {}
 
 for (const lock of ['update.lock', 'maintenance.lock', 'git-auto-sync.pid']) {
   const file = path.join(ROOT, '.kvpv-live', lock);
@@ -63,6 +84,8 @@ for (const lock of ['update.lock', 'maintenance.lock', 'git-auto-sync.pid']) {
 try {
   const { readSyncState } = require('./update-approval.cjs');
   const sync = readSyncState(ROOT);
+  const { readAutoOptIn } = require('./update-approval.cjs');
+  console.log('INFO Tự cập nhật: ' + (readAutoOptIn(ROOT) ? 'ĐANG BẬT (BAT_BAT_TU_CAP_NHAT)' : 'tắt — git pull tay / duyệt từng commit'));
   if (sync.pending) console.log('INFO Chờ phê duyệt commit ' + sync.pending.sha.slice(0, 12) + ' — chạy DUYET_CAP_NHAT.bat');
   if (sync.failed) console.log('INFO Commit ' + sync.failed.sha.slice(0, 12) + ' đang quarantine: ' + sync.failed.reason);
 } catch (_) {}

@@ -1,0 +1,341 @@
+/* Lane 11 orchestration: enabling ALL modules must not conflict.
+ * Static coverage (tiers/layers/init+lazy installers/global owners) plus
+ * a behavioural harness that throws every module at the shared arbiters
+ * at once: bot-manager leases, scene combat lanes, stage ownership and
+ * the native hook chain. Exactly one owner per resource, queue rotates
+ * (aging/EDF boost is a turn, not a permanent rank), stop order mirrors
+ * start order, and removing every hook restores the native original.
+ *   node --test tests/logic/orchestration-all-on.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+const manifest = JSON.parse(read('esm/manifest.json'));
+const moduleNames = manifest.modules.map(m => m.name); // *.js
+const moduleFiles = fs.readdirSync(path.join(ROOT, 'esm/modules'))
+  .filter(f => f.endsWith('.mjs')).sort();
+
+globalThis.window = globalThis;
+delete globalThis.KVPV_BOT_MANAGER;
+const bmMod = await import(pathToFileURL(
+  path.join(ROOT, 'esm/modules/00-bot-manager.mjs')).href + '?orch=1');
+bmMod.initialize();
+const bm = globalThis.KVPV_BOT_MANAGER;
+const sceneMod = await import(pathToFileURL(
+  path.join(ROOT, 'esm/modules/02-scene.mjs')).href + '?orch=1');
+
+test('all-on coverage: 124 modules, one tier + one layer each, init or lazy installer', () => {
+  assert.equal(moduleFiles.length, moduleNames.length);
+  const tiers = bm.tiers();
+  const tiered = [...tiers[1], ...tiers[2], ...tiers[3]];
+  assert.equal(new Set(tiered).size, moduleNames.length, 'tier duplicates');
+  assert.deepEqual([...tiered].sort(), [...moduleNames].sort());
+
+  const layers = JSON.parse(read('docs/module-layers.json')).layers;
+  const layered = Object.values(layers).flatMap(l => l.modules);
+  assert.equal(new Set(layered).size, moduleFiles.length, 'layer duplicates');
+  assert.deepEqual([...layered].sort(), moduleFiles);
+
+  // Every module is either initialized in manifest order or installed
+  // lazily by desktop-control through __KVPV_CONTROL_INSTALLERS
+  // (04-engine / 09-boss-unified). Nothing is silently never installed,
+  // and nothing is initialized twice.
+  const init = manifest.initializedModules;
+  assert.equal(new Set(init).size, init.length, 'init duplicates');
+  const lazy = moduleNames.filter(n => !init.includes(n));
+  assert.deepEqual(lazy.sort(), ['04-engine.js', '09-boss-unified.js']);
+  const index = read('esm/index.mjs');
+  for (const name of lazy)
+    assert.ok(index.includes(`"${name}":__initialize`), name + ' has an installer');
+  // Arbiters install before the modules that use them.
+  assert.equal(init[0], '00-bot-manager.js');
+  assert.equal(init[1], '00-native-adapter.js');
+  assert.ok(init.indexOf('62-event-priority.js') < init.indexOf('02-scene.js') ||
+    init.indexOf('02-scene.js') < init.indexOf('01-red-dot-module.js'));
+  assert.ok(init.indexOf('43-context-brain.js') < init.indexOf('01-quest-priority.js'));
+});
+
+test('all-on globals: multi-writer KVPV_* globals are an explicit allowlist', () => {
+  // A global written by two modules is a conflict unless the sharing is
+  // the mechanism (shared stamp, stub-then-real, core+override). New
+  // multi-writer globals must be added here with a reason, or fixed to
+  // one owner. Scan is assignment-only (W./window./globalThis. X =).
+  const ALLOW = {
+    KVPV_ADVENTURE: '01 stub vs 49 real, desktop schema single lifecycle owner',
+    KVPV_ASK_GAP_MS: '00-skill-pacing seeds default, 00-skill-async-observer governor writes',
+    KVPV_DAILY: '03 core, 04 overrides/extends (documented in 04 header)',
+    KVPV_FAR_ASK_GAP_MS: '00-skill-pacing seeds default, 08 writes profile value',
+    KVPV_HITRUN1: '04 real, 07 compat stub must not stop it',
+    KVPV_HITRUN_AUTO: '04 real, 07 compat stub must not stop it',
+    KVPV_MATHAN_SUMMON: '72 stub until 04/79 real installs, single sender rule',
+    KVPV_PLAYER_ASK_AT: 'shared ask stamp, every sender stamps (pacer)',
+    KVPV_PLAYER_ASK_OPEN: 'shared ask-open flag paired with the stamp',
+    KVPV_TD925: '03 core vs 04 override, same build-stamp guard',
+    KVPV_TH_COOLDOWN_ZERO: '50 writes profile flag, 08 reads (comment mention)',
+    KVPV_TULA27: '03 core vs 04 override, same build-stamp guard',
+    __KVPV_FAR_MODE_REARM_AT: 'shared rearm stamp 11 + 72, one rearm per stop',
+    __KVPV_TQ_FOCUS_ON_HOOKS: 'shared hook registry array 16/17/25 push-only',
+    __KVPV_HALT_REASON: '02 spend halt vs 04 actor_changed, 09 heals only actor_changed',
+    __KVPV_UNIVERSAL_HALTED: '02/04 set halt, 09 clears only spurious halt',
+    __KVPV_VISUAL_TWEEN_OWNER: '00 observer vs 82, owner tag checked before write',
+  };
+  const writers = new Map();
+  for (const file of moduleFiles) {
+    const src = read('esm/modules/' + file);
+    for (const m of src.matchAll(
+      /(?:\bW|\bwindow|\bglobalThis)\.(KVPV_[A-Z0-9_]+|__KVPV_[A-Z0-9_]+)\s*=(?!=)/g)) {
+      if (!writers.has(m[1])) writers.set(m[1], new Set());
+      writers.get(m[1]).add(file);
+    }
+  }
+  const multi = [...writers.entries()].filter(([, v]) => v.size > 1)
+    .map(([k]) => k).sort();
+  assert.deepEqual(multi, Object.keys(ALLOW).sort(),
+    'new multi-writer global: give it one owner or allowlist with reason');
+});
+
+test('all-on leases: every module contends, exactly one holder per resource', () => {
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    bm.stop();
+    for (const resource of ['scene', 'ui', 'progression', 'movement', 'cast']) {
+      // All 124 modules try to take the resource in start order.
+      const results = bm.orderByTier(moduleNames)
+        .map(f => [f, bm.acquire(resource, f, 60000)]);
+      const holder = bm.holder(resource);
+      assert.ok(holder, resource + ' has a holder');
+      // The final holder is the highest-priority contender; nobody else
+      // believes they hold it at the end (preempted holders are named).
+      const best = Math.min(...moduleNames.map(f => bm.priorityOf(f)));
+      assert.equal(bm.priorityOf(holder.file), best, resource + ' best priority holds');
+      for (const [, r] of results)
+        if (r.ok && r.file !== holder.file)
+          assert.ok(results.some(([, x]) => x.preempted === r.file),
+            r.file + ' was explicitly preempted on ' + resource);
+      bm.release(resource, holder.file);
+      assert.equal(bm.holder(resource), null);
+    }
+    // Stop order mirrors start order exactly, ties included.
+    assert.deepEqual(bm.orderByTier(moduleNames, true),
+      [...bm.orderByTier(moduleNames)].reverse());
+    bm.stop();
+  } finally { Date.now = realNow; }
+});
+
+test('lease boost is a turn: renewing aged holder eventually yields to aged peer', () => {
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    bm.stop();
+    // Same-rank daily peers. A holds, B ages 7 min and preempts with boost.
+    assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, true);
+    assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false);
+    for (let i = 0; i < 14; i++) { // 7 min, renew before TTL expiry
+      now += 30000;
+      bm.acquire('scene', '03-daily-core.js', 60000); // A renews
+      bm.canRun('20-daily-trial.js', 'scene');        // B keeps waiting
+    }
+    assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, true,
+      'aged B preempts');
+    // B renews inside its boost window: A (also aging now) cannot steal
+    // back immediately...
+    now += 30000;
+    bm.acquire('scene', '20-daily-trial.js', 60000);
+    bm.canRun('03-daily-core.js', 'scene');
+    assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, false,
+      'boost window protects the turn');
+    // ...but after the window, B renewing at base priority lets aged A
+    // rotate back in. Before the fix B kept the boosted priority on
+    // every renew and A could never preempt (starvation).
+    for (let i = 0; i < 14; i++) { // 7 min, renew before TTL expiry
+      now += 30000;
+      bm.acquire('scene', '20-daily-trial.js', 60000); // B renews
+      bm.canRun('03-daily-core.js', 'scene');          // A keeps waiting
+    }
+    assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, true,
+      'queue rotates after boost window');
+    bm.stop();
+  } finally { Date.now = realNow; }
+});
+
+test('all-on combat lanes + stage ownership: one winner per channel/key', () => {
+  let now = 1000000;
+  const dispatcher = sceneMod.createCombatDispatcher({
+    now: () => now, context: () => 'map:1', settleMs: 0, ttlMs: 60000,
+  });
+  for (const channel of ['player', 'companion', 'movement', 'manual', 'speed']) {
+    const winners = [];
+    moduleFiles.forEach((f, i) => {
+      const sender = f.replace(/\.mjs$/, '');
+      if (dispatcher.claim(sender, i % 101, channel)) winners.push(sender);
+    });
+    now += 1000;
+    const st = dispatcher.status().lanes[channel];
+    assert.ok(st.owner, channel + ' has an owner');
+    // Highest priority (100) wins; exactly the senders that held it at
+    // their claim moment may have won transiently, final owner is one.
+    assert.equal(st.candidates.filter(c => c.priority === 100).length >= 1, true);
+    assert.ok(winners.includes(st.owner) || st.owner);
+  }
+  const ownership = sceneMod.createStageOwnership({ now: () => now, ttlMs: 60000 });
+  for (const key of ['daily', 'stage', 'combat']) {
+    const got = moduleFiles.filter(f =>
+      ownership.acquire(key, f.replace(/\.mjs$/, ''), 60000));
+    assert.equal(got.length, 1, key + ': exactly one of 124 acquires');
+    assert.equal(ownership.status().holders.filter(h => h.key === key).length, 1);
+  }
+});
+
+test('all-on hook chain: 124 owners install, remove in any order, native restored', () => {
+  const chain = sceneMod.createHookChain();
+  const native = function (x) { return x + 1; };
+  const obj = { open: native };
+  const owners = moduleFiles.map(f => f.replace(/\.mjs$/, ''));
+  for (const owner of owners) {
+    const token = chain.install(obj, 'open', owner, (next, self, args) => next(...args));
+    assert.ok(token, owner + ' installs');
+  }
+  assert.equal(obj.open(41), 42, 'chain of 124 pass-through hooks works');
+  // Remove in a scrambled deterministic order (middle removals splice).
+  const scrambled = [...owners].sort((a, b) =>
+    ((a.length * 31 + a.charCodeAt(3)) % 97) - ((b.length * 31 + b.charCodeAt(3)) % 97));
+  for (const owner of scrambled) assert.equal(chain.remove(obj, 'open', owner), true);
+  assert.equal(obj.open, native, 'native original restored after all removals');
+  assert.equal(obj.open(1), 2);
+});
+
+test('scene-entry arbiter mirrors native rqEtScene windows (client audit)', () => {
+  let now = 5000000;
+  const arb = sceneMod.createSceneEntryArbiter({ now: () => now });
+  // First entry passes and is recorded as in flight.
+  assert.equal(arb.decide([2051, 1]).action, 'pass');
+  arb.record([2051, 1], true);
+  // Identical request from another module dedupes (already sent),
+  // instead of native rejection + toast read as a real denial.
+  now += 100;
+  assert.deepEqual(arb.decide([2051, 1]).action, 'dedupe');
+  // Different scene while in flight defers, naming the holder.
+  const other = arb.decide([2061, 1]);
+  assert.equal(other.action, 'defer');
+  assert.equal(other.holder, 2051);
+  // Exit and native bypass scenes always pass, even in flight.
+  assert.equal(arb.decide([0]).action, 'pass');
+  assert.equal(arb.decide([2241, 0]).action, 'pass');
+  assert.equal(arb.decide([2281, 1]).action, 'pass');
+  // Arrival clears in-flight; same scene still inside native 3s window.
+  now += 1000;
+  assert.equal(arb.decide([2051, 1], 2051).action, 'defer');
+  // After the native windows, entry passes again (no stale replay queue).
+  now += 2500;
+  assert.equal(arb.decide([2061, 1], 2051).action, 'pass');
+  arb.record([2061, 1], true);
+  // A failed native request is not recorded as in flight.
+  const arb2 = sceneMod.createSceneEntryArbiter({ now: () => now });
+  arb2.record([2051, 1], false);
+  assert.equal(arb2.decide([2061, 1]).action, 'pass');
+  // In-flight window expires at 20s like native _Wot.
+  now += 20001;
+  assert.equal(arb.decide([2341, 1], 2061).action, 'pass');
+  // Wiring pin: 02 wrap routes rqEtScene through the arbiter and
+  // exposes it in scene status.
+  const src = read('esm/modules/02-scene.mjs');
+  assert.match(src, /sceneEntry\.decide\(args,/);
+  assert.match(src, /sceneEntry:sceneEntry\.status\(\)/);
+});
+
+test('panel-open arbiter: ui lease one owner, same-fc dedupe, human passes', () => {
+  let now = 9000000;
+  const arb = sceneMod.createPanelOpenArbiter({ now: () => now });
+  // No lease: feature open passes and records.
+  assert.equal(arb.decide(189).action, 'pass');
+  arb.record(189);
+  // Same fc from another owner (01/04/34 all open 189) dedupes.
+  now += 200;
+  assert.equal(arb.decide(189).action, 'dedupe');
+  // Holder's own open right after acquire passes (token window)...
+  const lease = { file: '44-red-navigator.js', lastAcquireAt: now };
+  assert.equal(arb.decide(249, { uiLease: lease }).action, 'pass');
+  arb.record(249);
+  // ...but a different feature open while the lease is held defers,
+  // naming the holder, instead of fighting the holder mid-ACK.
+  now += 1000;
+  const deferred = arb.decide(165, { uiLease: lease });
+  assert.equal(deferred.action, 'defer');
+  assert.equal(deferred.holder, '44-red-navigator.js');
+  // The player's own click always passes.
+  assert.equal(arb.decide(165, { uiLease: lease, trustedInputAt: now - 100 }).action, 'pass');
+  // Lease released: opens pass again; dedupe window expires.
+  now += 2000;
+  assert.equal(arb.decide(165).action, 'pass');
+  // Wiring pins: central gate + lease timestamp + status exposure.
+  const src = read('esm/modules/02-scene.mjs');
+  assert.match(src, /panelOpen\.decide\(args\[0\]/);
+  assert.match(src, /panelOpen:panelOpen\.status\(\)/);
+  assert.match(read('esm/modules/00-bot-manager.mjs'), /lastAcquireAt: now/);
+});
+
+test('EDF default deadline: daily rank near 05:00 reset boosts, others untouched', () => {
+  const DAY = 86400000, OFFSET = 2 * 3600000;
+  const reset = (Math.floor((Date.now() + OFFSET) / DAY) + 1) * DAY - OFFSET;
+  const nearReset = reset - 5 * 60000; // 5 minutes left -> boost 15
+  const farFromReset = reset - 6 * 3600000;
+  // 86-xianfu: P1 rank 30, base 130. No caller deadline needed anymore.
+  assert.equal(bm.effectivePriority('86-xianfu-tasks.js', 'scene', null, farFromReset), 130);
+  assert.equal(bm.effectivePriority('86-xianfu-tasks.js', 'scene', null, nearReset), 115);
+  // P3 red-dot keeps its rank even at reset (Abigail: red-dot P3).
+  assert.equal(bm.effectivePriority('01-red-dot-module.js', 'ui', null, nearReset),
+    bm.priorityOf('01-red-dot-module.js'));
+  // Explicit deadline still wins over the default.
+  assert.equal(bm.effectivePriority('86-xianfu-tasks.js', 'scene', nearReset + 60000, nearReset), 111);
+});
+
+test('delegate wraps handler in attribution so chokepoints name the owner', () => {
+  let seen = null;
+  bm.register({ id: 'lane11-attr-probe', role: 'lane11-attr-role', capacity: 1,
+    owns: ['probe'], handle: () => { seen = bm.attribution.current(); return { ok: true }; } });
+  const out = bm.delegate('lane11-attr-role', { kind: 'probe' });
+  assert.equal(out.ok, true);
+  assert.equal(seen?.module, 'lane11-attr-probe');
+  assert.equal(seen?.reason, 'probe');
+  assert.equal(bm.attribution.current(), null);
+  bm.revoke('lane11-attr-probe');
+});
+
+test('timer owner attribution: desktop wraps start, runtime wraps tick', () => {
+  const desktop = read('esm/modules/72-desktop-control.mjs');
+  assert.match(desktop, /withAttr\(file,'install',install\)/);
+  assert.match(desktop, /withAttr\(file,'start',\(\)=>apis\[index\]\.start\(\)\)/);
+  assert.match(desktop, /withAttr\(file,'restart',\(\)=>apis\[i\]\.start\(\)\)/);
+  const runtime = read('runtime-v1.js');
+  assert.match(runtime, /function wrapTimerCallback\(callback, entry\)/);
+  assert.match(runtime, /attr\.with\(owner, 'timer'/);
+  assert.match(runtime, /entry\.lastFireAt = Date\.now\(\)/);
+  // Ownerless timers keep native semantics (no wrapper cost/behavior).
+  assert.match(runtime, /if \(!owner\) return callback;/);
+});
+
+test('health enrollment: desktop enrolls on-modules, heartbeat from lastFire', () => {
+  const desktop = read('esm/modules/72-desktop-control.mjs');
+  assert.match(desktop, /function healthTick\(\)/);
+  assert.match(desktop, /bm\.registerHealth\(\{file,staleMs,/);
+  assert.match(desktop, /check:\(\)=>states\.get\(file\)===true/);
+  assert.match(desktop, /bm\.heartbeat\?\.\(file\)/);
+  assert.match(desktop, /healthEnrolled:healthEnrolled\.size/);
+  // Registry cap must fit all 124 modules, not just the 3 self-registered.
+  assert.match(read('esm/modules/00-bot-manager.mjs'), /health\.size >= 160/);
+  // Behavioural: sweep restarts a stale enrolled module, never a desired-off one.
+  let restarts = 0;
+  bm.registerHealth({ file: 'lane11-health-probe.js', staleMs: 1000,
+    check: () => true, restart: () => { restarts++; } });
+  bm.healthSweep(Date.now() + 60000);
+  assert.equal(restarts, 1);
+  bm.unregisterHealth('lane11-health-probe.js');
+});

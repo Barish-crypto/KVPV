@@ -20,7 +20,7 @@ test('choose returns allowed/activity that shadowSample consumes', () => {
 test('context panels carry popup skip reasons from statusLite', () => {
   assert.match(popups, /function statusLite\(\)\{return \{enabled:S\.enabled,reason:S\.reason/);
   assert.match(popups, /skipped:S\.skipped\.slice\(0,8\)\.map\(x=>x\.id\+':'\+x\.reason\)/);
-  assert.match(popups, /Object\.freeze\(\{start,stop,status,statusLite,sync:schedule,beforeTask,/);
+  assert.match(popups, /Object\.freeze\(\{start,stop,status,statusLite,summary,sync:schedule,beforeTask,/);
   assert.match(src, /W\.KVPV_CONFIRM_POPUPS\?\.statusLite\?\.\(\)/);
   assert.match(src, /popup chờ: '\+ctx\.panels\.popupSkipped\.join\(','\)/);
 });
@@ -82,4 +82,8 @@ test('stuck panel requires isShow, not just isOpen', () => {
   // Permanent HUD panels are in native isPowerModeUnClose; not stuck.
   assert.match(src, /ui\.isPowerModeUnClose\?\.\(id\)===true/);
   assert.match(src, /panelsCache\.unclose\.includes\(id\)/);
+  assert.match(src, /676:'ket-noi-lai'/);
+  assert.match(src, /panels\.openForMs\[id\]=Math\.max\(0,Date\.now\(\)-since\)/);
+  // PANEL_LABELS is one frozen module const, not rebuilt per context().
+  assert.equal((src.match(/PANEL_LABELS=Object\.freeze/g) || []).length, 1);
 });

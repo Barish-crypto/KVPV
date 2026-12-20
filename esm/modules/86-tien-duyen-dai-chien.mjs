@@ -120,11 +120,17 @@ export function initialize(){
    // ACK never arrived. Attempts count real sends only (incremented at
    // send below); a timeout just schedules the next bounded retry.
    S.entryPending=false;
-   S.entryNextRetry=Date.now()+Math.min(30000,10000*Math.max(1,S.entryAttempts));
+   S.entryNextRetry=Date.now()+(S.entryAttempts>=6?300000:Math.min(30000,10000*Math.max(1,S.entryAttempts)));
    S.reason=S.entryAttempts>=6?'event_entry_retry_limit':'event_entry_timeout_will_retry';return false;
   }
   if(doneToday()){S.reason='done_today';return false;}
-  if(S.entryAttempts>=6){S.reason='event_entry_retry_limit';return false;}
+  if(S.entryAttempts>=6){
+   // Six failed sends used to latch the whole 25-minute window even if
+   // the server recovered minutes later. Cool down 5 minutes, then a
+   // fresh bounded batch while the window is still open.
+   if(Date.now()<S.entryNextRetry){S.reason='event_entry_retry_limit';return false;}
+   S.entryAttempts=0;
+  }
   if(Date.now()<S.entryNextRetry){S.reason='event_entry_backoff';return false;}
   if(!common()){S.reason='waiting_common_scene';return false;}
   if(hasTeam()){S.reason='leave_team_before_event_entry';return false;}
@@ -133,8 +139,12 @@ export function initialize(){
   const rpc=entryRpc();if(typeof rpc?.rqEtScene!=='function'){S.reason='native_entry_rpc_unavailable';return false;}
   const target=W._Ba?._B_?._I_t?.ins?.getIsCrossGlobal?.()===true?2813:2811;
   S.entryPending=true;S.entryAt=Date.now();S.entryMap=target;S.entrySent++;S.entryAttempts++;
-  try{const ok=rpc.rqEtScene(target);if(ok===false){S.entryPending=false;S.reason='event_entry_rejected_locally';return false;}}
-  catch(e){S.entryPending=false;throw e;}
+  try{const ok=rpc.rqEtScene(target);if(ok===false){S.entryPending=false;
+   // Local reject (transient team/cooldown) counted as an attempt and
+   // retried next tick: six rejects burned the batch in seconds.
+   S.entryNextRetry=Date.now()+(S.entryAttempts>=6?300000:Math.min(30000,10000*Math.max(1,S.entryAttempts)));
+   S.reason='event_entry_rejected_locally';return false;}}
+  catch(e){S.entryPending=false;S.entryNextRetry=Date.now()+Math.min(30000,10000*Math.max(1,S.entryAttempts));throw e;}
   S.reason='event_entry_requested';return false;
  }
 __esmLocal9=enterEvent;

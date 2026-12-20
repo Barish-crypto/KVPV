@@ -38,12 +38,13 @@ export function initialize(){
 const affiliateIds=()=>{const cfg=__getKVPV0()?.config??{};return [String(cfg.tinhThanMainId||actor||''),String(cfg.tinhThanCloneId||'')].filter(Boolean);};
 const selectedAccount=()=>affiliateIds().includes(actor);
 
-const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),requests:same?c.requests:0,confirmed:same?c.confirmed:0,last:-Infinity,reason:'waiting',error:''};
+const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),attempts:new Map(same?c.attempts:[]),requests:same?c.requests:0,confirmed:same?c.confirmed:0,last:-Infinity,reason:'waiting',error:''};
 
 // One lost reward ACK used to block every remaining arena reward row, because the
-// pending check returns before the row loop. `sent` already holds the key at send
-// time, so dropping the row cannot re-request the same reward.
-const PENDING_ACK_TIMEOUT_MS=30000;
+// pending check returns before the row loop. Dropping the pending unblocks the
+// other rows; the timed-out row itself retries bounded (native state still 0 =
+// unclaimed) instead of losing the reward for the whole day.
+const PENDING_ACK_TIMEOUT_MS=30000,MAX_SENDS_PER_KEY=3;
 
 const m=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Yo?.marryFight?._Z9t?.ins)),"m"),r=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Yo?.marryFight?._qGt?.ins)),"r");
 
@@ -55,8 +56,9 @@ if(!selectedAccount()||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KV
 
 const model=m(),rpc=r();if(!model||!rpc)return;
 
-if(S.pending){const p=S.pending,d=model.getDailyState?.(),ok=p.kind==='rank'?model.getSegAwdState?.(p.id)===2:d?.seg===p.id&&d?.state===2;if(ok){S.pending=null;S.confirmed++;}else if(Date.now()-Number(p.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;S.reason='reward_ack_timeout_no_retry';return;}else{S.reason='waiting_reward_ack_no_retry';return;}}
+if(S.pending){const p=S.pending,d=model.getDailyState?.(),ok=p.kind==='rank'?model.getSegAwdState?.(p.id)===2:d?.seg===p.id&&d?.state===2;if(ok){S.pending=null;S.confirmed++;}else if(Date.now()-Number(p.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;if(p.key&&Number(S.attempts.get(p.key)||0)<MAX_SENDS_PER_KEY)S.sent.delete(p.key);S.reason='reward_ack_timeout_retry';return;}else{S.reason='waiting_reward_ack_no_retry';return;}}
 
+for(const k of S.sent)if(!k.startsWith(day()+'/')){S.sent.delete(k);S.attempts.delete(k);}
 const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<2000)return;
 
 const wife=model.getWifeInfo?.();if(!Array.isArray(wife)||wife.length<2){S.reason='waiting_couple_data';return;}
@@ -65,11 +67,11 @@ const rows=model.getSegAwdInfos?.()??W._ft?._KXh?.ins?.geArenatCfg?.()??[];
 
 for(const row of rows){const id=Number(row?.[0]),key=day()+'/rank/'+id;if(!Number.isSafeInteger(id)||id<=0||model.getSegAwdState?.(id)!==0||S.sent.has(key)||typeof rpc.GetMarryArenaSegAward!=='function')continue;
 
-S.sent.add(key);S.pending={kind:'rank',id,at:Date.now()};S.last=Date.now();S.requests++;rpc.GetMarryArenaSegAward(id);S.reason='claim_rank_reward';return;}
+S.sent.add(key);S.attempts.set(key,Number(S.attempts.get(key)||0)+1);S.pending={kind:'rank',id,key,at:Date.now()};S.last=Date.now();S.requests++;rpc.GetMarryArenaSegAward(id);S.reason='claim_rank_reward';return;}
 
 const d=model.getDailyState?.(),id=Number(d?.seg),key=day()+'/daily/'+id;
 
-if(Number.isSafeInteger(id)&&id>0&&d?.state===0&&model.hasDailyAwd?.()===true&&!S.sent.has(key)&&typeof rpc.GetMarryArenaDailyAward==='function'){S.sent.add(key);S.pending={kind:'daily',id,at:Date.now()};S.last=Date.now();S.requests++;rpc.GetMarryArenaDailyAward(id);S.reason='claim_daily_reward';return;}
+if(Number.isSafeInteger(id)&&id>0&&d?.state===0&&model.hasDailyAwd?.()===true&&!S.sent.has(key)&&typeof rpc.GetMarryArenaDailyAward==='function'){S.sent.add(key);S.attempts.set(key,Number(S.attempts.get(key)||0)+1);S.pending={kind:'daily',id,key,at:Date.now()};S.last=Date.now();S.requests++;rpc.GetMarryArenaDailyAward(id);S.reason='claim_daily_reward';return;}
 
 S.reason='no_ready_rank_or_daily_reward';
 
@@ -81,7 +83,7 @@ function stop(){if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearI
 __esmLocal5=stop;
 
 
-W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal6=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,pending:S.pending,sent:[...S.sent].slice(-200),requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
+W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal6=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,pending:S.pending,sent:[...S.sent].slice(-200),attempts:[...S.attempts].slice(-200),requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 
 S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,2000);tick();
 

@@ -108,6 +108,13 @@ export function initialize(){
 
       if(tool.checkItemCanUseOrNotice(item,false)!==true){S.done.push(key);S.history.push({id,uid,before:item[1],after:item[1],skipped:'native_not_usable'});continue;}
 
+      // Economy gate even for this pre-approved finite session: a target
+      // that turns out to be KNB/currency/manual-gift/protected never opens.
+      const useGuard=W.KVPV_ITEM_USE_GUARD;
+      if(typeof useGuard?.check!=='function'){S.reason='item_use_guard_missing';return;}
+      const useVerdict=useGuard.check(id,null,uid);
+      if(useVerdict?.blocked){S.done.push(key);S.history.push({id,uid,before:item[1],after:item[1],skipped:useVerdict.reason||'item_use_blocked'});continue;}
+
       S.pending={id,uid,before:item[1],at:Date.now()};S.requests++;S.reason='use_requested';
 
       rpc.c2sUseBagItem(Number(uid),id,1);return;

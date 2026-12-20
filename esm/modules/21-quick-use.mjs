@@ -65,6 +65,7 @@ export function initialize(){
   const S={enabled:true,timer:null,soon:null,hook:null,busy:false,
 
     sent:new Set(carry?.actor===actor?carry.keys:[]),requests:carry?.actor===actor?carry.requests:0,
+    failures:new Map(),
 
     lastItem:null,reason:'starting',lastError:'',history:[]};
 
@@ -142,7 +143,14 @@ __esmLocal8=attach;
 
       // Fireworks matches are accumulated for Lễ Hội Pháo Hoa layers:
       // never auto-use them from the quick-use popup.
-      const itemName=W._et?.getNameById?.(id)??W._et?.getCfgById?.(id)?.[1]??'';
+      let itemName='';try{itemName=W._et?.getNameById?.(id)??W._et?.getCfgById?.(id)?.[1]??'';}catch(_){itemName='';}
+      // Shared economy gate (00-spending-policy): KNB/choice-box/no-touch/
+      // self-choice/protected items never auto-use. Guard absent = fail
+      // closed, never pass (init order installs it before this module).
+      const useGuard=W.KVPV_ITEM_USE_GUARD;
+      if(typeof useGuard?.check!=='function'){S.reason='item_use_guard_missing';return;}
+      const useVerdict=useGuard.check(id,itemName,uid);
+      if(useVerdict?.blocked){S.reason=useVerdict.reason||'item_use_blocked';return;}
       // Reward-choice box/materials (exact IDs): quick-use opening panel
       // 138 was the live Linh Dực incident opener. Never press Use.
       if(W.KVPV_REWARD_GUARD?.check?.(id)?.blocked||
@@ -166,8 +174,20 @@ __esmLocal8=attach;
       S.busy=true;S.lastItem={id,uid:String(uid),count};S.requests++;S.reason='native_use_requested';note('USE-REQUEST',S.lastItem);
 
       // Mark as sent only after the native call succeeds. A throw means the
-      // request was never delivered and the item must remain eligible.
-      popup._M_0();
+      // request was never delivered and the item stays eligible, but retries
+      // are bounded per key: 3 throws and this stack is given up on, never
+      // a 1s throw loop forever.
+      try{popup._M_0();}
+      catch(e){S.lastError=String(e?.message||e);
+        const n=(S.failures.get(key)||0)+1;
+        if(n>=3){S.failures.delete(key);S.sent.add(key);
+          while(S.sent.size>500)S.sent.delete(S.sent.values().next().value);
+          S.reason='use_failed_gave_up';note('USE-FAILED-GAVE-UP',S.lastItem);}
+        else{S.failures.set(key,n);
+          while(S.failures.size>500)S.failures.delete(S.failures.keys().next().value);
+          S.reason='use_failed_retry';}
+        return;}
+      S.failures.delete(key);
       S.sent.add(key);while(S.sent.size>500)S.sent.delete(S.sent.values().next().value);
 
     }catch(e){S.lastError=String(e?.message||e);S.reason='error';}

@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Bấm hộp xác nhận an toàn. KVPV_CONFIRM_POPUPS, chạy trước quick-use và trước task cảnh.
  * Chỉ bấm nút label khớp "dong y" và nút đang bật. Đọc nội dung hộp.
- * Chữ knb, nguyen bao, yuanbao, ingot, nap tien, thanh toan, mua, tieu hao, chi phi thì để người chơi tự bấm. allowKNB=false, phí không rõ để manual.
+ * Chữ knb, nguyen bao, tien ngoc, kim cuong, yuanbao, ingot, nap tien, thanh toan, mua, tieu hao, tieu ton, phi (trừ mien phi), gia mua/ban, su dung vat pham thì để người chơi tự bấm, kể cả khi hộp ghi Chi tiêu 0. Label Đồng ý (-số lớn) là phí trong nút, không bấm (đếm ngược âm vài giây thì vẫn bấm). allowKNB=false, phí không rõ để manual.
  * Dung luyện: không chạy handler gốc (tự chọn cả đồ bậc cao); chỉ gửi c2sOneKeyFusion với đồ qua KVPV_SMELT_GUARD (bậc<=10, sao<=1), không có đồ an toàn thì đóng hộp. Hộp kết quả trận và lời mời tổ đội miễn phí khi đúng panel gốc. Poll 200 ms.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
@@ -97,6 +97,10 @@ export function initialize(){
 
   const norm=__captureESMFunction((__esmLocal3=(text=>String(text??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').trim().toLowerCase())),"norm");
 
+  // Parenthesized figure is normally a countdown, which overshoots
+  // negative live ("Dong y (-1)" on the failure popup, 2026-12-15);
+  // a large negative figure is a cost baked into the button label and
+  // is rejected in tick() before any agree click (lane 20 safety).
   const agree=__captureESMFunction((__esmLocal4=(button=>button&&button.visible!==false&&button.disabled!==true&&button.gray!==true&&/^dong y\s*(?:\(\s*-?\d+(?:\.\d+)?\s*\))?$/.test(norm(button.label)))),"agree");
   const disconnectNotice=(id,title,content)=>{const heading=norm(title);const body=norm(content);return S.disconnectAuto===true&&id===675&&(!heading||/nhac nho/.test(heading))&&/^ngat ket noi voi server\s*!?\s*$/.test(body);};
   function confirmDisconnect(panel){const id=675,button=panel?.okBtn;
@@ -144,12 +148,27 @@ __esmLocal5=detach;
     const since=prev?.panel===panel&&prev.reason===reason&&now-(prev.lastAt||0)<5000?prev.since:now;
     S.skipSeen.set(id,{panel,generation,reason,since,lastAt:now});
     if(S.skipSeen.size>200)S.skipSeen.delete(S.skipSeen.keys().next().value);
-    if(now-since<S.skippedCloseMs)return false;
+    // Native confirm dialog countdown (param[9]) auto-clicks ok at zero:
+    // a skipped paid/unverified box with "Dong y(n)" must be declined now,
+    // not after the dwell, or the game spends by itself.
+    const countdown=/\(\s*\d+\s*\)\s*$/.test(String(panel?.okBtn?.label??''));
+    if(!countdown&&now-since<S.skippedCloseMs)return false;
     if(id===675&&S.disconnectAuto!==true)return false;
     if(now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
-    if(typeof manager?.close!=='function'||!closeOnce(id,panel))return false;
-    manager.close(id);S.requests++;S.reason='skipped_panel_closed';
-    S.history.push({at:now,id,kind:'skipped_panel_close',skipReason:reason,dwellMs:now-since});
+    const cancel=panel?.cancelBtn;
+    const canCancel=cancel&&cancel.visible!==false&&typeof cancel.event==='function';
+    if(!canCancel&&typeof manager?.close!=='function')return false;
+    if(!closeOnce(id,panel))return false;
+    // Decline via cancelBtn when visible: native close() runs the close
+    // handler (_sBn), cancel runs p_no — the actual refusal path.
+    if(canCancel){
+      cancel.event('click');S.reason='skipped_panel_cancelled';
+      S.history.push({at:now,id,kind:'skipped_panel_cancel',skipReason:reason,dwellMs:now-since,countdown});
+    }else{
+      manager.close(id);S.reason='skipped_panel_closed';
+      S.history.push({at:now,id,kind:'skipped_panel_close',skipReason:reason,dwellMs:now-since,countdown});
+    }
+    S.requests++;
     if(S.history.length>60)S.history.shift();
     S.priorityUntil=now+10;schedule();return true;}
   function schedule(){if(!S.enabled||S.soon!==null)return;S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),0);}
@@ -182,15 +201,24 @@ __esmLocal8=attach;
   function tick(){if(!S.enabled||S.busy)return false;S.busy=true;try{
 
     const manager=ui();attach(manager);S.skipped=[];
-    const openIds=Object.keys(manager?.openTable||manager?._H$t||{}).map(Number); // one table scan per tick, shared by all loops
+    // One table scan per tick shared by all loops. Native isOpened(id) is
+    // exactly openTable[id].isOpen, so build the open set once instead of
+    // re-calling isOpened in every branch loop.
+    const table=manager?.openTable||manager?._H$t||{};
+    const openIds=Object.keys(table).map(Number);
+    const openSet=new Set(openIds.filter(id=>{const entry=table[id];
+      return entry&&'isOpen' in entry?entry.isOpen===true:manager?.isOpened?.(id)===true;}));
+    // Lane 14 record-only discovery: strange panel ids after a game update
+    // are journaled (throttled in the core), never opened/clicked here.
+    try{for(const id of openIds)W.KVPV_LEARNING?.discover('panel',String(id));}catch(_){}
 
-    if(!owned()){const panel=manager?.isOpened?.(675)===true?(manager.getPanelById?.(675)||manager.getDialogById?.(675)):null;
+    if(!owned()){const panel=openSet.has(675)?(manager.getPanelById?.(675)||manager.getDialogById?.(675)):null;
       if(panel&&disconnectNotice(675,panel.title??panel.titleTxt?.text??'',panel.contentTxt?.innerHTML??panel.contentTxt?.text??panel.content)&&confirmDisconnect(panel))return true;
       stop();S.reason='actor_or_session_changed';return;}
 
     
 
-    if(manager?.isOpened?.(118)===true&&mayClose(118)&&typeof manager.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))&&closeOnce(118,manager.getPanelById?.(118)||manager.getDialogById?.(118))){
+    if(openSet.has(118)&&mayClose(118)&&typeof manager.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))&&closeOnce(118,manager.getPanelById?.(118)||manager.getDialogById?.(118))){
 
       manager.close(118);S.requests++;S.reason='first_recharge_closed';
 
@@ -208,7 +236,7 @@ __esmLocal8=attach;
     // congratulation panel 212: close explicitly, respecting user UI.
     if(typeof manager?.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)))
       for(const id of [31,212,96]){
-        if(manager.isOpened?.(id)!==true||!mayClose(id))continue;
+        if(!openSet.has(id)||!mayClose(id))continue;
         const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id);
         if(id===31&&typeof W._Ba?._s6t?._XWn==='function'&&!(panel instanceof W._Ba._s6t._XWn))continue;
         if(id===96&&typeof W._Ba?._d6t?._MBn==='function'&&!(panel instanceof W._Ba._d6t._MBn))continue;
@@ -224,7 +252,7 @@ __esmLocal8=attach;
 
       for(const id of new Set([372,802,...openIds])){
 
-        if(manager.isOpened?.(id)!==true)continue;
+        if(!openSet.has(id))continue;
 
         const panel=manager.getDialogById?.(id)||manager.getPanelById?.(id);
 
@@ -248,7 +276,7 @@ __esmLocal8=attach;
 
       for(const id of new Set([92,...openIds])){
 
-        if(manager?.isOpened?.(id)!==true)continue;
+        if(!openSet.has(id))continue;
 
         const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id);
 
@@ -277,7 +305,7 @@ __esmLocal8=attach;
 
     for(const id of ids){
 
-      if(manager?.isOpened?.(id)!==true)continue;
+      if(!openSet.has(id))continue;
 
       const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id),button=panel?.okBtn;
 
@@ -298,8 +326,10 @@ __esmLocal8=attach;
       // serving the stale skip reason for that showing forever.
       let skipHash=5381;for(let i=0;i<rawContent.length;i++)skipHash=((skipHash<<5)+skipHash+rawContent.charCodeAt(i))|0;
       const skipSig=rawContent.length+':'+skipHash,cachedSkip=S.skipCache.get(id);
-      if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason});noteSkip(manager,id,panel,generation,cachedSkip.reason);continue;}
-      const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason});noteSkip(manager,id,panel,generation,reason);};
+      if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason,title:cachedSkip.title||''});noteSkip(manager,id,panel,generation,cachedSkip.reason);continue;}
+      const skipTitle=String(panel.titleTxt?.text||panel.tittle2?.text||panel.title||'')
+        .replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
+      const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason,title:skipTitle});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason,title:skipTitle});noteSkip(manager,id,panel,generation,reason);};
       const content=norm(rawContent);
       // Reward-choice panels are never auto-agreed, even with Chi tiêu 0.
       if(id===138||id===1766){rememberSkip('no_touch_reward_choice_panel');continue;}
@@ -329,7 +359,12 @@ __esmLocal8=attach;
 
       const result=id===1293||nativeResult;
 
-      const paidText=/\b(knb|nguyen bao|yuanbao|ingot|nap tien|thanh toan|mua|tieu hao|chi phi)\b/.test(content);
+      // "Mien phi" (free) must not trip the standalone "phi" (fee)
+      // check; every other fee/currency/item-cost phrasing blocks,
+      // even next to an explicit "Chi tieu 0" (lane 20 safety).
+      const paidScan=content.replace(/\bmien phi\b/g,'');
+      const paidText=/\b(knb|nguyen bao|tien ngoc|kim cuong|yuanbao|ingot|nap tien|thanh toan|mua|tieu hao|tieu ton|chi phi|phi|so tien|tong tien|gia mua|gia ban)\b/.test(paidScan)||
+        /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.
       const spendMatch=content.match(/chi tieu\s*[:]?\s*([0-9][0-9.,]*)/);
@@ -337,6 +372,11 @@ __esmLocal8=attach;
       const explicitFree=spendAmount===0;
 
       if((paidText||spendAmount>0)&&!result){rememberSkip('potential_currency_cost');continue;}
+      // Cost baked into the agree label: "Dong y (-100)". Countdown
+      // overshoot is only a few seconds negative; result panels close
+      // without agreeing, so they stay exempt.
+      const labelCost=Number(norm(button.label).match(/\(\s*-\s*(\d+(?:\.\d+)?)\s*\)/)?.[1]||0);
+      if(labelCost>10&&!result){rememberSkip('potential_currency_cost');continue;}
 
       const nativeGeneric=id===12&&typeof panel._aBn==='function';
       const information=id===12&&typeof panel._oBn?.run!=='function';
@@ -422,6 +462,11 @@ __esmLocal14=status;
   function statusLite(){return {enabled:S.enabled,reason:S.reason,requests:S.requests,
     disconnectAuto:S.disconnectAuto,
     skipped:S.skipped.slice(0,8).map(x=>x.id+':'+x.reason)};}
+  // One bounded line for popup/monitor: state + waiting boxes with titles.
+  function summary(){const wait=S.skipped.slice(0,4)
+      .map(x=>x.id+':'+x.reason+(x.title?' ('+x.title+')':'')).join(', ');
+    return ('popup '+(S.enabled?S.reason:'stopped')+' · requests '+S.requests+
+      (wait?' · chờ: '+wait:' · không chờ')).slice(0,240);}
 
 
   function stop(){S.enabled=false;if(S.timer!==null){(__getKVPV1()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
@@ -434,7 +479,7 @@ __esmLocal17=stop;
 __esmLocal18=start;
 
 
-  W.KVPV_CONFIRM_POPUPS=Object.freeze({start,stop,status,statusLite,sync:schedule,beforeTask,
+  W.KVPV_CONFIRM_POPUPS=Object.freeze({start,stop,status,statusLite,summary,sync:schedule,beforeTask,
     configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Confirm popups config must be an object');if(config.disconnectAuto!==undefined){if(typeof config.disconnectAuto!=='boolean')throw Error('Confirm popups disconnectAuto must be boolean');S.disconnectAuto=config.disconnectAuto;S.skipCache.clear();}if(config.skippedCloseMs!==undefined){const ms=Number(config.skippedCloseMs);if(!Number.isFinite(ms)||ms<0||ms>300000)throw Error('Confirm popups skippedCloseMs must be 0..300000');S.skippedCloseMs=ms;}schedule();return status();},
 
     setAll(value){

@@ -66,7 +66,7 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
- const S={enabled:true,timer:null,busy:false,pending:same?carry.pending:null,saved:same?carry.saved:null,seen:new Set(same?carry.seen:[]),reason:'waiting_team_inspiration',error:'',refreshAt:0,listener:null};
+ const S={enabled:true,timer:null,busy:false,pending:same?carry.pending:null,saved:same?carry.saved:null,seen:new Set(same?carry.seen:[]),entryFails:new Map(same?carry.entryFails:[]),reason:'waiting_team_inspiration',error:'',refreshAt:0,listener:null};
 
  const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._a1?._Rvn?.ins)),"model"),team=__captureESMFunction((__esmLocal2=(()=>W._Ba?._a1?._h1?.inst)),"team"),user=__captureESMFunction((__esmLocal3=(()=>W._Ba?._rJ?._O$?.ins)),"user");
 
@@ -133,11 +133,20 @@ __esmLocal11=restore;
  // suppress retry for the whole 30m inspiration window. Clear seen and
  // count the failure; after 2 failed entries for the same key, stop.
  function failEntry(p){S.pending=null;if(p?.key){S.seen.delete(p.key);
-  if(!S.entryFails)S.entryFails=new Map();
-  S.entryFails.set(p.key,(S.entryFails.get(p.key)||0)+1);}}
+  S.entryFails.set(p.key,(S.entryFails.get(p.key)||0)+1);
+  while(S.entryFails.size>32)S.entryFails.delete(S.entryFails.keys().next().value);}}
+ // Rally keys embed the inspiration expiry (server seconds); drop expired
+ // ones so a long-lived tab does not accumulate seen/entryFails forever.
+ function pruneExpired(){
+  if(S.seen.size<=16&&S.entryFails.size<=16)return;
+  const now=Number(W._Sa?.svrTime);if(!Number.isFinite(now))return;
+  const expired=k=>{const u=Number(String(k).split('/')[1]);return Number.isFinite(u)&&u<now-3600;};
+  for(const k of S.seen)if(expired(k)&&k!==S.pending?.key)S.seen.delete(k);
+  for(const k of S.entryFails.keys())if(expired(k))S.entryFails.delete(k);
+ }
  function tick(){if(__getKVPV0()?.manual===true)return;if(S.busy||!S.enabled)return;S.busy=true;try{
 
-  if(!owned())return;restore();const d=data(),m=model(),rpc=W._Ba?._sst?._Cht?.inst;
+  if(!owned())return;restore();pruneExpired();const d=data(),m=model(),rpc=W._Ba?._sst?._Cht?.inst;
 
   if(!S.pending){
 
@@ -157,7 +166,19 @@ __esmLocal11=restore;
 
   const p=S.pending;
 
-  if(!d.hasTeam||d.team!==p.team){S.reason='fight_team_changed_no_entry';if(common()&&!p.enterSent){S.pending=null;restore();}return;}
+  // Team lost/changed before entry: a brief model flicker (reconnect, team
+  // panel refresh) must not drop the rally, but a real loss must not wedge
+  // priority() forever either. The old code dropped the pending only when
+  // common && !enterSent and left the key in seen, so that inspiration
+  // window could never be re-entered; once enterSent it returned here on
+  // every tick, and inside map 3301 it also blocked the exit path below.
+  // Grace, then failEntry (clears seen, counts toward the 2-try cap).
+  // Already inside the boss map: fall through so finish/exit still runs.
+  if((!d.hasTeam||d.team!==p.team)&&!p.entered&&map()!==3301){
+   if(!p.teamLostAt)p.teamLostAt=Date.now();
+   if(Date.now()-p.teamLostAt<10000){S.reason='waiting_fight_team_restore';return;}
+   failEntry(p);restore();release();S.reason='fight_team_changed_no_entry';return;}
+  if(p.teamLostAt&&d.hasTeam&&d.team===p.team)p.teamLostAt=0;
 
   if(map()===3301){p.entered=true;scene()?.renew?.('combat');S.reason='fighting_team_boss';
 
@@ -237,7 +258,7 @@ __esmLocal13=stop;
 
  W.KVPV_GUILD_BOSS=Object.freeze({sync:tick,stop,active:__captureESMFunction((__esmLocal16=(()=>S.enabled&&!!S.pending)),"active"),priority:__captureESMFunction((__esmLocal17=(()=>S.enabled&&!!S.pending&&!S.pending.entered)),"priority"),
 
-  status:__captureESMFunction((__esmLocal18=(()=>({enabled:S.enabled,reason:S.reason,pending:S.pending,lastError:S.error,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,saved:S.saved,seen:[...S.seen]}))),"_handoff")});
+  status:__captureESMFunction((__esmLocal18=(()=>({enabled:S.enabled,reason:S.reason,pending:S.pending?{...S.pending}:null,lastError:S.error,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,saved:S.saved,seen:[...S.seen],entryFails:[...S.entryFails]}))),"_handoff")});
 
  // Keep the exact native battle-end listener for teardown.
 

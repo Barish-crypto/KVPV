@@ -73,6 +73,11 @@ __esmLocal3=once;
  // the whole event window. Retry the entry on a cooldown; every other step stays
  // strictly once-per-window because repeating them would double-spend.
  const ENTER_RETRY_MS=20000;
+ // Registration is the native click c2sName(1581) while enterInfo[1]===0
+ // (client panel does exactly this); it spends nothing. Once-per-window
+ // meant one swallowed click lost the whole event: re-register and
+ // re-query on the same cooldown as entry while still unregistered.
+ const REGISTER_RETRY_MS=20000;
  // The server can accept the query but still hold enterInfo for a while. One
  // query per window used to dead-end the whole event; retry on a cooldown with
  // a hard cap, keeping every other step once-per-window.
@@ -87,7 +92,7 @@ __esmLocal4=idle;
 
  function tick(){try{
 
-  if(!S.enabled||!own())return;
+  if(!S.enabled)return;if(!own()){S.reason='waiting_actor';return;}
 
   const m=model(),rpc=W._Ba?._T_t?._O3n?.ins,now=Number(W._Sa?.svrTime),state=m?.getSceneState1?.();
 
@@ -156,11 +161,9 @@ __esmLocal4=idle;
 
    if(Number(info[1])===0&&typeof W._Ba?._a2t?._P3n?.ins?.c2sName==='function'){
 
-    once(key+'/register',__captureESMFunction((__esmLocal10=(()=>W._Ba._a2t._P3n.ins.c2sName(1581))),""));
+    const regAt=Number(attempts[key+'/register']||0);
 
-    
-
-    if(typeof m.reqInfo==='function')once(key+'/register-query',__captureESMFunction((__esmLocal11=(()=>m.reqInfo(0,0))),""));
+    if(!regAt||Date.now()-regAt>=REGISTER_RETRY_MS){delete attempts[key+'/register'];delete attempts[key+'/register-query'];S.registerRetries=(S.registerRetries||0)+1;once(key+'/register',__captureESMFunction((__esmLocal10=(()=>W._Ba._a2t._P3n.ins.c2sName(1581))),""));if(typeof m.reqInfo==='function')once(key+'/register-query',__captureESMFunction((__esmLocal11=(()=>m.reqInfo(0,0))),""));}
 
     S.reason='registration_requested_wait_server';
 
@@ -188,7 +191,7 @@ __esmLocal5=tick;
 __esmLocal13=stop;
 
 
- W.KVPV_KIEM_KHIEU=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal14=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,window:S.window,registered:S.registered,inside:S.inside,claimed:S.claimed,pending:S.pending,infoRetries:S.infoRetries,lastInfoAt:S.lastInfoAt,infoRetryMs:INFO_RETRY_MS,infoRetryMax:INFO_RETRY_MAX,nativeCombat:true}))),"status"),_handoff:__captureESMFunction((__esmLocal15=(()=>({actor,attempts:{...attempts}}))),"_handoff")});
+ W.KVPV_KIEM_KHIEU=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal14=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,window:S.window,registered:S.registered,inside:S.inside,claimed:S.claimed,pending:S.pending,infoRetries:S.infoRetries,lastInfoAt:S.lastInfoAt,registerRetries:S.registerRetries||0,registerRetryMs:REGISTER_RETRY_MS,infoRetryMs:INFO_RETRY_MS,infoRetryMax:INFO_RETRY_MAX,nativeCombat:true}))),"status"),_handoff:__captureESMFunction((__esmLocal15=(()=>({actor,attempts:{...attempts}}))),"_handoff")});
 
  {const schedule=__getKVPV4()?.timers?.setInterval??W.setInterval;if(typeof schedule==='function')S.timer=schedule(tick,1000);}tick();
 

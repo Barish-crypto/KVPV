@@ -1,0 +1,290 @@
+/* Lane-12 QA harness pins: deterministic timers/world, bounded capture,
+ * full-profile boot and known-failure classification. No live game/network. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { createRequire } from 'node:module';
+
+const require = createRequire(import.meta.url);
+const { makeHarness } = require('../../tools/runtime-console.cjs');
+const { parseArgs, KNOWN_PENDING } = require('../../tools/qa-simulation.cjs');
+
+test('qa: exact advance fires every period in chronological order', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const order = [];
+  harness.sandbox.setTimeout(() => order.push('c300'), 300);
+  harness.sandbox.setInterval(() => order.push('i100'), 100);
+  harness.sandbox.setTimeout(() => order.push('a100'), 100);
+  const drive = harness.advanceExact(350);
+  assert.equal(drive.truncated, false);
+  assert.deepEqual(order, ['i100', 'a100', 'i100', 'c300', 'i100']);
+});
+
+test('qa: coarse advance coalesces sub-step periods (day compression)', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  let fires = 0;
+  harness.sandbox.setInterval(() => { fires++; }, 10);
+  harness.advance(1000, 1);
+  assert.equal(fires, 1);
+});
+
+test('qa: frame advance measures batch overrun', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  harness.sandbox.setInterval(() => {
+    const until = performance.now() + 20;
+    while (performance.now() < until) { /* busy callback */ }
+  }, 10);
+  harness.advanceFrames(50, { frameMs: 16.7 });
+  const metrics = harness.report().metrics;
+  assert.equal(metrics.frames, 3);
+  assert.ok(metrics.frameOverruns >= 1, JSON.stringify(metrics));
+  assert.ok(metrics.callbackDuration.maxMs >= 15);
+});
+
+test('qa: Laya timer identity is caller+method and scale 0 freezes native timers', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const caller = { fires: 0, tick() { this.fires++; } };
+  harness.sandbox.Laya.timer.loop(100, caller, caller.tick);
+  harness.sandbox.Laya.timer.loop(100, caller, caller.tick); // replaces, not duplicates
+  harness.advanceExact(250);
+  assert.equal(caller.fires, 2);
+  harness.mutate('laya-scale', 0);
+  harness.advanceExact(500);
+  assert.equal(caller.fires, 2);
+  harness.mutate('laya-scale', 1);
+  harness.sandbox.Laya.timer.clear(caller, caller.tick);
+  harness.advanceExact(500);
+  assert.equal(caller.fires, 2);
+});
+
+test('qa: seeded RNG is deterministic per seed', () => {
+  const a = makeHarness({ seed: 12, startMs: 0 });
+  const b = makeHarness({ seed: 12, startMs: 0 });
+  const c = makeHarness({ seed: 13, startMs: 0 });
+  const seq = harness => Array.from({ length: 8 }, () => harness.random());
+  assert.deepEqual(seq(a), seq(b));
+  assert.notDeepEqual(seq(a), seq(c));
+});
+
+test('qa: console/native capture is bounded but counts stay exact', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0, consoleLimit: 5, nativeLimit: 3 });
+  for (let i = 0; i < 20; i++) harness.sandbox.console.log('line', i);
+  for (let i = 0; i < 10; i++) harness.sandbox._v.ins.send('op', [i]);
+  const report = harness.report();
+  assert.equal(report.console.length, 5);
+  assert.equal(report.consoleCounts.log, 20);
+  assert.equal(report.socketSends.length, 3);
+  assert.equal(report.nativeCounts.socketSends, 10);
+});
+
+test('qa: world mutations drive actor/map/socket/panel state', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0, sceneRpc: true });
+  harness.mutate('dead');
+  assert.equal(harness.snapshot().world.dead, true);
+  harness.mutate('alive');
+  harness.mutate('map', { mapId: 2301, inMission: false, commonScene: true });
+  assert.equal(harness.snapshot().world.mapId, 2301);
+  harness.mutate('socket', 3);
+  assert.equal(harness.snapshot().world.socketReadyState, 3);
+  harness.mutate('panel-open', 23);
+  assert.deepEqual(harness.snapshot().world.panels, [23]);
+  harness.mutate('panel-close', 23);
+  assert.deepEqual(harness.snapshot().world.panels, []);
+});
+
+test('qa: CLI parses scenarios and known pending stays classified', () => {
+  assert.equal(parseArgs(['--scenario', 'fuzz', '--seed', '7']).scenario, 'chaos');
+  assert.equal(parseArgs(['--scenario', 'day', '--hours', '24']).hours, 24);
+  assert.ok(KNOWN_PENDING['62-resume-stage.js'].owner);
+  assert.throws(() => parseArgs(['--scenario', 'live']), /boot\|day\|chaos\|perf/);
+});
+
+test('qa: full profile boots 92 modules, no errors, result panel auto-closes', async () => {
+  const harness = makeHarness({
+    sceneRpc: true, seed: 12, startMs: Date.UTC(2026, 11, 19, 22, 0, 0) // 05:00 VN
+  });
+  const boot = harness.boot();
+  assert.equal(boot.moduleSet, 92);
+  assert.ok(boot.build);
+  await harness.advanceAsync(10_000, { mode: 'coarse', stepMs: 1000 });
+  const snapshot = harness.snapshot();
+  assert.equal(snapshot.modules.length, 92);
+  assert.equal(harness.report().errors.length, 0);
+  for (const file of snapshot.desktop.pendingModules)
+    assert.ok(KNOWN_PENDING[file], 'pending chưa classify: ' + file);
+  harness.mutate('panel-open', 23);
+  await harness.advanceAsync(3000, { mode: 'coarse', stepMs: 250 });
+  assert.deepEqual(harness.snapshot().world.panels, []);
+});
+
+test('qa client: Laya scale freezes clock without catch-up burst, scale>1 speeds it', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const caller = { fires: 0, tick() { this.fires++; } };
+  harness.sandbox.Laya.timer.loop(100, caller, caller.tick);
+  harness.advanceExact(250);
+  assert.equal(caller.fires, 2);
+  const frozenAt = harness.sandbox.Laya.timer.currTimer;
+  harness.mutate('laya-scale', 0);
+  harness.advanceExact(5000);
+  assert.equal(caller.fires, 2);
+  assert.equal(harness.sandbox.Laya.timer.currTimer, frozenAt);
+  harness.mutate('laya-scale', 1);
+  harness.advanceExact(49); // next period was 50ms away when frozen
+  assert.equal(caller.fires, 2);
+  harness.advanceExact(1);
+  assert.equal(caller.fires, 3);
+  harness.mutate('laya-scale', 2);
+  const before = harness.sandbox.Laya.timer.currTimer;
+  harness.advanceExact(100);
+  assert.ok(Math.abs((harness.sandbox.Laya.timer.currTimer - before) - 200) < 1);
+});
+
+test('qa client: hidden/focus/online mutations dispatch document+window+stage events', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox.document.addEventListener('visibilitychange', () => seen.push('doc:visibility'));
+  harness.sandbox.addEventListener('online', () => seen.push('win:online'));
+  harness.sandbox.addEventListener('offline', () => seen.push('win:offline'));
+  harness.sandbox.Laya.stage.on('visibilitychange', null, () => seen.push('stage:visibility'));
+  harness.sandbox.Laya.stage.on('blur', null, () => seen.push('stage:blur'));
+  harness.mutate('hidden', true);
+  harness.mutate('focus', false);
+  harness.mutate('online', false);
+  harness.mutate('online', true);
+  assert.deepEqual(seen, ['doc:visibility', 'stage:visibility', 'stage:blur', 'win:offline', 'win:online']);
+  assert.equal(harness.sandbox.Laya.stage._isVisibility, false);
+  assert.equal(harness.sandbox.navigator.onLine, true);
+});
+
+test('qa client: RAF pauses while hidden, socket handlers fire, openTable retains closed panel', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0, sceneRpc: true });
+  let raf = 0;
+  harness.sandbox.requestAnimationFrame(() => { raf++; });
+  harness.mutate('hidden', true);
+  harness.advanceExact(100);
+  assert.equal(raf, 0);
+  harness.mutate('hidden', false);
+  harness.advanceExact(100);
+  assert.equal(raf, 1);
+
+  const socketEvents = [];
+  harness.sandbox._v.ins.onclose = () => socketEvents.push('close');
+  harness.sandbox._v.ins.onopen = () => socketEvents.push('open');
+  harness.mutate('socket', 3);
+  harness.mutate('socket', 1);
+  assert.deepEqual(socketEvents, ['close', 'open']);
+
+  harness.mutate('panel-open', 23);
+  harness.mutate('panel-close', 23);
+  const manager = harness.sandbox._ft._Y4n.ins;
+  assert.equal(manager.isOpened(23), false);
+  assert.ok(manager.openTable[23], 'client openTable retains closed panel');
+  assert.equal(manager.openTable[23].visible, false);
+});
+
+test('qa client: socket send queues until flush, register duplicate throws, notify ACK dispatches', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0, sceneRpc: true });
+  const socket = harness.sandbox._v.ins;
+  socket.send('TXio', [0]);
+  socket.send('TdKp', null);
+  assert.equal(socket.queue.length, 2); // queued, not yet flushed/ACKed
+  harness.advanceExact(1);
+  assert.equal(socket.queue.length, 0);
+  assert.equal(harness.report().socketStats.flushed, 2);
+  harness.mutate('socket', 3);
+  socket.send('TXio', [0]);
+  harness.advanceExact(10);
+  assert.equal(socket.queue.length, 1); // offline queue survives
+  harness.mutate('socket', 1);
+  harness.mutate('socket-flush');
+  assert.equal(socket.queue.length, 0);
+
+  const received = [];
+  socket.register('TqKQ', null, tuple => received.push(tuple));
+  assert.throws(() => socket.register('TqKQ', null, () => {}), /duplicate opcode/);
+  harness.mutate('server-message', ['TqKQ', [7]]);
+  harness.mutate('server-message', ['ZZZZ', []]);
+  assert.deepEqual(received, [[7]]);
+  assert.equal(harness.report().socketStats.unhandled, 1);
+
+  const acks = [];
+  const owner = { onAck(data) { acks.push(data); } };
+  harness.sandbox._Sa.notify.on(5078, owner, owner.onAck);
+  harness.mutate('notify', [5078, [1, 2]]);
+  assert.deepEqual(acks, [[1, 2]]);
+  assert.equal(harness.sandbox._ft.GlbData.notify, harness.sandbox._Sa.notify);
+});
+
+test('qa: stuck scenario parses and socket-send-throws mutation throws', () => {
+  assert.equal(parseArgs(['--scenario', 'stuck']).scenario, 'stuck');
+  const harness = makeHarness({ seed: 12, startMs: 0, sceneRpc: true });
+  harness.mutate('socket-send-throws', true);
+  assert.throws(() => harness.sandbox._v.ins.send('TXio', []), /socket send failed/);
+  harness.mutate('socket-send-throws', false);
+  assert.equal(harness.sandbox._v.ins.send('TXio', []), true);
+});
+
+test('qa: IndexedDB version upgrade, add constraint, quota fault, cursor prev', async () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const idb = harness.sandbox.indexedDB;
+  const open = (name, version) => new Promise((resolve, reject) => {
+    const req = idb.open(name, version);
+    req.onupgradeneeded = event => {
+      req.result.createObjectStore('answers', { keyPath: 'questionKey' });
+      resolve({ db: req.result, event, upgraded: true });
+    };
+    req.onsuccess = () => resolve({ db: req.result, upgraded: false });
+    req.onerror = () => reject(req.error);
+  });
+  const first = await open('quiz-test', 1);
+  assert.equal(first.upgraded, true);
+  assert.equal(first.event.oldVersion, 0);
+  const store = first.db.transaction('answers').objectStore('answers');
+  await new Promise(res => { const r = store.add({ questionKey: 'b', a: 1 }); r.onsuccess = res; });
+  await new Promise(res => { const r = store.add({ questionKey: 'a', a: 2 }); r.onsuccess = res; });
+  const dup = await new Promise(res => { const r = store.add({ questionKey: 'a', a: 3 }); r.onerror = () => res(r.error); });
+  assert.equal(dup.name, 'ConstraintError');
+  const keys = await new Promise(res => {
+    const seen = [];
+    const req = store.openCursor(null, 'prev');
+    req.onsuccess = () => { const cur = req.result; if (!cur) return res(seen); seen.push(cur.key); cur.continue(); };
+  });
+  assert.deepEqual(keys, ['b', 'a']);
+  const second = await open('quiz-test', 2);
+  assert.equal(second.event.oldVersion, 1);
+  assert.equal(second.db.version, 2);
+
+  const quota = makeHarness({ seed: 12, startMs: 0, indexedDBFaults: { quota: true },
+    indexedDB: { quiz: { answers: [{ questionKey: 'x' }] } } });
+  const qdb = await new Promise(res => { const r = quota.sandbox.indexedDB.open('quiz'); r.onsuccess = () => res(r.result); });
+  const qerr = await new Promise(res => {
+    const r = qdb.transaction('answers').objectStore('answers').put({ questionKey: 'y' });
+    r.onerror = () => res(r.error);
+  });
+  assert.equal(qerr.name, 'QuotaExceededError');
+});
+
+test('qa: event scenario parses (round6 measurable: scenarios 5->6)', () => {
+  assert.equal(parseArgs(['--scenario', 'event']).scenario, 'event');
+});
+
+test('qa round7: storage-quota mutation makes setItem throw QuotaExceededError', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  harness.sandbox.localStorage.setItem('k', 'v');
+  harness.mutate('storage-quota', true);
+  assert.throws(() => harness.sandbox.localStorage.setItem('k2', 'v'),
+    error => error.name === 'QuotaExceededError');
+  assert.equal(harness.sandbox.localStorage.getItem('k'), 'v');
+  harness.mutate('storage-quota', false);
+  harness.sandbox.localStorage.setItem('k2', 'v');
+  assert.equal(harness.sandbox.localStorage.getItem('k2'), 'v');
+});
+
+test('qa round7: clock-skew mutation shifts svrTime but not bot now', () => {
+  const harness = makeHarness({ seed: 12, startMs: 1000 });
+  assert.equal(harness.sandbox._Sa.svrTime(), 1000);
+  harness.mutate('clock-skew', 3600_000);
+  assert.equal(harness.sandbox._Sa.svrTime(), 3601000);
+  assert.equal(harness.now(), 1000);
+  harness.mutate('clock-skew', 0);
+  assert.equal(harness.sandbox._Sa.svrTime(), 1000);
+});

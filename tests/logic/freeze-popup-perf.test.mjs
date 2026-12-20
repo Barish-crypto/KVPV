@@ -32,7 +32,7 @@ test('frame-budget governor + idle scans + duplicate tab dedupe',()=>{
  assert.match(f50,/if\(!S\.role\)return Math\.max\(250,floor\)/);
  const bg=read('edge-addon/background.js');
  assert.match(bg,/Duplicate same-actor tabs/);
- assert.match(bg,/for\(const id of ids\)if\(id!==keep\)await detach\(id\)/);
+ assert.match(bg,/for\(const id of ids\)if\(id!==keep\)await detach\(id,true\)/); // duplicate forgets desired tab; transient navigation keeps it (lane 13)
 });
 
 test('attach-all is non-blocking sequential with progress and timeouts', () => {

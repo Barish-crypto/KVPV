@@ -43,6 +43,61 @@ test('giữ lượt quá lâu thì gắn cờ dấu hiệu kẹt, không kết l
   assert.match(panel.markdown, /\[mã lạ\]/);
 });
 
+test('pin: mã thật phổ biến nhất của runtime đều có bản dịch', () => {
+  // Quét tĩnh 2026-12-20: 502 mã waiting_*/quest_first_* phân biệt.
+  // Pin các mã nhiều lượt nhất + mã nợ tự động hoá số một.
+  const top = [
+    'waiting_server_ack', 'waiting_safe_context', 'quest_first_unfinished_quest',
+    'quest_first_gate_unavailable', 'quest_first_clear', 'waiting_actor',
+    'waiting_ack', 'waiting_model', 'waiting_ready_skill_thuong_or_tuyet_hoc',
+    'waiting_server_open', 'waiting_window', 'waiting_server',
+    'waiting_common_map', 'waiting_ack_no_retry', 'waiting_task_server_ack',
+    'waiting_native_boss_target', 'waiting_goal', 'waiting_exit_confirmation',
+    'waiting_expedition_cast_distance', 'waiting_timer_api', 'waiting_revive',
+    'waiting_ready_tuyet_hoc', 'waiting_positions', 'waiting_native_movement',
+    'waiting_native_model', 'waiting_mission_end', 'waiting_mail_delete_ack',
+    'waiting_leave_team', 'waiting_idle', 'waiting_floor9',
+    'waiting_event_entry_ack', 'waiting_damage', 'waiting_avatar',
+    'quest_first_unknown_remaining_work', 'waiting_player',
+  ];
+  for (const code of top) {
+    assert.notEqual(explainReason(code).category, 'unknown', code);
+  }
+  assert.equal(explainReason('quest_first_unknown_remaining_work').category, 'human');
+});
+
+test('pin: mẫu hậu tố dịch tự động, mã lạ vẫn gắn cờ', () => {
+  assert.match(explainReason('waiting_inventory_ack').text, /chờ server xác nhận inventory/);
+  assert.match(explainReason('waiting_clone_invitation_ack').text, /clone invitation/);
+  assert.match(explainReason('waiting_native_cooldown').text, /chờ game: cooldown/);
+  assert.match(explainReason('waiting_xianfu_task_data').text, /chờ dữ liệu xianfu task/);
+  const unknown = explainReason('waiting_something_new_xyz');
+  assert.equal(unknown.category, 'unknown');
+  assert.match(unknown.text, /đọc tạm: chờ something new xyz/);
+});
+
+test('pin vòng 8: mẫu entry/exit/scene/info/verified/target/cooldown/window/idle/rpc', () => {
+  const cases = [
+    ['waiting_tomb_boss_entry', /chờ vào tomb boss/],
+    ['waiting_boss_respawn_exit', /chờ rời boss respawn/],
+    ['waiting_scene_71', /chờ vào scene 71/],
+    ['waiting_city_mine_info', /chờ dữ liệu city mine/],
+    ['waiting_verified_skill', /chờ kiểm chứng skill/],
+    ['waiting_monster_target', /chờ mục tiêu monster/],
+    ['waiting_entry_cooldown', /chờ hồi entry/],
+    ['waiting_tien_duyen_tac_chien_window', /chờ khung giờ tien duyen tac chien/],
+    ['waiting_main_clone_idle', /chờ main clone rảnh/],
+    ['waiting_exp_match_rpc', /chờ server trả lời exp match/],
+    ['waiting_popup', /chờ popup đóng/],
+    ['waiting_burst_gap', /chờ nhịp xả chiêu/],
+  ];
+  for (const [code, pattern] of cases) {
+    const explained = explainReason(code);
+    assert.notEqual(explained.category, 'unknown', code);
+    assert.match(explained.text, pattern, code);
+  }
+});
+
 test('snapshot rỗng/thiếu trường không crash, không bịa holder', () => {
   for (const snap of [undefined, null, {}, { waiting: 'nope' }, { holder: {} }]) {
     assert.match(buildWhyPanel(snap, { now: NOW }).markdown, /Vì sao bot/);

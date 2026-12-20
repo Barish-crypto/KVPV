@@ -31,6 +31,7 @@ const model = {
   getCurLev: () => 3,
   getSegAwdList: () => model.segClaimed,
   hasLastTimeReward: () => model.season,
+  hasSatgeAwd: () => model.segClaimed.length < 3,
 };
 globalThis._Ba = {
   _rJ: { _O$: { ins: { actorId: 'actor1', isDead: false } } },
@@ -53,7 +54,7 @@ globalThis._C = { _Mn: { _Cn: { currentID: 100 } } };
 globalThis.KVPV = { core: { scene: {
   acquire: () => true, renew() {}, release() {}, statusLite: () => null,
 } } };
-globalThis.KVPV_DAILY = { config: {}, quickState: () => ({ running: false, job: 'rảnh' }) };
+globalThis.KVPV_DAILY = { config: {}, quickState: () => ({ running: true, job: 'daily' }) }; // awards claim despite busy daily
 globalThis.KVPV_CONFIRM_POPUPS = { beforeTask: () => false };
 globalThis.KVPV_HITRUN1 = { statusLite: () => ({ running: false }) };
 globalThis.KVPV_EVENT_PRIORITY = { hold: () => false };
@@ -74,4 +75,8 @@ test('daily then unclaimed segment awards claimed once each, ACK-tracked', () =>
   now += 6000; arena.sync();
   assert.equal(claims.length, 4, 'nothing left to claim');
   assert.equal(arena.status().award, null);
+  const st = arena.status();
+  assert.deepEqual([st.dailyAward, st.seasonAward, st.segAward, st.curLev, st.curScore],
+    [false, false, false, 3, 100]);
+  assert.equal(st.segAwardsClaimable, 0);
 });

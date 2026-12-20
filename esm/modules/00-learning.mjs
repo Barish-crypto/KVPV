@@ -1,0 +1,425 @@
+/* ===== KVPV SRC =====
+ * Lõi tự học/thích nghi (làn 14, 2026-12-20). KVPV_LEARNING.
+ * Không phải AGI: một bandit UCB dùng chung + nhật ký chẩn đoán kẹt +
+ * học lịch sự kiện + lập kế hoạch ngày, học CHỈ từ kết quả server xác
+ * nhận (confirmed===true). Mầm đã có: TH_UCB/BASIC_UCB ở 08,
+ * SKILL_UCB ở 50 — module này gom cơ chế thành một cửa để companion,
+ * vị trí đứng, thứ tự daily dùng chung và nhớ qua phiên (IndexedDB
+ * kvpv.learning.v1 như quiz 60, localStorage dự phòng).
+ * An toàn: domain allowlist (không học tiêu tiền/mở đồ hiếm), reward
+ * kẹp biên, bonus khám phá có trần, arm lạ không bao giờ được chọn,
+ * snapshot/restore/reset để quay lui, không guard chặn ai.
+ */
+export function call_KVPV_LEARNING_observe(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["observe"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.observe is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_rank(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["rank"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.rank is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_pick(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["pick"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.pick is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_noteReason(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["noteReason"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.noteReason is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_diagnose(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["diagnose"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.diagnose is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_observeEvent(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["observeEvent"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.observeEvent is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_predictEvent(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["predictEvent"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.predictEvent is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_planDay(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["planDay"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.planDay is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_status(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.status is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_snapshot(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["snapshot"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.snapshot is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_restore(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["restore"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.restore is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_reset(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["reset"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.reset is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_perceive(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["perceive"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.perceive is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_setGoal(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["setGoal"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.setGoal is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_planGoal(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["planGoal"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.planGoal is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_discover(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["discover"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.discover is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_LEARNING_selfEvaluate(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["selfEvaluate"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.selfEvaluate is not available");return Reflect.apply(fn,target,args);}
+function __captureESMFunction(fn,name){
+  if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
+  return fn;
+}
+let __esmLocal0;let __esmLocal1;let __esmLocal2;let __esmLocal3;let __esmLocal4;
+let __esmLocal5;let __esmLocal6;let __esmLocal7;let __esmLocal8;let __esmLocal9;
+let __esmLocal10;let __esmLocal11;let __esmLocal12;let __esmLocal13;let __esmLocal14;let __esmLocal15;let __esmLocal16;let __esmLocal17;
+export {__esmLocal0 as local_anonymous_1};
+export {__esmLocal1 as local_observe_1};
+export {__esmLocal2 as local_rank_2};
+export {__esmLocal3 as local_pick_3};
+export {__esmLocal4 as local_noteReason_4};
+export {__esmLocal5 as local_diagnose_5};
+export {__esmLocal6 as local_observeEvent_6};
+export {__esmLocal7 as local_predictEvent_7};
+export {__esmLocal8 as local_planDay_8};
+export {__esmLocal9 as local_status_9};
+export {__esmLocal10 as local_snapshot_10};
+export {__esmLocal11 as local_restore_11};
+export {__esmLocal12 as local_reset_12};
+export {__esmLocal13 as local_perceive_13};
+export {__esmLocal14 as local_setGoal_14};
+export {__esmLocal15 as local_planGoal_15};
+export {__esmLocal16 as local_discover_16};
+export {__esmLocal17 as local_selfEvaluate_17};
+export function initialize(){
+(__captureESMFunction((__esmLocal0=(() => {
+ 'use strict';const W=window;
+ const DOMAINS=new Set(['skill','companion','position','daily-order','event','strategy']);
+ const LIMITS={reward:1e9,arms:4000,journal:200,reasons:500,events:200,exploreCap:1,halfLifeDays:14};
+ const STRATEGIES=['retry_alternate_path','reset_module_state','switch_target_or_scene','backoff_then_resume','escalate_priority'];
+ const S={enabled:true,arms:Object.create(null),reasons:Object.create(null),events:Object.create(null),
+   journal:[],observed:0,rejected:0,diagnoses:0,persist:'none',lastError:'',loaded:false,
+   perception:null,perceptionHistory:[],goals:Object.create(null),discoveries:Object.create(null),shadow:Object.create(null)};
+ const keyOf=v=>String(v??'').trim().slice(0,80);
+ // Client bundle: _Sa.svrTime = server epoch + RTT/2, refreshed every 60s
+ // (Laya.timer.once(6e4)). Event schedules/decay/day plans must run on
+ // server clock, not the tab clock, or a skewed PC clock poisons lessons.
+ const serverNow=()=>{const sv=Number(W._Sa?.svrTime);return Number.isFinite(sv)&&sv>0?sv:Date.now();};
+ const clockSkewMs=()=>{const sv=Number(W._Sa?.svrTime);return Number.isFinite(sv)&&sv>0?sv-Date.now():null;};
+ // Currency ids seen in client getMoneyById calls: 90140001 gold
+ // (goldNotEnghAlert), 90530001 skill-up currency.
+ const CURRENCY_IDS={'90140001':'gold','90530001':'skillCurrency'};
+ const clampReward=v=>Math.max(-LIMITS.reward,Math.min(LIMITS.reward,v));
+ const armKey=(d,c,a)=>d+'|'+c+'|'+a;
+ function journal(kind,detail){
+   S.journal.push({at:Date.now(),kind,...detail});
+   if(S.journal.length>LIMITS.journal)S.journal.splice(0,S.journal.length-LIMITS.journal);
+ }
+ // Chỉ học từ kết quả server xác nhận. Đoán/chat/log chưa xác nhận bị từ
+ // chối và đếm riêng để đo được tỉ lệ tín hiệu sạch.
+ const observe=__captureESMFunction((__esmLocal1=((input)=>{
+   const domain=keyOf(input?.domain),context=keyOf(input?.context)||'default',arm=keyOf(input?.arm);
+   const reward=Number(input?.reward);
+   if(!S.enabled||input?.confirmed!==true||!DOMAINS.has(domain)||!arm||!Number.isFinite(reward)){
+     S.rejected++;return {ok:false,reason:!S.enabled?'disabled':input?.confirmed!==true?'unconfirmed':!DOMAINS.has(domain)?'domain_not_allowed':'invalid'};
+   }
+   const k=armKey(domain,context,arm);
+   if(!S.arms[k]&&Object.keys(S.arms).length>=LIMITS.arms){
+     // Trần bộ nhớ: bỏ arm cũ nhất chưa dùng lâu nhất, không chặn học mới.
+     let oldest=null;for(const [kk,v] of Object.entries(S.arms))if(!oldest||v.lastAt<oldest[1].lastAt)oldest=[kk,v];
+     if(oldest)delete S.arms[oldest[0]];
+   }
+   const row=S.arms[k]||(S.arms[k]={domain,context,arm,n:0,sum:0,ema:0,lastAt:0});
+   const r=clampReward(reward);
+   row.n++;row.sum+=r;row.lastAt=Number(input?.at)||serverNow();
+   const alpha=Math.max(0.05,Math.min(0.5,1/row.n));
+   row.ema=row.n===1?r:row.ema+alpha*(r-row.ema);
+   S.observed++;scheduleSave();
+   return {ok:true,n:row.n,ema:row.ema};
+ })),"observe");
+ // UCB như 08/50: mean co về prior bằng pseudo-count, bonus sqrt(log N/n)
+ // có trần exploreCap*max(|mean|,|prior|,1). Mẫu cũ decay theo half-life
+ // để meta đổi (update game) không bị bài học cũ khoá chặt.
+ const rank=__captureESMFunction((__esmLocal2=((domain,context,arms,opts)=>{
+   const d=keyOf(domain),c=keyOf(context)||'default';
+   const list=(Array.isArray(arms)?arms:[]).map(a=>typeof a==='object'?{arm:keyOf(a.arm??a.id),prior:Number(a.prior)||0}:{arm:keyOf(a),prior:0}).filter(a=>a.arm);
+   const explore=Math.max(0,Math.min(2,Number(opts?.explore??0.35)||0));
+   const pseudo=Math.max(0,Number(opts?.pseudo??4)||0);
+   const now=Number(opts?.now)||serverNow();
+   const rows=list.map(({arm,prior})=>{
+     const row=S.arms[armKey(d,c,arm)];
+     const ageDays=row?Math.max(0,(now-row.lastAt)/86400000):0;
+     const decay=row?Math.pow(0.5,ageDays/LIMITS.halfLifeDays):0;
+     const n=row?row.n*decay:0;
+     const mean=row?(n*row.ema+pseudo*prior)/(n+pseudo||1):prior;
+     return {arm,prior,n:row?row.n:0,effectiveN:n,mean,ema:row?row.ema:null,lastAt:row?row.lastAt:0};
+   });
+   const total=rows.reduce((s,r)=>s+r.effectiveN,0);
+   for(const r of rows){
+     const scale=Math.max(Math.abs(r.mean),Math.abs(r.prior),1);
+     const bonus=explore*scale*Math.sqrt(Math.log(total+2)/(r.effectiveN+pseudo+1));
+     r.bonus=Math.min(bonus,LIMITS.exploreCap*scale);
+     r.ucb=r.mean+r.bonus;
+   }
+   return rows.sort((a,b)=>b.ucb-a.ucb||b.mean-a.mean||String(a.arm).localeCompare(String(b.arm)));
+ })),"rank");
+ const pick=__captureESMFunction((__esmLocal3=((domain,context,arms,opts)=>{
+   const rows=rank(domain,context,arms,opts);
+   return rows.length?{arm:rows[0].arm,ucb:rows[0].ucb,mean:rows[0].mean,n:rows[0].n,ranked:rows}:null;
+ })),"pick");
+ // Chẩn đoán kẹt: cùng module+reason lặp >=5 lần trong 10 phút là mẫu
+ // kẹt; mỗi đợt chẩn đoán xoay một chiến lược thoát khác, ghi journal để
+ // làn khác đọc. Không tự chặn module nào — chỉ đề xuất chiến lược.
+ const noteReason=__captureESMFunction((__esmLocal4=((module,reason,at)=>{
+   const k=keyOf(module)+'|'+keyOf(reason);if(k==='|')return {ok:false};
+   const now=Number(at)||Date.now();
+   const row=S.reasons[k]||(S.reasons[k]={module:keyOf(module),reason:keyOf(reason),hits:[],episodes:0,lastDiagnosisAt:0});
+   row.hits=row.hits.filter(t=>now-t<=600000);row.hits.push(now);
+   if(Object.keys(S.reasons).length>LIMITS.reasons){
+     let oldest=null;for(const [kk,v] of Object.entries(S.reasons))if(kk!==k&&(!oldest||(v.hits.at(-1)||0)<(oldest[1].hits.at(-1)||0)))oldest=[kk,v];
+     if(oldest)delete S.reasons[oldest[0]];
+   }
+   let diagnosis=null;
+   if(row.hits.length>=5&&now-row.lastDiagnosisAt>600000){
+     row.episodes++;row.lastDiagnosisAt=now;S.diagnoses++;
+     diagnosis={module:row.module,reason:row.reason,count:row.hits.length,episode:row.episodes,
+       strategy:STRATEGIES[(row.episodes-1)%STRATEGIES.length]};
+     journal('stuck_diagnosis',diagnosis);scheduleSave();
+   }
+   return {ok:true,count:row.hits.length,diagnosis};
+ })),"noteReason");
+ const diagnose=__captureESMFunction((__esmLocal5=(()=>Object.values(S.reasons)
+   .filter(r=>r.hits.length>=3)
+   .map(r=>({module:r.module,reason:r.reason,count:r.hits.length,episodes:r.episodes,
+     strategy:STRATEGIES[Math.max(0,r.episodes-1)%STRATEGIES.length]}))
+   .sort((a,b)=>b.count-a.count))),"diagnose");
+ // Học lịch sự kiện từ mốc bắt đầu server xác nhận: median khoảng cách
+ // giữa các lần + độ tin cậy theo số mẫu và độ lệch.
+ const observeEvent=__captureESMFunction((__esmLocal6=((id,at,confirmed)=>{
+   const k=keyOf(id),t=Number(at);
+   if(confirmed!==true||!k||!Number.isFinite(t)||t<=0){S.rejected++;return {ok:false,reason:confirmed!==true?'unconfirmed':'invalid'};}
+   const row=S.events[k]||(S.events[k]={id:k,starts:[]});
+   if(!row.starts.includes(t)){row.starts.push(t);row.starts.sort((a,b)=>a-b);row.starts=row.starts.slice(-50);}
+   scheduleSave();
+   return {ok:true,samples:row.starts.length,...predictEvent(k,t)};
+ })),"observeEvent");
+ const predictEvent=__captureESMFunction((__esmLocal7=((id,now)=>{
+   const row=S.events[keyOf(id)];
+   if(!row||row.starts.length<2)return {nextAt:null,confidence:0,samples:row?row.starts.length:0};
+   const gaps=[];for(let i=1;i<row.starts.length;i++)gaps.push(row.starts[i]-row.starts[i-1]);
+   const sorted=[...gaps].sort((a,b)=>a-b);
+   const median=sorted[Math.floor(sorted.length/2)];
+   const mean=gaps.reduce((s,g)=>s+g,0)/gaps.length;
+   const cv=mean>0?Math.sqrt(gaps.reduce((s,g)=>s+(g-mean)**2,0)/gaps.length)/mean:1;
+   let nextAt=row.starts.at(-1)+median;
+   const t=Number(now)||serverNow();
+   if(median>0)while(nextAt<=t)nextAt+=median;
+   return {nextAt,intervalMs:median,samples:row.starts.length,
+     confidence:Math.max(0,Math.min(1,(1-Math.min(cv,1))*Math.min(1,gaps.length/5)))};
+ })),"predictEvent");
+ // Kế hoạch ngày: greedy theo slack (deadline gần trước) rồi mật độ giá
+ // trị/phút; giá trị lấy từ task.value hoặc reward/phút đã học ở domain
+ // daily-order. Task không vừa cửa sổ bị bỏ kèm lý do, không im lặng.
+ const planDay=__captureESMFunction((__esmLocal8=((tasks,opts)=>{
+   const startMin=Number(opts?.startMin)||0;
+   const list=(Array.isArray(tasks)?tasks:[]).map(t=>{
+     const learned=S.arms[armKey('daily-order','default',keyOf(t?.id))];
+     const value=Number.isFinite(Number(t?.value))?Number(t.value):(learned?learned.ema:0);
+     return {id:keyOf(t?.id),estMin:Math.max(1,Number(t?.estMin)||30),
+       windowStart:Number(t?.windowStart)||0,windowEnd:Number.isFinite(Number(t?.windowEnd))?Number(t.windowEnd):1440,
+       value,density:value/Math.max(1,Number(t?.estMin)||30)};
+   }).filter(t=>t.id);
+   list.sort((a,b)=>(a.windowEnd-a.estMin)-(b.windowEnd-b.estMin)||b.density-a.density);
+   let cursor=startMin;const plan=[],skipped=[];
+   for(const t of list){
+     const begin=Math.max(cursor,t.windowStart);
+     if(begin+t.estMin<=t.windowEnd){plan.push({...t,begin,end:begin+t.estMin});cursor=begin+t.estMin;}
+     else skipped.push({id:t.id,reason:'window_missed',windowEnd:t.windowEnd,earliestEnd:begin+t.estMin});
+   }
+   journal('plan_day',{planned:plan.length,skipped:skipped.length});
+   return {plan,skipped,finishMin:cursor};
+ })),"planDay");
+
+ // --- Bộ não game tổng quát (Abigail làm rõ 2026-12-20: AGI trong game) ---
+ // 1) Nhận thức toàn cục: snapshot nhân vật/map/túi/quest/sự kiện/kinh tế
+ //    do module chủ cung cấp (đã đọc từ server/native), lõi chỉ diff/đo.
+ const PERCEIVE_FIELDS=['level','exp','power','hp','hpMax','mapId','bagFree','questDone','questTotal','eventActive','gold','ingot','jade','skillCurrency'];
+ const perceive=__captureESMFunction((__esmLocal13=((input)=>{
+   const now=Number(input?.at)||serverNow();const snap={at:now,clockSkewMs:clockSkewMs()};
+   if(input?.currency)for(const [cid,field] of Object.entries(CURRENCY_IDS)){const v=Number(input.currency[cid]);if(Number.isFinite(v)&&input[field]===undefined)input={...input,[field]:v};}let present=0;
+   for(const f of PERCEIVE_FIELDS){const v=Number(input?.[f]);if(Number.isFinite(v)){snap[f]=v;present++;}}
+   if(input?.sceneType!==undefined)snap.sceneType=keyOf(input.sceneType);
+   const prev=S.perception;const deltas={};const anomalies=[];
+   if(prev)for(const f of PERCEIVE_FIELDS)if(snap[f]!==undefined&&prev[f]!==undefined&&snap[f]!==prev[f])deltas[f]=snap[f]-prev[f];
+   if(deltas.ingot<0||deltas.jade<0)anomalies.push('currency_decrease'); // watchdog 02 vẫn là chủ halt
+   if(snap.hpMax>0&&snap.hp/snap.hpMax<0.2)anomalies.push('hp_low');
+   if(snap.bagFree!==undefined&&snap.bagFree<=2)anomalies.push('bag_almost_full');
+   if(prev&&snap.mapId!==undefined&&prev.mapId!==undefined&&snap.mapId!==prev.mapId)anomalies.push('map_changed');
+   S.perception=snap;S.perceptionHistory.push(snap);
+   if(S.perceptionHistory.length>288)S.perceptionHistory.splice(0,S.perceptionHistory.length-288);
+   scheduleSave();
+   return {ok:true,completeness:present/PERCEIVE_FIELDS.length,deltas,anomalies,snapshot:snap};
+ })),"perceive");
+ // 2) Mục tiêu dài hạn tự đặt + phân rã: tiến độ và ETA từ tốc độ đo thật
+ //    trong perceptionHistory (slope), không đoán.
+ const setGoal=__captureESMFunction((__esmLocal14=((goal)=>{
+   const id=keyOf(goal?.id),metric=keyOf(goal?.metric),target=Number(goal?.target);
+   if(!id||!PERCEIVE_FIELDS.includes(metric)||!Number.isFinite(target))return {ok:false,reason:'invalid_goal'};
+   S.goals[id]={id,metric,target,deadline:Number(goal?.deadline)||null,createdAt:Date.now()};
+   journal('goal_set',{id,metric,target});scheduleSave();
+   return {ok:true,goal:S.goals[id]};
+ })),"setGoal");
+ const planGoal=__captureESMFunction((__esmLocal15=((id,tasks,opts)=>{
+   const goal=S.goals[keyOf(id)];if(!goal)return {ok:false,reason:'unknown_goal'};
+   const cur=S.perception?.[goal.metric];
+   const hist=S.perceptionHistory.filter(h=>Number.isFinite(h[goal.metric]));
+   let ratePerDay=null,etaDays=null;
+   if(hist.length>=2){const a=hist[0],b=hist.at(-1),dt=(b.at-a.at)/86400000;
+     if(dt>0){ratePerDay=(b[goal.metric]-a[goal.metric])/dt;
+       if(ratePerDay>0&&Number.isFinite(cur))etaDays=Math.max(0,(goal.target-cur)/ratePerDay);}}
+   const progress=Number.isFinite(cur)&&goal.target!==0?Math.max(0,Math.min(1,cur/goal.target)):null;
+   const day=planDay(tasks||[],opts);
+   return {ok:true,goal,current:cur??null,progress,ratePerDay,etaDays,
+     onTrack:etaDays===null?null:(!goal.deadline||Date.now()+etaDays*86400000<=goal.deadline),day};
+ })),"planGoal");
+ // 4) Khám phá tính năng mới khi game update: panel/scene lạ được ghi
+ //    nhận + đếm novelty; chỉ đề xuất quan sát an toàn, không tự mở/bấm
+ //    thứ chưa biết (có thể là panel tiêu tiền như đấu giá 903).
+ const discover=__captureESMFunction((__esmLocal16=((kind,id,meta)=>{
+   const k=keyOf(kind)+'|'+keyOf(id);if(k==='|')return {ok:false};
+   const known=!!S.discoveries[k];
+   if(known&&Date.now()-(S.discoveries[k].lastSeen||0)<60000&&!meta?.classified)
+     return {ok:true,novel:false,seen:S.discoveries[k].seen,classified:S.discoveries[k].classified,throttled:true,
+       suggestion:S.discoveries[k].classified?'known':'observe_only_do_not_open_or_spend',
+       unknownCount:Object.values(S.discoveries).filter(d=>!d.classified).length};
+   const row=S.discoveries[k]||(S.discoveries[k]={kind:keyOf(kind),id:keyOf(id),firstSeen:Date.now(),seen:0,classified:false});
+   row.seen++;row.lastSeen=Date.now();if(meta?.classified)row.classified=true;
+   if(!known){journal('discovery',{kind:row.kind,id:row.id});scheduleSave();}
+   return {ok:true,novel:!known,seen:row.seen,classified:row.classified,
+     suggestion:row.classified?'known':'observe_only_do_not_open_or_spend',
+     unknownCount:Object.values(S.discoveries).filter(d=>!d.classified).length};
+ })),"discover");
+ // 5) Tự đánh giá + đổi chiến lược: arm đang dùng thua arm tốt nhất quá
+ //    biên và đủ mẫu thì đề xuất chuyển, ghi journal; module chủ quyết.
+ const selfEvaluate=__captureESMFunction((__esmLocal17=((domain,context,currentArm,arms,opts)=>{
+   const ranked=rank(domain,context,arms,opts);
+   const cur=ranked.find(r=>r.arm===keyOf(currentArm));
+   const best=ranked[0]||null;
+   const margin=Number(opts?.margin??0.2);
+   const enough=cur&&best&&cur.n>=(Number(opts?.minSamples)||10)&&best.n>=(Number(opts?.minSamples)||10);
+   const shouldSwitch=!!(enough&&best.arm!==cur.arm&&best.mean>cur.mean*(1+margin));
+   const verdict={domain:keyOf(domain),current:cur?.arm??null,best:best?.arm??null,
+     currentMean:cur?.mean??null,bestMean:best?.mean??null,shouldSwitch,
+     reason:shouldSwitch?'best_arm_beats_current_by_margin':!enough?'insufficient_samples':'current_is_fine'};
+   if(shouldSwitch)journal('strategy_switch',verdict);
+   return verdict;
+ })),"selfEvaluate");
+
+ // perceive() nguồn thật: đọc qua KVPV_NATIVE (adapter một cửa) — hp dạng
+ // [cur,max] như 50 defensiveHold, mapId từ scene.curSceneId. Trường nào
+ // không đọc được thì bỏ trống, completeness tự phản ánh.
+ const perceiveNative=(extra)=>{
+   const user=(()=>{try{return W.KVPV_NATIVE?.user();}catch(_){return null;}})();
+   const scene=(()=>{try{return W.KVPV_NATIVE?.scene();}catch(_){return null;}})();
+   const input={...(extra||{})};
+   if(Array.isArray(user?.hp)){input.hp=Number(user.hp[0]);input.hpMax=Number(user.hp[1]);}
+   for(const f of ['level','power','exp'])if(Number.isFinite(Number(user?.[f])))input[f]=Number(user[f]);
+   if(Number.isFinite(Number(scene?.curSceneId)))input.mapId=Number(scene.curSceneId);
+   return perceive(input);
+ };
+
+ // Tự đặt mục tiêu: mốc kế tiếp từ perception thật khi metric chưa có
+ // goal — level +5, power +10% làm tròn, gold +50%. Có trần, journal,
+ // không ghi đè goal người/làn khác đã đặt.
+ const autoGoal=()=>{
+   const p=S.perception;if(!p)return {ok:false,reason:'no_perception',proposed:[]};
+   const proposed=[];
+   const milestones=[['level',v=>v+5],['power',v=>Math.ceil(v*1.1/10000)*10000],['gold',v=>Math.ceil(v*1.5)]];
+   for(const [metric,next] of milestones){
+     if(!Number.isFinite(p[metric])||p[metric]<=0)continue;
+     if(Object.values(S.goals).some(g=>g.metric===metric))continue;
+     const target=next(p[metric]);
+     const r=setGoal({id:'auto-'+metric,metric,target});
+     if(r.ok){S.goals['auto-'+metric].autoSet=true;proposed.push(S.goals['auto-'+metric]);}
+   }
+   if(proposed.length)journal('auto_goal',{ids:proposed.map(g=>g.id)});
+   return {ok:true,proposed};
+ };
+
+ // Shadow compare dùng chung cho mọi consumer (50 đã có bản inline, 08
+ // basic/TH dùng bản này): đo lệch pick của lõi so với pick thật của
+ // module chủ, không đổi hành vi. Chỉ thay cơ chế khi divergence thấp
+ // và mean của lõi không thua — số nằm ở status().shadow.
+ const shadowCompare=(domain,context,actualArm,arms,opts)=>{
+   const mine=pick(domain,context,arms,opts);
+   if(!mine||actualArm===undefined||actualArm===null)return null;
+   const k=keyOf(domain)+'|'+keyOf(context);
+   const row=S.shadow[k]||(S.shadow[k]={compared:0,diverged:0,lastMine:null,lastActual:null});
+   row.compared++;row.lastMine=mine.arm;row.lastActual=String(actualArm);
+   if(String(mine.arm)!==String(actualArm))row.diverged++;
+   return {...row,divergenceRate:row.compared?row.diverged/row.compared:null,mine:mine.arm};
+ };
+ // Nạp reason chờ theo lô từ status của module khác (daily/context):
+ // mỗi reason khác rỗng/idle là một mẫu cho chẩn đoán kẹt.
+ const ingestReasons=(module,reasons,at)=>{
+   let fed=0,diagnoses=[];
+   for(const r of (Array.isArray(reasons)?reasons:[reasons])){
+     const reason=keyOf(typeof r==='string'?r:r?.reason);
+     if(!reason||reason==='idle'||reason==='ok'||reason==='ready')continue;
+     const out=noteReason(module,reason,at);fed++;
+     if(out.diagnosis)diagnoses.push(out.diagnosis);
+   }
+   return {fed,diagnoses};
+ };
+ const status=__captureESMFunction((__esmLocal9=(()=>({
+   enabled:S.enabled,arms:Object.keys(S.arms).length,observed:S.observed,rejected:S.rejected,
+   cleanRatio:S.observed+S.rejected?S.observed/(S.observed+S.rejected):null,
+   diagnoses:S.diagnoses,stuckPatterns:diagnose().length,events:Object.keys(S.events).length,
+   journal:S.journal.slice(-20),persist:S.persist,loaded:S.loaded,lastError:S.lastError,
+   domains:[...DOMAINS],clockSkewMs:clockSkewMs(),currencyIds:CURRENCY_IDS,goals:Object.keys(S.goals).length,
+   discoveries:Object.keys(S.discoveries).length,unknownDiscoveries:Object.values(S.discoveries).filter(d=>!d.classified).length,
+   shadow:Object.fromEntries(Object.entries(S.shadow).map(([k,v])=>[k,{...v,divergenceRate:v.compared?v.diverged/v.compared:null}])),
+   perceptionCompleteness:S.perception?PERCEIVE_FIELDS.filter(f=>S.perception[f]!==undefined).length/PERCEIVE_FIELDS.length:null,
+ }))),"status");
+ const snapshot=__captureESMFunction((__esmLocal10=(()=>JSON.parse(JSON.stringify({
+   v:1,arms:S.arms,events:S.events,journal:S.journal,observed:S.observed,rejected:S.rejected,diagnoses:S.diagnoses,
+   goals:S.goals,discoveries:S.discoveries,perception:S.perception,
+ })))),"snapshot");
+ const restore=__captureESMFunction((__esmLocal11=((snap)=>{
+   if(!snap||snap.v!==1||typeof snap.arms!=='object')return {ok:false,reason:'invalid_snapshot'};
+   S.arms=Object.create(null);
+   for(const [k,v] of Object.entries(snap.arms).slice(0,LIMITS.arms))
+     if(v&&DOMAINS.has(v.domain)&&Number.isFinite(Number(v.ema)))S.arms[k]={...v,n:Number(v.n)||0,sum:Number(v.sum)||0,ema:clampReward(Number(v.ema)),lastAt:Number(v.lastAt)||0};
+   S.events=Object.create(null);
+   for(const [k,v] of Object.entries(snap.events||{}).slice(0,LIMITS.events))
+     if(v&&Array.isArray(v.starts))S.events[k]={id:keyOf(v.id||k),starts:v.starts.map(Number).filter(t=>t>0).slice(-50)};
+   S.journal=Array.isArray(snap.journal)?snap.journal.slice(-LIMITS.journal):[];
+   S.observed=Number(snap.observed)||0;S.rejected=Number(snap.rejected)||0;S.diagnoses=Number(snap.diagnoses)||0;
+   S.goals=snap.goals&&typeof snap.goals==='object'?snap.goals:Object.create(null);
+   S.discoveries=snap.discoveries&&typeof snap.discoveries==='object'?snap.discoveries:Object.create(null);
+   S.perception=snap.perception||null;
+   journal('restore',{arms:Object.keys(S.arms).length});scheduleSave();
+   return {ok:true,arms:Object.keys(S.arms).length};
+ })),"restore");
+ const reset=__captureESMFunction((__esmLocal12=((domain)=>{
+   if(domain){const d=keyOf(domain);for(const k of Object.keys(S.arms))if(S.arms[k].domain===d)delete S.arms[k];}
+   else{S.arms=Object.create(null);S.reasons=Object.create(null);S.events=Object.create(null);}
+   journal('reset',{domain:domain||'all'});scheduleSave();
+   return {ok:true,arms:Object.keys(S.arms).length};
+ })),"reset");
+ // Bền qua phiên: IndexedDB như quiz; lỗi IDB thì localStorage; cả hai
+ // lỗi thì chạy bộ nhớ và báo ở status, không ném lỗi ra ngoài.
+ let saveTimer=null,idb=null;
+ function scheduleSave(){
+   if(saveTimer)return;
+   saveTimer=setTimeout(()=>{saveTimer=null;save().catch(()=>{});},2000);
+   try{saveTimer?.unref?.();}catch(_){}
+ }
+ async function save(){
+   const data=snapshot();
+   try{
+     if(idb){await new Promise((resolve,reject)=>{
+       const tx=idb.transaction('state','readwrite');
+       tx.objectStore('state').put(data,'v1');
+       tx.oncomplete=resolve;tx.onerror=()=>reject(tx.error);tx.onabort=()=>reject(tx.error);
+     });S.persist='indexeddb';return;}
+     throw Error('no idb');
+   }catch(_){
+     try{W.localStorage?.setItem('kvpv.learning.v1',JSON.stringify(data));S.persist='localstorage';}
+     catch(e){S.persist='memory';S.lastError=String(e?.message||e);}
+   }
+ }
+ async function load(){
+   try{
+     if(W.indexedDB){
+       idb=await new Promise((resolve,reject)=>{
+         const req=W.indexedDB.open('kvpv.learning.v1',1);
+         req.onupgradeneeded=()=>{if(!req.result.objectStoreNames.contains('state'))req.result.createObjectStore('state');};
+         req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+         req.onblocked=()=>reject(Error('blocked'));
+       });
+       const data=await new Promise((resolve,reject)=>{
+         const req=idb.transaction('state','readonly').objectStore('state').get('v1');
+         req.onsuccess=()=>resolve(req.result);req.onerror=()=>reject(req.error);
+       });
+       if(data)restore(data);
+       S.persist='indexeddb';
+     }else throw Error('no indexedDB');
+   }catch(_){
+     try{const raw=W.localStorage?.getItem('kvpv.learning.v1');if(raw)restore(JSON.parse(raw));S.persist='localstorage';}
+     catch(e){S.persist='memory';S.lastError=String(e?.message||e);}
+   }
+   S.loaded=true;
+ }
+ W.KVPV_LEARNING=Object.freeze({observe,rank,pick,noteReason,diagnose,observeEvent,predictEvent,
+   planDay,status,snapshot,restore,reset,perceive,setGoal,planGoal,discover,selfEvaluate,
+   perceiveNative,autoGoal,shadowCompare,ingestReasons,goals:()=>Object.values(S.goals),discoveries:()=>Object.values(S.discoveries),perception:()=>S.perception,
+   setEnabled:v=>{S.enabled=!!v;return S.enabled;}});
+ load().catch(()=>{});
+})),""))();
+}
+export {getKVPV_LEARNING} from '../api.mjs';
+export const api=Object.freeze({
+  get KVPV_LEARNING(){return globalThis.KVPV_LEARNING;},
+});

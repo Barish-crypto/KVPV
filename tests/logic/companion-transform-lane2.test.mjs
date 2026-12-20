@@ -329,3 +329,101 @@ test('configure is atomic: invalid late field leaves earlier fields unchanged', 
   assert.throws(() => api.configure({ fuwa: false, companionCooldown: { scale: 2 } }), /companionCooldown\.scale/);
   assert.equal(api.status().sources.fuwa, before.sources.fuwa);
 });
+
+test('lane health: no-row duration, signal latency, warcraft diagnostic', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[8012, 0, 200]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const pet = companionContext(2, selector, calls);
+  const ride = companionContext(7, { _rtt: [], _wet: [], onlyCommon: false, _Tet: -1, selectSkill: () => -1 }, calls);
+  const { api } = await initCompanion({ pet, ride });
+  api.configure({ pet: true, fuwa: false, ride: true, than_thu: false, mansion: false });
+  let diag = api.contextDiag().lanes;
+  assert.equal(diag.ride.noRowsReason, 'no_rows_for_family');
+  assert.ok(Number.isFinite(diag.ride.noRowsSince) && diag.ride.noRowsMs >= 0);
+  assert.equal(diag.warcraft.reason, 'warcraft_context_absent');
+  assert.deepEqual(diag.warcraft.ids, []);
+  api.sync(false);
+  assert.deepEqual(calls, [8012]);
+  // Simulate native 1039 confirmation for the pending pet cast.
+  const handler = pet.handlers[1039];
+  assert.equal(typeof handler, 'function');
+  advance(37);
+  handler(999, 8012);
+  diag = api.contextDiag().lanes;
+  assert.equal(diag.pet.lastSignalLatencyMs, 37);
+  assert.ok(Number.isFinite(diag.pet.avgSignalLatencyMs));
+});
+
+test('scene 2403 ride pick skips native-blocked 3812/3835', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[3812, 0, 30000], [3835, 0, 30000], [3834, 0, 30000]],
+    _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const ride = companionContext(7, selector, calls);
+  const { api } = await initCompanion({ ride });
+  globalThis._Ba._$a._yo.ins.intoSce = [2403];
+  api.configure({ pet: false, fuwa: false, ride: true, than_thu: false, mansion: false });
+  api.sync(false);
+  assert.deepEqual(calls, [3834], 'native combat() silently returns for 3812/3835 in scene 2403');
+});
+
+test('family pins: ride native ids and than thu player ids stay separate', async () => {
+  const { api } = await initCompanion();
+  const st = api.status();
+  assert.ok(st.nativeRideSkillIds.includes(3614));
+  assert.ok(st.nativeRideSkillIds.includes(3834));
+  assert.ok(!st.nativeRideSkillIds.includes(3807));
+  assert.ok(!st.nativeRideSkillIds.includes(7701));
+  assert.deepEqual(st.thanThuSkillOrder, [7701, 7702, 7703, 7708]);
+});
+
+test('ride native duration refreshes from selector row', async () => {
+  const calls = [];
+  const selector = {
+    _rtt: [[3834, 0, 30000]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const ride = companionContext(7, selector, calls);
+  const { api } = await initCompanion({ ride });
+  api.configure({ pet: false, fuwa: false, ride: true, than_thu: false, mansion: false });
+  api.sync(false);
+  assert.equal(api.status().companionCooldown.nativeDuration[3834], 30000);
+});
+
+test('throwing pet selector does not block ride lane', async () => {
+  const calls = [];
+  const petSel = {
+    _rtt: [[8012, 0, 200]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { throw new Error('pet selector boom'); },
+  };
+  const rideSel = {
+    _rtt: [[3834, 0, 30000]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return 3834; },
+  };
+  const pet = companionContext(2, petSel, calls);
+  const ride = companionContext(7, rideSel, calls);
+  const { api } = await initCompanion({ pet, ride });
+  api.configure({ pet: true, fuwa: false, ride: true, than_thu: false, mansion: false });
+  api.sync(false);
+  assert.ok(calls.includes(3834), 'ride must cast despite pet throwing');
+  assert.ok(api.status().companions.pet.errors >= 1, 'pet error counted per lane');
+});
+
+test('ride no-rows cause: not learned vs scene allowlist filtered', async () => {
+  const selector = { _rtt: [], _wet: [], onlyCommon: false, _Tet: -1, selectSkill() { return -1; } };
+  const ride = companionContext(7, selector, []);
+  const { api } = await initCompanion({ ride });
+  globalThis._Ba._rJ._O$.ins.skills = [[8012, 1]];
+  let lane = api.contextDiag().lanes.ride;
+  assert.equal(lane.noRowsCause, 'action2_not_learned');
+  assert.deepEqual(lane.learnedAction2Ids, []);
+  globalThis._Ba._rJ._O$.ins.skills = [[3834, 1], [3614, 1]];
+  lane = api.contextDiag().lanes.ride;
+  assert.equal(lane.noRowsCause, 'scene_allowlist_filtered');
+  assert.deepEqual(lane.learnedAction2Ids, [3614, 3834]);
+});

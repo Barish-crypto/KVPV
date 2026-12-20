@@ -83,6 +83,24 @@ const __KVPV_V1_READY = (() => {
 
   const intervals = new Map(), timeouts = new Map(), staggered = new Map();
   let coalescedSkips = 0, timerSeq = 0;
+  // Timer owner attribution (lane11 orchestration round 5): desktop
+  // control installs/starts each module inside attribution.with(file),
+  // so a timer created there knows its owner. The callback wrapper
+  // re-enters that attribution on every tick (native chokepoints can
+  // finally name the module) and records lastFire/fires per timer --
+  // the heartbeat signal health/rearm needs to tell a dead tick from
+  // an enabled-but-idle module. Ownerless timers keep native semantics.
+  function wrapTimerCallback(callback, entry) {
+    const owner = (() => { try { return W.KVPV_ATTRIBUTION?.current?.()?.module || null; } catch (_) { return null; } })();
+    entry.owner = owner; entry.fires = 0; entry.lastFireAt = null;
+    if (!owner) return callback;
+    return function (...values) {
+      entry.fires++; entry.lastFireAt = Date.now();
+      const attr = W.KVPV_ATTRIBUTION;
+      return attr?.with ? attr.with(owner, 'timer', () => callback.apply(this, values))
+        : callback.apply(this, values);
+    };
+  }
 
   const timerAPI = Object.freeze({
 
@@ -105,16 +123,20 @@ const __KVPV_V1_READY = (() => {
         if (offset > 40) {
           const handle = { kvpvTimer: timerSeq };
           const entry = { timeout: null, interval: null };
+          const meta = {delay, name:callback?.name || 'anonymous'};
+          const wrapped = wrapTimerCallback(callback, meta);
           entry.timeout = W.setTimeout(() => {
-            entry.interval = W.setInterval(callback, delay, ...args);
+            entry.interval = W.setInterval(wrapped, delay, ...args);
           }, offset);
           staggered.set(handle, entry);
-          intervals.set(handle, {delay, name:callback?.name || 'anonymous'});
+          intervals.set(handle, meta);
           return handle;
         }
       }
-      const handle = W.setInterval(callback, delay, ...args);
-      intervals.set(handle, {delay, name:callback?.name || 'anonymous'});
+      const meta = {delay, name:callback?.name || 'anonymous'};
+      const wrapped = typeof callback === 'function' ? wrapTimerCallback(callback, meta) : callback;
+      const handle = W.setInterval(wrapped, delay, ...args);
+      intervals.set(handle, meta);
       return handle;
 
     },

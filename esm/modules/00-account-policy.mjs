@@ -40,15 +40,23 @@ export function initialize(){
 
   const focused=__captureESMFunction((__esmLocal1=(()=>typeof W.document?.hasFocus==='function'?W.document.hasFocus():null)),"focused");
 
+  // WASM is an accelerator, not a dependency: when the core is missing or
+  // loads late, mirror its mode table in JS instead of throwing into every
+  // caller tick (12-basic-outside) and status().
   const pollingGap=__captureESMFunction((__esmLocal2=(()=>{
+    const hidden=W.document?.hidden===true,focus=focused();
     const rustCore=W.__KVPV_RUST_CORE;
-    if(typeof rustCore?.accountPollingMode!=='function')throw Error('Rust/WASM account policy unavailable');
-    const focus=focused(),focusState=focus===false?0:focus===true?1:-1;
-    const mode=rustCore.accountPollingMode(W.document?.hidden?1:0,focusState);
-    if(mode===1)return config.backgroundTickMs;
-    if(mode===2)return config.unfocusedTickMs;
-    if(mode===0)return 0;
-    throw Error('Rust/WASM returned an invalid account polling mode: '+mode);
+    if(typeof rustCore?.accountPollingMode==='function'){
+      try{
+        const mode=rustCore.accountPollingMode(hidden?1:0,focus===false?0:focus===true?1:-1);
+        if(mode===1)return config.backgroundTickMs;
+        if(mode===2)return config.unfocusedTickMs;
+        if(mode===0)return 0;
+      }catch(_){}
+    }
+    if(hidden)return config.backgroundTickMs;
+    if(focus===false)return config.unfocusedTickMs;
+    return 0;
   })),"pollingGap");
 
   W.KVPV_ACCOUNT_POLICY=Object.freeze({config,pollingGap,status(){
@@ -65,7 +73,7 @@ __esmLocal3=__captureESMMethod(this,"status","init");
 
       hidden:W.document?.hidden??null,pauseWhenHidden:config.pauseWhenHidden,backgroundTickMs:config.backgroundTickMs,
 
-      focused:focused(),pollingGapMs:pollingGap(),
+      focused:focused(),pollingGapMs:pollingGap(),wasm:typeof W.__KVPV_RUST_CORE?.accountPollingMode==='function',
 
       components:{selector:!!selector,combat:!!me?.getComponent?.(types?._Het),mover:!!me?.getComponent?.(types?._zet)},
 

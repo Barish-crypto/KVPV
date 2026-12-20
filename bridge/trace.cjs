@@ -15,6 +15,9 @@ const DROP_KEYS = new Set([
   'actor', 'actorId', 'gg_id', 'ggId', 'name', 'roleName', 'token',
   'authorization', 'cookie', 'password', 'otp', 'url', 'title'
 ]);
+// Exact-match keys missed accessToken/sessionKey/auth spellings
+// (lane 20 safety): any credential-shaped key name is dropped.
+const DROP_KEY_PATTERN = /token|secret|password|passwd|cookie|authorization|auth|session|credential|otp|gg_?id/i;
 
 function loadOrCreateSecret(file) {
   try {
@@ -37,7 +40,7 @@ function createScrubber(secret) {
     if (value && typeof value === 'object') {
       const out = {};
       for (const [k, v] of Object.entries(value)) {
-        if (DROP_KEYS.has(k)) {
+        if (DROP_KEYS.has(k) || DROP_KEY_PATTERN.test(k)) {
           if (k === 'actor' || k === 'actorId') out.actorHash = hashActor(v);
           continue;
         }
@@ -47,8 +50,13 @@ function createScrubber(secret) {
     }
     if (typeof value === 'string') {
       // Windows paths and long digit runs (ids) never belong in a trace.
+      // Credentials also ride inside innocent strings: URL query params
+      // (gg_id=/token=/session...), Bearer headers and emails (lane 20).
       return value
         .replace(/[A-Za-z]:\\[^\s"']+/g, '<local-path>')
+        .replace(/([?&](?:gg_id|token|access_token|refresh_token|session\w*|auth\w*|sign\w*|code|otp|password)=)[^&\s"']+/gi, '$1<redacted>')
+        .replace(/\bBearer\s+[\w.-]+/gi, 'Bearer <redacted>')
+        .replace(/\b[\w.+-]+@[\w-]+\.[\w.]+\b/g, '<email>')
         .replace(/\b\d{9,}\b/g, '<id>')
         .slice(0, 500);
     }

@@ -152,3 +152,85 @@ test('unknown mission map without owner self-exits; lease owner stays (lane5 r5)
     core.release('daily', 'job-x');
   } finally { g._ft._po.ins.getCfgById = realCfg; }
 });
+
+test('guard owners() surfaces hook-chain ownership (lane5 r7)', () => {
+  assert.ok(Array.isArray(guard.owners()));
+});
+
+test('plan waits during native scene transition, no-touch still exits (lane5 r8)', () => {
+  g._C._Mn._Cn.currentID = 2412;
+  g._Ba._$a._yo.ins = { intoSce: [2412], isInMission: true, curSceSwitchState: 2 };
+  g._Ba._$a.SceneUtil.isCommonScene = false;
+  const realCfg = g._ft._po.ins.getCfgById;
+  g._ft._po.ins.getCfgById = id => [id, 'Map ' + id, 0, 0, 0, 0, 0, 64];
+  try {
+    assert.equal(guard.plan().action, 'wait');
+    assert.equal(guard.plan().reason, 'scene_transitioning');
+    g._Ba._$a._yo.ins.curSceSwitchState = 3;
+    assert.equal(guard.plan().action, 'exit_unknown_mission');
+    g._C._Mn._Cn.currentID = 2301;
+    g._Ba._$a._yo.ins = { intoSce: [2301], isInMission: true, curSceSwitchState: 1 };
+    assert.equal(guard.plan().action, 'exit_no_touch',
+      'no-touch exit is not delayed by transition');
+  } finally { g._ft._po.ins.getCfgById = realCfg; }
+});
+
+test('transition stuck past 30s self-recovers instead of waiting (lane5 r9)', () => {
+  exits = [];
+  g._C._Mn._Cn.currentID = 2412;
+  g._Ba._$a._yo.ins = { intoSce: [2412], isInMission: true, curSceSwitchState: 2 };
+  g._Ba._$a.SceneUtil.isCommonScene = false;
+  const realCfg = g._ft._po.ins.getCfgById;
+  g._ft._po.ins.getCfgById = id => [id, 'Map ' + id, 0, 0, 0, 0, 0, 64];
+  const realNow = Date.now;
+  try {
+    assert.equal(guard.plan().action, 'wait');
+    Date.now = () => realNow() + 31000;
+    const plan = guard.plan();
+    assert.equal(plan.action, 'recover_transition');
+    assert.ok(plan.transitioningMs >= 30000);
+    const r = guard.autoRecover();
+    assert.equal(r.ok, true);
+    assert.deepEqual(exits, [[0, 1]], 'stuck load exits without human');
+  } finally {
+    Date.now = realNow;
+    g._ft._po.ins.getCfgById = realCfg;
+  }
+});
+
+test('native pending stuck past 25s self-recovers (lane5 r11)', () => {
+  exits = [];
+  g._C._Mn._Cn.currentID = 1002;
+  g._Ba._$a._yo.ins = { intoSce: [1002], isInMission: false, curSceSwitchState: 3 };
+  g._Ba._$a.SceneUtil.isCommonScene = true;
+  controller._Wot = true;
+  controller._hut = 2999;
+  controller._Yot = Date.now() - 26000;
+  try {
+    const plan = guard.plan();
+    assert.equal(plan.action, 'recover_pending');
+    assert.ok(plan.nativePendingMs >= 25000);
+    const r = guard.autoRecover();
+    assert.equal(r.ok, true);
+    assert.deepEqual(exits, [[1002]], 'reenter same common map');
+  } finally { controller._Wot = false; controller._Yot = 0; }
+});
+
+test('dead wait is bounded and escalates revive_overdue (lane5 r12)', () => {
+  g._Ba._rJ._O$.ins.isDead = true;
+  const realNow = Date.now;
+  try {
+    const first = guard.plan();
+    assert.equal(first.action, 'wait');
+    assert.equal(first.reason, 'dead');
+    assert.ok(first.deadMs >= 0);
+    Date.now = () => realNow() + 61000;
+    const overdue = guard.plan();
+    assert.equal(overdue.reason, 'revive_overdue');
+    assert.ok(overdue.deadMs >= 60000);
+  } finally {
+    Date.now = realNow;
+    g._Ba._rJ._O$.ins.isDead = false;
+    guard.plan(); // clears deadSince
+  }
+});
