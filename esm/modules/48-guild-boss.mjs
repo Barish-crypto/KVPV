@@ -226,7 +226,13 @@ __esmLocal11=restore;
 
   if(ordinary?.getHasTeams?.()===true){const type=Number(ordinary.teamtype),rooms=W._Ba?._cm?._u3t?.ins;
 
-   if(!p.roomLeaveSent&&Number.isSafeInteger(type)&&type>0&&typeof rooms?.exitSerAreRoom==='function'){p.roomLeaveSent=true;rooms.exitSerAreRoom([type]);}
+   // Bounded retry like the other exits: one refused exitSerAreRoom used
+   // to hold priority/lease until the inspiration window expired (30m).
+   if(Number.isSafeInteger(type)&&type>0&&typeof rooms?.exitSerAreRoom==='function'){
+    if(!p.roomLeaveAt){p.roomLeaveAt=Date.now();p.roomLeaveTries=1;p.roomLeaveSent=true;rooms.exitSerAreRoom([type]);}
+    else if(Date.now()-p.roomLeaveAt>=EXIT_RETRY_MS){
+     if((Number(p.roomLeaveTries)||0)>=EXIT_MAX_TRIES){failEntry(p);restore();release();S.reason='old_room_exit_ack_timeout';return;}
+     p.roomLeaveAt=Date.now();p.roomLeaveTries=(Number(p.roomLeaveTries)||0)+1;rooms.exitSerAreRoom([type]);}}
 
    S.reason='waiting_old_room_exit_ack';return;
 

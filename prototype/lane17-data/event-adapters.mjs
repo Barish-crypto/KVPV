@@ -14,7 +14,7 @@
 // sở hữu thật sự nhận (ok===true / result 'sent'); còn lại là chưa
 // rõ, không tự phong là đã khỏi.
 
-import { comparePeriods, LEARNING_DOMAINS, summarizeProgress } from './progress-ledger.mjs';
+import { auditLedgerInput, comparePeriods, LEARNING_DOMAINS, redactDeep, summarizeProgress } from './progress-ledger.mjs';
 
 function text(value, max = 80) {
   return String(value ?? '').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -300,12 +300,13 @@ function dayKey(startAt, tzOffsetMinutes) {
 // ngày + summary từng ngày.
 export function bucketByGameDay(input, { tzOffsetMinutes = 420, resetHour = 5, now = Date.now() } = {}) {
   const snapshots = (Array.isArray(input?.snapshots) ? input.snapshots : [])
-    .filter((s) => Number.isFinite(Number(s?.at ?? Date.parse(s?.at))))
-    .map((s) => ({ ...s, at: Number(s.at) || Date.parse(s.at) }))
+    .map((s) => ({ ...s, at: Number(s?.at) || Date.parse(s?.at) }))
+    .filter((s) => Number.isFinite(s.at))
     .sort((a, b) => a.at - b.at);
   const events = (Array.isArray(input?.events) ? input.events : [])
-    .filter((e) => Number.isFinite(Number(e?.at)))
-    .sort((a, b) => Number(a.at) - Number(b.at));
+    .map((e) => ({ ...e, at: Number(e?.at) || Date.parse(e?.at) }))
+    .filter((e) => Number.isFinite(e.at))
+    .sort((a, b) => a.at - b.at);
   const starts = new Map();
   const ensure = (at) => {
     const start = gameDayStart(at, { tzOffsetMinutes, resetHour });
@@ -360,4 +361,174 @@ export function buildTrendDigest(input, options = {}) {
     }
   });
   return lines.join('\n');
+}
+
+// Pipeline một lời gọi (vòng 7): dữ liệu thô -> redact -> audit chất
+// lượng -> cắt ngày game -> xu hướng + digest ngày cuối + cổng học
+// làn 14 (shadow). Hơn vòng 6 đo được: trước cần 3 lời gọi tay
+// (auditLedgerInput + bucketByGameDay/buildTrendDigest +
+// shadowLearningFeed) và tự ghép kết quả; nay 1 lời gọi ra cả gói,
+// kèm text báo cáo sẵn sàng gửi. Dữ liệu bẩn không bị giấu: audit
+// issues nằm ngay đầu báo cáo.
+export function reportFromRaw(input, options = {}) {
+  const clean = redactDeep(input ?? {});
+  const audit = auditLedgerInput(clean, options);
+  const buckets = bucketByGameDay(clean, options);
+  const trend = buildTrendDigest(clean, options);
+  const latest = buckets[buckets.length - 1] ?? null;
+  const previous = buckets[buckets.length - 2] ?? null;
+  const digest = latest
+    ? buildDigestReport({ current: latest.summary, previous: previous?.summary ?? null, label: `Ngày game ${latest.day}` })
+    : 'Chưa có dữ liệu theo ngày game.';
+  const learning = shadowLearningFeed(clean.events ?? []);
+  const lines = [];
+  if (!audit.ok) {
+    lines.push('⚠ Chất lượng dữ liệu:');
+    for (const issue of audit.issues) lines.push(`  - ${issue}`);
+  }
+  lines.push(trend, '', digest, '',
+    `Nhật ký quyết định: xuất shadow cho làn 14 ${learning.wouldObserve.length} dòng`
+    + ` (bỏ: chưa xác nhận ${learning.skipped.unconfirmed}, ngoài domain ${learning.skipped.outOfDomain}, thiếu arm/reward ${learning.skipped.missingArmOrReward}).`);
+  return {
+    ok: audit.ok,
+    audit,
+    buckets,
+    trend,
+    digest,
+    learning,
+    report: lines.join('\n'),
+  };
+}
+
+
+// Gom mọi nguồn trạng thái thật thành một lời gọi (vòng 8): trước
+// đây người gọi phải tự chạy 6 adapter (freeze-heal, spend-halt,
+// ops, life, net, reload) + dedupe + reportFromRaw = 8 bước tay;
+// nay truyền object sources, nhận báo cáo đầy đủ. Nguồn nào lỗi/
+// thiếu thì ghi sourceErrors và đi tiếp với nguồn còn lại — một
+// module chủ hỏng không được làm sập cả báo cáo.
+export function collectAndReport(sources = {}, options = {}) {
+  const collected = {};
+  const sourceErrors = [];
+  const run = (name, fn) => {
+    try {
+      const events = fn() ?? [];
+      collected[name] = events.length;
+      return events;
+    } catch (error) {
+      collected[name] = 0;
+      sourceErrors.push(`${name}: ${text(error?.message ?? error)}`);
+      return [];
+    }
+  };
+  const events = dedupeEvents([
+    ...(Array.isArray(sources.events) ? sources.events : []),
+    ...(Array.isArray(sources.decisions) ? sources.decisions : []),
+    ...run('freezeHeal', () => (sources.freezeHeal ? eventsFromFreezeHeal(sources.freezeHeal) : [])),
+    ...run('spendHalt', () => eventsFromSpendHalt(sources.spendHalt)),
+    ...run('ops', () => eventsFromOpsState(sources.ops ?? {})),
+    ...run('life', () => eventsFromLifeSignals(sources.lifeSamples)),
+    ...run('net', () => eventsFromConnectivity(sources.netSamples)),
+    ...run('reloads', () => eventsFromReloads(sources.reloads)),
+  ]);
+  const result = reportFromRaw(
+    { snapshots: sources.snapshots ?? [], events },
+    options,
+  );
+  const header = [
+    `Nguồn đã gom: ${Object.entries(collected).map(([k, v]) => `${k}=${v}`).join(' · ')}`
+    + ` · tổng event sau khử trùng ${events.length}.`,
+    ...(sourceErrors.length ? [`⚠ Nguồn lỗi (báo cáo thiếu phần này): ${sourceErrors.join('; ')}`] : []),
+  ].join('\n');
+  return { ...result, collected, sourceErrors, events, report: `${header}\n${result.report}` };
+}
+
+// Gói bàn giao tích hợp (vòng 9): schema + ví dụ chạy thật để làn
+// tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
+// Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
+// pin test chạy lại ví dụ và đối chiếu số đếm.
+export const INTEGRATION_VERSION = 1;
+
+export function buildIntegrationPack() {
+  const t = Date.parse('2026-12-20T20:00:00+07:00');
+  const exampleInput = {
+    snapshots: [
+      { at: t - 86400000, level: 967, exp: 0, expNeed: 500000, power: 125000000, baseFight: 100000000, pkFight: 25000000, resources: { copper: 8000000, ingot: 1200, xj: 340 }, lag: { probeDriftEmaMs: 12, driftEmaMs: 20 }, build: 'example' },
+      { at: t, level: 968, exp: 50000, expNeed: 520000, power: 138500000, baseFight: 110000000, pkFight: 28500000, resources: { copper: 11200000, ingot: 1250, xj: 372 }, lag: { probeDriftEmaMs: 18, driftEmaMs: 26 }, build: 'example' },
+    ],
+    freezeHeal: { history: [{ at: t - 3600000, state: 'cast_frozen', idleMs: 45000, action: 'soft', actions: [{ api: 'cast-stall', ok: true }] }] },
+    spendHalt: null,
+    ops: { pendingUpdate: null, quarantine: null },
+    lifeSamples: [{ at: t - 7200000, isDead: true }, { at: t - 7140000, isDead: false }],
+    netSamples: [{ at: t - 5400000, readyState: 1 }, { at: t - 5340000, readyState: 3 }, { at: t - 5280000, readyState: 1 }],
+    reloads: [{ at: t - 600000, by: 'human', reason: 'f5_tab' }],
+    decisions: [{ at: t - 300000, kind: 'decision', domain: 'skill', context: 'boss', arm: '1001', outcome: { confirmed: true, reward: 152000 } }],
+  };
+  const exampleOutput = collectAndReport(exampleInput, { now: t + 3600000, maxGapHours: 48 });
+  return {
+    version: INTEGRATION_VERSION,
+    lane: '17-data-report',
+    entry: {
+      module: 'prototype/lane17-data/event-adapters.mjs',
+      fn: 'collectAndReport(sources, options)',
+      cli: 'node prototype/lane17-data/event-adapters.mjs <file.json>',
+      also: ['reportFromRaw(input, options)', 'snapshotFromNative({user, fightModel, governor, at, build, expNeed})'],
+    },
+    sources: {
+      snapshots: '[{at(epoch|ISO), level, exp, expNeed, eraLevel, eraNum, power|fight, baseFight, pkFight, resources{copper,ingot,xj,zq,ttHonor,money9024}, lag{probeDriftEmaMs,driftEmaMs,frameGapEmaMs}, map, build}] — snapshotFromNative sinh đúng dạng này từ native',
+      events: '[{at, kind: incident|human_touch|decision, module, reason, recoveredBy: auto|human|unresolved, durationMs}]',
+      decisions: 'event kind=decision {domain, context, arm, outcome:{confirmed, reward}} — chỉ confirmed+domain allowlist mới xuất làn 14',
+      freezeHeal: 'KVPV_FREEZE_HEAL.status() nguyên object (đọc history[])',
+      spendHalt: '02-scene noTouchState.spendHalt {currency,before,after,drop,at} hoặc null',
+      ops: '{pendingUpdate, quarantine} từ live/update-approval, null nếu không có',
+      lifeSamples: '[{at, isDead, reviveBy?}] chuỗi mẫu notify 5062',
+      netSamples: '[{at, readyState, reconnectBy?}] 1=OPEN 3=CLOSED',
+      reloads: '[{at, by: human|bot|unknown, reason, durationMs?}]',
+    },
+    options: {
+      now: 'epoch ms mốc báo cáo (mặc định Date.now())',
+      maxGapHours: 'ngưỡng audit đứt mẫu (mặc định 6)',
+      tzOffsetMinutes: 'múi giờ server cho ngày game (mặc định 420 = UTC+7)',
+      resetHour: 'giờ reset ngày game (mặc định 5)',
+    },
+    output: {
+      ok: 'audit dữ liệu sạch hay không',
+      audit: '{ok, issues[], snapshots, events}',
+      buckets: '[{day, startAt, endAt, snapshotCount, eventCount, summary}] theo ngày game',
+      trend: 'text xu hướng nhiều ngày',
+      digest: 'text digest ngày game cuối',
+      learning: '{wouldObserve[], skipped{unconfirmed,outOfDomain,missingArmOrReward}} — shadow, chưa gọi KVPV_LEARNING',
+      collected: '{freezeHeal,spendHalt,ops,life,net,reloads} số event từng nguồn',
+      sourceErrors: 'nguồn hỏng (báo cáo vẫn chạy với nguồn còn lại)',
+      events: 'event đã khử trùng, sắp theo thời gian',
+      report: 'text báo cáo đầy đủ sẵn sàng gửi',
+    },
+    boundaries: [
+      'Chỉ đọc, hàm thuần offline; chưa nối runtime, chưa thu snapshot trong tab (cần phê duyệt riêng).',
+      'Không hồi sinh report pipeline/diagnostics writer cũ (AGENTS.md).',
+      'Redact id/token mọi độ sâu trước khi báo cáo; không đọc actorId/roleName.',
+      'Thiếu dữ liệu = chưa rõ (null), không đoán; incident thiếu kết quả = unresolved.',
+      'Governor đo-only; không guard chặn; không tiêu KNB/Tiên Ngọc.',
+    ],
+    example: {
+      input: exampleInput,
+      collected: exampleOutput.collected,
+      eventCount: exampleOutput.events.length,
+      learningExported: exampleOutput.learning.wouldObserve.length,
+      report: exampleOutput.report,
+    },
+  };
+}
+
+// CLI: node prototype/lane17-data/event-adapters.mjs <file.json>
+// Đọc JSON {snapshots, events} và in báo cáo pipeline đầy đủ.
+if (process.argv[1] && import.meta.url.endsWith(process.argv[1].split('/').pop())) {
+  const file = process.argv[2];
+  if (file === '--integration-pack') {
+    console.log(JSON.stringify(buildIntegrationPack(), null, 2));
+  } else if (file) {
+    const { readFileSync } = await import('node:fs');
+    const input = JSON.parse(readFileSync(file, 'utf8'));
+    console.log(reportFromRaw(input).report);
+  }
 }

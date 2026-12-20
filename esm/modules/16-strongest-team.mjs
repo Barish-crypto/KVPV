@@ -105,6 +105,7 @@ export function initialize(){
       eligible:!!team&&api?._d2n?.ins?.isAlive?.(team)===true&&api?._b2n?.ins?.isHaveWiner===false,
 
       cooldownReady:Number.isFinite(time)&&Number.isFinite(next)&&next<=time,
+      reEnterEtaMs:Number.isFinite(time)&&Number.isFinite(next)&&next>time?Math.round((next-time)*1000):0,
 
       matchStage:api?._d2n?.ins?.curMatchStage??null,matchStageName:api?.MatchStage?.[api?._d2n?.ins?.curMatchStage]??null,score:Number(m?.score)||0,
 
@@ -325,7 +326,10 @@ __esmLocal16=tick;
 
   function status(){return {...data(),enabled:S.enabled,phase:S.phase,reason:S.reason,entryAttempts:S.attempts,
 
-    confirmedEntries:S.entries,rewardPending:S.pending.size,rewardConfirmed:S.rewardConfirmed,exitTries:S.exitTries,exitGaveUp:S.exitGaveUp,lastError:S.lastError,history:S.history.slice()};}
+    confirmedEntries:S.entries,diagnosis:S.phase==='ACTIVE'?'đang đánh boss đội mạnh nhất':
+      S.phase==='ENTERING'?'đang vào map boss đội mạnh nhất':
+      S.phase==='EXITING'?'đang thoát map boss đội mạnh nhất nhường việc khác':
+      S.phase==='OFF'?'boss đội mạnh nhất đang tắt':'đang chờ giờ/quota boss đội mạnh nhất',rewardPending:S.pending.size,rewardConfirmed:S.rewardConfirmed,exitTries:S.exitTries,exitGaveUp:S.exitGaveUp,lastError:S.lastError,history:S.history.slice()};}
 __esmLocal17=status;
 
 

@@ -91,6 +91,11 @@ export function initialize(){
     reason:'starting',lastError:'',skipped:[],history:[],
     disconnectAuto:carry?.actor===actor?carry.disconnectAuto!==false:true};
 
+  // Fixed ids polled first each tick, even if a manager omits them from
+  // openTable (675 disconnect notice especially): isOpened is the fallback.
+  const FIXED_IDS=Object.freeze([118,372,802,92,12,22,23,49,50,2013,1293,675]);
+  const FIXED_SET=new Set(FIXED_IDS);
+
   const ui=__captureESMFunction((__esmLocal1=(()=>(W.KVPV_NATIVE?.panelManager()??W._ft?._Y4n?.ins))),"ui");
 
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
@@ -143,9 +148,12 @@ __esmLocal5=detach;
     // Native WinMgr.open on an already-open panel only re-params it, but our
     // hook bumps generation each call; keying dwell on generation let spam
     // re-open evade the dwell close forever. Continuous observation (gap
-    // <5s between ticks noting the same panel+reason) keeps the dwell;
-    // a long gap means it closed and genuinely re-showed, dwell restarts.
-    const since=prev?.panel===panel&&prev.reason===reason&&now-(prev.lastAt||0)<5000?prev.since:now;
+    // <5s between ticks noting the same panel) keeps the dwell; a long
+    // gap means it closed and genuinely re-showed, dwell restarts. Reason
+    // is not part of the key: re-paraming content so the skip reason
+    // alternates (money -> no-touch -> ...) reset the dwell every flip
+    // and evaded the close forever.
+    const since=prev?.panel===panel&&now-(prev.lastAt||0)<5000?prev.since:now;
     S.skipSeen.set(id,{panel,generation,reason,since,lastAt:now});
     if(S.skipSeen.size>200)S.skipSeen.delete(S.skipSeen.keys().next().value);
     // Native confirm dialog countdown (param[9]) auto-clicks ok at zero:
@@ -211,6 +219,12 @@ __esmLocal8=attach;
     // Lane 14 record-only discovery: strange panel ids after a game update
     // are journaled (throttled in the core), never opened/clicked here.
     try{for(const id of openIds)W.KVPV_LEARNING?.discover('panel',String(id));}catch(_){}
+    for(const id of FIXED_IDS)if(!openSet.has(id)&&manager?.isOpened?.(id)===true)openSet.add(id);
+    // One ordered list shared by all branch loops: fixed ids first, then
+    // the rest of the open table. Replaces three per-tick Set+spread builds.
+    const orderedIds=[];
+    for(const id of FIXED_IDS)if(openSet.has(id))orderedIds.push(id);
+    for(const id of openIds)if(openSet.has(id)&&!FIXED_SET.has(id))orderedIds.push(id);
 
     if(!owned()){const panel=openSet.has(675)?(manager.getPanelById?.(675)||manager.getDialogById?.(675)):null;
       if(panel&&disconnectNotice(675,panel.title??panel.titleTxt?.text??'',panel.contentTxt?.innerHTML??panel.contentTxt?.text??panel.content)&&confirmDisconnect(panel))return true;
@@ -250,7 +264,7 @@ __esmLocal8=attach;
 
     if(quickBuyClasses.length&&typeof manager?.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)))
 
-      for(const id of new Set([372,802,...openIds])){
+      for(const id of orderedIds){
 
         if(!openSet.has(id))continue;
 
@@ -274,7 +288,7 @@ __esmLocal8=attach;
 
     if(typeof Showcase==='function'&&typeof Showcase.prototype.close==='function')
 
-      for(const id of new Set([92,...openIds])){
+      for(const id of orderedIds){
 
         if(!openSet.has(id))continue;
 
@@ -301,9 +315,7 @@ __esmLocal8=attach;
     // 675 must be polled even while the actor matches: the !owned() branch below
     // only covers a foreign session, and a manager that omits 675 from openTable
     // used to leave the disconnect notice unconfirmed on the active actor.
-    const ids=new Set([12,22,23,49,50,2013,1293,675,...openIds]);
-
-    for(const id of ids){
+    for(const id of orderedIds){
 
       if(!openSet.has(id))continue;
 
@@ -377,6 +389,10 @@ __esmLocal8=attach;
       // without agreeing, so they stay exempt.
       const labelCost=Number(norm(button.label).match(/\(\s*-\s*(\d+(?:\.\d+)?)\s*\)/)?.[1]||0);
       if(labelCost>10&&!result){rememberSkip('potential_currency_cost');continue;}
+      // Positive figure: countdowns are small seconds; a large
+      // positive number in the label is a price (lane 20 round 16).
+      const labelPositive=Number(norm(button.label).match(/\(\s*(\d+(?:\.\d+)?)\s*\)/)?.[1]||0);
+      if(labelPositive>60&&!result){rememberSkip('potential_currency_cost');continue;}
 
       const nativeGeneric=id===12&&typeof panel._aBn==='function';
       const information=id===12&&typeof panel._oBn?.run!=='function';
@@ -459,14 +475,34 @@ __esmLocal13=beforeTask;
     reason:S.reason,lastError:S.lastError,skipped:S.skipped.map(__captureESMFunction((__esmLocal15=(x=>({...x}))),"")),history:S.history.map(__captureESMFunction((__esmLocal16=(x=>({...x}))),""))};}
 __esmLocal14=status;
   // Cheap read for context heartbeat: no history/skipped object copies.
-  function statusLite(){return {enabled:S.enabled,reason:S.reason,requests:S.requests,
-    disconnectAuto:S.disconnectAuto,
-    skipped:S.skipped.slice(0,8).map(x=>x.id+':'+x.reason)};}
+  // Cached by skipped-array identity+length: tick replaces S.skipped each
+  // run, so a hit means nothing changed since the last read.
+  let liteCache=null;
+  function statusLite(){
+    if(liteCache&&liteCache.skipped===S.skipped&&liteCache.length===S.skipped.length&&
+       liteCache.reason===S.reason&&liteCache.requests===S.requests&&
+       liteCache.enabled===S.enabled&&liteCache.disconnectAuto===S.disconnectAuto)
+      return liteCache.value;
+    const value={enabled:S.enabled,reason:S.reason,requests:S.requests,
+      disconnectAuto:S.disconnectAuto,
+      skipped:S.skipped.slice(0,8).map(x=>x.id+':'+x.reason)};
+    liteCache={skipped:S.skipped,length:S.skipped.length,reason:S.reason,
+      requests:S.requests,enabled:S.enabled,disconnectAuto:S.disconnectAuto,value};
+    return value;}
   // One bounded line for popup/monitor: state + waiting boxes with titles.
-  function summary(){const wait=S.skipped.slice(0,4)
+  let summaryCache=null;
+  function summary(){
+    if(summaryCache&&summaryCache.skipped===S.skipped&&
+       summaryCache.length===S.skipped.length&&summaryCache.reason===S.reason&&
+       summaryCache.requests===S.requests&&summaryCache.enabled===S.enabled)
+      return summaryCache.value;
+    const wait=S.skipped.slice(0,4)
       .map(x=>x.id+':'+x.reason+(x.title?' ('+x.title+')':'')).join(', ');
-    return ('popup '+(S.enabled?S.reason:'stopped')+' · requests '+S.requests+
-      (wait?' · chờ: '+wait:' · không chờ')).slice(0,240);}
+    const value=('popup '+(S.enabled?S.reason:'stopped')+' · requests '+S.requests+
+      (wait?' · chờ: '+wait:' · không chờ')).slice(0,240);
+    summaryCache={skipped:S.skipped,length:S.skipped.length,reason:S.reason,
+      requests:S.requests,enabled:S.enabled,value};
+    return value;}
 
 
   function stop(){S.enabled=false;if(S.timer!==null){(__getKVPV1()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}

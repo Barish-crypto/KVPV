@@ -190,7 +190,7 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
- const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,lanhdiaSession:null,lanhdiaReason:'outside_window',boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:same&&carry.actionAt?carry.actionAt:{},actionAttempts:same&&carry.actionAttempts?carry.actionAttempts:{},actionGen:same&&carry.actionGen?carry.actionGen:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};
+ const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,lanhdiaSession:null,lanhdiaReason:'outside_window',boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:same&&carry.actionAt?carry.actionAt:{},actionAttempts:same&&carry.actionAttempts?carry.actionAttempts:{},actionGen:same&&carry.actionGen?carry.actionGen:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,leaveAt:same?Number(carry.leaveAt)||0:0,leaveTries:same?Number(carry.leaveTries)||0:0,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};
 
  const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),party=__captureESMFunction((__esmLocal2=(()=>W._Ba?._cm?._q3t?.ins)),"party"),rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._cm?._u3t?.ins)),"rpc");
 
@@ -563,9 +563,16 @@ __esmLocal49=attach;
 
   if(S.seenBattle){
 
-   if(party()?.getHasTeamByType?.(s.type)===true&&String(party()?.roomId)===S.joinedRoom){send(s.key+'/leave/'+S.joinedRoom,'exitSerAreRoom',[s.type]);S.reason='waiting_completed_room_exit';return;}
+   if(party()?.getHasTeamByType?.(s.type)===true&&String(party()?.roomId)===S.joinedRoom){
+    // Bounded leave retry: one refused exit used to keep this dead session
+    // forever, so no new attempt could start. 15s x 6, then clear.
+    if(!S.leaveAt){S.leaveAt=Date.now();S.leaveTries=1;rpc()?.exitSerAreRoom?.([s.type]);}
+    else if(Date.now()-S.leaveAt>=15000){
+     if(S.leaveTries>=6){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.leaveAt=0;S.leaveTries=0;S.born=Date.now();S.reason='completed_room_exit_timeout_cleared';announce();return;}
+     S.leaveAt=Date.now();S.leaveTries++;rpc()?.exitSerAreRoom?.([s.type]);}
+    S.reason='waiting_completed_room_exit';return;}
 
-   if(party()?.getHasTeams?.()!==true){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.born=Date.now();S.reason='completed_waiting_new_attempts';announce();return;}
+   if(party()?.getHasTeams?.()!==true){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.leaveAt=0;S.leaveTries=0;S.born=Date.now();S.reason='completed_waiting_new_attempts';announce();return;}
 
   }
 
@@ -697,7 +704,7 @@ __esmLocal73=observe;
 __esmLocal78=receive;
 
 
- W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,setLanhDiaPair,status:__captureESMFunction((__esmLocal79=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}))),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],actionAt:S.actionAt,actionAttempts:S.actionAttempts,actionGen:S.actionGen,seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,expFailUntil:S.expFailUntil}))),"_handoff")});
+ W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,setLanhDiaPair,status:__captureESMFunction((__esmLocal79=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}))),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],actionAt:S.actionAt,actionAttempts:S.actionAttempts,actionGen:S.actionGen,seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,leaveAt:S.leaveAt,leaveTries:S.leaveTries,expFailUntil:S.expFailUntil}))),"_handoff")});
 
  S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

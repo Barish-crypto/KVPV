@@ -78,7 +78,7 @@ function keeperScope(scope){
 function targetEligible(scope,target){
  if(!target||target.isValid===false)return false;
  const hp=target.property?.get?.('hp');
- if(Array.isArray(hp)&&Number(hp[0])<=0)return false;
+ if(Array.isArray(hp)&&hp[0]!==null&&hp[0]!==''&&Number(hp[0])<=0)return false;
  if((scope?.effectiveKind??scope?.kind)==='EXPEDITION')return __getKVPV3()?.expeditionFinalBoss?.(target)===true;
  if(Number(target.property?.get?.('type'))!==1)return false;
  return scope?.inside===true?__getKVPV3()?.eligible?.(target)===true:keeperScope(scope);
@@ -411,12 +411,16 @@ function noteRing(scope,d,goal,reason){
 }
 function tick(){
  if(!S.enabled){releaseHook();stopOwnPath();return;}
+ // Bounded error backoff: a persistently throwing tick must not rethrow
+ // every 250ms poll forever; escalate 1s->30s cap, reset on a clean tick.
+ if(S.errorRetryAt&&Date.now()<S.errorRetryAt)return;
  // Actor mismatch pauses in place: keep the poll timer, move nobody,
  // resume on the owned actor without a reload. A genuinely different
  // actor latches __KVPV_UNIVERSAL_HALTED, so owned() stays false.
  if(!owned()){releaseHook();stopOwnPath();S.offBandSince=0;S.reason='waiting_actor';return;}
  try{
  const scope=__getKVPV3()?.status?.(),kind=scope?.effectiveKind??scope?.kind;
+ if(S.errorRetryAt&&Date.now()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
  S.scope=kind||'OUTSIDE';S.lastScopeAt=Date.now();
  noteRing(scope,Date.now()-Number(S.distanceAt||0)<2000?S.distance:null,Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??C.farDistance),'far_scope_enter');
  if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
@@ -504,7 +508,7 @@ function tick(){
   // from it exactly like the eligible path; casting/target choice untouched.
   const hpFb=target?.property?.get?.('hp');
   if(mover&&typeof mover.moveTo==='function'&&target&&target.isValid!==false&&
-     Number(target.property?.get?.('type'))===1&&!(Array.isArray(hpFb)&&Number(hpFb[0])<=0)&&
+     Number(target.property?.get?.('type'))===1&&!(Array.isArray(hpFb)&&hpFb[0]!==null&&hpFb[0]!==''&&Number(hpFb[0])<=0)&&
      scope?.inside===true&&FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))&&farStandStill(scope)){
    const aFb=pos(role),bFb=pos(target);
    if(aFb&&bFb){
@@ -632,7 +636,9 @@ function tick(){
  S.lastWaypoint={x,y,at:Date.now(),from:{x:a.x,y:a.y},why:'ring_goal'};
  try{mover.moveTo(x,y);}finally{lane?.withdraw?.('09-range-keeper310','movement');}
  ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=Date.now();S.moves++;S.reason=(scope?.effectiveKind??scope?.kind)==='EXPEDITION'?'moving_to_expedition_cast_distance':(FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))?'moving_to_305':'moving_to_310');
- }catch(e){S.error=String(e?.message??e);S.reason='error';releaseHook();stopOwnPath();}
+ }catch(e){S.error=String(e?.message??e);S.reason='error';releaseHook();stopOwnPath();
+  S.errorStreak=(Number(S.errorStreak)||0)+1;
+  S.errorRetryAt=Date.now()+Math.min(30000,1000*2**Math.min(S.errorStreak-1,5));}
 }
 __esmLocal6=tick;
 

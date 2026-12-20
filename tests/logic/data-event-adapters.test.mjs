@@ -201,3 +201,119 @@ test('bucketByGameDay carries opening snapshot across reset, events stay in thei
   assert.match(trend, /2026-12-20/);
   assert.equal(buildTrendDigest({}), 'Chưa có dữ liệu theo ngày game.');
 });
+
+import { reportFromRaw } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('reportFromRaw: one call = audit + game days + trend + digest + learning gate', () => {
+  const input = {
+    snapshots: [
+      { at: Date.parse('2026-12-19T20:00:00+07:00'), level: 967, exp: 0, power: 100, actorId: '123456789' },
+      { at: Date.parse('2026-12-20T20:00:00+07:00'), level: 968, exp: 100, expNeed: 1000, power: 130 },
+    ],
+    events: [
+      { at: Date.parse('2026-12-20T21:00:00+07:00'), kind: 'decision', domain: 'skill', context: 'boss', arm: '1001', outcome: { confirmed: true, reward: 500 }, token: 'secret-value' },
+      { at: Date.parse('2026-12-20T21:05:00+07:00'), kind: 'decision', domain: 'spend', arm: 'bid', outcome: { confirmed: true, reward: 1 } },
+    ],
+  };
+  const out = reportFromRaw(input, { now: Date.parse('2026-12-21T00:00:00+07:00'), maxGapHours: 48 });
+  assert.equal(out.ok, true);
+  assert.equal(out.buckets.length, 2);
+  assert.match(out.trend, /2026-12-20/);
+  assert.match(out.digest, /Ngày game 2026-12-20/);
+  assert.equal(out.learning.wouldObserve.length, 1);
+  assert.equal(out.learning.skipped.outOfDomain, 1);
+  assert.equal(out.report.includes('123456789'), false);
+  assert.equal(out.report.includes('secret-value'), false);
+});
+
+test('reportFromRaw surfaces dirty data at the top instead of hiding it', () => {
+  const out = reportFromRaw({
+    snapshots: [
+      { at: Date.parse('2026-12-19T20:00:00+07:00'), level: 968, exp: 0, power: 100, build: 'aaa' },
+      { at: Date.parse('2026-12-20T20:00:00+07:00'), level: 967, exp: 0, power: 50, build: 'bbb' },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-21T00:00:00+07:00') });
+  assert.equal(out.ok, false);
+  assert.match(out.report, /Chất lượng dữ liệu/);
+  assert.match(out.report, /Build đổi/);
+  assert.equal(reportFromRaw({}).buckets.length, 0);
+});
+
+test('bucketByGameDay accepts ISO-string timestamps (demo/JSON shape)', () => {
+  const buckets = bucketByGameDay({
+    snapshots: [
+      { at: '2026-12-19T13:00:00.000Z', level: 967, exp: 0, power: 100 },
+      { at: '2026-12-20T13:00:00.000Z', level: 968, exp: 10, power: 120 },
+    ],
+    events: [{ at: '2026-12-20T14:00:00.000Z', kind: 'human_touch', reason: 'f5' }],
+  }, { now: Date.parse('2026-12-21T00:00:00+07:00') });
+  assert.equal(buckets.length, 2);
+  assert.equal(buckets[1].summary.human.touches, 1);
+});
+
+import { collectAndReport } from '../../prototype/lane17-data/event-adapters.mjs';
+import { redactDeep } from '../../prototype/lane17-data/progress-ledger.mjs';
+
+test('collectAndReport gathers all sources in one call, dedupes, survives a broken source', () => {
+  const t = Date.parse('2026-12-20T20:00:00+07:00');
+  const out = collectAndReport({
+    snapshots: [
+      { at: t - 86400000, level: 967, exp: 0, power: 100 },
+      { at: t, level: 968, exp: 10, expNeed: 100, power: 120 },
+    ],
+    freezeHeal: { history: [{ at: t - 3600000, state: 'cast_frozen', idleMs: 30000, action: 'soft', actions: [{ ok: true }] }] },
+    spendHalt: { currency: 'ingot', at: t - 1800000 },
+    ops: { pendingUpdate: { at: t - 900000 } },
+    lifeSamples: [{ at: t - 7200000, isDead: true }, { at: t - 7140000, isDead: false }],
+    netSamples: [{ at: t - 5400000, readyState: 1 }, { at: t - 5340000, readyState: 3 }, { at: t - 5280000, readyState: 1 }],
+    reloads: [{ at: t - 600000, by: 'human', reason: 'f5' }],
+    decisions: [{ at: t - 300000, kind: 'decision', domain: 'skill', arm: '1001', outcome: { confirmed: true, reward: 10 } }],
+  }, { now: t + 3600000, maxGapHours: 48 });
+  assert.equal(out.collected.freezeHeal, 1);
+  assert.equal(out.collected.life, 1);
+  assert.equal(out.collected.net, 1);
+  assert.equal(out.events.filter((e) => e.kind === 'incident').length, 4);
+  assert.equal(out.events.filter((e) => e.kind === 'human_touch').length, 2);
+  assert.equal(out.learning.wouldObserve.length, 1);
+  assert.match(out.report, /Nguồn đã gom/);
+  const broken = collectAndReport({
+    snapshots: [],
+    get freezeHeal() { throw new Error('module chủ hỏng'); },
+  });
+  assert.equal(broken.sourceErrors.length, 1);
+  assert.match(broken.report, /Nguồn lỗi/);
+});
+
+test('redactDeep truncates beyond depth cap instead of leaking raw secrets', () => {
+  let deep = { token: 'deep-secret' };
+  for (let i = 0; i < 12; i += 1) deep = { wrap: deep };
+  const out = JSON.stringify(redactDeep(deep));
+  assert.equal(out.includes('deep-secret'), false);
+  assert.match(out, /truncated/);
+});
+
+import { buildIntegrationPack, INTEGRATION_VERSION } from '../../prototype/lane17-data/event-adapters.mjs';
+import { readFileSync } from 'node:fs';
+
+test('integration pack: schema covers every source, example reruns to same counts', () => {
+  const pack = buildIntegrationPack();
+  assert.equal(pack.version, INTEGRATION_VERSION);
+  for (const key of ['snapshots', 'events', 'decisions', 'freezeHeal', 'spendHalt', 'ops', 'lifeSamples', 'netSamples', 'reloads']) {
+    assert.ok(pack.sources[key], `missing schema for ${key}`);
+  }
+  for (const key of ['ok', 'audit', 'buckets', 'trend', 'digest', 'learning', 'collected', 'sourceErrors', 'events', 'report']) {
+    assert.ok(pack.output[key], `missing output doc for ${key}`);
+  }
+  const rerun = collectAndReport(pack.example.input, {
+    now: Date.parse('2026-12-20T21:00:00+07:00'), maxGapHours: 48,
+  });
+  assert.deepEqual(rerun.collected, pack.example.collected);
+  assert.equal(rerun.events.length, pack.example.eventCount);
+  assert.equal(rerun.learning.wouldObserve.length, pack.example.learningExported);
+  // File bàn giao trong repo phải khớp pack sinh từ code hiện tại.
+  const onDisk = JSON.parse(readFileSync(new URL('../../docs/lane17-integration.json', import.meta.url), 'utf8'));
+  assert.equal(onDisk.version, pack.version);
+  assert.deepEqual(onDisk.example.collected, pack.example.collected);
+  assert.equal(onDisk.example.report, pack.example.report);
+});

@@ -79,9 +79,12 @@ export function initialize(){
  
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
  const W=window,K=W.KVPV||(W.KVPV={}),old=__getKVPV1();
- try{old?.stop?.('reload');}catch(_){}
+ const carry=old?._handoff?.();try{old?.stop?.('reload');}catch(_){}
  const BOSS=2812,STAGES=[2811,2813];
- const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,packageHeld:0,sweep:{},error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:0,entryConfirmed:0,entryAttempts:0,entryNextRetry:0,dayKey:'',doneDay:'',wasInBoss:false,enteredToday:false,nextDelayMs:250};
+ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor,S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,packageHeld:0,sweep:{},error:'',entryPending:false,entryAt:0,entryMap:0,entrySent:same?carry.entrySent||0:0,entryConfirmed:same?carry.entryConfirmed||0:0,entryAttempts:same?carry.entryAttempts||0:0,entryNextRetry:same?carry.entryNextRetry||0:0,dayKey:same?carry.dayKey||'':'',doneDay:same?carry.doneDay||'':'',wasInBoss:same?carry.wasInBoss===true:false,enteredToday:same?carry.enteredToday===true:false,nextDelayMs:250};
+ // Reload used to lose doneDay/entryAttempts: after boss exit a reload
+ // inside the window re-entered the finished event, and the entry
+ // batch reset. Handoff preserves both (syncDay clears on new day).
  const G={selector:null,combat:null};
  // marryBattle keeps a per-tab default (mainId = the actor owning this tab), so
  // reading marryBattle.config first made the clone tab resolve mainId to itself
@@ -227,6 +230,7 @@ __esmLocal17=castPackage;
  function reconcile(){
   syncDay();
   if(!owned()){releaseHooks();K.marryBattle?.stop?.();S.reason='actor_changed_or_halted';return;}
+ if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='waiting_revive';return;} // dead: entry sends only burn the batch
   if(role()==='none'){releaseHooks();K.marryBattle?.stop?.();S.reason='account_not_assigned';return;}
   if(map()===BOSS){S.wasInBoss=true;S.enteredToday=true;}
   else if(inEvent())S.enteredToday=true;
@@ -270,8 +274,8 @@ __esmLocal27=stop;
  function status(){return {enabled:S.enabled,actor,role:role(),roleSource:controlRole()||'actor_id_pair',mainId:mainId(),cloneId:cloneId(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,maxAttempts:6,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},dayKey:S.dayKey,doneToday:doneToday(),enteredToday:S.enteredToday,weekdayWindow:weekdayWindow(),nextDelayMs:S.nextDelayMs,mainSkill:null,filtered:S.filtered,skillCalls:S.skillCalls,packageCasts:S.packageCasts,packageFallback:S.packageFallback,packageHeld:S.packageHeld,battle:K.marryBattle?.status?.()??null,error:S.error};}
 __esmLocal28=status;
 
- W.KVPV_TIEN_DUYEN_DAI_CHIEN=Object.freeze({start,stop,tick,status});
- if(owned()&&role()!=='none')start();
+ W.KVPV_TIEN_DUYEN_DAI_CHIEN=Object.freeze({start,stop,tick,status,_handoff:()=>({actor,dayKey:S.dayKey,doneDay:S.doneDay,wasInBoss:S.wasInBoss,enteredToday:S.enteredToday,entryAttempts:S.entryAttempts,entryNextRetry:S.entryNextRetry,entrySent:S.entrySent,entryConfirmed:S.entryConfirmed})});
+ start(); // always arm the timer: actor/role may resolve after boot; reconcile guards both
 })),""))();
 
 }

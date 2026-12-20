@@ -53,8 +53,8 @@ const affiliateIds=()=>{const cfg=__getKVPV1()?.config??{};return [String(cfg.ti
 const selectedAccount=()=>affiliateIds().includes(actor);
 
 const S={timer:null,pending:same?c.pending:null,retryAfter:same?Number(c.retryAfter)||0:0,lastAction:same?c.lastAction:-Infinity,queriedAt:0,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,award:same?c.award:null,awardFails:same&&c.awardFails&&typeof c.awardFails==='object'?c.awardFails:{},outcomes:same&&c.outcomes?c.outcomes:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.arena.outcomes.v1')||'null');
- return o&&Number.isFinite(o.wins)?{wins:o.wins|0,losses:o.losses|0,scoreGain:o.scoreGain|0,lastTier:o.lastTier??null,lastWon:o.lastWon??null,byTier:o.byTier&&typeof o.byTier==='object'?o.byTier:{}}
- :{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{}};}catch(_){return{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{}};}})(),reason:'waiting_idle',error:''};
+ return o&&Number.isFinite(o.wins)?{wins:o.wins|0,losses:o.losses|0,scoreGain:o.scoreGain|0,lastTier:o.lastTier??null,lastWon:o.lastWon??null,byTier:o.byTier&&typeof o.byTier==='object'?o.byTier:{},battleMs:o.battleMs|0,battleCount:o.battleCount|0}
+ :{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{},battleMs:0,battleCount:0};}catch(_){return{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{},battleMs:0,battleCount:0};}})(),reason:'waiting_idle',error:''};
 
 const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Yo?.marryFight?._Z9t?.ins)),"model"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Yo?.marryFight?._qGt?.ins)),"rpc");
 
@@ -104,6 +104,7 @@ S.pending=null;S.confirmed++;S.reason='free_refresh_confirmed';}else{S.reason='w
   // the real reward signal for future opponent choice.
   const gain=Math.max(0,(Number(m.getCurScore?.())||0)-Number(p.scoreBefore||0));
   S.outcomes.scoreGain+=gain;S.outcomes.lastTier=p.tier;S.outcomes.lastWon=won;
+  S.outcomes.battleMs=(S.outcomes.battleMs|0)+Math.max(0,Date.now()-Number(p.at||Date.now()));S.outcomes.battleCount=(S.outcomes.battleCount|0)+1;
   if(won)S.outcomes.wins++;else if(count<p.count)S.outcomes.losses++;
   S.outcomes.byTier??={};const bt=S.outcomes.byTier[p.tier]??={wins:0,losses:0,gain:0};
   if(won)bt.wins++;else if(count<p.count)bt.losses++;bt.gain+=gain;
@@ -208,7 +209,16 @@ segAward:model()?.hasSatgeAwd?.()===true,
 segAwardsClaimable:(()=>{const lev=Number(model()?.getCurLev?.()),claimed=model()?.getSegAwdList?.();
  return Number.isInteger(lev)&&Array.isArray(claimed)?Math.max(0,lev-claimed.filter(x=>x>=1&&x<=lev).length):0;})(),
 curLev:Number(model()?.getCurLev?.())||null,
-curScore:Number(model()?.getCurScore?.())||0,outcomes:{...S.outcomes},allowKNB:false,selectedAccount:selectedAccount()}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,retryAfter:S.retryAfter,lastAction:S.lastAction,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,lease:S.lease,stageAuto:S.stageAuto,award:S.award,awardFails:S.awardFails,outcomes:S.outcomes}))),"_handoff")});
+rankName:model()?.getCurRankName?.(Number(model()?.getCurLev?.()))||null,
+upNeedScore:Number(model()?.getUpNeedScore?.())||null,
+curProScore:Number(model()?.getCurProScore?.())||0,
+lastWinRankScore:Array.isArray(model()?.winAwdScore)?Number(model().winAwdScore[0])||0:null,
+lastWinSegScore:Array.isArray(model()?.winAwdScore)?Number(model().winAwdScore[1])||0:null,
+winsToPromotion:(()=>{const need=Number(model()?.getUpNeedScore?.()),pro=Number(model()?.getCurProScore?.());
+ const avg=S.outcomes.wins>0?S.outcomes.scoreGain/S.outcomes.wins:0;
+ return Number.isFinite(need)&&need>pro&&avg>0?Math.ceil((need-pro)/avg):null;})(),
+curScore:Number(model()?.getCurScore?.())||0,outcomes:{...S.outcomes,avgBattleMs:S.outcomes.battleCount?Math.round(S.outcomes.battleMs/S.outcomes.battleCount):null},allowKNB:false,selectedAccount:selectedAccount()}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,retryAfter:S.retryAfter,lastAction:S.lastAction,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,lease:S.lease,stageAuto:S.stageAuto,award:S.award,awardFails:S.awardFails,outcomes:S.outcomes}))),"_handoff")});
+
 S.timer=(__getKVPV5()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 
 })),""))();

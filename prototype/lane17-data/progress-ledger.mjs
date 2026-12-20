@@ -126,7 +126,10 @@ export function maskId(id) {
 // Log live Abigail gửi từng chứa account_id + token trong text SDK —
 // sổ này không được nhân bản chúng đi bất cứ đâu.
 export function redactDeep(value, depth = 0) {
-  if (depth > 8 || value === null || typeof value !== 'object') return value;
+  // Quá sâu: cắt hẳn, không trả raw — bí mật lồng sâu hơn trần vẫn
+  // không được lọt ra báo cáo (vòng 8 bắt ca biên này).
+  if (depth > 8) return '[truncated]';
+  if (value === null || typeof value !== 'object') return value;
   if (Array.isArray(value)) return value.map((v) => redactDeep(v, depth + 1));
   const out = {};
   for (const [key, v] of Object.entries(value)) {

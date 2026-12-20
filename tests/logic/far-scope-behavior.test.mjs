@@ -44,6 +44,8 @@ async function load(mutate, keepState = false) {
 const target = (id, occ, type = 1) => ({ isValid: true,
   property: { get: k => ({ type, hp: [100], occ, id })[k] } });
 const tqInside = g => {
+  g._Ba._$a._yo.ins.isInMission = true;
+  g._ft._po.ins.getCfgById = id => [id, 'Stage', 0, 0, 0, 0, 0, 35];
   g.KVPV_TQ_SCOPE = { status: () => ({ inside: true, type: 35, mission: true, current: 2999 }) };
 };
 
@@ -99,6 +101,7 @@ test('eligible TQ boss promotion fails closed without native isBoss', async () =
 
 test('status cache: setAnyMap invalidates, nested mutation cannot poison', async () => {
   const api = await load(g => {
+    g._Ba._$a._yo.ins.isInMission = true; // TQ probe path (r15 skips common)
     g.KVPV_TQ_SCOPE = { status: () => ({ inside: false, detail: { boss: 'a' } }) };
   });
   const s1 = api.status();
@@ -147,6 +150,7 @@ test('scope transitions recorded bounded, cache hits do not duplicate (lane5 r2)
   assert.equal(api.transitions()[0].kind, 'OUTSIDE');
   globalThis.KVPV_TQ_SCOPE = { status: () =>
     ({ inside: true, type: 35, mission: true, current: 2999 }) };
+  globalThis._Ba._$a._yo.ins.isInMission = true;
   await new Promise(r => setTimeout(r, 60));
   api.status();
   const tr = api.transitions();
@@ -210,7 +214,47 @@ test('status cache invalidates immediately on scene change (lane5 r10)', async (
     ({ inside: true, type: 35, mission: true, current: 2999 }) };
   globalThis._C._Mn._Cn.currentID = 2999;
   globalThis._Ba._$a._yo.ins.intoSce = [2999];
+  globalThis._Ba._$a._yo.ins.isInMission = true;
   assert.equal(api.status().kind, 'THIEN_QUAN',
     'no stale OUTSIDE after scene change');
   assert.equal(api.statusLite().inside, true);
+});
+
+test('outside status resolve cfg probes cut 3 -> 1 (lane5 r13)', async () => {
+  let runeCfg = 0, sceneCfgCalls = 0;
+  const api = await load(g => {
+    g._ft._wZ.ins.getCfgByLv = () => { runeCfg++; return null; };
+    g._ft._po.ins.getCfgById = id => { sceneCfgCalls++;
+      return [id, 'Map', 0, 0, 0, 0, 0, 0]; };
+  });
+  assert.equal(api.status().kind, 'OUTSIDE');
+  assert.equal(runeCfg, 0, 'rune cfg not probed off map 2201');
+  assert.equal(sceneCfgCalls, 1, 'truTien+expedition share one scene cfg probe');
+});
+
+test('tower probes are zero on common maps (lane5 r14)', async () => {
+  let lite = 0, floorCfg = 0;
+  const api = await load(g => {
+    g.KVPV_LINHLUNG922 = { statusLite: () => { lite++; return {}; } };
+    g._ft._u$.ins.getCfgByLv = () => { floorCfg++; return null; };
+  });
+  assert.equal(api.status().kind, 'OUTSIDE');
+  assert.equal(lite, 0, 'no LINHLUNG statusLite probe on common map');
+  assert.equal(floorCfg, 0, 'no tower floor cfg probes on common map');
+});
+
+test('TQ status probe skipped off stage, kept on type-35 (lane5 r15)', async () => {
+  let tq = 0;
+  const api = await load(g => {
+    g.KVPV_TQ_SCOPE = { status: () => { tq++;
+      return { inside: false, type: 35, mission: false, current: 1001 }; } };
+  });
+  assert.equal(api.status().kind, 'OUTSIDE');
+  assert.equal(tq, 0, 'no TQ role-scan probe on common type-0 map');
+  // Type-35 common stage must still probe.
+  globalThis._ft._po.ins.getCfgById = id => [id, 'Stage', 0, 0, 0, 0, 0, 35];
+  globalThis._C._Mn._Cn.currentID = 2999;
+  globalThis._Ba._$a._yo.ins.intoSce = [2999];
+  api.status();
+  assert.equal(tq, 1, 'type-35 stage still probes TQ scope');
 });

@@ -131,7 +131,13 @@ __esmLocal1=tick;
 __esmLocal6=stop;
 
 
-  W.KVPV_BAG_OPEN_SESSION=Object.freeze({stop,status:__captureESMFunction((__esmLocal7=(()=>({...S,history:S.history.slice(-30)}))),"status")});
+  const status=()=>({pending:S.pending?{...S.pending}:null,confirmed:S.confirmed,
+    requests:S.requests,done:[...S.done],reason:S.reason,
+    history:S.history.slice(-30).map(h=>({...h})),
+    stats:{confirmed:S.confirmed,requests:S.requests,
+      skipped:S.history.filter(h=>h.skipped).length,
+      done:S.done.length,pending:!!S.pending}});
+  W.KVPV_BAG_OPEN_SESSION=Object.freeze({stop,status});
 
   if(String(W._Ba?._rJ?._O$?.ins?.actorId)!==actor){S.reason='actor_not_authorized';return;}
 

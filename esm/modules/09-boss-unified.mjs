@@ -70,6 +70,16 @@ __esmLocal3=stop;
 
  function tick(){
    if(!S.enabled)return;
+   // Bounded error backoff: an uncaught throw here repeated every
+   // 250ms poll; escalate 1s->30s cap, reset after 60s clean.
+   if(S.errorRetryAt&&Date.now()<S.errorRetryAt)return;
+   try{ tickInner(); }
+   catch(e){ S.lastError=String(e?.message??e); S.reason='error';
+     S.errorStreak=(Number(S.errorStreak)||0)+1;
+     S.errorRetryAt=Date.now()+Math.min(30000,1000*2**Math.min(S.errorStreak-1,5)); }
+ }
+ function tickInner(){
+   if(S.errorRetryAt&&Date.now()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
    // Pause on actor mismatch, keep the timer; resume when it reads back.
    if(!valid()){S.reason='waiting_actor';return;}
    S.cycles++;

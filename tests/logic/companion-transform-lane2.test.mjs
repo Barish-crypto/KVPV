@@ -45,7 +45,7 @@ function cfgRow(targetKind = 0) {
   return row;
 }
 
-function installCompanionWorld({ pet = null, ride = null } = {}) {
+function installCompanionWorld({ pet = null, ride = null, mansion = null } = {}) {
   timeouts = [];
   intervals = [];
   delete globalThis.KVPV_TRANSFORM10;
@@ -63,7 +63,7 @@ function installCompanionWorld({ pet = null, ride = null } = {}) {
   const roleCombat = { target, isValidTarget: () => true };
   const role = entity(
     { id: Number(ACTOR), type: 4, hp: [1000, 1000], position: { x: 0, y: 0 },
-      petContext: pet, fuwaContext: null, rideContext: ride, mansionContext: null, cloakContext: null },
+      petContext: pet, fuwaContext: null, rideContext: ride, mansionContext: mansion, cloakContext: null },
     { combat: roleCombat },
   );
   globalThis._C = { _Ba: { instance: { getRole: () => role } }, _Mn: { _Cn: { currentID: 3001 } } };
@@ -426,4 +426,53 @@ test('ride no-rows cause: not learned vs scene allowlist filtered', async () => 
   lane = api.contextDiag().lanes.ride;
   assert.equal(lane.noRowsCause, 'scene_allowlist_filtered');
   assert.deepEqual(lane.learnedAction2Ids, [3614, 3834]);
+});
+
+test('reject breakdown per lane by skill id', async () => {
+  const calls = [];
+  const selector = { _rtt: [[3834, 0, 30000]], _wet: [], onlyCommon: false, _Tet: -1, selectSkill() { return 3834; } };
+  const ride = companionContext(7, selector, calls);
+  const { api } = await initCompanion({ ride });
+  api.configure({ pet: false, fuwa: false, ride: true, than_thu: false, mansion: false });
+  ride.getComponent('combat').combat = () => false;
+  api.sync(false);
+  const st = api.status();
+  assert.ok(st.companions.ride.rejected >= 1);
+  assert.ok(st.companions.ride.rejectedBySkill[3834] >= 1, 'reject counted by skill id');
+});
+
+test('cast success rate per skill: attempts vs 1039 confirm', async () => {
+  const calls = [];
+  const selector = { _rtt: [[8012, 0, 200]], _wet: [], onlyCommon: false, _Tet: -1, selectSkill() { return 8012; } };
+  const pet = companionContext(2, selector, calls);
+  const { api } = await initCompanion({ pet });
+  api.configure({ pet: true, fuwa: false, ride: false, than_thu: false, mansion: false });
+  api.sync(false);
+  assert.deepEqual(calls, [8012]);
+  pet.handlers[1039](999, 8012);
+  const stats = api.status().companions.pet.skillStats[8012];
+  assert.equal(stats.attempts, 1);
+  assert.equal(stats.confirmed, 1);
+  assert.equal(stats.rate, 1);
+});
+
+test('low confirm-rate skill is deprioritized when alternative exists', async () => {
+  const calls = [];
+  const selector = { _rtt: [[9201, 0, 1000], [9202, 0, 1000]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; } };
+  const mansion = companionContext(12, selector, calls);
+  const { api } = await initCompanion({ mansion });
+  api.configure({ pet: false, fuwa: false, ride: false, than_thu: false, mansion: true });
+  for (let i = 0; i < 40; i++) {
+    const n = calls.length; api.sync(false);
+    if (calls[n] === 9202) mansion.handlers[1039](999, 9202);
+    advance(10000);
+  }
+  const stats = api.status().companions.mansion.skillStats;
+  assert.ok((stats[9201]?.attempts || 0) >= 5, 'seeded attempts');
+  assert.equal(stats[9201].confirmed, 0);
+  assert.ok(stats[9202].rate > 0.5, 'alternative confirms');
+  const before = calls.length;
+  api.sync(false); advance(10000); api.sync(false);
+  assert.ok(!calls.slice(before).includes(9201), 'pick avoids low-rate 9201');
 });

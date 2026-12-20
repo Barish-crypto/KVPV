@@ -211,10 +211,17 @@ __esmLocal2=ring;
  function state(){return {enabled:S.enabled,armed:S.armed,busy:S.busy,actor,casts:S.casts,checks:S.checks,lastSkill:S.lastSkill,reason:S.reason,error:S.error,singleSender:true,legacyModes:false,pollIntervalMs:S.timerMs,askGapMs:askGap(),schedulerLagMs:S.schedulerLagMs,targetSearches:S.targetSearches,lastCastAt:S.lastCastAt,lastCooldown:S.lastCooldown,lastCooldownAt:S.lastCooldownAt,lastTargetType:S.lastTargetType,knownSkillIds:S.knownSkillIds.slice(),filteredCloseSkillIds:S.filteredCloseSkillIds.slice(),lastNativeSelectedSkill:S.lastNativeSelectedSkill,lastNativeSelectionPreview:S.lastNativeSelectionPreview,nativeSelectionWaitMs:S.nativeSelectionWaitMs,confirmedRangedAvailable:S.confirmedRangedAvailable.slice(),ringDistance:S.ringDistance,ringReady:S.ringReady,ringGoal:Number.isFinite(S.ringGoal)?S.ringGoal:ringGoal,ringTolerance,lastRange:S.lastRange,movementSpeed:{factor:moveFactor,active:MOVE.obj!==null,base:S.moveBase,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},reasonCounts:{...S.reasonCounts}};}
 __esmLocal6=state;
 
- function recordReason(){S.reasonCounts[S.reason]=(S.reasonCounts[S.reason]||0)+1;}
+ function recordReason(){S.reasonCounts[S.reason]=(S.reasonCounts[S.reason]||0)+1;
+  // Error streak drives poll backoff below; any clean reason resets it.
+  if(S.reason==='error'||S.reason==='movement_boost_error')S.errorStreak=(Number(S.errorStreak)||0)+1;
+  else S.errorStreak=0;}
 __esmLocal7=recordReason;
 
  function pollInterval(){
+  // A persistently throwing tick must not rethrow every 10ms poll:
+  // escalate 1s->30s cap while the error streak lasts.
+  if(S.reason==='error'||S.reason==='movement_boost_error')
+   return Math.min(30000,1000*2**Math.min(Math.max((Number(S.errorStreak)||1)-1,0),5));
   if(idlePollReasons.has(S.reason))return 100;
   if(basicSkillIds.has(S.lastSkill)&&basicFastPollReasons.has(S.reason))return 1;
   if(S.reason==='native_cast_requested'||S.reason==='ask_gap'||S.reason==='waiting_ready_skill_thuong_or_tuyet_hoc')return 10;
@@ -292,7 +299,7 @@ __esmLocal7=recordReason;
    S.lastTargetType=Number.isFinite(type)?type:null;
    const hpNow=nativeTarget?.property?.get?.('hp');
    const expeditionBoss=__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)===true;
-   const stale=!nativeTarget||(!expeditionBoss&&type===4)||(Array.isArray(hpNow)&&Number(hpNow[0])<=0);
+   const stale=!nativeTarget||(!expeditionBoss&&type===4)||(Array.isArray(hpNow)&&hpNow[0]!==null&&hpNow[0]!==''&&Number(hpNow[0])<=0);
    if(stale){
      const now=Date.now();
      if(scope?.kind!=='EXPEDITION'&&now-S.lastTargetSearchAt>=1000&&typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
@@ -333,7 +340,7 @@ __esmLocal7=recordReason;
    S.lastCooldown=cooldownResult;S.lastCooldownAt=Date.now();
    const target=combat.target;
    const hp=target?.property?.get?.('hp');
-   if(Array.isArray(hp)&&Number(hp[0])<=0){S.reason='target_dead';return;}
+   if(Array.isArray(hp)&&hp[0]!==null&&hp[0]!==''&&Number(hp[0])<=0){S.reason='target_dead';return;}
    // Keep the selector preview and combat call in the same synchronous pass.
    // We only allow one native selection attempt after the final target/range/cooldown checks.
    if(!S.enabled||!valid()||combat.target!==target)return;
@@ -348,7 +355,7 @@ __esmLocal7=recordReason;
    const typeNow=rawTypeNow==null?NaN:Number(rawTypeNow);
    const hpNowFinal=target?.property?.get?.('hp');
    if(!Number.isFinite(typeNow)||(__getKVPV5()?.expeditionFinalBoss?.(target)!==true&&typeNow!==0&&typeNow!==1)||
-     (Array.isArray(hpNowFinal)&&Number(hpNowFinal[0])<=0)){S.reason='target_changed_or_dead';return;}
+     (Array.isArray(hpNowFinal)&&hpNowFinal[0]!==null&&hpNowFinal[0]!==''&&Number(hpNowFinal[0])<=0)){S.reason='target_changed_or_dead';return;}
    const finalRing=ring(target);
    S.ringDistance=finalRing.distance;S.ringReady=finalRing.ok;if(Number.isFinite(finalRing.goal))S.ringGoal=finalRing.goal;
    if(finalRing.needed&&!finalRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_305';return;}

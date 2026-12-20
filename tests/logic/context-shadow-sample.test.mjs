@@ -18,7 +18,7 @@ test('choose returns allowed/activity that shadowSample consumes', () => {
 // Context line names popups waiting on the player (id:skip-reason) via the
 // cheap statusLite of 22, instead of only listing open panel ids.
 test('context panels carry popup skip reasons from statusLite', () => {
-  assert.match(popups, /function statusLite\(\)\{return \{enabled:S\.enabled,reason:S\.reason/);
+  assert.match(popups, /const value=\{enabled:S\.enabled,reason:S\.reason/);
   assert.match(popups, /skipped:S\.skipped\.slice\(0,8\)\.map\(x=>x\.id\+':'\+x\.reason\)/);
   assert.match(popups, /Object\.freeze\(\{start,stop,status,statusLite,summary,sync:schedule,beforeTask,/);
   assert.match(src, /W\.KVPV_CONFIRM_POPUPS\?\.statusLite\?\.\(\)/);

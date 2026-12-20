@@ -170,6 +170,31 @@ test('nhóm nhỏ: tuVuotIdle reject sạch run, dao attempts reset ngày, slot 
   assert.match(occ, /let end=today\+offset\*1440\+atMinute\(b\);if\(end<=start\)end\+=1440;/);
 });
 
+test('watchdog tổng quát: vân tay step+scene đứng 600s tự finish backoff tăng dần', () => {
+  for (const src of [core, engine]) {
+    assert.match(src, /function jobWatchdog\(j,t\)\{/);
+    assert.match(src, /const fp=j\.type\+'\/'\+j\.step\+'\/'\+scene\(\);/);
+    assert.match(src, /t-wd\.since>600000/);
+    assert.match(src, /Math\.min\(1800000,120000\*2\*\*Math\.min\(4,fails-1\)\)/);
+    assert.match(src, /if\(jobWatchdog\(j,t\)\)return;/);
+    assert.match(src, /\['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'\]\.includes\(j\.type\)/);
+  }
+});
+
+test('quest unknown: mở panel cfg[6] lại có hạn 3 lần/5 phút, không 1 lần vĩnh viễn', () => {
+  assert.match(engine, /const navKey=id\+'\|'\+JSON\.stringify\(quest\.progress\?\?null\);/);
+  assert.match(engine, /const navPrev=S\.navAttempt\.get\(navKey\);/);
+  assert.match(engine, /\(!navPrev\|\|\(navPrev\.n<3&&now\(\)-navPrev\.at>=300000\)\)/);
+  assert.match(engine, /S\.navAttempt\.set\(navKey,\{n:\(navPrev\?\.n\|\|0\)\+1,at:now\(\)\}\);/);
+  assert.doesNotMatch(engine, /!S\.navAttempt\.has\(id\)/);
+});
+
+test('remainingWork: trong slot cứng nhưng server chưa mở thì deferred, không actionable oan', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /else if\(d\.remaining>0&&!d\.open&&!d\.inside\)waitingOpen\('daotri','Đào Nguyên Dao Trì',w\);/);
+  assert.match(fn, /else if\(Number\(reward\.remainTimes\)>0&&!timedData\('tientuyen'\)\.open\)waitingOpen\('tientuyen','BOSS Chiến Tuyến',w\);/);
+});
+
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {
   assert.doesNotMatch(engine, /sinceEnd\*60000>C\.vinhDuExitGraceMs/);
   assert.match(engine, /if\(vinhMinute\(\)>=1200\)\{\s*j\.step='exiting';j\.at=t;/);

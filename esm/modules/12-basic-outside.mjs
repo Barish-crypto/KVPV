@@ -388,15 +388,16 @@ __esmLocal23=syncRoadSelector;
             if(ax*ax+ay*ay<=AREA_RADIUS*AREA_RADIUS)continue;
             const dx=m.x-p.x,dy=m.y-p.y,d2=dx*dx+dy*dy;
             if(d2<nearestD2){nearestD2=d2;nearest=m;}}
+          if(A.bestSpot&&now-A.bestSpot.at>1800000)A.bestSpot=null;
           const best=A.bestSpot&&A.bestSpot.scene===A.scene&&
             Math.hypot(A.bestSpot.cx-A.cx,A.bestSpot.cy-A.cy)>AREA_RADIUS?A.bestSpot:null;
           if(best){nearest={x:best.cx,y:best.cy};}
           if(nearest){
             A.cx=nearest.x;A.cy=nearest.y;A.at=now;A.emptySince=0;
             A.members=mobs.filter(m=>Math.hypot(m.x-A.cx,m.y-A.cy)<=AREA_RADIUS).length;
-            A.switches++;A.expMoves=(A.expMoves||0)+1;A.reason='reanchored_exp_zero';saveArea();return;
+            A.switches++;A.expMoves=(A.expMoves||0)+1;if(A.moveFails>0)A.moveFails--;A.reason='reanchored_exp_zero';saveArea();return;
           }
-          A.reason='exp_zero_no_other_cluster';
+          A.reason='exp_zero_no_other_cluster';A.moveFails=(A.moveFails||0)+1;
         }
         A.at=now;A.emptySince=0;if(A.reason!=='restored_after_activity'&&A.reason!=='exp_zero_no_other_cluster')A.reason='anchored';
         // Remember the densest bãi seen in this scene so a later move can
@@ -495,7 +496,7 @@ __esmLocal23=syncRoadSelector;
   // boss-reward work gets the scene most of the time. Anchor is kept.
   const FARM_MAX_SLICES=2,FARM_REST_MS=120000,FARM_LONG_REST_MS=300000;
   S.farm={scene:'',startedAt:0,checkedAt:0,signal:'',yieldSrc:'',yieldSince:0,clearSince:0,renewals:0,yields:0,
-    slices:0,restUntil:0,rests:0,restKind:'',trainMs:0,restMs:0,beastCheckedAt:0,beastSignal:'',expLevel:null,expValue:null,expSliceLevel:null,expSliceValue:null,expPerMin:null,expZeroSlices:0,thinSlices:0,expReason:'exp_sample_warming'};
+    slices:0,restUntil:0,rests:0,restKind:'',ratioRests:0,trainMs:0,restMs:0,yieldLatencyMs:null,yieldLatencyMaxMs:0,beastCheckedAt:0,beastSignal:'',expLevel:null,expValue:null,expSliceLevel:null,expSliceValue:null,expPerMin:null,expZeroSlices:0,thinSlices:0,expReason:'exp_sample_warming'};
   function farmSignal(now){
     if(now<Number(W.__KVPV_PANEL_LOCK_UNTIL||0))return 'panel';
     if(now<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_ui';
@@ -517,9 +518,17 @@ __esmLocal23=syncRoadSelector;
     try{const F=S.farm;
       if(now-F.beastCheckedAt>=10000){F.beastCheckedAt=now;F.beastSignal='';
         const b=W.KVPV_BEAST_ISLAND?.status?.();
+        F.beastDiagnosis=b?.diagnosis||null;F.beastEtaMs=b?.nextBossEtaMs||0;
+        try{F.towerDiagnosis=W.KVPV_TQ_AUTO_CONTROL?.status?.()?.diagnosis||null;}catch(_){}
         const q=b?.quota;
-        if(b?.enabled!==false&&((q?.boss?.remaining||0)>0||(q?.phoenix?.remaining||0)>0))F.beastSignal='beast_reward';}
+        if(b?.enabled!==false&&((q?.boss?.remaining||0)>0||(q?.phoenix?.remaining||0)>0))F.beastSignal='beast_reward';
+        // Boss ETA under 60s: yield before respawn so beast entry is not
+        // delayed by a farm slice finishing first.
+        else if(b?.enabled!==false&&b?.nextBossEtaMs>0&&b.nextBossEtaMs<=60000)F.beastSignal='beast_eta';}
       if(F.beastSignal)return F.beastSignal;}catch(_){}
+    // Strongest-team re-entry ETA under 60s pre-yields like beast ETA.
+    try{const t=__getKVPV3()?.status?.();S.farm.teamEtaMs=t?.reEnterEtaMs||0;S.farm.teamDiagnosis=t?.diagnosis||null;
+      if(t?.enabled!==false&&t?.reEnterEtaMs>0&&t.reEnterEtaMs<=60000)return 'team_eta';}catch(_){}
     // blockingRedIds already folds in pending ACKs; the string sentinel
     // 'red_scan_unavailable' must not park farm forever on a broken scan.
     try{const ids=W.KVPV_RED_DOT_MODULE?.blockingRedIds?.();
@@ -533,6 +542,23 @@ __esmLocal23=syncRoadSelector;
       const uiHolder=bm?.holder?.('ui')?.file;
       if(uiHolder&&uiHolder!=='12-basic-outside.js'&&uiHolder!=='01-parallel-actions.js')return 'ui_lease';}catch(_){}
     return '';
+  }
+  function lane8Health(){const F=S.farm;
+    return Math.max(0,100-(F.watchdogRests||0)*5-(S.area.moveFails||0)*5-(((F.trainMs+F.restMs)>0&&F.trainMs/(F.trainMs+F.restMs)>0.5)?20:0));}
+  function farmDiagnosis(){
+    const F=S.farm;
+    if(F.restUntil&&Date.now()<F.restUntil){
+      const top=Object.entries(F.yieldCounts||{}).sort((a,b)=>b[1]-a[1])[0];
+      return 'đang nghỉ '+(F.restKind==='ratio_long'?'dài vì tỉ lệ train vượt 50%':F.restKind==='long'?'dài':'ngắn')+', nhường daily/quest/hoạt động có thưởng'+(top?', hay nhường nhất là '+top[0]+' ('+top[1]+' lần)':'')+', sức khoẻ làn '+lane8Health()+'/100'+((F.downStreak||0)>=2?', đang tụt '+F.downStreak+' lần liên tiếp':'')+((F.healthRecoveries||0)>0?', đã hồi phục '+F.healthRecoveries+' lần':'')+(F.healthMin!==undefined?', khoảng sức khoẻ '+F.healthMin+'–'+F.healthMax:'')+(F.healthSamples?', trung bình '+Math.round(F.healthSum/F.healthSamples):'')+((F.avgLowRests||0)>0?', đã nghỉ dài vì trung bình thấp '+F.avgLowRests+' lần':'')+((F.criticalRests||0)>0?', nghỉ nguy cấp '+F.criticalRests+' lần':'')+((F.gradeTransitions||0)>=5?', sức khoẻ dao động '+F.gradeTransitions+' lần đổi hạng':'')+((F.excellentEntries||0)>0?', đã lên xuất sắc '+F.excellentEntries+' lần':'');}
+    const sig=F.yieldSrc||F.signal;
+    const bySignal={quest:'nhường quest trả nhiệm vụ',daily:'nhường daily P1',event:'nhường hoạt động có thưởng',beast_reward:'nhường Thần Thú Đảo còn quota thưởng',beast_eta:'boss Thần Thú sắp hồi, nhường trước để vào kịp',team_eta:'boss đội mạnh nhất sắp vào lại được, nhường trước để vào kịp',red_dot:'nhường chấm đỏ P3',scene_lease:'nhường việc đang giữ scene',ui_lease:'nhường việc đang giữ giao diện',panel:'đang chờ panel đóng',user_ui:'đang chờ người dùng thao tác'};
+    if(sig&&bySignal[sig])return bySignal[sig];
+    if(F.expReason==='farm_exp_zero_move_spot')return 'bãi không cho EXP, đang chuyển bãi';
+    if(F.expReason==='farm_spot_thin_move')return 'bãi ít quái, đang chuyển bãi đông hơn';
+    const eta=Math.min(F.beastEtaMs>0?F.beastEtaMs:Infinity,F.teamEtaMs>0?F.teamEtaMs:Infinity);
+    const ratio=(F.trainMs+F.restMs)>0?Math.round(F.trainMs/(F.trainMs+F.restMs)*100):null;
+    const health=lane8Health();
+    return 'đang train map thế giới trong trần'+(ratio!==null?' (tỉ lệ train '+ratio+'%)':'')+(Number.isFinite(eta)?', boss kế tiếp còn '+Math.ceil(eta/60000)+' phút':'')+', hết lát sẽ nghỉ nhường việc có thưởng'+(health<70?', sức khoẻ làn thấp '+health+'/100':'')+((F.upStreak||0)>=2?', sức khoẻ đang tăng '+F.upStreak+' lần liên tiếp':'')+(F.healthSamples?', sức khoẻ trung bình '+Math.round(F.healthSum/F.healthSamples):'')+(health<50?', sức khoẻ nguy cấp':'')+(health>=90?', sức khoẻ xuất sắc':'')+((F.gradeTransitions||0)>=5?', sức khoẻ đang dao động':'');
   }
   function farmGate(combat,now){
     const F=S.farm,t=combat?.target;
@@ -548,16 +574,58 @@ __esmLocal23=syncRoadSelector;
     if(F.restUntil){F.restMs+=now-(F.restStartedAt||now);F.restUntil=0;F.slices=0;F.startedAt=now;}
     if(!F.startedAt)F.startedAt=now;
     const sliceExpired=now-F.startedAt>=FARM_SLICE_MS;
-    if(sliceExpired||now-F.checkedAt>=FARM_CHECK_MS){F.checkedAt=now;F.signal=farmSignal(now);}
+    const checkMs=F.yieldLatencyMaxMs>2000?250:FARM_CHECK_MS;
+    if(sliceExpired||now-F.checkedAt>=checkMs){F.checkedAt=now;F.signal=farmSignal(now);}
     if(F.signal){
-      if(F.yieldSrc!==F.signal){F.yieldSrc=F.signal;F.yieldSince=now;F.yields++;}
+      if(F.yieldSrc!==F.signal){F.yieldSrc=F.signal;F.yieldSince=now;F.yields++;
+        // Yield latency: from the 1s signal check that saw the waiter to
+        // farm actually withdrawing, so slow yields are measurable.
+        F.yieldLatencyMs=Math.max(0,now-F.checkedAt);
+        if(F.yieldLatencyMs>F.yieldLatencyMaxMs)F.yieldLatencyMaxMs=F.yieldLatencyMs;
+        F.yieldCounts=F.yieldCounts||{};F.yieldCounts[F.signal]=(F.yieldCounts[F.signal]||0)+1;}
       F.clearSince=0;return F.yieldSrc;
     }
-    if(sliceExpired){F.trainMs+=FARM_SLICE_MS;F.startedAt=now;F.renewals++;F.slices++;
-      if(F.slices>=FARM_MAX_SLICES){F.rests++;
-        const longRest=F.rests%2===0;
-        F.restKind=longRest?'long':'short';
-        F.restStartedAt=now;F.restUntil=now+(longRest?FARM_LONG_REST_MS:FARM_REST_MS);return 'farm_rest';}
+    if(sliceExpired){F.trainMs+=FARM_SLICE_MS;
+      if(F.trainMs+F.restMs>3600000){F.trainMs=Math.round(F.trainMs/2);F.restMs=Math.round(F.restMs/2);}F.startedAt=now;F.renewals++;F.slices++;
+      // Repeated watchdog rests mean spots keep dying: train 1 slice then rest.
+      const maxSlices=(((F.watchdogRests||0)>=3||(F.downStreak||0)>=3||(F.gradeTransitions||0)>=5)&&(F.upStreak||0)<3)?1:FARM_MAX_SLICES;
+      if(F.slices>=maxSlices){F.rests++;
+        // Measured ratio over the 50% cap forces a long rest even on a
+        // short-rest cycle: policy follows the real train share.
+        const ratioOver=F.trainMs>=360000&&(F.trainMs+F.restMs)>0&&F.trainMs/(F.trainMs+F.restMs)>0.5;
+        // Watchdog: 4 EXP-zero slices means moving spots did not help;
+        // stop training longer instead of grinding a dead bãi.
+        const watchdogLong=F.expZeroSlices>=4||(S.area.moveFails||0)>=3||lane8Health()<70||((F.healthSamples||0)>=5&&F.healthSum/F.healthSamples<70);
+        const longRest=F.rests%2===0||ratioOver||watchdogLong;
+        if(ratioOver&&F.rests%2!==0)F.ratioRests++;
+        if(watchdogLong)F.watchdogRests=(F.watchdogRests||0)+1;
+        const healthNow=lane8Health();
+        F.healthTrend=F.healthPrev===undefined?'flat':healthNow>F.healthPrev?'up':healthNow<F.healthPrev?'down':'flat';
+        F.downStreak=F.healthTrend==='down'?(F.downStreak||0)+1:0;
+        F.upStreak=F.healthTrend==='up'?(F.upStreak||0)+1:0;
+        if(F.healthPrev!==undefined&&F.healthPrev<70&&healthNow>=70)F.healthRecoveries=(F.healthRecoveries||0)+1;
+        F.healthMin=F.healthMin===undefined?healthNow:Math.min(F.healthMin,healthNow);
+        F.healthMax=F.healthMax===undefined?healthNow:Math.max(F.healthMax,healthNow);
+        F.healthSum=(F.healthSum||0)+healthNow;F.healthSamples=(F.healthSamples||0)+1;
+        if(F.healthSamples>20){F.healthSum=Math.round(F.healthSum/2);F.healthSamples=Math.ceil(F.healthSamples/2);}
+        if(F.healthSamples>=5&&F.healthSum/F.healthSamples<70)F.avgLowRests=(F.avgLowRests||0)+1;
+        F.healthPrev=healthNow;
+        if(healthNow<70)F.lowHealthEpisodes=(F.lowHealthEpisodes||0)+1;
+        if(healthNow<50)F.criticalRests=(F.criticalRests||0)+1;
+        const gradeNow=healthNow>=90?'excellent':healthNow>=70?'ok':healthNow>=50?'weak':'critical';
+        if(F.gradePrev&&F.gradePrev!==gradeNow)F.gradeTransitions=(F.gradeTransitions||0)+1;
+        if(gradeNow==='excellent'&&F.gradePrev!=='excellent')F.excellentEntries=(F.excellentEntries||0)+1;
+        if(F.gradePrev===gradeNow&&F.gradeTransitions>0)F.gradeTransitions--;
+        F.stableRuns=F.gradePrev===gradeNow?(F.stableRuns||0)+1:0;
+        F.gradePrev=gradeNow;
+        F.restKind=watchdogLong?'watchdog_long':ratioOver?'ratio_long':longRest?'long':'short';
+        F.restStartedAt=now;
+        // Align rest to the next boss: never oversleep a boss window by
+        // resting past its ETA when the ETA is sooner than the rest.
+        const bossEta=Math.min(F.beastEtaMs>0?F.beastEtaMs:Infinity,F.teamEtaMs>0?F.teamEtaMs:Infinity);
+        const restMs=longRest?FARM_LONG_REST_MS:FARM_REST_MS;
+        if(Number.isFinite(bossEta)&&bossEta<restMs)F.bossAlignedRests=(F.bossAlignedRests||0)+1;
+        F.restUntil=now+(Number.isFinite(bossEta)&&bossEta<restMs?Math.max(60000,bossEta):restMs);return 'farm_rest';}
       // EXP proof per 90s slice while a level goal is open: zero EXP for
       // 2+ slices is named (farm_exp_zero_level_goal) instead of silently
       // farming forever. No invented better map: farm stays, reason shows.
@@ -576,7 +644,10 @@ __esmLocal23=syncRoadSelector;
             // the level goal: ask rememberArea to move the anchor to a
             // different live cluster instead of farming here forever.
             if(F.expZeroSlices>=2){S.area.expMovePending=true;F.expReason='farm_exp_zero_move_spot';}}
-          else{F.expZeroSlices=0;F.expReason=gained>0?'measured_user_exp':'exp_zero_no_level_goal';}
+          else{F.expZeroSlices=0;F.expReason=gained>0?'measured_user_exp':'exp_zero_no_level_goal';
+            // EXP flowing again: forgive watchdog history so the slice
+            // cap returns to normal instead of staying shrunk forever.
+            if(gained>0&&F.watchdogRests>0)F.watchdogRests--;}
         }
         if(Number.isSafeInteger(lv)&&Number.isFinite(ex)){F.expSliceLevel=lv;F.expSliceValue=ex;F.expLevel=lv;F.expValue=ex;}
       }catch(_){}}
@@ -1268,7 +1339,7 @@ __esmLocal63=tick;
   function status(){return {enabled:S.enabled,active:S.hooks.length>0&&outside(),intervalMs:S.timerMs,activePollMs:skillPriority==='basic_force_default'?1:4,idlePollMs:16,roadPollMs:100,rapidPoll:S.rapidPoll,skillClientWaitMs:null,combo:road()?'native_combat':skillPriority,skillPriority,nextPreferred:skillPriority==='basic_force_default'?'basic':skillPriority==='interleaved'?S.prefer:'tuyet_hoc',
     defaultBasicForce:{enabled:skillPriority==='basic_force_default',active:S.forceActive,skillIds:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]).slice(),cooldownFalseReturns:S.forceCooldownReads,animationFalseReads:S.forceAnimationReads,animationPatched:S.forceAnimationPatched,animationForced:!!forcedTween,serverCooldownModified:false},basicClientWaitMs:road()?null:castGap(),basicAttempts:S.basicAttempts,tuyetHocAttempts:S.tuyetHocAttempts,
 
-    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear()&&outside(),allMaps:true,map:liveScene(),sceneType:sceneType(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},outsideStall:{...S.stall,waitMs:outsideStallMs(),cooldownMs:OUTSIDE_STALL_COOLDOWN_MS,sinceMs:S.stall.since?Date.now()-S.stall.since:null},area:{...S.area,ageMs:S.area.at?Date.now()-S.area.at:null,radius:AREA_RADIUS,ttlMs:AREA_TTL_MS,chaseLimit:AREA_CHASE_LIMIT,emptyMs:S.area.emptySince?Date.now()-S.area.emptySince:null,anchored:anchorActive()},farm:{sliceMs:FARM_SLICE_MS,scene:S.farm.scene||null,sliceAgeMs:S.farm.startedAt?Date.now()-S.farm.startedAt:null,sliceRemainingMs:S.farm.startedAt?Math.max(0,FARM_SLICE_MS-(Date.now()-S.farm.startedAt)):null,signal:S.farm.signal||null,yieldSrc:S.farm.yieldSrc||null,yieldedMs:S.farm.yieldSrc&&S.farm.yieldSince?Date.now()-S.farm.yieldSince:null,graceRemainingMs:S.farm.yieldSrc&&S.farm.clearSince?Math.max(0,FARM_GRACE_MS-(Date.now()-S.farm.clearSince)):null,renewals:S.farm.renewals,yields:S.farm.yields,leaseLess:true,expPerMin:S.farm.expPerMin,expZeroSlices:S.farm.expZeroSlices,expReason:S.farm.expReason,expMoves:S.area.expMoves||0,thinSlices:S.farm.thinSlices,restKind:S.farm.restKind||null,restRemainingMs:S.farm.restUntil?Math.max(0,S.farm.restUntil-Date.now()):0,maxSlices:FARM_MAX_SLICES,restMs:FARM_REST_MS,longRestMs:FARM_LONG_REST_MS,trainMs:S.farm.trainMs,restedMs:S.farm.restMs,trainRatioPct:(S.farm.trainMs+S.farm.restMs)>0?Math.round(S.farm.trainMs/(S.farm.trainMs+S.farm.restMs)*100):null,bestSpot:S.area.bestSpot||null,spotScore:Math.round(((S.area.members||0)*10+Math.max(0,Number(S.farm.expPerMin)||0))*10)/10,spotGrade:(S.area.members||0)>=8?'dense':(S.area.members||0)>=3?'ok':(S.area.members||0)>0?'thin':'empty',levelGoalOwner:'farm_common_scene'},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
+    roadMelee:{active:road(),targetSearches:S.targetSearches,basicOnly:roadForce(),basicSkill:roadForce()?[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]:null,nativeCooldownBypass:roadForce()&&S.forceActive,aoePriority:false,radius:__getKVPV9()?.approachDistance??80,distance:S.role?roadDistance(S.role,S.role.getComponent?.(W._d?._Yct?._Het)):null,fullBasicRotation:true,nativeCombat:road()},normalMapClear:{eligible:normalMapClear()&&outside(),allMaps:true,map:liveScene(),sceneType:sceneType(),targetSearches:S.normalMapSearches,targetType:1,nativeSelection:true,moves:S.normalMapMoves},outsideStall:{...S.stall,waitMs:outsideStallMs(),cooldownMs:OUTSIDE_STALL_COOLDOWN_MS,sinceMs:S.stall.since?Date.now()-S.stall.since:null},area:{...S.area,ageMs:S.area.at?Date.now()-S.area.at:null,radius:AREA_RADIUS,ttlMs:AREA_TTL_MS,chaseLimit:AREA_CHASE_LIMIT,emptyMs:S.area.emptySince?Date.now()-S.area.emptySince:null,anchored:anchorActive()},farm:{sliceMs:FARM_SLICE_MS,scene:S.farm.scene||null,sliceAgeMs:S.farm.startedAt?Date.now()-S.farm.startedAt:null,sliceRemainingMs:S.farm.startedAt?Math.max(0,FARM_SLICE_MS-(Date.now()-S.farm.startedAt)):null,signal:S.farm.signal||null,yieldSrc:S.farm.yieldSrc||null,yieldedMs:S.farm.yieldSrc&&S.farm.yieldSince?Date.now()-S.farm.yieldSince:null,graceRemainingMs:S.farm.yieldSrc&&S.farm.clearSince?Math.max(0,FARM_GRACE_MS-(Date.now()-S.farm.clearSince)):null,renewals:S.farm.renewals,yields:S.farm.yields,leaseLess:true,expPerMin:S.farm.expPerMin,expZeroSlices:S.farm.expZeroSlices,expReason:S.farm.expReason,expMoves:S.area.expMoves||0,moveSuccessPct:((S.area.expMoves||0)+(S.area.moveFails||0))>0?Math.round((S.area.expMoves||0)/((S.area.expMoves||0)+(S.area.moveFails||0))*100):null,thinSlices:S.farm.thinSlices,restKind:S.farm.restKind||null,restRemainingMs:S.farm.restUntil?Math.max(0,S.farm.restUntil-Date.now()):0,maxSlices:(((S.farm.watchdogRests||0)>=3||(S.farm.downStreak||0)>=3||(S.farm.gradeTransitions||0)>=5)&&(S.farm.upStreak||0)<3)?1:FARM_MAX_SLICES,restMs:FARM_REST_MS,longRestMs:FARM_LONG_REST_MS,trainMs:S.farm.trainMs,restedMs:S.farm.restMs,trainRatioPct:(S.farm.trainMs+S.farm.restMs)>0?Math.round(S.farm.trainMs/(S.farm.trainMs+S.farm.restMs)*100):null,bestSpot:S.area.bestSpot||null,ratioRests:S.farm.ratioRests,watchdogRests:S.farm.watchdogRests||0,yieldCounts:S.farm.yieldCounts||{},topYieldSource:(()=>{const e=Object.entries(S.farm.yieldCounts||{}).sort((a,b)=>b[1]-a[1]);return e.length?{source:e[0][0],count:e[0][1]}:null;})(),bossAlignedRests:S.farm.bossAlignedRests||0,yieldLatencyMs:S.farm.yieldLatencyMs,yieldLatencyMaxMs:S.farm.yieldLatencyMaxMs,checkMs:S.farm.yieldLatencyMaxMs>2000?250:FARM_CHECK_MS,diagnosis:farmDiagnosis(),lane8:{farm:farmDiagnosis(),tower:S.farm.towerDiagnosis||null,team:S.farm.teamDiagnosis||null,beastSignal:S.farm.beastSignal||null,beast:S.farm.beastDiagnosis||null,phuvan:W.KVPV_PHUVAN_DIAGNOSIS||null,bossAlignedRests:S.farm.bossAlignedRests||0,moveFails:S.area.moveFails||0,moveSuccessPct:((S.area.expMoves||0)+(S.area.moveFails||0))>0?Math.round((S.area.expMoves||0)/((S.area.expMoves||0)+(S.area.moveFails||0))*100):null,topYield:(()=>{const e=Object.entries(S.farm.yieldCounts||{}).sort((a,b)=>b[1]-a[1]);return e.length?e[0][0]:null;})(),healthScore:lane8Health(),lowHealthEpisodes:S.farm.lowHealthEpisodes||0,healthTrend:S.farm.healthTrend||'flat',downStreak:S.farm.downStreak||0,upStreak:S.farm.upStreak||0,healthRecoveries:S.farm.healthRecoveries||0,healthMin:S.farm.healthMin??null,healthMax:S.farm.healthMax??null,healthAvg:S.farm.healthSamples?Math.round(S.farm.healthSum/S.farm.healthSamples):null,healthSamples:S.farm.healthSamples||0,avgLowRests:S.farm.avgLowRests||0,healthGrade:lane8Health()>=90?'excellent':lane8Health()>=70?'ok':lane8Health()>=50?'weak':'critical',criticalRests:S.farm.criticalRests||0,gradeTransitions:S.farm.gradeTransitions||0,gradePrev:S.farm.gradePrev||null,excellentEntries:S.farm.excellentEntries||0,healthVolatile:(S.farm.gradeTransitions||0)>=5,stableRuns:S.farm.stableRuns||0,nextBoss:(()=>{const c=[['beast',S.farm.beastEtaMs||0],['team',S.farm.teamEtaMs||0]].filter(x=>x[1]>0).sort((a,b)=>a[1]-b[1]);return c.length?{source:c[0][0],etaMs:c[0][1]}:null;})()},watchdog:{verdict:S.farm.expZeroSlices>=2?'no_exp_progress':(S.area.members||0)===0?'empty_spot':'progressing',expZeroSlices:S.farm.expZeroSlices,members:S.area.members||0},spotScore:Math.round(((S.area.members||0)*10+Math.max(0,Number(S.farm.expPerMin)||0))*10)/10,spotGrade:(S.area.members||0)>=8?'dense':(S.area.members||0)>=3?'ok':(S.area.members||0)>0?'thin':'empty',levelGoalOwner:'farm_common_scene'},adaptiveCombo:adaptiveStatus(),attempts:S.attempts,blockedSkills:S.blocked,reason:S.reason,lastError:S.lastError,
 
     note:roadForce()?'Road Trial BASIC FORCE runs only against native in-range monsters; approach and target selection stay native.':'Road native combat stays available when BASIC FORCE is disabled.'};}
 __esmLocal64=status;

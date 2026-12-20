@@ -361,10 +361,10 @@ export function initialize(){
   const S={enabled:true,timer:null,timerMs:tempo.scanMs,role:null,ride:null,mansion:null,mansionAttempts:0,dispatching:false,reason:'starting',lastError:'',
     farSupport:true,farSupportSkips:0,lastFarSupport:false,continuous:true,companionCursor:0,approachAt:{pet:-Infinity,fuwa:-Infinity},approachSince:{pet:0,fuwa:0},approachMoves:{pet:0,fuwa:0},approachReason:{pet:'not_checked',fuwa:'not_checked'},approachDistance:{pet:null,fuwa:null},approachFallbackUntil:{pet:0,fuwa:0},lastApproach:null,
 
-    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},skillCastsByCompanion:{pet:Object.create(null),fuwa:Object.create(null),ride:Object.create(null),than_thu:Object.create(null),mansion:Object.create(null),other:Object.create(null)},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,mansionCursor:0,reasonByCompanion:{pet:'not_checked',fuwa:'not_checked',ride:'not_checked',than_thu:'not_checked',mansion:'not_checked'},rejectedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
+    attempts:carry?.actor===actor?Number(carry.attempts)||0:0,nativeCastSignals:carry?.actor===actor?Number(carry.nativeCastSignals)||0:0,castRejected:carry?.actor===actor?Number(carry.castRejected)||0:0,selectionRetargets:carry?.actor===actor?Number(carry.selectionRetargets)||0:0,lastSkill:null,lastSkillByCompanion:{pet:null,fuwa:null,ride:null,than_thu:null,mansion:null},skillCastsByCompanion:{pet:Object.create(null),fuwa:Object.create(null),ride:Object.create(null),than_thu:Object.create(null),mansion:Object.create(null),other:Object.create(null)},lastTarget:null,nativeAutoAttempts:0,perCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},lastCompanion:null,companionTurn:0,phucOaCursor:0,thanThuCursor:0,rideCursor:0,mansionCursor:0,reasonByCompanion:{pet:'not_checked',fuwa:'not_checked',ride:'not_checked',than_thu:'not_checked',mansion:'not_checked'},rejectedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},rejectedBySkillByCompanion:{pet:{},fuwa:{},ride:{},than_thu:{},mansion:{}},
     sources:{pet:true,fuwa:true,ride:true,than_thu:true,cloak:true,mansion:true},stackBlocked:W.__KVPV_COMPANION_STACK_BLOCKED===true,stackRecoveries:0,stackRecoveredAt:0,
     lastCastAtByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
-    attemptedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
+    attemptedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},attemptsBySkillByCompanion:{pet:{},fuwa:{},ride:{},than_thu:{},mansion:{}},
     dispatchedByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
     lastAttemptAtByCompanion:{pet:0,fuwa:0,ride:0,than_thu:0,mansion:0},
     pendingCastByCompanion:{},
@@ -702,7 +702,13 @@ export function initialize(){
     const list=[...new Set(ids.map(Number).filter(id=>Number.isSafeInteger(id)&&id>0))];
     if(!list.length)return null;
     const start=((Number(cursor)||0)%list.length+list.length)%list.length;
-    const ready=list.filter(id=>cooldownWaitMs(id,lane)<=0),pool=ready.length?ready:list;
+    const ready=list.filter(id=>cooldownWaitMs(id,lane)<=0);
+    // Measured confirm-rate: a skill attempted >=5 times with <20% 1039
+    // confirmation is being swallowed by native; deprioritize it while a
+    // healthier alternative exists (never block the only candidate).
+    const healthy=ready.filter(id=>{const att=S.attemptsBySkillByCompanion[lane]?.[id]||0;
+      if(att<5)return true;const conf=Number(S.skillCastsByCompanion[lane]?.[id])||0;return conf/att>=0.2;});
+    const pool=healthy.length?healthy:(ready.length?ready:list);
     const picked=skillUcb.enabled&&skillUcbReady(lane,pool)?companionSkillRank(lane,pool)[0]?.id:null;
     const id=picked??pool[start%pool.length];
     // Telemetry rank was a second full map+sort per pick (62.5 scans/s x lanes).
@@ -1317,6 +1323,7 @@ __esmLocal17=dispatchRoad;
     if(castResult!==false){
       // Attempted (bot gate / cooldownObserve) != dispatched (1039).
       S.attemptedByCompanion[key]=(S.attemptedByCompanion[key]||0)+1;
+      const attBySkill=S.attemptsBySkillByCompanion[key];attBySkill[selected]=(attBySkill[selected]||0)+1;
       S.lastAttemptAtByCompanion[key]=Date.now();
       S.pendingCastByCompanion[key]={skillId:selected,targetId:identity(destination),at:Date.now()};
       cooldownObserve(selected);
@@ -1334,7 +1341,7 @@ __esmLocal17=dispatchRoad;
       petBasicFocus.casts++;
     }
 
-      if(key==='mansion')S.mansionAttempts++;if(castResult===false){S.castRejected++;if(key in S.rejectedByCompanion)S.rejectedByCompanion[key]++;}S.attempts++;S.lastSkill=selected;S.lastSkillByCompanion[key]=selected;S.lastTarget=identity(destination);
+      if(key==='mansion')S.mansionAttempts++;if(castResult===false){S.castRejected++;if(key in S.rejectedByCompanion){S.rejectedByCompanion[key]++;const bySkill=S.rejectedBySkillByCompanion[key];bySkill[selected]=(bySkill[selected]||0)+1;}}S.attempts++;S.lastSkill=selected;S.lastSkillByCompanion[key]=selected;S.lastTarget=identity(destination);
 
       S.lastCompanion=key;
       S.reason=castResult===false?key+'_cast_rejected':key+'_cast_attempted_awaiting_1039';
@@ -1684,7 +1691,7 @@ __esmLocal20=sync;
 
     nativeRangeGate:true,rangePolicy:'same_verified_master_target',nativeAnimationGate:true,thanThuAnimationBypass:true,rideAnimationBypass:true,rideNoCooldown:rideNoCooldown.enabled,clientSkillWaitMs:null,
 
-    companions:Object.fromEntries([['pet',2,'petContext'],['fuwa',9,'fuwaContext'],['ride',7,'rideContext'],['than_thu',7,'rideContext'],['mansion',12,'mansionContext']].map(([key,type,ctxKey])=>{const ctx=prop(S.role,ctxKey),sel=component(ctx,'_Eet');const rows=[...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].map(r=>Number(r?.[0])).filter(id=>id>0&&!HOLY_RELIC_NON_CAST.has(id)&&!COMPANION_PASSIVE_NON_CAST.has(id));return [key,{type,present:live(ctx)&&Number(prop(ctx,'type'))===type,enabled:S.sources[key]!==false,casts:S.perCompanion[key]||0,rejected:S.rejectedByCompanion[key]||0,selectionMismatches:S.selectionMismatchesByCompanion[key]||0,errors:S.errorsByCompanion[key]||0,lastSelectionMismatch:S.lastSelectionMismatchByCompanion[key]?{...S.lastSelectionMismatchByCompanion[key]}:null,lastSkill:S.lastSkillByCompanion[key],reason:S.reasonByCompanion[key],skillIds:[...new Set(rows)].slice(0,32)}];})),
+    companions:Object.fromEntries([['pet',2,'petContext'],['fuwa',9,'fuwaContext'],['ride',7,'rideContext'],['than_thu',7,'rideContext'],['mansion',12,'mansionContext']].map(([key,type,ctxKey])=>{const ctx=prop(S.role,ctxKey),sel=component(ctx,'_Eet');const rows=[...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].map(r=>Number(r?.[0])).filter(id=>id>0&&!HOLY_RELIC_NON_CAST.has(id)&&!COMPANION_PASSIVE_NON_CAST.has(id));return [key,{type,present:live(ctx)&&Number(prop(ctx,'type'))===type,enabled:S.sources[key]!==false,casts:S.perCompanion[key]||0,rejected:S.rejectedByCompanion[key]||0,rejectedBySkill:{...S.rejectedBySkillByCompanion[key]},skillStats:Object.fromEntries(Object.entries(S.attemptsBySkillByCompanion[key]).map(([id,attempts])=>{const confirmed=Number(S.skillCastsByCompanion[key]?.[id])||0;return [id,{attempts,confirmed,rate:attempts?Math.round(confirmed/attempts*1000)/1000:null}];})),selectionMismatches:S.selectionMismatchesByCompanion[key]||0,errors:S.errorsByCompanion[key]||0,lastSelectionMismatch:S.lastSelectionMismatchByCompanion[key]?{...S.lastSelectionMismatchByCompanion[key]}:null,lastSkill:S.lastSkillByCompanion[key],reason:S.reasonByCompanion[key],skillIds:[...new Set(rows)].slice(0,32)}];})),
     contexts:['pet','fuwa','ride','mansion'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),onlyCommon:sel?.onlyCommon===true,position:actorPosition(ctx),mover:typeof component(ctx,'_zet')?.moveTo==='function',skills:[...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>Array.isArray(r)?r.slice(0,3):[Number(r?.[0])||0])),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
 __esmLocal21=status;
 

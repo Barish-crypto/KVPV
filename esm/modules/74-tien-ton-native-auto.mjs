@@ -53,7 +53,8 @@ export function initialize(){
  'use strict';
  const W=window,NS=W.KVPV||(W.KVPV={}),actor=String(W.__KVPV_OWN_ACTOR_ID||'');
  const old=__getKVPV2(),carry=old?._handoff?.();old?.stop?.(true);if(NS.tienTon!==old)NS.tienTon?.stop?.();
- if(!actor||String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actor)return;
+ // No boot-time actor return: actorId may load after initialize;
+ // tick() guards owned() and recovers when it resolves.
  const same=carry?.actor===actor,C={enabled:true,pollMs:250,idlePollMs:30000,windowStart:1170,windowEnd:1185};
  const S={timer:null,reason:'waiting_window',lastError:'',ownedAuto:same?carry.ownedAuto:false,openKey:same?carry.openKey:null,enableKey:same?carry.enableKey:null,queueKey:same?carry.queueKey:null,queueAt:same?carry.queueAt:0,queueAttempts:same?carry.queueAttempts:0,queueBackoffUntil:same?carry.queueBackoffUntil??0:0,claimKey:same?carry.claimKey:null,claimAt:same?carry.claimAt:0,claimAttempts:same?carry.claimAttempts:0,claimBackoff:0,claims:same?carry.claims:0,refreshDay:same?carry.refreshDay:null,refreshAt:same?carry.refreshAt??0:0,panelOpens:same?carry.panelOpens:0,autoEnables:same?carry.autoEnables:0,
    matchStuckKey:same?carry.matchStuckKey??null:null,matchStuckAt:same?carry.matchStuckAt??0:0,matchStuckRetries:same?carry.matchStuckRetries??0:0,matchStuckUntil:0,matchRestarts:same?carry.matchRestarts??0:0,
@@ -110,6 +111,7 @@ __esmLocal9=disableAuto;
 
  function tick(){if(!C.enabled)return;try{
   if(!owned()){S.reason='actor_changed';return;}
+  if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='waiting_revive';return;} // dead: queue/claim sends only burn attempts
   const d=data(),daily=__getKVPV0(),q=daily?.quickState?.(),key=d.day+'/'+d.rest+'/'+d.participated;
   if(daily?.config?.enableTienTonAuto===false||NS.events?.config?.enabled===false){disableAuto();S.reason='daily_or_event_disabled';return;}
   if(S.refreshDay!==d.day){

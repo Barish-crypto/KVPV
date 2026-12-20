@@ -796,7 +796,11 @@ function status(print=false){const rows=keys.map(probeEvent);
 
   pluginCount:S.plugins.size,ready:rows.filter(__captureESMFunction((__esmLocal41=(x=>x.executable)),"")).length,
 
-  verifiedAutoEvents:3,traceEvents:1,scheduleOnlyEvents:9,
+  verifiedAutoEvents:rows.filter(x=>x.mode==='auto'||x.mode==='partial-auto').length,
+  traceEvents:1,scheduleOnlyEvents:rows.filter(x=>x.mode==='schedule').length,
+  nextEvent:rows.filter(x=>!x.active&&x.minutesUntilNext!=null)
+   .sort((a,b)=>a.minutesUntilNext-b.minutesUntilNext)
+   .map(x=>({key:x.key,name:x.name,minutesUntilNext:x.minutesUntilNext}))[0]||null,
 
   sent:S.sent,errors:S.errors,lastError:S.lastError,rows};
 
@@ -820,7 +824,7 @@ function inspect(k,verbose=false){if(!keys.includes(k))throw Error('Unknown even
 __esmLocal43=inspect;
 
 
-function summary(){const r=status(false);const cnt={total:r.rows.length,verifiedNative:3,
+function summary(){const r=status(false);const cnt={total:r.rows.length,verifiedNative:r.rows.filter(x=>x.mode==='auto').length,
 
   fullCombatAutomation:0,partialAuto:r.rows.filter(__captureESMFunction((__esmLocal45=(x=>['auto','partial-auto'].includes(x.mode))),"")).length,
 
@@ -854,7 +858,7 @@ __esmLocal48=exportReport;
 
 W.KVPV_EVENTS13={__build:window.__KVPV_BUNDLE_BUILD,config,keys:[...keys],start,stop,status,summary,inspect,probe:probeEvent,
 
-  diagnostics:__captureESMFunction((__esmLocal50=(()=>({status:status(false),logs:S.records.slice(-40),plugins:[...S.plugins.keys()]}))),"diagnostics"),
+  diagnostics:__captureESMFunction((__esmLocal50=(()=>({summary:summary(),status:status(false),logs:S.records.slice(-40),plugins:[...S.plugins.keys()]}))),"diagnostics"),
 
   exportReport,refresh:watch,version:'8.6.23'};
 

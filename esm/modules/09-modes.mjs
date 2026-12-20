@@ -521,7 +521,13 @@ __esmLocal8=syncTianQuanBoss;
     if(S.mode===MODE.OFF)refreshActor('syncMap');
     if(!scopedMode)return;
 
-    if(!valid()){stop('Actor/session changed');return;}
+    if(!valid()){
+      // Transient empty live actor (scene switch/relogin) pauses in place
+      // keeping scopedMode+mapTimer; stop() here killed both and relied on
+      // 11/72 re-arm. A different actor or a halt still stops for real.
+      if(actorNow()===''&&W.__KVPV_UNIVERSAL_HALTED!==true){S.reason='waiting_actor';return;}
+      stop('Actor/session changed');return;
+    }
 
     guardEntryMove();
 
@@ -580,7 +586,7 @@ __esmLocal8=syncTianQuanBoss;
 
     const hp=me?.property?.get?.('hp');
 
-    const dead=W._Ba?._rJ?._O$?.ins?.isDead===true||(Array.isArray(hp)&&Number(hp[0])<=0);
+    const dead=W._Ba?._rJ?._O$?.ins?.isDead===true||(Array.isArray(hp)&&hp[0]!==null&&hp[0]!==''&&Number(hp[0])<=0);
 
     if(dead){
 

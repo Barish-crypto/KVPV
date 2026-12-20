@@ -1014,6 +1014,26 @@ __esmLocal43=setScanInterval;
       return {id:r.id,ucb,mean,prior,attempts:n,exhausted,dead,score:exhausted||dead?-1:ucb*1000/(TH_LOCK_MS[r.id]||1000)};
     }).sort((a,b)=>b.score-a.score||a.id-b.id);
   }
+  // Lane 14 TH shadow (round 8): same delta-observe + divergence pattern
+  // as basic, throttled 5s. TH_UCB still owns the pick.
+  function thLearningShadow(ranked){
+    try{
+      if(!W.KVPV_LEARNING||!ranked?.length)return;
+      const nowMs=Date.now();
+      if(nowMs-(learningShadow.thAt||0)<5000)return;
+      learningShadow.thAt=nowMs;
+      const seen=learningShadow.thSeen??(learningShadow.thSeen=new Map());
+      for(const r of ranked){
+        const m=calibRow(r.id),att=Number(m?.attempts)||0,dmg=Number(m?.damage)||0;
+        const prev=seen.get(r.id)||{att:0,dmg:0};
+        seen.set(r.id,{att,dmg});
+        if(att-prev.att>0&&dmg-prev.dmg>=0)
+          W.KVPV_LEARNING.observe({domain:'skill',context:'th',arm:String(r.id),reward:(dmg-prev.dmg)/(att-prev.att),confirmed:true});
+      }
+      const head=ranked.find(r=>r.score>0);
+      if(head)W.KVPV_LEARNING.shadowCompare('skill','th',String(head.id),ranked.map(r=>String(r.id)));
+    }catch(_){}
+  }
 
   const mixed={enabled:true,primary:false,primaryStreak:0,hitQuota:null,confirmedSinceTH:0,thCycles:0,rotation:[],rotationCursor:0,wantBasic:false,suspended:false,unconfirmed:0,basicPaceMs:null,ready:new Map(),attempts:0,hits:0,damage:0,examples:[]};
   // Hit-rotate: one Tuyet Hoc, then the whole basic block, then the next Tuyet
@@ -2938,6 +2958,7 @@ __esmLocal175=tqActiveExtraIds;
     // fallback weave both need the same ranking, and nothing between them mutates
     // calibration, so a second rank+sort was pure duplicated work on every ask.
     const ucbRank=thUcbRank(thIds);
+    thLearningShadow(ucbRank);
     if(tqThMode){
       if(ST.mode==='STRICT'&&thCalibration.autoLocked&&Number(thCalibration.skillId)>0)preferredTh=Number(thCalibration.skillId);
       else{
@@ -3608,6 +3629,16 @@ __esmLocal175=tqActiveExtraIds;
   }
   function autoTick(){
     if(autoState.on!==true)return;
+    // Bounded error backoff: autoTick runs every 10ms; a persistently
+    // throwing attempt must not rethrow at that cadence forever.
+    if(autoState.errorRetryAt&&Date.now()<autoState.errorRetryAt)return;
+    try{ autoTickInner(); }
+    catch(e){ autoState.reason='error'; autoState.lastError=String(e?.message||e);
+      autoState.errorStreak=(Number(autoState.errorStreak)||0)+1;
+      autoState.errorRetryAt=Date.now()+Math.min(30000,1000*2**Math.min(autoState.errorStreak-1,5)); }
+  }
+  function autoTickInner(){
+    if(autoState.errorRetryAt&&Date.now()-autoState.errorRetryAt>60000){autoState.errorStreak=0;autoState.errorRetryAt=0;}
     // Q first (Tuyet Hoc is the strongest per attempt), then rotate the basic
     // kit so one skill on cooldown cannot starve the rest. AUTO_TICK_ATTEMPTS
     // counts Q, so the loop runs attempts-1 times.
@@ -3782,7 +3813,7 @@ __esmLocal184=towerFinish;
       const t=r?.c?.target;
       if(!t||Number(prop(t,'type'))!==1)return false;
       const hp=prop(t,'hp');
-      if(Array.isArray(hp)&&Number(hp[0])<=0)return false;
+      if(Array.isArray(hp)&&hp[0]!==null&&hp[0]!==''&&Number(hp[0])<=0)return false;
     }
     const hr=combatOwner();
 
@@ -5098,7 +5129,7 @@ __esmLocal257=selectBasic;
 
           if(id===8001){expire();if(ST.casts.some(__captureESMFunction((__esmLocal290=(c=>!c.used&&basicPendingBlocks(c)&&c.id===id&&c.targetId===identity(this.target)&&Date.now()-c.time<=CFG.castTtlMs)),""))){ST.blocked++;return;}
 
-            ST.castAttempts++;mixed.attempts++;ST.casts.push({serial:ST.castAttempts,id,occ:Number(prop(this.target,'occ')),targetId:identity(this.target),scene:scene(),time:Date.now(),distance:radius(r.a,this.target),used:false,basicCast:true,mixedBasic:true,finishBasic:true});}
+            ST.castAttempts++;mixed.attempts++;ST.casts.push({serial:ST.castAttempts,id,occ:Number(prop(this.target,'occ')),targetId:identity(this.target),scene:scene(),time:Date.now(),distance:radius(r.a,this.target),used:false,basicCast:true,mixedBasic:true,finishBasic:true});if(ST.casts.length>250)ST.casts.splice(0,ST.casts.length-250);}
 
         }
 
@@ -5398,11 +5429,15 @@ __esmLocal266=bind;
   try{W.KVPV_BOT_MANAGER?.register?.({id:'cast-stall-bot',role:'cast-stall',owns:['cast-stall.detect','cast-stall.recover','cast-stall.status'],capacity:1,minIntervalMs:1500,handle:handleCastStallBot});}catch(_){}
 
   function tick(){if(!ST.running)return;
+    // Bounded error backoff: a persistently throwing tick must not
+    // rethrow at scan cadence (~10ms) forever; escalate 1s->30s cap.
+    if(ST.errorRetryAt&&Date.now()<ST.errorRetryAt)return;
     // Transient empty/mismatched live actor (relogin, scene switch) pauses
     // in place keeping the timer, like keeper310/combat-engine: stop() here
     // deleted the timer and unbound hooks, so the cast owner never resumed
     // when the same actor read back. No cast/move happens while paused.
     if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED){ST.lastReason='waiting_actor';ST.lastTickAt=Date.now();return;}
+    if(ST.errorRetryAt&&Date.now()-ST.errorRetryAt>60000){ST.errorStreak=0;ST.errorRetryAt=0;}
     ensureScanMates();localLogCleanupSync();
     ensureTianQuanRotation();
 
@@ -5440,7 +5475,7 @@ __esmLocal266=bind;
         if(!sc?.physical){
           const t0=role()?.c?.target,hp0=prop(t0,'hp');
           const targetLive=!!t0&&Number(prop(t0,'type'))===1&&t0.isValid!==false&&
-            !(Array.isArray(hp0)&&Number(hp0[0])<=0);
+            !(Array.isArray(hp0)&&hp0[0]!==null&&hp0[0]!==''&&Number(hp0[0])<=0);
           // A target that dies mid-wave is not a scope exit. The client drops the
           // selected target for a tick while the rest of the wave is still standing,
           // and releasing here stopped HitRun; the watchdog's restart backoff then
@@ -6089,7 +6124,9 @@ __esmLocal266=bind;
 
       ST.moveGoal={x,y};ST.positionCommands++;ST.moves++;ST.lastMove=Date.now();ST.lastReason='positioning_far';
 
-    }catch(e){ST.lastError=String(e?.message||e);ST.lastReason='error';}
+    }catch(e){ST.lastError=String(e?.message||e);ST.lastReason='error';
+      ST.errorStreak=(Number(ST.errorStreak)||0)+1;
+      ST.errorRetryAt=Date.now()+Math.min(30000,1000*2**Math.min(ST.errorStreak-1,5));}
 
     finally{metrics?.state(ST.lastReason,ST.lastOwnerPhase,currentPace(),pacer?.lastAction?.()??'learning');}
 

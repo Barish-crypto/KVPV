@@ -1,0 +1,28 @@
+/* Lane 8 round 11 (2026-12-20): watchdog verdict now acts; strongest-team
+ * ETA; one aggregated lane8 diagnosis view.
+ *   node --test tests/logic/farm-lane8-round11.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const read = f => readFileSync(path.join(ROOT, f), 'utf8');
+const farm = read('esm/modules/12-basic-outside.mjs');
+const team = read('esm/modules/16-strongest-team.mjs');
+
+test('four EXP-zero slices force a watchdog long rest', () => {
+  assert.match(farm, /const watchdogLong=F\.expZeroSlices>=4\|\|\(S\.area\.moveFails\|\|0\)>=3\|\|lane8Health\(\)<70\|\|\(\(F\.healthSamples\|\|0\)>=5&&F\.healthSum\/F\.healthSamples<70\);/);
+  assert.match(farm, /F\.restKind=watchdogLong\?'watchdog_long':ratioOver\?'ratio_long':longRest\?'long':'short';/);
+});
+
+test('strongest-team exposes re-entry ETA from server time', () => {
+  assert.match(team, /reEnterEtaMs:Number\.isFinite\(time\)&&Number\.isFinite\(next\)&&next>time\?Math\.round\(\(next-time\)\*1000\):0,/);
+});
+
+test('lane8 diagnosis aggregates farm, tower and team', () => {
+  assert.match(farm, /lane8:\{farm:farmDiagnosis\(\),tower:/);
+  assert.match(farm, /beastSignal:S\.farm\.beastSignal\|\|null,beast:S\.farm\.beastDiagnosis\|\|null,phuvan:/);
+});

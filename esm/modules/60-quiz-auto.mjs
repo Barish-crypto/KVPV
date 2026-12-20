@@ -179,7 +179,7 @@ const S={enabled:true,timer:null,reason:'waiting_event',error:'',selected:same?c
   question:null,joinKey:same?carry.joinKey:null,selectedAt:0,rwdPending:null,rwdInfoAt:0,lastCopy:null,unknown:new Map(),ready:false,pendingWrites:0,savedWrites:0,
   fileWrites:0,fileState:'not_connected',fileError:'',panel:null,lastResult:null,joinAt:0,joinAttempts:0,selectedIndex:null,
   session:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.quiz.session.v1')||'null');
-   return o&&Number.isFinite(o.correct)?{correct:o.correct|0,wrong:o.wrong|0}:{correct:0,wrong:0};}catch(_){return{correct:0,wrong:0};}})()};
+   return o&&Number.isFinite(o.correct)?{correct:o.correct|0,wrong:o.wrong|0,answerMs:o.answerMs|0,answerCount:o.answerCount|0}:{correct:0,wrong:0,answerMs:0,answerCount:0};}catch(_){return{correct:0,wrong:0,answerMs:0,answerCount:0};}})()};
 // Unknown questions persist too: the bank gap stays visible across reload
 // instead of resetting every F5.
 try{for(const [k,v] of JSON.parse(W.localStorage?.getItem('kvpv.quiz.unknown.v1')||'[]').slice(0,50))
@@ -451,7 +451,7 @@ function status(){
   unknownSeen:S.unknown.size,unknownQuestions:[...S.unknown.values()].slice(0,50),
   // Native model diagnostics (client _llt): rewarded-question count, hook
   // (hang-up) time left, double-score time left, final score/accuracy.
-  joinAttempts:S.joinAttempts,session:{...S.session},
+  joinAttempts:S.joinAttempts,session:{...S.session,avgAnswerMs:S.session.answerCount?Math.round(S.session.answerMs/S.session.answerCount):null},
   scoreRewardsClaimable:Array.isArray(model()?._VVh)?model()._VVh.filter(r=>r?.[2]===1).length:0,
   minutesUntilNextWindow:(()=>{const d=new Date(Date.now()+25200000);
    const day=d.getUTCDay(),minute=d.getUTCHours()*60+d.getUTCMinutes();
@@ -461,6 +461,14 @@ function status(){
    return Number.isFinite(best)?best:null;})(),doneRewardQuestions:Number(model()?.getDoneRwdQNum?.())||0,
   leftHookMs:Number(model()?.getLeftHookTime?.())||0,
   leftDoubleMs:Number(model()?.getLeftDoubleTime?.())||0,
+  myScore:Number(model()?.getScore?.(actor))||0,
+  myRank:Number(model()?.getRank?.(actor))||0,
+  myAccuracy:Number(model()?.getAccuracy?.(actor))||0,
+  playerCount:Array.isArray(model()?.getPlayerLst?.())?model().getPlayerLst().length:0,
+  topScore:Array.isArray(model()?.getPlayerLst?.())?Math.max(0,...model().getPlayerLst().map(r=>Number(r?.[2])||0)):0,
+  gapToTop:(()=>{const lst=model()?.getPlayerLst?.();
+   if(!Array.isArray(lst)||!lst.length)return null;
+   return Math.max(0,Math.max(...lst.map(r=>Number(r?.[2])||0))-(Number(model()?.getScore?.(actor))||0));})(),
   finalScore:Number(model()?.finalScore)||0,
   finalAccuracy:Number(model()?.finalAccuracy)||0,
   storage:'IndexedDB on this browser profile; optional user-authorized append-only .jsonl on PC; bounded by available disk/quota, not by a hardcoded question count'};}
@@ -469,7 +477,7 @@ __esmLocal45=status;
 function updatePanel(){
   if(!S.panel)return;
   const node=S.panel.querySelector('[data-quiz-state]');
-  if(node)node.textContent=`Đã xác nhận ${verified.size} câu | Chưa biết ${S.unknown.size} câu | Đúng ${S.session.correct}/Sai ${S.session.wrong} | Bộ nhớ: ${S.ready?'OK':'chưa sẵn sàng'} | File: ${S.fileState}`;
+  if(node)node.textContent=`Đã xác nhận ${verified.size} câu | Chưa biết ${S.unknown.size} câu | Đúng ${S.session.correct}/Sai ${S.session.wrong} | Điểm ${Number(model()?.getScore?.(actor))||0} Hạng ${Number(model()?.getRank?.(actor))||'-'} | Bộ nhớ: ${S.ready?'OK':'chưa sẵn sàng'} | File: ${S.fileState}`;
 }
 __esmLocal47=updatePanel;
 
@@ -575,7 +583,9 @@ function tick(){try{
     if(S.lastResult!==resultKey){
       S.lastResult=resultKey;
       if(S.selected===signature&&S.selectedIndex!==null){
-        if(S.selectedIndex===r[4])S.session.correct++;else S.session.wrong++;persistQuizLearning();
+        if(S.selectedIndex===r[4])S.session.correct++;else S.session.wrong++;
+        if(S.firstSelectedAt){S.session.answerMs+=Date.now()-S.firstSelectedAt;S.session.answerCount++;}
+        persistQuizLearning();
       }
       serverResult(r[2],r[3],r[4]);
     }
@@ -605,7 +615,7 @@ function tick(){try{
   if(m.getSyncChat?.()!==false){if(S.chatRequested!==signature&&typeof W._Ba?._vlt?._hcn?.ins?.setAnswerSyncChat==='function'){S.chatRequested=signature;W._Ba._vlt._hcn.ins.setAnswerSyncChat([false]);}S.reason='waiting_chat_disabled';return;}
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||typeof m.choiceAnswer!=='function'){S.reason='waiting_native_player';return;}
   const reselected=S.selected===signature;
-  S.selected=signature;S.selectedIndex=indices[0];S.selectedAt=Date.now();S.lastCopy=r;if(!reselected)S.answered++;
+  S.selected=signature;S.selectedIndex=indices[0];S.selectedAt=Date.now();if(!reselected)S.firstSelectedAt=S.selectedAt;S.lastCopy=r;if(!reselected)S.answered++;
   m.choiceAnswer(indices[0],true);S.reason=reselected?'reselected_native_movement':'selected_native_movement';
 }catch(error){S.error=String(error?.message||error);S.reason='error_no_retry';}}
 __esmLocal59=tick;

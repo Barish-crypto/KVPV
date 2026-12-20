@@ -201,6 +201,8 @@ __esmLocal10=tick;
   function status(){return {enabled:S.enabled,actorId:actor,pollMs:1000,asynchronous:true,
 
     hookAttached:!!S.hook,requests:S.requests,lastItem:S.lastItem?{...S.lastItem}:null,reason:S.reason,lastError:S.lastError,
+    guardStats:W.KVPV_ITEM_USE_GUARD?.stats?.()??null,
+    failuresTracked:S.failures.size,sentTracked:S.sent.size,
 
     history:S.history.map(__captureESMFunction((__esmLocal12=(x=>({...x,item:x.item?{...x.item}:null}))),"")),
 

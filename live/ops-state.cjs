@@ -77,7 +77,7 @@ function shortSha(value) {
 
 /* One bounded snapshot for .kvpv-live/ops-status.json: dashboard/popup read
  * this instead of guessing from MANIFEST + pending files separately. */
-function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid }) {
+function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory }) {
   return {
     at: Number.isFinite(at) ? at : Date.now(),
     diskBuild: String(diskBuild || '').slice(0, 32),
@@ -94,7 +94,11 @@ function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, ext
     lastGitCheck: lastGitCheck && typeof lastGitCheck === 'object'
       ? { status: String(lastGitCheck.status || '').slice(0, 40), at: Number.isFinite(lastGitCheck.at) ? lastGitCheck.at : null }
       : null,
-    hostPid: Number.isSafeInteger(hostPid) && hostPid > 0 ? hostPid : null
+    hostPid: Number.isSafeInteger(hostPid) && hostPid > 0 ? hostPid : null,
+    recoveryHistory: Array.isArray(recoveryHistory)
+      ? recoveryHistory.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0)
+        .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
+      : []
   };
 }
 
@@ -128,6 +132,48 @@ function maintenanceLockDecision({ mtimeMs, now = Date.now() }) {
   return { action: 'respect', reason: 'fresh' };
 }
 
+/* End-to-end recovery measurement: stamp seen -> extension reload ->
+ * desired tabs restored -> actor recognized again. Monotonic stamps only;
+ * a partial or out-of-order timeline is reported incomplete, never faked. */
+function recoveryTimeline({ stampAt, reloadAt, restoredAt, actorAt } = {}) {
+  const stamps = [stampAt, reloadAt, restoredAt, actorAt];
+  const complete = stamps.every(v => Number.isFinite(v) && v > 0)
+    && stampAt <= reloadAt && reloadAt <= restoredAt && restoredAt <= actorAt;
+  if (!complete) return { complete: false, totalMs: null, stages: null, slowest: null };
+  const stages = {
+    reloadWaitMs: reloadAt - stampAt,
+    restoreMs: restoredAt - reloadAt,
+    actorMs: actorAt - restoredAt
+  };
+  const slowest = Object.entries(stages).sort((a, b) => b[1] - a[1])[0][0];
+  return { complete: true, totalMs: actorAt - stampAt, stages, slowest };
+}
+
+/* Popup-facing recovery verdict: silent when never measured, ok up to
+ * 120s (FULL inject + actor load), warn beyond so a slow recovery is
+ * visible instead of folklore. */
+function recoveryHealth(recovery) {
+  const ms = recovery && Number.isFinite(recovery.recoveryMs) ? recovery.recoveryMs : null;
+  if (ms === null || ms < 0) return { level: 'none', label: '' };
+  const seconds = Math.round(ms / 1000);
+  if (ms > 120000) return { level: 'warn', label: 'Hồi phục lần gần nhất chậm: ' + seconds + 's (ngưỡng 120s)' };
+  return { level: 'ok', label: 'Hồi phục lần gần nhất: ' + seconds + 's' };
+}
+
+/* Last-10 recovery history: one slow recovery is anecdote, p50/max over
+ * ten is a trend doctor/popup can warn on. */
+function appendRecoveryHistory(history, entry) {
+  const list = Array.isArray(history) ? history.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0) : [];
+  if (!entry || !Number.isFinite(entry.recoveryMs) || entry.recoveryMs < 0) return list.slice(-10);
+  return [...list, { recoveryMs: Math.round(entry.recoveryMs), at: Number.isFinite(entry.at) ? entry.at : Date.now() }].slice(-10);
+}
+function recoveryStats(history) {
+  const values = (Array.isArray(history) ? history : [])
+    .map(r => r && r.recoveryMs).filter(v => Number.isFinite(v) && v >= 0).sort((a, b) => a - b);
+  if (!values.length) return { count: 0, p50Ms: null, maxMs: null };
+  return { count: values.length, p50Ms: values[Math.floor((values.length - 1) / 2)], maxMs: values[values.length - 1] };
+}
+
 module.exports = {
   EXTENSION_FILES,
   extensionStampFromContents,
@@ -137,5 +183,9 @@ module.exports = {
   actorWatchdogDecision,
   opsStatusHealth,
   maintenanceLockDecision,
+  recoveryTimeline,
+  recoveryHealth,
+  appendRecoveryHistory,
+  recoveryStats,
   buildOpsStatus
 };

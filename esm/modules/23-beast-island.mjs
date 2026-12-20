@@ -1094,6 +1094,11 @@ __esmLocal63=basicBossTick;
       bossOrder:bossOrder.slice(),infiniteFirst:true,infiniteDoneToday:infiniteDoneToday(),
       priority:{highest:false,overEvent:false,overQuest:true,overRedDot:true,redDotWouldBlock:redDotBlocksProgression()},
       infiniteCycle:infiniteCycle(),longPhachWait:longPhachWindow(),boss900RespawnWait:bossRespawnWindow(),
+      nextBossEtaMs:(()=>{const etas=[bossRespawnWindow().remainingMs,longPhachWindow().remainingMs].filter(v=>v>0);return etas.length?Math.min(...etas):0;})(),
+      diagnosis:S.manualInside?'map thủ công, không tự thoát':
+        S.phase==='ACTIVE'?'đang đánh boss/nhặt quota Thần Thú Đảo':
+        S.phase==='ENTERING'?'đang vào Thần Thú Đảo':
+        S.phase==='EXITING'?'đang thoát Thần Thú Đảo nhường việc khác':'đang chờ boss/quota Thần Thú Đảo tới giờ',
       bossRespawnPending:S.bossRespawnPending===true,lastBossTargetLevel:S.lastBossTargetLevel||0,
       infiniteProgress:Object.keys(S.infinite.defeated||{}).length+'/3',
       infiniteDiagnosis:infiniteDiagnosis(),

@@ -18,7 +18,9 @@
     "bridge": "node bridge/server.cjs",
     "doctor": "node live/doctor.cjs",
     "qa:stuck": "node tools/qa-simulation.cjs --scenario stuck",
-    "qa:event": "node tools/qa-simulation.cjs --scenario event"
+    "qa:event": "node tools/qa-simulation.cjs --scenario event",
+    "qa:reset": "node tools/qa-simulation.cjs --scenario reset",
+    "qa:soak": "node tools/qa-simulation.cjs --scenario soak"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

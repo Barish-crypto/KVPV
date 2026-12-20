@@ -56,7 +56,7 @@ if (process.platform === 'win32') {
 }
 
 try {
-  const { opsStatusHealth } = require('./ops-state.cjs');
+  const { opsStatusHealth, recoveryStats } = require('./ops-state.cjs');
   let ops = null;
   try { ops = JSON.parse(fs.readFileSync(path.join(ROOT, '.kvpv-live', 'ops-status.json'), 'utf8')); } catch (_) {}
   if (!ops) {
@@ -70,6 +70,10 @@ try {
     health.reason.startsWith('spawn_error')
       ? 'Cài lại native host: CAI_DONG_BO_CHROME.bat'
       : 'Mở tab game + gắn đồng bộ để host chạy, hoặc kiểm tra extension');
+  const stats = recoveryStats(ops && ops.recoveryHistory);
+  if (stats.count) console.log('INFO Hồi phục extension: ' + stats.count + ' lần gần nhất · p50 '
+    + Math.round(stats.p50Ms / 1000) + 's · max ' + Math.round(stats.maxMs / 1000) + 's'
+    + (stats.maxMs > 120000 ? ' · có lần vượt ngưỡng 120s' : ''));
 } catch (_) {}
 
 for (const lock of ['update.lock', 'maintenance.lock', 'git-auto-sync.pid']) {

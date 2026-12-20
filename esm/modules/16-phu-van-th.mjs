@@ -82,6 +82,7 @@ export function initialize(){
       return;
     }
     const scope=W.KVPV_FAR_SCOPE?.status?.();
+    W.KVPV_PHUVAN_DIAGNOSIS=scope?.inside===true&&String(scope?.kind??'')==='PHU'+'_VAN'?'đang trong Phù Văn, đứng vòng 305':'chưa vào Phù Văn';
     if(scope?.inside!==true||String(scope?.kind??'')!=='PHU'+'_VAN')return;
     sharedProfile('PHU'+'_VAN');
     // `KVPV_PHUVAN_TH` is not defined anywhere in the runtime: the old line

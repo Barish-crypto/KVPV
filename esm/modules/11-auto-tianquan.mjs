@@ -590,7 +590,11 @@ export function initialize(){
           heldMs:autoVuot.autoLatch.since>0?Date.now()-autoVuot.autoLatch.since:null,
           key:autoVuot.autoLatch.key||null},
         questFirstDeferred,questFirstReason:questFirstReason||null,
-        lastReason:autoVuot.lastReason,reason:autoVuot.lastReason};
+        lastReason:autoVuot.lastReason,reason:autoVuot.lastReason,
+        diagnosis:autoVuot.loop.entryBackoffUntil>Date.now()?'đang chờ hết backoff vào ải sau lần vào không xác nhận':
+          autoVuot.loop.pendingEntryAt?'đã xin vào ải, đang chờ xác nhận đã vào':
+          autoVuot.loop.wasInside?'đang trong ải, đứng vòng 305 đánh boss':
+          questFirstDeferred?'đang nhường quest/daily, xong việc sẽ vào ải':'đang chờ vào ải'};
     },
     statusLite(){return {requested,ready:autoVuot.ready,lastReason:autoVuot.lastReason};}
   });

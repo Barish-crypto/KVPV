@@ -16,8 +16,8 @@ const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), '
 
 test('world train duty cycle is capped well below half over two cycles', () => {
   assert.match(farm, /const FARM_MAX_SLICES=2,FARM_REST_MS=120000,FARM_LONG_REST_MS=300000;/);
-  assert.match(farm, /const longRest=F\.rests%2===0;/);
-  assert.match(farm, /F\.restKind=longRest\?'long':'short';/);
+  assert.match(farm, /const longRest=F\.rests%2===0\|\|ratioOver\|\|watchdogLong;/);
+  assert.match(farm, /F\.restKind=watchdogLong\?'watchdog_long':ratioOver\?'ratio_long':longRest\?'long':'short';/);
 });
 
 test('reward work pulls farm off the world map', () => {
