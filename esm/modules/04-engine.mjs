@@ -12788,13 +12788,16 @@ __esmLocal285=tuyetHocStatus;
     const t=now();if(t-sceneLeaseClaimAt<60000)return;sceneLeaseClaimAt=t;
     try{window.KVPV_BOT_MANAGER?.acquire?.('scene','04-engine.js',180000);}catch(e){}
   }
+  const TIMED_SLOTS={tientuyen:[[720,745],[1290,1320]],lanhdia:[[750,765]],daotri:[[1140,1170]],vinhdu:[[1185,1200]],tula:[[1230,1245]],dinhcao:[[1260,1290]],honghoang:[[690,720],[1245,1260]]};
+  const TIMED_JOB_TYPES=['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'];
   function begin(type, step, target={}) {
-
+    const vnHour=Number(vnTime()?.hour);
+    if(!TIMED_JOB_TYPES.includes(type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return false;
     job = {type, step, target, at:now(), started:now(), deadAt:0};
 
     window.KVPV?.core?.scene?.acquire?.('daily',type);
     sceneLeaseClaimAt=0;claimSceneLease();
-
+    return true;
   }
 __esmLocal286=begin;
 
@@ -12877,7 +12880,7 @@ __esmLocal289=startSmelt;
 
   function enter(type, target, call) {
 
-    begin(type,'entering',target);
+    if(!begin(type,'entering',target))return;
 
     call();
 
@@ -13699,7 +13702,7 @@ __esmLocal296=dispatch;
     // fingerprint stands still 600s are stuck by definition; finish
     // with escalating backoff instead of holding the slot forever.
     // Timed-window jobs are exempt (their window end exits them).
-    if(['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'].includes(j.type))return false;
+    if(TIMED_JOB_TYPES.includes(j.type))return false;
     const fp=j.type+'/'+j.step+'/'+scene();
     const wd=j.target._wd||(j.target._wd={fp,since:t});
     if(wd.fp!==fp){wd.fp=fp;wd.since=t;return false;}
@@ -13717,6 +13720,9 @@ __esmLocal296=dispatch;
 
     const j = job, t = now(); if (!j) return;
     if(jobWatchdog(j,t))return;
+    const minute=Number(vnTime()?.hour)*60+Number(vnTime()?.minute);
+    if(TIMED_SLOTS[j.type]&&t-j.started>7200000&&!TIMED_SLOTS[j.type].some(([a,b])=>minute>=a-15&&minute<b+15))
+      return finish(false,'job timed quá slot + ân hạn, tự nhả');
 
     if (j.type==='crystal') return followCrystal(j,t);
 
@@ -14189,6 +14195,9 @@ __esmLocal320=updateFishTimer;
     // module from 05:00 to 17:00 VN, and pause/release outside that window.
     const vnHour=Number(vnTime()?.hour);
     if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){
+      if(job&&!TIMED_JOB_TYPES.includes(job.type)){
+        finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
+      }
       if(!job){
         // Timed evening events only; untimed daily stays 05-17h. Skip when
         // red-dot owns progression (03 redDotTick dispatches instead).
@@ -14222,6 +14231,8 @@ __esmLocal320=updateFishTimer;
         owner&&owner!=='daily'||_Ba?._rJ?._O$?.ins?.isDead!==false)return;
 
       // No event scheduling, stage takeover, dungeon adoption or exit in manual mode.
+
+      if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return;
 
       try{if(job){if(job.type==='smelt')follow();}else dispatch();}
 
