@@ -51,6 +51,11 @@ test('approval: default is pending, per-commit, explicit opt-ins only', () => {
 test('approval file + pending record round-trip in a temp root', () => {
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-test-'));
   try {
+    // Auto-update ON by default (Abigail 2026-12-20): no kill switch, no approval needed.
+    assert.equal(checkApproval(root, NEXT, {}).via, 'auto_opt_in_file');
+    // Kill switch on: per-SHA approval is the only path again.
+    fs.mkdirSync(path.join(root, '.git'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), '0\n');
     assert.equal(checkApproval(root, NEXT, {}).approved, false);
     recordPending(root, { from: HEAD, to: NEXT });
     const pending = JSON.parse(fs.readFileSync(path.join(root, '.kvpv-live', 'pending-update.json'), 'utf8'));
@@ -238,8 +243,10 @@ test('approve-update script: reads pending, writes approval into .git only', () 
     const pending = readPending(root);
     assert.equal(pending.pending, NEXT);
     assert.equal(pending.from, HEAD);
-    assert.equal(checkApproval(root, NEXT, {}).approved, false, 'not approved before script runs');
+    // Kill switch on (auto-update default is ON): script approval is what counts.
     fs.mkdirSync(path.join(root, '.git'), { recursive: true });
+    fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), '0\n');
+    assert.equal(checkApproval(root, NEXT, {}).approved, false, 'not approved before script runs');
     const file = approve(root, pending.pending);
     assert.equal(file, path.join(root, '.git', 'kvpv-approved-update.txt'));
     assert.equal(checkApproval(root, NEXT, {}).via, 'approved_file');

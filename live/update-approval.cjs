@@ -1,14 +1,23 @@
 /* Shared safety gate for both GitHub updaters (native-host git-autoupdate and
- * git-sync/auto-pull). A fetched commit is only merged -- and its build.cjs only
- * executed -- after explicit local approval:
- *   1. KVPV_UPDATE_AUTO=1 in the environment (explicit opt-in to the old fully
- *      automatic behaviour, with its risk), or
- *   2. the commit SHA (full, or a >=12 char prefix) written by the user into
- *      .git/kvpv-approved-update.txt, or KVPV_APPROVED_UPDATE=<sha>.
- * The approval file lives inside .git/ on purpose: a file under the working
- * tree (even gitignored) could be planted by a merged commit to pre-approve
- * the attacker's next commit. Git never writes into .git/ on merge.
- * Approval is per-commit: approving one SHA never approves the next one.
+ * git-sync/auto-pull).
+ *
+ * AUTO-UPDATE IS ON BY DEFAULT (Abigail, 2026-12-20 19:45: fixes pushed to
+ * GitHub overnight must apply live with no manual step -- no per-commit
+ * approval, no git pull, no extension reload by hand). A fetched commit from
+ * the pinned remote (Barish-crypto/KVPV, main, fast-forward only) is merged
+ * automatically, but only after the scratch-worktree build + logic/security
+ * tests pass; a post-merge verify failure rolls back and quarantines that
+ * SHA, and local source edits always block the update.
+ *
+ * Kill switch (one-time, local only): write 0/off into
+ * .git/kvpv-auto-update.txt (TAT_TU_CAP_NHAT.bat) or set
+ * KVPV_UPDATE_AUTO=0. Then updates fall back to per-commit approval: the
+ * commit SHA (full, or a >=12 char prefix) in .git/kvpv-approved-update.txt
+ * (DUYET_CAP_NHAT.bat), or KVPV_APPROVED_UPDATE=<sha>. KVPV_UPDATE_AUTO=1
+ * forces auto even with the kill-switch file present.
+ * The switch/approval files live inside .git/ on purpose: a file under the
+ * working tree (even gitignored) could be planted by a merged commit. Git
+ * never writes into .git/ on merge.
  * While an update is waiting, .kvpv-live/pending-update.json records which
  * commit is pending so the user can see exactly what they would approve.
  */
@@ -32,12 +41,14 @@ function shaMatches(approved, remoteHead) {
 const APPROVAL_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 function approvalDecision({ remoteHead, env = {}, approvedFileContent = '', now = Date.now(), approvedFileMtimeMs = null, autoOptIn = false }) {
   if (String(env.KVPV_UPDATE_AUTO || '') === '1') return { approved: true, via: 'env_auto_opt_in' };
-  // One-time opt-in written by BAT_BAT_TU_CAP_NHAT.bat into
-  // .git/kvpv-auto-update.txt. Unlike an env var, the running browser/host
-  // sees it on the next poll without a restart; like the approval file it
-  // lives in .git/ so a merged commit cannot plant it. Default off:
-  // manual git pull stays the main path until the user opts in once.
-  if (autoOptIn === true) return { approved: true, via: 'auto_opt_in_file' };
+  // Default ON (Abigail 2026-12-20): readAutoOptIn() returns true unless the
+  // kill-switch file .git/kvpv-auto-update.txt says 0/off
+  // (TAT_TU_CAP_NHAT.bat). KVPV_UPDATE_AUTO=0 is the env kill switch; it
+  // blocks only the automatic path, per-SHA approval below still works.
+  // Unlike an env var, the running browser/host sees the file on the next
+  // poll without a restart; like the approval file it lives in .git/ so a
+  // merged commit cannot plant or remove it.
+  if (autoOptIn === true && String(env.KVPV_UPDATE_AUTO || '') !== '0') return { approved: true, via: 'auto_opt_in_file' };
   if (shaMatches(env.KVPV_APPROVED_UPDATE, remoteHead)) return { approved: true, via: 'env_approved_sha' };
   for (const raw of String(approvedFileContent || '').split(/\r?\n/)) {
     const line = raw.trim();
@@ -74,11 +85,14 @@ function autoUpdateFile(root) {
   return path.join(path.dirname(approvalFile(root)), 'kvpv-auto-update.txt');
 }
 
+// Auto-update default ON: only an explicit local kill switch turns it off.
+// Missing file (fresh clone, never ran a BAT) means ON, so a pushed fix
+// applies overnight with zero manual steps once the poller/host is running.
 function readAutoOptIn(root) {
   try {
     const first = fs.readFileSync(autoUpdateFile(root), 'utf8').trim().split(/\s+/)[0].toLowerCase();
-    return first === '1' || first === 'auto' || first === 'on';
-  } catch (_) { return false; }
+    return !(first === '0' || first === 'off' || first === 'no' || first === 'false' || first === 'tat');
+  } catch (_) { return true; }
 }
 
 function checkApproval(root, remoteHead, env = process.env) {
@@ -98,7 +112,7 @@ function recordPending(root, { from, to }) {
       at: new Date().toISOString(),
       from: String(from || ''),
       pending: String(to || ''),
-      approve: 'Run DUYET_CAP_NHAT.bat (or: npm run approve-update) to approve this commit, or set KVPV_UPDATE_AUTO=1 to restore fully automatic updates.'
+      approve: 'Auto-update is ON by default; this commit is pending only because the local kill switch is set. Run BAT_BAT_TU_CAP_NHAT.bat to re-enable auto-update, or DUYET_CAP_NHAT.bat to approve just this commit.'
     }, null, 2) + '\n');
   } catch (_) {}
 }

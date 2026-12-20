@@ -1,6 +1,6 @@
 # KVPV: ChatGPT → GitHub → Windows → Extension
 
-Mục đích: sau khi người dùng **thiết lập một lần**, mỗi bản sửa mã nguồn được **commit/push lên `main`** sẽ được phát hiện sau khoảng 60 giây và **chờ phê duyệt**; chỉ sau khi bạn phê duyệt commit đó, máy mới merge, build, xác thực FULL/manifest rồi nạp vào game. Không cần tải ZIP hoặc copy FULL mỗi lần.
+Mục đích: sau khi người dùng **thiết lập một lần**, mỗi bản sửa mã nguồn được **commit/push lên `main`** sẽ được phát hiện sau khoảng 60 giây và **tự áp dụng**: máy tự test trong scratch, merge, build, xác thực FULL/manifest, extension tự reload và nạp bản mới vào tab game — **không cần duyệt, không git pull tay, không reload extension tay** (lệnh Abigail 2026-12-20 19:45: fix qua đêm tự áp dụng live). Không cần tải ZIP hoặc copy FULL mỗi lần.
 
 ## Giới hạn quan trọng
 
@@ -27,23 +27,31 @@ Chạy `npm run doctor`: kiểm tra Node/git/cargo, bundle trên đĩa, extensio
 ## Xem trạng thái
 
 - `.kvpv-live/git-auto-sync-status.json`: lỗi/commit mới nhất.
-- `.kvpv-live/pending-update.json`: commit đang chờ phê duyệt (nếu có).
+- `.kvpv-live/pending-update.json`: commit đang chờ (chỉ khi kill switch đang tắt tự cập nhật, hoặc commit bị quarantine).
 - `.kvpv-live/git-auto-sync.log`: lịch sử đồng bộ.
 - `MANIFEST.json`: build hiện tại.
 - Popup extension: thông báo Native Host.
 
-## Phê duyệt cập nhật
+## Tự cập nhật mặc định BẬT (không cần duyệt)
 
-Mặc định **không tự chạy code mới**: cả hai đường cập nhật (git-sync poll 60 giây và Native Host check 5 phút, dùng chung một lock) chỉ fetch rồi ghi commit chờ vào `.kvpv-live/pending-update.json`, trạng thái `pending_approval`. Cách phê duyệt một commit cụ thể:
+Mặc định **tự chạy bản mới**: cả hai đường cập nhật (git-sync poll 60 giây và Native Host check 5 phút, dùng chung một lock) fetch commit mới từ `main`, build + chạy logic/security test trong scratch worktree, xanh mới `merge --ff-only`, verify lại, rồi Native Host build FULL và nạp vào tab; file extension thay đổi thì extension tự `chrome.runtime.reload()` theo stamp và gắn lại tab game. Toàn bộ không cần thao tác tay sau lần thiết lập đầu tiên ở trên.
 
-Chạy **`DUYET_CAP_NHAT.bat`** ở thư mục gốc KVPV (hoặc `npm run approve-update`): nó hiện commit đang chờ (mã, nội dung, thời gian), hỏi xác nhận, bấm `y` là duyệt. Máy tự merge + build + nạp bản mới ở lượt kiểm tra kế tiếp (tối đa ~60 giây với git-sync).
+Điều kiện duy nhất để vòng lặp chạy: máy đang bật, Chrome/extension + Native Host đang chạy (tab game đã gắn), và thư mục KVPV là checkout `main` sạch (không sửa tay file nguồn — sửa tay sẽ chặn cập nhật để không ghi đè). Nếu chưa từng chạy `CAI_GITHUB_AUTO_SYNC.bat`, Native Host vẫn tự check GitHub mỗi 5 phút khi extension kết nối; chạy thêm bộ git-sync thì rút xuống ~60 giây và chạy cả khi Chrome đóng.
 
-Phê duyệt chỉ áp dụng cho đúng commit đó; commit tiếp theo lại chờ phê duyệt mới. Muốn quay lại tự động hoàn toàn như cũ — code mới tự build/chạy không hỏi, tài khoản GitHub bị chiếm là máy chạy code của kẻ tấn công — đặt biến môi trường người dùng `KVPV_UPDATE_AUTO=1` (`setx KVPV_UPDATE_AUTO 1`) rồi đăng nhập lại Windows.
+Tắt/bật lại:
+
+- **`TAT_TU_CAP_NHAT.bat`** = kill switch cục bộ: ghi `0` vào `.git/kvpv-auto-update.txt`. Từ đó commit mới chỉ ghi chờ vào `.kvpv-live/pending-update.json` (`pending_approval`), duyệt riêng từng commit bằng **`DUYET_CAP_NHAT.bat`** hoặc `git pull` tay. (Xóa file kill switch = bật lại, vì mặc định là BẬT.)
+- **`BAT_BAT_TU_CAP_NHAT.bat`** = bật lại sau khi đã tắt (ghi `1`).
+- Biến môi trường: `KVPV_UPDATE_AUTO=0` tắt đường tự động, `=1` ép bật kể cả khi kill switch đang tắt.
+
+Commit fail build/test/verify bị **quarantine**: không tự retry, bản đang chạy trong game giữ nguyên (rollback về commit trước). Commit fix tiếp theo (SHA khác) vẫn tự áp dụng bình thường; muốn ép áp dụng lại đúng SHA đã quarantine thì chạy `DUYET_CAP_NHAT.bat`.
+
+Rủi ro đã chấp nhận: ai push được lên `main` của `Barish-crypto/KVPV` là code đó tự chạy trên máy này sau khi test xanh. Bảo vệ tài khoản GitHub tương ứng.
 
 ## Bảo vệ an toàn
 
 - Chỉ nhận đúng remote `Barish-crypto/KVPV` trên github.com và nhánh `main` track `origin/main`; remote/nhánh khác bị từ chối.
-- Chỉ `git fetch` rồi, sau phê duyệt, `merge --ff-only`; không push, không ghi đè file local đang sửa. Ngoại lệ duy nhất: verify sau merge thất bại thì rollback (`reset --hard`) về commit trước, và chỉ khi HEAD vẫn đúng commit vừa merge và không có sửa tay nào chen vào.
+- Chỉ `git fetch` rồi `merge --ff-only` sau khi scratch build+test xanh; không push, không ghi đè file local đang sửa. Ngoại lệ duy nhất: verify sau merge thất bại thì rollback (`reset --hard`) về commit trước, và chỉ khi HEAD vẫn đúng commit vừa merge và không có sửa tay nào chen vào.
 - Nếu Git chưa được cấu hình hoặc không có mạng, ghi lỗi rồi thử lại sau.
 - Nếu `maintenance.lock` tồn tại, tạm hoãn. Nếu phát hiện source local đã sửa, không tự kéo bản mới.
 - Nếu build, cú pháp hoặc hash artifact không hợp lệ, Native Host giữ bản đã nạp trong game; đường git-sync rollback về commit trước; mã lỗi ghi vào trạng thái. Pipeline chạy logic/security test sau verify; fail thì rollback + quarantine. Không đảm bảo code mới được áp dụng nóng nếu game yêu cầu reload hoặc engine không hỗ trợ hot reload.

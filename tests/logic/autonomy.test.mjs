@@ -36,7 +36,7 @@ test('Dao Tri: named reasons, done latch, hard exit before Tien Ton, fish watchd
 test('timed entry retries to window end; Dinh Cao native gate decides', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /timedEntryMaxAttempts: 40/);
-  assert.match(s, /tranh_ba_dinh_cao.*slots:\['21:00-21:30'\], action:'auto'/);
+  assert.match(s, /tranh_ba_dinh_cao.*slots:\['21:00-21:30'\], days:\[2,4,6\], action:'auto'/);
 });
 
 test('Ren Luyen: tier ACK on advance, planner never picks spend task', () => {

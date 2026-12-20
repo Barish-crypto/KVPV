@@ -2,11 +2,11 @@
 chcp 65001 >nul
 setlocal
 cd /d "%~dp0"
-rem Bat tu dong cap nhat MOT LAN cho mai sau: ghi co vao .git\kvpv-auto-update.txt
-rem (trong .git de commit merge khong trong duoc file tu duyet).
-rem Mac dinh TAT: git pull tay van la duong chinh. Chi chay file nay khi
-rem muon may tu fetch + build/test trong scratch + merge ban moi tu GitHub
-rem ma khong can duyet tung commit. Tat lai: TAT_TU_CAP_NHAT.bat
+rem Tu cap nhat MAC DINH BAT (lenh Abigail 2026-12-20): khong can chay file
+rem nay. Chi can khi da tat bang TAT_TU_CAP_NHAT.bat (kill switch ghi 0 vao
+rem .git\kvpv-auto-update.txt) va muon bat lai: ghi 1 de xoa kill switch.
+rem May tu fetch + build/test trong scratch + merge ban moi tu GitHub,
+rem extension tu reload + nap lai tab, khong duyet/pull/reload tay.
 for /f "delims=" %%d in ('git rev-parse --git-dir 2^>nul') do set "GITDIR=%%d"
 if not defined GITDIR (
   echo [KVPV] Khong tim thay .git o thu muc nay.

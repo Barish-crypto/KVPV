@@ -1505,8 +1505,13 @@ __esmLocal48=dcClaimTopReward;
 
   const dcMinute=__captureESMFunction((__esmLocal49=(()=>{const c=vnClock();return c.h*60+c.min+c.sec/60;})),"dcMinute");
   const dcWindow=__captureESMFunction((__esmLocal50=(()=>{const m=dcMinute();return m>=1260&&m<1290;})),"dcWindow");
+  // Mature-server days Tue/Thu/Sat (scene_limittime 2161); a young server that
+  // really opens daily still prepares via dcData().open. Without this gate the
+  // prepare-hold idled the bot 20:55-21:30 on Thien The nights (Sun/Mon/Wed/Fri).
+  function dcDay(){const custom=window.KVPV_DESKTOP_CONTROL?.eventDays?.('tranh_ba_dinh_cao');const days=Array.isArray(custom)?custom:[2,4,6];return days.includes(vnClock().day);}
   const dcPrepare=__captureESMFunction((__esmLocal51=(()=>{const m=dcMinute();return C.enableDinhCao&&
-    m>=1260-Math.max(0,Math.min(15,Number(C.dinhCaoPrepareMinutes)||0))&&m<1290;})),"dcPrepare");
+    m>=1260-Math.max(0,Math.min(15,Number(C.dinhCaoPrepareMinutes)||0))&&m<1290&&
+    (dcDay()||dcData().open);})),"dcPrepare");
   const dcInside=__captureESMFunction((__esmLocal52=(()=>scene()===14)),"dcInside");
   function dcData(){
     let cfg=null;
@@ -2157,9 +2162,13 @@ __esmLocal84=followDaoTri;
     {key:'diet_tho_hao', name:'Diệt Thổ Hào', slots:['20:00-20:30'], days:[4,5,6], action:'auto', entry:'diet_tho_hao', priority:7},
     {key:'vinh_du', name:'Chiến Trường Vinh Dự', slots:['19:45-20:00'],action:'auto', priority:6},
     {key:'tranh_ba_tu_phuong', name:'Tranh Bá Tứ Phương', slots:['20:30-20:45'],days:[6], action:'notice', entry:'tranh_ba_tu_phuong', priority:8},
-    // Client scene_limittime (scene 2161): mature servers (day >=30) run Tue/Thu/Sat;
-    // newer servers (day <30) run daily. native eventTimeMatch remains the final gate.
-    {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], action:'auto', entry:'tranh_ba_dinh_cao', priority:3},
+    // Client scene_limittime (scene 2161): mature servers (day >=30) run Tue/Thu/Sat
+    // (complementary to thien_the Sun/Mon/Wed/Fri 21:00); newer servers (day <30)
+    // run daily. The schedule/reservation uses the mature days; startDinhCao still
+    // enters any day the server itself reports open (dcData().open), so a young
+    // server is not locked out. Restored 2026-12-20: days had been dropped, making
+    // a phantom 21:00 hold every Thien The night (incl. Sunday).
+    {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], days:[2,4,6], action:'auto', entry:'tranh_ba_dinh_cao', priority:3},
     {key:'tien_ma', name:'Tiên Ma Quyết Chiến', slots:['20:30-20:45'], days:[5], action:'notice', entry:'tien_ma', priority:8},
     {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3], action:'auto', priority:4},
     {key:'tien_duyen_tac_chien', name:'Tiên Duyên Tác Chiến', slots:['20:00-20:25'], days:[1], action:'auto', entry:'tien_duyen_tac_chien', priority:8},

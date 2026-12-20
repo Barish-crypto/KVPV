@@ -588,6 +588,7 @@ __esmLocal1=activity;
   const KNOWN_SCENE_LABELS=Object.freeze({2091:'Phó Bản Nhóm EXP',
     2141:'Đào Nguyên Dao Trì',2151:'BOSS Chiến Tuyến',2152:'BOSS Chiến Tuyến',
     2161:'Tranh Bá Đỉnh Cao',2162:'Chiến Trường Vinh Dự',2164:'Lãnh Địa BOSS',
+    2171:'Tiên Tôn Đấu Kỹ',
     2181:'Hồng Hoang Bí Bảo',2191:'Tiên Ma Quyết Chiến',2192:'Tiên Ma Quyết Chiến',
     2193:'Tiên Ma Quyết Chiến',2194:'Tiên Ma Quyết Chiến',2241:'Tiên Phủ',
     2411:'Diệt Thổ Hào',2412:'Diệt Thổ Hào',2641:'Đua Thuyền Rồng',

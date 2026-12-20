@@ -36,6 +36,6 @@ if (-not $running) { Start-Process -FilePath $node -ArgumentList @(('"' + $scrip
 Write-Host 'OK: bat tu dong kiem tra GitHub khi Windows khoi dong, moi ~60 giay.' -ForegroundColor Green
 Write-Host ('GitHub source: ' + $origin)
 Write-Host ('Trang thai: ' + (Join-Path $state 'git-auto-sync-status.json'))
-Write-Host 'Commit moi se CHO PHE DUYET: chay DUYET_CAP_NHAT.bat de duyet ap dung.'
-Write-Host 'Muon tu dong hoan toan nhu cu (rui ro: code moi tu chay khong hoi): setx KVPV_UPDATE_AUTO 1 roi dang nhap lai.'
+Write-Host 'Tu cap nhat MAC DINH BAT: commit moi tren GitHub tu test trong scratch, merge, build va nap vao tab, khong can duyet/pull/reload tay.'
+Write-Host 'Muon tat: TAT_TU_CAP_NHAT.bat (kill switch cuc bo). Bat lai: BAT_BAT_TU_CAP_NHAT.bat.'
 Write-Host 'Extension se build/nap sau khi commit da duoc phe duyet va Native Host da cai, tab game da gan.'

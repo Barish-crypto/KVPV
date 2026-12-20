@@ -517,6 +517,16 @@ function tick(){
     S.lastPos={x:aFb.x,y:aFb.y};S.moverRunning=mover.running?.()===true;S.moverState=mover._fut??null;
     const holdFb=holdDistance(scope,target,dFb);
     if(holdFb!=null&&tryRingSelfMove(mover,target,aFb,bFb,dFb,holdFb))return;
+    // Off-band wave mob: tryRingSelfMove only arms offBandSince and waits
+    // out its 700 ms gate. Falling through to the waiting branch below
+    // reset offBandSince every 250 ms poll, so the gate never matured and
+    // stopOwnPath() cancelled the very path this fallback issued. Keep the
+    // timer and the path; only the on-band/absent cases fall through.
+    if(holdFb!=null&&Math.abs(dFb-holdFb)>C.farTolerance){
+     S.reason=W.KVPV_MOVE_ATTACK?.centerTap?.()?'wave_mob_centre_tap_owner'
+      :(dFb<holdFb?'wave_mob_too_close_waiting_recovery':'wave_mob_too_far_waiting_recovery');
+     return;
+    }
    }
   }
   S.offBandSince=0;S.reason='waiting_native_target_or_mover';releaseHook();stopOwnPath();return;

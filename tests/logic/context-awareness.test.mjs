@@ -229,6 +229,17 @@ test('Đào Nguyên Dao Trì 2141 type22 không còn unknown_scene (Abigail live
     assert.equal(ctx.map.label, 'Đào Nguyên Dao Trì #2141 type22');
     assert.ok(!ctx.line.includes('unknown_scene_2141'), ctx.line);
     assert.match(ctx.line, /Map: Đào Nguyên Dao Trì #2141 type22/);
+    // Tiên Tôn Đấu Kỹ 2171 type16 cũng không unknown (live 2026-12-20 19:36).
+    globalThis._C._Mn._Cn.currentID = 2171;
+    globalThis._Ba._$a._yo.ins.intoSce = [2171];
+    globalThis._ft._po = { ins: { getCfgById: id => id === 2171
+      ? [2171, '', 0, 0, 0, 0, 0, 16] : null } };
+    globalThis.KVPV_FAR_SCOPE = { status: () => ({ inside: false, kind: 'OUTSIDE',
+      effectiveKind: null, physical: null, current: 2171, floor: null }) };
+    brain.snapshot({ force: true });
+    const ctx2 = brain.context({ force: true });
+    assert.equal(ctx2.map.label, 'Tiên Tôn Đấu Kỹ #2171 type16');
+    assert.ok(!ctx2.line.includes('unknown_scene_2171'), ctx2.line);
   } finally {
     globalThis.KVPV_FAR_SCOPE = keepScope;
     globalThis._C._Mn._Cn.currentID = keepMap;

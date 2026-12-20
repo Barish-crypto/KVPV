@@ -39,7 +39,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 3. `npm run build` bundles the ESM source into `KVPV_V1_FULL.js`. The extension does not run the ESM artifact.
 4. The Edge addon loads KVPV Live FULL (`KVPV_V1_FULL.js`) for every character. Do not inject `KVPV_V1_ESM.js` or rebuild a per-character ESM runtime.
 5. Keep `src/` as a legacy reference only (see `src/README.md`); never use it as the source for new changes or builds. Module catalog labels in `01-red-dot-module.mjs` now reference `esm/` paths.
-6. After every code change, create a git commit immediately without asking. Include the build hash in the commit message when relevant. Do not push unless the user explicitly asks.
+6. After every code change, create a git commit immediately without asking. Include the build hash in the commit message when relevant. Push to GitHub `main` without asking once build+tests are green (Abigail, 2026-12-20 19:45: "sửa rồi TỰ PUSH GitHub không cần duyệt"); never push a red build. Her machine auto-updates from GitHub by default (git-sync poll 60 s + Native Host check 5 min, scratch build/test gate, ff-only merge, rollback+quarantine on failure, extension stamp self-reload + FULL re-inject; kill switch `TAT_TU_CAP_NHAT.bat` / `KVPV_UPDATE_AUTO=0`), so a pushed fix applies live overnight with no manual pull/approve/reload.
 
 ## Code Optimization (all modules)
 

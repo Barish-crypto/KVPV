@@ -107,7 +107,7 @@ function check(){
   const approval=checkApproval(root,remote);
   if(!approval.approved){
     recordPending(root,{from:head,to:remote});
-    writeStatus('pending_approval',`commit ${remote.slice(0,12)} đang chờ phê duyệt; chạy DUYET_CAP_NHAT.bat để duyệt, hoặc đặt KVPV_UPDATE_AUTO=1`);
+    writeStatus('pending_approval',`commit ${remote.slice(0,12)} đang chờ phê duyệt (kill switch đang tắt tự cập nhật); chạy BAT_BAT_TU_CAP_NHAT.bat để bật lại tự động, hoặc DUYET_CAP_NHAT.bat để duyệt riêng commit này`);
     return;
   }
   // Test the approved commit in a scratch worktree BEFORE merging it onto

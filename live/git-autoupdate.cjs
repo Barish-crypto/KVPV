@@ -52,10 +52,11 @@ async function update(){
   if(local===remoteHead){clearPending(root);if(checkQuarantine(root,local).quarantined)clearFailedUpdate(root);return {status:'current',head:local.slice(0,12)};}
   const ancestor=await run('git',['merge-base',local,remoteHead]);
   if(ancestor!==local)return {status:'diverged_keep_local'};
-  // Approval gate BEFORE executing any code from the new commit: build.cjs in
-  // the scratch worktree runs with the user's rights, so "verify first" is
-  // not a sandbox. Without approval (or explicit KVPV_UPDATE_AUTO=1 opt-in)
-  // the fetched commit is only recorded as pending, never built or merged.
+  // Gate BEFORE executing any code from the new commit: build.cjs in the
+  // scratch worktree runs with the user's rights, so "verify first" is not
+  // a sandbox. Auto-update is ON by default (Abigail 2026-12-20); only the
+  // local kill switch (TAT_TU_CAP_NHAT.bat / KVPV_UPDATE_AUTO=0) makes the
+  // fetched commit wait as pending for per-SHA approval instead.
   const quarantine=checkQuarantine(root,remoteHead);
   if(quarantine.quarantined){
     recordPending(root,{from:local,to:remoteHead});
