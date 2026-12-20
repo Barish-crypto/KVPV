@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Vào và điều khiển phiên Kiếm Khiếu. KVPV_KIEM_KHIEU.
  * Model _T_t._k_t, rpc _T_t._O3n. Cửa sổ lấy từ getSceneState1, trong map khi scene type 84.
- * Chỉ đăng ký và vào khi daily đang rảnh, map thường, không nhiệm vụ, không đội, HitRun không chạy, và không có chủ lease.
+ * Sự kiện lớn (priority 4, rank 5): đăng ký/vào thẳng từ far-ring train, không chờ daily rảnh/map thường/hết nhiệm vụ/rời đội/HitRun/lease. Chỉ nhường manual-off, chết, user UI và spend halt.
  * Mỗi cửa sổ server một lần, ghi localStorage kvpv.kiem-khieu.v1.<actor>. Đánh trong map nằm ở đoạn 71-kiem-khieu-basic trong 07-skill-system.js.
  */
 // Kiếm Khiêu event/window registration and entry flow; scene-84 combo/movement lives in 71-kiem-khieu-basic.mjs.
@@ -89,6 +89,13 @@ __esmLocal3=once;
   W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission===false&&W._Ba?._cm?._q3t?.ins?.getHasTeams?.()!==true;}
 __esmLocal4=idle;
 
+ // Big timed event (Abigail live 2026-12-20 20:02: train tab stayed in
+ // Thien Quan, never registered, window lost): registration/entry must not
+ // wait for daily idle/common scene/no mission/no team/HitRun/lease.
+ // Safety stays: manual entry policy, dead, user UI (tick), spend halt
+ // (own()). idle() still gates the champion keep-out request only.
+ function entryGate(){return W.KVPV_ENTRY_POLICY?.manual!==true;}
+
 
  function tick(){try{
 
@@ -155,29 +162,33 @@ __esmLocal4=idle;
 
   if(!state[7]||Number(m.stageStat)!==0){S.reason='waiting_open_elimination';return;}
 
-  if(!idle()){S.reason='yield_current_activity';return;}
+  if(!entryGate()){S.reason='yield_manual_entry_policy';return;}
 
-  if(end>now){
+  // Register even after the match-start stamp (end<=now): a tab that was
+  // training through 20:00 used to be unregistered forever with no path
+  // in. c2sName(1581) spends nothing; if the server still accepts the
+  // registration for a later round, entry follows on the next ticks.
+  if(Number(info[1])===0&&typeof W._Ba?._a2t?._P3n?.ins?.c2sName==='function'){
 
-   if(Number(info[1])===0&&typeof W._Ba?._a2t?._P3n?.ins?.c2sName==='function'){
+   const regAt=Number(attempts[key+'/register']||0),common=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
 
-    const regAt=Number(attempts[key+'/register']||0);
+   if(!regAt||Date.now()-regAt>=REGISTER_RETRY_MS||S.lastRegisterCommon!==common){delete attempts[key+'/register'];delete attempts[key+'/register-query'];S.registerRetries=(S.registerRetries||0)+1;S.lastRegisterCommon=common;once(key+'/register',__captureESMFunction((__esmLocal10=(()=>W._Ba._a2t._P3n.ins.c2sName(1581))),""));if(typeof m.reqInfo==='function')once(key+'/register-query',__captureESMFunction((__esmLocal11=(()=>m.reqInfo(0,0))),""));}
 
-    if(!regAt||Date.now()-regAt>=REGISTER_RETRY_MS){delete attempts[key+'/register'];delete attempts[key+'/register-query'];S.registerRetries=(S.registerRetries||0)+1;once(key+'/register',__captureESMFunction((__esmLocal10=(()=>W._Ba._a2t._P3n.ins.c2sName(1581))),""));if(typeof m.reqInfo==='function')once(key+'/register-query',__captureESMFunction((__esmLocal11=(()=>m.reqInfo(0,0))),""));}
-
-    S.reason='registration_requested_wait_server';
-
-   }else S.reason='registered_wait_entry_time';
-
-   return;
+   S.reason='registration_requested_wait_server';return;
 
   }
+
+  if(end>now){S.reason='registered_wait_entry_time';return;}
 
   if(Number(state[2])===2&&S.registered&&Number(m.matchCd)>0&&typeof W._Ba?._sst?._Cht?.inst?.rqEtScene==='function'){
 
    const enterAt=Number(attempts[key+'/enter']||0);
 
-   if(!enterAt||Date.now()-enterAt>=ENTER_RETRY_MS){delete attempts[key+'/enter'];once(key+'/enter',__captureESMFunction((__esmLocal12=(()=>W._Ba._sst._Cht.inst.rqEtScene(8501,1))),""));}
+   const common=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+   // Attempt straight from the far-ring train map; if the server refuses
+   // there and 62 then exits us to a common scene, retry at once instead
+   // of burning the rest of the 20 s cooldown outside the event.
+   if(!enterAt||Date.now()-enterAt>=ENTER_RETRY_MS||S.lastEnterCommon!==common){delete attempts[key+'/enter'];S.lastEnterCommon=common;once(key+'/enter',__captureESMFunction((__esmLocal12=(()=>W._Ba._sst._Cht.inst.rqEtScene(8501,1))),""));}
 
    S.reason='entry_requested_wait_server';
 

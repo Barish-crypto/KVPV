@@ -129,7 +129,7 @@ const MODULE_RANK = new Map([
 ['75-dragon-boat-auto.js', 5],
   ['74-tien-ton-native-auto.js', 5], ['60-quiz-auto.js', 5],
   ['86-tien-duyen-dai-chien.js', 5], ['85-le-hoi-khu-thu-boss.js', 5],
-  ['14-eight-floor.js', 5],
+  ['14-eight-floor.js', 5], ['71-kiem-khieu.js', 5],
   ['08-range-evidence.js', 20], ['50-companion-combat.js', 20],
   ['01-quest-priority.js', 30], ['03-daily-core.js', 30],
   ['20-daily-trial.js', 30], ['01-red-dot-module.js', 35],

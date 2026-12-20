@@ -2189,7 +2189,7 @@ __esmLocal84=followDaoTri;
     {key:'tien_vuc_tranh_phong', name:'Tiên Vực Tranh Phong', slots:['20:30-20:45'], days:[5], unlock:'Chưa mở bản này', priority:20},
     {key:'di_tich_co_than', name:'Di Tích Cổ Thần', slots:['20:30-20:45'], days:[4], unlock:'Liên server đủ 45 ngày', priority:20},
     {key:'kiem_tien_dau_phap', name:'Kiếm Tiên Đấu Pháp', slots:['20:00-20:30'], days:[1,2,3,4,5,6], unlock:'Máy 1-7 ngày', priority:20},
-    {key:'kiem_khieu_quan_hung', name:'Kiếm Khiếu Quần Hùng', slots:['20:00-20:30'], days:[0], unlock:'Liên server đủ 18 ngày', priority:20},
+    {key:'kiem_khieu_quan_hung', name:'Kiếm Khiếu Quần Hùng', slots:['20:00-20:30'], days:[0], action:'auto', entry:'kiem_khieu_quan_hung', unlock:'Liên server đủ 18 ngày', priority:4}, // big event (Abigail 2026-12-20 live: train tab never left TQ): 71 registers c2sName(1581) + enters rqEtScene(8501) straight from far-ring train
     {key:'cong_thanh_chien', name:'Công Thành Chiến', slots:['10:00-22:00'], unlock:'Máy 2-7 ngày', priority:20},
     {key:'tru_tien_dai_chien', name:'Tru Tiên Đại Chiến', slots:['10:00-22:00'], days:[3,4,5,6,0], unlock:'Liên server đủ 15 ngày', priority:20},
     {key:'boss_thien_mo', name:'BOSS Thiên Mộ', slots:['06:00-03:00'], unlock:'Liên server đủ 28 ngày', priority:20},
@@ -2210,6 +2210,9 @@ __esmLocal84=followDaoTri;
       case 'tu_la':return !!(C.enableTuLa && tuLaDay());
       case 'dao_nguyen':return !!C.enableDaoTri;
       case 'thien_the':{const e=(window.KVPV_EIGHT_FLOOR?.statusLite?.()??window.KVPV_EIGHT_FLOOR?.status?.());return !!(C.enableThienThe!==false&&e&&e.scheduled&&e.open&&e.unlocked&&!e.doneToday&&!e.passed);}
+      case 'kiem_khieu_quan_hung':{const st=window._Ba?._T_t?._k_t?.ins?.getSceneState1?.();
+        const inside=Number(window._ft?._po?.ins?.getCfgById?.(Number(window._C?._Mn?._Cn?.currentID))?.[7])===84;
+        return !!(Array.isArray(st)&&st[7]&&!inside);} // native window is authority; no phantom hold on young servers, release once inside 8501
       default:return true;
     }
   })),"timelineReadiness");

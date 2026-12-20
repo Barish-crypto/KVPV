@@ -98,7 +98,7 @@ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 const C={enabled:true,pollMs:1000,cacheMs:1000,exitRetryMs:3000,exitStageForEvent:true,
  manualLeadMinutes:same?(carry?.manualLeadMinutes??5):5,
  manualPriorityKeys:{
-   tien_ma:true,tien_duyen_tac_chien:true,chien_doi:true,tranh_ba_tu_phuong:true,tam_tien:true,
+   tien_ma:true,tien_duyen_tac_chien:true,chien_doi:true,tranh_ba_tu_phuong:true,tam_tien:true,kiem_khieu_quan_hung:true,
    ...(same&&carry?.manualPriorityKeys?carry.manualPriorityKeys:{}),
    diet_tho_hao:true
  }};
@@ -232,7 +232,11 @@ function manualReservation(daily){
    // Quiz (Tam Tien Van Dao) has a verified auto-entry in 60-quiz-auto;
    // reserve the stage when the native copy state reports it open so daily
    // work yields before the 19:00 window instead of blocking autoJoin.
-   (e.key==='tam_tien'&&Number(globalThis._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(69)?.[2])===2);
+   (e.key==='tam_tien'&&Number(globalThis._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(69)?.[2])===2)||
+   // Kiem Khieu has a verified auto-entry in 71 (c2sName 1581 + rqEtScene
+   // 8501); reserve/yield the train map when the native window is open,
+   // even if a stale schedule copy still lists it as a priority-20 notice.
+   (e.key==='kiem_khieu_quan_hung'&&!!globalThis._Ba?._T_t?._k_t?.ins?.getSceneState1?.()?.[7]);
   if(e.unlock&&!verifiedUnlock)return null;
   // Only entries from Daily's authoritative calendar can reserve the stage.
   const known=C.manualPriorityKeys?.[e.key]===true||verifiedUnlock;
@@ -436,6 +440,7 @@ function insideEventMap(event){
  if(event.key==='tien_ma')return [2191,2192,2193,2194].includes(map);
  if(event.key==='diet_tho_hao')return map===2411||map===2412;
  if(event.key==='tien_duyen_tac_chien')return map===2811||map===2813;
+ if(event.key==='kiem_khieu_quan_hung')return map===8501;
  return false;
 }
 function entryPlan(event){
@@ -460,6 +465,12 @@ function entryPlan(event){
   if(typeof W.KVPV_TIEN_DUYEN_DAI_CHIEN?.start!=='function')return null;
   return {map:2813,send:()=>W.KVPV_TIEN_DUYEN_DAI_CHIEN.start(),
    inside:()=>currentMap()===2811||currentMap()===2813};
+ }
+ if(event.key==='kiem_khieu_quan_hung'){
+  // Entry is owned by 71-kiem-khieu (register 1581, then rqEtScene 8501);
+  // delegate to its sync instead of becoming a second sender.
+  if(typeof W.KVPV_KIEM_KHIEU?.sync!=='function'||currentMap()===8501)return null;
+  return {map:8501,send:()=>W.KVPV_KIEM_KHIEU.sync(),inside:()=>currentMap()===8501};
  }
  // Sa Thành entry is owned by the ACK-guarded e25_siege_guard plugin; this
  // layer only reserves/yields the stage so that plugin can run from a common

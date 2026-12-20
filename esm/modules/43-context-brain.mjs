@@ -592,7 +592,8 @@ __esmLocal1=activity;
     2181:'Hồng Hoang Bí Bảo',2191:'Tiên Ma Quyết Chiến',2192:'Tiên Ma Quyết Chiến',
     2193:'Tiên Ma Quyết Chiến',2194:'Tiên Ma Quyết Chiến',2241:'Tiên Phủ',
     2411:'Diệt Thổ Hào',2412:'Diệt Thổ Hào',2641:'Đua Thuyền Rồng',
-    2711:'Boss Ma Thần',2811:'Tiên Duyên Tác Chiến',2813:'Tiên Duyên Tác Chiến'});
+    2711:'Boss Ma Thần',2811:'Tiên Duyên Tác Chiến',2813:'Tiên Duyên Tác Chiến',
+    8501:'Kiếm Khiếu Quần Hùng'}); // live 2026-12-20: unknown_scene_8501_type_84
   const COMPANION_LABELS=Object.freeze({pet:'Linh Thú',fuwa:'Phúc Oa',ride:'Ngự Thú',
     than_thu:'Thần Thú',mansion:'Dinh Thự'});
   const COMPANION_KEYS=Object.freeze(['pet','fuwa','ride','than_thu','mansion']);

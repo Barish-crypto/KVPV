@@ -67,8 +67,10 @@ const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?.
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
 function crystalMap(){const id=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);return id===2992&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])===id;}
 function keeperScope(scope){
- // Verified bossless type-35 stage wave has no boss standoff; let native chase run.
- if(scope?.inside===true&&(scope?.effectiveKind??scope?.kind)==='THIEN'+'_QUAN'&&Number(scope?.type)===35&&scope?.stageBossMatches===false)return false;
+ // Bossless type-35 TQ wave still stands at 305 (Abigail live 2026-12-20
+ // 20:02, TQ #2998 distance 0): returning false here let native chase pin
+ // the actor on the wave mob core and the wave-mob fallback never ran.
+ // keeperScope is local to this module; cast/target choice untouched.
  if(scope?.inside===true||scope?.physical)return ['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION','ALL_BOSS'].includes(scope.effectiveKind??scope.kind);
  if(crystalMap())return false;
  const live=Number(W._C?._Mn?._Cn?.currentID),entry=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
@@ -506,10 +508,15 @@ function tick(){
   // Radial-only fallback: a live type-1 wave mob whose occ is not the
   // eligible boss still must not pin the actor inside boss range. Back off
   // from it exactly like the eligible path; casting/target choice untouched.
+  // No farStandStill gate: a bossless Thien Quan wave (stageBossMatches
+  // false) suspends standStill in 00-skill-pacing, so gating on it left
+  // the actor parked at distance 0 on the wave mob with the off-band
+  // timer reset every poll (Abigail live 2026-12-20 20:02, TQ #2998).
+  // tryRingSelfMove's 700 ms gate still gives orbit/08 first move.
   const hpFb=target?.property?.get?.('hp');
   if(mover&&typeof mover.moveTo==='function'&&target&&target.isValid!==false&&
      Number(target.property?.get?.('type'))===1&&!(Array.isArray(hpFb)&&hpFb[0]!==null&&hpFb[0]!==''&&Number(hpFb[0])<=0)&&
-     scope?.inside===true&&FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))&&farStandStill(scope)){
+     scope?.inside===true&&FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))){
    const aFb=pos(role),bFb=pos(target);
    if(aFb&&bFb){
     const dFb=Math.hypot(aFb.x-bFb.x,aFb.y-bFb.y);S.distance=Math.round(dFb*100)/100;S.distanceAt=Date.now();

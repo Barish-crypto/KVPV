@@ -2,7 +2,7 @@
   "version": 1,
   "basis": "static scan esm/modules/*.mjs 2026-12-20",
   "distinctNativePaths": 334,
-  "totalRefs": 3127,
+  "totalRefs": 3136,
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
@@ -191,7 +191,7 @@
     },
     {
       "path": "_Ba._$a",
-      "refs": 160,
+      "refs": 162,
       "files": [
         "00-far-scope.mjs",
         "00-native-adapter.mjs",
@@ -286,7 +286,7 @@
     },
     {
       "path": "_C._Mn._Cn",
-      "refs": 83,
+      "refs": 85,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
@@ -464,7 +464,7 @@
     },
     {
       "path": "_ft._po",
-      "refs": 48,
+      "refs": 50,
       "files": [
         "00-far-scope.mjs",
         "00-native-adapter.mjs",
