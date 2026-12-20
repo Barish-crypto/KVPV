@@ -1,7 +1,8 @@
 /* ===== KVPV SRC =====
  * Triệu hồi Ma Thần. KVPV_MATHAN_RAGE.
  * Một lần CallBackSpiritEquipShow cho mỗi chu kỳ gốc đã sẵn: đọc endTimer, callEndTimer, msShowid.
- * Khóa theo id và call. Đang chờ ACK thì không gọi lần hai. Chết, manual, hoặc người chơi đang mở UI thì không gọi.
+ * MỌI map, liên tục (Abigail 2026-12-20): không nhường sự kiện/UI. Đang chờ ACK thì không gọi lần hai.
+ * Chỉ nhường chết, manual-off, halt toàn cục. Khóa chu kỳ tự mở khi trạng thái rời ready.
  */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_MATHAN_RAGE as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV3} from '../api.mjs';
 export function call_KVPV_MATHAN_RAGE_start(...args){const target=globalThis["KVPV_MATHAN_RAGE"];const fn=globalThis["KVPV_MATHAN_RAGE"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_MATHAN_RAGE.start is not available");return Reflect.apply(fn,target,args);}
@@ -94,17 +95,18 @@ async function tick(){
  // is dead, or a native panel is open. No purchase path exists in this module.
  if(W.__KVPV_UNIVERSAL_HALTED===true){S.reason='universal_halt';return;}
  if(__getKVPV0()?.manual===true){S.reason='manual_combat';return;}
- if(__getKVPV3()?.hold?.()){S.reason='event_priority';return;}
  if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';return;}
- if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='user_ui';return;}
  if(Date.now()<Number(S.nextRetryAt||0))return;
  S.polls++;
  const s=snapshot();
  if(!s.validClock){S.reason='Chưa có dữ liệu thời gian server';return;}
  if(!s.selectedMaThan){S.reason='Chưa chọn Ma Thần';return;}
- if(s.summoned){S.reason='Ma Thần đã được triệu hồi';S.consecutiveReady=0;return;}
- if(s.summoning){S.reason='Ma Thần đang trong thời gian triệu hồi';S.consecutiveReady=0;return;}
- if(!s.ready){S.reason='Chưa đến thời điểm có thể triệu hồi';S.consecutiveReady=0;return;}
+ // Leaving the ready state ends the cycle: clear every latch so the next
+ // ready window fires again even when callEndTimer never changes (constant
+ // key used to block every later summon for the rest of the session).
+ if(s.summoned){S.reason='Ma Thần đã được triệu hồi';S.consecutiveReady=0;S.doneKey='';S.cycleKey='';S.attemptsThisCycle=0;return;}
+ if(s.summoning){S.reason='Ma Thần đang trong thời gian triệu hồi';S.consecutiveReady=0;S.doneKey='';S.cycleKey='';S.attemptsThisCycle=0;return;}
+ if(!s.ready){S.reason='Chưa đến thời điểm có thể triệu hồi';S.consecutiveReady=0;S.doneKey='';S.cycleKey='';S.attemptsThisCycle=0;return;}
  // A cycle key must change every time a new summon becomes available. When the
  // client does not expose callEndTimer the raw key collapses to a constant, and
  // `doneKey` would then block every later summon for the rest of the session —
@@ -117,7 +119,11 @@ async function tick(){
  // the cycle done instead of locking a global "halted" flag.
  if(S.cycleKey!==key){S.cycleKey=key;S.attemptsThisCycle=0;if(S.doneKey!==key)S.doneKey='';}
  if(S.doneKey===key){S.reason='Chu kỳ này đã triệu hồi xong';return;}
- if(S.attemptsThisCycle>=cfg.maxAttemptsPerCycle){S.reason='Chu kỳ này đã thử tối đa, chờ chu kỳ sau';return;}
+ if(S.attemptsThisCycle>=cfg.maxAttemptsPerCycle){
+  // Still ready after the whole budget: reopen after a bounded pause rather
+  // than waiting for a new cycle key that may never arrive (liên tục).
+  S.attemptsThisCycle=0;S.nextRetryAt=Date.now()+cfg.maxBackoffMs;
+  S.reason='Đã thử tối đa chu kỳ này, giãn cách rồi thử tiếp';return;}
  S.consecutiveReady++;
  if(S.consecutiveReady<2){S.reason='Xác nhận trạng thái sẵn sàng';return;}
  S.consecutiveReady=0;S.attemptsThisCycle++;S.lastKey=key;S.inFlight=true;S.requests++;

@@ -27352,6 +27352,10 @@ __esmLocal1481=probe;
 
     if (!C.enabled) {S.lastReason='disabled';return;}
 
+    if (W.__KVPV_UNIVERSAL_HALTED===true) {S.lastReason='universal_halt';return;}
+
+    if (W.KVPV_ENTRY_POLICY?.manual===true) {S.lastReason='manual_combat';return;}
+
     if (actor() !== EXPECTED) { S.lastReason='wrong actor';stop();return;}
 
     let p;
@@ -27410,6 +27414,8 @@ __esmLocal1481=probe;
 
     if (C.combatOnly && !p.inCombat) {S.lastReason='not in combat';return;}
 
+    if (S.retryAfter && now() < S.retryAfter) {S.lastReason='native reject cooldown';return;}
+
     S.lastAttempt=now();
 
     try {
@@ -27420,7 +27426,7 @@ __esmLocal1481=probe;
 
       if (model()?.sendTrans === true) {
 
-        S.pending={at:S.lastAttempt,energy:p.energy};
+        S.pending={at:S.lastAttempt,energy:p.energy};S.retryAfter=0;
 
         S.sent++;S.lastResult='TWeV sent';S.lastReason='waiting for server ACK';
 
@@ -27428,9 +27434,11 @@ __esmLocal1481=probe;
 
       } else {
 
-        // Native refused locally (e.g. jumping); try again after local cooldown.
+        // Native refused locally (e.g. jumping); retry after the configured
+        // local cooldown instead of re-pressing every 100ms scan.
 
         S.nativeBlocked++;S.lastReason='native blocked locally; will retry safely';
+        S.retryAfter=S.lastAttempt+C.nativeRejectCooldownMs;
 
       }
 
@@ -32643,7 +32651,9 @@ __esmLocal1841=smResetAfterReview;
 
   const ma={polls:0,requests:0,acks:0,confirmed:0,halted:false,inFlight:false,
 
-    consecutiveReady:0,lastKey:'',reason:'Đang kiểm tra trạng thái Ma Thần',lastError:''};
+    consecutiveReady:0,lastKey:'',reason:'Đang kiểm tra trạng thái Ma Thần',lastError:'',
+
+    failures:0,nextRetryAt:0,attemptsThisCycle:0};
 
   function maSnapshot(){
 
@@ -32684,7 +32694,13 @@ __esmLocal1846=pveCombat;
   async function summonJob(sig) {
 
     if(W.KVPV_MATHAN_SUMMON&&W.KVPV_MATHAN_SUMMON!==maAPI)return;
-    if(!valid() || !maCfg.enabled || ma.halted || ma.inFlight) return;
+    if(!valid() || !maCfg.enabled || ma.inFlight) return;
+    // Mọi map, liên tục (Abigail 2026-12-20): only manual-off, dead and the
+    // spend/universal halt hold the summon; no event/UI/map gate.
+    if(W.__KVPV_UNIVERSAL_HALTED===true){ma.reason='universal_halt';return;}
+    if(__getKVPV30()?.manual===true){ma.reason='manual_combat';return;}
+    if(_Ba?._rJ?._O$?.ins?.isDead===true){ma.reason='dead';return;}
+    if(Date.now()<Number(ma.nextRetryAt||0))return;
 
     ma.polls++;
 
@@ -32694,23 +32710,32 @@ __esmLocal1846=pveCombat;
 
     if(!s.selectedMaThan) {ma.reason='Chưa chọn Ma Thần';return;}
 
-    if(s.summoned) {ma.consecutiveReady=0;ma.reason='Ma Thần đã được triệu hồi';return;}
+    // Leaving ready ends the cycle: clear the key latch so the next ready
+    // window summons again even when callEndTimer never changes (a constant
+    // key used to allow exactly one summon per session).
+    if(s.summoned) {ma.consecutiveReady=0;ma.lastKey='';ma.attemptsThisCycle=0;ma.reason='Ma Thần đã được triệu hồi';return;}
 
-    if(s.summoning) {ma.consecutiveReady=0;ma.reason='Ma Thần đang trong thời gian triệu hồi';return;}
+    if(s.summoning) {ma.consecutiveReady=0;ma.lastKey='';ma.attemptsThisCycle=0;ma.reason='Ma Thần đang trong thời gian triệu hồi';return;}
 
-    if(!s.ready) {ma.consecutiveReady=0;ma.reason='Chưa đến thời điểm có thể triệu hồi';return;}
+    if(!s.ready) {ma.consecutiveReady=0;ma.lastKey='';ma.attemptsThisCycle=0;ma.reason='Chưa đến thời điểm có thể triệu hồi';return;}
 
     if(maCfg.onlyPvECombat&&!pveCombat()) {ma.reason='Waiting PvE target';return;}
 
     const key=s.selectedMaThan+'/'+s.callEndTimer;
 
-    if(ma.lastKey===key) {ma.reason='Chu kỳ này đã gửi yêu cầu, không gửi trùng';return;}
+    if(ma.lastKey===key) {
+      // Sent this cycle but the state never left ready and no ACK verified:
+      // reopen after a bounded pause instead of latching forever (liên tục).
+      if(ma.attemptsThisCycle>=4){ma.lastKey='';ma.attemptsThisCycle=0;ma.nextRetryAt=Date.now()+30000;ma.reason='Đã thử tối đa chu kỳ này, giãn cách rồi thử tiếp';return;}
+      ma.reason='Chu kỳ này đã gửi yêu cầu, không gửi trùng';return;}
+
+    if(ma.attemptsThisCycle>=4){ma.attemptsThisCycle=0;ma.lastKey='';ma.nextRetryAt=Date.now()+30000;ma.reason='Đã thử tối đa chu kỳ này, giãn cách rồi thử tiếp';return;}
 
     ma.consecutiveReady++;
 
     if(ma.consecutiveReady<2) {ma.reason='Xác nhận trạng thái sẵn sàng';return;}
 
-    ma.consecutiveReady=0;ma.inFlight=true;ma.lastKey=key;ma.requests++;
+    ma.consecutiveReady=0;ma.inFlight=true;ma.lastKey=key;ma.attemptsThisCycle++;ma.requests++;
 
     const native=_Ba?._u3?._ern?.ins;
 
@@ -32732,7 +32757,7 @@ __esmLocal1846=pveCombat;
 
         if(now.summoned || now.summoning || now.callEndTimer!==s.callEndTimer) {
 
-          ma.confirmed++;ma.reason='Server đã xác nhận trạng thái Ma Thần';return;
+          ma.confirmed++;ma.failures=0;ma.nextRetryAt=0;ma.reason='Server đã xác nhận trạng thái Ma Thần';return;
 
         }
 
@@ -32740,13 +32765,23 @@ __esmLocal1846=pveCombat;
 
       }
 
-      ma.reason='Đã nhận ACK nhưng chưa xác minh được trạng thái';
+      ma.failures=0;ma.nextRetryAt=0;
+      // ACK without a state change: keep the cycle latch for this window but
+      // schedule a bounded reopen so a stuck key cannot block later summons.
+      ma.nextRetryAt=Date.now()+5000;ma.lastKey='';
+      ma.reason='Đã nhận ACK nhưng chưa xác minh được trạng thái; sẽ thử lại';
 
     } catch(e) {
 
       if(e?.name==='AbortError')throw e;
 
-      ma.halted=true;ma.lastError=reason(e);ma.reason='Yêu cầu chưa xác minh; tự động tạm dừng để tránh gửi trùng';
+      // Never latch a permanent halt on a transient ACK/notify error: that
+      // froze Ma Thần Nộ for the rest of the session. Escalating backoff,
+      // bounded attempts per cycle, then keep summoning (liên tục).
+      ma.lastError=reason(e);ma.failures=(Number(ma.failures)||0)+1;
+      ma.nextRetryAt=Date.now()+Math.min(30000,2000*Math.pow(2,Math.min(ma.failures-1,4)));
+      if(ma.attemptsThisCycle<4)ma.lastKey='';
+      ma.reason='Chưa xác minh ACK (lần '+ma.failures+'); thử lại sau giãn cách';
 
       console.warn(TAG,ma.lastError);
 

@@ -1,8 +1,9 @@
 /* ===== KVPV SRC =====
  * Ma Thần — biến thân bằng nộ miễn phí. KVPV_TQ_MA_THAN.
- * Chạy trên MỌI map: chỉ cần đúng nhân vật đang điều khiển và chưa bị halt toàn cục.
- * Boss loại 1 đủ điều kiện: actor đúng, đang sở hữu dạng, nộ miễn phí đầy. Gọi Transforming() một lần mỗi lần nạp.
- * Nhường khi người chơi đang thao tác hoặc sự kiện ưu tiên hơn. Không tiêu KNB và không mua nộ.
+ * Chạy trên MỌI map, liên tục (Abigail 2026-12-20): nộ miễn phí đầy là bấm
+ * Transforming() ngay, không chờ boss/mục tiêu/tầm/hồi chiêu/sự kiện/UI.
+ * Nút gốc tự từ chối tại chỗ nếu map/trạng thái không cho biến; thử lại có giãn cách.
+ * Chỉ nhường manual-off, chết, halt toàn cục (tiêu tiền). Không tiêu KNB, không mua nộ.
  * Skill lúc đã biến nằm ở đoạn 13-transform-skills trong 07-skill-system.js.
  */
 import {getKVPV_EVENT_PRIORITY as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_TQ_MA_THAN as __getKVPV2} from '../api.mjs';
@@ -39,7 +40,7 @@ export function initialize(){
       reasonSince: Date.now(), sendSince: 0, moveSince: 0, retryAt: 0, staleResets: 0, strengthKnown: false };
     // Every wait below is bounded. A native flag that never clears must degrade
     // into a retry, never into a permanent "đơ".
-    const ACK_MS = 6000, STALE_MS = 20000, MOVE_WAIT_MS = 1500, LOCAL_RETRY_MS = 600;
+    const ACK_MS = 6000, STALE_MS = 20000, LOCAL_RETRY_MS = 600;
     function say(reason) { if (S.reason !== reason) { S.reason = reason; S.reasonSince = Date.now(); } }
     function backoff() { return Math.min(30000, 5000 * Math.max(1, S.ackTimeouts)); }
     function scope() {
@@ -52,16 +53,12 @@ export function initialize(){
     }
 __esmLocal1=scope;
 
-    function flying() { return W._d?._Yct?._uft?.isFlying === true; }
-    function moveRunning(role) { return role?.getComponent?.(W._d?._Yct?._oft)?.running?.() === true; }
     function tick() {
         if (!S.enabled) return;
         try {
             if (!scope()) { say('actor_mismatch'); return; }
             if (__getKVPV1()?.manual === true) { say('manual_combat'); return; }
-            if (__getKVPV0()?.hold?.()) { say('event_priority'); return; }
             const now = Date.now();
-            if (now < Number(W.__KVPV_USER_UI_UNTIL || 0)) { say('user_ui'); return; }
             const m = W._Ba?._s3?._ZJ?.ins, need = Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]), energy = Number(m?.curStrength);
             S.lastStrength = energy;
             S.strengthKnown = Number.isFinite(need) && need > 0 && Number.isFinite(energy);
@@ -105,24 +102,11 @@ __esmLocal1=scope;
             if (S.retryAt && now < S.retryAt) { say('retry_backoff'); return; }
             if (S.lastAt && now - S.lastAt < 400) { say('native_transform_requested'); return; }
             if (W._Ba?._rJ?._O$?.ins?.isDead === true) { say('dead'); return; }
-            const role = W._C?._Ba?.instance?.getRole?.(Number(W._Ba?._rJ?._O$?.ins?.actorId));
-            if (flying()) { say('waiting_native_movement'); return; }
-            if (moveRunning(role)) {
-                if (!S.moveSince) S.moveSince = now;
-                // A continuous orbit keeps the native mover busy on every frame.
-                // Waiting for a still window would stall the charge forever, so
-                // wait only briefly and then let the native call decide: sendTrans
-                // tells us whether the client accepted it.
-                if (now - S.moveSince < MOVE_WAIT_MS) { say('waiting_native_movement'); return; }
-                say('moving_but_attempting');
-            } else S.moveSince = 0;
-            // Same native combat gates as 13-transform-skills: never transform with
-            // no valid target, out of range, or while the native cooldown is active.
-            const combat = role?.getComponent?.(W._d?._Yct?._Het);
-            if (Number(combat?.target?.property?.get?.('type')) !== 1) { say('waiting_type1_boss'); return; }
-            if (combat?.isValidTarget?.() !== true) { say('waiting_valid_target'); return; }
-            if (combat?.isValidRange?.() !== true) { say('waiting_valid_range'); return; }
-            if (combat?.isCooldown?.() !== false) { say('native_cooldown'); return; }
+            // Abigail 2026-12-20: press on EVERY map, continuously. No boss
+            // type-1 / valid-target / range / cooldown / flying / moving gate:
+            // the native Transforming() button validates locally (sendTrans
+            // stays false when the map/state forbids it) and the bounded
+            // LOCAL_RETRY_MS backoff below retries until it accepts.
             const rpc = W._Ba?._s3?._Kyt?.ins; if (typeof rpc?.Transforming !== 'function') { say('native_rpc_unavailable'); return; }
             rpc.Transforming();
             if (m?.sendTrans === true) { S.requests++; S.lastAt = now; S.sendSince = now; S.pending = { at: now, strength: energy, sent: true }; say(S.strengthKnown ? 'native_transform_requested' : 'native_transform_requested_unknown_strength'); }
@@ -163,8 +147,6 @@ __esmLocal3=stop;
         armed: 'đã bật, chờ nộ đầy',
         actor_mismatch: 'chưa nhận đúng nhân vật đang điều khiển',
         manual_combat: 'bạn đang bật vào map thủ công nên nhường',
-        event_priority: 'sự kiện ưu tiên cao hơn đang giữ lượt',
-        user_ui: 'bạn đang mở UI trong game nên tạm nhường',
         native_form_active: 'đang ở dạng Ma Thần rồi',
         native_strength_unavailable: 'client không có model biến thân Ma Thần (_Ba._s3._ZJ.ins)',
         charging_rage: 'nộ chưa đầy, đang tích',
@@ -174,12 +156,6 @@ __esmLocal3=stop;
         native_transform_requested: 'vừa gửi lệnh biến thân',
         native_transform_requested_unknown_strength: 'map này không có ngưỡng nộ (cfg 92001), đã gửi lệnh biến thân để nút gốc tự quyết',
         dead: 'nhân vật đã chết',
-        waiting_native_movement: 'đang bay/đang chạy, chờ một nhịp',
-        moving_but_attempting: 'đang chạy nhưng vẫn thử biến thân',
-        waiting_type1_boss: 'chưa chọn boss (cần mục tiêu loại 1)',
-        waiting_valid_target: 'mục tiêu không hợp lệ',
-        waiting_valid_range: 'mục tiêu ngoài tầm đánh',
-        native_cooldown: 'client đang trong hồi chiêu nên chưa cho biến thân',
         native_rpc_unavailable: 'không tìm thấy hàm Transforming của client',
         native_locally_blocked_retry: 'client từ chối tại chỗ, sẽ thử lại',
         native_error_retry: 'lỗi khi gọi client, sẽ thử lại sau giãn cách',

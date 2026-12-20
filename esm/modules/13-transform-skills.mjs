@@ -188,7 +188,6 @@ __esmLocal12=cast;
       refreshActor();
       if(!actor||liveActorId()!==actor||W.__KVPV_UNIVERSAL_HALTED||!enabled){if(enabled&&!W.__KVPV_UNIVERSAL_HALTED)activationReason='waiting_actor';return;}
 
-      if(basicOnlyCombat()){activationReason='player_basic8001_only';return;}
 
       const m=W._Ba?._s3?._ZJ?.ins;if(transformed()||m?.isTransforming?.()===true){activation=null;chargedConsumed=true;activationReason='native_form_active';return;}
 
@@ -213,31 +212,20 @@ __esmLocal12=cast;
       }
       if(chargedConsumed){activationReason='already_requested_this_charge';return;}
 
-      const who=W._Ba?._rJ?._O$?.ins,role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=role?.getComponent?.(W._d?._Yct?._Het),id=Number(W._C?._Mn?._Cn?.currentID),type=Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7]),pvp=coordinatedPvp(),target=combat?.target,targetType=Number(target?.property?.get?.('type'));
+      const who=W._Ba?._rJ?._O$?.ins;
       const maThan=__getKVPV14()?.statusLite?.()??__getKVPV14()?.status?.();
       if(maThan?.enabled===true&&maThan.scope===true){activationReason='delegated_ma_than_transform';return;}
 
-      // No scene-specific clause here any more. The old guard skipped the
-      // transform whenever skill type was 14/71 *and* intoSce[3] === 9, which
-      // made Ma Thần map-dependent: outside that scene the rule never matched
-      // and inside it the transform was blocked outright. 09-tq-ma-than owns
-      // the dedicated path and delegates before this line, so the remaining
-      // gates below are the native combat conditions only — valid on every map.
-      if(who?.isDead!==false||combat?.isValidTarget?.()!==true||combat?.isValidRange?.()!==true||combat?.isCooldown?.()!==false||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||__getKVPV0()?.priority?.()===true||targetType===4&&!pvp){activationReason='waiting_native_combat';return;}
-      if(pvp&&(targetType!==4||target?.isValid===false||combat?.isValidRange?.()!==true)){activationReason='waiting_coordinated_pvp_target';return;}
-
-      if(W._d?._Yct?._uft?.isFlying===true){activationReason='waiting_native_movement';return;}
-      if(role?.getComponent?.(W._d?._Yct?._oft)?.running?.()===true){
-        if(!moveSince)moveSince=Date.now();
-        // Wait only briefly, then let the native call decide: sendTrans tells us
-        // whether the client accepted the request.
-        if(Date.now()-moveSince<MOVE_WAIT_MS){activationReason='waiting_native_movement';return;}
-        activationReason='moving_but_attempting';
-      }else moveSince=0;
+      // Abigail 2026-12-20: fallback press on EVERY map, continuously, same
+      // as 09-tq-ma-than. No basic-only / target / range / cooldown / user-UI /
+      // boss-team / PvP / flying / moving gate; the native button validates
+      // locally and the 3s retry guard below retries. Only dead + manual hold.
+      if(who?.isDead!==false){activationReason='dead';return;}
+      if(W.KVPV_ENTRY_POLICY?.manual===true){activationReason='manual_combat';return;}
 
       const need=Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]),strength=Number(m?.curStrength),form=Number(m?.curFightShowId);
 
-      if(!Number.isFinite(need)||need<=0||!Number.isFinite(strength)||strength<need||!Number.isSafeInteger(form)||form<=0||!m?.huanhuaList?.()?.[form]||m?.sendTrans||W._Ba?._Do?._Ho?.inst?.getFcIsOpen?.(327)!==true){activationReason='waiting_owned_form_and_free_strength';return;}
+      if(!Number.isFinite(need)||need<=0||!Number.isFinite(strength)||strength<need||!Number.isSafeInteger(form)||form<=0||!m?.huanhuaList?.()?.[form]||m?.sendTrans){activationReason='waiting_owned_form_and_free_strength';return;}
 
       const rpc=W._Ba?._s3?._Kyt?.ins;if(typeof rpc?.Transforming!=='function')return;
 
