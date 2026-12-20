@@ -17,7 +17,7 @@ test('88 ACKs observed without red still lit; per-kind hourly budget',()=>{
   const s=read('esm/modules/88-lilian-team-rewards.mjs');
   assert.match(s,/if\(l&&lr\)\{/);assert.doesNotMatch(s,/if\(l&&lr&&red\(17\)\)/);
   assert.match(s,/S\.sentAt\.push\(\{at:now,kind:isLian\?'lian':'team'\}\)/);
-  assert.match(s,/filter\(x=>\(x\.kind==='lian'\)===isLian\)/);
+  assert.match(s,/filter\(y=>\(y\.kind==='lian'\)===lianKind\)/);
 });
 test('star stall downgrades tier cap and backs off instead of instant re-entry',()=>{
   const s=read('esm/modules/03-daily-core.mjs');

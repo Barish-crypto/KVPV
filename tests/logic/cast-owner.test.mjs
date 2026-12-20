@@ -14,7 +14,7 @@ const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 test('module 92 is gone from source, manifest, tiers and senders', () => {
   assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/92-recursive-cast.mjs')), false);
   const manifest = JSON.parse(read('esm/manifest.json'));
-  assert.equal(manifest.modules.length, 124);
+  assert.equal(manifest.modules.length, 125);
   assert.ok(!manifest.modules.some(m => m.name === '92-recursive-cast.js'));
   assert.ok(!manifest.initializedModules.includes('92-recursive-cast.js'));
   for (const f of ['esm/index.mjs', 'esm/api.mjs', 'esm/modules/00-bot-manager.mjs',

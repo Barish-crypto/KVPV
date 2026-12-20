@@ -1,0 +1,53 @@
+/* Arena outcome learning (65): battle return records win/loss and score
+ * gain from server state, so opponent choice can use real reward data.
+ *   node --test tests/logic/marry-arena-outcome.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+
+globalThis.window = globalThis;
+globalThis.__KVPV_OWN_ACTOR_ID = 'actor1';
+let mapId = 100, score = 100, remain = 3;
+const list = [[1, 500, 2, 0]];
+const model = {
+  getRemainCount: () => remain, getFightInfo: () => list,
+  getTotalFightVal: () => 1000, getCurScore: () => score,
+  getCanRef: () => false, hasDailyAwd: () => false,
+  hasLastTimeReward: () => false, getSegAwdList: () => [],
+  getCurLev: () => 1,
+};
+globalThis._Ba = {
+  _rJ: { _O$: { ins: { actorId: 'actor1', isDead: false } } },
+  _$a: { SceneUtil: { get isCommonScene() { return mapId !== 2391; } },
+    _yo: { ins: { isInMission: false } } },
+  _Yo: { marryFight: { _Z9t: { ins: model },
+    _qGt: { ins: { GetMarryArenaInfo() {}, GetMarryArenaRankInfo() {},
+      GetMarryArenaChallengeList() {} } } } },
+  _sst: { _Cht: { inst: { rqEtScene: () => { mapId = 2391; } } } },
+  _Co: { _Mo: { ins: { auto: false } } },
+};
+globalThis._C = { _Mn: { _Cn: { get currentID() { return mapId; } } } };
+globalThis.KVPV = { core: { scene: { acquire: () => true, release() {}, renew() {} } } };
+// Wife data is read through the model in tick(); provide via fight info path.
+model.getWifeInfo = () => [1, 2];
+globalThis.KVPV_DAILY = { quickState: () => ({ running: false, job: 'rảnh' }) };
+const store = {};
+globalThis.localStorage = { getItem: k => store[k] ?? null, setItem: (k, v) => { store[k] = v; } };
+globalThis.KVPV_V1 = { timers: { setInterval: () => 1, clearInterval() {} } };
+
+const { initialize } = await import('../../esm/modules/65-marry-arena.mjs');
+initialize();
+const arena = globalThis.KVPV_MARRY_ARENA;
+
+test('won battle records tier, win and score gain', () => {
+  assert.equal(arena.status().reason, 'single_free_turn_battle_requested');
+  arena.sync(); // inside battle
+  assert.equal(arena.status().reason, 'native_arena_battle');
+  mapId = 100; remain = 2; score = 125; list[0][3] = 1;
+  arena.sync();
+  const o = arena.status().outcomes;
+  assert.deepEqual([o.wins, o.losses, o.scoreGain, o.lastTier, o.lastWon],
+    [1, 0, 25, 2, true]);
+  assert.deepEqual(JSON.parse(store['kvpv.arena.outcomes.v1']), o,
+    'outcomes persist across reload');
+});

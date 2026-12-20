@@ -19,16 +19,24 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
   'use strict';
   const W=window,policy=Object.freeze({margin:80,minRing:360,fallbackRange:350});
-  const rustCore=W.__KVPV_RUST_CORE;
-  if(typeof rustCore?.bossRecoveryRange!=='function'||typeof rustCore?.bossRecoveryRangeKnown!=='function'||
-     typeof rustCore?.bossRecoveryRing!=='function')
-    throw Error('Rust/WASM boss recovery geometry unavailable');
-
+  // Read the WASM core lazily per call: capturing it at initialize killed
+  // the whole module when the core loaded after this installer, and the
+  // geometry policy is simple enough to mirror in JS as fallback.
   function geometry(nativeRange) {
     const value=Number(nativeRange);
-    const range=rustCore.bossRecoveryRange(value,policy.fallbackRange);
-    return {range,known:rustCore.bossRecoveryRangeKnown(value)===1,
-      ring:rustCore.bossRecoveryRing(value,policy.fallbackRange,policy.margin,policy.minRing)};
+    const rustCore=W.__KVPV_RUST_CORE;
+    if(typeof rustCore?.bossRecoveryRange==='function'&&
+       typeof rustCore?.bossRecoveryRangeKnown==='function'&&
+       typeof rustCore?.bossRecoveryRing==='function'){
+      try{
+        const range=rustCore.bossRecoveryRange(value,policy.fallbackRange);
+        return {range,known:rustCore.bossRecoveryRangeKnown(value)===1,
+          ring:rustCore.bossRecoveryRing(value,policy.fallbackRange,policy.margin,policy.minRing)};
+      }catch(_){}
+    }
+    const known=Number.isFinite(value)&&value>0;
+    const range=known?value:policy.fallbackRange;
+    return {range,known,ring:known?Math.max(policy.minRing,range+policy.margin):policy.minRing};
   }
 __esmLocal1=geometry;
 

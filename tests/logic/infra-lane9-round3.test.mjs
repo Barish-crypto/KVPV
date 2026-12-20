@@ -38,7 +38,7 @@ test('net watch: closed socket after being open auto-reconnects with cooldown', 
   assert.equal(reconnects, 1, 'cooldown: no reconnect loop');
   now += 40000;
   bm.healthSweep(now);
-  assert.equal(reconnects, 2, 'still closed after cooldown: retry');
+  assert.equal(reconnects, 2, 'still closed after 60s cooldown: retry');
   globalThis._v.ins.readyState = 1;
   now += 5000;
   bm.healthSweep(now);

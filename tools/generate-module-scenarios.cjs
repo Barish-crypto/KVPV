@@ -20,9 +20,18 @@ function generate(root = path.resolve(__dirname, '..')) {
   const body = `/* GENERATED from config/module-scenarios.json — do not edit by hand. */
 'use strict';
 const SCENARIOS=${JSON.stringify(config, null, 2)};
+function deepFreeze(value){
+  if(value&&typeof value==='object'&&!Object.isFrozen(value)){
+    for(const key of Object.keys(value))deepFreeze(value[key]);
+    Object.freeze(value);
+  }
+  return value;
+}
 export function initialize(){
   const W=window;
-  if(!W.KVPV_MODULE_SCENARIOS)W.KVPV_MODULE_SCENARIOS=Object.freeze(SCENARIOS);
+  // Hot-reload must replace the contract: a stale scenarios object from the
+  // old bundle would pin old expectations until a manual F5.
+  W.KVPV_MODULE_SCENARIOS=deepFreeze(SCENARIOS);
 }
 export const api=Object.freeze({get KVPV_MODULE_SCENARIOS(){return globalThis.KVPV_MODULE_SCENARIOS;}});
 `;

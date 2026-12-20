@@ -25,8 +25,9 @@ globalThis._Ba = {
     } },
   },
 };
-globalThis._C = { _Mn: { _Cn: { currentID: 6901 } } };
-globalThis._ft = { _po: { ins: { getCfgById: () => [0, 0, 0, 0, 0, 0, 0, 69] } } };
+let mapId = 6901;
+globalThis._C = { _Mn: { _Cn: { get currentID() { return mapId; } } } };
+globalThis._ft = { _po: { ins: { getCfgById: id => [0, 0, 0, 0, 0, 0, 0, id === 6901 ? 69 : 1] } } };
 globalThis._Sa = { svrTime: Date.now(), notify: { on() {}, off() {} } };
 globalThis.KVPV_V1 = { timers: { setInterval: () => 1, clearInterval() {} } };
 globalThis.localStorage = { getItem: () => null };
@@ -40,4 +41,8 @@ test('claimable score reward claimed once, others untouched', () => {
   quiz.sync(); quiz.sync();
   assert.deepEqual(claims, [7], 'no duplicate claim after ACK state flip');
   assert.equal(quiz.answerCount(), 1, 'server result still learned');
+  // Outside the copy after the event: claimable rows still claimed.
+  rows[1][2] = 1; mapId = 100; quiz.sync();
+  assert.deepEqual(claims, [7, 8], 'claimed outside quiz window');
+  assert.equal(quiz.status().scoreRewardsClaimable, 0);
 });

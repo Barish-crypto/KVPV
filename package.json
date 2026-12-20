@@ -11,8 +11,14 @@
     "source-manager": "node tools/source-manager/server.cjs",
     "scenarios:generate": "node tools/generate-module-scenarios.cjs",
     "scenarios:check": "node tools/module-scenarios.cjs",
+    "qa": "node tools/qa-simulation.cjs --scenario boot",
+    "qa:day": "node tools/qa-simulation.cjs --scenario day --hours 24 --step-ms 60000",
+    "qa:fuzz": "node tools/qa-simulation.cjs --scenario chaos --seed 12 --minutes 30",
+    "qa:perf": "node tools/qa-simulation.cjs --scenario perf --minutes 1 --frame-ms 16.7",
     "bridge": "node bridge/server.cjs",
-    "doctor": "node live/doctor.cjs"
+    "doctor": "node live/doctor.cjs",
+    "qa:stuck": "node tools/qa-simulation.cjs --scenario stuck",
+    "qa:event": "node tools/qa-simulation.cjs --scenario event"
   },
   "devDependencies": {
     "esbuild": "^0.28.2"

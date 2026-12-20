@@ -3,6 +3,19 @@ using System.IO;
 using System.Diagnostics;
 using System.Threading.Tasks;
 class KvpvNativeHost {
+  // Spawn failures used to be silent (exit 2, popup only saw a disconnect).
+  // Record a bounded reason in .kvpv-live/host-status.json; the host
+  // overwrites ops-status.json on a successful start. No paths/secrets.
+  static void WriteSpawnError(string reason) {
+    try {
+      string dir=AppDomain.CurrentDomain.BaseDirectory;
+      string stateDir=Path.GetFullPath(Path.Combine(dir,"..","..",".kvpv-live"));
+      Directory.CreateDirectory(stateDir);
+      long at=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
+      File.WriteAllText(Path.Combine(stateDir,"host-status.json"),
+        "{\"at\":"+at+",\"spawnError\":\""+reason+"\"}\n");
+    } catch {}
+  }
   static void Relay(Stream input,Stream output) {
     byte[] bytes=new byte[8192];int n;
     while((n=input.Read(bytes,0,bytes.Length))>0){output.Write(bytes,0,n);output.Flush();}
@@ -21,17 +34,17 @@ class KvpvNativeHost {
       if(!Path.IsPathRooted(node)
          || node.StartsWith(@"\\")
          || !string.Equals(Path.GetFileName(node),"node.exe",StringComparison.OrdinalIgnoreCase)
-         || !File.Exists(node))return 2;
+         || !File.Exists(node)){WriteSpawnError("node_path_invalid");return 2;}
       string hostScript=Path.Combine(dir,"host.cjs");
-      if(!File.Exists(hostScript))return 2;
+      if(!File.Exists(hostScript)){WriteSpawnError("host_script_missing");return 2;}
       string origin=args.Length>0?args[0]:"";
-      if(!System.Text.RegularExpressions.Regex.IsMatch(origin,@"^chrome-extension://[a-p]{32}/$"))return 2;
+      if(!System.Text.RegularExpressions.Regex.IsMatch(origin,@"^chrome-extension://[a-p]{32}/$")){WriteSpawnError("origin_invalid");return 2;}
       var start=new ProcessStartInfo(node,"\""+hostScript+"\" \""+origin+"\"");
       start.UseShellExecute=false;start.CreateNoWindow=true;start.RedirectStandardInput=true;start.RedirectStandardOutput=true;
       using(var child=Process.Start(start)) {
         Task.Factory.StartNew(()=>{try{Relay(Console.OpenStandardInput(),child.StandardInput.BaseStream);child.StandardInput.Close();}catch{} });
         Relay(child.StandardOutput.BaseStream,Console.OpenStandardOutput());child.WaitForExit();return child.ExitCode;
       }
-    } catch(Exception e) {Console.Error.WriteLine(e.Message);return 1;}
+    } catch(Exception e) {WriteSpawnError("launcher_exception");Console.Error.WriteLine(e.Message);return 1;}
   }
 }
