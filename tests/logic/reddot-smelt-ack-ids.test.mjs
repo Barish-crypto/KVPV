@@ -804,3 +804,768 @@ test('blocked smelt remainingWork nextAt honors retry cap -> next logic day', as
   }
   api.stop();
 });
+
+test('compose remainingWork slice: pending actionable, backoff deferred', async () => {
+  const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = {
+    notify: { on: () => {}, off: () => {} },
+    getCfg: name => name === 'item_compose'
+      ? [[7001, 8001, 0, [1], [0], 0, [[9001, 2]]]] : [],
+  };
+  globalThis._v = { ins: { send: (code, args) => sends.push([code, args]) } };
+  const ba = baseBa();
+  ba._Xo = { _Ko: { instance: { _Uu: { 48: true }, getRpKeyState: id => id === 48 } } };
+  ba._Zgt = { _n6t: { ins: { ComposeReply: [0] } } };
+  globalThis._Ba = { ...ba,
+    _Ic: {
+      _aQ: { ins: {
+        isBagInited: true,
+        getCanFusionItems: () => [], getAnmlFusions: () => [],
+        getItemCountById: () => 5,
+        getItemsById: () => [[9001, 5, 4242]],
+      } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(sends.length, 1);
+  const slice = () => api.remainingWork().red_dot.items.find(i => i.id === 'compose_48_49');
+  let item = slice();
+  assert.equal(item.state, 'actionable');
+  assert.equal(item.reason, 'waiting_compose_ack');
+  assert.equal(item.nextAt - now, 18000);
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  advance(19000); pendingTimer.fn(); // ACK timeout -> 15min backoff
+  item = slice();
+  assert.equal(item.state, 'deferred');
+  assert.equal(item.reason, 'compose_ack_timeout_backoff');
+  assert.ok(item.nextAt - now > 14 * 60000 && item.nextAt - now <= 15 * 60000);
+  delete globalThis._v;
+  api.stop();
+});
+
+test('coBao event 5601 places fragment within 50ms sweep', async () => {
+  const callbacks = {}; const placed = [];
+  const model = {
+    __gn: false, shenqi: [],
+    frgmtsDic: new Map(), epFrgmtsDic: new Map(),
+  };
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} },
+    getWindowCfgByFcId: () => [92] };
+  globalThis._ft = { _WNn: { ins: { getCfgById: () => [0, 0, [7001]] } } };
+  const ba = baseBa();
+  ba._Xo = { _Ko: { instance: { _Uu: { 159: true }, getRpKeyState: id => id === 159 } } };
+  globalThis._Ba = { ...ba,
+    _kAt: {
+      _LAt: { inst: model },
+      _IMi: { inst: { getShQiInfo: () => {}, epFragment: ids => placed.push([...ids]) } },
+    },
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(placed, [], 'no fragment yet');
+  // Native info reply: fragment owned, RP159 lit, event 5601.
+  advance(1000); // past 900ms request cooldown from syncInfo
+  model.__gn = true;
+  model.frgmtsDic.set(7001, 1);
+  assert.equal(typeof callbacks[5601], 'function', 'coBao listener installed');
+  callbacks[5601]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep, 'coBao event schedules sweep');
+  advance(50); sweep.fn();
+  assert.deepEqual(placed, [[7001]], 'fragment placed on event sweep');
+  assert.equal(api.status().timing.coBaoEvents, 1);
+  delete globalThis._ft;
+  api.stop();
+});
+
+test('coBao remainingWork slice: pending actionable, blocked deferred', async () => {
+  const callbacks = {}; const placed = [];
+  const model = { __gn: true, shenqi: [], frgmtsDic: new Map([[7001, 1]]), epFrgmtsDic: new Map() };
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} },
+    getWindowCfgByFcId: () => [92] };
+  globalThis._ft = { _WNn: { ins: { getCfgById: () => [0, 0, [7001]] } } };
+  const ba = baseBa();
+  ba._Xo = { _Ko: { instance: { _Uu: { 159: true }, getRpKeyState: id => id === 159 } } };
+  globalThis._Ba = { ...ba,
+    _kAt: {
+      _LAt: { inst: model },
+      _IMi: { inst: { getShQiInfo: () => {}, epFragment: ids => placed.push([...ids]) } },
+    },
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(placed, [[7001]], 'dispatch places fragment');
+  const slice = () => api.remainingWork().red_dot.items.find(i => i.id === 'cobao_46_159');
+  let item = slice();
+  assert.equal(item.state, 'actionable');
+  assert.equal(item.reason, 'waiting_cobao_putFragment_ack');
+  assert.equal(item.nextAt - now, 30000);
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  advance(31000); pendingTimer.fn(); // ACK timeout -> blocked
+  item = slice();
+  assert.equal(item.state, 'deferred');
+  assert.equal(item.reason, 'cobao_blocked_no_retry');
+  assert.ok(item.nextAt > now, 'blocked nextAt future');
+  delete globalThis._ft;
+  api.stop();
+});
+
+test('catch-all pending slice names non-sliced ACK systems', async () => {
+  const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  const ba = baseBa();
+  ba._rJ._O$.ins.copper = 100000;
+  ba._Xo = { _Ko: { instance: { _Uu: { 20: true }, getRpKeyState: id => id === 20 } } };
+  globalThis._Ba = { ...ba,
+    _wAt: {
+      _bAt: { inst: {
+        _KIn: ['line0'], _ref: [[[1, 2]]], _n$n: [100],
+        ckOpById: () => true, ckIsFitCd: () => true, ckCanTrByLv: () => true,
+        ckCanTrById: () => true, getInfoById: () => 1, getNwLvById: () => 1,
+      } },
+      _XEn: { inst: { rfSoul: i => sends.push(i) } },
+    },
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sends, [0], 'tienThe sent');
+  const item = api.remainingWork().red_dot.items.find(i => i.id === 'red_pending_other');
+  assert.ok(item, 'catch-all slice present');
+  assert.equal(item.state, 'actionable');
+  assert.match(item.reason, /tienThe/);
+  assert.equal(item.nextAt - now, 30000);
+  api.stop();
+});
+
+test('blocked catch-all slice names parked systems with retry nextAt', async () => {
+  const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  const ba = baseBa();
+  ba._rJ._O$.ins.copper = 100000;
+  ba._Xo = { _Ko: { instance: { _Uu: { 20: true }, getRpKeyState: id => id === 20 } } };
+  globalThis._Ba = { ...ba,
+    _wAt: {
+      _bAt: { inst: {
+        _KIn: ['line0'], _ref: [[[1, 2]]], _n$n: [100],
+        ckOpById: () => true, ckIsFitCd: () => true, ckCanTrByLv: () => true,
+        ckCanTrById: () => true, getInfoById: () => 1, getNwLvById: () => 1,
+      } },
+      _XEn: { inst: { rfSoul: i => sends.push(i) } },
+    },
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sends, [0]);
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  advance(26000); pendingTimer.fn(); // tienThe ACK timeout -> blocked
+  const item = api.remainingWork().red_dot.items.find(i => i.id === 'red_blocked_other');
+  assert.ok(item, 'blocked catch-all present');
+  assert.equal(item.state, 'deferred');
+  assert.match(item.reason, /tienThe/);
+  assert.ok(item.nextAt > now, 'retry nextAt future');
+  api.stop();
+});
+
+test('adventure mini ACK 5475 schedules 50ms sweep + metric', async () => {
+  const callbacks = {}; const plays = [];
+  const mini = {
+    _myi: [55], _yTt: 2,
+    sp_0: { mouseEnabled: true },
+    _GAn: () => plays.push(1),
+    close: () => {},
+  };
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} }, svrTime: 0 };
+  globalThis._j = { ins: {
+    isOpened: id => id === 247,
+    getPanelById: () => mini,
+    getDialogById: () => mini,
+    open: () => {}, close: () => {},
+  } };
+  const ba = baseBa();
+  ba._Xo = { _Ko: { instance: { _Uu: { 141: true }, getRpKeyState: id => id === 141 } } };
+  globalThis._Ba = { ...ba,
+    _Ab: {
+      _mat: { inst: { evtLst: [[55, 0, 0, 0, 0, 0, 0, 0]], yL: 20 } },
+      _VIt: { inst: { getAdreAward: () => {}, chg: () => {} } },
+    },
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(plays, [1], 'mini played, pending mini');
+  assert.equal(typeof callbacks[5475], 'function', 'adventure listener installed');
+  callbacks[5475]([[55]]);
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep, 'mini ACK schedules sweep');
+  advance(600); sweep.fn(); // past adventure 500ms throttle
+  assert.equal(api.status().timing.adventureEvents, 1);
+  delete globalThis._j;
+  api.stop();
+});
+
+test('stop() clears armed sweep timer and listeners', async () => {
+  const callbacks = {}; const offs = []; const cleared = [];
+  const mail = { hasEml: false, emlDataShow: [], emlUuidData: [], getAttach: false, delEmail: false };
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: {
+    on: (id, owner, fn) => { callbacks[id] = fn; },
+    off: id => { offs.push(id); },
+  } };
+  globalThis._Ba = { ...baseBa(),
+    _dYt: {
+      _rpn: { ins: mail },
+      _pYt: { ins: { getAwardAll: () => {}, oneKeyDelete: () => {}, c_reqEmailCount: () => {} } },
+    },
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [], getBagLeftNumById: () => 99 } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  callbacks[5088](); // arms 50ms sweep
+  const sweepIdx = [...started, ...timers].findIndex(t => t.timeout && t.ms === 50);
+  assert.ok(sweepIdx >= 0, 'sweep armed');
+  const prevClear = globalThis.clearTimeout;
+  globalThis.clearTimeout = id => { cleared.push(id); };
+  try { api.stop(); } finally { globalThis.clearTimeout = prevClear; }
+  assert.ok(cleared.length >= 1, 'sweep timer cleared on stop');
+  for (const id of [5078, 5074, 5088, 5601]) assert.ok(offs.includes(id), 'listener off ' + id);
+});
+
+test('xianfu ACK 5410 schedules 50ms sweep + metric', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  const ba = baseBa();
+  ba._Xo = { _Ko: { instance: { _Uu: { 78: true }, getRpKeyState: id => id === 78 } } };
+  globalThis._Ba = { ...ba,
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(typeof callbacks[5410], 'function', 'xianfu listener installed');
+  callbacks[5410]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep, 'xianfu ACK schedules sweep');
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.xianfuEvents, 1);
+  api.stop();
+});
+
+test('dispatch tick avg metric exposed', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const timing = api.status().timing;
+  assert.ok(timing.tickRuns >= 1);
+  assert.equal(typeof timing.tickAvgMs, 'number');
+  assert.ok(timing.tickAvgMs >= 0 && timing.tickAvgMs <= timing.maxTickDurationMs);
+  api.stop();
+});
+
+test('inspect + stage avg metrics exposed', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const stageTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000)[0];
+  stageTimer.fn();
+  const timing = api.status().timing;
+  assert.equal(typeof timing.inspectAvgMs, 'number');
+  assert.equal(typeof timing.stageAvgMs, 'number');
+  assert.ok(timing.stageRuns >= 1);
+  api.stop();
+});
+
+test('remainingWork cost metric', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  api.remainingWork(); api.remainingWork();
+  const timing = api.status().timing;
+  assert.ok(timing.rwCalls >= 2);
+  assert.equal(typeof timing.rwAvgMs, 'number');
+  assert.ok(timing.rwMaxMs >= timing.rwAvgMs);
+  api.stop();
+});
+
+test('catalog cost metric', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  globalThis.KVPV_RED_DOT.catalog();
+  const timing = api.status().timing;
+  assert.ok(timing.catalogCalls >= 1);
+  assert.equal(typeof timing.catalogAvgMs, 'number');
+  api.stop();
+});
+
+test('bag new-item 5079 probes smelt early', async () => {
+  const callbacks = {}; const sends = [];
+  let equip = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sends, []);
+  equip = [row(777)];
+  assert.equal(typeof callbacks[5079], 'function', '5079 listener installed');
+  callbacks[5079]([[row(777)]]);
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  advance(2200); pendingTimer.fn();
+  assert.deepEqual(sends, [[777]], 'probe after 5079, not 30s scan');
+  assert.equal(api.status().timing.bagNewEvents, 1);
+  api.stop();
+});
+
+test('fusion info 5080 schedules ACK sweep', async () => {
+  const callbacks = {}; const sends = { equip: [], holy: [] };
+  let equip = [row(101)], holy = [row(201)];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.equip.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => holy } },
+      _xtt: { ins: { oneKeySmelt: ids => sends.holy.push([...ids]) } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sends.equip, [[101]]);
+  equip = [];
+  assert.equal(typeof callbacks[5080], 'function', '5080 listener installed');
+  callbacks[5080]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep, '5080 schedules sweep');
+  advance(50); sweep.fn();
+  assert.deepEqual(sends.holy, [[201]], 'holy chains on 5080 sweep');
+  assert.equal(api.status().timing.fusionInfoEvents, 1);
+  api.stop();
+});
+
+test('wear refresh 5082 probes smelt', async () => {
+  const callbacks = {}; const sends = [];
+  let equip = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  equip = [row(888)];
+  assert.equal(typeof callbacks[5082], 'function');
+  callbacks[5082]();
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  advance(1200); pendingTimer.fn();
+  assert.deepEqual(sends, [[888]]);
+  assert.equal(api.status().timing.wearEvents, 1);
+  api.stop();
+});
+
+test('holy wear 5056 probes holy smelt', async () => {
+  const callbacks = {}; const sends = [];
+  let holy = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => holy } },
+      _xtt: { ins: { oneKeySmelt: ids => sends.push([...ids]) } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  holy = [row(999)];
+  assert.equal(typeof callbacks[5056], 'function');
+  callbacks[5056]();
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  advance(2200); pendingTimer.fn();
+  assert.deepEqual(sends, [[999]]);
+  assert.equal(api.status().timing.holyWearEvents, 1);
+  api.stop();
+});
+
+test('bag change coalesce metrics', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  callbacks[5078]([1]); callbacks[5078]([1]); callbacks[5078]([0]);
+  const timing = api.status().timing;
+  assert.equal(timing.bagChangeEvents, 2, 'type0 ignored');
+  assert.equal(timing.bagProbeCoalesced, 1);
+  api.stop();
+});
+
+test('equip loot burst does not defer armed smelt probe', async () => {
+  const callbacks = {}; const sends = [];
+  let equip = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  equip = [row(555)];
+  callbacks[5078]([1]);
+  advance(900); callbacks[5078]([1]); // burst: old code pushed due +900ms
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  advance(200); pendingTimer.fn(); // 1.1s after first loot
+  assert.deepEqual(sends, [[555]], 'probe fires at first due, not deferred');
+  api.stop();
+});
+
+test('smelt probe delay metric', async () => {
+  const callbacks = {}; const sends = [];
+  let equip = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  equip = [row(444)];
+  callbacks[5078]([1]);
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  advance(1100); pendingTimer.fn();
+  assert.deepEqual(sends, [[444]]);
+  const timing = api.status().timing;
+  assert.equal(timing.smeltProbeRuns, 1);
+  assert.equal(timing.smeltProbeDelayAvgMs, 1100);
+  assert.equal(timing.smeltProbeDelayMaxMs, 1100);
+  api.stop();
+});
+
+test('holy info 5764 schedules ACK sweep', async () => {
+  const callbacks = {}; const sends = { holy: [], pet: [] };
+  let holy = [row(201)], pet = [row(301)];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => pet } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => holy } },
+      _xtt: { ins: { oneKeySmelt: ids => sends.holy.push([...ids]) } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: arg => sends.pet.push(arg) } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sends.holy, [[201]]);
+  holy = [];
+  assert.equal(typeof callbacks[5764], 'function');
+  callbacks[5764]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep);
+  advance(50); sweep.fn();
+  assert.deepEqual(sends.pet, [[[301]]], 'pet chains on 5764 sweep');
+  assert.equal(api.status().timing.holyInfoEvents, 1);
+  api.stop();
+});
+
+test('equip info 6295/6296 schedule sweep', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(typeof callbacks[6295], 'function');
+  assert.equal(typeof callbacks[6296], 'function');
+  callbacks[6295]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep);
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.equipInfoEvents, 1);
+  api.stop();
+});
+
+test('task award 5084 schedules sweep', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(typeof callbacks[5084], 'function');
+  callbacks[5084]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep);
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.taskAwardEvents, 1);
+  api.stop();
+});
+
+test('task single 5085/5086 schedule sweep', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(typeof callbacks[5085], 'function');
+  assert.equal(typeof callbacks[5086], 'function');
+  callbacks[5086](['t1']);
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep);
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.taskSingleEvents, 1);
+  api.stop();
+});
