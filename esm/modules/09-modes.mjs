@@ -132,7 +132,7 @@ export function initialize(){
   // If the map was just entered and nothing casts for this long, leave it
   // instead of parking at 310 forever. The bound starts from the first
   // observation and only fires after the normal recovery path had two turns.
-  const FAR_FROZEN_EXIT_MS=60000;
+  const FAR_FROZEN_EXIT_MS=30000; // Abigail 2026-12-21: farm/train hang cap 30s
   // A Thiên Quan instance can also enter with no selectable Boss at all. The
   // old frozen exit only handled "last wave + empty scene", so an early wave
   // with zero eligible target parked forever while the watchdog kept calling
@@ -152,6 +152,7 @@ export function initialize(){
   const TQ_STAGE_COMPLETE_EXIT_MS=5000;
   const tqStageCompleteExitMs=()=>{const n=Number(W.KVPV_TQ_STAGE_COMPLETE_EXIT_MS);
     return Number.isFinite(n)&&n>=1500?n:TQ_STAGE_COMPLETE_EXIT_MS;};
+  if(W.KVPV_FAR_FROZEN_EXIT_MS===60000)W.KVPV_FAR_FROZEN_EXIT_MS=FAR_FROZEN_EXIT_MS; // migrate old 60s default pinned in-tab
   W.KVPV_FAR_FROZEN_EXIT_MS ??= FAR_FROZEN_EXIT_MS;
   const farFrozenExitMs=()=>{const n=Number(W.KVPV_FAR_FROZEN_EXIT_MS);
     return Number.isFinite(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};

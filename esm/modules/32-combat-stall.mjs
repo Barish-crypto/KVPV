@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Đọc máu mục tiêu để báo có thể đang đứng im.
- * progress so các mẫu HP. Cùng một máu chỉ được ghi là nghi ngờ sau ít nhất 4 mẫu và 60 giây. Đó không phải bằng chứng đơ.
+ * progress so các mẫu HP. Cùng một máu chỉ được ghi là nghi ngờ sau ít nhất 4 mẫu và 30 giây. Đó không phải bằng chứng đơ.
  * Chỉ đọc. Không gửi lệnh, không tự hồi phục, không sửa source.
  */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BASIC310_UNIVERSAL as __getKVPV9,getKVPV_COMBAT_ENGINE as __getKVPV10,getKVPV_COMPANION_COMBAT as __getKVPV11,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_RANGE_KEEP310 as __getKVPV12,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_XA_MENH_LV2 as __getKVPV8} from '../api.mjs';
@@ -71,7 +71,7 @@ export function initialize(){
      progressWatch.lastHp=hpKey;progressWatch.lastSampleAt=now;progressWatch.samples++;
    }
    const unchangedMs=Math.max(0,now-progressWatch.lastProgressAt);
-   const stalled=progressWatch.samples>=4&&unchangedMs>=60000;
+   const stalled=progressWatch.samples>=4&&unchangedMs>=30000;
    return {state:stalled?'possible_stall':unchangedMs>=20000?'waiting':'observing',
      reason:stalled?'target_hp_unchanged':unchangedMs>=20000?'no_recent_target_hp_change':'collecting_samples',
      observedMs:Math.max(0,now-progressWatch.since),unchangedMs,samples:progressWatch.samples,
@@ -127,7 +127,7 @@ export function initialize(){
      diagnosis={code:'combat_controller_waiting',confidence:'medium',evidence:hints.filter(hint=>hint.startsWith('long_range_controller_waiting_')||hint.startsWith('outside_controller_waiting_')||hint.startsWith('combat_engine_waiting_')||hint.startsWith('basic310_waiting_')),nextStep:'inspect_controller_status'};
    else if(hints.includes('outside_basic_controller_off'))diagnosis={code:'outside_basic_controller_disabled',confidence:'high',evidence:['outside_basic_controller_off'],nextStep:'check_outside_controller_setting'};
    else if(progress.state==='possible_stall'&&diagnosis.code==='no_known_blocker')
-     diagnosis={code:'possible_combat_stall',confidence:'low',evidence:['target_hp_unchanged_for_60s','multiple_runtime_samples'],nextStep:'compare_recent_diagnostics_before_manual_recovery'};
+     diagnosis={code:'possible_combat_stall',confidence:'low',evidence:['target_hp_unchanged_for_30s','multiple_runtime_samples'],nextStep:'compare_recent_diagnostics_before_manual_recovery'};
    return {version:3,diagnosis,progress,actorMatches:own,map:scene,scene:far?.kind??'unknown',
      native:{combatPresent:typeof comp?.combat==='function',selectorPresent:typeof selector?._f7t==='function',
        cooldownMethodPresent:typeof comp?.isCooldown==='function',

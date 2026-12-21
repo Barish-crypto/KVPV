@@ -19,8 +19,12 @@
  *
  * Cổng cứng giữ nguyên: halt, sai actor, chết, UI người chơi, entry manual,
  * event hold, tab ẩn. Không có automation nào đang chạy thì không làm gì.
- * Vòng xa (TQ / Linh Lung / Phù Văn / Trụ Tiên) do 09-modes sở hữu thang cảnh;
- * ở đó module chỉ được phép soft-heal cast, không đụng cảnh.
+ * Treo farm (Abigail 2026-12-21, "không nên để treo farm quá lâu 30s"):
+ * farm/train mà 30s không tiến triển thật — HP mục tiêu không giảm, không
+ * đổi/kill mục tiêu, không đổi map/tầng — thì soft-heal + thoát trạng thái
+ * treo qua guard của 02 (map thường vào lại, phó bản/vòng xa xin thoát để
+ * chủ sở hữu vào lại/qua tầng). Cast suông không tính là tiến triển; boss
+ * đang tụt HP thì đồng hồ reset liên tục, không bao giờ bị cắt ngang.
  */
 export function initialize(){
   const W = window;
@@ -36,7 +40,8 @@ export function initialize(){
     running: false,
     timer: null,
     actor: previousActor,
-    cfg: { castFreezeMs: 25000, mapFreezeMs: 90000, castRetryMs: 20000, mapRetryMs: 180000 },
+    cfg: { castFreezeMs: 25000, mapFreezeMs: 90000, castRetryMs: 20000, mapRetryMs: 180000, farmStallMs: 30000 },
+    farm: { key: '', bestHp: null, progressAt: 0, idleMs: 0, heals: 0, nextAt: 0 },
     sig: '',
     progressAt: 0,
     idleMs: 0,
@@ -84,7 +89,7 @@ export function initialize(){
   // One synchronous read of everything the decision needs. Reused by scan() and
   // trigger() so the dashboard button and the watchdog never disagree.
   function readScene(){
-    const out = { map: 0, common: true, stage: null, target: null, type: 0, hp: null, pos: null, mover: false };
+    const out = { map: 0, common: true, stage: null, target: null, type: 0, hp: null, pos: null, mover: false, targetKey: '' };
     try { out.map = Number(W._C?._Mn?._Cn?.currentID ?? W._Ba?._$a?._yo?.ins?.intoSce?.[0]) || 0; } catch (_) {}
     try { out.common = W._Ba?._$a?.SceneUtil?.isCommonScene !== false; } catch (_) {}
     try { const cfg = out.map > 0 ? W._ft?._po?.ins?.getCfgById?.(out.map) : null;
@@ -97,6 +102,8 @@ export function initialize(){
       const target = combat?.target || null;
       out.target = target;
       out.type = Number(target?.property?.get?.('type')) || 0;
+      out.targetKey = target ? String(target.property?.get?.('occ') ?? '') + '/' +
+        String(target.property?.get?.('id') ?? target.id ?? '') + '/' + out.type : '';
       const hp = target?.property?.get?.('hp');
       if (Array.isArray(hp) && Number.isFinite(Number(hp[0]))) out.hp = Number(hp[0]);
       const pos = role?.property?.get?.('position');
@@ -207,7 +214,7 @@ c.companion?.enabled === true ||
   function sceneHeal(reason, scene){
     const guard = W.KVPV_SCENE_ENTRY_GUARD;
     if (!guard) return { ok: false, reason: 'no_scene_guard' };
-    if (scene.common) {
+    if (scene.common && !S.farRing) {
       const result = guard.reenter?.('freeze-heal:' + reason, { map: scene.map }) || { ok: false, reason: 'no_reenter' };
       if (result.ok === true) S.mapHeals++;
       return { kind: 'reenter', ...result };
@@ -293,6 +300,39 @@ c.companion?.enabled === true ||
         return;
       }
 
+      // Farm/train hang (Abigail 2026-12-21): 30s with no real progress —
+      // target HP not decreasing, no kill/target change, no map/floor
+      // change — escapes the hang. Casting alone is NOT progress (casting
+      // into an immune/out-of-range target hangs forever otherwise); a boss
+      // whose HP is really dropping resets the clock every scan and is
+      // never interrupted.
+      const farmActive = on && (targetLive || stageActive || scope.inside);
+      if (!farmActive) {
+        S.farm.key = ''; S.farm.idleMs = 0;
+      } else {
+        const farmKey = [scene.map, scene.targetKey || 'no-target', scope.kind].join('|');
+        if (S.farm.key !== farmKey) {
+          // New target/map/floor = kill or advance happened: progress.
+          S.farm = { key: farmKey, bestHp: scene.hp, progressAt: now, idleMs: 0,
+            heals: S.farm.heals, nextAt: 0 };
+        } else if (scene.hp !== null && (S.farm.bestHp === null || scene.hp < S.farm.bestHp)) {
+          S.farm.bestHp = scene.hp; S.farm.progressAt = now;
+        }
+        S.farm.idleMs = Math.max(0, now - S.farm.progressAt);
+        if (S.farm.idleMs >= S.cfg.farmStallMs && now >= S.farm.nextAt) {
+          const farmIdleMs = S.farm.idleMs;
+          S.farm.nextAt = now + S.cfg.farmStallMs;
+          S.farm.progressAt = now;
+          S.farm.heals++;
+          const actions = softHeal('farm_stall_30s', farmIdleMs);
+          const result = sceneHeal('farm_stall_30s', scene);
+          S.state = 'healing'; S.reason = 'farm_stall_30s';
+          record({ action: 'farm-stall', actions, result, farRing: scope.inside,
+            hp: scene.hp, casts, farmIdleMs: Math.round(farmIdleMs) });
+          return;
+        }
+      }
+
       // A verified-ignored exit: map unchanged after the window, still no
       // progress. Hand it to 02-scene, which owns the relogin throttle.
       if (S.verify && now >= S.verify.at) {
@@ -371,7 +411,8 @@ c.companion?.enabled === true ||
     };
     const fields = [
       ['castFreezeMs', 8000, 120000], ['mapFreezeMs', 30000, 600000],
-      ['castRetryMs', 5000, 120000], ['mapRetryMs', 30000, 900000]
+      ['castRetryMs', 5000, 120000], ['mapRetryMs', 30000, 900000],
+      ['farmStallMs', 5000, 30000]
     ];
     for (const [name, min, max] of fields) {
       const value = clamp(next[name], min, max);
@@ -445,6 +486,7 @@ c.companion?.enabled === true ||
     S.idleMs = 0;
     S.nextCastAt = 0;
     S.nextMapAt = 0;
+    S.farm = { key: '', bestHp: null, progressAt: 0, idleMs: 0, heals: S.farm.heals, nextAt: 0 };
     S.verify = null;
     S.state = 'starting';
     S.reason = 'started';
@@ -495,6 +537,7 @@ c.companion?.enabled === true ||
       recoverHeals: S.recoverHeals, softStreak: S.softStreak,
       lastAt: S.lastAt, lastAction: S.lastAction, history: S.history.slice(-10),
       thresholds: { ...S.cfg }, lastError: S.lastError, version: '1.0.0',
+      farm: { idleMs: Math.round(S.farm.idleMs), heals: S.farm.heals, bestHp: S.farm.bestHp },
       perf: { level: S.perf.level, scanFloorMs: S.perf.scanFloorMs, frameGapEmaMs: Math.round(S.perf.frameGapEmaMs), probeDriftEmaMs: Math.round(S.perf.probeDriftEmaMs), driftEmaMs: Math.round(S.perf.driftEmaMs || 0), levelSince: S.perf.levelSince, frameCount: S.frameCount },
       note: 'Outcome watchdog only. Delegates to the owning controller/scene API; never casts or moves.'
     };
