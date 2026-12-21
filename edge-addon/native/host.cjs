@@ -34,7 +34,7 @@ const {readArtifact,extensionId,watchSources}=require('../../live/project.cjs');
 const {moduleCatalog}=require('../../live/runtime-bundles.cjs');
 const {update:gitAutoUpdate}=require('../../live/git-autoupdate.cjs');
 const {readSyncState,readAutoOptIn}=require('../../live/update-approval.cjs');
-const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus,appendRecoveryHistory,recoveryStats,recoveryTrend,repairHostManifest,extensionIdFromKey,appendMsHistory,registryRepairDecision,nodePathDecision,opsHealthSummary,profileKey,fileStampFromStat}=require('../../live/ops-state.cjs');
+const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus,appendRecoveryHistory,recoveryStats,recoveryTrend,repairHostManifest,extensionIdFromKey,appendMsHistory,registryRepairDecision,nodePathDecision,opsHealthSummary,profileKey,fileStampFromStat,plannerLiveDecision,appendPlannerHistory}=require('../../live/ops-state.cjs');
 const {appendConsoleEntries}=require('../../live/console-log.cjs');
 
 const root=path.resolve(__dirname,'../..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8'));
@@ -77,14 +77,14 @@ function emitExtensionStamp(force=false){
   // code changes under it, and defers while a FULL sync is in flight.
   send({type:'extensionReload',stamp});
 }
-let recoveryHistory=[],updateCycleMs=null,updateCycleStartAt=0,updateCycleHistory=[],hostBootMs=null,hostStartAt=0,hostBootHistory=[];
-try{const prevOps=JSON.parse(fs.readFileSync(path.join(root,'.kvpv-live','ops-status.json'),'utf8'));recoveryHistory=prevOps.recoveryHistory||[];updateCycleHistory=prevOps.updateCycleHistory||[];updateCycleMs=prevOps.updateCycleMs??null;hostBootHistory=prevOps.hostBootHistory||[];}catch(_){}
+let recoveryHistory=[],updateCycleMs=null,updateCycleStartAt=0,updateCycleHistory=[],hostBootMs=null,hostStartAt=0,hostBootHistory=[],plannerMetrics=null,plannerHistory=[];
+try{const prevOps=JSON.parse(fs.readFileSync(path.join(root,'.kvpv-live','ops-status.json'),'utf8'));recoveryHistory=prevOps.recoveryHistory||[];updateCycleHistory=prevOps.updateCycleHistory||[];updateCycleMs=prevOps.updateCycleMs??null;hostBootHistory=prevOps.hostBootHistory||[];plannerMetrics=prevOps.planner||null;plannerHistory=prevOps.plannerHistory||[];}catch(_){}
 function writeOpsStatus(){
   try{
     const sync=readSyncState(root);
     const status=buildOpsStatus({at:Date.now(),diskBuild:diskBuild(),commit:headCommit(),
       pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),
-      extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid,recoveryHistory,updateCycleMs,updateCycleHistory,hostBootMs,hostBootHistory});
+      extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid,recoveryHistory,updateCycleMs,updateCycleHistory,hostBootMs,hostBootHistory,planner:plannerMetrics,plannerHistory});
     fs.mkdirSync(path.join(root,'.kvpv-live'),{recursive:true});
     fs.writeFileSync(path.join(root,'.kvpv-live','ops-status.json'),JSON.stringify(status,null,2)+'\n');
   }catch(_){}
@@ -100,7 +100,7 @@ function emitSyncState(force=false){
     failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null,
     autoOptIn:readAutoOptIn(root),extensionStamp:lastExtensionStamp||extensionStamp(),
     lastGitCheck:lastGitCheck?{status:lastGitCheck.status,at:lastGitCheck.at}:null,
-    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,failed:readSyncState(root).failed})};
+    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,planner:plannerMetrics,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,planner:plannerMetrics,failed:readSyncState(root).failed})};
   const signature=JSON.stringify(message);
   if(!force&&signature===lastSyncSignature)return;
   lastSyncSignature=signature;send(message);writeOpsStatus();
@@ -217,6 +217,7 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
 const parser=new Parser(message=>{if(message.type==='consoleLog'){try{appendConsoleEntries(root,message.entries);}catch(_){}}
  else if(message.type==='watch')start();
  else if(message.type==='recovery'){recoveryHistory=appendRecoveryHistory(recoveryHistory,message);writeOpsStatus();}
+ else if(message.type==='planner'){plannerMetrics=message.planner||null;plannerHistory=appendPlannerHistory(plannerHistory,{at:Date.now(),enable:plannerMetrics?plannerLiveDecision(plannerMetrics).enable:false});writeOpsStatus();}
  else if(message.type==='sync'&&active){const disk=diskBuild();if(current&&!building&&(!disk||disk===current.build))emitFull();else if(!building)build();emitSyncState(true);}});
 
 process.stdin.on('data',bytes=>{try{parser.push(bytes);}catch(e){console.error(e.message);process.exit(2);}});

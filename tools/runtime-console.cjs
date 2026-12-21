@@ -1383,6 +1383,28 @@ function makeHarness(options = {}) {
       case 'fight-count': notifyTarget.event(757, value ?? []); break;
       case 'activity-count': notifyTarget.event(443, value ?? []); break;
       case 'quest-count': notifyTarget.event(197, value ?? []); break;
+      case 'task-info': notifyTarget.event(64, value ?? []); break;
+      case 'cfg-lookup': notifyTarget.event(3556, value ?? []); break;
+      case 'planner-ev': notifyTarget.event(21, value ?? []); break;
+      case 'planner-samples': notifyTarget.event(20, value ?? []); break;
+      case 'planner-mae-samples': notifyTarget.event(10, value ?? []); break;
+      case 'planner-mae': notifyTarget.event(5, value ?? []); break;
+      case 'planner-delta': notifyTarget.event(19, value ?? []); break;
+      case 'planner-live': notifyTarget.event(1023, value ?? []); break;
+      case 'planner-rank': notifyTarget.event(30, value ?? []); break;
+      case 'planner-rank2': notifyTarget.event(35, value ?? []); break;
+      case 'beast-cooldown': notifyTarget.event(6304, value ?? []); break;
+      case 'beast-cooldown2': notifyTarget.event(6305, value ?? []); break;
+      case 'beast-cooldown3': notifyTarget.event(6306, value ?? []); break;
+      case 'stage-notify': notifyTarget.event(5098, value ?? []); break;
+      case 'stage-notify2': notifyTarget.event(5101, value ?? []); break;
+      case 'select-notify': notifyTarget.event(5066, value ?? []); break;
+      case 'wear-notify': notifyTarget.event(5057, value ?? []); break;
+      case 'wear-notify2': notifyTarget.event(5058, value ?? []); break;
+      case 'pk-mode': notifyTarget.event(5065, value ?? []); break;
+      case 'occ-notify': notifyTarget.event(5064, value ?? []); break;
+      case 'contri-count': notifyTarget.event(40, value ?? []); break;
+      case 'occ-count': notifyTarget.event(102, value ?? []); break;
       case 'panel-flood': {
         const count = Math.max(0, Number(value) || 0);
         for (let i = 0; i < count; i++) panelManager.open(9000 + i);

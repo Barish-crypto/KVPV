@@ -135,20 +135,22 @@ test('lease boost is a turn: renewing aged holder eventually yields to aged peer
   Date.now = () => now;
   try {
     bm.stop();
-    // Same-rank daily peers. A holds, B ages 7 min and preempts with boost.
+    // Same-rank (30) daily/quest peers. A holds, B ages 7 min and
+    // preempts with boost. (20-daily-trial is rank 6 since the
+    // daily-trial-first change, so it is no longer a same-rank peer.)
     assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, true);
-    assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false);
+    assert.equal(bm.acquire('scene', '01-quest-priority.js', 60000).ok, false);
     for (let i = 0; i < 14; i++) { // 7 min, renew before TTL expiry
       now += 30000;
       bm.acquire('scene', '03-daily-core.js', 60000); // A renews
-      bm.canRun('20-daily-trial.js', 'scene');        // B keeps waiting
+      bm.canRun('01-quest-priority.js', 'scene');        // B keeps waiting
     }
-    assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, true,
+    assert.equal(bm.acquire('scene', '01-quest-priority.js', 60000).ok, true,
       'aged B preempts');
     // B renews inside its boost window: A (also aging now) cannot steal
     // back immediately...
     now += 30000;
-    bm.acquire('scene', '20-daily-trial.js', 60000);
+    bm.acquire('scene', '01-quest-priority.js', 60000);
     bm.canRun('03-daily-core.js', 'scene');
     assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, false,
       'boost window protects the turn');
@@ -157,7 +159,7 @@ test('lease boost is a turn: renewing aged holder eventually yields to aged peer
     // every renew and A could never preempt (starvation).
     for (let i = 0; i < 14; i++) { // 7 min, renew before TTL expiry
       now += 30000;
-      bm.acquire('scene', '20-daily-trial.js', 60000); // B renews
+      bm.acquire('scene', '01-quest-priority.js', 60000); // B renews
       bm.canRun('03-daily-core.js', 'scene');          // A keeps waiting
     }
     assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, true,
@@ -644,7 +646,7 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 23, `notify ids ${[...ids]}`); // integrated tree 2026-12-21: 23 ids (reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.size <= 26, `notify ids ${[...ids]}`); // integrated tree 2026-12-21 late: 26 ids (reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -709,12 +711,30 @@ test('rqEtScene caller inventory and bypass set stay pinned', () => {
 
 test('planJobs direct caller is timeline; live consumer is arbitrateWork in farm', () => {
   // Abigail 2026-12-21 ordered planner live: 12-basic-outside farmGate
-  // consumes KVPV_BOT_MANAGER.arbitrateWork; planJobs text stays timeline.
+  // consumes KVPV_BOT_MANAGER.arbitrateWork; planJobs text stays in
+  // timeline plus red-dot planner valuePerMin (lane4).
   const files = moduleFiles.filter(f =>
     /planJobs/.test(read(`esm/modules/${f}`)) && f !== '00-bot-manager.mjs');
-  assert.deepEqual(files, ['03-timeline.mjs']);
+  assert.deepEqual(files, ['01-red-dot-module.mjs', '03-timeline.mjs']);
   assert.ok(read('esm/modules/03-timeline.mjs').includes('function shadowPlan'));
   assert.ok(read('esm/modules/12-basic-outside.mjs').includes('arbitrateWork'));
+});
+
+test('planner live: context-brain orders blocking work by plan', () => {
+  // Round 36 was shadow-only; Abigail 2026-12-21 ordered planner
+  // live. Timeline shadowPlan still measures divergence; the live
+  // consumer is 43-context-brain remainingWork via planRemainingWork.
+  assert.ok(read('esm/modules/03-timeline.mjs').includes('function shadowPlan'));
+  assert.ok(read('esm/modules/43-context-brain.mjs').includes('planRemainingWork'));
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'a'},{source:'quest',id:'b'}],
+    deferred: [], excluded: [{source:'red_dot',id:'x'}],
+  }, {now, estimates: {'daily:a':{durationMs:60000,expectedValue:1},
+    'quest:b':{durationMs:60000,expectedValue:10}}});
+  assert.equal(planned.live, true);
+  assert.equal(planned.next, 'quest:b');
+  assert.ok(!planned.plannedOrder.includes('red_dot:x'));
 });
 
 test('isCommonScene usage bounded, adapter shape-checked', () => {
@@ -772,11 +792,12 @@ test('panel arbiter windows pinned against native cfg semantics', () => {
 
 test('notify listener sites bounded against broadcast cap', () => {
   // Round 44: client notify.event 2663 refs, broadcast queue cap 5
-  // drops oldest; bot notify.on sites 28. Listener work must stay
-  // cheap or events drop silently.
+  // drops oldest; bot notify.on sites 28 on lane11 tree, 41 on the
+  // integrated tree (other lanes' listeners). Listener work must
+  // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 30, `notify.on sites ${sites}`);
+  assert.ok(sites <= 41, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -786,4 +807,47 @@ test('netStatus socket recovery surface pinned', () => {
   const src = read('esm/modules/00-bot-manager.mjs');
   assert.ok(src.includes('function netStatus()'));
   assert.ok(src.includes('netStatus'));
+});
+
+test('bot-manager register ids unique, conflict rejects', () => {
+  // Round 46: client register(opcode) duplicate throws, autoEvent
+  // 4147 refs. Bot register ids far-scope/combat-dispatch unique;
+  // duplicate id different role rejects id-role-conflict.
+  const ids = [];
+  for (const f of moduleFiles) {
+    const m = read(`esm/modules/${f}`).match(/KVPV_BOT_MANAGER\?\.register\(\{id:'([^']+)'/g) || [];
+    for (const x of m) ids.push(x.split("'")[1]);
+  }
+  assert.equal(new Set(ids).size, ids.length, `register ids ${ids}`);
+  assert.ok(read('esm/modules/00-bot-manager.mjs').includes('id-role-conflict'));
+});
+
+test('live planner daily/quest jobs get reset deadline by default', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0); // 12:00 VN
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'a'}], deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plan[0].deadlineMs, Date.UTC(2026, 11, 20, 22, 0, 0));
+  assert.equal(planned.next, 'daily:a');
+});
+
+test('live planner uses owner-carried estimates, coverage counts them', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'a',durationMs:60000,expectedValue:2},
+               {source:'quest',id:'b'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.coverage.estimated, 1);
+  assert.equal(planned.coverage.ratio, 0.5);
+});
+
+test('live planner rank order: daily30 before red35 before misc50', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'unknown',id:'m'},{source:'red_dot',id:'r'},
+               {source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d','red_dot:r','unknown:m']);
 });

@@ -285,17 +285,17 @@ __esmLocal13=stop;
  W._Sa?.notify?.on?.(5112,S,ended);
 
  function remainingWork(){const items=[];try{
-  if(S.pending&&!S.pending.entered)items.push({id:'fight-team-boss-rally',label:'Chiến Đội boss rally',state:'actionable',reason:'rally_pending',nextAt:null,owner:'guild-boss'});
+  if(S.pending&&!S.pending.entered)items.push({id:'fight-team-boss-rally',label:'Chiến Đội boss rally',state:'actionable',reason:'rally_pending',nextAt:null,deadlineMs:Number(S.pending.until)||null,durationMs:60000,rank:30,owner:'guild-boss'});
   const m=model(),idxs=W._ft?._uph?.ins?.getAllAwdIdx?.();
   if(Array.isArray(idxs)&&typeof m?.getStateByIdx==='function')
    for(const idx of idxs)if(Number(m.getStateByIdx(idx))===1)
-    items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:'actionable',reason:'claimable',nextAt:null,owner:'guild-boss'});
+    items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:'actionable',reason:'claimable',nextAt:null,deadlineMs:null,durationMs:60000,rank:30,owner:'guild-boss'});
  }catch{}return{source:'guild-boss',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
  W.KVPV_GUILD_BOSS=Object.freeze({sync:tick,stop,remainingWork,active:__captureESMFunction((__esmLocal16=(()=>S.enabled&&!!S.pending)),"active"),priority:__captureESMFunction((__esmLocal17=(()=>S.enabled&&!!S.pending&&!S.pending.entered)),"priority"),
 
   status:__captureESMFunction((__esmLocal18=(()=>{let boss=null;try{const m=model();
  const idxs=W._ft?._uph?.ins?.getAllAwdIdx?.();
- boss={leftFightTm:m?.leftFightTm??null,inspireEndTime:m?.inspireEndTime??null,
+ boss={hasFightTeam:W._Ba?._a1?._h1?.inst?.hasFightTeam?.()===true,fightTeamId:W._Ba?._a1?._h1?.inst?.getMyFightTeamId?.()??null,leftFightTm:m?.leftFightTm??null,inspireEndTime:m?.inspireEndTime??null,resetEndTm:m?.resetEndTm??null,nativeAutoIn:m?.c_isAutoIn===true,
   curTeamPassLayer:m?.curTeamPassLayer??null,
   warbondClaimable:Array.isArray(idxs)&&typeof m?.getStateByIdx==='function'
    ?idxs.filter(idx=>Number(m.getStateByIdx(idx))===1).length:0};}catch{}

@@ -22,7 +22,7 @@ globalThis.__KVPV_OWN_ACTOR_ID = 'actor1';
 const claims = [];
 const svr = () => Math.floor(now / 1000);
 const states = { 5: 1, 10: 2 };
-const model = { inspireEndTime: 0, leftFightTm: 1, curTeamPassLayer: 12,
+const model = { inspireEndTime: 0, leftFightTm: 1, resetEndTm: 123456, c_isAutoIn: true, curTeamPassLayer: 12,
   c_isAutoIn: false, getStateByIdx: (i) => states[i] ?? 0 };
 globalThis._Ba = {
   _rJ: { _O$: { ins: { actorId: 'actor1', isDead: false } } },
@@ -58,4 +58,8 @@ test('status exposes fight-team boss summary', () => {
   assert.ok(b, 'boss summary present');
   assert.equal(b.leftFightTm, 1);
   assert.equal(b.warbondClaimable, 1);
+  assert.equal(b.hasFightTeam, true);
+  assert.equal(b.fightTeamId, '777');
+  assert.equal(b.resetEndTm, 123456);
+  assert.equal(b.nativeAutoIn, false);
 });

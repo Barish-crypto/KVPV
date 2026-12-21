@@ -316,3 +316,10 @@ Client: signDay/loginDay 0, checkDayTimer 4 + notify 5854.
 Vòng 56–57: plannerScorecard cổng live (>=20 mẫu hiệu dụng,
 >=10 sai số, MAE<=5p, EV>0) + mẫu từ decision confirmed.
 Lệnh Abigail 2026-12-21: planner làn 21 shadow->live.
+Vòng 58–59: cổng planner vào brief JSON + pack (26 mục); mẫu
+hiệu dụng suy giảm tuổi nửa đời 14 ngày như làn 21.
+Vòng 60–61: MAE EWMA α=0.35 vào cổng planner; plannerVerdict
+một dòng. Client không có activityScore/activeScore.
+Vòng 62–63: plannerByDomain + verdict nêu domain yếu nhất.
+Client stamina/vigor 0, energy 15 (không phải thể lực đo được).
+Vòng 64–65: EV/giờ planner; pack v5. Client titleId/curTitle 0.

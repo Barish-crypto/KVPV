@@ -204,6 +204,19 @@ try {
       + 'Ops health — ' + health.line);
     if (health.level === 'bad') failures++;
   } catch (_) {}
+  try {
+    const { plannerLiveDecision, plannerReadyStreak } = require('./ops-state.cjs');
+    if (ops && ops.planner) {
+      const decision = plannerLiveDecision(ops.planner);
+      const streak = plannerReadyStreak(ops.plannerHistory);
+      console.log((decision.enable && streak.ready ? 'OK   ' : 'WARN ') + 'Planner live — '
+        + (decision.enable
+          ? (streak.ready ? 'đủ điều kiện + streak ≥3 phút' : 'đủ điều kiện, chờ streak 3 phút (đang ' + Math.round(streak.spanMs / 1000) + 's)')
+          : decision.reasons.join(' · ')));
+    } else {
+      console.log('INFO Planner live: chưa có metrics thật (shadow đang gom mẫu)');
+    }
+  } catch (_) {}
   const cycleTrend = recoveryTrend(ops && ops.updateCycleHistory, { minWarnMs: 180000 });
   if (cycleTrend.level === 'warn') console.log('WARN Chu kỳ cập nhật đang chậm dần: p50 gần đây '
     + Math.round(cycleTrend.recentP50Ms / 1000) + 's so với trước ' + Math.round(cycleTrend.olderP50Ms / 1000) + 's');

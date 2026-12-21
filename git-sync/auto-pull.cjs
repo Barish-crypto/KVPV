@@ -32,7 +32,7 @@ function writeStatus(status,detail=''){
    const sync=readSyncState(root);
    const ops=buildOpsStatus({at:Date.now(),diskBuild:prev.diskBuild||'',commit:prev.commit||'',
      pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),
-     extensionStamp:prev.extensionStamp||'',lastGitCheck:{status,at:Date.now()},hostPid:prev.hostPid||null,recoveryHistory:prev.recoveryHistory||[],updateCycleMs:prev.updateCycleMs??null,updateCycleHistory:prev.updateCycleHistory||[],hostBootMs:prev.hostBootMs??null,hostBootHistory:prev.hostBootHistory||[]});
+     extensionStamp:prev.extensionStamp||'',lastGitCheck:{status,at:Date.now()},hostPid:prev.hostPid||null,recoveryHistory:prev.recoveryHistory||[],updateCycleMs:prev.updateCycleMs??null,updateCycleHistory:prev.updateCycleHistory||[],hostBootMs:prev.hostBootMs??null,hostBootHistory:prev.hostBootHistory||[],planner:prev.planner||null,plannerHistory:prev.plannerHistory||[]});
    fs.writeFileSync(opsFile,JSON.stringify(ops,null,2)+'\n');
  }catch(_){}
  console.log(data.at,status,data.detail);

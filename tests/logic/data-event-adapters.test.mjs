@@ -730,7 +730,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 4);
+  assert.equal(pack.version, 5);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -910,4 +910,85 @@ test('planner samples only from decisions, unconfirmed not effective', () => {
   assert.equal(card.effectiveSamples, 1);
   assert.equal(card.evOnTime, 20);
   assert.equal(card.maeMinutes, 1);
+});
+
+test('brief JSON carries planner gate and attendance', () => {
+  const header = 'day,exp_per_hour,coverage';
+  const json = buildBriefJson({
+    csv: [header, '2026-12-20,50,95'].join('\n'),
+    plannerSamples: [{ confirmed: true, plannedMinutes: 10, actualMinutes: 11, ev: 5, onTime: true, completed: true }],
+  });
+  assert.equal(json.planner.effectiveSamples, 1);
+  assert.equal(json.planner.liveReady, false);
+  assert.equal(json.attendance.daysPresent, 1);
+  assert.equal(buildBriefJson({ csv: '' }).planner, null);
+});
+
+test('planner gate decays old samples with 14-day half-life', () => {
+  const now = Date.parse('2026-12-21T12:00:00+07:00');
+  const mk = (at) => Array.from({ length: 20 }, () => ({
+    confirmed: true, plannedMinutes: 10, actualMinutes: 11, ev: 5, onTime: true, completed: true, at,
+  }));
+  assert.equal(plannerScorecard(mk(now), { now }).liveReady, true);
+  const old = plannerScorecard(mk(now - 14 * 86400000), { now });
+  assert.equal(old.weightedEffective, 10);
+  assert.equal(old.liveReady, false);
+});
+
+test('planner gate also checks EWMA MAE so recent sloppiness cannot hide', () => {
+  const good = Array.from({ length: 19 }, () => ({
+    confirmed: true, plannedMinutes: 10, actualMinutes: 10, ev: 5, onTime: true, completed: true,
+  }));
+  const recentBad = { confirmed: true, plannedMinutes: 10, actualMinutes: 40, ev: 5, onTime: true, completed: true };
+  const card = plannerScorecard([...good, recentBad]);
+  assert.equal(card.maeMinutes, 1.5);
+  assert.ok(card.maeEwmaMinutes > 5);
+  assert.equal(card.liveReady, false);
+  assert.ok(card.missing.some((m) => /MAE EWMA/.test(m)));
+});
+
+import { plannerVerdict } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('plannerVerdict one line, honest about missing gate parts', () => {
+  assert.match(plannerVerdict([]).text, /chưa qua cổng live.*thiếu 20 mẫu/);
+  const ready = plannerVerdict(Array.from({ length: 20 }, () => ({
+    confirmed: true, plannedMinutes: 10, actualMinutes: 11, ev: 5, onTime: true, completed: true,
+  })));
+  assert.match(ready.text, /sẵn sàng live/);
+});
+
+import { plannerByDomain } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('plannerByDomain separates weak domain from strong one', () => {
+  const mk = (domain, actual) => Array.from({ length: 10 }, () => ({
+    confirmed: true, domain, plannedMinutes: 10, actualMinutes: actual, ev: 5, onTime: true, completed: true,
+  }));
+  const out = plannerByDomain([...mk('event', 11), ...mk('daily-order', 25)]);
+  assert.equal(out.event.maeMinutes, 1);
+  assert.equal(out['daily-order'].maeMinutes, 15);
+  assert.equal(out.event.evOnTime, 50);
+});
+
+test('plannerVerdict names weakest domain when its EWMA exceeds gate', () => {
+  const mk = (domain, actual) => Array.from({ length: 10 }, () => ({
+    confirmed: true, domain, plannedMinutes: 10, actualMinutes: actual, ev: 5, onTime: true, completed: true,
+  }));
+  const verdict = plannerVerdict([...mk('event', 11), ...mk('daily-order', 25)]);
+  assert.equal(verdict.weakestDomain, 'daily-order');
+  assert.match(verdict.text, /Domain yếu nhất: daily-order/);
+});
+
+test('plannerScorecard EV per hour from actual minutes', () => {
+  const card = plannerScorecard(Array.from({ length: 10 }, () => ({
+    confirmed: true, plannedMinutes: 12, actualMinutes: 12, ev: 10, onTime: true, completed: true,
+  })));
+  assert.equal(card.evOnTime, 100);
+  assert.equal(card.evPerHour, 50);
+  assert.equal(plannerScorecard([]).evPerHour, null);
+});
+
+test('integration pack v5 catalogs planner and attendance', () => {
+  const pack = buildIntegrationPack();
+  assert.match(pack.api.planner, /plannerVerdict/);
+  assert.ok(pack.api.attendance);
 });

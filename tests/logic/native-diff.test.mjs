@@ -686,3 +686,47 @@ test('vòng 132: đường chứa $ segment', () => {
   for (const [p, r] of scanBotPaths(modulesDir)) if (p.includes('$')) { paths++; refs += r; }
   assert.equal(paths, 22); assert.equal(refs, 882);
 });
+
+test('vòng 141: plannerReadiness theo driftScore', () => {
+  const { plannerReadiness } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(plannerReadiness({ driftScore: 0, driftLevel: 'none', verdict: { level: 'ok' } }),
+    { ready: true, driftScore: 0, driftLevel: 'none', verdict: 'ok' });
+  assert.equal(plannerReadiness({ driftScore: 70, driftLevel: 'major', verdict: { level: 'broken' } }).ready, false);
+});
+
+test('vòng 142: plannerReadiness bundle chuẩn ready', () => {
+  const { plannerReadiness } = require('../../scripts/native-diff.cjs');
+  const r = plannerReadiness({ driftScore: 0, driftLevel: 'none', verdict: { level: 'ok' } });
+  assert.equal(r.ready, true);
+});
+
+test('vòng 143: plannerDriftWarning khi drift>0', () => {
+  const { plannerDriftWarning } = require('../../scripts/native-diff.cjs');
+  assert.equal(plannerDriftWarning({ driftScore: 0, driftLevel: 'none' }), null);
+  assert.ok(plannerDriftWarning({ driftScore: 70, driftLevel: 'major' }).includes('70'));
+});
+
+test('vòng 144: cảnh báo drift theo mức minor/major/critical', () => {
+  const { plannerDriftWarning } = require('../../scripts/native-diff.cjs');
+  for (const [score, level] of [[10,'minor'],[70,'major'],[270,'critical']])
+    assert.ok(plannerDriftWarning({ driftScore: score, driftLevel: level }).includes(level));
+});
+
+test('vòng 145: BARE_FREQ phủ đủ bare contracts', () => {
+  const { BARE_FREQ, BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(Object.keys(BARE_FREQ).sort(), [...BARE_CONTRACTS].sort());
+  assert.equal(BARE_FREQ._rtt, 83);
+});
+
+test('vòng 146: aux không phải Laya thì missing anchor', () => {
+  const { auxCheck } = require('../../scripts/native-diff.cjs');
+  const r = auxCheck('stage Event CLICK');
+  assert.ok(r.missing.includes('Laya'));
+  assert.ok(r.missing.includes('timer'));
+});
+
+test('vòng 147: auxCheck file Laya đủ anchor, file khác thiếu', () => {
+  const { auxCheck, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(auxCheck(AUX_ANCHORS.join(' ')).missing, []);
+  assert.ok(auxCheck('hello').missing.length >= 3);
+});

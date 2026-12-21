@@ -252,10 +252,6 @@ __esmLocal11=taskAllows;
     d.unlocked=d.shown&&d.featureOpen;
 
     const k=key(d,'challenge');d.attempts=Number(S.entryAttempts[k]||0);d.nextRetryAt=Number(S.entryNextAt[k]||0);d.sent=S.sent.has(k);
-    // Attempt cap is a cooldown, not a day-long ban: after it expires the
-    // trial (rank 6) must retry while remaining>0 (Abigail 2026-12-21
-    // 23:21 panel open, red dot, bot never entered).
-    if(d.attempts>=3&&d.nextRetryAt>0&&Date.now()>=d.nextRetryAt){delete S.entryAttempts[k];delete S.entryNextAt[k];d.attempts=0;d.nextRetryAt=0;}
 
     d.shownNotOpen=d.shown&&!d.featureOpen;d.excludeReason=d.forbidden?'no_touch_scene':!d.allowed?'not_allowlisted':!d.known?'unknown_times_row':!d.shown?'feature_not_shown':d.shownNotOpen?'feature_shown_not_open':!d.featureOpen?'feature_closed'
 
@@ -263,9 +259,9 @@ __esmLocal11=taskAllows;
 
       :!(Number.isSafeInteger(d.level)&&d.level>0)?'invalid_level':!d.taskAllowed?(isForbidden(taskLockTarget())?'task_locked_no_touch_scene':'task_locked')
 
-      :d.sent?'already_sent_today':Date.now()<d.nextRetryAt?'entry_backoff'
+      :d.sent?'already_sent_today':d.attempts>=3?'entry_attempt_cap'
 
-      :d.attempts>=3?'entry_attempt_cap':null;
+      :Date.now()<d.nextRetryAt?'entry_backoff':null;
 
     return d;
 
@@ -416,13 +412,7 @@ __esmLocal15=release;
       a.release?.('stage');
     }
 
-    else if(lease?.owner&&lease.tag!=='daily-trial'){
-      // Rank 6 trial preempts ordinary scene leases (daily/red/train);
-      // only a timed big-event hold (checked in tick) stays above it.
-      try{a.release?.(lease.owner);}catch(_){}
-      const after=a.status?.();
-      if(after?.owner&&after.tag!=='daily-trial')return false;
-    }
+    else if(lease?.owner&&lease.tag!=='daily-trial')return false;
 
     if(ownership&&ownership.acquire?.('daily-trial','combat',30000)!==true)return false;
 
@@ -789,14 +779,6 @@ __esmLocal40=hasPriority;
 
     refresh();
 
-    // Pho Ban panel open with trial remaining = user intent: clear the
-    // entry cooldown/cap so the bot enters now instead of idling behind
-    // refusals burned earlier in the day. Panel/user-UI never blocks
-    // trial dispatch (rank 6); entry closes the panel via scene change.
-    if(phoBanPanel()){let cleared=false;
-      for(const k of Object.keys(S.entryAttempts))if(S.entryAttempts[k]>=3){delete S.entryAttempts[k];delete S.entryNextAt[k];cleared=true;}
-      if(cleared)note('PANEL-OPEN-CLEAR-ENTRY-COOLDOWN',{map:currentMap()});}
-
     const {d,kind,cost,firstExcluded}=nextAction();
 
     if(!d){S.phase='WAITING';S.reason=firstExcluded?'no_available_challenge:'+firstExcluded.id+':'+firstExcluded.excludeReason:'no_available_challenge_or_affordable_sweep';release();return;}
@@ -837,13 +819,13 @@ __esmLocal40=hasPriority;
     }
     if(sentOk!==true){
       S.entryAttempts[requestKey]=attempt;
-      const nextRetryAt=Date.now()+(attempt===1?30000:attempt===2?120000:900000);
+      const nextRetryAt=attempt>=3?0:Date.now()+(attempt===1?30000:120000);
 
       S.entryNextAt[requestKey]=nextRetryAt;
 
       recordEntryFailure(d,sendError?'entry_send_error':'entry_refused_native',attempt,nextRetryAt);
 
-      S.phase='WAITING';S.reason=attempt>=3?'entry_attempt_cooldown:'+d.id:(sendError?'entry_send_error':'entry_refused_native');
+      S.phase='WAITING';S.reason=attempt>=3?'entry_attempt_cap:'+d.id:(sendError?'entry_send_error':'entry_refused_native');
 
       S.nextAt=Date.now()+3000;release();return;
 

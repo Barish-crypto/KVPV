@@ -457,7 +457,6 @@ function tick(){
    S.lastRetargetAt=now;
    const occ=Number(scope?.expectedOcc);
    let boss=nativeBoss(role,occ);
-   if(boss&&!targetEligible(scope,boss))boss=null;
    if(!boss){
     const rolesObj=W._C?._Ba?.instance?.getRoles?.()||{};
     const alive=[];
@@ -469,14 +468,12 @@ function tick(){
      for(const r of list){const p=pos(r);if(!a||!p)continue;const dd=Math.hypot(a.x-p.x,a.y-p.y);if(dd<bd){bd=dd;best=r;}}
      return best||list[0]||null;
     };
-    // Only an ELIGIBLE boss may be selected (Abigail live 2026-12-21: actor
-    // shuttled back/forth without targeting the boss). Picking the nearest
-    // type-1 wave mob made the wave fallback back off around that mob as it
-    // chased, forever, while the real boss was never targeted. A promoted
-    // second boss still passes eligible() via far-scope's generation latch.
+    // Prefer the occ the stage config advertises; fall back to the nearest live
+    // type-1 entity, because a Thiên Quan wave can hand off to a boss whose occ
+    // the config never advertised.
     const byOcc=[];
     if(occ>0)for(const r of alive)if(Number(r.property.get('occ'))===occ)byOcc.push(r);
-    boss=pick(byOcc.filter(r=>targetEligible(scope,r)))||pick(alive.filter(r=>targetEligible(scope,r)));
+    boss=pick(byOcc)||pick(alive);
    }
    if(boss){
     if(boss!==target)combat.setTarget(boss);
@@ -509,15 +506,8 @@ function tick(){
   // from where it stands, so never walk back to the boss core for that.
   const hpNow=target?.property?.get?.('hp'),
    absent=!target||target.isValid===false||(Array.isArray(hpNow)&&!(Number(hpNow[0])>0));
-  if(absent&&scope?.inside===true&&FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))){
-   // Hold position while no boss target (Abigail live 2026-12-21). This
-   // keeper's walk-to-core + exit-to-ring cycle plus 08's centre probe were
-   // two shuttle owners cancelling each other's paths: continuous
-   // back-and-forth movement with no boss target. Reacquire above selects
-   // the eligible boss straight from the client table; 08's probe remains
-   // the single bounded walk-in owner on a slow cadence.
-   stopOwnPath();S.offBandSince=0;S.reason='waiting_boss_hold_position';return;
-  }
+  if(absent&&mover&&typeof mover.moveTo==='function'&&scope?.inside===true&&
+     FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))&&resyncWalk(mover,role,Date.now()))return;
  }
  if(!mover||typeof mover.moveTo!=='function'||!targetOk){
   // Radial-only fallback: a live type-1 wave mob whose occ is not the

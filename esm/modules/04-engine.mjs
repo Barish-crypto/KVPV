@@ -6726,19 +6726,19 @@ __esmLocal13=status;
 
     
 
-    enableCrystal: false, // SOLO: requires a real 4-player team
+    enableCrystal: true, // main creates room, invites clone; clone accepts main invite
 
     crystalCheckMs: 60000,
 
-    crystalDifficulty: 0, 
+    crystalDifficulty: 3, // Chu Tuoc Canh (Abigail default) 
 
-    crystalMinPlayers: 4, 
+    crystalMinPlayers: 2, 
 
     crystalLeaderId: window.__KVPV_OWN_ACTOR_ID,
 
     crystalCloneIds: [], // SOLO: no clone accounts
 
-    crystalRequireExactTeam: true,
+    crystalRequireExactTeam: false,
 
     crystalTeamWaitMs: 180000,
 
@@ -11129,9 +11129,20 @@ __esmLocal208=crystalData;
 
     }
 
-    if (C.crystalRequireExactTeam &&
-
-        String(_Ba?._rJ?._O$?.ins?.actorId??'')!==String(C.crystalLeaderId)) return false;
+    const crystalMainId=String(C.tinhThanMainId||C.crystalLeaderId||'');
+    const crystalCloneId=String(C.tinhThanCloneId||C.crystalCloneIds?.[0]||'');
+    const crystalActorId=String(_Ba?._rJ?._O$?.ins?.actorId??'');
+    if (crystalActorId===crystalCloneId && crystalActorId!==crystalMainId) {
+      if (!common() || r.otherTeam || r.team6) return false;
+      const inbox=r.party.getAskLs?.(_Ba?._cm?.TeamTypeToFuncId?.[6]);
+      const invite=Array.isArray(inbox)?inbox.find(x=>Array.isArray(x)&&Number(x[1])===6&&String(x[5])===crystalMainId&&Number(x[4])===3):null;
+      if (!invite || typeof r.rooms.agrInviUSARoom!=='function') return false;
+      begin('crystal','waitingTeam',{ownTeam:false, fromInvite:true, difficulty:3, startSent:false});
+      r.rooms.agrInviUSARoom([6,invite[2],invite[4]]);
+      log('👥 Acc phụ nhận lời mời Thủ Hộ Thủy Tinh Chu Tước Cảnh từ acc chính');
+      return true;
+    }
+    if (crystalMainId && crystalActorId!==crystalMainId) return false;
 
     if (!common() || r.otherTeam || r.team6 ||
 
@@ -11249,6 +11260,14 @@ __esmLocal211=crystalLeaveOwnTeam;
 
       if (r.remaining<=0) {crystalLeaveOwnTeam(j,r);return finish(false,'Đã hết lượt',C.crystalCooldownMs);}
 
+      const crystalMainId=String(C.tinhThanMainId||C.crystalLeaderId||'');
+      const crystalCloneId=String(C.tinhThanCloneId||C.crystalCloneIds?.[0]||'');
+      if (r.leader && crystalCloneId && !(r.memberIds||[]).includes(crystalCloneId) &&
+          t-(k.inviteAt||0)>=3000 && typeof r.rooms.inviUserSARoom==='function') {
+        k.inviteAt=t;
+        r.rooms.inviUserSARoom([6,0,[Number(crystalCloneId)]]);
+        log('👥 Acc chính mời acc phụ vào Thủ Hộ Thủy Tinh Chu Tước Cảnh');
+      }
       const requiredIds=[String(C.crystalLeaderId),...(C.crystalCloneIds||[]).map(String)];
 
       const currentIds=r.memberIds||[];

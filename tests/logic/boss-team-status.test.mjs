@@ -68,4 +68,8 @@ test('status exposes boss-team summary', () => {
   assert.ok(b, 'bossTeam summary present');
   assert.equal(b.eligible2711, true);
   assert.equal(b.eligible2371, true);
+  assert.equal(b.challengePhyStren, 0);
+  assert.equal(b.helpPhyStren, 1);
+  assert.equal(b.strengthvalue, 1);
+  assert.equal(b.autoAgree, 0);
 });

@@ -27,3 +27,21 @@ isShow, rqEtScene, planJobs shadow, isCommonScene, getRoles,
 actorState). Harness 6 -> 42 tests. Integrated head `5129f654`
 absorbs through round 37; rounds 38-39 cherry-pick clean, harness
 42/42 on integrated tree.
+
+## Round 50 summary + integration recheck (2026-12-21)
+
+50 rounds, harness 6 -> 50 tests. Planner live rounds 47-49:
+planRemainingWork + context-brain consumer + reset deadline +
+owner estimates. Integrated head 41b462f0 absorbs through round 45;
+rounds 46-49 cherry-pick CONFLICTS in 00-bot-manager.mjs and the
+harness test (integration evolved both) plus generated bundles --
+main lane must merge planner live carefully, not blind cherry-pick.
+Not live-verified.
+
+## Round 51 merge prep
+
+Branch lane11-planner-merge head db8b1a8c on integrate d0b9972e:
+rounds 46-50 applied, conflicts resolved keeping both planner
+surfaces (arbitrateWork/livePlanRemainingWork + planRemainingWork
+context consumer), notify pins 25 ids/40 sites, harness 51/51.
+Full suite on merge tree + live verify still owed.

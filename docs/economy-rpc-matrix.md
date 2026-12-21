@@ -262,3 +262,37 @@ Chỉ UI/model; chặn panel 903/904/905 là lớp chính.
 
 status().plannerHints: cấm KNB/choice-box/pháo, reset 05:00.
 btnAddCoin vắng trong bot.
+
+## Cost APIs (vòng 67-68)
+
+getCostMoney/checkCostEnougth client có, bot chưa dùng; plannerHints v2.
+
+## Material APIs (vòng 69-70)
+
+plannerHints 11 trường; bot mới dùng getItemCountById.
+
+## Tổng kết 70 vòng (vòng 71)
+
+70 commit, 41 file, +1827/-291, 32 pin file.
+
+## Price (vòng 72)
+
+Hiển thị giá/nạp, bot không đọc.
+
+## Discount (vòng 73)
+
+UI giảm giá; bot 0, cấm mua giữ nguyên.
+
+## Coupon (vòng 74)
+
+Chỉ updateCoupon UI.
+
+## Voucher/Ticket (vòng 75)
+
+Không Voucher; Ticket là UI PvP.
+
+## WeekCard (vòng 76)
+
+GetWeekCardReward tồn tại, bot chưa claim; mua thẻ cấm.
+
+Đính chính: bot đã claim WeekCard rp606 gate hasWeekCard.

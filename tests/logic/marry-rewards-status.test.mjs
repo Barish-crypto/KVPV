@@ -20,7 +20,7 @@ globalThis.window = globalThis;
 globalThis.__KVPV_OWN_ACTOR_ID = '11111';
 let seasonClaims = 0, hasSeason = true;
 const model = { getWifeInfo: () => [1, 2, 'mate', 0], getSegAwdInfos: () => [],
-  getSegAwdState: () => 2, getDailyState: () => ({ seg: 9, state: 2 }),
+  getSegAwdState: () => 2, getCurScore: () => 42, getEverydayAwdInfos: () => [[1],[2]], getDailyState: () => ({ seg: 9, state: 2 }),
   hasDailyAwd: () => false, hasLastTimeReward: () => hasSeason };
 globalThis._Ba = {
   _rJ: { _O$: { ins: { actorId: '11111' } } },
@@ -43,4 +43,7 @@ test('status exposes marry summary', () => {
   assert.equal(m.seasonClaimable, true);
   assert.equal(m.dailyClaimable, false);
   assert.equal(m.mateOnline, true);
+  assert.equal(m.curScore, 42);
+  assert.equal(m.dailySeg, 9);
+  assert.equal(m.everydayRows, 2);
 });

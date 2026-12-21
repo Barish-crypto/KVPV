@@ -556,11 +556,45 @@ export function initialize(){
      return v;};
    return {v:2,exportedAt:serverNow(),summary:summary(),brainHealth:status().brainHealth,
      divergence:divergenceReport(),goals:goalReport(),selfTest:selfTest(),
+     // Schema plannerFeed cho làn 17 (vòng 55): feed rỗng mẫu.
+     plannerFeed:redact(plannerFeed([])),
      journal:redact(S.journal.slice(-200))};
  };
 
  // Tự kiểm bất biến (vòng 20): làn tích hợp/monitor gọi một chỗ để biết
  // lõi còn lành — domain allowlist, trần bộ nhớ, shadow nhất quán.
+ // Đầu vào cho planner toàn cục làn 21 (vòng 47, lệnh Abigail bật
+ // planner live): một chỗ gom giá trị việc đã học, cửa sổ sự kiện dự
+ // đoán, mục tiêu ì, verdict shadow — planner xếp việc, lõi chỉ cấp
+ // số đo server-confirmed.
+ const plannerFeed=(tasks)=>{
+   const now=serverNow();
+   const jobs=(Array.isArray(tasks)?tasks:[]).map(t=>{
+     const learned=S.arms[armKey('daily-order','default',keyOf(t?.id))];
+     const ev=S.events[keyOf(t?.id)]?predictEvent(t.id,now):null;
+     return {...t,learnedValue:learned?learned.ema/(1+(learned.vol||0)):null,
+       learnedSamples:learned?.n||0,
+       // Tin cậy giá trị học (vòng 52): mẫu nhiều + vol thấp = cao.
+       valueConfidence:learned?Math.max(0,Math.min(1,(learned.n/(learned.n+10))/(1+(learned.vol||0)))):0,
+       eventWindow:ev&&ev.nextAt?{nextAt:ev.nextAt,windowStart:ev.windowStart,windowEnd:ev.windowEnd,confidence:ev.confidence}:null,
+       // Độ khẩn (vòng 49): cửa sổ sự kiện mở trong 30 phút = 1,
+       // xa dần về 0 — planner cộng vào điểm xếp việc.
+       urgency:ev&&ev.windowStart?Math.max(0,Math.min(1,1-(ev.windowStart-now)/1800000)):0};
+   });
+   return {v:1,at:now,jobs,goals:goalReport(),staleGoals:goalReport().filter(g=>g.stale).map(g=>g.id),
+     divergence:divergenceReport(),signalHealth:status().signalHealth,
+     // Việc kế tiếp gợi ý (vòng 48): job giá trị học cao nhất chưa
+     // tới cửa sổ sự kiện — planner quyết cuối, đây chỉ là gợi ý đo.
+     // Điểm gợi ý (vòng 50): giá trị học nhân độ khẩn, planner vẫn
+     // quyết cuối theo rank/lease của nó.
+     nextSuggested:jobs.filter(j=>j.learnedValue!==null)
+       .sort((a,b)=>b.learnedValue*(1+b.urgency)-a.learnedValue*(1+a.urgency))[0]?.id||null,
+     perception:S.perception,unknownDiscoveries:status().unknownDiscoveries,
+     // Mẫu kẹt hiện tại (vòng 51): planner tránh/deprioritize việc
+     // thuộc module đang kẹt, kèm chiến lược thoát đã học.
+     stuck:diagnose(),
+     frequentUnknown:status().frequentUnknown};
+ };
  const selfTest=()=>{
    const checks=[];
    const add=(name,ok)=>checks.push({name,ok:!!ok});
@@ -574,6 +608,7 @@ export function initialize(){
    add('goals_valid',Object.values(S.goals).every(g=>PERCEIVE_FIELDS.includes(g.metric)&&Number.isFinite(g.target)));
    add('arm_vol_finite',Object.values(S.arms).every(a=>a.vol===undefined||Number.isFinite(a.vol)));
    add('events_capped',Object.values(S.events).every(e=>e.starts.length<=50));
+   add('planner_feed_v1',plannerFeed([]).v===1);
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({
@@ -593,6 +628,8 @@ export function initialize(){
    brainHealth:!S.brainTicks?'unknown':((S.brainTickTotalMs||0)/S.brainTicks)>50?'heavy':((S.brainTickTotalMs||0)/S.brainTicks)>10?'ok':'light',
    shadow:Object.fromEntries(Object.entries(S.shadow).map(([k,v])=>[k,{...v,divergenceRate:v.compared?v.diverged/v.compared:null}])),
    perceptionCompleteness:S.perception?PERCEIVE_FIELDS.filter(f=>S.perception[f]!==undefined).length/PERCEIVE_FIELDS.length:null,
+   // Planner sẵn sàng (vòng 54): có perception + ít nhất 1 arm daily.
+   plannerReady:!!S.perception&&Object.values(S.arms).some(a=>a.domain==='daily-order'),
  }))),"status");
  const snapshot=__captureESMFunction((__esmLocal10=(()=>JSON.parse(JSON.stringify({
    v:1,arms:S.arms,events:S.events,journal:S.journal,observed:S.observed,rejected:S.rejected,diagnoses:S.diagnoses,
@@ -673,7 +710,7 @@ export function initialize(){
  }
  W.KVPV_LEARNING=Object.freeze({observe,rank,pick,noteReason,diagnose,observeEvent,predictEvent,
    planDay,status,snapshot,restore,reset,perceive,setGoal,planGoal,discover,selfEvaluate,
-   perceiveNative,autoGoal,shadowCompare,ingestReasons,brainTick,divergenceReport,summary,goalReport,exportJournal,selfTest,goals:()=>Object.values(S.goals),discoveries:()=>Object.values(S.discoveries),perception:()=>S.perception,
+   perceiveNative,autoGoal,shadowCompare,ingestReasons,brainTick,divergenceReport,summary,goalReport,exportJournal,selfTest,plannerFeed,goals:()=>Object.values(S.goals),discoveries:()=>Object.values(S.discoveries),perception:()=>S.perception,
    setEnabled:v=>{S.enabled=!!v;return S.enabled;}});
  load().catch(()=>{});
  try{const brainTimer=setInterval(()=>{try{brainTick();}catch(_){}},60000);brainTimer?.unref?.();}catch(_){}

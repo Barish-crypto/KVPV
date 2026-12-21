@@ -106,4 +106,8 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /requests:S\.requests,ticks:S\.ticks,gateHits:S\.gateHits,gateCalls:S\.gateCalls/);
   assert.match(src, /liteCache\.ticks===S\.ticks/);
   assert.match(src, /statusCache\.tickBucket===Math\.floor\(S\.ticks\/10\)/);
+  assert.match(src, /value\.planner=Object\.freeze\(\{rank:10,blocking:value\.skipped\.length>0/);
+  assert.match(src, /action:value\.skipped\.length\?'close_after_dwell':'none'/);
+  assert.match(src, /planner:Object\.freeze\(\{rank:10,blocking:S\.skipped\.length>0,etaMs:liteEta\}\)/);
+  assert.match(src, /' · eta '\+Math\.ceil/);
 });

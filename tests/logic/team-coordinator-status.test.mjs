@@ -29,7 +29,7 @@ globalThis._Ba = {
     _q3t: { ins: {
       getHasTeams: () => true, getHasTeamByType: (t) => t === 4,
       getTeamAllMembers: () => [['11111'], ['22222']], getAskLs: () => null,
-      roomId: 'room4', roomMapId: 2641, isLeader: true, mapLve: 1,
+      roomId: 'room4', roomMapId: 2641, romAutoAgreState: 0, romPrivState: 0, keepTeam: true, isLeader: true, mapLve: 1,
     } },
     _u3t: { ins: { creSerAreRoom() {}, exitSerAreRoom: () => leaves++,
       inviUserSARoom() {}, agrInviUSARoom() {},
@@ -37,7 +37,7 @@ globalThis._Ba = {
     _vJ: { ins: { remainTimes: 1 } },
   },
   _qo: { _Ro: { ins: { fight: 1000 } } },
-  _htt: { _stt: { inst: { isopen: true, isHave: false, getEnterCD: () => 0 } } },
+  _htt: { _stt: { inst: { isopen: true, isHave: false, getEnterCD: () => 0, dayAssistCount: 3 } } },
 };
 globalThis._M = { ins: { getCfgById: () => [0, 0, [0]] } };
 globalThis.KVPV = { core: { scene: { status: () => ({}), statusLite: () => ({}) } } };
@@ -69,4 +69,10 @@ test('status exposes team summary', () => {
   assert.equal(t.hasTeam, true);
   assert.equal(t.teamtype, 4);
   assert.equal(t.isLeader, true);
+  assert.equal(t.romAutoAgreState, 0);
+  assert.equal(t.romPrivState, 0);
+  assert.equal(t.keepTeam, true);
+  assert.equal(coord.status().dragonBoat.isopen, true);
+  assert.equal(coord.status().dragonBoat.enterCD, 0);
+  assert.equal(coord.status().dragonBoat.dayAssistCount, 3);
 });

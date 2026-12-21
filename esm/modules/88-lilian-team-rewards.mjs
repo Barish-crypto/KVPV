@@ -299,7 +299,7 @@ __esmLocal20=stop;
   // always excluded; arena 1025 is unknown only when 300 needs it.
   function remainingWork(){
     const at=t(),items=[];
-    const item=(id,label,state,reason)=>items.push({id,label,state,reason,nextAt:null,owner:'lilian'});
+    const item=(id,label,state,reason)=>items.push({id,label,state,reason,nextAt:null,deadlineMs:null,durationMs:60000,rank:35,owner:'lilian'});
     const slice=(quality,unknownReason)=>({source:'lilian',actor,at,ttlMs:5000,
       enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items});
     if(!S.enabled){item('lilian','Lịch Luyện','excluded','manual_off');return slice('ok',null);}
@@ -404,11 +404,15 @@ __esmLocal20=stop;
   function guildSummary(){try{const fm=W._Ba?._We?._eJ?.inst;if(!fm)return null;
     const boxes=[...(Array.isArray(fm.mineBoxLst)?fm.mineBoxLst:[]),
       ...(Array.isArray(fm.tpBox)?fm.tpBox:[])];
-    return {fctId:fm.fctId??null,lv:fm.lv??null,ht:fm.ht??null,post:fm.post??null,members:Array.isArray(fm.mbLst)?fm.mbLst.length:0,
+    return {fctId:fm.fctId??null,lv:fm.lv??null,ht:fm.ht??null,post:fm.post??null,deadlineMs:null,durationMs:60000,rank:fm.rank??null,name:fm.name??null,members:Array.isArray(fm.mbLst)?fm.mbLst.length:0,
       blessing:!!fm.dialInfo?.[2],freeDial:Number(fm.dialInfo?.[3])||0,
       boxClaimable:boxes.filter(r=>Number(r?.[5])===4).length,
-      cpRemainingMs:Number(fm.cpInfo?.[0])||0};}catch{return null;}}
-  function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),guild:guildSummary(),locks:[...S.locks.entries()],
+      cpRemainingMs:Number(fm.cpInfo?.[0])||0,cpManCount:fm.cpManCount??null,bsHp:fm.bsHp??null,contri:W._Ba?._rJ?._O$?.ins?.contri??null};}catch{return null;}}
+  function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),guild:guildSummary(),lilianSummary:(()=>{try{const l=lian();return {
+    taskClaimable:Array.isArray(l?.tasks)?l.tasks.filter(r=>Number(r?.[1])===1).length:0,
+    dailyClaimable:Number(l?.getOtherValue?.(3))===1};}catch{return null;}})(),team:(()=>{try{const tm=team();return {
+    achievementClaimable:Array.isArray(tm?.fightTeamCopyAchievement)?tm.fightTeamCopyAchievement.filter(r=>Number(r?.[2])===1).length:0,
+    taskClaimable:tm?._wzn?Object.values(tm._wzn).filter(r=>Number(r?.[2])===1).length:0};}catch{return null;}})(),locks:[...S.locks.entries()],
     sentLastHour:S.sentAt.filter(x=>t()-(Number.isFinite(x)?x:x.at)<60*60*1000).length,acked:S.acked,
     retryCounts:Object.fromEntries(S.retryCounts),exhausted:[...S.exhausted],lastError:S.lastError};}
 __esmLocal21=status;

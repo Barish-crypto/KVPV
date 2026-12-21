@@ -497,6 +497,12 @@ __esmLocal8=attach;
         /\bchap nhan ung\s*[:]?\s*\d/.test(paidScan)||
         /\bxac nhan ung\s*[:]?\s*\d/.test(paidScan)||
         /\bdong y ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthong qua ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bphe duyet ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bchap thuan ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bung thuan ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthuan ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bnhat tri ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.
@@ -617,6 +623,13 @@ __esmLocal13=beforeTask;
       skipped:S.skipped.map(x=>Object.freeze({...x,
         dwellMs:Math.max(0,Date.now()-(S.skipSeen.get(x.id)?.since??Date.now()))})),
       history:S.history.map(x=>Object.freeze({...x}))};
+    // Planner signal (lane 21 consumer): popup rank 10 blocks scene/quick
+    // use until dwell-close; etaMs = longest remaining dwell among skipped.
+    value.planner=Object.freeze({rank:10,blocking:value.skipped.length>0,
+      action:value.skipped.length?'close_after_dwell':'none',
+      etaMs:value.skipped.length?Math.max(...value.skipped.map(x=>
+        Math.max(0,S.skippedCloseMs-x.dwellMs))):0,
+      ids:Object.freeze(value.skipped.map(x=>x.id))});
     // Cached value is shared across reads: freeze so a caller mutating
     // value.history/skipped cannot corrupt later reads.
     Object.freeze(value.skipped);Object.freeze(value.history);Object.freeze(value);
@@ -635,9 +648,13 @@ __esmLocal14=status;
        liteCache.reason===S.reason&&liteCache.requests===S.requests&&
        liteCache.enabled===S.enabled&&liteCache.disconnectAuto===S.disconnectAuto&&liteCache.ticks===S.ticks)
       return liteCache.value;
+    const liteEta=S.skipped.length?Math.max(...S.skipped.map(x=>{
+      const dwell=Math.max(0,Date.now()-(S.skipSeen.get(x.id)?.since??Date.now()));
+      return Math.max(0,S.skippedCloseMs-dwell);})):0;
     const value={enabled:S.enabled,reason:S.reason,requests:S.requests,ticks:S.ticks,gateHits:S.gateHits,gateCalls:S.gateCalls,
       disconnectAuto:S.disconnectAuto,
-      skipped:Object.freeze(S.skipped.slice(0,8).map(x=>x.id+':'+x.reason))};
+      skipped:Object.freeze(S.skipped.slice(0,8).map(x=>x.id+':'+x.reason)),
+      planner:Object.freeze({rank:10,blocking:S.skipped.length>0,etaMs:liteEta})};
     Object.freeze(value);
     liteCache={skipped:S.skipped,length:S.skipped.length,reason:S.reason,
       requests:S.requests,enabled:S.enabled,disconnectAuto:S.disconnectAuto,ticks:S.ticks,value};
@@ -654,7 +671,8 @@ __esmLocal14=status;
         ' '+Math.floor(Math.max(0,Date.now()-(S.skipSeen.get(x.id)?.since??Date.now()))/1000)+'s').join(', ');
     const value=('popup '+(S.enabled?S.reason:'stopped')+' · requests '+S.requests+
       (S.gateCalls?' · gate '+S.gateHits+'/'+S.gateCalls:'')+(S.ticks?' · tick '+S.ticks+' act '+Math.round(S.requests/S.ticks*100)+'%':'')+
-      (wait?' · chờ: '+wait:' · không chờ')).slice(0,240);
+      (wait?' · chờ: '+wait+' · eta '+Math.ceil(Math.max(...S.skipped.map(x=>
+        Math.max(0,S.skippedCloseMs-Math.max(0,Date.now()-(S.skipSeen.get(x.id)?.since??Date.now())))))/1000)+'s':' · không chờ')).slice(0,240);
     summaryCache={skipped:S.skipped,length:S.skipped.length,reason:S.reason,
       requests:S.requests,enabled:S.enabled,gateCalls:S.gateCalls,tickBucket:Math.floor(S.ticks/10),value};
     return value;}

@@ -610,20 +610,11 @@ __esmLocal49=attach;
 
     if(invite){const joinKey=s.key+'/join/'+invite[2];if(s.type===2)sendRetry(joinKey,'agrInviUSARoom',[s.type,invite[2],invite[4]],1000,10);else send(joinKey,'agrInviUSARoom',[s.type,invite[2],invite[4]]);S.reason='waiting_join_ack';}
     else if(s.type===2){
-     // If the server accepted the main's quick-invite request but did not
-     // publish an inbox row, use the game's native public-room list/apply
-     // route as a fallback. Match only this configured main's exact EXP room.
-     const rooms=Array.isArray(p?.roomList)?p.roomList:[];
-     const row=rooms.find(__captureESMFunction((__esmLocal69=(r=>Array.isArray(r)&&Number(r[2])===2&&String(r[9])===s.leader&&Number(r[4])===s.tier&&Number(r[5])<4)),""));
-     if(row&&typeof rpc()?.applySerAreRoom==='function'){
-      const roomId=String(row[1]),key=s.key+'/apply-room/'+roomId;
-      if(sendRetry(key,'applySerAreRoom',[2,Number(s.leader),Number(row[1]),s.tier],2000,3))S.reason='waiting_main_room_apply_ack';
-      else S.reason=(S.actionAttempts[key]||0)>=3?'room_apply_ack_timeout_no_retry':'waiting_main_room_apply_retry';
-     }else{
-      const key=s.key+'/room-list';
-      if(typeof rpc()?.getRoomList==='function'&&sendRetry(key,'getRoomList',[2,0,20],2000,10))S.reason='waiting_exp_room_list';
-      else S.reason=rooms.length?'waiting_main_exp_room_in_list':'waiting_exp_room_list';
-     }
+     // Abigail EXP flow is strictly main creates room -> main invites ->
+     // clone accepts that invitation. Never let the clone discover/apply
+     // to the room itself; that bypasses the invite step and can race the
+     // main before its room/invite state is authoritative.
+     S.reason='clone_waiting_main_invitation';
     }else S.reason='waiting_leader_invitation';
 
    }return;
@@ -658,7 +649,7 @@ __esmLocal49=attach;
       if(s.abortTries>=6){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.reason='exp_abort_exit_timeout_cleared';announce();return;}
       s.abortAt=Date.now();s.abortTries++;rpc()?.exitSerAreRoom?.([2]);}
      S.reason='exp_clone_invitation_timeout_exit';return;}}
-    if(s.type===2&&Date.now()-S.applyListAt>=2500&&typeof rpc()?.getApplyList==='function'){S.applyListAt=Date.now();rpc().getApplyList([2]);}
+    if(s.type!==2&&Date.now()-S.applyListAt>=2500&&typeof rpc()?.getApplyList==='function'){S.applyListAt=Date.now();rpc().getApplyList([2]);}
     const missing=s.ids.filter(__captureESMFunction((__esmLocal71=(id=>id!==actor&&!ids.includes(id))),""));let inviteSent=false;
     if(missing.length&&typeof rpc()?.inviUserSARoom!=='function'){S.reason='missing_invite_rpc';return;}
     for(const id of missing)if(s.type===2){
@@ -668,7 +659,7 @@ __esmLocal49=attach;
      if(sendRetry(s.key+'/invite/'+rid+'/'+id,'inviUserSARoom',[s.type,0,[Number(id)]],1000,10))inviteSent=true;
     }else inviteSent=send(s.key+'/invite/'+rid+'/'+id,'inviUserSARoom',[s.type,1,[Number(id)]])||inviteSent;
 
-   for(const row of p.applyList||[])if(s.ids.includes(String(row?.[0])))send(s.key+'/approve/'+rid+'/'+row[0],'agreAplySARoom',[s.type,Number(row[0])]);
+   for(const row of s.type===2?[]:p.applyList||[])if(s.ids.includes(String(row?.[0])))send(s.key+'/approve/'+rid+'/'+row[0],'agreAplySARoom',[s.type,Number(row[0])]);
 
    S.reason=inviteSent?'waiting_clone_invitation_ack':missing.length?'waiting_clone_invitation_retry':'waiting_exact_tool_roster';return;
 
@@ -733,16 +724,16 @@ __esmLocal78=receive;
 
 
  function remainingWork(){const items=[];try{
-  if(S.session)items.push({id:'team-session:'+S.session.type,label:'Đội type '+S.session.type,state:'actionable',reason:S.reason,nextAt:null,owner:'team-coordinator'});
-  if(S.boatSession)items.push({id:'team-boat',label:'Thuyền rồng',state:'actionable',reason:S.boatReason,nextAt:null,owner:'team-coordinator'});
-  if(S.lanhdiaSession)items.push({id:'team-lanhdia',label:'Lãnh Địa đội',state:'actionable',reason:S.lanhdiaReason,nextAt:null,owner:'team-coordinator'});
+  if(S.session)items.push({id:'team-session:'+S.session.type,label:'Đội type '+S.session.type,state:'actionable',reason:S.reason,nextAt:null,deadlineMs:null,durationMs:60000,rank:30,owner:'team-coordinator'});
+  if(S.boatSession)items.push({id:'team-boat',label:'Thuyền rồng',state:'actionable',reason:S.boatReason,nextAt:null,deadlineMs:null,durationMs:60000,rank:30,owner:'team-coordinator'});
+  if(S.lanhdiaSession)items.push({id:'team-lanhdia',label:'Lãnh Địa đội',state:'actionable',reason:S.lanhdiaReason,nextAt:null,deadlineMs:null,durationMs:60000,rank:30,owner:'team-coordinator'});
  }catch{}return{source:'team-coordinator',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
  W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,setLanhDiaPair,remainingWork,status:__captureESMFunction((__esmLocal79=(()=>{let team=null;try{const p=party();
  const types=[1,2,4,5,6,7,8,9,10].filter(t=>p?.getHasTeamByType?.(t)===true);
  team={hasTeam:p?.getHasTeams?.()===true,teamtype:p?.teamtype??types[0]??null,
-  roomId:p?.roomId??null,roomMapId:p?.roomMapId??null,isLeader:p?.isLeader===true,
+  roomId:p?.roomId??null,roomMapId:p?.roomMapId??null,romAutoAgreState:p?.romAutoAgreState??null,romPrivState:p?.romPrivState??null,keepTeam:p?.keepTeam===true,isLeader:p?.isLeader===true,
   members:members().length};}catch{}
- return {enabled:S.enabled,reason:S.reason,lastError:S.error,team,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'};})),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],actionAt:S.actionAt,actionAttempts:S.actionAttempts,actionGen:S.actionGen,seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,leaveAt:S.leaveAt,leaveTries:S.leaveTries,startKey:S.startKey,startAt:S.startAt,startTries:S.startTries,boatEnterKey:S.boatEnterKey,boatEnterAt:S.boatEnterAt,boatEnterTries:S.boatEnterTries,expFailUntil:S.expFailUntil}))),"_handoff")});
+ return {enabled:S.enabled,reason:S.reason,lastError:S.error,team,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession,isopen:boat()?.isopen===true,enterCD:boat()?.getEnterCD?.()??null,coin:boat()?.dragonBoatCoin??null,dayAssistCount:boat()?.dayAssistCount??null},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'};})),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],actionAt:S.actionAt,actionAttempts:S.actionAttempts,actionGen:S.actionGen,seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,leaveAt:S.leaveAt,leaveTries:S.leaveTries,startKey:S.startKey,startAt:S.startAt,startTries:S.startTries,boatEnterKey:S.boatEnterKey,boatEnterAt:S.boatEnterAt,boatEnterTries:S.boatEnterTries,expFailUntil:S.expFailUntil}))),"_handoff")});
 
  S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

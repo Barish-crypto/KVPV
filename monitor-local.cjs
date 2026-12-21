@@ -54,7 +54,9 @@ function readOpsStatus() {
       pending: ops.pending?.sha ? String(ops.pending.sha).slice(0, 12) : null,
       failed: ops.failed?.sha ? String(ops.failed.sha).slice(0, 12) : null,
       spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
-      lastGitCheck: ops.lastGitCheck?.status ? String(ops.lastGitCheck.status).slice(0, 40) : null
+      lastGitCheck: ops.lastGitCheck?.status ? String(ops.lastGitCheck.status).slice(0, 40) : null,
+      planner: ops.planner && typeof ops.planner === 'object' ? ops.planner : null,
+      plannerDecision: (() => { try { return ops.planner ? require('./live/ops-state.cjs').plannerLiveDecision(ops.planner) : null; } catch (_) { return null; } })()
     };
   } catch (_) { return null; }
 }

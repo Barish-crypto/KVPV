@@ -276,7 +276,8 @@ enabled=false;ready.clear();if(timer!=null){(__getKVPV13()?.timers?.clearInterva
     status(){
 __esmLocal21=__captureESMMethod(this,"status","init");
 return {enabled,activation,actor:refreshActor(),activationReason,chargedConsumed,nativeRequests,ackTimeouts,activationStats:{requests:nativeRequests,confirmed:activationConfirmed,ackTimeouts,rate:nativeRequests?Math.round(activationConfirmed/nativeRequests*1000)/1000:null},
-summary:{healthy:!(nativeRequests>=3&&activationConfirmed/nativeRequests<0.3),requests:nativeRequests,confirmed:activationConfirmed},lastRequestAt,nativeKitOnly:true,transformed:transformed(),clientCooldownMs:null,selections,skillSource:'current_native_model',matchedSkills:this.skills(),skillCoordinators:skillCoordinators().map(__captureESMFunction((__esmLocal22=(s=>s.mode||s.scope||'pvp')),"")),visual:{factor:null,calls:0,applied:0,unavailable:0,visualOnly:false,nativeSpeedPreserved:true},lastError,
+summary:{healthy:!(nativeRequests>=3&&activationConfirmed/nativeRequests<0.3),requests:nativeRequests,confirmed:activationConfirmed},
+remainingWork:[{key:'transform',rank:20,state:transformed()?'active':'ready',ev:10,durationMs:1000,nextAt:Date.now(),actionable:true}],lastRequestAt,nativeKitOnly:true,transformed:transformed(),clientCooldownMs:null,selections,skillSource:'current_native_model',matchedSkills:this.skills(),skillCoordinators:skillCoordinators().map(__captureESMFunction((__esmLocal22=(s=>s.mode||s.scope||'pvp')),"")),visual:{factor:null,calls:0,applied:0,unavailable:0,visualOnly:false,nativeSpeedPreserved:true},lastError,
       note:'Uses the game native transformation skill selection, cooldown, range and animation speed. No client-side skill-speed override or purchases.'};}});
 
   schedule();

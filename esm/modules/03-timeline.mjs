@@ -80,9 +80,9 @@ export function initialize(){
 
   const W=window,NS=W.KVPV||(W.KVPV={});
 
-  if(NS.timeline?.version==='10.2.22')return;
+  if(NS.timeline?.version==='10.2.23')return;
 
-  const config={enabled:true, activeHoldMs:90000, maxPreview:12,
+  const config={enabled:true, plannerLive:true, activeHoldMs:90000, maxPreview:12,
 
     leadMinutes:{
 
@@ -277,6 +277,17 @@ __esmLocal8=isReady;
 __esmLocal9=occurrences;
 
 
+  // Abigail 2026-12-21: planner is a live consumer, bounded: it only
+  // reorders ready/active-or-soon events, never creates a sender, and
+  // falls back to the old order when its measured EV delta is negative.
+  function plannerRank(atMs,cfg){
+    if(!config.plannerLive)return null;
+    try{
+      const shadow=shadowPlan({atMs,flags:cfg});
+      if(!shadow||shadow.evDelta<0)return null;
+      return new Map(shadow.plannedOrder.map((key,i)=>[key,i]));
+    }catch(_){return null;}
+  }
   function activeAuto({atMs:atMsIn,flags:cfg=null}={}){
 
     if(!config.enabled)return [];
@@ -296,7 +307,9 @@ __esmLocal9=occurrences;
 
     })),"usable");
 
+    const rank=plannerRank(atMs,cfg);
     return all.filter(__captureESMFunction((__esmLocal13=(x=>n>=x.start&&n<x.end&&usable(x))),"")).sort(__captureESMFunction((__esmLocal14=((a,b)=>
+      (rank?(rank.get(a.key)??999)-(rank.get(b.key)??999):0)||
 
       // Both rows are open right now, so the configured importance decides.
       // "Ends soonest" used to outrank it and made the EVENT_SCHEDULE priority
@@ -319,6 +332,7 @@ __esmLocal11=activeAuto;
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
 
     const skips=new Set(excludeKeys);
+    const rank=plannerRank(atMs,cfg);
 
     for(const e of all.slice().sort(__captureESMFunction((__esmLocal16=((a,b)=>{
 
@@ -328,7 +342,9 @@ __esmLocal11=activeAuto;
       // Between two open events the EVENT_SCHEDULE priority decides; between two
       // upcoming ones the deadline (nearest start) still wins, because missing a
       // window is worse than doing a less important one first.
-      return Number(activeB)-Number(activeA)||(activeA?a.priority-b.priority:a.start-b.start)||
+      return Number(activeB)-Number(activeA)||
+        (rank&&activeA===activeB?(rank.get(a.key)??999)-(rank.get(b.key)??999):0)||
+        (activeA?a.priority-b.priority:a.start-b.start)||
 
         (activeA?a.end-b.end:0)||a.key.localeCompare(b.key);
 
@@ -573,11 +589,12 @@ __esmLocal15=reservation;
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
     const shadow=shadowPlan({atMs,flags:cfg});
 
-    return {version:'10.2.22',enabled:config.enabled,scheduleLoaded:registered.length>0,
+    return {version:'10.2.23',enabled:config.enabled,scheduleLoaded:registered.length>0,
 
       eventSlots:registered.length,vietnamDate:clock.key,vietnamTime:clock.hhmm,
 
       reservation:reservation({atMs,flags:cfg}),shadowPlan:shadow,shadowSummary:shadow?.summary||null,
+      plannerLive:{enabled:config.plannerLive,mode:'bounded_reorder',evDelta:shadow?.evDelta??null,verdict:shadow?.verdict||null,plannedOrder:shadow?.plannedOrder||[]},
 
       // Same order the reservation uses, so the panel shows which event would
       // actually win instead of the raw schedule order.
@@ -591,7 +608,7 @@ __esmLocal15=reservation;
 __esmLocal17=status;
 
 
-  NS.timeline=Object.freeze({version:'10.2.22',config,setSchedule,setReadiness,
+  NS.timeline=Object.freeze({version:'10.2.23',config,setSchedule,setReadiness,
 
     activeAuto,reservation,shadowPlan,observeCompletion,observeRemainingWork,status,start(){
 __esmLocal22=__captureESMMethod(this,"start","init");

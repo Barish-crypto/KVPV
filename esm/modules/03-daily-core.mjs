@@ -816,13 +816,13 @@ return true;}
     hongHoangRetargetMs: 4000,
     hongHoangRetryMs: 30000, // retry inside the 15-min window, not after it
     
-    enableCrystal: false, // SOLO: requires a real 4-player team
+    enableCrystal: true, // main creates room, invites clone; clone accepts main invite
     crystalCheckMs: 60000,
-    crystalDifficulty: 0, 
-    crystalMinPlayers: 4, 
+    crystalDifficulty: 3, // Chu Tuoc Canh (Abigail default) 
+    crystalMinPlayers: 2, 
     crystalLeaderId: window.__KVPV_OWN_ACTOR_ID,
     crystalCloneIds: [], // SOLO: no clone accounts
-    crystalRequireExactTeam: true,
+    crystalRequireExactTeam: false,
     crystalTeamWaitMs: 180000,
     crystalStartTimeoutMs: 65000,
     crystalCooldownMs: 300000,
@@ -3322,8 +3322,20 @@ __esmLocal149=crystalData;
       log('👥 Tiếp quản phòng Thủ Hộ Thủy Tinh hiện có');
       return true;
     }
-    if (C.crystalRequireExactTeam &&
-        String(_Ba?._rJ?._O$?.ins?.actorId??'')!==String(C.crystalLeaderId)) return false;
+    const crystalMainId=String(C.tinhThanMainId||C.crystalLeaderId||'');
+    const crystalCloneId=String(C.tinhThanCloneId||C.crystalCloneIds?.[0]||'');
+    const crystalActorId=String(_Ba?._rJ?._O$?.ins?.actorId??'');
+    if (crystalActorId===crystalCloneId && crystalActorId!==crystalMainId) {
+      if (!common() || r.otherTeam || r.team6) return false;
+      const inbox=r.party.getAskLs?.(_Ba?._cm?.TeamTypeToFuncId?.[6]);
+      const invite=Array.isArray(inbox)?inbox.find(x=>Array.isArray(x)&&Number(x[1])===6&&String(x[5])===crystalMainId&&Number(x[4])===3):null;
+      if (!invite || typeof r.rooms.agrInviUSARoom!=='function') return false;
+      begin('crystal','waitingTeam',{ownTeam:false, fromInvite:true, difficulty:3, startSent:false});
+      r.rooms.agrInviUSARoom([6,invite[2],invite[4]]);
+      log('👥 Acc phụ nhận lời mời Thủ Hộ Thủy Tinh Chu Tước Cảnh từ acc chính');
+      return true;
+    }
+    if (crystalMainId && crystalActorId!==crystalMainId) return false;
     if (!common() || r.otherTeam || r.team6 ||
         !Number.isFinite(r.remaining) || r.remaining<=0 ||
         !r.mark || (C.crystalNoMerge && r.merge)) return false;
@@ -3384,6 +3396,14 @@ __esmLocal152=crystalLeaveOwnTeam;
       if (r.inBattle) {j.step='fighting';j.at=t;return;}
       if (!r.team6) return finish(false,'Đã rời phòng Thủ Hộ Thủy Tinh',C.crystalCooldownMs);
       if (r.remaining<=0) {crystalLeaveOwnTeam(j,r);return finish(false,'Đã hết lượt',C.crystalCooldownMs);}
+      const crystalMainId=String(C.tinhThanMainId||C.crystalLeaderId||'');
+      const crystalCloneId=String(C.tinhThanCloneId||C.crystalCloneIds?.[0]||'');
+      if (r.leader && crystalCloneId && !(r.memberIds||[]).includes(crystalCloneId) &&
+          t-(k.inviteAt||0)>=3000 && typeof r.rooms.inviUserSARoom==='function') {
+        k.inviteAt=t;
+        r.rooms.inviUserSARoom([6,0,[Number(crystalCloneId)]]);
+        log('👥 Acc chính mời acc phụ vào Thủ Hộ Thủy Tinh Chu Tước Cảnh');
+      }
       const requiredIds=[String(C.crystalLeaderId),...(C.crystalCloneIds||[]).map(String)];
       const currentIds=r.memberIds||[];
       const exactTeam=requiredIds.length===4 && new Set(requiredIds).size===4 &&
@@ -4252,6 +4272,8 @@ __esmLocal228=begin;
     if(k==='daotri')unwatchDaoFishAck();
     syncCompletedDay();
     if (ok) completed[k] = (completed[k] || 0) + 1;
+    {const p=successRate.get(k),v=ok?1:0;successRate.set(k,p?{rate:p.rate*0.8+v*0.2,n:p.n+1}:{rate:v,n:1});}
+    if(ok&&job?.started){const d=now()-job.started;if(d>=1000&&d<=7200000){const p=learnedDuration.get(k);learnedDuration.set(k,p?{ms:Math.round(p.ms*0.65+d*0.35),n:p.n+1}:{ms:d,n:1});}}
     if (blockFor) blocks[k] = now() + blockFor;
     log(`${ok ? '✅' : '⚠️'} ${k}: ${msg}`);
     job = null;
@@ -5165,6 +5187,8 @@ __esmLocal271=reset;
   // owned by 04-engine/red-dot, so API presence means owner loaded and
   // per-job config-off is the recorded policy exclusion.
   const unknownSince=new Map();
+  const learnedDuration=new Map(); // EWMA ms + samples per job type, planner feed
+  const successRate=new Map(); // EWMA ok-rate per job type, planner EV
   function remainingWork(){
     const at=now(),items=[],seen=new Set();
     for(const [k,first] of unknownSince)if(at-first>86400000)unknownSince.delete(k);
@@ -5185,7 +5209,22 @@ __esmLocal271=reset;
         if(first===undefined)unknownSince.set(key,at);
         else if(at-first>600000){state='deferred';nextAt=at+60000;reason='unknown_stale_deferred:'+reason;}
       }else for(const k of unknownSince.keys())if(k.startsWith(id+'/'))unknownSince.delete(k);
-      items.push({id,label,state,reason,nextAt,owner:'daily'});};
+      // Planner fields (lane 21 live consumer): when to run, by when,
+      // how long, how much it is worth. Timed = slot end/length, EV 20;
+      // untimed = 17:00 VN close, 15m prior, EV 10.
+      const plan=()=>{
+        const c=vnClock(),minute=c.h*60+c.min+c.sec/60,slots=TIMED_SLOTS[id];
+        let endMinute=minute<1020?1020:1020+1440,durationMs=900000,ev=10;
+        if(slots){ev=20;let best=null;
+          for(let off=0;off<=1;off++)for(const [a,b] of slots){
+            const end=off*1440+b;
+            if(end>minute&&(best===null||end<best)){best=end;durationMs=(b-a)*60000;}}
+          if(best!==null)endMinute=best;}
+        const learned=learnedDuration.get(id);if(learned)durationMs=Math.min(Math.max(learned.ms,60000),durationMs*1.5);
+        const sr=successRate.get(id);if(sr)ev=Math.round(ev*(0.5+0.5*sr.rate)*10)/10;
+        const releaseAt=nextAt??at,deadlineAt=at+Math.max(0,endMinute-minute)*60000,slackMs=Math.round(deadlineAt-releaseAt-durationMs);
+        return {releaseAt,deadlineAt,slackMs,feasible:slackMs>=0,durationMs:Math.round(durationMs),durationSamples:learned?.n||0,ev,successRate:sr?Math.round(sr.rate*100)/100:null,successSamples:sr?.n||0};};
+      items.push({id,label,state,reason,nextAt,owner:'daily',...plan()});};
     const slice=(quality,unknownReason)=>({source:'daily',actor,at,ttlMs:3000,
       enabled:true,manualOff:false,quality,unknownReason,items});
     try{
@@ -5417,6 +5456,7 @@ __esmLocal271=reset;
     releaseStaleJob();
     for(const k of Object.keys(blocks))if(blocks[k]<=now())delete blocks[k];
     const hong=job?.type==='honghoang'?hongData():null;
+    const rwItems=remainingWork().items.filter(i=>i.state==='actionable');
     const out={running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',
       hongHoangJob:hong?{
         step:job.step,count:hong.count,max:hong.max,
@@ -5454,6 +5494,12 @@ __esmLocal271=reset;
       summary:`job=${job?.type||'none'} done=${Object.values(completed).reduce((a,b)=>a+b,0)} unknown=${unknownSince.size}`,
       health:unknownSince.size||Object.keys(watchdogFails).length?'warn':'ok',
       nextDueInMs:Math.min(...Object.values(due).filter(v=>v>now()),Infinity)===Infinity?null:Math.min(...Object.values(due).filter(v=>v>now()))-now(),
+      learnedJobs:learnedDuration.size,
+      durationSamples:[...learnedDuration.values()].reduce((a,v)=>a+v.n,0),
+      avgSuccessRate:successRate.size?Math.round([...successRate.values()].reduce((a,v)=>a+v.rate,0)/successRate.size*100)/100:null,
+      successSamples:[...successRate.values()].reduce((a,v)=>a+v.n,0),
+      urgentCount:rwItems.filter(i=>i.slackMs<900000).length,
+      minSlackMs:rwItems.length?Math.min(...rwItems.map(i=>i.slackMs)):null,
       cpSceneStates:Object.fromEntries([21,68,44,22].map(t=>[t,boss()?.getCpSceneStateByType?.(t)??null])),
       questNative:(()=>{const m=_Ba?._zIt?._FIt?.ins;return m?{taskInfo:m.taskInfo??null,lastAward:m.getLastGotAwardTaskId?.()??null,finished:m.taskInfo?m.isTaskFinished?.(m.taskInfo[0])??null:null}:null;})(),
       redDotNextAt:Object.fromEntries(Object.entries(redDotNextAt).filter(([,v])=>v>now())),

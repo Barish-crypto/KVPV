@@ -806,6 +806,11 @@ executableCoveragePct:rows.length?Math.round(rows.filter(x=>x.executable).length
   activeEvents:rows.filter(x=>x.active).length,
   verifiedAutoEvents:rows.filter(x=>x.mode==='auto'||x.mode==='partial-auto').length,
   traceEvents:1,scheduleOnlyEvents:rows.filter(x=>x.mode==='schedule').length,
+  plannerScore:rows.length?Math.round(rows.filter(x=>x.executable).length/rows.length*100):0,
+plannerReady:rows.some(x=>x.executable),
+plannerNextExecutable:rows.filter(x=>x.executable&&x.minutesUntilNext!=null)
+   .sort((a,b)=>a.minutesUntilNext-b.minutesUntilNext)
+   .map(x=>({key:x.key,active:x.active,minutesUntilNext:x.minutesUntilNext}))[0]||null,
   nextEvent:rows.filter(x=>!x.active&&x.minutesUntilNext!=null)
    .sort((a,b)=>a.minutesUntilNext-b.minutesUntilNext)
    .map(x=>({key:x.key,name:x.name,mode:x.mode,executable:x.executable,minutesUntilNext:x.minutesUntilNext}))[0]||null,

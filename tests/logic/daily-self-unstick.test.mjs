@@ -204,9 +204,9 @@ test('remainingWork: unknown boss đối chiếu RP native, không unknown mù',
     assert.match(fn, new RegExp(`rpClassify\\('${id}','[^']+',${rp}\\)`));
 });
 
-test('ngoài 05-17h: job untimed tự nhả, boss job được vào đêm (Abigail 2026-12-21)', () => {
+test('ngoài 05-17h: job untimed tự nhả, redDotDispatch không dispatch boss đêm', () => {
   for (const src of [core, engine]) {
-    assert.match(src, /if\(job&&!TIMED_JOB_TYPES\.includes\(job\.type\)&&!BOSS_JOB_TYPES\.includes\(job\.type\)\)\{/);
+    assert.match(src, /if\(job&&!TIMED_JOB_TYPES\.includes\(job\.type\)\)\{/);
     assert.match(src, /finish\(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng'\);/);
   }
   assert.match(core, /const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)\n      return \{handled:false,reason:'night_pause_untimed_daily'\};/);
@@ -217,10 +217,10 @@ test('manual/idle 04: ngoài 05-17h không dispatch/follow smelt đêm', () => {
   assert.match(tick, /if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return;\n\n      try\{if\(job\)\{if\(job\.type==='smelt'\)follow\(\);\}else dispatch\(\);\}/);
 });
 
-test('begin() là choke-point: untimed (trừ boss) ngoài 05-17h không tạo job', () => {
+test('begin() là choke-point: untimed ngoài 05-17h không tạo job, enter không gửi RPC', () => {
   for (const src of [core, engine]) {
-    assert.match(src, /function begin\(type, step, target=\{\}\) \{\n(?:\n)?    const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(!TIMED_JOB_TYPES\.includes\(type\)&&!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return false;/);
-    assert.match(src, /if\(!begin\(type,'entering',target\)\)return( false)?;/);
+    assert.match(src, /function begin\(type, step, target=\{\}\) \{\n(?:\n)?    const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(!TIMED_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return false;/);
+    assert.match(src, /if\(!begin\(type,'entering',target\)\)return;/);
   }
 });
 
@@ -351,6 +351,81 @@ test('status: dueCount/blocksCount', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
   assert.match(fn, /dueCount:Object\.values\(due\)\.filter\(v=>v>now\(\)\)\.length,/);
   assert.match(fn, /blocksCount:Object\.keys\(blocks\)\.length,/);
+});
+
+test('status: unknownCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /unknownCount:unknownSince\.size,/);
+});
+
+test('status: redDotCooldownCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /redDotCooldownCount:Object\.values\(redDotNextAt\)\.filter\(v=>v>now\(\)\)\.length,/);
+});
+
+test('status: summary một dòng job/done/unknown', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /summary:`job=\$\{job\?\.type\|\|'none'\} done=\$\{Object\.values\(completed\)\.reduce\(\(a,b\)=>a\+b,0\)\} unknown=\$\{unknownSince\.size\}`,/);
+});
+
+test('status: health ok/warn theo unknown/watchdog', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\?'warn':'ok',/);
+});
+
+test('status: nextDueInMs sớm nhất', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /nextDueInMs:Math\.min\(\.\.\.Object\.values\(due\)\.filter\(v=>v>now\(\)\),Infinity\)===Infinity\?null:Math\.min\(\.\.\.Object\.values\(due\)\.filter\(v=>v>now\(\)\)\)-now\(\),/);
+});
+
+test('remainingWork: item có planner fields release/deadline/duration/ev cho planner làn 21', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /const plan=\(\)=>\{/);
+  assert.match(fn, /deadlineAt=at\+Math\.max\(0,endMinute-minute\)\*60000/);
+  assert.match(fn, /items\.push\(\{id,label,state,reason,nextAt,owner:'daily',\.\.\.plan\(\)\}\);/);
+});
+
+test('duration planner: EWMA học từ finish ok, plan dùng learned + samples', () => {
+  assert.match(core, /const learnedDuration=new Map\(\);/);
+  const fin = slice(core, 'function finish(ok, msg, blockFor=0) {', 'function blocked(k)');
+  assert.match(fin, /if\(ok&&job\?\.started\)\{const d=now\(\)-job\.started;if\(d>=1000&&d<=7200000\)\{const p=learnedDuration\.get\(k\);learnedDuration\.set\(k,p\?\{ms:Math\.round\(p\.ms\*0\.65\+d\*0\.35\),n:p\.n\+1\}:\{ms:d,n:1\}\);\}\}/);
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /const learned=learnedDuration\.get\(id\);if\(learned\)durationMs=Math\.min\(Math\.max\(learned\.ms,60000\),durationMs\*1\.5\);/);
+  assert.match(fn, /durationSamples:learned\?\.n\|\|0/);
+});
+
+test('status: learnedJobs + durationSamples cho planner gate', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /learnedJobs:learnedDuration\.size,/);
+  assert.match(fn, /durationSamples:\[\.\.\.learnedDuration\.values\(\)\]\.reduce\(\(a,v\)=>a\+v\.n,0\),/);
+});
+
+test('EV planner: successRate EWMA từ finish, ev chiết khấu theo tỉ lệ thật', () => {
+  assert.match(core, /const successRate=new Map\(\);/);
+  const fin = slice(core, 'function finish(ok, msg, blockFor=0) {', 'function blocked(k)');
+  assert.match(fin, /\{const p=successRate\.get\(k\),v=ok\?1:0;successRate\.set\(k,p\?\{rate:p\.rate\*0\.8\+v\*0\.2,n:p\.n\+1\}:\{rate:v,n:1\}\);\}/);
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /const sr=successRate\.get\(id\);if\(sr\)ev=Math\.round\(ev\*\(0\.5\+0\.5\*sr\.rate\)\*10\)\/10;/);
+  assert.match(fn, /successRate:sr\?Math\.round\(sr\.rate\*100\)\/100:null,successSamples:sr\?\.n\|\|0/);
+});
+
+test('status: avgSuccessRate + successSamples tổng', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgSuccessRate:successRate\.size\?Math\.round\(\[\.\.\.successRate\.values\(\)\]\.reduce\(\(a,v\)=>a\+v\.rate,0\)\/successRate\.size\*100\)\/100:null,/);
+  assert.match(fn, /successSamples:\[\.\.\.successRate\.values\(\)\]\.reduce\(\(a,v\)=>a\+v\.n,0\),/);
+});
+
+test('item planner: slackMs + feasible từ deadline/release/duration', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /const releaseAt=nextAt\?\?at,deadlineAt=at\+Math\.max\(0,endMinute-minute\)\*60000,slackMs=Math\.round\(deadlineAt-releaseAt-durationMs\);/);
+  assert.match(fn, /slackMs,feasible:slackMs>=0/);
+});
+
+test('status: urgentCount/minSlackMs từ remainingWork actionable', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /const rwItems=remainingWork\(\)\.items\.filter\(i=>i\.state==='actionable'\);/);
+  assert.match(fn, /urgentCount:rwItems\.filter\(i=>i\.slackMs<900000\)\.length,/);
+  assert.match(fn, /minSlackMs:rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.slackMs\)\):null,/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

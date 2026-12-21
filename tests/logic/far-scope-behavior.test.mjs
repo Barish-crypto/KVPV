@@ -315,3 +315,12 @@ test('resolve shares live/entry ctx (lane5 r58)', async () => {
   assert.ok(src.includes('tower(ctx)') && src.includes('rune(ctx)'));
   assert.ok(src.includes('truTien(ctx)') && src.includes('expedition(ctx)'));
 });
+
+test('far plannerJob shape or null (lane5 r80)', () => {
+  const job = globalThis.KVPV_FAR_SCOPE.plannerJob();
+  assert.ok(job === null || job.module === '00-far-scope');
+});
+
+test('far summary line (lane5 r87)', () => {
+  assert.ok(globalThis.KVPV_FAR_SCOPE.summary().startsWith('far '));
+});

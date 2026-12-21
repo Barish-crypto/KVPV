@@ -61,6 +61,7 @@ function syncLines(r){
      +(r.recoveryTrendWarn?' · ⚠ đang xấu dần':''));}
  if(Number.isFinite(r.hostBootMs))lines.push((r.hostBootMs>120000?'⚠ Host khởi động chậm: ':'Host khởi động: ')+Math.round(r.hostBootMs/1000)+'s'+(Number.isFinite(r.updateCycleMs)?' · chu kỳ cập nhật gần nhất '+Math.round(r.updateCycleMs/1000)+'s':''));
  if(r.opsHealth&&r.opsHealth.level!=='ok')lines.push((r.opsHealth.level==='bad'?'⛔ Ops: ':'⚠ Ops: ')+r.opsHealth.line);
+ if(r.planner)lines.push('Planner: mẫu '+r.planner.effectiveSamples+'/20 · MAE '+(Number.isFinite(r.planner.maeMinutes)?r.planner.maeMinutes.toFixed(1)+' phút':'chưa có')+' · EV delta '+(Number.isFinite(r.planner.evDelta)?r.planner.evDelta:'chưa có'));
  if(r.pending&&!r.autoOptIn)lines.push('⏳ Chờ phê duyệt: commit '+r.pending.sha+' — chạy DUYET_CAP_NHAT.bat');
  if(r.failed)lines.push('⛔ Commit '+r.failed.sha+' fail/quarantine ('+r.failed.failures+' lần): '+r.failed.reason+' — chạy DUYET_CAP_NHAT.bat để duyệt lại');
  if(r.inputClick?.enabled)lines.push('Click cấp trình duyệt: đang bật ('+(r.inputClick.reason||'')+')');

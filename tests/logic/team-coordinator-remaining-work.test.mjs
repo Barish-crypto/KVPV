@@ -66,4 +66,5 @@ assert.ok(coord);
 test('remainingWork reports active boat session', () => {
   const ids = coord.remainingWork().items.map(x => x.id);
   assert.ok(ids.includes('team-boat'), 'boat session actionable');
+  assert.ok(coord.remainingWork().items.every(i => Number.isFinite(i.rank)), 'planner rank present');
 });

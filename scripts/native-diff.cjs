@@ -554,4 +554,19 @@ function driftLevelOf(score) {
 // getCfgById 3336, actorId 811; hiếm nhất window_WinMgr 1.
 const ANCHOR_FREQ = { Laya: 10819, getCfgById: 3336, actorId: 811,
   swpCpy: 3, getConfigVersion: 3, window_WinMgr: 1 };
-module.exports = { ANCHOR_FREQ, driftLevelOf, TAIL_REASONS, TAIL_RISK, ANCHOR_GROUPS, TAIL_EVIDENCE, scanBotPaths, scanBotContracts, contractPresence, indexBundle, analyze, verdict, manifestCheck, auxCheck, ANCHORS, AUX_ANCHORS, BARE_CONTRACTS, COVERED };
+// Vòng 141: planner làn 21 live cần biết native sẵn sàng chưa —
+// readiness từ driftScore: 0 = sẵn sàng xếp việc toàn cục.
+function plannerReadiness(report) {
+  return { ready: report.driftScore === 0, driftScore: report.driftScore,
+    driftLevel: report.driftLevel, verdict: report.verdict.level };
+}
+// Vòng 143: cảnh báo drift cho planner live — drift>0 thì planner
+// xếp việc dựa trên native cũ, cần hạ ưu tiên job phụ thuộc native.
+function plannerDriftWarning(report) {
+  if (report.driftScore === 0) return null;
+  return `native drift ${report.driftScore} (${report.driftLevel}): planner hạ ưu tiên job phụ thuộc native`;
+}
+// Vòng 145: tần suất bare bundle chuẩn — _rtt 83, hiếm nhất 4.
+const BARE_FREQ = { _rtt:83,_wet:12,_f7t:13,_huanhuaActId:7,_mgcSelId:4,
+  _curLv:7,_curExp:4,_mtItemID:9,_curtimes:4,_bollZD:7,_curprogress:5 };
+module.exports = { BARE_FREQ, plannerDriftWarning, plannerReadiness, ANCHOR_FREQ, driftLevelOf, TAIL_REASONS, TAIL_RISK, ANCHOR_GROUPS, TAIL_EVIDENCE, scanBotPaths, scanBotContracts, contractPresence, indexBundle, analyze, verdict, manifestCheck, auxCheck, ANCHORS, AUX_ANCHORS, BARE_CONTRACTS, COVERED };

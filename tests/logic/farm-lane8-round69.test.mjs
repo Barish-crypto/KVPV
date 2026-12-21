@@ -1,0 +1,19 @@
+/* Lane 8 round 69 (2026-12-21): plannerNextActionText helper
+ * feeds both summary and lane8 aggregate.
+ *   node --test tests/logic/farm-lane8-round69.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+
+test('helper exists and both surfaces use it', () => {
+  assert.equal((farm.match(/function plannerNextActionText\(\)/g) || []).length, 1);
+  assert.match(farm, /lane8:\{plannerNextAction:plannerNextActionText\(\),diagnosisOverBudgetHigh:/);
+  assert.match(farm, /plannerNextAction:plannerNextActionText\(\),diagnosisShortChars:/);
+  assert.doesNotMatch(farm, /function plannerNextActionText\(\)\{return plannerNextActionText\(\);\}/);
+});

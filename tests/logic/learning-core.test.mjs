@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 10);
+  assert.equal(r.checks.length, 11);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -517,4 +517,48 @@ test('summary carries signal/brain health labels', () => {
 
 test('goalReport flags stale goals', () => {
   for (const g of L.goalReport()) assert.equal(typeof g.stale, 'boolean');
+});
+
+test('plannerFeed enriches jobs for global planner', () => {
+  const f = L.plannerFeed([{ id: 'volatile-job', estMin: 10 }, { id: 'unknown-job' }]);
+  assert.equal(f.jobs.length, 2);
+  assert.ok(f.jobs[0].learnedValue !== null && f.jobs[0].learnedSamples > 0);
+  assert.equal(f.jobs[1].learnedValue, null);
+  assert.ok(Array.isArray(f.staleGoals) && Array.isArray(f.divergence));
+});
+
+test('plannerFeed suggests highest learned-value job', () => {
+  const f = L.plannerFeed([{ id: 'volatile-job' }, { id: 'unknown-job' }]);
+  assert.equal(f.nextSuggested, 'volatile-job');
+});
+
+test('plannerFeed jobs carry urgency in [0,1]', () => {
+  const f = L.plannerFeed([{ id: 'window-test' }, { id: 'x' }]);
+  for (const j of f.jobs) assert.ok(j.urgency >= 0 && j.urgency <= 1);
+});
+
+test('nextSuggested weighs urgency', () => {
+  const f = L.plannerFeed([{ id: 'volatile-job' }]);
+  assert.equal(f.nextSuggested, 'volatile-job');
+});
+
+test('plannerFeed carries stuck patterns', () => {
+  assert.ok(Array.isArray(L.plannerFeed([]).stuck));
+});
+
+test('plannerFeed valueConfidence in [0,1]', () => {
+  const f = L.plannerFeed([{ id: 'volatile-job' }, { id: 'nope' }]);
+  assert.ok(f.jobs[0].valueConfidence > 0 && f.jobs[1].valueConfidence === 0);
+});
+
+test('plannerFeed schema v1', () => {
+  assert.equal(L.plannerFeed([]).v, 1);
+});
+
+test('status plannerReady boolean', () => {
+  assert.equal(typeof L.status().plannerReady, 'boolean');
+});
+
+test('exportJournal carries plannerFeed schema', () => {
+  assert.equal(L.exportJournal().plannerFeed.v, 1);
 });

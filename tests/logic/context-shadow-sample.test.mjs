@@ -26,8 +26,12 @@ test('context panels carry popup skip reasons from statusLite', () => {
   assert.match(src, /const row=Object\.freeze\(\{at,signature:ctx\.signature/);
   assert.match(popups, /Object\.freeze\(\{start,stop,status,statusLite,summary,sync:schedule,beforeTask,/);
   assert.match(src, /W\.KVPV_CONFIRM_POPUPS\?\.statusLite\?\.\(\)/);
-  assert.match(src, /popup chờ: '\+ctx\.panels\.popupSkipped\.join\(','\)/);
+  assert.match(src, /popup chờ: '\+ctx\.panels\.popupSkipped\.slice\(0,4\)\.join\(','\)/);
   assert.match(src, /panels\.popupGate='gate '/);
+  assert.match(src, /lite\.planner\?\.blocking\)panels\.popupPlanner='planner chặn eta '/);
+  assert.match(src, /panels\.popupPlanner\?1:0/);
+  assert.match(src, /plannerBlocking:\(\(\)=>\{try\{const pl=W\.KVPV_CONFIRM_POPUPS\?\.statusLite/);
+  assert.match(src, /hit\.plannerBlocking=Object\.freeze/);
   assert.match(src, /ctx\.panels\.popupGate\?/);
   assert.match(src, /panels\.layers=panelsCache\.actor===current/);
   assert.match(src, /ui\.getPanelById\?\.\(id\)\|\|ui\.getDialogById\?\.\(id\)/);

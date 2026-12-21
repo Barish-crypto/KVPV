@@ -56,7 +56,11 @@ export function initialize(){
       // Planner (làn 21) đọc ràng buộc kinh tế tại đây: không việc nào
       // được xếp nếu cần KNB/tiền thật; reset ngày 05:00 giờ server.
       out.plannerHints={allowKNB:false,freeClaimOnly:true,
-        noChoiceBoxOpen:true,noFireworksUse:true,dayResetHour:5};
+        noChoiceBoxOpen:true,noFireworksUse:true,dayResetHour:5,
+        smeltMaxStage:cfg?.maxStage??null,smeltMaxStar:cfg?.maxStar??null,
+        costApis:['getCostMoney','checkCostEnougth','getCostListByIdAndLv'],
+        materialApis:['getUPNeedByIdAndLv','getAllUpNeedGoodsID',
+          'checkIsEnoughUp','getItemCountById']};
       out.sources=['smelt','itemUse','quickUse','materialReserve','bagOpen']
         .filter(k=>out[k]!==null).length;
       return out;},
@@ -92,16 +96,15 @@ export function initialize(){
     // Present-but-invalid (negative/Infinity/boolean/garbage) must fail
     // closed to 0, never widen back to the default; only absent/empty/null
     // means unset. A valid tighter value from either source still wins.
-    // Lane 20 round 26: clamp absurd values to native maxima (grade 18, star 5).
-    const num=(a,b,d,hard)=>{const present=[a,b].filter(v=>v!==undefined&&v!==null&&v!=='');
-      if(!present.length)return Math.min(hard,d);
+    const num=(a,b,d)=>{const present=[a,b].filter(v=>v!==undefined&&v!==null&&v!=='');
+      if(!present.length)return d;
       const vals=present.filter(v=>typeof v==='number'||typeof v==='string')
         .map(Number).filter(n=>Number.isFinite(n)&&n>=0);
-      return vals.length?Math.min(hard,...vals):0;};
+      return vals.length?Math.min(...vals):0;};
     const ids=(a,b)=>new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].map(String));
     smeltCacheSnap=snap;
-    smeltCacheValue={maxStage:num(o.maxStage,c.smeltMaxStage,smeltDefaults.maxStage,18),
-      maxStar:num(o.maxStar,c.smeltMaxStar,smeltDefaults.maxStar,5),
+    smeltCacheValue={maxStage:num(o.maxStage,c.smeltMaxStage,smeltDefaults.maxStage),
+      maxStar:num(o.maxStar,c.smeltMaxStar,smeltDefaults.maxStar),
       protectedItemIds:ids(o.protectedItemIds,c.smeltProtectedItemIds),
       protectedUids:ids(o.protectedUids,c.smeltProtectedUids)};
     return smeltCacheValue;
@@ -125,18 +128,9 @@ export function initialize(){
     if(v.blocked){useStats.blocked++;useStats.byReason[v.reason]=(useStats.byReason[v.reason]||0)+1;}
     else useStats.allowed++;
     return v;};
-  const normNameCache=new Map();
-  const normName=t=>{const raw=String(t??'');let v=normNameCache.get(raw);
-    if(v===undefined){v=/^[\x00-\x7F]*$/.test(raw)?raw.toLowerCase()
-      :raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
-      if(normNameCache.size<256)normNameCache.set(raw,v);}
-    return v;};
-  const isFireworksItem=(id,name)=>{
-    let raw=name;
-    if(raw==null){try{raw=window._et?.getNameById?.(Number(id));}catch(_){raw='';}}
-    const n=normName(raw??'');
-    return n.includes('que diem')||n.includes('phao hoa');
-  };
+  const normName=t=>{const s=String(t??'');
+    return /^[\x00-\x7F]*$/.test(s)?s.toLowerCase()
+      :s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();};
   Object.defineProperty(window,'KVPV_SMELT_GUARD',{value:Object.freeze({
     defaults:smeltDefaults,
     config:smeltConfig,
@@ -148,7 +142,7 @@ export function initialize(){
       smeltStats.rowsIn+=rows.length;
       const cfg=smeltConfig(),seen=new Set();
       const kept=rows.filter(row=>{
-        if(!Array.isArray(row)||row[2]==null||row[2]===''||row[2]===0)return false;
+        if(!Array.isArray(row)||row[2]==null)return false;
         const id=Number(row[0]),uid=String(row[2]);
         if(seen.has(uid))return false; // same item twice in one batch
         seen.add(uid);
@@ -157,13 +151,6 @@ export function initialize(){
         // one piece is unverified, so count>1 stays in the bag (fail-closed).
         if(count!==1)return false;
         if(cfg.protectedItemIds.has(String(id))||cfg.protectedUids.has(uid))return false;
-        // Lane 20 round 24: fireworks matches never smelt either.
-        if(isFireworksItem(id))return false;
-        // Lane 20 round 53: no-touch system names never smelt.
-        if(/than binh|thoi trang|linh duc|linh ti|phi phong|boi duong linh thu|boi duong ngu thu/.test(normName(window._et?.getNameById?.(id)??'')))return false;
-        // Lane 20 round 32: currency ids pass stage arithmetic
-        // (90140001 -> stage 1); money never smelts.
-        if([90140001,90240001,90330001,90530001,92340001,93430001,91830001,91930001,94150001,94840001].includes(id))return false;
         const ss=itemStageStar(id);
         if(!ss)return false; // fail-closed: unreadable tier/star stays in bag
         return ss.stage<=cfg.maxStage&&ss.star<=cfg.maxStar;

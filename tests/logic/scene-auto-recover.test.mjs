@@ -537,3 +537,24 @@ test('only cache helpers read isCommonScene directly (lane5 r52)', async () => {
     assert.equal((src.match(/SceneUtil\?\.isCommonScene/g) || []).length, 1, f);
   }
 });
+
+test('plannerJob null on stay, job on action (lane5 r79)', () => {
+  const job = g.KVPV_SCENE_ENTRY_GUARD.plannerJob();
+  assert.ok(job === null || (job.module === '02-scene' && job.durationMs > 0));
+});
+
+test('autoRecover records outcome journal (lane5 r82)', () => {
+  const before = g.KVPV_SCENE_ENTRY_GUARD.outcomes().length;
+  g.KVPV_SCENE_ENTRY_GUARD.autoRecover();
+  assert.equal(g.KVPV_SCENE_ENTRY_GUARD.outcomes().length, before + 1);
+});
+
+test('mapContext summary for planner (lane5 r85)', () => {
+  const ctx = g.KVPV_SCENE_ENTRY_GUARD.mapContext();
+  assert.equal(typeof ctx.summary, 'string');
+  assert.ok(ctx.summary.includes('map'));
+});
+
+test('plannerJobs aggregates scene+far (lane5 r88)', () => {
+  assert.ok(Array.isArray(g.KVPV_SCENE_ENTRY_GUARD.plannerJobs()));
+});

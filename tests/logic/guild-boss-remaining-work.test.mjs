@@ -57,4 +57,5 @@ test('remainingWork reports warbond claimable', () => {
   const item = boss.remainingWork().items.find(x => x.id === 'warbond:5');
   assert.ok(item, 'warbond item present');
   assert.equal(item.state, 'actionable');
+  assert.ok('deadlineMs' in item, 'planner deadline field present');
 });

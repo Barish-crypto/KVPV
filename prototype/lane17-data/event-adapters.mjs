@@ -460,7 +460,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 4;
+export const INTEGRATION_VERSION = 5;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -543,6 +543,8 @@ export function buildIntegrationPack() {
       attrs: 'attrDeltas — thuộc tính config-driven bounded 32',
       items: 'itemDeltas + top 5 vật phẩm đổi nhiều nhất',
       ranks: 'rankDeltas — leo/tụt hạng theo module bounded 16',
+      attendance: 'attendanceRate(csv) — chuyên cần từ độ phủ sổ',
+      planner: 'plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)',
       principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [
@@ -1153,7 +1155,7 @@ export function healthScore(csv, { delimiter = ',', weights = DEFAULT_HEALTH_WEI
 // Brief dạng máy đọc (vòng 21): cùng nội dung brief tuần nhưng
 // JSON phẳng cho dashboard/làn khác tiêu thụ, version hoá để đổi
 // schema không vỡ consumer. Chỉ số chưa rõ là null.
-export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds } = {}) {
+export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds, plannerSamples = null } = {}) {
   const brief = buildWeeklyBrief({ csv, snapshot, powerTarget, now, delimiter, weights, thresholds, anomalyThreshold, adaptiveThresholds });
   return {
     version: 1,
@@ -1174,6 +1176,8 @@ export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, 
     warnings: brief.trend.warnings,
     anomalies: brief.anomaly.anomalies,
     streaks: brief.streaks.streaks,
+    attendance: brief.attendance,
+    planner: plannerSamples ? plannerScorecard(plannerSamples) : null,
     forecast: {
       confidence: brief.forecast.confidence,
       nextLevel: brief.forecast.nextLevel,
@@ -1283,7 +1287,7 @@ export function attendanceRate(csv, { delimiter = ',' } = {}) {
 // mẫu hiệu dụng, sai số thời lượng MAE (phút), EV đúng hạn, tỉ lệ
 // hoàn thành. Cổng live: >=20 mẫu hiệu dụng, >=10 mẫu sai số,
 // MAE <=5 phút, EV dương. Chỉ đo, không ra lệnh xếp việc.
-export function plannerScorecard(samples = []) {
+export function plannerScorecard(samples = [], { now = Date.now(), halfLifeDays = 14 } = {}) {
   const rows = (Array.isArray(samples) ? samples : []).filter((x) => x && typeof x === 'object');
   const effective = rows.filter((x) => x.confirmed === true);
   const errors = effective
@@ -1294,21 +1298,39 @@ export function plannerScorecard(samples = []) {
     .filter((v) => v !== null);
   const maeMinutes = errors.length
     ? Math.round((errors.reduce((a, b) => a + b, 0) / errors.length) * 10) / 10 : null;
+  // MAE EWMA α=0.35 như làn 21/3: mẫu gần nặng hơn, cổng xét cả
+  // MAE thường lẫn EWMA để sai số gần đây xấu không bị trung bình che.
+  const maeEwmaMinutes = errors.length
+    ? Math.round(errors.reduce((acc, e, i) => (i === 0 ? e : acc + 0.35 * (e - acc)), 0) * 100) / 100 : null;
   const evOnTime = effective.reduce((sum, x) => sum + (x.onTime === true && Number.isFinite(Number(x.ev)) ? Number(x.ev) : 0), 0);
   const completed = effective.filter((x) => x.completed === true).length;
   const gate = {
     effectiveSamples: effective.length,
     errorSamples: errors.length,
     maeMinutes,
+    maeEwmaMinutes,
     evOnTime,
     completionRatePct: effective.length ? Math.round((completed / effective.length) * 1000) / 10 : null,
+    evPerHour: (() => {
+      const minutes = effective.reduce((sum, x) => sum + (Number.isFinite(Number(x.actualMinutes)) && x.actualMinutes !== undefined ? Number(x.actualMinutes) : 0), 0);
+      return minutes > 0 ? Math.round((evOnTime / (minutes / 60)) * 10) / 10 : null;
+    })(),
   };
-  gate.liveReady = gate.effectiveSamples >= 20 && gate.errorSamples >= 10
-    && maeMinutes !== null && maeMinutes <= 5 && evOnTime > 0;
+  // Mẫu cũ mất giá trị: trọng số 0.5^(tuổiNgày/14) như làn 21 —
+  // cổng xét mẫu hiệu dụng đã suy giảm, không thổi phồng mẫu cũ.
+  gate.weightedEffective = Math.round(effective.reduce((sum, x) => {
+    const at = Number(x.at);
+    if (!Number.isFinite(at)) return sum + 1;
+    const ageDays = Math.max(0, (now - at) / 86400000);
+    return sum + Math.pow(0.5, ageDays / halfLifeDays);
+  }, 0) * 100) / 100;
+  gate.liveReady = gate.weightedEffective >= 20 && gate.errorSamples >= 10
+    && maeMinutes !== null && maeMinutes <= 5 && maeEwmaMinutes !== null && maeEwmaMinutes <= 5 && evOnTime > 0;
   gate.missing = [
-    gate.effectiveSamples < 20 ? `thiếu ${20 - gate.effectiveSamples} mẫu hiệu dụng` : '',
+    gate.weightedEffective < 20 ? `thiếu ${Math.ceil(20 - gate.weightedEffective)} mẫu hiệu dụng (đã suy giảm tuổi)` : '',
     gate.errorSamples < 10 ? `thiếu ${10 - gate.errorSamples} mẫu sai số` : '',
     maeMinutes === null || maeMinutes > 5 ? `MAE ${maeMinutes ?? 'chưa rõ'} > 5 phút` : '',
+    maeEwmaMinutes === null || maeEwmaMinutes > 5 ? `MAE EWMA ${maeEwmaMinutes ?? 'chưa rõ'} > 5 phút` : '',
     evOnTime <= 0 ? 'EV đúng hạn chưa dương' : '',
   ].filter(Boolean);
   return gate;
@@ -1332,9 +1354,56 @@ export function plannerSamplesFromDecisions(events = []) {
         ? Number(e.outcome.reward) : undefined,
       onTime: e.outcome?.onTime === true,
       completed: e.outcome?.completed === true || e.outcome?.result === 'completed',
+      at: Number.isFinite(Number(e.at)) && e.at !== undefined ? Number(e.at) : undefined,
       arm: e.arm ?? null,
       domain: e.domain ?? null,
     }));
+}
+
+
+// Verdict planner một dòng cho báo cáo/làn chính: sẵn sàng live hay
+// còn thiếu gì, kèm số đo chính. Không thổi phồng.
+export function plannerVerdict(samples = [], options = {}) {
+  const card = plannerScorecard(samples, options);
+  const head = card.liveReady ? 'Planner sẵn sàng live' : 'Planner chưa qua cổng live';
+  const detail = `mẫu hiệu dụng ${card.weightedEffective}/20, sai số ${card.errorSamples}/10, `
+    + `MAE ${card.maeMinutes ?? 'chưa rõ'}p (EWMA ${card.maeEwmaMinutes ?? 'chưa rõ'}p), EV đúng hạn ${card.evOnTime}`;
+  const byDomain = plannerByDomain(samples, options);
+  const weakest = Object.entries(byDomain)
+    .filter(([, d]) => d.maeEwmaMinutes !== null)
+    .sort((a, b) => b[1].maeEwmaMinutes - a[1].maeEwmaMinutes)[0];
+  const hint = weakest && weakest[1].maeEwmaMinutes > 5
+    ? ` Domain yếu nhất: ${weakest[0]} (MAE EWMA ${weakest[1].maeEwmaMinutes}p).` : '';
+  return {
+    ...card,
+    byDomain,
+    weakestDomain: weakest ? weakest[0] : null,
+    text: (card.liveReady ? `${head}: ${detail}.` : `${head}: ${detail}; còn thiếu: ${card.missing.join('; ')}.`) + hint,
+  };
+}
+
+
+// Bảng điểm planner theo domain: domain nào đang kéo MAE/EV xuống
+// để bộ não biết học thêm ở đâu, thay vì một số tổng che hết.
+export function plannerByDomain(samples = [], options = {}) {
+  const groups = {};
+  for (const sample of (Array.isArray(samples) ? samples : [])) {
+    const key = sample?.domain || 'unknown';
+    (groups[key] ??= []).push(sample);
+  }
+  const out = {};
+  for (const [domain, rows] of Object.entries(groups)) {
+    const card = plannerScorecard(rows, options);
+    out[domain] = {
+      effectiveSamples: card.effectiveSamples,
+      weightedEffective: card.weightedEffective,
+      maeMinutes: card.maeMinutes,
+      maeEwmaMinutes: card.maeEwmaMinutes,
+      evOnTime: card.evOnTime,
+      completionRatePct: card.completionRatePct,
+    };
+  }
+  return out;
 }
 
 // CLI: node prototype/lane17-data/event-adapters.mjs <file.json>

@@ -155,7 +155,9 @@ function buildInfo(root) {
         lastGitCheck: ops.lastGitCheck || null,
         spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
         at: Number.isFinite(ops.at) ? ops.at : null,
-        health: (() => { try { return require('../live/ops-state.cjs').opsHealthSummary(ops); } catch (_) { return null; } })()
+        health: (() => { try { return require('../live/ops-state.cjs').opsHealthSummary(ops); } catch (_) { return null; } })(),
+        planner: ops.planner || null,
+        plannerDecision: (() => { try { return ops.planner ? require('../live/ops-state.cjs').plannerLiveDecision(ops.planner) : null; } catch (_) { return null; } })()
       } : null
     };
   } catch (_) {

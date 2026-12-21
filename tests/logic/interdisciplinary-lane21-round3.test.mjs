@@ -487,3 +487,110 @@ test('decision attr name/value mirror native cfg columns', () => {
   assert.equal(bm.decision.attrValStr([2, 'Bạo', 1], 0.25), '25%');
   assert.equal(bm.decision.attrName(null), '');
 });
+
+test('decision padNum/roundTo mirror native format helpers', () => {
+  assert.equal(bm.decision.padNum(5, 2), '05');
+  assert.equal(bm.decision.padNum(123, 2), '123');
+  assert.equal(bm.decision.roundTo(1.0051), 1.01);
+  assert.equal(bm.decision.roundTo(1.23456, 3), 1.235);
+});
+
+test('planner live consumer reorders active events bounded', () => {
+  const timeline = globalThis.KVPV.timeline;
+  timeline.setSchedule([
+    {key: 'honghoang', name: 'Hong', slots: ['19:00-19:30'], action: 'auto', priority: 1},
+    {key: 'dao_nguyen', name: 'Dao', slots: ['19:00-19:10'], action: 'auto', priority: 6},
+    {key: 'tien_ton', name: 'Tien', slots: ['19:10-19:25'], action: 'auto', priority: 5},
+  ]);
+  const atMs = Date.UTC(2026, 11, 20, 12, 0); // 19:00 VN
+  const shadow = timeline.shadowPlan({atMs, flags: {}});
+  assert.deepEqual(shadow.plannedOrder, ['dao_nguyen', 'tien_ton', 'honghoang']);
+  assert.ok(shadow.evDelta > 0);
+  assert.deepEqual(timeline.activeAuto({atMs, flags: {}}).map(e => e.key),
+    ['dao_nguyen', 'honghoang']);
+  assert.equal(timeline.reservation({atMs, flags: {}}).key, 'dao_nguyen');
+  const st = timeline.status(atMs, {});
+  assert.equal(st.plannerLive.enabled, true);
+  assert.equal(st.plannerLive.mode, 'bounded_reorder');
+});
+
+test('liveRemainingWork uses planner only with coverage and no unknown', () => {
+  const remaining = {
+    blocking: [
+      {id: 'smelt', source: 'red_dot', state: 'actionable'},
+      {id: 'quest-1', source: 'quest', state: 'actionable'},
+    ], deferred: [], excluded: [],
+  };
+  const low = bm.liveRemainingWork(remaining, {now: 0});
+  assert.equal(low.mode, 'fallback_input');
+  assert.equal(low.next, 'red_dot:smelt');
+  const full = bm.liveRemainingWork(remaining, {now: 0, estimates: {
+    'quest:quest-1': {durationMs: 600000, expectedValue: 50},
+    'red_dot:smelt': {durationMs: 60000, expectedValue: 1},
+  }});
+  assert.equal(full.mode, 'planner_live');
+  assert.equal(full.next, 'quest:quest-1');
+  assert.ok(full.inversions >= 1);
+  const unknown = bm.liveRemainingWork(
+    {blocking: [{id: 'x', source: 'daily', state: 'unknown'}]},
+    {now: 0, estimates: {'daily:x': {durationMs: 1, expectedValue: 1}}});
+  assert.equal(unknown.mode, 'fallback_input');
+  assert.equal(unknown.fallbackReason, 'unknown_blocking');
+});
+
+test('planner decisions log and confirm for scorecard', () => {
+  const before = bm.plannerDecisionLog().length;
+  bm.liveRemainingWork({blocking: [
+    {id: 'q', source: 'quest', state: 'actionable'}]},
+    {now: 123456789, estimates: {'quest:q': {durationMs: 1, expectedValue: 1}}});
+  const log = bm.plannerDecisionLog();
+  assert.equal(log.length, before + 1);
+  assert.equal(log.at(-1).next, 'quest:q');
+  assert.equal(bm.confirmPlannerDecision('quest:q', 5000, true), true);
+  assert.equal(bm.plannerDecisionLog().at(-1).confirmed, true);
+  assert.equal(bm.confirmPlannerDecision('quest:q', 1, true), false);
+});
+
+test('learned work estimates raise liveRemainingWork coverage', () => {
+  const remaining = {blocking: [
+    {id: 'smelt2', source: 'red_dot', state: 'actionable'},
+    {id: 'quest-2', source: 'quest', state: 'actionable'},
+  ], deferred: [], excluded: []};
+  assert.equal(bm.liveRemainingWork(remaining, {now: 0}).mode, 'fallback_input');
+  assert.equal(bm.observeWorkCompletion('red_dot:smelt2', 60000, false), false);
+  assert.equal(bm.observeWorkCompletion('red_dot:smelt2', 60000, true, 1), true);
+  assert.equal(bm.observeWorkCompletion('quest:quest-2', 600000, true, 50), true);
+  const after = bm.liveRemainingWork(remaining, {now: 0});
+  assert.equal(after.coverage.ratio, 1);
+  assert.equal(after.mode, 'planner_live');
+  assert.equal(after.next, 'quest:quest-2');
+});
+
+test('work estimates persist to localStorage', () => {
+  const store = new Map();
+  const prev = globalThis.localStorage;
+  globalThis.localStorage = {
+    getItem: k => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+  };
+  try {
+    bm.observeWorkCompletion('daily:persist-pin', 120000, true, 7);
+    const saved = JSON.parse(store.get('kvpv.planner.work.v1'));
+    assert.ok(saved.some(([k, e]) => k === 'daily:persist-pin' && e.n >= 1));
+  } finally { globalThis.localStorage = prev; }
+});
+
+test('observeWorkItems learns only actionable to done transitions', () => {
+  assert.equal(bm.observeWorkItems([
+    {id: 'w1', source: 'daily', state: 'actionable'},
+    {id: 'w2', source: 'quest', state: 'actionable'},
+  ], 1000000), 0);
+  assert.equal(bm.observeWorkItems([
+    {id: 'w1', source: 'daily', state: 'done', expectedValue: 9},
+    {id: 'w2', source: 'quest', state: 'excluded'},
+  ], 1000000 + 300000), 1);
+  const r = bm.liveRemainingWork({blocking: [
+    {id: 'w1', source: 'daily', state: 'actionable'}], deferred: [], excluded: []},
+    {now: 0});
+  assert.equal(r.coverage.ratio, 1);
+});

@@ -48,7 +48,7 @@ test('won battle records tier, win and score gain', () => {
   const o = arena.status().outcomes;
   assert.deepEqual([o.wins, o.losses, o.scoreGain, o.lastTier, o.lastWon],
     [1, 0, 25, 2, true]);
-  const { avgBattleMs, winRatePct, avgGainPerWin, gainPerMinute, battles, lossRatePct, proven, winsNeededForProven, gainPerBattle, avgBattleSec, ...persisted } = o;
+  const { avgBattleMs, winRatePct, avgGainPerWin, gainPerMinute, battles, lossRatePct, proven, winsNeededForProven, gainPerBattle, avgBattleSec, plannerReady, plannerScore, ...persisted } = o;
   assert.ok(avgBattleMs >= 0);
   assert.equal(winRatePct, 100);
   assert.equal(avgGainPerWin, 25);
@@ -59,6 +59,8 @@ test('won battle records tier, win and score gain', () => {
   assert.equal(winsNeededForProven, 2);
   assert.equal(gainPerBattle, 25);
   assert.ok(avgBattleSec > 0);
+  assert.equal(plannerReady, true);
+  assert.equal(plannerScore, 100);
   assert.deepEqual(JSON.parse(store['kvpv.arena.outcomes.v1.actor1']), persisted,
     'outcomes persist across reload');
 });

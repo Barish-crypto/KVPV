@@ -684,11 +684,11 @@ __esmLocal1=activity;
     }
     seg.push('Panel: '+(ctx.panels.open?ctx.panels.open.length?ctx.panels.open.join(','):'không mở':
       unk(ctx.panels.unknownReason||'panels_unknown'))+
-      (ctx.panels.popupSkipped?.length?' · popup chờ: '+ctx.panels.popupSkipped.join(','):'')+
+      (ctx.panels.popupSkipped?.length?' · popup chờ: '+ctx.panels.popupSkipped.slice(0,4).join(',')+(ctx.panels.popupSkipped.length>4?' +'+(ctx.panels.popupSkipped.length-4):''):'')+
       (ctx.panels.stuck?.length?' · Panel kẹt: '+ctx.panels.stuck.slice(0,4)
         .map(s=>s.id+' '+Math.round(s.openForMs/1000)+'s'+(ctx.panels.layers?.[s.id]!=null?' L'+ctx.panels.layers[s.id]:'')+(ctx.panels.types?.[s.id]===2?' dialog':ctx.panels.types?.[s.id]===1?' panel':'')+(ctx.panels.fc?.[s.id]?' fc'+ctx.panels.fc[s.id]:'')+(ctx.panels.closeOthers?.[s.id]?' dong-khac':'')+(ctx.panels.resCount?.[s.id]?' res'+ctx.panels.resCount[s.id]:'')).join(',')+(ctx.panels.stuck.length>4?' +'+(ctx.panels.stuck.length-4):''):'')+
       ((ctx.panels.popupSkipped?.length||ctx.panels.stuck?.length)&&ctx.panels.popupGate?
-        ' · '+ctx.panels.popupGate:''));
+        ' · '+ctx.panels.popupGate:'')+(ctx.panels.popupPlanner?' · '+ctx.panels.popupPlanner:''));
     const leaseSeg=[];
     if(ctx.leases.scene?.owner)leaseSeg.push('scene:'+ctx.leases.scene.owner);
     for(const [lane,row] of Object.entries(ctx.leases.combatLanes||{}))
@@ -899,10 +899,11 @@ __esmLocal1=activity;
     }catch(_){panels.unknownReason='ui_open_table_error';miss('panels','ui_open_table_error');}
     // Popup chờ người chơi (skip vì phí/không xác minh): statusLite rẻ của 22,
     // để dòng context tự nói panel nào kẹt vì sao thay vì chỉ liệt kê id mở.
-    panels.popupSkipped=[];panels.popupReason=null;panels.popupGate=null;
+    panels.popupSkipped=[];panels.popupReason=null;panels.popupGate=null;panels.popupPlanner=null;
     try{const lite=W.KVPV_CONFIRM_POPUPS?.statusLite?.();
       if(lite&&typeof lite==='object'){panels.popupReason=textOf(lite.reason,40)||null;
         if(Array.isArray(lite.skipped))panels.popupSkipped=lite.skipped.slice(0,8).map(s=>textOf(s,60));
+        if(lite.planner?.blocking)panels.popupPlanner='planner chặn eta '+Math.ceil((lite.planner.etaMs||0)/1000)+'s';
         if(Number.isFinite(lite.ticks))panels.popupGate='gate '+(lite.gateHits||0)+'/'+(lite.gateCalls||0)+' tick '+lite.ticks;}
     }catch(_){}
     // Panel mở liên tục >60s (không phải user đang mở) = kẹt chẩn đoán:
@@ -953,7 +954,7 @@ __esmLocal1=activity;
       leases.scene?.owner||null,
       ...Object.values(leases.combatLanes).map(r=>r.owner),
       panels.open?panels.open.join(','):null,(panels.popupSkipped||[]).join(','),
-      (panels.stuck||[]).map(s=>s.id).join(','),
+      (panels.stuck||[]).map(s=>s.id).join(','),panels.popupPlanner?1:0,
       questFirst.decision,questFirst.reason,
       (questFirst.blocking||[]).map(b=>b.source+':'+b.id).join(','),buildId,
       missing.map(m=>m.field).join(',')]);
@@ -999,14 +1000,19 @@ __esmLocal1=activity;
     if(options?.force!==true&&remainingCache.value&&
        remainingCache.actor===current&&W.__KVPV_UNIVERSAL_HALTED!==true&&
        current===actor&&at-remainingCache.at<2500){
-      return {...remainingCache.value,ageMs:Math.max(0,at-remainingCache.at)};
+      const hit={...remainingCache.value,ageMs:Math.max(0,at-remainingCache.at)};
+      try{const pl=W.KVPV_CONFIRM_POPUPS?.statusLite?.()?.planner;
+        hit.plannerBlocking=Object.freeze({rank:10,blocking:pl?.blocking===true,etaMs:pl?.etaMs||0});}catch(_){}
+      return hit;
     }
     const blocking=[],deferred=[],excluded=[],missing=[],sources={};
     let doneCount=0,unknownCount=0;
     const pushItem=(bucket,item,source)=>{if(bucket.length<80)bucket.push({
       id:textOf(item?.id,60)||source,label:textOf(item?.label,100)||null,
       state:textOf(item?.state,20),reason:textOf(item?.reason,100)||null,
-      nextAt:item?.nextAt==null?null:finiteOrNull(item.nextAt),owner:textOf(item?.owner,60)||source,source});};
+      nextAt:item?.nextAt==null?null:finiteOrNull(item.nextAt),owner:textOf(item?.owner,60)||source,source,
+      durationMs:finiteOrNull(item?.durationMs),expectedValue:finiteOrNull(item?.expectedValue),
+      deadlineMs:finiteOrNull(item?.deadlineMs)});};
     if(!ownedNow()){
       const item={id:'actor',label:null,state:'unknown',
         reason:!actor?'owner_actor_missing':'actor_or_session_mismatch',
@@ -1074,12 +1080,32 @@ __esmLocal1=activity;
       }
     }
     const decision=unknownCount?'unknown':blocking.length?'blocked':'clear';
-    const value={version:1,actor:current,at,ageMs:0,decision,
+    // Live planner (Abigail 2026-12-21): order blocking work by the
+    // global plan; gate decision itself is unchanged (fail-closed).
+    let plan=null;
+    try{
+      const planned=W.KVPV_BOT_MANAGER?.planRemainingWork?.(
+        {blocking,deferred,excluded},{now:at});
+      if(planned&&Array.isArray(planned.plannedOrder)){
+        const rank=new Map(planned.plannedOrder.map((id,i)=>[id,i]));
+        blocking.sort((a,b)=>(rank.get(a.source+':'+a.id)??1e9)-
+          (rank.get(b.source+':'+b.id)??1e9));
+        plan={live:true,next:planned.next,nextOnTime:planned.nextOnTime,
+          plannedOrder:planned.plannedOrder.slice(0,20),
+          inversions:planned.inversions,coverage:planned.coverage,
+          expectedValueOnTime:planned.expectedValueOnTime,
+          lateCount:planned.lateCount};
+      }
+    }catch(_){plan=null;}
+    const value={version:1,actor:current,at,ageMs:0,decision,plan,
       allow:decision==='clear',
       reason:decision==='clear'?'quest_first_clear':
         decision==='unknown'?'quest_first_unknown_remaining_work':
         'quest_first_unfinished_quest',
-      blocking,deferred,excluded,doneCount,sources,missing};
+      blocking,deferred,excluded,doneCount,sources,missing,
+      plannerBlocking:(()=>{try{const pl=W.KVPV_CONFIRM_POPUPS?.statusLite?.()?.planner;
+        return Object.freeze({rank:10,blocking:pl?.blocking===true,etaMs:pl?.etaMs||0});}
+        catch(_){return Object.freeze({rank:10,blocking:false,etaMs:0});}})()};
     if(current===actor){remainingCache.at=at;remainingCache.actor=current;
       // Cached reads shallow-copy; freeze buckets so a caller mutating
       // blocking/deferred cannot corrupt the quest-first gate cache.

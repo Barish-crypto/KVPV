@@ -15,6 +15,18 @@ const inflight = new Map();
 const counters = {accepted: 0, rejected: 0, completed: 0, failed: 0, stale: 0};
 let seq = 0;
 let history = [];
+const plannerDecisions = [];
+const workPending = new Map();
+const workEstimates = new Map();
+try {
+  const saved = JSON.parse(W.localStorage?.getItem('kvpv.planner.work.v1') || '[]');
+  if (Array.isArray(saved)) for (const [key, est] of saved.slice(0, 256)) {
+    const n = Math.floor(Number(est?.n)), d = Number(est?.durationMs);
+    if (typeof key === 'string' && key && n > 0 && n <= 10000 && d > 0 && d <= 86400000)
+      workEstimates.set(key.slice(0, 100),
+        {n, durationMs: d, expectedValue: Number(est.expectedValue) || 1});
+  }
+} catch (_) {}
 function clampInt(value, min, max, fallback) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
@@ -471,7 +483,13 @@ function shadowRemainingWork(remaining, options = {}) {
     for (const item of (Array.isArray(items) ? items.slice(0, 120) : [])) {
       const source = String(item?.source ?? item?.owner ?? 'unknown').slice(0, 40);
       const id = String(item?.id ?? source).slice(0, 80);
-      const estimate = estimates[`${source}:${id}`] ?? estimates[id] ?? null;
+      // Round 49: owner items may carry their own durationMs/
+      // expectedValue; that counts as a real estimate (coverage).
+      const estimate = estimates[`${source}:${id}`] ?? estimates[id] ??
+        ((Number(item?.durationMs) > 0 || Number(item?.expectedValue) > 0)
+          ? {durationMs: item.durationMs, expectedValue: item.expectedValue,
+             deadlineMs: item.deadlineMs, travelMs: item.travelMs}
+          : null);
       if (estimate) estimated++;
       jobs.push({
         id: `${source}:${id}`,
@@ -479,7 +497,12 @@ function shadowRemainingWork(remaining, options = {}) {
         durationMs: Number(estimate?.durationMs) || 300000,
         travelMs: Number(estimate?.travelMs) || 0,
         expectedValue: Number(estimate?.expectedValue) || 1,
-        deadlineMs: Number(estimate?.deadlineMs) || null,
+        // Live planner round 48: daily/quest jobs default to the
+        // 05:00 VN reset deadline so EDF urgency is real, not null.
+        deadlineMs: Number(estimate?.deadlineMs) ||
+          ((rankBySource[source] ?? 50) === 30
+            ? (Math.floor((now + 7200000) / 86400000) + 1) * 86400000 - 7200000
+            : null),
         releaseMs: state === 'deferred' ? Number(item?.nextAt) || null : null,
         policyAllowed: state !== 'excluded',
       });
@@ -545,6 +568,99 @@ function livePlanRemainingWork(remaining,options={}){
 function plannerLiveStatus(){return {mode:'live',decisions:plannerLive.decisions,
   holds:plannerLive.holds,yields:plannerLive.yields,
   holdBySignal:{...plannerLive.holdBySignal},last:plannerLive.last};}
+// Live planner consumer (Abigail 2026-12-21: planner shadow -> live).
+// Same math as shadowRemainingWork; the live surface adds the next job
+// to run now. Excluded/policy jobs never appear in plan/next. Owners
+// still execute their own work; this only orders what runs first.
+function planRemainingWork(remaining, options = {}) {
+  const result = shadowRemainingWork(remaining, options);
+  const next = result.plan.find(job => job.onTime) ?? result.plan[0] ?? null;
+  return {...result, live: true, next: next ? next.id : null,
+    nextOnTime: next ? next.onTime === true : false};
+}
+// Live remainingWork consumer (lane 21 round 48): planner order is used
+// only when estimate coverage >= 0.5 and no unknown blocking item exists;
+// otherwise the owner's input order stands. Returns the next job for the
+// owning module to execute; never sends anything itself.
+function observeWorkCompletion(key, durationMs, confirmed, expectedValue) {
+  if (confirmed !== true) return false;
+  const id = String(key || '').slice(0, 100), duration = Number(durationMs);
+  if (!id || !(duration > 0) || duration > 86400000) return false;
+  const prev = workEstimates.get(id);
+  workEstimates.set(id, prev
+    ? {n: prev.n + 1, durationMs: prev.durationMs + 0.35 * (duration - prev.durationMs),
+       expectedValue: Number.isFinite(Number(expectedValue)) ? Number(expectedValue) : prev.expectedValue}
+    : {n: 1, durationMs: duration,
+       expectedValue: Number.isFinite(Number(expectedValue)) ? Number(expectedValue) : 1});
+  if (workEstimates.size > 256)
+    workEstimates.delete(workEstimates.keys().next().value);
+  try { W.localStorage?.setItem('kvpv.planner.work.v1',
+    JSON.stringify([...workEstimates.entries()])); } catch (_) {}
+  return true;
+}
+// Producer: owner slice actionable -> done is a confirmed completion
+// (aggregator drops done items, so owners pass their slice items here).
+function observeWorkItems(items, atMs = Date.now()) {
+  if (!Array.isArray(items)) return 0;
+  let learned = 0;
+  for (const item of items.slice(0, 240)) {
+    const source = String(item?.source ?? item?.owner ?? 'unknown').slice(0, 40);
+    const key = `${source}:${String(item?.id ?? source).slice(0, 80)}`;
+    if (item?.state === 'actionable') {
+      if (!workPending.has(key)) workPending.set(key, atMs);
+    } else if (item?.state === 'done' && workPending.has(key)) {
+      const durationMs = atMs - workPending.get(key);
+      workPending.delete(key);
+      if (durationMs >= 1000 && durationMs <= 7200000 &&
+          observeWorkCompletion(key, durationMs, true,
+            Number(item?.expectedValue))) learned++;
+    } else if (item?.state === 'excluded' || item?.state === 'unknown') {
+      workPending.delete(key);
+    }
+  }
+  if (workPending.size > 512)
+    for (const key of [...workPending.keys()].slice(0, 256))
+      workPending.delete(key);
+  return learned;
+}
+function liveRemainingWork(remaining, options = {}) {
+  const learned = {};
+  for (const [key, est] of workEstimates)
+    learned[key] = {durationMs: est.durationMs, expectedValue: est.expectedValue};
+  const shadow = shadowRemainingWork(remaining,
+    {...options, estimates: {...learned, ...(options.estimates || {})}});
+  const unknown = (Array.isArray(remaining?.blocking) ? remaining.blocking : [])
+    .some(item => item?.state === 'unknown');
+  const usePlanner = !unknown && shadow.coverage.ratio >= 0.5;
+  const order = usePlanner ? shadow.plannedOrder : shadow.inputOrder;
+  const mode = usePlanner ? 'planner_live' : 'fallback_input';
+  const next = order[0] ?? null;
+  const at = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+  const last = plannerDecisions[plannerDecisions.length - 1];
+  if (next && !(last && last.next === next && last.mode === mode &&
+      at - last.at < 60000)) {
+    plannerDecisions.push({at, next, mode, coverage: shadow.coverage.ratio,
+      inversions: shadow.inversions, confirmed: false,
+      actualMs: null, onTime: null});
+    if (plannerDecisions.length > 64)
+      plannerDecisions.splice(0, plannerDecisions.length - 64);
+  }
+  return {...shadow, mode,
+    fallbackReason: usePlanner ? null : unknown ? 'unknown_blocking' : 'coverage<0.5',
+    order, next};
+}
+function confirmPlannerDecision(next, actualMs, onTime) {
+  const entry = [...plannerDecisions].reverse()
+    .find(item => item.next === next && !item.confirmed);
+  if (!entry) return false;
+  entry.confirmed = true;
+  entry.actualMs = Math.max(0, Number(actualMs) || 0);
+  entry.onTime = onTime === true;
+  return true;
+}
+function plannerDecisionLog() {
+  return plannerDecisions.map(item => ({...item}));
+}
 // Decision-math primitives feeding planJobs (lane 21, from client audit):
 // expected value from a config probability table (never assume uniform),
 // uniform integer without the native getRandomInt endpoint bias, squared
@@ -702,6 +818,14 @@ const decision = Object.freeze({
   attrValStr(row, v) {
     const n = Number(v) || 0;
     return row?.[2] ? `${100 * n}%` : String(n);
+  },
+  padNum(v, len) {
+    let out = String(Math.round(Number(v) || 0));
+    while (out.length < len) out = '0' + out;
+    return out;
+  },
+  roundTo(v, digits = 2) {
+    return Number((Number(v) || 0).toFixed(digits));
   },
   uniformInt(min, max, random = Math.random) {
     const lo = Math.ceil(Number(min)), hi = Math.floor(Number(max));
@@ -1305,7 +1429,7 @@ function status(force=false) {
   statusCache={registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
     tiers: {1: MODULE_TIERS[1].length, 2: MODULE_TIERS[2].length, 3: MODULE_TIERS[3].length},
     leases: leaseStatus(), waiters: waiterStatus(), reservationsDenied, health: healthStatus(), net: netStatus(),
-    gameClock: gameClockStatus(),
+    gameClock: gameClockStatus(), planner: plannerStatus(),
     counters: {...counters}, history: history.map(entry => ({...entry})), attribution: attribution.recent(30),
     limits: {maxRoles: MAX_ROLES, maxHistory: MAX_HISTORY, staleMs: STALE_MS}};
   // Freeze: cached snapshot is shared with every poller for 250ms.
@@ -1331,6 +1455,89 @@ function stop() {
   history = [];
   return status();
 }
+// --- Planner live consumer (Abigail 2026-12-21: planner shadow -> live) ---
+// Lane 21's planner registers here; planNext is the single live consumer
+// point. Safety rank-0 jobs always precede planner order, unreleased jobs
+// are excluded, planner output is validated as a subset of input ids, and
+// any planner error/absence falls back to all-P1 effectivePriority order.
+// Outcomes feed an EWMA duration table the planner can read back.
+let plannerFn = null;
+let plannerReady = false;
+const plannerStats = {calls: 0, plannerUsed: 0, fallbacks: 0, outcomes: 0, ok: 0};
+const plannerDurations = new Map();
+const plannerOkRates = new Map();
+function registerPlanner(fn, options = {}) {
+  if (typeof fn !== 'function') return {ok: false, reason: 'invalid-planner'};
+  plannerFn = fn;
+  plannerReady = options?.ready === true;
+  return {ok: true, ready: plannerReady};
+}
+function plannerNowMs() {
+  // Client server time is _Sa.svrTime in seconds (990 refs; no
+  // getServerTime API). Trust it only within a day of local time.
+  const svr = Number(W._Sa?.svrTime) * 1000;
+  const local = Date.now();
+  return Number.isFinite(svr) && svr > 0 && Math.abs(svr - local) < 86400000 ? svr : local;
+}
+function planNext(jobs, now = plannerNowMs()) {
+  const list = (Array.isArray(jobs) ? jobs : []).filter(job =>
+    job && job.id != null && !(Number(job.releaseMs) > now));
+  plannerStats.calls++;
+  const safety = list.filter(job => rankOf(job.file) === 0);
+  const rest = list.filter(job => rankOf(job.file) !== 0);
+  let ordered = null;
+  if (plannerFn && plannerReady && rest.length > 1) {
+    try {
+      const ids = plannerFn(rest.map(job => ({...job,
+        rank: rankOf(job.file),
+        okRate: plannerOkRates.get(String(job.id)) ?? null,
+        learnedDurationMs: plannerDurations.get(String(job.id)) ?? null,
+        expired: Number(job.deadlineMs) > 0 && Number(job.deadlineMs) < now,
+        slackMs: Number(job.deadlineMs) > 0 ? Number(job.deadlineMs) - now : null})), now);
+      if (Array.isArray(ids)) {
+        const byId = new Map(rest.map(job => [String(job.id), job]));
+        const seen = new Set();
+        ordered = [];
+        for (const id of ids) {
+          const job = byId.get(String(id));
+          if (job && !seen.has(String(id))) { seen.add(String(id)); ordered.push(job); }
+        }
+        for (const job of rest) if (!seen.has(String(job.id))) ordered.push(job);
+        plannerStats.plannerUsed++;
+      }
+    } catch (_) { ordered = null; }
+  }
+  if (!ordered) {
+    plannerStats.fallbacks++;
+    const expired = job => Number(job.deadlineMs) > 0 && Number(job.deadlineMs) < now;
+    ordered = [...rest].sort((a, b) =>
+      (expired(a) ? 1 : 0) - (expired(b) ? 1 : 0) ||
+      effectivePriority(a.file, a.resource ?? 'scene', a.deadlineMs ?? null, now) -
+      effectivePriority(b.file, b.resource ?? 'scene', b.deadlineMs ?? null, now));
+  }
+  return [...safety, ...ordered].map(job => job.id);
+}
+function plannerOutcome(id, ok, durationMs) {
+  plannerStats.outcomes++;
+  if (ok) plannerStats.ok++;
+  const okKey = String(id);
+  const prevRate = plannerOkRates.get(okKey);
+  if (prevRate !== undefined || plannerOkRates.size < 128)
+    plannerOkRates.set(okKey, prevRate === undefined ? (ok ? 1 : 0)
+      : prevRate * 0.65 + (ok ? 1 : 0) * 0.35);
+  const ms = Number(durationMs);
+  if (Number.isFinite(ms) && ms > 0) {
+    const key = String(id);
+    const prev = plannerDurations.get(key);
+    if (prev !== undefined || plannerDurations.size < 128)
+      plannerDurations.set(key, prev === undefined ? ms : prev * 0.65 + ms * 0.35);
+  }
+  return {ok: true};
+}
+function plannerStatus() {
+  return {registered: Boolean(plannerFn), ready: plannerReady, ...plannerStats,
+    learnedJobs: plannerDurations.size};
+}
 export function initialize() {
   const stamp=String(W.__KVPV_BUNDLE_BUILD||W.KVPV_V1?.build?.id||W.KVPV_V1?.id||'');
   if (W.KVPV_BOT_MANAGER&&W.__KVPV_BOT_MANAGER_STAMP===stamp&&stamp!=='') return;
@@ -1340,8 +1547,9 @@ export function initialize() {
   W.__KVPV_BOT_MANAGER_STAMP=stamp;
   W.KVPV_ATTRIBUTION=attribution;W.KVPV_REWARD_GUARD=rewardGuard;
   W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop, attribution, rewardGuard,
-    tierOf, rankOf, priorityOf, effectivePriority, planJobs, shadowRemainingWork, livePlanRemainingWork, arbitrateWork, plannerLiveStatus, decision, tiers, orderByTier, acquire, release, holder, canRun,
+    tierOf, rankOf, priorityOf, effectivePriority, planJobs, shadowRemainingWork, livePlanRemainingWork, planRemainingWork, liveRemainingWork, observeWorkCompletion, observeWorkItems, confirmPlannerDecision, plannerDecisionLog, arbitrateWork, plannerLiveStatus, decision, tiers, orderByTier, acquire, release, holder, canRun,
     registerHealth, unregisterHealth, heartbeat, healthSweep, healthStatus, netStatus,
+    registerPlanner, planNext, plannerOutcome, plannerStatus,
     buildStamp:stamp});
 }
 export {getKVPV_BOT_MANAGER} from '../api.mjs';

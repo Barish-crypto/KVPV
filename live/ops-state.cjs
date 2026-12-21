@@ -78,7 +78,7 @@ function shortSha(value) {
 
 /* One bounded snapshot for .kvpv-live/ops-status.json: dashboard/popup read
  * this instead of guessing from MANIFEST + pending files separately. */
-function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory, updateCycleMs, updateCycleHistory, hostBootMs, hostBootHistory }) {
+function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory, updateCycleMs, updateCycleHistory, hostBootMs, hostBootHistory, planner, plannerHistory }) {
   return {
     at: Number.isFinite(at) ? at : Date.now(),
     diskBuild: String(diskBuild || '').slice(0, 32),
@@ -109,8 +109,25 @@ function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, ext
     hostBootHistory: Array.isArray(hostBootHistory)
       ? hostBootHistory.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0)
         .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
+      : [],
+    planner: planner && typeof planner === 'object' ? {
+      effectiveSamples: Number.isSafeInteger(planner.effectiveSamples) && planner.effectiveSamples >= 0 ? planner.effectiveSamples : 0,
+      maeSamples: Number.isSafeInteger(planner.maeSamples) && planner.maeSamples >= 0 ? planner.maeSamples : 0,
+      maeMinutes: Number.isFinite(planner.maeMinutes) && planner.maeMinutes >= 0 ? planner.maeMinutes : null,
+      evDelta: Number.isFinite(planner.evDelta) ? planner.evDelta : null
+    } : null,
+    plannerHistory: Array.isArray(plannerHistory)
+      ? plannerHistory.filter(r => r && Number.isFinite(r.at)).slice(-20)
+        .map(r => ({ at: r.at, enable: r.enable === true }))
       : []
   };
+}
+
+function appendPlannerHistory(history, entry) {
+  const rows = (Array.isArray(history) ? history : [])
+    .filter(r => r && Number.isFinite(r.at));
+  if (entry && Number.isFinite(entry.at)) rows.push({ at: entry.at, enable: entry.enable === true });
+  return rows.slice(-20);
 }
 
 /* Attached game tab with no recognized actor for 10 minutes is stuck
@@ -358,6 +375,21 @@ function plannerLiveDecision(m) {
   return { enable: reasons.length === 0, reasons };
 }
 
+/* One lucky minute must not flip the planner live: require the gate to
+ * hold continuously for at least 3 minutes of observations. */
+function plannerReadyStreak(history, minSpanMs = 180000) {
+  const rows = (Array.isArray(history) ? history : [])
+    .filter(r => r && Number.isFinite(r.at)).sort((a, b) => a.at - b.at);
+  let streakStart = null;
+  for (const row of rows) {
+    if (row.enable) { if (streakStart === null) streakStart = row.at; }
+    else streakStart = null;
+  }
+  const last = rows[rows.length - 1];
+  const spanMs = streakStart !== null && last ? last.at - streakStart : 0;
+  return { ready: spanMs >= minSpanMs, spanMs, streakStart };
+}
+
 module.exports = {
   EXTENSION_FILES,
   extensionStampFromContents,
@@ -385,5 +417,7 @@ module.exports = {
   profileKey,
   fileStampFromStat,
   plannerLiveDecision,
+  plannerReadyStreak,
+  appendPlannerHistory,
   buildOpsStatus
 };
