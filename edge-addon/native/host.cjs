@@ -86,7 +86,9 @@ function writeOpsStatus(){
       pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),
       extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid,recoveryHistory,updateCycleMs,updateCycleHistory,hostBootMs,hostBootHistory,planner:plannerMetrics,plannerHistory});
     fs.mkdirSync(path.join(root,'.kvpv-live'),{recursive:true});
-    fs.writeFileSync(path.join(root,'.kvpv-live','ops-status.json'),JSON.stringify(status,null,2)+'\n');
+    const opsFile=path.join(root,'.kvpv-live','ops-status.json');
+    fs.writeFileSync(opsFile+'.tmp',JSON.stringify(status,null,2)+'\n');
+    fs.renameSync(opsFile+'.tmp',opsFile);
   }catch(_){}
 }
 function emitSyncState(force=false){
@@ -100,7 +102,7 @@ function emitSyncState(force=false){
     failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null,
     autoOptIn:readAutoOptIn(root),extensionStamp:lastExtensionStamp||extensionStamp(),
     lastGitCheck:lastGitCheck?{status:lastGitCheck.status,at:lastGitCheck.at}:null,
-    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,planner:plannerMetrics,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,planner:plannerMetrics,plannerHistory,failed:readSyncState(root).failed})};
+    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,planner:plannerMetrics,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,planner:plannerMetrics,plannerHistory,failed:readSyncState(root).failed,pending:readSyncState(root).pending,now:Date.now()})};
   const signature=JSON.stringify(message);
   if(!force&&signature===lastSyncSignature)return;
   lastSyncSignature=signature;send(message);writeOpsStatus();
@@ -138,7 +140,7 @@ function send(m){
 const state=text=>send({type:'state',text});
 
 function emitBundle(bundle,actor=null){for(const m of payloadPackets({build:bundle.build,commit:bundle.commit||headCommit(),sha256:bundle.sha256,bytes:bundle.bytes,modules:bundle.modules,actor}))send(m);}
-function emitFull(profiles=readDesktopControls(root)){if(!current)return;if(hostStartAt&&hostBootMs===null){hostBootMs=Date.now()-hostStartAt;hostBootHistory=appendMsHistory(hostBootHistory,hostBootMs);writeOpsStatus();}profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});emitBundle(current);send({type:'profilesReady'});}
+function emitFull(profiles=readDesktopControls(root)){if(!current)return;if(hostStartAt&&hostBootMs===null){const bootMs=Date.now()-hostStartAt;if(bootMs<=600000){hostBootMs=bootMs;hostBootHistory=appendMsHistory(hostBootHistory,hostBootMs);}else hostBootMs=0;writeOpsStatus();}profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});emitBundle(current);send({type:'profilesReady'});}
 function emitProfiles(profiles,key=profileKey(profiles)){profileSignature=key;send({type:'profilesBegin'});send({type:'desktopControls',profiles});send({type:'profilesReady'});}
 
 function build(){if(!active)return;if(building){queued=true;return;}building=true;state('Đang build bản đồng bộ…');
@@ -147,7 +149,7 @@ function build(){if(!active)return;if(building){queued=true;return;}building=tru
 
   building=false;if(error){state('Build lỗi, giữ bản đang chạy'+(current?' '+current.build:'')+'. '+String(stderr||stdout||error.message).slice(-600));emitSyncState(true);}
 
-  else try{current={...readArtifact(root),commit:headCommit(),modules:selectableModules(root)};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build+(current.commit?' @ '+current.commit:''));emitFull();if(updateCycleStartAt){updateCycleMs=Date.now()-updateCycleStartAt;updateCycleHistory=appendMsHistory(updateCycleHistory,updateCycleMs);updateCycleStartAt=0;}emitSyncState(true);}}catch(e){state(e.message+' (giữ bản đang chạy'+(current?' '+current.build:'')+')');emitSyncState(true);}
+  else try{current={...readArtifact(root),commit:headCommit(),modules:selectableModules(root)};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build+(current.commit?' @ '+current.commit:''));emitFull();if(updateCycleStartAt){const cycleMs=Date.now()-updateCycleStartAt;if(cycleMs<=1800000){updateCycleMs=cycleMs;updateCycleHistory=appendMsHistory(updateCycleHistory,updateCycleMs,Date.now(),1800000);}updateCycleStartAt=0;}emitSyncState(true);}}catch(e){state(e.message+' (giữ bản đang chạy'+(current?' '+current.build:'')+')');emitSyncState(true);}
 
   if(queued){queued=false;build();}
 

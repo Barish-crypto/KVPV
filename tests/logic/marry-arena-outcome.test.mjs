@@ -59,9 +59,9 @@ test('won battle records tier, win and score gain', () => {
   assert.equal(winsNeededForProven, 2);
   assert.equal(gainPerBattle, 25);
   assert.ok(avgBattleSec >= 0);
-  assert.equal(plannerReady, true);
-  assert.equal(plannerScore, 100);
-  assert.equal(plannerTier, 'high');
+  assert.equal(plannerReady, false);
+  assert.equal(plannerScore, 0);
+  assert.equal(plannerTier, 'low');
   assert.deepEqual(JSON.parse(store['kvpv.arena.outcomes.v1.actor1']), persisted,
     'outcomes persist across reload');
 });

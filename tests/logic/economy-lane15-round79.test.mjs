@@ -45,3 +45,15 @@ test('scenario: material short by one, farm/wait never buy', () => {
   const hints = globalThis.KVPV_SPENDING_POLICY.status().plannerHints;
   assert.equal(hints.materialShortPolicy, 'farm_or_wait_never_buy_missing');
 });
+
+test('scenario: paid gift mixed with free, only free part taken', () => {
+  const item = globalThis.KVPV_ITEM_USE_GUARD;
+  assert.equal(item.check(30230002, 'Quà Nạp Tích Lũy').blocked, true);
+  assert.equal(item.check(30230002, 'Túi EXP').blocked, false);
+});
+
+test('scenario: stale balance cannot sway guard', () => {
+  const item = globalThis.KVPV_ITEM_USE_GUARD;
+  assert.equal(item.check(90140001, 'Nguyên Bảo').blocked, true);
+  assert.equal(globalThis.KVPV_SPENDING_POLICY.allowKNB, false);
+});

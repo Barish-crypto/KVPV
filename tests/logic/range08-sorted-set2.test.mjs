@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
 test('sortedSet tqLearned', () => {
-  assert.match(src, /const out=sortedSet\(new Set\(fromRows\.concat\(fromLearned\)\)\);/);
+  assert.match(src, /const out=sortedSet\(new Set\(concatRows\(fromRows,fromLearned\)\)\);/);
 });

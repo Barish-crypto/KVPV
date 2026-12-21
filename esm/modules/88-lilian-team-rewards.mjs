@@ -299,7 +299,7 @@ __esmLocal20=stop;
   // always excluded; arena 1025 is unknown only when 300 needs it.
   function remainingWork(){
     const at=t(),items=[];
-    const item=(id,label,state,reason,deadlineMs=null,rank=35,nextAt=null)=>items.push({id,label,state,reason,nextAt,deadlineMs,durationMs:60000,rank,owner:'lilian'});
+    const item=(id,label,state,reason,deadlineMs=null,rank=35,nextAt=null,durationMs=5000)=>items.push({id,label,state,reason,nextAt,deadlineMs,durationMs,rank,owner:'lilian'});
     const slice=(quality,unknownReason)=>({source:'lilian',actor,at,ttlMs:5000,
       enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items});
     if(!S.enabled){item('lilian','Lịch Luyện','excluded','manual_off');return slice('ok',null);}
@@ -312,8 +312,10 @@ __esmLocal20=stop;
       const vn=new Date(at+7*3600000);
       const dayEnd=Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate()+1)-7*3600000;
       const claim=(key,label,deadlineMs=null)=>{
+        const lianKind=key.startsWith('lian');
+        const cdUntil=(S.lastClaim[lianKind?'lian':'team']||0)+(lianKind?3000:9000);
         if(S.exhausted.has(key))item(key,label,'unknown','claim_exhausted_unverified',deadlineMs,35,Number(S.exhaustedAt.get(key)||0)+30*60*1000);
-        else item(key,label,'actionable',S.locks.has(key)?'claim_waiting_ack':'claimable',deadlineMs);
+        else item(key,label,'actionable',S.locks.has(key)?'claim_waiting_ack':'claimable',deadlineMs,35,cdUntil>at?cdUntil:null);
       };
       const excluded={1002:'spend_knb_excluded',1003:'chat_manual_only',
         1008:'no_touch_excluded',1009:'no_touch_excluded'};
@@ -366,7 +368,7 @@ __esmLocal20=stop;
       // unverified) — report unknown instead of invisible.
       if(fm?.fctId&&Array.isArray(fm.cpInfo)&&Number(fm.cpInfo[0])>0&&
         Number(W._Ba?._Co?._Mo?.ins?.curLv)-1>=65)
-        item('guild-boss-copy','Tiên Minh phó bản boss','unknown','guild_boss_copy_unautomated',at+Number(fm.cpInfo[0]),30);
+        item('guild-boss-copy','Tiên Minh phó bản boss','unknown','guild_boss_copy_unautomated',at+Number(fm.cpInfo[0]),30,(S.guildRefreshAt||at)+10*60*1000,Math.min(Number(fm.cpInfo[0])||60000,30*60*1000));
       // Guild dig (red 191/192): boxInfo[1]/[2]>0 and digs left
       // cfg36014[2][0]-boxInfo[0]; digging/opening costs items, so
       // report unknown, never auto-dig.

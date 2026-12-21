@@ -521,3 +521,23 @@ test('skillStats decay over time on same scene', async () => {
   for (let i = 0; i < 6; i++) { api.sync(false); advance(10000); }
   assert.ok(calls.slice(n).includes(9201), '9201 recovered after time decay');
 });
+
+test('remainingWork fields for planner', async () => {
+  const { api } = await initCompanion({});
+  const rw = api.status().remainingWork;
+  assert.equal(rw.length, 5);
+  for (const item of rw) {
+    assert.equal(item.rank, 20);
+    assert.equal(item.owner, 'companion');
+    assert.equal(item.durationMs, 1000);
+    assert.ok(Number.isFinite(item.ev));
+    assert.ok(Number.isFinite(item.nextAt));
+    assert.equal(typeof item.actionable, 'boolean');
+  }
+});
+
+test('transform remainingWork source pin', () => {
+  assert.match(transformSrc, /remainingWork:\[\{key:'transform',rank:20/);
+  assert.match(transformSrc, /owner:'transform'/);
+  assert.match(transformSrc, /actionable:!/);
+});

@@ -4,7 +4,7 @@ import { readFileSync } from 'node:fs';
 const read = (f) => readFileSync(new URL('../../esm/modules/' + f, import.meta.url), 'utf8');
 test('batch lite probes carry needed fields', () => {
   assert.ok(read('04-engine.mjs').includes('observedDangerRadius:S.observedDangerRadius'));
-  assert.ok(read('08-range-evidence.mjs').includes('confirmedSkillCount:skillNames()'));
+  assert.ok(read('08-range-evidence.mjs').includes('confirmedSkillCount:confirmedSkillCount()'));
   assert.ok(read('09-modes.mjs').includes('evidence.confirmedSkillCount'));
 });
 test('tower lite probes in 29/33', () => {

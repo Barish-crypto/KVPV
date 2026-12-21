@@ -136,7 +136,7 @@ export function initialize(){
     capSet(S.seen,id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});
     S.requests++;S.reason='disconnect_relogin_requested';
     pushHistory({at:Date.now(),id,kind:'disconnect_relogin'});
-    button.event('click');S.priorityUntil=Date.now()+10;schedule();return true;}
+    try{button.event('click');}catch(e){S.lastError=String(e?.message||e);return false;}S.priorityUntil=Date.now()+10;schedule();return true;}
 
   function detach(){const h=S.hook;if(h&&h.obj.open===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'open',h.descriptor);else delete h.obj.open;}S.hook=null;}
 __esmLocal5=detach;
@@ -202,7 +202,8 @@ __esmLocal5=detach;
     // Decline via cancelBtn when visible: native close() runs the close
     // handler (_sBn), cancel runs p_no — the actual refusal path.
     if(canCancel){
-      cancel.event('click');S.reason='skipped_panel_cancelled';
+      try{cancel.event('click');}catch(e){S.lastError=String(e?.message||e);try{manager.close(id);}catch(_){}}
+      S.reason='skipped_panel_cancelled';
       pushHistory({at:now,id,kind:'skipped_panel_cancel',skipReason:reason,dwellMs:now-since,countdown});
     }else{
       manager.close(id);S.reason='skipped_panel_closed';
@@ -271,7 +272,7 @@ __esmLocal8=attach;
 
     if(openSet.has(118)&&mayClose(118)&&typeof manager.close==='function'&&!(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))&&closeOnce(118,manager.getPanelById?.(118)||manager.getDialogById?.(118))){
 
-      manager.close(118);S.requests++;S.reason='first_recharge_closed';
+      try{manager.close(118);}catch(e){S.lastError=String(e?.message||e);}S.requests++;S.reason='first_recharge_closed';
 
       pushHistory({at:Date.now(),id:118,kind:'first_recharge_close'});
 
@@ -292,7 +293,7 @@ __esmLocal8=attach;
         if(id===31&&typeof W._Ba?._s6t?._XWn==='function'&&!(panel instanceof W._Ba._s6t._XWn))continue;
         if(id===96&&typeof W._Ba?._d6t?._MBn==='function'&&!(panel instanceof W._Ba._d6t._MBn))continue;
         if(!closeOnce(id,panel))continue;
-        manager.close(id);S.requests++;S.reason=id===96?'offline_profit_panel_closed':'online_reward_panel_closed';
+        try{manager.close(id);}catch(e){S.lastError=String(e?.message||e);continue;}S.requests++;S.reason=id===96?'offline_profit_panel_closed':'online_reward_panel_closed';
         pushHistory({at:Date.now(),id,kind:'online_reward_panel_close'});
         S.priorityUntil=Date.now()+10;schedule();return true;
       }
@@ -309,7 +310,7 @@ __esmLocal8=attach;
 
         if(!quickBuyClasses.some(__captureESMFunction((__esmLocal12=(c=>panel instanceof c)),""))||!panel.parent||panel.visible===false||!mayClose(id)||!closeOnce(id,panel))continue;
 
-        manager.close(id);S.requests++;S.reason='quick_buy_closed';
+        try{manager.close(id);}catch(e){S.lastError=String(e?.message||e);continue;}S.requests++;S.reason='quick_buy_closed';
 
         pushHistory({at:Date.now(),id,kind:'quick_buy_close'});
 
@@ -345,7 +346,7 @@ __esmLocal8=attach;
 
         pushHistory({at:Date.now(),id,kind:'activation_showcase_close'});
 
-        panel.close();S.priorityUntil=Date.now()+10;schedule();return true;
+        try{panel.close();}catch(e){S.lastError=String(e?.message||e);continue;}S.priorityUntil=Date.now()+10;schedule();return true;
 
       }
 
@@ -361,14 +362,15 @@ __esmLocal8=attach;
       if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent)continue;
       // Empty ok label (icon-only / locale change) on native generic 12:
       // still evaluate content; paid/no-touch checks below protect money.
-      if(!agree(button)&&!(id===12&&typeof panel._aBn==='function'&&!String(button?.label??'').trim())&&
+      if(!agree(button)&&!(id===12&&typeof panel._aBn==='function'&&
+        (!String(button?.label??'').trim()||/\(\s*\d+(?:\.\d+)?\s*s?\s*\)\s*$/.test(String(button?.label??''))))&&
         ![22,23,49,50,2013,1293].includes(id))continue;
 
       const generation=S.generations.get(id)||0,seen=S.seen.get(id);
       const rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title,
         panel.titleTxt?.text,panel.tittle2?.text,panel.tipsTxt?.text].filter(Boolean).join(' ');
       let skipHash=5381;for(let i=0;i<rawContent.length;i++)skipHash=((skipHash<<5)+skipHash+rawContent.charCodeAt(i))|0;
-      const skipSig=rawContent.length+':'+skipHash+':'+(panel._oBn?.method?.name||''),cachedSkip=S.skipCache.get(id);
+      const skipSig=rawContent.length+':'+skipHash+':'+(panel._oBn?.method?.name||'')+':'+norm(button?.label).replace(/\d+/g,'#'),cachedSkip=S.skipCache.get(id);
       const countdownUrgent=()=>{const cd=Number(norm(button.label).match(/\(\s*(\d+(?:\.\d+)?)\s*s?\s*\)/)?.[1]||0);return cd>0&&cd<=60;};
       // Same panel+generation+content still open >2s after our attempt:
       // retry bounded. Content changed (safe box re-paramed into a paid
@@ -515,6 +517,20 @@ __esmLocal8=attach;
         /\bphoi ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bhop ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\blien ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bket ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bgiao ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bnhuong ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bchuyen ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bban ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bmua ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthue ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bcam ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bluu ky ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\brut ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btat ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bhuy ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bduyet ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.
@@ -571,8 +587,8 @@ __esmLocal8=attach;
         capSet(S.seen,id,{panel,generation,sig:skipSig,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});
         let pressed=false;
         if(ids.length&&typeof rpc?.c2sOneKeyFusion==='function'){rpc.c2sOneKeyFusion(ids);pressed=true;}
-        if(typeof manager.close==='function')manager.close(id);
-        else if(typeof panel.close==='function')panel.close();
+        try{if(typeof manager.close==='function')manager.close(id);
+        else if(typeof panel.close==='function')panel.close();}catch(e){S.lastError=String(e?.message||e);}
         S.requests++;S.reason=pressed?'fusion_guard_pressed':'fusion_no_eligible_dismissed';
         pushHistory({at:Date.now(),id,kind:pressed?'fusion_guard':'fusion_dismissed',count:ids.length});
         S.priorityUntil=Date.now()+10;schedule();return true;
@@ -586,7 +602,8 @@ __esmLocal8=attach;
       const kind=freeInvite?'free_invite':information?'information':result?'battle_result':'confirmation';
       S.requests++;S.reason='native_agree_requested';pushHistory({at:Date.now(),id,kind});
 
-      if(nativeGeneric)panel._aBn();else if(result&&typeof panel.close==='function')panel.close();else button.event('click');
+      try{if(nativeGeneric)panel._aBn();else if(result&&typeof panel.close==='function')panel.close();else button.event('click');}
+      catch(e){S.lastError=String(e?.message||e);continue;}
 
       S.priorityUntil=Date.now()+10;schedule();return true; 
 

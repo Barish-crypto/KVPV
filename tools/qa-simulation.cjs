@@ -267,6 +267,98 @@ function classify(harness, snapshot) {
   if (socketState === 1 && panels.includes(676))
     failures.push({ kind: 'disconnect_dialog_stuck_after_reconnect',
       detail: 'panel 676 còn mở khi socket đã OPEN' });
+  // Smelt ACK invariant: one smelt type at a time, ACK = sent UIDs
+  // disappear, pending past 25s must park blocked (ack_timeout_no_retry)
+  // instead of resending. Bag-full pressure must not duplicate sends.
+  const smelt = snapshot?.redDot?.smelt;
+  if (smelt && typeof smelt === 'object') {
+    const pendingTypes = Object.entries(smelt)
+      .filter(([, task]) => task?.pending)
+      .map(([key]) => key);
+    if (pendingTypes.length > 1)
+      failures.push({ kind: 'smelt_multiple_pending', detail: pendingTypes.join(',') });
+    for (const [key, task] of Object.entries(smelt)) {
+      const pendingAt = Number(task?.pending?.at);
+      if (Number.isFinite(pendingAt) && Number.isFinite(snapshot?.at)
+          && snapshot.at - pendingAt > 25_000 && !task.blocked)
+        failures.push({ kind: 'smelt_ack_pending_over_25s',
+          detail: `${key} pending ${Math.round((snapshot.at - pendingAt) / 1000)}s chưa blocked` });
+    }
+  }
+  // Pair-flow invariant (Abigail main/alt order): EXP type-2 session
+  // leader must be the configured main account, session ids must
+  // include the leader, and a leader who is offline must read as
+  // leader_offline_keep_pending, not as an active actionable session.
+  const team = snapshot?.team;
+  const session = team?.session;
+  if (session) {
+    const accounts = Array.isArray(team.accounts) ? team.accounts : [];
+    const main = accounts.find(account => account.role === 'main');
+    if (session.type === 2 && main && String(session.leader) !== String(main.actor))
+      failures.push({ kind: 'pair_session_leader_mismatch',
+        detail: `leader=${session.leader} main=${main.actor}` });
+    if (Array.isArray(session.ids) && !session.ids.map(String).includes(String(session.leader)))
+      failures.push({ kind: 'pair_session_leader_not_in_ids',
+        detail: `leader=${session.leader} ids=${session.ids.join(',')}` });
+    if (accounts.length && !accounts.some(account => String(account.actor) === String(session.leader))
+        && team.reason !== 'leader_offline_keep_pending')
+      failures.push({ kind: 'pair_session_leader_offline_unreported',
+        detail: `leader=${session.leader} reason=${team.reason}` });
+  }
+  // Half-boot invariant: 92 modules selected but timer population
+  // collapsed (<50 vs healthy ~115) means boot/reload lost module
+  // timers halfway — bot looks enabled but does nothing.
+  const timerCount = snapshot?.timers?.count ?? snapshot?.timers?.active;
+  if (Number.isFinite(timerCount) && timerCount < 50)
+    failures.push({ kind: 'half_boot_timer_collapse', detail: `timers=${timerCount}` });
+  // Clock-jump invariant: _Sa.svrTime (seconds) is the only server
+  // clock; event windows trust it only within +/-12h of local now and
+  // fall back to local clock beyond that. Skew past 12h must surface,
+  // not silently schedule events on the wrong day.
+  const svrTime = Number(snapshot?.world?.svrTime);
+  if (Number.isFinite(svrTime) && svrTime > 0 && Number.isFinite(snapshot?.at)
+      && Math.abs(svrTime * 1000 - snapshot.at) > 12 * 3600_000)
+    failures.push({ kind: 'clock_skew_over_12h',
+      detail: `skew=${Math.round((svrTime * 1000 - snapshot.at) / 3600000)}h` });
+  // Lost-ACK invariant: a team session waiting on a start/entry ACK
+  // must retry bounded (15s x4) and abort by 60s. Still reading
+  // waiting_*_ack past 60s means the ACK was swallowed and the pair
+  // is stuck holding the room.
+  if (session && /^waiting_.*_ack$/.test(String(team?.reason || ''))
+      && Number.isFinite(Number(session.createdAt)) && Number(session.createdAt) > 0
+      && Number.isFinite(snapshot?.at) && snapshot.at - Number(session.createdAt) > 60_000)
+    failures.push({ kind: 'ack_wait_over_60s',
+      detail: `reason=${team.reason} age=${Math.round((snapshot.at - Number(session.createdAt)) / 1000)}s` });
+  // Socket flush invariant: client send() only enqueues; flush drains
+  // per frame (8/16/32/64/1000ms by queue tier). A queue still over
+  // the 40 tier at a checkpoint means flush stalled — sends look done
+  // but nothing reached the server.
+  const queueLength = Number(report.socketStats?.queueLength);
+  if (Number.isFinite(queueLength) && queueLength > 40)
+    failures.push({ kind: 'socket_flush_stalled', detail: `queueLength=${queueLength}` });
+  // Restart-state invariant: a job already done today must not come
+  // back actionable after reload (lost doneDay re-enters a finished
+  // event). Duplicate id done+actionable, or actionable with a
+  // done-today reason, is that failure.
+  const doneIds = new Set(dailyItems.filter(item => item.state === 'done').map(item => item.id));
+  for (const item of dailyItems) {
+    if (item.state !== 'actionable') continue;
+    if (doneIds.has(item.id) || /done_today|already_done|completed_today/.test(String(item.reason || '')))
+      failures.push({ kind: 'restart_state_reenter_done_job',
+        detail: `${item.id} reason=${item.reason}` });
+  }
+  // Manual-overlay invariant (Abigail): Linh Lung / Phu Van are
+  // manual-overlay-only, never auto-enter. An actionable remainingWork
+  // item for them without a manual reason means some path auto-armed
+  // entry. Thien Quan auto-entry is allowed and not matched here.
+  for (const item of dailyItems) {
+    if (item.state !== 'actionable') continue;
+    const id = String(item.id || '').toLowerCase();
+    if ((id.includes('linh') || id.includes('phuvan') || id.includes('phu-van'))
+        && !/manual|overlay/.test(String(item.reason || '')))
+      failures.push({ kind: 'manual_overlay_auto_enter',
+        detail: `${item.id} reason=${item.reason}` });
+  }
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

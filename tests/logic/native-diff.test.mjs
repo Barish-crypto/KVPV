@@ -773,3 +773,41 @@ test('vòng 156: COVERED 319 đường', () => {
   const { COVERED } = require('../../scripts/native-diff.cjs');
   assert.equal(Object.keys(COVERED).length, 319);
 });
+
+test('vòng 157: tình huống anchor còn nhưng method lệch', () => {
+  const { ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.ok(ANCHORS.includes('actorId'));
+  assert.ok(!ANCHORS.includes('actorIdV2'));
+});
+
+test('vòng 158: ANCHOR_GROUPS 5 nhóm', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.keys(ANCHOR_GROUPS).length, 5);
+});
+
+test('vòng 159: tình huống RPC opcode đổi chữ ký', () => {
+  const { scanBotContracts } = require('../../scripts/native-diff.cjs');
+  const c = scanBotContracts(modulesDir);
+  assert.ok(c.opcodes.has('TdKp'));
+});
+
+test('vòng 161: tình huống config thêm trường lạ không phá anchor', () => {
+  const { ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.equal(ANCHORS.length, 26);
+});
+
+test('vòng 162: BARE_CONTRACTS 11', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  assert.equal(BARE_CONTRACTS.length, 11);
+});
+
+test('vòng 163: AUX_ANCHORS 6', () => {
+  const { AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.equal(AUX_ANCHORS.length, 6);
+});
+
+test('vòng 164: driftLevelOf biên', () => {
+  const { driftLevelOf } = require('../../scripts/native-diff.cjs');
+  assert.equal(driftLevelOf(0), 'none');
+  assert.equal(driftLevelOf(200), 'critical');
+});

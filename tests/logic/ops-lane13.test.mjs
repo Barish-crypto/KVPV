@@ -1015,3 +1015,67 @@ test('round78 scenario: two tabs on different builds warn in ops health', () => 
 test('round79: report exposes tab build skew from real tabs', () => {
   assert.ok(read('edge-addon/background.js').includes('buildSkew:'));
 });
+
+test('round80 scenario: kill switch flipped during scratch test stops merge', () => {
+  assert.ok(read('live/git-autoupdate.cjs').includes("if(!checkApproval(root,remoteHead).approved)return {status:'pending_approval'"));
+  assert.ok(read('git-sync/auto-pull.cjs').includes('if(!checkApproval(root,remote).approved)'));
+});
+
+test('round81 scenario: pending update older than a day warns', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const now = Date.parse('2026-12-22T00:00:00Z');
+  assert.equal(opsHealthSummary({ pending: { sha: 'abc', at: '2026-12-21T12:00:00Z' }, now }).level, 'ok');
+  const h = opsHealthSummary({ pending: { sha: 'abc', at: '2026-12-20T00:00:00Z' }, now });
+  assert.equal(h.level, 'warn');
+  assert.ok(h.line.includes('pending'));
+});
+
+test('round82: host opsHealth sees pending age', () => {
+  assert.ok(read('edge-addon/native/host.cjs').includes('pending:readSyncState(root).pending,now:Date.now()'));
+});
+
+test('round83: doctor shows pending age', () => {
+  assert.ok(read('live/doctor.cjs').includes('pendingAge'));
+});
+
+test('round84 scenario: quarantine line shows age and failures', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const now = Date.parse('2026-12-22T00:00:00Z');
+  const h = opsHealthSummary({ failed: { sha: 'abcdef1234567890', at: '2026-12-20T00:00:00Z', failures: 3 }, now });
+  assert.equal(h.level, 'bad');
+  assert.ok(h.line.includes('48 giờ'));
+  assert.ok(h.line.includes('3 lần'));
+});
+
+test('round85 scenario: stale update cycle start discarded', () => {
+  assert.ok(read('edge-addon/native/host.cjs').includes('cycleMs<=1800000'));
+});
+
+test('round86 scenario: machine sleep during host boot discarded', () => {
+  assert.ok(read('edge-addon/native/host.cjs').includes('bootMs<=600000'));
+});
+
+test('round87 scenario: sleep-inflated recovery sample discarded', () => {
+  const { appendRecoveryHistory } = require('../../live/ops-state.cjs');
+  assert.equal(appendRecoveryHistory([], { recoveryMs: 86400000, at: 1 }).length, 0);
+  assert.equal(appendRecoveryHistory([], { recoveryMs: 30000, at: 1 }).length, 1);
+});
+
+test('round88 scenario: update cycle history keeps legit 15 minute cycle', () => {
+  const { appendMsHistory } = require('../../live/ops-state.cjs');
+  assert.equal(appendMsHistory([], 900000, 1, 1800000).length, 1);
+  assert.equal(appendMsHistory([], 900000, 1).length, 0);
+  assert.ok(read('edge-addon/native/host.cjs').includes('1800000)'));
+});
+
+test('round89 integration summary: ops-state export surface pinned', () => {
+  const ops = require('../../live/ops-state.cjs');
+  assert.ok(Object.keys(ops).length >= 25);
+  for (const k of ['plannerLiveDecision','opsHealthSummary','extensionReloadDecision']) assert.equal(typeof ops[k], 'function');
+});
+
+test('round90 scenario: ops-status write is atomic', () => {
+  const host = read('edge-addon/native/host.cjs');
+  assert.ok(host.includes("opsFile+'.tmp'"));
+  assert.ok(host.includes('renameSync'));
+});

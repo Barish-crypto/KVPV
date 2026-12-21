@@ -1669,29 +1669,44 @@ export function initialize(){
     const heldLease=halted||dead?null:lease();
     const farKind=String(far?.effectiveKind??far?.kind??'');
     const nativeController=W._Ba?._sst?._Cht?.inst;
-    const nativePending=nativeController?._Wot===true;
-    const base={map:map>0?map:null,common:commonSceneCached(),
+    const nativePending=nativeController?._Wot===true,nowMs=Date.now();
+    const mapChanged=noTouchState.lastPlanMap!=null&&map>0&&noTouchState.lastPlanMap!==map;
+    if(map>0)noTouchState.lastPlanMap=map;
+    const base={map:map>0?map:null,mapChanged,dead,halted,common:commonSceneCached(),
       // Native rqEtScene pending gate (_Wot, cleared on reply, 20s cap):
       // while set, further scene requests return false.
       nativePending,
+      pendingChanged:(()=>{const changed=noTouchState.lastPending!=null&&noTouchState.lastPending!==nativePending;
+        noTouchState.lastPending=nativePending;return changed;})(),
       nativePendingMs:nativePending&&Number(nativeController?._Yot)>0
         ?Math.max(0,Date.now()-Number(nativeController._Yot)):null,
       nativeLastTarget:Number(nativeController?._hut)||null,
       mission:entry?.isInMission===true,
+      missionChanged:(()=>{const v=entry?.isInMission===true;
+        const changed=noTouchState.lastMission!=null&&noTouchState.lastMission!==v;
+        noTouchState.lastMission=v;return changed;})(),
       farKind:farKind||null,farInside:far?.inside===true,farFloor:far?.floor??null,
+      farChanged:(()=>{const key=farKind+'/'+(far?.inside===true);
+        const changed=noTouchState.lastFarKey!=null&&noTouchState.lastFarKey!==key;
+        noTouchState.lastFarKey=key;return changed;})(),
       leaseOwner:heldLease?.who??null,leaseTag:heldLease?.tag??null,
-      leaseMsLeft:heldLease?Math.max(0,heldLease.until-Date.now()):null,
+      leaseChanged:(()=>{const key=(heldLease?.who??'')+'/'+(heldLease?.tag??'');
+        const changed=noTouchState.lastLeaseKey!=null&&noTouchState.lastLeaseKey!==key;
+        noTouchState.lastLeaseKey=key;return changed;})(),
+      leaseMsLeft:heldLease?Math.max(0,heldLease.until-nowMs):null,
       // Native curSceSwitchState: 1=setupNext/enter, 2=map file load,
       // 3=coordinates set (done). Exiting mid-load fights native.
-      switchState:Number(entry?.curSceSwitchState)||null};
+      switchState:Number(entry?.curSceSwitchState)||null,
+      switchChanged:(()=>{const v=Number(entry?.curSceSwitchState)||null;
+        const changed=noTouchState.lastSwitch!=null&&noTouchState.lastSwitch!==v;
+        noTouchState.lastSwitch=v;return changed;})()};
     if(halted)return {...base,action:'wait',reason:'halted'};
     if(!base.map&&!dead)return {...base,action:'wait',reason:'no_map'};
     if(dead){
       // Bounded dead wait: revive is owned elsewhere, but plan must say
       // how long and escalate visibly past 60s instead of wait forever.
-      const now=Date.now();
-      if(!(noTouchState.deadSince>0))noTouchState.deadSince=now;
-      const deadMs=now-noTouchState.deadSince;
+      if(!(noTouchState.deadSince>0)||noTouchState.deadMap!==base.map){noTouchState.deadSince=nowMs;noTouchState.deadMap=base.map;}
+      const deadMs=nowMs-noTouchState.deadSince;
       return {...base,action:'wait',deadMs,
         reason:deadMs>=60000?'revive_overdue':'dead'};
     }
@@ -1728,7 +1743,7 @@ export function initialize(){
     // there): full-automation baseline says self-exit and move on.
     // A lease owner, far scope, event hold, or recent manual UI means
     // someone owns this scene — stay out of their way.
-    if(base.mission&&!base.common&&base.map&&!base.leaseOwner&&
+    if(base.mission&&!base.common&&base.map&&!base.leaseOwner&&!base.nativePending&&
        (!farKind||farKind==='OUTSIDE')&&
        !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>Date.now())&&
        !(Number(W.__KVPV_USER_UI_UNTIL||0)>Date.now())){
@@ -1753,7 +1768,8 @@ export function initialize(){
     if(targetMap!==undefined&&Number(targetMap)===base.map)
       return {...base,action:'stay',reason:'already_on_map',target:base.map};
     if(targetMap!==undefined&&base.nativePending)
-      return {...base,action:'wait',reason:'native_pending',target:Number(targetMap)||null};
+      return {...base,action:'wait',target:Number(targetMap)||null,
+        reason:base.nativeLastTarget&&base.nativeLastTarget!==Number(targetMap)?'native_pending_other_target':'native_pending'};
     if(targetMap!==undefined){
       if(!(Number(targetMap)>0))
         return {...base,action:'blocked',reason:'invalid_target',target:null};
@@ -1820,11 +1836,12 @@ export function initialize(){
   }
   function mapContext(){
     const plan=scenePlan();
-    return {map:plan.map,common:plan.common,mission:plan.mission,
+    return {map:plan.map,mapChanged:plan.mapChanged,dead:plan.dead,halted:plan.halted,common:plan.common,mission:plan.mission,missionChanged:plan.missionChanged,farChanged:plan.farChanged,
       farKind:plan.farKind,farInside:plan.farInside,
-      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,
+      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,
       action:plan.action,reason:plan.reason,
-      summary:'map '+(plan.map??'?')+' '+(plan.common?'common':'mission')+
+      switchChanged:plan.switchChanged,changedAny:!!(plan.mapChanged||plan.leaseChanged||plan.farChanged||plan.missionChanged||plan.switchChanged),
+      summary:'map '+(plan.map??'?')+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
         ' -> '+plan.action};
   }
@@ -1842,7 +1859,7 @@ export function initialize(){
       ev:urgent?100:40,plan};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,autoRecover,plannerJob,plannerJobs,mapContext,version:111,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,autoRecover,plannerJob,plannerJobs,mapContext,version:120,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

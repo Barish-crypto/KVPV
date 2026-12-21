@@ -163,10 +163,12 @@ export function redactDeep(value, depth = 0) {
 export function normalizeSnapshot(raw) {
   const s = raw && typeof raw === 'object' ? raw : {};
   const resources = {};
+  const negativeResources = [];
   if (s.resources && typeof s.resources === 'object') {
     for (const [key, v] of Object.entries(s.resources)) {
       const n = num(v);
       if (n !== null && n >= 0) resources[cleanText(key, 40)] = n;
+      else if (n !== null && n < 0) negativeResources.push(cleanText(key, 40));
     }
   }
   const ranks = {};
@@ -230,13 +232,20 @@ export function normalizeSnapshot(raw) {
       return out;
     })(),
     resources,
+    negativeResources,
     ranks,
-    lag: {
-      probeDriftMs: num(lag.probeDriftMs ?? lag.probeDriftEmaMs),
-      driftMs: num(lag.driftMs ?? lag.driftEmaMs),
-      frameGapMs: num(lag.frameGapMs ?? lag.frameGapEmaMs),
-      governorLevel: num(lag.governorLevel ?? lag.level),
-    },
+    lag: (() => {
+      // Lag âm là lỗi đọc: loại khỏi mẫu, giữ dấu để cảnh báo.
+      const clean = (v) => { const n = num(v); return n !== null && n >= 0 ? n : null; };
+      const raw = [lag.probeDriftMs ?? lag.probeDriftEmaMs, lag.driftMs ?? lag.driftEmaMs, lag.frameGapMs ?? lag.frameGapEmaMs];
+      return {
+        probeDriftMs: clean(raw[0]),
+        driftMs: clean(raw[1]),
+        frameGapMs: clean(raw[2]),
+        governorLevel: num(lag.governorLevel ?? lag.level),
+        negativeLag: raw.some((v) => { const n = num(v); return n !== null && n < 0; }),
+      };
+    })(),
     map: num(s.map ?? s.sceneId ?? s.curSceneId),
     build: cleanText(s.build, 32),
   };
@@ -305,6 +314,19 @@ export function summarizeProgress(input = {}, options = {}) {
   // Tình huống hai tab/múi giờ gửi trùng một mốc (ISO +07:00 và Z
   // cùng instant): giữ bản cuối, đếm trùng để cảnh báo, không nhân
   // đôi đoạn EXP/online.
+  // Tình huống snapshot/event đến không thứ tự (event muộn):
+  // sort trước khi tính delta, đếm số lần đảo để audit nguồn.
+  const countOutOfOrder = (rows) => {
+    let inversions = 0; let maxAt = -Infinity;
+    for (const row of rows) {
+      const at = parseTime(row?.at);
+      if (at === null) continue;
+      if (at < maxAt) inversions += 1;
+      else maxAt = at;
+    }
+    return inversions;
+  };
+  const outOfOrder = countOutOfOrder(rawSnapshots) + countOutOfOrder(rawEvents);
   const deduped = new Map();
   let duplicateSnapshots = 0;
   const duplicateConflicts = [];
@@ -442,6 +464,42 @@ export function summarizeProgress(input = {}, options = {}) {
   // làm span/ETA sai — cảnh báo, không tự sửa giờ.
   if (last && last.at > nowMs + 5 * 60000) {
     warnings.push(`Snapshot cuối ở tương lai ${Math.round((last.at - nowMs) / 60000)} phút — đồng hồ tab/server lệch, span/ETA có thể sai.`);
+  }
+  // Tình huống lực chiến nhảy bất thường một đoạn >50%: có thể đổi
+  // acc/trang bị lớn/lỗi đọc — cảnh báo rà soát, không loại mẫu.
+  for (let i = 1; i < snapshots.length; i += 1) {
+    const a = snapshots[i - 1].power; const b = snapshots[i].power;
+    if (a !== null && b !== null && a > 0 && Math.abs(b - a) / a > 0.5) {
+      warnings.push(`Lực chiến nhảy bất thường ${a} → ${b} trong một đoạn (>50%) — rà soát đổi acc/trang bị/lỗi đọc.`);
+      break;
+    }
+  }
+  for (let i = 1; i < snapshots.length; i += 1) {
+    const a = snapshots[i - 1].level; const b = snapshots[i].level;
+    if (a !== null && b !== null && Math.abs(b - a) > 5) {
+      warnings.push(`Cấp nhảy bất thường ${a} → ${b} trong một đoạn — rà soát đổi acc/lỗi đọc/EXP nhảy cấp.`);
+      break;
+    }
+  }
+  for (let i = 1; i < snapshots.length; i += 1) {
+    const a = snapshots[i - 1]; const b = snapshots[i];
+    if (a.level !== null && a.level === b.level && a.exp !== null && b.exp !== null && b.exp < a.exp) {
+      warnings.push(`EXP tụt trong cùng cấp ${a.level}: ${a.exp} → ${b.exp} — đoạn này không tính âm, tổng EXP là cận dưới.`);
+      break;
+    }
+  }
+  const negativeResources = snapshots.flatMap((snap) => snap.negativeResources ?? []);
+  if (negativeResources.length) {
+    warnings.push(`Tài nguyên âm (${[...new Set(negativeResources)].slice(0, 6).join(', ')}) — lỗi đọc/dữ liệu, delta tài nguyên đó không tin được.`);
+  }
+  if (snapshots.some((x) => x.hp !== null && x.maxHp !== null && x.maxHp > 0 && x.hp > x.maxHp)) {
+    warnings.push('HP vượt maxHp trong snapshot — lỗi đọc/buff tạm, HP% đã kẹp 100.');
+  }
+  if (snapshots.some((x) => x.lag?.negativeLag)) {
+    warnings.push('Lag âm trong snapshot — lỗi đọc, mẫu lag âm đã loại khỏi thống kê.');
+  }
+  if (outOfOrder > 0) {
+    warnings.push(`Có ${outOfOrder} mẫu/event đến không thứ tự thời gian — đã sort trước khi tính delta.`);
   }
   if (duplicateSnapshots > 0) {
     warnings.push(`Có ${duplicateSnapshots} snapshot trùng mốc thời gian (hai tab/múi giờ) — đã giữ bản cuối.${duplicateConflicts.length ? ` Lệch giá trị: ${duplicateConflicts.slice(0, 6).join(', ')}.` : ''}`);
@@ -582,7 +640,7 @@ export function summarizeProgress(input = {}, options = {}) {
       minHpPct: (() => {
         const pcts = snapshots
           .filter((x) => x.hp !== null && x.maxHp !== null && x.maxHp > 0)
-          .map((x) => Math.round(x.hp / x.maxHp * 1000) / 10);
+          .map((x) => Math.min(100, Math.max(0, Math.round(x.hp / x.maxHp * 1000) / 10)));
         return pcts.length ? Math.min(...pcts) : null;
       })(),
       deadSnapshots: snapshots.filter((x) => x.isDead === true).length,
@@ -619,6 +677,14 @@ export function summarizeProgress(input = {}, options = {}) {
     },
     learningExport,
     warnings,
+    // Dữ liệu thiếu một phần vẫn kết luận được nhưng phải gắn độ tin:
+    // cảnh báo dữ liệu (trùng/lệch/tương lai/không thứ tự) hạ độ tin.
+    confidence: (() => {
+      const dataWarnings = warnings.filter((w) => /trùng|lệch|tương lai|không thứ tự|Server đổi|Nghề đổi|chưa rõ|cũ/.test(w)).length;
+      if (!first || !last || snapshots.length < 2) return { level: 'thấp', dataWarnings };
+      if (dataWarnings === 0) return { level: 'cao', dataWarnings };
+      return { level: dataWarnings <= 2 ? 'khá' : 'thấp', dataWarnings };
+    })(),
   };
 }
 
@@ -701,6 +767,9 @@ export function buildShortReport(summary) {
   const p = summary.progress;
   const r = summary.recovery;
   const lines = ['# Báo cáo tiến bộ KVPV (làn 17)'];
+  if (summary.confidence && summary.confidence.level !== 'cao') {
+    lines.push(`Độ tin dữ liệu: ${summary.confidence.level} (${summary.confidence.dataWarnings} cảnh báo dữ liệu) — số dưới đây đọc kèm cảnh báo.`);
+  }
   if (summary.period) {
     lines.push(`Kỳ: ${summary.period.from} → ${summary.period.to}` +
       (summary.period.spanHours !== null ? ` (${summary.period.spanHours} giờ, ${summary.period.snapshots} snapshot)` : ''));
@@ -801,9 +870,6 @@ export function demoInput(nowMs = Date.now()) {
     ],
     events: [
       { at: at(3), kind: 'incident', module: '93-freeze-heal', reason: 'cast_frozen', recoveredBy: 'auto', durationMs: 45000 },
-      { at: at(9), kind: 'incident', module: '93-freeze-heal', reason: 'map_frozen', recoveredBy: 'auto', durationMs: 180000 },
-      { at: at(15), kind: 'incident', module: '02-scene', reason: 'actor_not_recognized', recoveredBy: 'human', durationMs: 600000 },
-      { at: at(15), kind: 'human_touch', reason: 'reload_tab' },
       {
         at: at(6), kind: 'decision', module: '08-range-evidence', domain: 'skill',
         context: 'boss', arm: '1001', reason: 'ucb_pick',
@@ -814,6 +880,9 @@ export function demoInput(nowMs = Date.now()) {
         context: 'default', arm: 'quiz', reason: 'plan_day',
         outcome: { confirmed: false, reward: 90, result: 'chưa có ACK' },
       },
+      { at: at(9), kind: 'incident', module: '93-freeze-heal', reason: 'map_frozen', recoveredBy: 'auto', durationMs: 180000 },
+      { at: at(15), kind: 'incident', module: '02-scene', reason: 'actor_not_recognized', recoveredBy: 'human', durationMs: 600000 },
+      { at: at(15), kind: 'human_touch', reason: 'reload_tab' },
     ],
   };
 }

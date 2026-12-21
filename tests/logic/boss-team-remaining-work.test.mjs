@@ -48,6 +48,7 @@ globalThis.KVPV_DAILY = { config: { tinhThanMainId: '11111', tinhThanCloneId: '2
 globalThis.KVPV_ENTRY_POLICY = { manual: false };
 globalThis.KVPV_EVENT_PRIORITY = { hold: () => false };
 globalThis.KVPV_GUILD_BOSS = { active: () => false, priority: () => false };
+globalThis.KVPV_BOSS_TEAM = { _handoff: () => ({ actor: '22222', inviteCooldownUntil: { '11111': now + 300000 } }), stop() {} };
 globalThis.KVPV_HITRUN1 = { statusLite: () => ({ running: false }) };
 globalThis.KVPV_MODE = { statusLite: () => ({ autoMaintain: false }), stop() {}, armTianQuan() {} };
 globalThis.KVPV_TEAM_COORDINATOR = { status: () => ({ accounts: [
@@ -66,9 +67,13 @@ assert.ok(team);
 test('remainingWork reports eligible boss maps', () => {
   const ids = team.remainingWork().items.map(x => x.id);
   assert.ok(ids.includes('boss-team:2711'), '2711 eligible via helpPhyStren');
+  const el = team.remainingWork().items.find(x => x.id === 'boss-team:2711');
+  assert.equal(el.nextAt, now + 300000, 'scenario: invite cooldown nextAt for planner');
   assert.ok(ids.includes('boss-team:2371'), '2371 eligible via strengthvalue');
   const pend = team.remainingWork().items.find(x => x.id === 'boss-team-pending');
   assert.ok(pend, 'scenario: pending invite visible to planner');
+  assert.equal(pend.nextAt, now + 15000, 'scenario: join retry nextAt');
+  assert.equal(pend.durationMs, 180000, 'scenario: boss team duration realistic');
   assert.equal(pend.deadlineMs, now + 120000, 'planner knows invite TTL deadline');
   assert.equal(team.status().pending.leader, '11111', 'scenario: stranger invite ignored, only main accepted');
   assert.equal(team.status().pending.team, 'team9');

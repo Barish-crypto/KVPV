@@ -238,8 +238,12 @@ try {
   const { readSyncState } = require('./update-approval.cjs');
   const sync = readSyncState(ROOT);
   const { readAutoOptIn } = require('./update-approval.cjs');
-  console.log('INFO Tự cập nhật: ' + (readAutoOptIn(ROOT) ? 'ĐANG BẬT mặc định (tắt: TAT_TU_CAP_NHAT.bat)' : 'ĐÃ TẮT bằng kill switch — git pull tay / duyệt từng commit (bật lại: BAT_BAT_TU_CAP_NHAT.bat)'));
-  if (sync.pending) console.log('INFO Chờ phê duyệt commit ' + sync.pending.sha.slice(0, 12) + ' — chạy DUYET_CAP_NHAT.bat');
+  console.log('INFO Tự cập nhật: ' + (readAutoOptIn(ROOT) ? 'ĐANG BẬT (mặc định; tắt: TAT_TU_CAP_NHAT.bat)' : 'ĐANG TẮT bằng kill-switch (bật: BAT_BAT_TU_CAP_NHAT.bat)'));
+  if (sync.pending) {
+    const pendingAge = Date.parse(sync.pending.at || '');
+    const age = Number.isFinite(pendingAge) ? ' (đã ' + Math.max(0, Math.round((Date.now() - pendingAge) / 3600000)) + ' giờ)' : '';
+    console.log('INFO Chờ phê duyệt commit ' + sync.pending.sha.slice(0, 12) + age + ' — chạy DUYET_CAP_NHAT.bat');
+  }
   if (sync.failed) console.log('INFO Commit ' + sync.failed.sha.slice(0, 12) + ' đang quarantine: ' + sync.failed.reason);
 } catch (_) {}
 

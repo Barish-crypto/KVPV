@@ -365,12 +365,12 @@ test('status: redDotCooldownCount', () => {
 
 test('status: summary một dòng job/done/unknown/urgent', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /summary:`job=\$\{job\?\.type\|\|'none'\} done=\$\{Object\.values\(completed\)\.reduce\(\(a,b\)=>a\+b,0\)\} unknown=\$\{unknownSince\.size\} urgent=\$\{rwItems\.filter\(i=>i\.slackMs<900000\)\.length\}`,/);
+  assert.match(fn, /summary:`job=\$\{job\?\.type\|\|'none'\} done=\$\{Object\.values\(completed\)\.reduce\(\(a,b\)=>a\+b,0\)\} unknown=\$\{unknownSince\.size\} urgent=\$\{rwItems\.filter\(i=>i\.slackMs<900000\)\.length\} timed=/);
 });
 
 test('status: health ok/warn theo unknown/watchdog/urgent', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok',/);
+  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok',/);
 });
 
 test('status: nextDueInMs sớm nhất', () => {
@@ -466,6 +466,49 @@ test('tình huống reset 05:00: completed cắt theo game-day, không nửa đ�
 test('status msToReset05: đếm ngược reset 05:00 VN', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
   assert.match(fn, /msToReset05:\(\(300-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000,/);
+});
+
+test('tình huống status side-effect: ghostReleases đếm finish nhả job', () => {
+  assert.match(core, /let ghostReleases=0;/);
+  const fin = slice(core, 'function finish(ok, msg, blockFor=0) {', 'function blocked(k)');
+  assert.match(fin, /if\(\/tự nhả\|nhả job\/\.test\(msg\)\)ghostReleases\+\+;/);
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /ghostReleases,/);
+});
+
+test('tình huống unknown chặn timed urgent: status unknownBlockingTimed', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /unknownBlockingTimed:unknownSince\.size>0&&rwItems\.some\(i=>i\.rank===5&&i\.slackMs<900000\),/);
+});
+
+test('tình huống timed qua reset: status timedCrossReset', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /timedCrossReset:rwItems\.some\(i=>i\.rank===5&&i\.deadlineAt>now\(\)\+\(\(300-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000\),/);
+});
+
+test('summary thêm timed=nextTimedId EDF', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /urgent=\$\{rwItems\.filter\(i=>i\.slackMs<900000\)\.length\} timed=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.id\|\|'none'\}/);
+});
+
+test('tình huống panel kẹt: status jobStuck khi job tuổi >5p', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /jobStuck:!!job&&now\(\)-job\.started>300000,/);
+});
+
+test('summary thêm ghost=ghostReleases', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /timed=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.id\|\|'none'\} ghost=\$\{ghostReleases\}`/);
+});
+
+test('tình huống lease cướp-trả: status deferredAgeMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /deferredAgeMs:deferredRedDotJob\?now\(\)-deferredRedDotJob\.started:null,/);
+});
+
+test('health warn khi jobStuck', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok',/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

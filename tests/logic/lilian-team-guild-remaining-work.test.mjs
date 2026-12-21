@@ -46,6 +46,9 @@ test('remainingWork reports claimable guild rewards', () => {
   assert.equal(bl.nextAt, seedAt + 30*60*1000, 'scenario: exhausted blessing nextAt = defer end');
   const ld = rewards.remainingWork().items.find(x => x.id === 'lian-daily');
   assert.ok(ld && ld.deadlineMs > Date.now(), 'scenario: lilian daily deadline while farming');
+  const ht = rewards.remainingWork().items.find(x => x.id === 'lian-daily');
+  assert.ok(ht.nextAt > Date.now(), 'scenario: claim cooldown nextAt for planner');
+  assert.equal(ht.durationMs, 5000, 'scenario: claim duration realistic, not 60s');
   const ta = rewards.remainingWork().items.find(x => x.id === 'team-achievement:7');
   assert.ok(ta && ta.deadlineMs > Date.now(), 'scenario: team achievement deadline vs big event');
   const tt = rewards.remainingWork().items.find(x => x.id === 'team-task:9');

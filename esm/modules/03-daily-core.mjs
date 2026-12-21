@@ -911,6 +911,7 @@ return true;}
   };
   const completed = {};
   let completedDay='';
+  let ghostReleases=0;
   function syncCompletedDay(){const c=vnClock(),k=c.h<5?new Date(Date.UTC(c.y,c.m-1,c.d-1)).toISOString().slice(0,10):c.dateKey;if(completedDay!==k){completedDay=k;for(const x of Object.keys(completed))delete completed[x];}}
   let timer = null, daoFishTimer = null, fishTimerInterval = 0,
       job = null, idleUntil = 0, lastMsg = '';
@@ -4270,6 +4271,7 @@ __esmLocal228=begin;
 
   function finish(ok, msg, blockFor=0) {
     const k = job?.type || '?';
+    if(/tự nhả|nhả job/.test(msg))ghostReleases++;
     if(k==='daotri')unwatchDaoFishAck();
     syncCompletedDay();
     if (ok) completed[k] = (completed[k] || 0) + 1;
@@ -5481,8 +5483,11 @@ __esmLocal271=reset;
       done:{...completed},
       blocks:{...blocks},
       deferredJob:deferredRedDotJob?.type||null,
+      deferredAgeMs:deferredRedDotJob?now()-deferredRedDotJob.started:null,
       unknownSince:Object.fromEntries(unknownSince),
       completedDay,
+      ghostReleases,
+      jobStuck:!!job&&now()-job.started>300000,
       msToReset05:((300-(vnClock().h*60+vnClock().min)+1440)%1440)*60000,
       vnClock:vnClock(),
       jobAgeMs:job?now()-job.started:null,
@@ -5492,9 +5497,11 @@ __esmLocal271=reset;
       dueCount:Object.values(due).filter(v=>v>now()).length,
       blocksCount:Object.keys(blocks).length,
       unknownCount:unknownSince.size,
+      unknownBlockingTimed:unknownSince.size>0&&rwItems.some(i=>i.rank===5&&i.slackMs<900000),
+      timedCrossReset:rwItems.some(i=>i.rank===5&&i.deadlineAt>now()+((300-(vnClock().h*60+vnClock().min)+1440)%1440)*60000),
       redDotCooldownCount:Object.values(redDotNextAt).filter(v=>v>now()).length,
-      summary:`job=${job?.type||'none'} done=${Object.values(completed).reduce((a,b)=>a+b,0)} unknown=${unknownSince.size} urgent=${rwItems.filter(i=>i.slackMs<900000).length}`,
-      health:unknownSince.size||Object.keys(watchdogFails).length||rwItems.some(i=>i.slackMs<900000)?'warn':'ok',
+      summary:`job=${job?.type||'none'} done=${Object.values(completed).reduce((a,b)=>a+b,0)} unknown=${unknownSince.size} urgent=${rwItems.filter(i=>i.slackMs<900000).length} timed=${rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||'none'} ghost=${ghostReleases}`,
+      health:unknownSince.size||Object.keys(watchdogFails).length||(job&&now()-job.started>300000)||rwItems.some(i=>i.slackMs<900000)?'warn':'ok',
       nextDueInMs:Math.min(...Object.values(due).filter(v=>v>now()),Infinity)===Infinity?null:Math.min(...Object.values(due).filter(v=>v>now()))-now(),
       learnedJobs:learnedDuration.size,
       durationSamples:[...learnedDuration.values()].reduce((a,v)=>a+v.n,0),

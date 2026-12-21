@@ -1091,3 +1091,18 @@ test('scenario opposite clock skew around reset flagged near boundary', () => {
   assert.equal(buckets[0].nearBoundaryCount, 1);
   assert.equal(buckets[1].nearBoundaryCount, 1);
 });
+
+test('scenario session across reset: online hours split, not doubled', () => {
+  const buckets = bucketByGameDay({
+    snapshots: [
+      { at: '2026-12-20T04:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T06:00:00+07:00', level: 968, exp: 20, power: 120 },
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 40, power: 140 },
+    ],
+    events: [],
+  });
+  assert.equal(buckets.length, 2);
+  const totalOnline = buckets.reduce((sum, b) => sum + (b.onlineHours ?? 0), 0);
+  // Ngày cũ chỉ mốc mở, ngày mới 04:00→06:00→08:00 = 4 giờ ước, không nhân đôi.
+  assert.equal(totalOnline, 4);
+});

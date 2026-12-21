@@ -52,6 +52,7 @@ function record(entry) {
 }
 function expireStale(now) {
   for (const [taskId, item] of inflight) {
+    if (item.startedAt > now) item.startedAt = now;
     if (now - item.startedAt < STALE_MS) continue;
     const spec = registry.get(item.id);
     if (spec) spec.active = Math.max(0, spec.active - 1);
@@ -146,7 +147,7 @@ const MODULE_RANK = new Map([
   ['14-eight-floor.js', 5], ['71-kiem-khieu.js', 5],
   ['08-range-evidence.js', 20], ['50-companion-combat.js', 20],
   ['01-quest-priority.js', 30], ['03-daily-core.js', 30],
-  ['20-daily-trial.js', 6], ['01-red-dot-module.js', 35],
+  ['20-daily-trial.js', 6], ['01-red-dot-module.js', 35], // trial rank6 Abigail 2026-12-21
   ['44-red-navigator.js', 30], ['01-parallel-actions.js', 30],
   ['88-lilian-team-rewards.js', 30], ['86-xianfu-tasks.js', 30], ['04-engine.js', 30],
   ['46-team-coordinator.js', 30],
@@ -305,7 +306,7 @@ function effectivePriority(file, resource = 'scene', deadlineMs = null, now = Da
   const waiter = waiters.get(key);
   if (waiter) {
     if (now - waiter.lastSeen > WAITER_CREDIT_MS) waiters.delete(key);
-    else priority -= Math.min(35, Math.floor((now - waiter.since) / 60000) * 5);
+    else priority -= Math.max(0, Math.min(35, Math.floor((now - waiter.since) / 60000) * 5));
   }
   const deadline = Number(deadlineMs) > 0 ? Number(deadlineMs) : defaultDeadlineMs(file, now);
   if (Number.isFinite(deadline) && deadline > 0) {
@@ -345,7 +346,16 @@ function planJobs(jobs, options = {}) {
   const urgentSlackMs = clampInt(options.urgentSlackMs, 0, 86400000, 900000);
   const excluded = [];
   const pool = [];
-  for (const raw of (Array.isArray(jobs) ? jobs.slice(0, 256) : [])) {
+  // Cap after rank sort so a flood cannot push safety/trial out.
+  for (const raw of (Array.isArray(jobs) ? jobs : [])) {
+    if (raw?.policyAllowed === false && excluded.length < 256)
+      excluded.push({id: String(raw.id ?? '').trim().slice(0, 80), reason: 'policy_forbidden'});
+  }
+  const rawJobs = (Array.isArray(jobs) ? jobs.slice() : [])
+    .filter(raw => raw?.policyAllowed !== false)
+    .sort((a, b) => (Number.isFinite(Number(a?.rank)) ? Number(a.rank) : 50) - (Number.isFinite(Number(b?.rank)) ? Number(b.rank) : 50))
+    .slice(0, 256);
+  for (const raw of rawJobs) {
     const id = String(raw?.id ?? '').trim().slice(0, 80);
     if (!id) continue;
     if (raw.policyAllowed === false) { excluded.push({id, reason: 'policy_forbidden'}); continue; }
@@ -928,7 +938,7 @@ let leaseGeneration = 0;
 function liveLease(resource, now) {
   const lease = leases.get(resource);
   if (!lease) return null;
-  if (lease.until <= now) { leases.delete(resource); return null; }
+  if (lease.until <= now || lease.until - now > 300000) { leases.delete(resource); return null; }
   return lease;
 }
 function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
@@ -1190,6 +1200,7 @@ function delegate(roleOrId, task) {
   let chosen = null;
   for (const spec of eligible) {
     if (spec.active >= spec.capacity) continue;
+    if (spec.lastStartAt > now) spec.lastStartAt = 0;
     if (now - spec.lastStartAt < spec.minIntervalMs) continue;
     chosen = spec;
     break;
@@ -1346,6 +1357,7 @@ function sweepNet(now) {
   }
   if (readyState !== 3 || !netWatch.seenOpen) return;
   if (!netWatch.closedSince) { netWatch.closedSince = now; return; }
+  if (netWatch.closedSince > now) netWatch.closedSince = now;
   if (now - netWatch.closedSince < 20000) return;
   if (now - netWatch.lastReconnectAt < Math.min(600000, 60000 * 2 ** Math.max(0, netWatch.attempts - 1))) return;
   if (W.__KVPV_UNIVERSAL_HALTED === true || W.KVPV_ENTRY_POLICY?.manual === true) return;
@@ -1442,6 +1454,7 @@ function enrollExternalHealth() {
   }
 }
 function healthSweep(now = Date.now()) {
+  if (now < lastHealthSweepAt) lastHealthSweepAt = 0;
   if (now - lastHealthSweepAt < 4000) return [];
   lastHealthSweepAt = now;
   try { enrollExternalHealth(); } catch (_) {}
@@ -1603,7 +1616,7 @@ function plannerOutcome(id, ok, durationMs) {
   return {ok: true};
 }
 function plannerStatus() {
-  return {registered: Boolean(plannerFn), ready: plannerReady, ...plannerStats,
+  return {registered: Boolean(plannerFn), ready: plannerReady, errors: plannerErrors, ...plannerStats,
     mode: 'bounded_live', decisions: plannerDecisions.length,
     confirmed: plannerDecisions.filter(item => item.confirmed).length,
     estimates: workEstimates.size, pending: workPending.size,

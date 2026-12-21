@@ -93,7 +93,7 @@ export function initialize(){
     // "exit" per real departure from a TQ instance, one "enter" per accepted
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
-    loop:{stages:0,exits:0,enters:0,confirmedEnters:0,pendingEntryAt:0,entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},
+    loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},
     autoLatch:{key:'',since:0,at:0,clears:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -329,7 +329,7 @@ export function initialize(){
       // inside scope confirms the pending entry press.
       if(autoVuot.loop.pendingEntryAt){autoVuot.loop.confirmedEnters++;autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;}
       if(autoVuot.loop.wasInside&&autoVuot.loop.insideKey&&autoVuot.loop.insideKey!==String(scope.kind)){
-        autoVuot.loop.exits++;autoVuot.loop.lastAt=Date.now();
+        autoVuot.loop.exits++;autoVuot.loop.scopeChanges++;autoVuot.loop.lastAt=Date.now();
       }
       autoVuot.loop.wasInside=true;autoVuot.loop.insideKey=String(scope.kind);
     }else if(autoVuot.loop.wasInside){
@@ -585,7 +585,7 @@ export function initialize(){
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,
-        loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,enters:autoVuot.loop.enters,confirmedEnters:autoVuot.loop.confirmedEnters,pendingEntryAgeMs:autoVuot.loop.pendingEntryAt?Date.now()-autoVuot.loop.pendingEntryAt:0,entryTimeouts:autoVuot.loop.entryTimeouts,entryBackoffRemainingMs:Math.max(0,autoVuot.loop.entryBackoffUntil-Date.now()),
+        loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,scopeChanges:autoVuot.loop.scopeChanges||0,enters:autoVuot.loop.enters,confirmedEnters:autoVuot.loop.confirmedEnters,pendingEntryAgeMs:autoVuot.loop.pendingEntryAt?Date.now()-autoVuot.loop.pendingEntryAt:0,entryTimeouts:autoVuot.loop.entryTimeouts,entryBackoffRemainingMs:Math.max(0,autoVuot.loop.entryBackoffUntil-Date.now()),
           inside:autoVuot.loop.wasInside,insideKey:autoVuot.loop.insideKey||'',
           lastAt:autoVuot.loop.lastAt||null,stageKey:autoVuot.loop.key||null},
         maintain:{rewrites:autoVuot.maintain.rewrites,key:autoVuot.maintain.key||null},
@@ -596,7 +596,7 @@ export function initialize(){
         lastReason:autoVuot.lastReason,reason:autoVuot.lastReason,
         diagnosis:autoVuot.loop.entryBackoffUntil>Date.now()?'đang chờ hết backoff vào ải sau lần vào không xác nhận':
           autoVuot.loop.pendingEntryAt?'đã xin vào ải, đang chờ xác nhận đã vào':
-          autoVuot.loop.wasInside?'đang trong ải, đứng vòng 305 đánh boss':
+          autoVuot.loop.wasInside?'đang trong ải, đứng vòng 305 đánh boss'+(autoVuot.loop.scopeChanges?' (đã đổi tháp '+autoVuot.loop.scopeChanges+' lần)':''):
           questFirstDeferred?'đang nhường quest/daily, xong việc sẽ vào ải':'đang chờ vào ải'};
     },
     statusLite(){return {requested,ready:autoVuot.ready,lastReason:autoVuot.lastReason};}

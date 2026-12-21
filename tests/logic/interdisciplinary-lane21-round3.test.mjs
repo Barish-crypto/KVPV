@@ -687,3 +687,88 @@ test('scenario: safety rank0 beats trial and event', () => {
   ], {now: 0});
   assert.deepEqual(r.plan.map(j => j.id), ['safety', 'event', 'trial']);
 });
+
+test('scenario: NaN and Infinity job fields cannot poison planner', () => {
+  const r = bm.planJobs([
+    {id: 'bad', tier: 1, rank: 5, durationMs: NaN, travelMs: Infinity,
+     deadlineMs: NaN, expectedValue: Infinity, releaseMs: NaN},
+    job('good', 5, 100, 10, {tier: 1, rank: 30}),
+  ], {now: 0});
+  assert.equal(r.plan.length, 2);
+  for (const j of r.plan) {
+    assert.ok(Number.isFinite(j.startMs) && Number.isFinite(j.finishMs));
+    assert.ok(Number.isFinite(j.expectedValue));
+  }
+  assert.ok(Number.isFinite(r.expectedValueOnTime));
+});
+
+test('scenario: future waitingSince and negative EV stay sane', () => {
+  const r = bm.planJobs([
+    job('neg', 5, 100, -1000, {tier: 1, rank: 30, waitingSince: 999 * MIN}),
+    job('pos', 5, 100, 10, {tier: 1, rank: 30}),
+  ], {now: 0});
+  assert.equal(r.plan[0].id, 'pos');
+  assert.ok(r.plan.every(j => j.agingFactor >= 1 && j.agingFactor <= 1.5));
+});
+
+test('scenario: 1000 jobs stay bounded', () => {
+  const jobs = [];
+  for (let i = 0; i < 1000; i++)
+    jobs.push(job('j' + i, 5, 10000, i, {tier: 1, rank: 30}));
+  const t0 = Date.now();
+  const r = bm.planJobs(jobs, {now: 0});
+  assert.ok(r.plan.length <= 256);
+  assert.ok(Date.now() - t0 < 5000);
+});
+
+test('scenario: job flood cannot push safety out of cap', () => {
+  const jobs = [];
+  for (let i = 0; i < 500; i++) jobs.push(job('f' + i, 5, 10000, 1, {tier: 1, rank: 40}));
+  jobs.push(job('safety', 5, 10000, 0, {tier: 1, rank: 0}));
+  const r = bm.planJobs(jobs, {now: 0});
+  assert.equal(r.plan[0].id, 'safety');
+});
+
+test('scenario: rank change mid-plan replans', () => {
+  const before = bm.planJobs([
+    job('farm', 5, 100, 100, {tier: 1, rank: 40}),
+    job('smelt', 5, 100, 1, {tier: 1, rank: 35}),
+  ], {now: 0});
+  assert.equal(before.plan[0].id, 'smelt');
+  const after = bm.planJobs([
+    job('farm', 5, 100, 100, {tier: 1, rank: 40}),
+    job('smelt', 5, 100, 1, {tier: 1, rank: 7}),
+    job('trial', 5, 100, 1, {tier: 1, rank: 6}),
+  ], {now: 0});
+  assert.deepEqual(after.plan.map(j => j.id), ['trial', 'smelt', 'farm']);
+});
+
+test('scenario: bag full plus event opening same minute', () => {
+  const r = bm.planJobs([
+    job('farm', 5, 100, 1000, {tier: 1, rank: 40}),
+    job('smelt', 5, 100, 1, {tier: 1, rank: 7}),
+    job('event', 5, 100, 1, {tier: 1, rank: 5}),
+    job('daily', 5, 100, 100, {tier: 1, rank: 30}),
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['event', 'smelt', 'daily', 'farm']);
+});
+
+test('scenario: forbidden flood cannot evict real jobs from cap', () => {
+  const jobs = [];
+  for (let i = 0; i < 300; i++)
+    jobs.push({...job('x' + i, 5, 10000, 1, {tier: 1, rank: 0}), policyAllowed: false});
+  jobs.push(job('daily', 5, 10000, 1, {tier: 1, rank: 30}));
+  const r = bm.planJobs(jobs, {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['daily']);
+});
+
+test('scenario: daily deadline at 05:00 reset beats farm', () => {
+  const now = Date.UTC(2026, 11, 21, 21, 50); // 04:50 VN
+  const reset = now + bm.decision.msToReset(now);
+  const r = bm.planJobs([
+    {id: 'farm', tier: 1, rank: 40, durationMs: 5 * MIN, deadlineMs: reset + 60 * MIN, expectedValue: 1000},
+    {id: 'daily', tier: 1, rank: 30, durationMs: 5 * MIN, deadlineMs: reset, expectedValue: 1},
+  ], {now});
+  assert.equal(r.plan[0].id, 'daily');
+  assert.equal(r.plan[0].onTime, true);
+});

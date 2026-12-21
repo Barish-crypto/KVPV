@@ -62,7 +62,8 @@ test('popup summary line and skipped title', () => {
 test('skipped countdown popup declines immediately via cancel', () => {
   assert.match(src, /const countdown=\/\\\(\\s\*\\d\+\(\?:\\\.\\d\+\)\?\\s\*s\?\\s\*\\\)\\s\*\$\/\.test/);
   assert.match(src, /if\(!urgent&&!countdown&&now-since<S\.skippedCloseMs\)return false;/);
-  assert.match(src, /cancel\.event\('click'\);S\.reason='skipped_panel_cancelled';/);
+  assert.match(src, /try\{cancel\.event\('click'\);\}catch/);
+  assert.match(src, /S\.reason='skipped_panel_cancelled';/);
 });
 
 // Perf: one openSet per tick from native isOpen, no per-branch isOpened.
@@ -113,9 +114,15 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /cancel\.disabled!==true&&cancel\.gray!==true/);
   assert.equal((src.match(/Math\.max\(200,/g)||[]).length,2);
   assert.match(src, /seen\.sig===skipSig/);
-  assert.equal((src.match(/\\s\*s\?\\s\*\\\)/g)||[]).length,3);
-  assert.match(src, /id===12&&typeof panel\._aBn==='function'&&!String\(button\?\.label/);
+  assert.equal((src.match(/\\s\*s\?\\s\*\\\)/g)||[]).length,4);
+  assert.match(src, /id===12&&typeof panel\._aBn==='function'&&\s*\(!String\(button\?\.label/);
   assert.match(src, /panel\._oBn\?\.method\?\.name/);
   assert.match(src, /\[22,23,49,50,2013,1293\]\.includes\(id\)/);
   assert.equal((src.match(/isInMission/g)||[]).length,1); // free-invite mission guard kept from integrate
+  assert.match(src, /try\{if\(nativeGeneric\)panel\._aBn\(\)/);
+  assert.match(src, /try\{cancel\.event\('click'\);\}catch/);
+  assert.match(src, /norm\(button\?\.label\)\.replace/);
+  assert.match(src, /try\{button\.event\('click'\);\}catch/);
+  assert.match(src, /try\{panel\.close\(\);\}catch/);
+  assert.equal((src.match(/try\{manager\.close\(/g)||[]).length,4);
 });

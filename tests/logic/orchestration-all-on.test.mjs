@@ -929,3 +929,74 @@ test('scenario: safety rank0 preempts event rank5 lease', () => {
   assert.equal(safe.preempted, '62-event-priority.js');
   bm.release('scene', '43-context-brain.js', safe.generation);
 });
+
+test('scenario: popup rank10 cannot preempt trial rank6 lease', () => {
+  bm.stop();
+  assert.equal(bm.priorityOf('20-daily-trial.js'), 106);
+  assert.equal(bm.acquire('scene', '20-daily-trial.js', 30000).ok, true);
+  assert.equal(bm.acquire('scene', '22-confirm-popups.js', 30000).ok, false);
+  bm.release('scene', '20-daily-trial.js');
+});
+
+test('scenario: smelt7 before cast20 and daily30 in planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'d'},{source:'cast',id:'c'},
+               {source:'smelt',id:'s'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['smelt:s','cast:c','daily:d']);
+});
+
+test('scenario: progressing farm yields scene to trial rank6', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '12-basic-outside.js', 30000).ok, true);
+  const trial = bm.acquire('scene', '20-daily-trial.js', 30000);
+  assert.equal(trial.ok, true);
+  assert.equal(trial.preempted, '12-basic-outside.js');
+  assert.equal(bm.acquire('scene', '12-basic-outside.js', 30000).ok, false);
+  bm.release('scene', '20-daily-trial.js', trial.generation);
+});
+
+test('scenario: big event rank5 preempts trial rank6 lease', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '20-daily-trial.js', 30000).ok, true);
+  const ev = bm.acquire('scene', '62-event-priority.js', 30000);
+  assert.equal(ev.ok, true);
+  assert.equal(ev.preempted, '20-daily-trial.js');
+  bm.release('scene', '62-event-priority.js', ev.generation);
+});
+
+test('scenario: daily rank30 preempts red-dot rank35 ui lease', () => {
+  bm.stop();
+  assert.equal(bm.acquire('ui', '01-red-dot-module.js', 30000).ok, true);
+  const daily = bm.acquire('ui', '03-daily-core.js', 30000);
+  assert.equal(daily.ok, true);
+  assert.equal(daily.preempted, '01-red-dot-module.js');
+  bm.release('ui', '03-daily-core.js', daily.generation);
+});
+
+test('scenario: cast rank20 holds movement against daily rank30', () => {
+  bm.stop();
+  assert.equal(bm.acquire('movement', '08-range-evidence.js', 30000).ok, true);
+  assert.equal(bm.acquire('movement', '03-daily-core.js', 30000).ok, false);
+  bm.release('movement', '08-range-evidence.js');
+});
+
+test('scenario: farm rank40 preempts supervisor rank45 lease', () => {
+  bm.stop();
+  assert.equal(bm.acquire('progression', '18-supervisors.js', 30000).ok, true);
+  const farm = bm.acquire('progression', '12-basic-outside.js', 30000);
+  assert.equal(farm.ok, true);
+  assert.equal(farm.preempted, '18-supervisors.js');
+  bm.release('progression', '12-basic-outside.js', farm.generation);
+});
+
+test('scenario: supervisor rank45 preempts misc rank50 lease', () => {
+  bm.stop();
+  assert.equal(bm.acquire('cast', '99-unknown-future.js', 30000).ok, true);
+  const sup = bm.acquire('cast', '18-supervisors.js', 30000);
+  assert.equal(sup.ok, true);
+  assert.equal(sup.preempted, '99-unknown-future.js');
+  bm.release('cast', '18-supervisors.js', sup.generation);
+});

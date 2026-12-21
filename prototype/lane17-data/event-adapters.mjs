@@ -331,6 +331,7 @@ export function bucketByGameDay(input, { tzOffsetMinutes = 420, resetHour = 5, n
       startAt: bucket.startAt,
       endAt: bucket.startAt + 86400000,
       snapshotCount: bucket.snapshots.length,
+      onlineHours: summary.human.onlineHours,
       eventCount: bucket.events.length,
       // Event đúng mốc reset thuộc ngày mới; đếm riêng để audit biên.
       boundaryEventCount: bucket.events.filter((e) => Number(e.at) === bucket.startAt).length,

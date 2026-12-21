@@ -164,6 +164,7 @@ __esmLocal11=restore;
       if(st===2){S.rewardSends.delete(idx);continue;}
       if(st!==1)continue;
       const rec=S.rewardSends.get(idx)||{at:0,tries:0};
+      if(rec.tries>=3&&Date.now()-rec.at>30*60*1000){S.rewardSends.delete(idx);continue;}
       if(rec.tries>=3||Date.now()-rec.at<60000)continue;
       S.rewardSends.set(idx,{at:Date.now(),tries:rec.tries+1});
       rpc2.getWarBondBossReward([1,idx]);S.reason='claiming_warbond_layer_reward';return;}}
@@ -288,11 +289,11 @@ __esmLocal13=stop;
  W._Sa?.notify?.on?.(5112,S,ended);
 
  function remainingWork(){const items=[];try{
-  if(S.pending&&!S.pending.entered)items.push({id:'fight-team-boss-rally',label:'Chiến Đội boss rally',state:'actionable',reason:'rally_pending',nextAt:null,deadlineMs:Number(S.pending.until)||null,durationMs:60000,rank:30,owner:'guild-boss'});
+  if(S.pending&&!S.pending.entered)items.push({id:'fight-team-boss-rally',label:'Chiến Đội boss rally',state:'actionable',reason:'rally_pending',nextAt:S.pending.enterLastAt?Number(S.pending.enterLastAt)+20000:null,deadlineMs:Number(S.pending.until)||null,durationMs:180000,rank:30,owner:'guild-boss'});
   const m=model(),idxs=W._ft?._uph?.ins?.getAllAwdIdx?.();
   if(Array.isArray(idxs)&&typeof m?.getStateByIdx==='function')
-   for(const idx of idxs)if(Number(m.getStateByIdx(idx))===1)
-    items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:'actionable',reason:'claimable',nextAt:null,deadlineMs:Number(m.resetEndTm)>1e12?Number(m.resetEndTm):Number(m.resetEndTm)>0?Number(m.resetEndTm)*1000:null,durationMs:60000,rank:30,owner:'guild-boss'});
+   for(const idx of idxs)if(Number(m.getStateByIdx(idx))===1){const rec=S.rewardSends.get(idx);
+    items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:rec&&rec.tries>=3?'unknown':'actionable',reason:rec&&rec.tries>=3?'claim_exhausted_unverified':'claimable',nextAt:rec?rec.at+(rec.tries>=3?30*60*1000:60000):null,deadlineMs:Number(m.resetEndTm)>1e12?Number(m.resetEndTm):Number(m.resetEndTm)>0?Number(m.resetEndTm)*1000:null,durationMs:5000,rank:30,owner:'guild-boss'});}
  }catch{}return{source:'guild-boss',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
  W.KVPV_GUILD_BOSS=Object.freeze({sync:tick,stop,remainingWork,active:__captureESMFunction((__esmLocal16=(()=>S.enabled&&!!S.pending)),"active"),priority:__captureESMFunction((__esmLocal17=(()=>S.enabled&&!!S.pending&&!S.pending.entered)),"priority"),
 

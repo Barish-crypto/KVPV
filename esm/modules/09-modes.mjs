@@ -402,9 +402,11 @@ __esmLocal5=guardEntryMove;
     if(!__callKVPV1(target))return;
     if(scope.kind==='ALL_BOSS'&&(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||W.KVPV?.core?.scene?.can?.('combat','hitrun')===false))return;
     const playerPosition=me?.property?.get?.('position'),targetPosition=target?.property?.get?.('position');
-    if(!playerPosition||!targetPosition||
-       // Number(null)===''==0 would pass as a fake (0,y) position.
-       ![playerPosition.x,playerPosition.y,targetPosition.x,targetPosition.y].every(value=>value!==null&&value!==''&&Number.isFinite(Number(value)))){
+    // Number(null)===''==0 would pass as a fake (0,y) position.
+    let positionsOk=!!playerPosition&&!!targetPosition;
+    if(positionsOk)for(const value of [playerPosition.x,playerPosition.y,targetPosition.x,targetPosition.y])
+      if(value===null||value===''||!Number.isFinite(Number(value))){positionsOk=false;break;}
+    if(!positionsOk){
       towerAttempt=null;S.reason='HitRun: chờ tọa độ nhân vật và Boss';return;
     }
 
@@ -1066,7 +1068,8 @@ __esmLocal10=watchMap;
       const dispatch=dispatcher?.status?.();
       const rows=Array.isArray(dispatch?.lanes?.player?.candidates)?dispatch.lanes.player.candidates:[];
       const owner=String(dispatch?.lanes?.player?.owner??'');
-      const ownerRow=rows.find(row=>String(row?.sender??'')===owner);
+      let ownerRow=null;for(const row of rows)
+        if(String(row?.sender??'')===owner){ownerRow=row;break;}
       // A live owner at this priority or above already outranks the emergency
       // claim. Clearing it here stripped priority-100 PVP senders for one tick.
       const liveHigherOwner=owner&&owner!=='08-range-evidence'&&ownerRow&&

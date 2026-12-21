@@ -12,5 +12,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 
 test('lane8 aggregate has diagnosisOverBudgetHigh', () => {
-  assert.match(farm, /lane8:\{stallRisk:.*diagnosisOverBudgetHigh:\(S\.farm\.diagnosisOverBudget\|\|0\)>=3,farm:diagnosisPreferredText\(\),/);
+  assert.match(farm, /lane8:\{progressAgeMs:.*stallRisk:.*diagnosisOverBudgetHigh:\(S\.farm\.diagnosisOverBudget\|\|0\)>=3,farm:diagnosisPreferredText\(\),/);
 });

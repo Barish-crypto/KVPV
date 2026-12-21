@@ -79,6 +79,9 @@ async function update(){
   await run(process.execPath,['--test','tests/logic/','tests/security/'],scratch,600000);
   if(await run('git',['status','--porcelain'])!=='')return {status:'changed_during_build'};
   if(await run('git',['rev-parse','HEAD'])!==local)return {status:'head_changed'};
+  // Kill switch flipped during the long scratch test wins: re-check
+  // approval right before merge, not only before the test.
+  if(!checkApproval(root,remoteHead).approved)return {status:'pending_approval',head:remoteHead.slice(0,12),current:local.slice(0,12)};
   stage='merge';
   await run('git',['merge','--ff-only',remoteHead]);
   clearPending(root);clearFailedUpdate(root);consumeApproval(root,remoteHead);

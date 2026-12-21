@@ -63,9 +63,12 @@ export function initialize(){
  const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
  const catalog=W.KVPV_SKILL_CATALOG;
  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);return Number.isFinite(n)&&n>=1&&n<=5000?n:50;};
- const basicIds=(catalog?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]).map(Number);
- const activeIds=(catalog?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]).map(Number);
- const ids=[...new Set(basicIds.concat(activeIds))];
+ const numberIds=list=>{const out=[];for(const v of list)out.push(Number(v));return out;};
+ const basicIds=numberIds(catalog?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]);
+ const activeIds=numberIds(catalog?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]);
+ const ids=[];{const seen=new Set();
+  for(const list of [basicIds,activeIds])for(const id of list)
+   if(!seen.has(id)){seen.add(id);ids.push(id);}}
  // Catalog-derived manual-cast roster. Native selection, readiness, range and
  // cooldown still decide whether any of these skills may actually be offered.
  const confirmedRanged=new Set(activeIds);
@@ -195,7 +198,8 @@ __esmLocal2=ring;
    }
   }
   if(id===-1&&nextReady!==null)return {id:nextReady,rows:allRows,boundary:true,waitMs:Math.max(0,nextReadyAt-now)};
-  const selectedRow=allRows.find(row=>Number(row?.[0])===id);
+  let selectedRow=null;for(const row of allRows)
+   if(Number(row?.[0])===id){selectedRow=row;break;}
   const selectedReadyAt=Number(selectedRow?.[1]);
   const boundary=Number.isFinite(selectedReadyAt)&&selectedReadyAt>now&&selectedReadyAt<=now+25;
   return {id,rows:allRows,boundary,waitMs:boundary?selectedReadyAt-now:null};

@@ -335,8 +335,8 @@ __esmLocal21=stop;
 
  function remainingWork(){const items=[];try{
   for(const map of [2711,2371])if(eligible(map))
-   items.push({id:'boss-team:'+map,label:'Boss đội map '+map,state:'actionable',reason:'eligible',nextAt:null,deadlineMs:null,durationMs:60000,rank:30,owner:'boss-team'});
-  if(S.pending)items.push({id:'boss-team-pending',label:'Boss đội đang chờ',state:'actionable',reason:'pending_invitation',nextAt:null,deadlineMs:Number(S.pending.at)>0?Number(S.pending.at)+PENDING_TTL_MS:null,durationMs:60000,rank:30,owner:'boss-team'});
+   items.push({id:'boss-team:'+map,label:'Boss đội map '+map,state:'actionable',reason:'eligible',nextAt:Math.max(0,...Object.values(S.inviteCooldownUntil||{}).map(Number).filter(v=>v>Date.now()))||null,deadlineMs:null,durationMs:180000,rank:30,owner:'boss-team'});
+  if(S.pending)items.push({id:'boss-team-pending',label:'Boss đội đang chờ',state:'actionable',reason:'pending_invitation',nextAt:Number(S.pending.joinAt||S.pending.at||0)>0?Number(S.pending.joinAt||S.pending.at)+15000:null,deadlineMs:Number(S.pending.at)>0?Number(S.pending.at)+PENDING_TTL_MS:null,durationMs:180000,rank:30,owner:'boss-team'});
  }catch{}return{source:'boss-team',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
  W.KVPV_BOSS_TEAM=Object.freeze({sync:tick,stop,remainingWork,ownsBossTeams:__captureESMFunction((__esmLocal22=(()=>S.enabled)),"ownsBossTeams"),priority:__captureESMFunction((__esmLocal23=(()=>S.enabled&&(!!S.pending||__getKVPV4()?.priority?.()===true))),"priority"),status:__captureESMFunction((__esmLocal24=(()=>{let bossTeam=null;try{bossTeam={eligible2711:eligible(2711),eligible2371:eligible(2371),
  challengePhyStren:W._Ba?._Dvt?._Hvt?.ins?.challengePhyStren??null,

@@ -546,7 +546,9 @@ export function initialize(){
      (parts.length?` · shadow: ${parts.join('; ')}`:' · shadow: chưa có dữ liệu')+(goals.length?` · goals: ${goals.join('; ')}`:'')+
      // Popup lạ thường xuyên (vòng 67): hiện trong summary để
      // tích hợp thấy cần phân loại, vẫn observe-only.
-     (status().frequentUnknown?` · frequentUnknown ${status().frequentUnknown}`:'');
+     (status().frequentUnknown?` · frequentUnknown ${status().frequentUnknown}`:'')+
+     (Object.values(S.arms).some(a=>(a.vol||0)>=1)?` · drift ${Object.values(S.arms).filter(a=>(a.vol||0)>=1).length}`:'')+
+     (plannerFeed([]).alerts.length?` · alerts ${plannerFeed([]).alerts.join(',')}`:'');
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -605,6 +607,10 @@ export function initialize(){
        // Tín hiệu mâu thuẫn (vòng 64): signalHealth noisy thì
        // không gợi ý — số học đang bẩn, planner dùng rank mặc định.
        if(status().signalHealth==='noisy')return null;
+       // Mẫu quá ít (vòng 76): mọi job confidence<0.1 thì không gợi ý.
+       if(jobs.every(j=>j.learnedValue===null||j.valueConfidence<0.1))return null;
+       // Meta shift (vòng 78): số học cũ không còn tin, không gợi ý.
+       if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)return null;
        return jobs.filter(j=>j.learnedValue!==null).sort((a,b)=>score(b)-score(a))[0]?.id||null;})(),
      perception:S.perception,unknownDiscoveries:status().unknownDiscoveries,
      // Mẫu kẹt hiện tại (vòng 51): planner tránh/deprioritize việc
@@ -619,6 +625,22 @@ export function initialize(){
      // Map/job chưa từng học (vòng 68): coldStart khi không job nào
      // có learnedValue — planner biết đang mù số học.
      coldStart:jobs.length>0&&jobs.every(j=>j.learnedValue===null),
+     // Mẫu ít toàn cục (vòng 75): avgConfidence job đã học.
+     avgConfidence:(()=>{const js=jobs.filter(j=>j.learnedValue!==null);
+       return js.length?js.reduce((s,j)=>s+j.valueConfidence,0)/js.length:0;})(),
+     // Drift (vòng 69): arm vol cao bất thường = meta/boss đổi,
+     // planner biết số học đang trôi.
+     driftArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
+     // Meta đổi sau update (vòng 77): >30% arm drift = metaShift,
+     // không có version marker trong client nên suy từ reward.
+     metaShift:Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3,
+     // Feed health (vòng 80): một nhãn cho planner/monitor.
+     feedHealth:status().signalHealth==='noisy'?'noisy':(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)?'meta-shift':'ok',
+     // Alert gộp (vòng 72): planner đọc một mảng thay vì nhiều cờ.
+     alerts:[...(S.perception?.bagFree!==undefined&&S.perception.bagFree<=5?['bag']:[]),
+       ...(S.perception?.hpMax>0&&S.perception.hp/S.perception.hpMax<0.2?['hp']:[]),
+       ...(Object.values(S.arms).some(a=>(a.vol||0)>=1)?['drift']:[]),
+       ...(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3?['meta']:[])],
      goalPressure:(()=>{const gs=goalReport();if(!gs.length)return 0;
        return Math.min(1,gs.filter(g=>g.stale).length/gs.length);})(),
      // Tình huống túi đầy + daily chưa xong (vòng 61): bagAlert để
@@ -647,6 +669,8 @@ export function initialize(){
    add('arm_vol_finite',Object.values(S.arms).every(a=>a.vol===undefined||Number.isFinite(a.vol)));
    add('events_capped',Object.values(S.events).every(e=>e.starts.length<=50));
    add('planner_feed_v1',plannerFeed([]).v===1);
+   add('planner_alerts_bool',typeof plannerFeed([]).bagAlert==='boolean'&&typeof plannerFeed([]).hpAlert==='boolean');
+   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta'].includes(a)));
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({

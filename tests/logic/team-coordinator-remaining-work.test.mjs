@@ -53,6 +53,7 @@ globalThis.KVPV_HITRUN1 = { statusLite: () => ({ running: false }) };
 globalThis.KVPV_RED_DOT = { isActive: () => false };
 globalThis.KVPV_V1 = { timers: { setInterval: () => 1, clearInterval() {} } };
 
+globalThis.KVPV_TEAM_COORDINATOR = { _handoff: () => ({ actor: '11111', session: { leader: '11111', ids: ['11111','22222'], type: 2, map: 2091, tier: 1, key: 'k', createdAt: now, inviteStartedAt: now }, boatSession: null, locks: [] }), stop() {} };
 const { initialize } = await import('../../esm/modules/46-team-coordinator.mjs');
 initialize();
 const team = globalThis.KVPV_TEAM_COORDINATOR;
@@ -69,4 +70,6 @@ test('remainingWork reports active boat session', () => {
   assert.ok(coord.remainingWork().items.every(i => Number.isFinite(i.rank)), 'planner rank present');
   const boat = coord.remainingWork().items.find(x => x.id === 'team-boat');
   assert.equal(boat.nextAt, now + 90000, 'scenario: planner knows boat entry cooldown');
+  const sess = coord.remainingWork().items.find(x => x.id === 'team-session:2');
+  assert.equal(sess.deadlineMs, now + 12000, 'scenario: EXP invite deadline for planner');
 });

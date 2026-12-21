@@ -6,5 +6,5 @@ const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', impo
 test('report tables shallow-copied', () => {
   assert.doesNotMatch(src, /JSON\.parse\(JSON\.stringify\(ST\.foreignById\)\)/);
   assert.doesNotMatch(src, /JSON\.parse\(JSON\.stringify\(burst\.lastPass\)\)/);
-  assert.match(src, /zeroDamage:\{byId:\{\.\.\.ST\.zeroById\}/);
+  assert.match(src, /zeroDamage:\{byId:copyObj\(ST\.zeroById\)/);
 });

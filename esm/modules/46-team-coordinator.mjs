@@ -724,7 +724,7 @@ __esmLocal78=receive;
 
 
  function remainingWork(){const items=[];try{
-  if(S.session)items.push({id:'team-session:'+S.session.type,label:'Đội type '+S.session.type,state:'actionable',reason:S.reason,nextAt:null,deadlineMs:null,durationMs:60000,rank:30,owner:'team-coordinator'});
+  if(S.session)items.push({id:'team-session:'+S.session.type,label:'Đội type '+S.session.type,state:'actionable',reason:S.reason,nextAt:null,deadlineMs:S.session.type===2&&S.session.inviteStartedAt?Number(S.session.inviteStartedAt)+12000:null,durationMs:60000,rank:30,owner:'team-coordinator'});
   if(S.boatSession)items.push({id:'team-boat',label:'Thuyền rồng',state:'actionable',reason:S.boatReason,nextAt:Number(boat()?.getEnterCD?.())>0?Date.now()+Number(boat().getEnterCD())*1000:null,deadlineMs:null,durationMs:60000,rank:30,owner:'team-coordinator'});
   if(S.lanhdiaSession)items.push({id:'team-lanhdia',label:'Lãnh Địa đội',state:'actionable',reason:S.lanhdiaReason,nextAt:null,deadlineMs:null,durationMs:60000,rank:30,owner:'team-coordinator'});
  }catch{}return{source:'team-coordinator',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}

@@ -168,3 +168,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 - plannerReadiness/plannerDriftWarning cho planner làn 21 live.
 - BARE_FREQ/ANCHOR_FREQ bundle chuẩn; aux file phân biệt Laya.
 - Trạng thái: test 708/708, chưa live-verified, khoan push.
+
+## Cập nhật vòng 150–159
+
+- Tình huống anchor/bare/tail/manifest/signature/RPC pin test.
+- Trạng thái: test 717/717, chưa live-verified, khoan push.

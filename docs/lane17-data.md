@@ -339,3 +339,13 @@ Vòng 76–77 tình huống: trùng mốc lệch giá trị nêu field;
 snapshot tương lai >5p cảnh báo lệch đồng hồ.
 Vòng 78–79 tình huống: event đúng 05:00 ngày mới + boundary count;
 mẫu sát biên reset ±10p gắn cờ nearBoundaryCount.
+Vòng 80–81 tình huống: mẫu/event không thứ tự audit + sort;
+summary.confidence cao/khá/thấp theo cảnh báo dữ liệu.
+Vòng 82–83 tình huống: độ tin nêu đầu báo cáo khi không cao;
+lực chiến nhảy >50% một đoạn cảnh báo rà soát.
+Vòng 84–85 tình huống: phiên qua reset onlineHours tách ngày;
+cấp nhảy >5 một đoạn cảnh báo.
+Vòng 86–87 tình huống: EXP tụt cùng cấp không tính âm;
+tài nguyên âm cảnh báo lỗi đọc.
+Vòng 88–89 tình huống: HP>maxHp kẹp 100 + cảnh báo;
+lag âm loại khỏi mẫu + cảnh báo.

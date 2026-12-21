@@ -324,3 +324,39 @@ Hết hạn: claim miễn phí trước hạn, không trả gia hạn. Hai tab: 
 ## Tình huống 89-90
 
 Thiếu nguyên liệu: farm/chờ, không mua. Hints 14 trường.
+
+## Tình huống 91
+
+Rollback claim trùng: claim lại miễn phí có trần, server quyết.
+
+## Tình huống 92
+
+Thư hết hạn túi đầy: claim trước, không xóa thư chưa nhận.
+
+## Tình huống 93-94
+
+Quà nạp+miễn phí: chỉ phần miễn phí. Ads: không giả lập.
+
+## Tình huống 95
+
+ChangeAward EV dương: vẫn không tự đổi.
+
+## Tình huống 96
+
+Upsell chen claim: skip popup tiền, claim tiếp.
+
+## Tình huống 97-98
+
+Số dư stale không lay guard. Quick-use đồ cao: guard chặn nhóm quyết định.
+
+## Tổng kết 100 vòng
+
+20 tình huống, hints 14 trường, guard không nới.
+
+## Vòng 101
+
+plannerHints chưa có consumer; guard là lớp chặn thật.
+
+## Tình huống 102
+
+Hết thể lực: chờ/bình thường, không mua KNB.

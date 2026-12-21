@@ -625,3 +625,132 @@ test('scenario clock skew: future snapshot warns', () => {
   }, { now });
   assert.ok(summary.warnings.some((w) => /tương lai 30 phút/.test(w)));
 });
+
+test('scenario out-of-order snapshots and late event sorted, delta stable', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+    ],
+    events: [
+      { at: '2026-12-20T18:00:00+07:00', kind: 'incident', reason: 'map_stuck', recoveredBy: 'auto' },
+      { at: '2026-12-20T09:00:00+07:00', kind: 'incident', reason: 'popup_block', recoveredBy: 'auto' },
+    ],
+  });
+  assert.equal(summary.progress.exp.gained, 60);
+  assert.equal(summary.progress.power.delta, 60);
+  assert.ok(summary.warnings.some((w) => /2 mẫu\/event đến không thứ tự/.test(w)));
+});
+
+test('scenario partial data still concludes with confidence level', () => {
+  const clean = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.equal(clean.confidence.level, 'cao');
+  const messy = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T20:00:00+07:00', level: 970, exp: 60, power: 500, serverId: 99 },
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, serverId: 12 },
+      { at: '2026-12-20T08:00:00+07:00', level: 969, exp: 0, power: 300, serverId: 12 },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.notEqual(messy.confidence.level, 'cao');
+  assert.ok(messy.confidence.dataWarnings >= 2);
+  assert.equal(summarizeProgress({ snapshots: [], events: [] }).confidence.level, 'thấp');
+});
+
+test('scenario low confidence report states it up front', () => {
+  const messy = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T20:00:00+07:00', level: 970, exp: 60, power: 500, serverId: 99 },
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, serverId: 12 },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.match(buildShortReport(messy), /Độ tin dữ liệu: (khá|thấp)/);
+  const clean = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.doesNotMatch(buildShortReport(clean), /Độ tin dữ liệu/);
+});
+
+test('scenario abnormal power jump in one segment warns', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T09:00:00+07:00', level: 968, exp: 10, power: 400 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 420 },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.ok(summary.warnings.some((w) => /Lực chiến nhảy bất thường 100 → 400/.test(w)));
+});
+
+test('scenario abnormal level jump in one segment warns', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T09:00:00+07:00', level: 990, exp: 0, power: 110 },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T09:05:00+07:00') });
+  assert.ok(summary.warnings.some((w) => /Cấp nhảy bất thường 968 → 990/.test(w)));
+});
+
+test('scenario EXP drop same level not counted negative', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 100, power: 100 },
+      { at: '2026-12-20T09:00:00+07:00', level: 968, exp: 40, power: 110 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 90, power: 160 },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.equal(summary.progress.exp.gained, 50);
+  assert.equal(summary.progress.exp.unknownSegments, 1);
+  assert.ok(summary.warnings.some((w) => /EXP tụt trong cùng cấp 968/.test(w)));
+});
+
+test('scenario negative resource value warns as read error', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, resources: { copper: -5, ingot: 10 } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160, resources: { copper: 100, ingot: 10 } },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.ok(summary.warnings.some((w) => /Tài nguyên âm \(copper\)/.test(w)));
+});
+
+test('scenario HP above maxHp clamped and warned', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, hp: 1500, maxHp: 1000 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160, hp: 500, maxHp: 1000 },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.equal(summary.survival.minHpPct, 50);
+  assert.ok(summary.warnings.some((w) => /HP vượt maxHp/.test(w)));
+});
+
+test('scenario negative lag excluded and warned', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, lag: { probeDriftEmaMs: -20, driftEmaMs: 10 } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160, lag: { probeDriftEmaMs: 20, driftEmaMs: 10 } },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.ok(summary.warnings.some((w) => /Lag âm/.test(w)));
+  assert.ok(summary.lag.probeDrift.meanMs >= 0);
+});

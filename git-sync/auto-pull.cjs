@@ -125,6 +125,11 @@ function check(){
     writeStatus('quarantined',`${remote.slice(0,12)} test truoc merge fail, da quarantine; ${detail}`);
     return;
   }
+  if(!checkApproval(root,remote).approved){
+    recordPending(root,{from:head,to:remote});
+    writeStatus('pending_approval',`commit ${remote.slice(0,12)}: kill-switch bật giữa chừng, không merge`);
+    return;
+  }
   // While files are changing, the Native Host verification waits for this lock.
   try{const fd=fs.openSync(maintenance,'wx');fs.writeFileSync(fd,`git-sync ${process.pid}\n`);fs.closeSync(fd);ownedMaintenance=true;}
   catch(e){writeStatus('paused','maintenance lock vừa được tạo bởi một tác vụ khác');return;}

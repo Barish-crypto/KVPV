@@ -807,8 +807,8 @@ executableCoveragePct:rows.length?Math.round(rows.filter(x=>x.executable).length
   verifiedAutoEvents:rows.filter(x=>x.mode==='auto'||x.mode==='partial-auto').length,
   traceEvents:1,scheduleOnlyEvents:rows.filter(x=>x.mode==='schedule').length,
   plannerTier:rows.length&&rows.filter(x=>x.executable).length/rows.length>=0.5?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
-plannerScore:rows.length?Math.round(rows.filter(x=>x.executable).length/rows.length*100):0,
-plannerReady:rows.some(x=>x.executable&&(x.active||(x.minutesUntilNext!=null&&x.minutesUntilNext<=30))),
+plannerScore:rows.filter(x=>x.executable).length>=3?Math.round(rows.filter(x=>x.executable).length/rows.length*100):0,
+plannerReady:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&(x.active||(x.minutesUntilNext!=null&&x.minutesUntilNext<=30))),
 plannerNextExecutable:rows.filter(x=>x.executable&&(x.active||x.minutesUntilNext!=null))
    .sort((a,b)=>(a.active?0:a.minutesUntilNext)-(b.active?0:b.minutesUntilNext))
    .map(x=>({key:x.key,active:x.active,minutesUntilNext:x.minutesUntilNext}))[0]||null,

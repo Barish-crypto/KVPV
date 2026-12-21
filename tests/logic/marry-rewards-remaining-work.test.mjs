@@ -28,6 +28,7 @@ globalThis._Ba = {
     _qGt: { ins: { GetMarryArenaSegAward() {}, GetMarryArenaDailyAward() {},
       GetMarryArenaSeasonRankAward: () => seasonClaims++ } } } },
 };
+globalThis.KVPV_MARRY_REWARDS = { _handoff: () => ({ actor: '11111', pending: { kind: 'rank', id: 3, key: '2026-12-20/rank/3', at: now }, sent: ['2026-12-20/daily/9'], exhaustedAt: [['2026-12-20/daily/9', now - 60000]] }), stop() {} };
 globalThis.KVPV_DAILY = { config: { tinhThanMainId: '11111', tinhThanCloneId: '' },
   quickState: () => ({ running: true }) };
 globalThis.KVPV_V1 = { timers: { setInterval: () => 1, clearInterval() {} } };
@@ -42,9 +43,16 @@ test('remainingWork reports season reward actionable', () => {
   const item = rw.items.find(x => x.id === 'marry-season');
   assert.ok(item, 'season item present');
   assert.equal(item.state, 'actionable');
-  assert.equal(item.nextAt, now + 60000, 'scenario: planner knows season retry time, not immediate');
+  assert.equal(item.nextAt, null, 'season not sent yet while pending ACK');
   const daily = rw.items.find(x => x.id === 'marry-daily');
   assert.ok(daily, 'daily item present');
+  assert.equal(daily.state, 'unknown', 'scenario: exhausted daily not actionable now');
+  assert.equal(daily.nextAt, now - 60000 + 30*60*1000, 'exhausted nextAt = defer end');
+  const pend = rw.items.find(x => x.id === 'marry-pending');
+  assert.ok(pend && pend.nextAt === now + 30000, 'scenario: marry ACK wait nextAt');
+  assert.equal(daily.durationMs, 5000, 'scenario: marry claim duration realistic');
+  const rankItem = rw.items.find(x => x.id === 'marry-rank:3');
+  assert.ok(rankItem);
   assert.equal(daily.deadlineMs, RealDate.UTC(2026, 11, 20, 17, 0, 0), 'scenario: planner knows VN day-end deadline');
   const rank = rw.items.find(x => x.id === 'marry-rank:3');
   assert.equal(rank.deadlineMs, daily.deadlineMs, 'rank reward same day-end deadline');

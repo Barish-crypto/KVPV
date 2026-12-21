@@ -22,7 +22,7 @@ globalThis.__KVPV_OWN_ACTOR_ID = 'actor1';
 const claims = [];
 const svr = () => Math.floor(now / 1000);
 const states = { 5: 1, 10: 2 };
-const model = { inspireEndTime: 0, leftFightTm: 1, curTeamPassLayer: 12,
+const model = { inspireEndTime: Math.floor(now/1000) + 600, leftFightTm: 1, curTeamPassLayer: 12,
   c_isAutoIn: false, resetEndTm: now + 3600000, getStateByIdx: (i) => states[i] ?? 0 };
 globalThis._Ba = {
   _rJ: { _O$: { ins: { actorId: 'actor1', isDead: false } } },
@@ -46,6 +46,7 @@ globalThis.KVPV_HITRUN1 = { statusLite: () => ({ running: false }) };
 globalThis.KVPV_MODE = { statusLite: () => ({ autoMaintain: false }), stop() {}, armTianQuan() {} };
 globalThis.KVPV_V1 = { timers: { setInterval: () => 1, clearInterval() {} }, diagnostics: { record() {} } };
 
+globalThis.KVPV_GUILD_BOSS = { _handoff: () => ({ actor: 'actor1', pending: { key: '777/1/12', team: '777', until: now + 600000, at: now, entered: false, enterSent: true, enterTries: 1, enterLastAt: now }, seen: [], entryFails: [], nativeAutoFailed: [], rewardSends: [[5, { at: now, tries: 1 }]] }), stop() {} };
 const { initialize } = await import('../../esm/modules/48-guild-boss.mjs');
 initialize();
 const guild = globalThis.KVPV_GUILD_BOSS;
@@ -58,4 +59,8 @@ test('remainingWork reports warbond claimable', () => {
   assert.ok(item, 'warbond item present');
   assert.equal(item.state, 'actionable');
   assert.equal(item.deadlineMs, now + 3600000, 'scenario: warbond deadline = boss reset');
+  assert.equal(item.nextAt, now + 60000, 'scenario: warbond claim retry nextAt');
+  assert.equal(item.durationMs, 5000, 'warbond claim duration realistic');
+  const rally = boss.remainingWork().items.find(x => x.id === 'fight-team-boss-rally');
+  assert.equal(rally.nextAt, now + 20000, 'scenario: rally entry retry nextAt');
 });

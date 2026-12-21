@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
 test('bySkill loop', () => {
-  assert.match(src, /const bySkill=\[\];for\(const row of \(window\?\.bySkill/);
+  assert.match(src, /for\(const row of headList\(window\?\.bySkill,16\)\)/);
 });

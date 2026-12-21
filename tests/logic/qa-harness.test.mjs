@@ -1509,15 +1509,15 @@ function plannerClassify(last) {
     report: () => ({
       moduleSet: 92, initErrors: {}, uncaughtCount: 0, consoleErrors: [],
       sceneCalls: [], violations: {}, casts: [], activeJobs: 0,
-      socketStats: { maxQueue: 0 }, consoleCounts: {}, virtualMs: 60000,
+      socketStats: { maxQueue: 0, queueLength: last?.__queue ?? 0 }, consoleCounts: {}, virtualMs: 60000,
       metrics: { lateness: { p99Ms: 0 }, heapDeltaBytes: 0, callbacks: 0, callbackErrors: 0 },
       world: { fetches: 0 }
     })
   };
   const snapshot = {
     desktop: { pendingModules: [], startErrors: [] }, modules: [],
-    world: { panels: last?.__panels || [], socketReadyState: last?.__socket ?? 1 }, freeze: null, combat: last?.__combat || null,
-    botManager: { planner: last?.__planner ? last.__planner : { mode: 'live', last } }, redDot: last?.__redDot || null, at: last?.__at, dailyClock: last?.__dailyClock || null, dailyWork: last?.__dailyWork || null
+    world: { panels: last?.__panels || [], socketReadyState: last?.__socket ?? 1, svrTime: last?.__svrTime ?? null }, freeze: null, combat: last?.__combat || null,
+    botManager: { planner: last?.__planner ? last.__planner : { mode: 'live', last } }, redDot: last?.__redDot || null, at: last?.__at, dailyClock: last?.__dailyClock || null, dailyWork: last?.__dailyWork || null, team: last?.__team || null, timers: last?.__timers || null
   };
   return classify(harness, snapshot).failures.map(item => item.kind);
 }
@@ -1691,4 +1691,151 @@ test('qa round90: dialog while offline or relogin panel 675 is not this failure'
     const kinds = plannerClassify(input);
     assert.ok(!kinds.includes('disconnect_dialog_stuck_after_reconnect'), kinds.join(','));
   }
+});
+
+test('qa round91: two smelt types pending at once is caught', () => {
+  const at = Date.UTC(2026, 11, 21, 14, 0);
+  const kinds = plannerClassify({ __at: at, __redDot: { sent: 2, smelt: {
+    equip: { pending: { at: at - 1000, ids: [1] } },
+    pet: { pending: { at: at - 1000, ids: [2] } }
+  }}});
+  assert.ok(kinds.includes('smelt_multiple_pending'), kinds.join(','));
+});
+
+test('qa round91: smelt pending over 25s unblocked is caught, blocked is fine', () => {
+  const at = Date.UTC(2026, 11, 21, 14, 0);
+  const stuck = plannerClassify({ __at: at, __redDot: { sent: 1, smelt: {
+    equip: { pending: { at: at - 26000, ids: [1] } }
+  }}});
+  assert.ok(stuck.includes('smelt_ack_pending_over_25s'), stuck.join(','));
+  const parked = plannerClassify({ __at: at, __redDot: { sent: 1, smelt: {
+    equip: { pending: null, blocked: { ids: [1], at: at - 26000 }, reason: 'ack_timeout_no_retry' }
+  }}});
+  assert.ok(!parked.includes('smelt_ack_pending_over_25s'), parked.join(','));
+  assert.ok(!parked.includes('smelt_multiple_pending'), parked.join(','));
+});
+
+test('qa round92: EXP session led by clone instead of main is caught', () => {
+  const kinds = plannerClassify({ __team: {
+    reason: 'waiting_exp_room_create_ack',
+    session: { leader: '222', ids: ['111', '222'], type: 2 },
+    accounts: [{ actor: '111', role: 'main' }, { actor: '222', role: 'clone' }]
+  }});
+  assert.ok(kinds.includes('pair_session_leader_mismatch'), kinds.join(','));
+});
+
+test('qa round92: main-led session and reported leader-offline are fine', () => {
+  for (const team of [
+    { reason: 'waiting_exp_room_create_ack',
+      session: { leader: '111', ids: ['111', '222'], type: 2 },
+      accounts: [{ actor: '111', role: 'main' }, { actor: '222', role: 'clone' }] },
+    { reason: 'leader_offline_keep_pending',
+      session: { leader: '111', ids: ['111', '222'], type: 2 },
+      accounts: [{ actor: '222', role: 'clone' }] }
+  ]) {
+    const kinds = plannerClassify({ __team: team });
+    assert.ok(!kinds.includes('pair_session_leader_mismatch'), kinds.join(','));
+    assert.ok(!kinds.includes('pair_session_leader_offline_unreported'), kinds.join(','));
+  }
+});
+
+test('qa round93: half-boot timer collapse is caught', () => {
+  const kinds = plannerClassify({ __timers: { count: 31 } });
+  assert.ok(kinds.includes('half_boot_timer_collapse'), kinds.join(','));
+});
+
+test('qa round93: healthy timer population is fine', () => {
+  for (const count of [75, 115]) {
+    const kinds = plannerClassify({ __timers: { count } });
+    assert.ok(!kinds.includes('half_boot_timer_collapse'), kinds.join(','));
+  }
+});
+
+test('qa round94: server clock skew over 12h is caught', () => {
+  const at = Date.UTC(2026, 11, 21, 14, 0);
+  const kinds = plannerClassify({ __at: at, __svrTime: at / 1000 + 13 * 3600 });
+  assert.ok(kinds.includes('clock_skew_over_12h'), kinds.join(','));
+});
+
+test('qa round94: small skew or missing svrTime is fine', () => {
+  const at = Date.UTC(2026, 11, 21, 14, 0);
+  for (const input of [
+    { __at: at, __svrTime: at / 1000 - 3600 },
+    { __at: at, __svrTime: null }
+  ]) {
+    const kinds = plannerClassify(input);
+    assert.ok(!kinds.includes('clock_skew_over_12h'), kinds.join(','));
+  }
+});
+
+test('qa round95: team ACK wait over 60s is caught', () => {
+  const at = Date.UTC(2026, 11, 21, 14, 0);
+  const kinds = plannerClassify({ __at: at, __team: {
+    reason: 'waiting_start_ack',
+    session: { leader: '111', ids: ['111', '222'], type: 2, createdAt: at - 61000 },
+    accounts: [{ actor: '111', role: 'main' }, { actor: '222', role: 'clone' }]
+  }});
+  assert.ok(kinds.includes('ack_wait_over_60s'), kinds.join(','));
+});
+
+test('qa round95: fresh ACK wait or non-ACK reason is fine', () => {
+  const at = Date.UTC(2026, 11, 21, 14, 0);
+  for (const team of [
+    { reason: 'waiting_start_ack',
+      session: { leader: '111', ids: ['111', '222'], type: 2, createdAt: at - 10000 },
+      accounts: [{ actor: '111', role: 'main' }, { actor: '222', role: 'clone' }] },
+    { reason: 'member_waiting_full_team',
+      session: { leader: '111', ids: ['111', '222'], type: 2, createdAt: at - 120000 },
+      accounts: [{ actor: '111', role: 'main' }, { actor: '222', role: 'clone' }] }
+  ]) {
+    const kinds = plannerClassify({ __at: at, __team: team });
+    assert.ok(!kinds.includes('ack_wait_over_60s'), kinds.join(','));
+  }
+});
+
+test('qa round96: socket queue over flush tier at checkpoint is caught', () => {
+  const kinds = plannerClassify({ __queue: 87 });
+  assert.ok(kinds.includes('socket_flush_stalled'), kinds.join(','));
+});
+
+test('qa round96: drained or small socket queue is fine', () => {
+  for (const queue of [0, 12, 40]) {
+    const kinds = plannerClassify({ __queue: queue });
+    assert.ok(!kinds.includes('socket_flush_stalled'), kinds.join(','));
+  }
+});
+
+test('qa round97: done job back actionable after restart is caught', () => {
+  for (const items of [
+    [{ id: 'tienduyen', state: 'done', reason: 'done_today' },
+     { id: 'tienduyen', state: 'actionable', reason: 'window_open', slackMs: 600000 }],
+    [{ id: 'tienduyen', state: 'actionable', reason: 'done_today', slackMs: 600000 }]
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items } });
+    assert.ok(kinds.includes('restart_state_reenter_done_job'), kinds.join(','));
+  }
+});
+
+test('qa round97: done job staying done is fine', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'tienduyen', state: 'done', reason: 'done_today' },
+    { id: 'quest', state: 'actionable', reason: 'remaining', slackMs: 3600000 }
+  ]}});
+  assert.ok(!kinds.includes('restart_state_reenter_done_job'), kinds.join(','));
+});
+
+test('qa round98: Linh Lung actionable without manual session is caught', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'linhlung', state: 'actionable', reason: 'three_stacks', slackMs: 600000 }
+  ]}});
+  assert.ok(kinds.includes('manual_overlay_auto_enter'), kinds.join(','));
+});
+
+test('qa round98: manual overlay session and Thien Quan auto are fine', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'phuvan', state: 'actionable', reason: 'manual_overlay_session', slackMs: 600000 },
+    { id: 'thienquan', state: 'actionable', reason: 'three_stacks', slackMs: 600000 },
+    { id: 'linhlung', state: 'deferred', reason: 'manual_overlay_required', slackMs: 600000 }
+  ]}});
+  assert.ok(!kinds.includes('manual_overlay_auto_enter'), kinds.join(','));
 });

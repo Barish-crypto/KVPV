@@ -215,7 +215,7 @@ test('08 basic shadow wired: delta observe + shadowCompare, order unchanged', as
   assert.match(src, /KVPV_LEARNING\.observe\(\{domain:'skill',context:'basic'/);
   assert.match(src, /KVPV_LEARNING\.shadowCompare\('skill','basic',String\(ranked\[0\]\)/);
   assert.match(src, /nowMs-learningShadow\.at>=5000/);
-  assert.match(src, /const ranked=finishBasicOrder\(ids\.slice\(\)\.sort/);
+  assert.match(src, /const ranked=finishBasicOrder\(copyList\(ids\)\.sort/);
 });
 
 test('08 TH shadow wired at thUcbRank consumption point', async () => {
@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 11);
+  assert.equal(r.checks.length, 13);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -614,4 +614,25 @@ test('summary is string with frequentUnknown hook', () => {
 test('scenario: coldStart when no learned jobs', () => {
   assert.equal(L.plannerFeed([{ id: 'never-seen-xyz' }]).coldStart, true);
   assert.equal(L.plannerFeed([{ id: 'volatile-job' }]).coldStart, false);
+});
+
+test('scenario: driftArms counts volatile arms', () => {
+  assert.ok(L.plannerFeed([]).driftArms >= 0);
+});
+
+test('plannerFeed alerts array', () => {
+  assert.ok(Array.isArray(L.plannerFeed([]).alerts));
+});
+
+test('avgConfidence in [0,1]', () => {
+  const a = L.plannerFeed([{ id: 'volatile-job' }]).avgConfidence;
+  assert.ok(a >= 0 && a <= 1);
+});
+
+test('metaShift boolean', () => {
+  assert.equal(typeof L.plannerFeed([]).metaShift, 'boolean');
+});
+
+test('feedHealth label', () => {
+  assert.ok(['ok','noisy','meta-shift'].includes(L.plannerFeed([]).feedHealth));
 });

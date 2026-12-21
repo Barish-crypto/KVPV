@@ -197,9 +197,9 @@ function recoveryHealth(recovery) {
 
 /* Last-10 recovery history: one slow recovery is anecdote, p50/max over
  * ten is a trend doctor/popup can warn on. */
-function appendRecoveryHistory(history, entry) {
+function appendRecoveryHistory(history, entry, maxMs = 600000) {
   const list = Array.isArray(history) ? history.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0) : [];
-  if (!entry || !Number.isFinite(entry.recoveryMs) || entry.recoveryMs < 0) return list.slice(-10);
+  if (!entry || !Number.isFinite(entry.recoveryMs) || entry.recoveryMs < 0 || entry.recoveryMs > maxMs) return list.slice(-10);
   return [...list, { recoveryMs: Math.round(entry.recoveryMs), at: Number.isFinite(entry.at) ? entry.at : Date.now() }].slice(-10);
 }
 function recoveryStats(history) {
@@ -278,8 +278,8 @@ function repairHostManifest(manifest, extensionId, expectedExePath) {
 
 /* Generic last-10 millisecond history (update cycles reuse the recovery
  * shape so one stats/trend implementation serves both). */
-function appendMsHistory(history, ms, at = Date.now()) {
-  return appendRecoveryHistory(history, { recoveryMs: ms, at });
+function appendMsHistory(history, ms, at = Date.now(), maxMs = 600000) {
+  return appendRecoveryHistory(history, { recoveryMs: ms, at }, maxMs);
 }
 
 /* Native-host registry value must point at this repo's host-manifest.
@@ -318,11 +318,21 @@ function fixPlan({ manifestChanged, nodePathOk, registry }) {
 function opsHealthSummary(ops) {
   const o = ops || {};
   const issues = [];
-  if (o.failed) issues.push('quarantine ' + String(o.failed.sha || '').slice(0, 12));
+  if (o.failed) {
+    const failedAt = Date.parse(o.failed.at || '');
+    const age = Number.isFinite(failedAt) && Number.isFinite(o.now)
+      ? ' ' + Math.max(0, Math.round((o.now - failedAt) / 3600000)) + ' giờ' : '';
+    const fails = o.failed.failures > 1 ? ' ' + o.failed.failures + ' lần' : '';
+    issues.push('quarantine ' + String(o.failed.sha || '').slice(0, 12) + age + fails);
+  }
   if (o.autoOptIn === false) issues.push('auto-update tắt (kill-switch)');
   if (o.spawnError) issues.push('spawn lỗi ' + o.spawnError);
   if (issues.length) return { level: 'bad', line: issues.join(' · ') };
   const warns = [];
+  const pendingAt = o.pending ? Date.parse(o.pending.at || '') : NaN;
+  if (Number.isFinite(pendingAt) && Number.isFinite(o.now) && o.now - pendingAt > 86400000) {
+    warns.push('pending update >1 ngày');
+  }
   if (o.diskBuild && Array.isArray(o.tabBuilds) && o.tabBuilds.some(b => b && b !== o.diskBuild)) {
     warns.push('tab lệch build với đĩa');
   }

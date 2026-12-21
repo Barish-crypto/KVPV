@@ -1547,7 +1547,7 @@ export function initialize() {
       timerRecoveries: 0, lastRecoveryAt: 0, lastRecovery: '', lastHandlerId: null, events: [],
       // Read-only timing for lag attribution: no new timers, no behavior change.
       tickRuns: 0, maxTickDurationMs: 0, slowTicks: 0, tickDurationTotalMs: 0,
-      inspectScans: 0, maxInspectMs: 0, inspectTotalMs: 0, stageRuns: 0, maxStageMs: 0, stageTotalMs: 0, builtinSyncs: 0, pluginCatalogWrites: 0, smeltAckSweeps: 0, smeltAckDetectCount: 0, smeltAckDetectTotalMs: 0, smeltAckDetectMaxMs: 0, composeAckDetectCount: 0, composeAckDetectTotalMs: 0, composeAckDetectMaxMs: 0, mailEvents: 0, coBaoEvents: 0, adventureEvents: 0, xianfuEvents: 0, pendingSweeps: 0, pendingSweepTotalMs: 0, maxPendingSweepMs: 0, slowPendingSweeps: 0, lastPendingSweepMs: 0, slowestStepName: null, slowestStepMs: 0, slowSteps: 0, rwCalls: 0, rwTotalMs: 0, rwMaxMs: 0, catalogCalls: 0, catalogTotalMs: 0, catalogMaxMs: 0, bagNewEvents: 0, fusionInfoEvents: 0, wearEvents: 0, holyWearEvents: 0, bagChangeEvents: 0, bagProbeCoalesced: 0, smeltProbeRuns: 0, smeltProbeDelayTotalMs: 0, smeltProbeDelayMaxMs: 0, holyInfoEvents: 0, equipInfoEvents: 0, taskAwardEvents: 0, taskSingleEvents: 0, mailStateEvents: 0, magicInfoEvents: 0, magicActEvents: 0, rideInfoEvents: 0, sweepCoalesced: 0, adventureInfoEvents: 0, xianfuInfoEvents: 0, resolveReplyEvents: 0
+      inspectScans: 0, maxInspectMs: 0, inspectTotalMs: 0, stageRuns: 0, maxStageMs: 0, stageTotalMs: 0, builtinSyncs: 0, pluginCatalogWrites: 0, smeltAckSweeps: 0, smeltAckDetectCount: 0, smeltAckDetectTotalMs: 0, smeltAckDetectMaxMs: 0, composeAckDetectCount: 0, composeAckDetectTotalMs: 0, composeAckDetectMaxMs: 0, mailEvents: 0, coBaoEvents: 0, adventureEvents: 0, xianfuEvents: 0, pendingSweeps: 0, pendingSweepTotalMs: 0, maxPendingSweepMs: 0, slowPendingSweeps: 0, lastPendingSweepMs: 0, slowestStepName: null, slowestStepMs: 0, slowSteps: 0, rwCalls: 0, rwTotalMs: 0, rwMaxMs: 0, catalogCalls: 0, catalogTotalMs: 0, catalogMaxMs: 0, bagNewEvents: 0, fusionInfoEvents: 0, wearEvents: 0, holyWearEvents: 0, bagChangeEvents: 0, bagProbeCoalesced: 0, smeltProbeRuns: 0, smeltProbeDelayTotalMs: 0, smeltProbeDelayMaxMs: 0, holyInfoEvents: 0, equipInfoEvents: 0, taskAwardEvents: 0, taskSingleEvents: 0, mailStateEvents: 0, magicInfoEvents: 0, magicActEvents: 0, rideInfoEvents: 0, sweepCoalesced: 0, adventureInfoEvents: 0, xianfuInfoEvents: 0, resolveReplyEvents: 0, smeltBlockedCleared: 0
     };
     const handlerHealth = new Map();
     const handlerFailureLimit = 3, handlerQuarantineMs = 30000, handlerMaxQuarantines = 3, watchdogTimeoutMs = 15000;
@@ -6112,7 +6112,7 @@ export function initialize() {
         const candidates = filtered.filter(__captureESMFunction((__esmLocal339 = (row => Array.isArray(row) && row[2] != null && Number.isFinite(Number(row[2])) &&
           (key !== 'holy' || !(Array.isArray(row?.[4]?.[1]) && row[4][1].length > 0)))), ""));
         const ids = [...new Set(candidates.map(__captureESMFunction((__esmLocal340 = (row => Number(row[2]))), "")))];
-        return { ready: ids.length > 0, reason: ids.length ? 'smelt_items_ready' : (list.length ? 'smelt_guard_held_all' : 'no_native_eligible_items'), ids, signature: JSON.stringify(ids) };
+        return { ready: ids.length > 0, reason: ids.length ? 'smelt_items_ready' : (list.length ? 'smelt_guard_held_all' : 'no_native_eligible_items'), ids, heldItems: Math.max(0, list.length - ids.length), signature: JSON.stringify(ids) };
       } catch (e) { S.lastError = String(e); return { ready: false, reason: 'smelt_list_error' }; }
     }
     __esmLocal338 = smeltState;
@@ -6185,7 +6185,10 @@ export function initialize() {
       // Cached for status()/redRemainingWork(): neither may probe native
       // lists on their own (aggregator reads remainingWork as a light call).
       T.readyItems = Array.isArray(state.ids) ? state.ids.length : null;
+      T.heldItems = Number(state.heldItems) || 0;
       T.probeReason = state.reason; T.probedAt = Date.now();
+      if (state.reason === 'smelt_guard_held_all') { if (!T.guardHeldSince) T.guardHeldSince = Date.now(); }
+      else T.guardHeldSince = 0;
       if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
       if (Object.entries(S.smelt).some(__captureESMFunction((__esmLocal342 = (([other, task]) => other !== key && task.pending)), ""))) { T.reason = 'waiting_other_smelt_ack'; return; }
       // Blocked unparks only when the blocked UIDs themselves are gone (or
@@ -6197,7 +6200,7 @@ export function initialize() {
           ? !blockedIds.some(id => state.ids.includes(id))
           : state.signature !== T.blocked.before);
         if (!cleared) { T.reason = 'ack_timeout_no_retry'; return; }
-        T.blocked = null;
+        T.blocked = null; runtimeHealth.smeltBlockedCleared++;
       }
       if (!state.ready) { T.reason = state.reason; return; }
       if (Date.now() - T.lastSend < 2500) { T.blocking = true; T.reason = 'request_cooldown'; return; }
@@ -7678,9 +7681,11 @@ export function initialize() {
           const label = { equip: 'Dung luyện trang bị', holy: 'Dung luyện thánh trang', pet: 'Dung luyện thần thú' }[key];
           if (task.pending) items.push(rwItem('smelt_' + key, label, 'actionable', 'waiting_smelt_ack', 'red_dot', Number(task.pending.at || now) + 25000));
           else if (task.blocked) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_blocked_no_retry', 'red_dot', Math.max(nextProbeAt, blockedNextRetryAt(task, now))));
-          else if (Number(task.readyItems) > 0) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_items_ready_' + task.readyItems, 'red_dot', nextProbeAt));
+          else if (Number(task.readyItems) > 0) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_items_ready_' + task.readyItems + (task.heldItems ? '_held_' + task.heldItems : ''), 'red_dot', nextProbeAt));
           else if (task.probeReason === 'smelt_guard_unavailable' || task.probeReason === 'smelt_guard_error' || task.probeReason === 'smelt_list_error' || task.probeReason === 'smelt_guard_held_all')
-            items.push(rwItem('smelt_' + key, label, 'deferred', task.probeReason, 'red_dot', now + RW_RECHECK_MS));
+            items.push(rwItem('smelt_' + key, label, 'deferred',
+              task.probeReason === 'smelt_guard_held_all' && task.guardHeldSince && now - task.guardHeldSince > 600000
+                ? 'smelt_guard_held_long' : task.probeReason, 'red_dot', now + RW_RECHECK_MS));
         }
       }
       // Compose 48/49 slice: pending ACK and ack-timeout backoff were
@@ -7909,7 +7914,7 @@ export function initialize() {
               // Aging input: how long this job has been waiting past
               // its release (actionable) — planner caps aging at 1.5x.
               waitMs: item.state === 'actionable' ? Math.max(0, now - (Number(item.nextAt) || now)) : 0,
-              value: item.reason === 'smelt_guard_held_all' ? 1 : (item.state === 'actionable' ? 10 : 5) });
+              value: String(item.reason).startsWith('smelt_guard_held') ? 1 : (item.state === 'actionable' ? 10 : 5) });
           }
         }
         const seen = new Map();
@@ -7929,7 +7934,8 @@ export function initialize() {
         const jobs = this.plannerJobs(now);
         const act = jobs.filter(j => j.state === 'actionable').length;
         const next = jobs.length ? Math.max(0, jobs[0].releaseMs - now) : null;
-        return 'reddot jobs=' + jobs.length + ' urgent=' + jobs.filter(j => j.rank < 35).length + ' feasible=' + jobs.filter(j => j.feasible).length + ' actionable=' + act +
+        const held = Object.values(S.smelt).reduce((a, t) => a + (Number(t.heldItems) || 0), 0);
+        return 'reddot jobs=' + jobs.length + ' held=' + held + ' cleared=' + runtimeHealth.smeltBlockedCleared + ' urgent=' + jobs.filter(j => j.rank < 35).length + ' feasible=' + jobs.filter(j => j.feasible).length + ' actionable=' + act +
           ' deferred=' + (jobs.length - act) + ' nextInMs=' + (next === null ? '-' : next) +
           ' durMs=' + (jobs[0]?.durationMs ?? '-');
       },
@@ -8039,7 +8045,7 @@ export function initialize() {
         timing: {
           tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks, tickAvgMs: runtimeHealth.tickRuns ? Math.round(runtimeHealth.tickDurationTotalMs / runtimeHealth.tickRuns * 100) / 100 : 0,
           inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs, inspectAvgMs: runtimeHealth.inspectScans ? Math.round(runtimeHealth.inspectTotalMs / runtimeHealth.inspectScans * 100) / 100 : 0,
-          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, stageAvgMs: runtimeHealth.stageRuns ? Math.round(runtimeHealth.stageTotalMs / runtimeHealth.stageRuns * 100) / 100 : 0, builtinSyncs: runtimeHealth.builtinSyncs, pluginCatalogWrites: runtimeHealth.pluginCatalogWrites, smeltAckSweeps: runtimeHealth.smeltAckSweeps, smeltAckDetectAvgMs: runtimeHealth.smeltAckDetectCount ? Math.round(runtimeHealth.smeltAckDetectTotalMs / runtimeHealth.smeltAckDetectCount) : null, smeltAckDetectMaxMs: runtimeHealth.smeltAckDetectMaxMs, composeAckDetectAvgMs: runtimeHealth.composeAckDetectCount ? Math.round(runtimeHealth.composeAckDetectTotalMs / runtimeHealth.composeAckDetectCount) : null, composeAckDetectMaxMs: runtimeHealth.composeAckDetectMaxMs, mailEvents: runtimeHealth.mailEvents, coBaoEvents: runtimeHealth.coBaoEvents, adventureEvents: runtimeHealth.adventureEvents, xianfuEvents: runtimeHealth.xianfuEvents, pendingSweeps: runtimeHealth.pendingSweeps, pendingSweepAvgMs: runtimeHealth.pendingSweeps ? Math.round(runtimeHealth.pendingSweepTotalMs / runtimeHealth.pendingSweeps * 10) / 10 : null, maxPendingSweepMs: runtimeHealth.maxPendingSweepMs, slowPendingSweeps: runtimeHealth.slowPendingSweeps, lastPendingSweepMs: runtimeHealth.lastPendingSweepMs, slowestStepName: runtimeHealth.slowestStepName, slowestStepMs: runtimeHealth.slowestStepMs, slowSteps: runtimeHealth.slowSteps, rwCalls: runtimeHealth.rwCalls, rwAvgMs: runtimeHealth.rwCalls ? Math.round(runtimeHealth.rwTotalMs / runtimeHealth.rwCalls * 100) / 100 : 0, rwMaxMs: Math.round(runtimeHealth.rwMaxMs * 100) / 100, catalogCalls: runtimeHealth.catalogCalls, catalogAvgMs: runtimeHealth.catalogCalls ? Math.round(runtimeHealth.catalogTotalMs / runtimeHealth.catalogCalls * 100) / 100 : 0, catalogMaxMs: Math.round(runtimeHealth.catalogMaxMs * 100) / 100, bagNewEvents: runtimeHealth.bagNewEvents, fusionInfoEvents: runtimeHealth.fusionInfoEvents, wearEvents: runtimeHealth.wearEvents, holyWearEvents: runtimeHealth.holyWearEvents, bagChangeEvents: runtimeHealth.bagChangeEvents, bagProbeCoalesced: runtimeHealth.bagProbeCoalesced, smeltProbeRuns: runtimeHealth.smeltProbeRuns, smeltProbeDelayAvgMs: runtimeHealth.smeltProbeRuns ? Math.round(runtimeHealth.smeltProbeDelayTotalMs / runtimeHealth.smeltProbeRuns) : null, smeltProbeDelayMaxMs: runtimeHealth.smeltProbeDelayMaxMs, holyInfoEvents: runtimeHealth.holyInfoEvents, equipInfoEvents: runtimeHealth.equipInfoEvents, taskAwardEvents: runtimeHealth.taskAwardEvents, taskSingleEvents: runtimeHealth.taskSingleEvents, mailStateEvents: runtimeHealth.mailStateEvents, magicInfoEvents: runtimeHealth.magicInfoEvents, magicActEvents: runtimeHealth.magicActEvents, rideInfoEvents: runtimeHealth.rideInfoEvents, sweepCoalesced: runtimeHealth.sweepCoalesced, adventureInfoEvents: runtimeHealth.adventureInfoEvents, xianfuInfoEvents: runtimeHealth.xianfuInfoEvents, resolveReplyEvents: runtimeHealth.resolveReplyEvents, eventDues: { mail: !!S.mailEventDue, coBao: !!S.coBaoEventDue, chainDispatch: !!S.chainDispatchDue }, ackListeners: smeltAckRegistered.size
+          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, stageAvgMs: runtimeHealth.stageRuns ? Math.round(runtimeHealth.stageTotalMs / runtimeHealth.stageRuns * 100) / 100 : 0, builtinSyncs: runtimeHealth.builtinSyncs, pluginCatalogWrites: runtimeHealth.pluginCatalogWrites, smeltAckSweeps: runtimeHealth.smeltAckSweeps, smeltAckDetectAvgMs: runtimeHealth.smeltAckDetectCount ? Math.round(runtimeHealth.smeltAckDetectTotalMs / runtimeHealth.smeltAckDetectCount) : null, smeltAckDetectMaxMs: runtimeHealth.smeltAckDetectMaxMs, composeAckDetectAvgMs: runtimeHealth.composeAckDetectCount ? Math.round(runtimeHealth.composeAckDetectTotalMs / runtimeHealth.composeAckDetectCount) : null, composeAckDetectMaxMs: runtimeHealth.composeAckDetectMaxMs, mailEvents: runtimeHealth.mailEvents, coBaoEvents: runtimeHealth.coBaoEvents, adventureEvents: runtimeHealth.adventureEvents, xianfuEvents: runtimeHealth.xianfuEvents, pendingSweeps: runtimeHealth.pendingSweeps, pendingSweepAvgMs: runtimeHealth.pendingSweeps ? Math.round(runtimeHealth.pendingSweepTotalMs / runtimeHealth.pendingSweeps * 10) / 10 : null, maxPendingSweepMs: runtimeHealth.maxPendingSweepMs, slowPendingSweeps: runtimeHealth.slowPendingSweeps, lastPendingSweepMs: runtimeHealth.lastPendingSweepMs, slowestStepName: runtimeHealth.slowestStepName, slowestStepMs: runtimeHealth.slowestStepMs, slowSteps: runtimeHealth.slowSteps, rwCalls: runtimeHealth.rwCalls, rwAvgMs: runtimeHealth.rwCalls ? Math.round(runtimeHealth.rwTotalMs / runtimeHealth.rwCalls * 100) / 100 : 0, rwMaxMs: Math.round(runtimeHealth.rwMaxMs * 100) / 100, catalogCalls: runtimeHealth.catalogCalls, catalogAvgMs: runtimeHealth.catalogCalls ? Math.round(runtimeHealth.catalogTotalMs / runtimeHealth.catalogCalls * 100) / 100 : 0, catalogMaxMs: Math.round(runtimeHealth.catalogMaxMs * 100) / 100, bagNewEvents: runtimeHealth.bagNewEvents, fusionInfoEvents: runtimeHealth.fusionInfoEvents, wearEvents: runtimeHealth.wearEvents, holyWearEvents: runtimeHealth.holyWearEvents, bagChangeEvents: runtimeHealth.bagChangeEvents, bagProbeCoalesced: runtimeHealth.bagProbeCoalesced, smeltProbeRuns: runtimeHealth.smeltProbeRuns, smeltProbeDelayAvgMs: runtimeHealth.smeltProbeRuns ? Math.round(runtimeHealth.smeltProbeDelayTotalMs / runtimeHealth.smeltProbeRuns) : null, smeltProbeDelayMaxMs: runtimeHealth.smeltProbeDelayMaxMs, holyInfoEvents: runtimeHealth.holyInfoEvents, equipInfoEvents: runtimeHealth.equipInfoEvents, taskAwardEvents: runtimeHealth.taskAwardEvents, taskSingleEvents: runtimeHealth.taskSingleEvents, mailStateEvents: runtimeHealth.mailStateEvents, magicInfoEvents: runtimeHealth.magicInfoEvents, magicActEvents: runtimeHealth.magicActEvents, rideInfoEvents: runtimeHealth.rideInfoEvents, sweepCoalesced: runtimeHealth.sweepCoalesced, adventureInfoEvents: runtimeHealth.adventureInfoEvents, xianfuInfoEvents: runtimeHealth.xianfuInfoEvents, resolveReplyEvents: runtimeHealth.resolveReplyEvents, smeltBlockedCleared: runtimeHealth.smeltBlockedCleared, eventDues: { mail: !!S.mailEventDue, coBao: !!S.coBaoEventDue, chainDispatch: !!S.chainDispatchDue }, ackListeners: smeltAckRegistered.size
         },
         reason: S.reason, sent: S.sent, confirmed: S.confirmed, lastError: S.lastError,
         personalDungeon: __getKVPV4()?.status?.() ?? null,
@@ -8132,9 +8138,9 @@ export function initialize() {
         inventoryUse: { reason: S.inventoryUse.reason, pending: !!S.inventoryUse.pending, blocking: S.inventoryUse.blocking, used: S.inventoryUse.used, skipped: S.inventoryUse.skipped, probe: S.inventoryUse.probe ?? null },
         smelt: Object.fromEntries(Object.entries(S.smelt).map(__captureESMFunction((__esmLocal494 = (([key, task]) => [key, {
           reason: task.reason, pending: !!task.pending, blocking: task.blocking, ack: task.ack,
-          items: task.pending?.ids?.length ?? 0, readyItems: task.readyItems ?? null,
+          items: task.pending?.ids?.length ?? 0, readyItems: task.readyItems ?? null, heldItems: task.heldItems ?? 0,
           blocked: !!task.blocked, blockedItems: task.blocked?.ids?.length ?? 0,
-          probeReason: task.probeReason ?? null, lastAckAt: task.lastAckAt ?? null,
+          probeReason: task.probeReason ?? null, guardHeldMs: task.guardHeldSince ? Math.max(0, Date.now() - task.guardHeldSince) : 0, lastAckAt: task.lastAckAt ?? null,
           nextProbeInMs: Math.max(0, Math.min(Number(S.lastSmeltProbeAt || 0) + 30000, Number(S.smeltProbeDueAt || Infinity)) - Date.now())
         }])), ""))),
         compose: { reason: S.compose.reason, pending: !!S.compose.pending, blocking: S.compose.blocking, ack: S.compose.ack, confirmed: S.compose.confirmed, failed: S.compose.failed, blockedUntil: S.compose.blockedUntil, probe: S.compose.probe, equip173: equipComposeProbe() },

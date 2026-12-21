@@ -1185,7 +1185,7 @@ function makeHarness(options = {}) {
     Object.assign(world, patch);
     if (patch.position) world.position = { ...patch.position };
     if (patch.boss) world.boss = { ...world.boss, ...patch.boss };
-    return { ...world, panels: [...world.panels.keys()] };
+    return { ...world, panels: [...world.panels.keys()], svrTime: (now + (world.clockSkewMs || 0)) / 1000 };
   }
 
   function mutate(event, value) {
@@ -1537,6 +1537,8 @@ function makeHarness(options = {}) {
       redDot: pick(sandbox.KVPV_RED_DOT_MODULE,
         ['enabled', 'running', 'reason', 'pending', 'lastError', 'sent', 'confirmed', 'smelt']),
       context: pick(sandbox.KVPV_CONTEXT_BRAIN, ['reason', 'lastError']),
+      team: pick(sandbox.KVPV_TEAM_COORDINATOR,
+        ['enabled', 'reason', 'session', 'accounts', 'self']),
       combat: pick(sandbox.KVPV_SKILL_PACKAGE_PLAYER,
         ['running', 'lastReason', 'castBlock', 'blockedBy', 'fastCasts', 'stallWatchdog']),
       timers: timerSummary(),
