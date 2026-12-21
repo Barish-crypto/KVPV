@@ -5901,8 +5901,11 @@ __esmLocal266=bind;
       // as before, so this can never park the actor.
       if(targetEligible&&!stageWave&&
          FAR_RING_SCOPES.includes(String(scope?.kind??''))){
+        // Wave-scoped, boss identity excluded (Abigail live 2026-12-21):
+        // target identity flicker re-armed the in/out tap continuously and
+        // the actor shuttled without ever settling to cast at the boss.
         const preKey='precast/'+String(scope.kind)+'/'+scene()+'/'+
-          centreWaveKey(scope)+'/'+String(bossKey??'');
+          centreWaveKey(scope);
         if(ST.centerTap.doneKey!==preKey&&
            centreTapTick(r,scope,r.c.target,preKey)){
           ST.lastReason='precast_centre_'+String(ST.centerTap.phase||'in');
@@ -6817,7 +6820,7 @@ __esmLocal398=recoverFarRing;
   // wave dead-ended the actor at the ring forever (measured 2026-12-09:
   // probeAttempts 1/1, reacquireMisses 58->208, actor frozen). Three bounded
   // attempts per wave with a longer gap still cannot loop: the key is the wave.
-  const CENTRE_PROBE_COOLDOWN_MS=8000,CENTRE_PROBE_MAX=3;
+  const CENTRE_PROBE_COOLDOWN_MS=60000,CENTRE_PROBE_MAX=3;
 
   function centreBossKey(target){return String(identity(target)||'')+'/'+String(prop(target,'occ')??'');}
 
