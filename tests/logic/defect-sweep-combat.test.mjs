@@ -26,7 +26,7 @@ test('centre tap timeout fires while mover running, anchor refreshes', () => {
   assert.match(range, /!forceExit&&!tapTimedOut/);
   assert.match(range, /ct\.pos=\{x:livePos\.x,y:livePos\.y\}/);
 });
-test('cast band unified 304.5..310 and recovery casts in band', () => {
+test('cast band unified 304.5..312 and recovery casts in band', () => {
   assert.match(range, /function inRingCastBand\(d,goal\)\{return tqCastBand\(d,goal\);\}/);
   assert.match(range, /recovery_cast_attempt/);
   assert.match(range, /fastCast\(r,\{recovering:true\}\)/);

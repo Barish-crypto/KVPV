@@ -794,10 +794,13 @@ export function initialize(){
   }
   // Standing and casting are separate: the waypoint/settle point is 305,
   // while cast acceptance allows the actor to keep firing during the short
-  // correction back to 305. Cast band is therefore 304.5..310; it must
-  // never be used as the movement settle condition.
-  const TQ_CAST_BAND=5;
-  function inRingCastBand(d,goal){return tqCastBand(d,goal);} // unified cast band 304.5..310
+  // correction back to 305. Cast band is 304.5..312 (goal+7): parked at
+  // 310.5..312 the old 310 cap made castReady false and the recovering cast
+  // died on native isValidRange (false at 305+), a hard freeze with a live
+  // boss. Client accepts casts to ~320; keeper still pulls back to exactly
+  // 305. The band must never be used as the movement settle condition.
+  const TQ_CAST_BAND=7;
+  function inRingCastBand(d,goal){return tqCastBand(d,goal);} // unified cast band 304.5..312
   function tqCastBand(d,goal=305){
     return Number.isFinite(d)&&Number.isFinite(goal)&&d>=goal-FAR_SETTLE_EPSILON&&d<=goal+TQ_CAST_BAND;
   }
@@ -895,10 +898,12 @@ export function initialize(){
   const TOWER_BASIC_IDS=Object.freeze(SKILL_CATALOG_DEFAULT_BASIC_ORDER.slice());
   const TOWER_BASIC_SET=new Set(TOWER_BASIC_IDS);
   const TOWER_BASIC_SCOPES=Object.freeze(['LINH'+'_LUNG','PHU'+'_VAN']);
-  const towerBasicScope=__captureESMFunction((()=>TOWER_BASIC_SCOPES.includes(__getKVPV4()?.status?.()?.kind)),"towerBasicScope");
+  const farKindOf=(sc)=>String(sc?.effectiveKind??sc?.kind??'');
+  const currentFarKind=()=>farKindOf(__getKVPV4()?.status?.());
+  const towerBasicScope=__captureESMFunction((()=>TOWER_BASIC_SCOPES.includes(currentFarKind())),"towerBasicScope");
   // All three far-ring scopes now use the fixed-waypoint/cast-band split that
   // Thiên Quan introduced, so standing still also applies to Linh Lung / Phù Văn.
-  const tqStandStill=__captureESMFunction(((__k)=>FAR_RING_SCOPES.includes(__k??__getKVPV4()?.status?.()?.kind)&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
+  const tqStandStill=__captureESMFunction(((__k)=>FAR_RING_SCOPES.includes(__k??currentFarKind())&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
   const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&__getKVPV4()?.status?.()?.kind===STAGE_KIND)),"tqDistanceOnly");
   const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=Number(p?.distance);return p?.enabled===false&&__getKVPV4()?.status?.()?.kind===STAGE_KIND&&Number.isFinite(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
   const stageOcc=__captureESMFunction((__esmLocal37=((kind=String(__getKVPV4()?.status?.()?.kind??''))=>{if(kind===TOWER_KIND||kind===RUNE_KIND||kind==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?Number(prop(t,'occ')):null;}try{const lv=Number(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?Number(W._ft._h$.ins.occ(c,lv)):NaN;return Number.isSafeInteger(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
@@ -910,16 +915,33 @@ export function initialize(){
   // These three Bosses must always be fought from the far ring. The floor is
   // applied to the cast distance itself (not just to the walk target) so
   // atPosition()/castReady() keep agreeing with where the orbit stands.
-  const farRingBoss=__captureESMFunction((()=>FAR_RING_SCOPES.includes(String(__getKVPV4()?.status?.()?.kind??''))),"farRingBoss");
+  const farRingBoss=__captureESMFunction((()=>FAR_RING_SCOPES.includes(currentFarKind())),"farRingBoss");
   // Goal from the shared helper, with the current kind passed explicitly:
   // exactly 305 on Thien Quan, Linh Lung and Phu Van. No second per-map
   // offset and no clamp may move it (the old CFG.min+4 clamp forced 309).
   function farGoalForCurrent(){
-    const kind=String(__getKVPV4()?.status?.()?.kind??'');
+    const kind=currentFarKind();
     return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(farStandoffOff()?FAR_MELEE_GOAL:FAR_RING_GOAL));
   }
   const farRingGoal=__captureESMFunction((()=>farStandoffOff()?FAR_MELEE_GOAL:farGoalForCurrent()),"farRingGoal");
 
+  // Trial range (06-range) defaults to 281/disabled and was only enabled by
+  // 09-modes handoff; entering a far ring through any other path left native
+  // isValidRange false at the 305 ring. Ensure 310 enabled on far-ring entry
+  // (throttled, only writes when the owner reports it off/short).
+  let trialRangeAt=0;
+  function ensureTrialRange(){
+    const now=Date.now();
+    if(now-trialRangeAt<5000)return;
+    trialRangeAt=now;
+    try{
+      const trial=__getKVPV7();
+      if(!trial?.enable||!trial?.setTrialRange)return;
+      const st=trial.status?.(false);
+      if(st?.enabled===true&&Number(st?.trialRange)>=310)return;
+      trial.setTrialRange(310);trial.enable(true);
+    }catch(_){}
+  }
   for(const key of ['goal','min','max','basicOnly']){let base=CFG[key];Object.defineProperty(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal37=__captureESMMethod(this,"get","init");
 if(farRingBoss()&&key!=='basicOnly'){if(farStandoffOff()){if(key==='goal')return FAR_MELEE_GOAL;if(key==='min')return FAR_MELEE_MIN;if(key==='max')return FAR_MELEE_MAX;}if(key==='goal')return farGoalForCurrent();if(key==='min')return farRingMin();if(key==='max')return farRingMax();}const fixed=tqConfiguredGoal();if(fixed!==null&&key!=='basicOnly'){if(key==='goal')return fixed;if(key==='max')return fixed+10;return fixed===300?295:fixed>300?300:280;}if(tqDistanceOnly()){if(key==='goal')return farGoalForCurrent();if(key==='min')return farRingMin();if(key==='max')return farRingMax();}const p=scopedCombat();if(!p)return base;if(key==='basicOnly')return p.mode==='basic8001';if(key==='goal')return p.distance;if(key==='max')return p.distance+10;return p.distance===300?295:p.distance>300?300:280;},set(value){
@@ -1533,7 +1555,7 @@ __esmLocal111=setConfirmedTailCut;
 
   
 
-  const dispatch={actor:null,pending:null,calls:0,signals:0,silent:0,recent:[]};
+  const dispatch={actor:null,pending:null,calls:0,signals:0,silent:0,silentStreak:0,unverifiable:0,lastSignaledAt:0,recent:[]};
 
   const speedClips=new Map();
   let thVisualCalls=0,thVisualScaled=0,thVisualUnavailable=0,thVisualLastSkill=null;
@@ -1629,7 +1651,13 @@ __esmLocal126=attachDispatch;
 
   function invokeNative(native,self,args){
 
-    if(!ST.running||!dispatch.actor)return native.apply(self,args);
+    if(!ST.running||!dispatch.actor){
+      // No 1039 listener: the cast cannot be proven either way. Count it as
+      // unverifiable (watchdogs must not loop on it) but never as a signal.
+      const out=native.apply(self,args);
+      if(ST.running){dispatch.unverifiable++;ST.lastDispatchAt=Date.now();}
+      return out;
+    }
 
     
 
@@ -1645,7 +1673,14 @@ __esmLocal126=attachDispatch;
         : animationCall(native,self,args);
     }finally{
 
-      if(pending.signaled){dispatch.signals++;
+      if(pending.signaled){dispatch.signals++;dispatch.silentStreak=0;
+        // Real dispatch proof (native 1039): only now may the cast clocks
+        // advance. Stamping lastDispatchAt before the native call let a
+        // silently swallowed combat() (HitRun guard phase RETREAT/DODGE/
+        // KITE returns undefined) look like continuous casting forever.
+        ST.lastDispatchAt=Date.now();ST.lastInvocation=ST.lastDispatchAt;
+        ST.ownerFailStreak=0;dispatch.lastSignaledAt=ST.lastDispatchAt;
+        thAnimConfirm(pending.id);
         if(ST.targetKey===identity(self.target)+'/'+String(prop(self.target,'occ'))+'/'+scene()){
           cosmic.lastNativeAt=Date.now();cosmic.lastNativeSkill=pending.id;
           if(isBasic(pending.id))cosmic.basicCasts++;
@@ -1653,7 +1688,7 @@ __esmLocal126=attachDispatch;
         }
         if(thGap.picking&&isBasic(pending.id)){thGap.accepted++;thGap.lastBasic=pending.id;}
         if(pending.id>=1001&&pending.id<=1008){ST.lastTHAt=Date.now();thGap.lastAt=ST.lastTHAt;
-          thGap.lastTarget=ST.targetKey;thGap.lastSerial=ST.castAttempts;}if(mixed.hitQuota!==null&&pending.id>=1001&&pending.id<=1008){mixed.confirmedSinceTH=0;mixed.thCycles++;mixed.wantBasic=true;}}else dispatch.silent++;
+          thGap.lastTarget=ST.targetKey;thGap.lastSerial=ST.castAttempts;}if(mixed.hitQuota!==null&&pending.id>=1001&&pending.id<=1008){mixed.confirmedSinceTH=0;mixed.thCycles++;mixed.wantBasic=true;}}else{dispatch.silent++;dispatch.silentStreak++;ST.silentDispatches=(Number(ST.silentDispatches)||0)+1;}
 
       let silentDetail=null;
 
@@ -4074,7 +4109,14 @@ __esmLocal213=unbind;
       if(typeof r.c?.isValidRange==='function')return r.c.isValidRange()===true;
       return r.c?.target?.isValidRange?.()===true;
     }
-    const d=radius(r.a,r.c?.target),goal=targetDistance();return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
+    const d=radius(r.a,r.c?.target),goal=targetDistance();
+    // Far ring (incl. OUTSIDE flicker with a physical far map): the ring
+    // distance is the cast authority, same 304.5..312 band as standstill.
+    // outside() caps at CFG.max=305 here, which refused every cast at
+    // 306..312 whenever standStill was off.
+    if(FAR_RING_SCOPES.includes(currentFarKind())||ringScope(kind))
+      return goal!==null&&tqCastBand(d,goal);
+    return goal!==null&&outside(d)&&Math.abs(d-goal)<=CFG.tolerance+(ST.mode==='SCAN'&&ST.arrivalSnap?1:0)&&(ST.mode!=='STRICT'||d<=goal+0.2);}
 __esmLocal214=atPosition;
 
 
@@ -4088,7 +4130,7 @@ __esmLocal214=atPosition;
     // promoted boss. Keep the actor on the ring, but let native isValidRange()
     // decide those close mob casts instead of requiring 310 from every mob.
     const stageWaveTarget=scope?.kind===STAGE_KIND&&scope?.inside===true&&!eligible(r.c?.target);
-    const atPos=stageWaveTarget||atPosition(r,scope?.kind);
+    const atPos=stageWaveTarget||atPosition(r,farKindOf(scope));
     if(ST.positioning){
       if(atPos){
         // The flag is a cached intent; the geometry is the truth. A stale true
@@ -4315,9 +4357,9 @@ __esmLocal227=tqBasicDispatchReady;
 
         if(selected!==id){group.selectorRejected.push({id,selected:Number.isFinite(selected)?selected:null});continue;}
         if(!castBudgetOk()){ST.lastReason='cast_rate_cap';break;}
-        const before=ST.castAttempts;r.c.combat(id);
+        const before=dispatch.signals+dispatch.unverifiable;r.c.combat(id);
 
-        if(ST.castAttempts>before){group.attempted.push(id);ST.fastCasts++;}
+        if(dispatch.signals+dispatch.unverifiable>before){group.attempted.push(id);ST.fastCasts++;}
 
       }
 
@@ -4345,8 +4387,8 @@ __esmLocal228=burstCast;
       const id=Number(r.s.selectSkill?.()),occ=Number(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
       if(!isBasic(id)||id>8013||!allowed(id,occ,d)){ST.lastReason='th_gap_no_ready_basic';return true;}
       if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return true;}
-      const before=ST.castAttempts;r.c.combat(id);
-      if(ST.castAttempts>before){thGap.attempts++;ST.fastCasts++;ST.lastReason='th_gap_basic_native_attempt';}
+      const before=dispatch.signals+dispatch.unverifiable;r.c.combat(id);
+      if(dispatch.signals+dispatch.unverifiable>before){thGap.attempts++;ST.fastCasts++;ST.lastReason='th_gap_basic_native_attempt';}
       else ST.lastReason='th_gap_basic_blocked';
       return true;
     }finally{thGap.picking=false;}
@@ -4364,7 +4406,13 @@ __esmLocal236=thGapCast;
     if(options.recovering===true){
       if(!canFight())return;
       if(typeof r.c?.isValidTarget==='function'&&r.c.isValidTarget()!==true)return;
-      if(typeof r.c?.isValidRange==='function'&&r.c.isValidRange()!==true)return;
+      // Far-ring recovery: distance is the authority like the normal cast
+      // path. Native isValidRange() is false at the whole 305..312 ring, so
+      // demanding it made every stall-recovery cast die silently.
+      const rd=radius(r.a,r.c?.target),rgoal=targetDistance();
+      const ringAuthority=(FAR_RING_SCOPES.includes(currentFarKind())||ringScope())&&
+        rgoal!==null&&Number.isFinite(rd)&&rd>=rgoal-FAR_SETTLE_EPSILON&&rd<=rgoal+TQ_CAST_BAND;
+      if(!ringAuthority&&typeof r.c?.isValidRange==='function'&&r.c.isValidRange()!==true)return;
     }else if(!castReady())return;
 
     if(burst.enabled&&!transforming())return burstCast(r);
@@ -4382,7 +4430,13 @@ __esmLocal236=thGapCast;
     }
     if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return;}
     W.KVPV_SKILL_SWEEP_CAST=true;
-    try{r.c.combat(skill);ST.fastCasts++;ST.lastReason='casting_native_skill';thAnimConfirm(skill);
+    const signalsBefore=dispatch.signals+dispatch.unverifiable;
+    try{r.c.combat(skill);
+      // fastCasts counts REAL dispatches (1039 signal), not attempts: a
+      // combat() swallowed by the HitRun phase guard must read as no cast.
+      if(dispatch.signals+dispatch.unverifiable>signalsBefore){
+        ST.fastCasts++;ST.lastReason='casting_native_skill';
+      }else ST.lastReason='cast_silent_dispatch';
       if(W.KVPV_MOVE_ATTACK?.enabled?.()===true&&r.m?.running?.()===true)W.KVPV_MOVE_ATTACK?.cast?.();
     }catch(e){mapSkillSweepAbort(skill);throw e;}
     finally{W.KVPV_SKILL_SWEEP_CAST=false;}
@@ -4427,8 +4481,9 @@ __esmLocal237=fastCast;
     if(!castBudgetOk()){ST.lastReason='cast_rate_cap';return false;}
     W.KVPV_PLAYER_ASK_AT=Date.now();
     ST.finishCursor=(ST.finishCursor+1)%5;
+    const signalsBefore=dispatch.signals+dispatch.unverifiable;
     r.c.combat(id); // through the existing native finish combat wrapper
-    ST.lastInvocation=now;ST.fastCasts++;
+    if(dispatch.signals+dispatch.unverifiable>signalsBefore)ST.fastCasts++;
     ST.lastReason='dungeon_finish_basic_cast';
     return true;
   }
@@ -5097,7 +5152,8 @@ __esmLocal257=selectBasic;
 
     const c=hook(r.c,'combat',__captureESMFunction((__esmLocal288=(native=>__captureESMFunction((__esmLocal289=(function(skillId){
       if(W.KVPV_SKILL_SWEEP_CAST===true&&this===r.c){
-        ST.lastInvocation=Date.now();ST.lastDispatchAt=ST.lastInvocation;ST.ownerFailStreak=0;
+        // No clock stamp here: invokeNative stamps only on a real 1039
+        // signal, so a guard-swallowed sweep cast stays visible as a stall.
         // Sweep casts skip the normal gate block, but without a pending record
         // onHit() cannot match the damage: Skill Package stayed in SCAN forever with
         // zero confirmed hits despite thousands of casts. Record the same
@@ -5116,7 +5172,6 @@ __esmLocal257=selectBasic;
             tuningEligible:!catalogBasicId(id)&&!burst.dispatch&&!transforming()&&verified(occ,id)});
           if(ST.casts.length>250)ST.casts.splice(0,ST.casts.length-250);
           metrics?.cast(ST.castAttempts,id,currentPace());
-          thAnimConfirm(id);
         }
         return invokeNative(native,this,arguments);
       }
@@ -5168,8 +5223,6 @@ __esmLocal257=selectBasic;
 
         if(animationPlaying(this)&&basicTailReady())ST.basicTailReleases++;
 
-        ST.lastInvocation=Date.now();ST.lastDispatchAt=ST.lastInvocation;ST.ownerFailStreak=0;
-
         const roster=skillNames().map(__captureESMFunction((__esmLocal291=(x=>x.id)),""));if(!isBasic(id)&&!(tqTowerSkillScope()&&tqLiveSelection(id)))ST.skillCursor=Math.max(0,roster.indexOf(id)+1);
 
         if(mixed.enabled){const order=basicRotation();if(order.includes(id))mixed.rotationCursor=(order.indexOf(id)+1)%order.length;mixed.primaryStreak=catalogBasicId(id)?mixed.primaryStreak+1:0;mixed.wantBasic=(mixed.primary?(mixed.hitQuota!==null?mixed.confirmedSinceTH<mixed.hitQuota:mixed.primaryStreak<basicQuota()):!catalogBasicId(id))&&!mixed.suspended;if(catalogBasicId(id))mixed.attempts++;}
@@ -5190,7 +5243,6 @@ __esmLocal257=selectBasic;
         if(tqFive?.active()&&catalogBasicId(id)){ST.casts.at(-1).basicCast=true;ST.casts.at(-1).mixedBasic=true;const index=tqFive.ids().indexOf(id);if(index>=0)mixed.rotationCursor=(index+1)%tqFive.ids().length;}
 
         metrics?.cast(ST.castAttempts,id,currentPace());
-        thAnimConfirm(id);
 
         if(ST.casts.length>250)ST.casts.splice(0,ST.casts.length-250);
 
@@ -5335,6 +5387,31 @@ __esmLocal266=bind;
     // the watchdog stayed blocked by the same gate it was meant to recover from.
     // 09-modes already restarts it in its own watchdog; do the same here, bounded.
     if(!canFight()){
+      // HitRun phase stuck (RETREAT/DODGE/KITE_*): canFight() is false, the
+      // phase guard silently swallows combat(), and the old watchdog returned
+      // here forever because the owner was "running". A legit dodge/kite
+      // cycle ends within ~6s; past 8s with no REAL dispatch (1039) it is a
+      // wedge: ask the owner to recover to FIGHT, then cast. RETREAT keeps a
+      // longer heal window off the far ring (boss cannot reach 305+).
+      const ownerNow=combatOwner(),phase=String(ownerNow?.phase??'');
+      if(ownerNow?.running===true&&['RETREAT','DODGE','KITE_OUT','KITE_IN'].includes(phase)){
+        const sincePhase=Number(ST.lastDispatchAt)||0;
+        if(!sincePhase){ST.lastDispatchAt=now;return false;}
+        const farPhase=FAR_RING_SCOPES.includes(farKindOf(scope))||ringScope(scope?.kind);
+        const stuckMs=phase==='RETREAT'&&!farPhase?30000:8000;
+        if(now-sincePhase>=stuckMs&&now>=Number(ST.ownerNextAt||0)){
+          ST.ownerNextAt=now+5000;
+          let recovered=null;
+          try{recovered=__getKVPV5()?.recoverPhase?.('cast_stall_'+phase.toLowerCase());}catch(_){}
+          ST.stallRecoveries=(Number(ST.stallRecoveries)||0)+1;
+          ST.stallLast={at:now,reason:'hitrun_phase_stuck_'+phase,idleMs:now-sincePhase,
+            silentStreak:dispatch.silentStreak,recovered:recovered?.ok===true};
+          ST.lastReason='hitrun_phase_recovered_'+phase;
+          note('HITRUN-PHASE-RECOVERY',ST.stallLast);
+          if(canFight())fastCast(r,{recovering:true});
+        }
+        return false;
+      }
       // Only when the owner is the reason: a low-HP or off-phase stop is a real
       // policy stop and must not be restarted from here.
       const lr=String(ST.lastReason||'');
@@ -5453,6 +5530,7 @@ __esmLocal266=bind;
     // Scope probes every map source. Reuse one snapshot for this synchronous
     // tick instead of re-resolving the same physical map at every gate.
     const scope=__getKVPV4()?.status?.();
+    if(FAR_RING_SCOPES.includes(farKindOf(scope)))ensureTrialRange();
     // Same snapshot drives the far-ring ask gap, so the timer check below no
     // longer runs its own six-probe status() on every tick.
     if(ST.timer!=null&&ST.scheduledScanMs!==effectiveScanMs(scope?.kind))restartScanTimer(scope?.kind);
@@ -5941,7 +6019,7 @@ __esmLocal266=bind;
         // No orbit, no back arc, no angular recovery, no second sender.
         // Linh Lung / Phù Văn keep asking the skill package on the way back.
         // Waiting for the exact band is what left those two maps silent.
-        const farRecover=FAR_RING_SCOPES.includes(String(scope?.kind??''));
+        const farRecover=FAR_RING_SCOPES.includes(farKindOf(scope));
         const recoverCast=()=>{if(farRecover)fastCast(r,{recovering:true});};
         W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
@@ -6038,8 +6116,8 @@ __esmLocal266=bind;
           // paused spot when the target is natively in range and in target.
           ST.positioning=false;ST.moveGoal=null;
           ST.lastReason=ST.positionPause.reason+'_casting';
-          if(canFight()&&typeof r.c?.isValidTarget==='function'&&r.c.isValidTarget()===true&&
-            (typeof r.c?.isValidRange!=='function'||r.c.isValidRange()===true))fastCast(r,{recovering:true});
+          if(canFight()&&typeof r.c?.isValidTarget==='function'&&r.c.isValidTarget()===true)
+            fastCast(r,{recovering:true}); // recovering gate owns range authority
           return;
         }
 
@@ -6329,7 +6407,7 @@ __esmLocal299=status;
       combatRunning:ST.running&&combatOwner()?.running===true,combatPhase:ST.running?combatOwner()?.phase:'OFF',
 
 
-      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerFailStreak:ST.ownerFailStreak??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),ownerNextInMs:Math.max(0,(Number(ST.ownerNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
+      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerFailStreak:ST.ownerFailStreak??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:Math.max(0,(Number(ST.stallNextAt)||0)-Date.now()),ownerNextInMs:Math.max(0,(Number(ST.ownerNextAt)||0)-Date.now()),dispatchAgeMs:ST.lastDispatchAt?Date.now()-Number(ST.lastDispatchAt):null,silentDispatches:Number(ST.silentDispatches)||0,silentStreak:dispatch.silentStreak,realSignals:dispatch.signals},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
       positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:{...ST.centerTap},centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,reissueMs:CENTRE_TAP_REISSUE_MS,probeMax:CENTRE_PROBE_MAX,probeCooldownMs:CENTRE_PROBE_COOLDOWN_MS,scopes:FAR_RING_SCOPES.slice()},centreTapReissues:Number(ST.centreTapReissues)||0,hookRebinds:Number(ST.hookRebinds)||0,lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?{...ST.lastBossPos}:null,lastGoodTargetKey:ST.lastGoodTargetKey??null,graceLeftMs:ST.graceUntil?Math.max(0,ST.graceUntil-Date.now()):0,farRecoveries:ST.farRecoveries||0,farRecoveryHealthy:Number(ST.farRecoveryHealthy)||0,farRecoveryIdle:Number(ST.farRecoveryIdle)||0,radialFallbacks:Number(ST.radialFallbacks)||0,approachFallbacks:Number(ST.approachFallbacks)||0,nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:Number.isFinite(Number(W.KVPV_MAX_CASTS_PER_SEC))?Number(W.KVPV_MAX_CASTS_PER_SEC):null},farAskGapMs:Number(W.KVPV_FAR_ASK_GAP_MS??10),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,steeringReleased:Number(ST.steeringReleased)||0,
 

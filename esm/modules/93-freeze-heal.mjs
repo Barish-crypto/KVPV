@@ -21,10 +21,16 @@
  * event hold, tab ẩn. Không có automation nào đang chạy thì không làm gì.
  * Treo farm (Abigail 2026-12-21, "không nên để treo farm quá lâu 30s"):
  * farm/train mà 30s không tiến triển thật — HP mục tiêu không giảm, không
- * đổi/kill mục tiêu, không đổi map/tầng — thì soft-heal + thoát trạng thái
- * treo qua guard của 02 (map thường vào lại, phó bản/vòng xa xin thoát để
- * chủ sở hữu vào lại/qua tầng). Cast suông không tính là tiến triển; boss
- * đang tụt HP thì đồng hồ reset liên tục, không bao giờ bị cắt ngang.
+ * đổi/kill mục tiêu, không đổi map/tầng/wave — thì soft-heal + thoát trạng
+ * thái treo qua guard của 02 (map thường vào lại, phó bản xin thoát).
+ * NGOẠI LỆ vòng xa (Thiên Quan/Linh Lung/Phù Văn): farm-stall CHỈ soft-heal,
+ * KHÔNG exit — exit ở đó đặt stage auto tắt + suppress 60s (02-scene) và
+ * bypass thang exit của 09-modes, tự nuôi vòng đơ cast; quyền exit/qua tầng
+ * thuộc 09/owner. Cast suông không tính là tiến triển; boss đang tụt HP thì
+ * đồng hồ reset liên tục, không bao giờ bị cắt ngang. HP không đọc được
+ * (null) không tính treo. Map common không mục tiêu + daily rảnh quá
+ * idleWorkMs: tự chọn việc qua API chủ sở hữu (manual train / Tự Vượt khi
+ * cổng mở / train map thường BASIC10), không tự cast/move/select.
  */
 export function initialize(){
   const W = window;
@@ -40,8 +46,9 @@ export function initialize(){
     running: false,
     timer: null,
     actor: previousActor,
-    cfg: { castFreezeMs: 25000, mapFreezeMs: 90000, castRetryMs: 20000, mapRetryMs: 180000, farmStallMs: 30000 },
+    cfg: { castFreezeMs: 25000, mapFreezeMs: 90000, castRetryMs: 20000, mapRetryMs: 180000, farmStallMs: 30000, idleWorkMs: 15000 },
     farm: { key: '', bestHp: null, progressAt: 0, idleMs: 0, heals: 0, nextAt: 0 },
+    idleWork: { key: '', since: 0, nextAt: 0, picks: 0, last: null },
     sig: '',
     progressAt: 0,
     idleMs: 0,
@@ -89,13 +96,15 @@ export function initialize(){
   // One synchronous read of everything the decision needs. Reused by scan() and
   // trigger() so the dashboard button and the watchdog never disagree.
   function readScene(){
-    const out = { map: 0, common: true, stage: null, target: null, type: 0, hp: null, pos: null, mover: false, targetKey: '' };
+    const out = { map: 0, common: true, stage: null, target: null, type: 0, hp: null, hpMax: null, pos: null, mover: false, targetKey: '', curLv: '', curWare: '' };
     try { out.map = Number(W._C?._Mn?._Cn?.currentID ?? W._Ba?._$a?._yo?.ins?.intoSce?.[0]) || 0; } catch (_) {}
     try { out.common = W._Ba?._$a?.SceneUtil?.isCommonScene !== false; } catch (_) {}
     try { const cfg = out.map > 0 ? W._ft?._po?.ins?.getCfgById?.(out.map) : null;
       out.cfgType = cfg ? Number(cfg[7]) : null; out.cfgName = typeof cfg?.[1] === 'string' ? cfg[1] : null;
     } catch (_) { out.cfgType = null; out.cfgName = null; }
-    try { out.stage = W._Ba?._Co?._Mo?.ins || null; } catch (_) {}
+    try { out.stage = W._Ba?._Co?._Mo?.ins || null;
+      out.curLv = String(out.stage?.curLv ?? ''); out.curWare = String(out.stage?.curWare ?? '');
+    } catch (_) {}
     try {
       const role = W._C?._Ba?.instance?.getRole?.(Number(S.actor) || Number(actorId()));
       const combat = role?.getComponent?.(W._d?._Yct?._Het);
@@ -106,6 +115,7 @@ export function initialize(){
         String(target.property?.get?.('id') ?? target.id ?? '') + '/' + out.type : '';
       const hp = target?.property?.get?.('hp');
       if (Array.isArray(hp) && Number.isFinite(Number(hp[0]))) out.hp = Number(hp[0]);
+      if (Array.isArray(hp) && Number.isFinite(Number(hp[1]))) out.hpMax = Number(hp[1]);
       const pos = role?.property?.get?.('position');
       if (pos && Number.isFinite(Number(pos.x)) && Number.isFinite(Number(pos.y))) {
         out.pos = { x: Math.round(Number(pos.x)), y: Math.round(Number(pos.y)) };
@@ -166,8 +176,12 @@ c.companion?.enabled === true ||
   function farRing(){
     try {
       const scope = W.KVPV_FAR_SCOPE?.status?.();
-      return { inside: scope?.inside === true, kind: String(scope?.kind ?? '') };
-    } catch (_) { return { inside: false, kind: '' }; }
+      const kind = String(scope?.effectiveKind ?? scope?.kind ?? '');
+      const physical = String(scope?.physical ?? '');
+      return { inside: scope?.inside === true ||
+          ['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(physical),
+        kind, floor: String(scope?.floor ?? '') };
+    } catch (_) { return { inside: false, kind: '', floor: '' }; }
   }
 
   function record(entry){
@@ -229,6 +243,45 @@ c.companion?.enabled === true ||
     return { kind: 'exit', ...result };
   }
 
+  // Common map, no target, daily idle (live 2026-12-21: both tabs parked on
+  // common 1005/1006 type0 after leaving a far ring, TH ready, nothing cast
+  // for minutes). Pick work through owner APIs only, throttled: a manual
+  // far-ring train session first, then Tu Vuot when the quest-first/stack
+  // gate is open, else ordinary-map training (BASIC10 owns target acquire).
+  function pickIdleWork(scene){
+    const actions = [];
+    const brain = W.KVPV_CONTEXT_BRAIN;
+    let manualKind = '';
+    try { manualKind = String(brain?.manualFarStatus?.()?.kind ?? ''); } catch (_) {}
+    if (manualKind === 'LINH_LUNG' || manualKind === 'PHU_VAN') {
+      try {
+        if (manualKind === 'LINH_LUNG') W.KVPV_LINHLUNG_TH?.start?.({ force: true });
+        else W.KVPV_RUNE_BOSS?.start?.();
+        actions.push('manual_train:' + manualKind);
+      } catch (error) { actions.push('manual_train_error:' + String(error?.message ?? error)); }
+      return actions;
+    }
+    let gate = null;
+    try { gate = brain?.farRingGate?.(); } catch (_) {}
+    if (gate?.allow === true && gate?.stack?.ready === true) {
+      try { W.KVPV_TQ_AUTO_CONTROL?.start?.(); actions.push('tq_auto_start'); } catch (_) {}
+      try {
+        const started = W.KVPV_DAILY?.tuVuotIdle?.();
+        actions.push('tu_vuot_idle:' + (started === true ? 'started' : 'waiting'));
+      } catch (_) { actions.push('tu_vuot_idle_error'); }
+      return actions;
+    }
+    try { W.KVPV_BASIC10?.start?.(); actions.push('basic10_start'); } catch (_) {}
+    try { W.KVPV_BASIC10?.sync?.(); actions.push('basic10_sync'); } catch (_) {}
+    try {
+      if (W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING !== true) {
+        W.KVPV_SKILL_PACKAGE_PLAYER?.start?.('SCAN');
+        actions.push('skill_package_start');
+      }
+    } catch (_) {}
+    return actions;
+  }
+
   function scan(){
     if (!S.enabled) return;
     try {
@@ -238,6 +291,10 @@ c.companion?.enabled === true ||
         S.reason = blocked;
         S.classification = blocked==='hidden' ? 'tab_stale' : blocked==='user_ui' ? 'popup_block' : 'blocked';
         S.progressAt = Date.now();
+        // A blocked window (hidden/dead/user UI/event hold) is not farm
+        // progress evidence: never let it accumulate into a 30s stall.
+        S.farm.key = ''; S.farm.idleMs = 0; S.farm.progressAt = Date.now();
+        S.idleWork.key = ''; S.idleWork.since = 0;
         return;
       }
       const now = Date.now();
@@ -277,6 +334,31 @@ c.companion?.enabled === true ||
       const expectActivity = expectCombat || expectMove;
 
       if (!expectActivity) {
+        // Leaving combat scope (map/scope change, wave gap, target gone)
+        // resets the farm clock: the next fight starts a fresh 30s window.
+        S.farm.key = ''; S.farm.idleMs = 0; S.farm.progressAt = now;
+        // Common map + no live target + daily idle: pick work instead of
+        // parking forever. Lease/event/manual/dead/hidden already gated by
+        // hardBlock + the scene-lease check; retry is throttled.
+        const idleKey = scene.common && !scope.inside && !targetLive && !job &&
+          scene.map > 0 && (scene.cfgType === 0 || scene.cfgType === null) &&
+          scene.stage?.auto !== true
+          ? scene.map + '|' + scope.kind : '';
+        if (idleKey) {
+          if (S.idleWork.key !== idleKey) { S.idleWork.key = idleKey; S.idleWork.since = now; }
+          const idleFor = now - S.idleWork.since;
+          const leaseHolder = W.KVPV_BOT_MANAGER?.holder?.('scene')?.file || null;
+          if (idleFor >= S.cfg.idleWorkMs && now >= S.idleWork.nextAt && !leaseHolder) {
+            S.idleWork.nextAt = now + 30000;
+            S.idleWork.picks++;
+            const actions = pickIdleWork(scene);
+            S.idleWork.last = { at: now, map: scene.map, idleForMs: Math.round(idleFor), actions };
+            S.state = 'healing'; S.reason = 'idle_common_pick_work';
+            record({ action: 'idle-pick-work', actions, map: scene.map,
+              cfgType: scene.cfgType, idleForMs: Math.round(idleFor) });
+            return;
+          }
+        } else { S.idleWork.key = ''; S.idleWork.since = 0; }
         // Unknown non-common scene idle (e.g. Tiên Phủ 2241 type15 cloud
         // platform, Thoát button, no target/job/stage): one throttled exit
         // via 02 proof gate. Never while 86 executor or a scene lease owns
@@ -310,12 +392,24 @@ c.companion?.enabled === true ||
       if (!farmActive) {
         S.farm.key = ''; S.farm.idleMs = 0;
       } else {
-        const farmKey = [scene.map, scene.targetKey || 'no-target', scope.kind].join('|');
+        // Floor/wave are part of the key: a new floor or wave spawns a
+        // full-HP boss under the same occ, which is progress, not a hang.
+        const farmKey = [scene.map, scene.targetKey || 'no-target', scope.kind,
+          scope.floor, scene.curLv, scene.curWare].join('|');
         if (S.farm.key !== farmKey) {
-          // New target/map/floor = kill or advance happened: progress.
+          // New target/map/floor/wave = kill or advance happened: progress.
           S.farm = { key: farmKey, bestHp: scene.hp, progressAt: now, idleMs: 0,
             heals: S.farm.heals, nextAt: 0 };
-        } else if (scene.hp !== null && (S.farm.bestHp === null || scene.hp < S.farm.bestHp)) {
+        } else if (scene.hp === null) {
+          // Unreadable HP is not stall evidence: hold the clock instead of
+          // letting a null-HP target accumulate a permanent hang verdict.
+          S.farm.progressAt = now;
+        } else if (S.farm.bestHp === null || scene.hp < S.farm.bestHp) {
+          S.farm.bestHp = scene.hp; S.farm.progressAt = now;
+        } else if (scene.hp > S.farm.bestHp +
+            Math.max(1, (scene.hpMax || S.farm.bestHp) * 0.02)) {
+          // HP jumped back up: a fresh wave/boss replaced the old one under
+          // the same key. Rebase instead of calling full HP a hang.
           S.farm.bestHp = scene.hp; S.farm.progressAt = now;
         }
         S.farm.idleMs = Math.max(0, now - S.farm.progressAt);
@@ -325,7 +419,13 @@ c.companion?.enabled === true ||
           S.farm.progressAt = now;
           S.farm.heals++;
           const actions = softHeal('farm_stall_30s', farmIdleMs);
-          const result = sceneHeal('farm_stall_30s', scene);
+          // Far ring: soft-heal ONLY. guard.exit() here bypassed the
+          // 09-modes exit ladder and set stage auto tắt with a 60s
+          // suppress (02-scene), which re-created the cast freeze it was
+          // meant to heal. 09/owner keeps exit and next-floor authority.
+          const result = scope.inside
+            ? { kind: 'far_ring_owner', ok: false, reason: 'soft_heal_only' }
+            : sceneHeal('farm_stall_30s', scene);
           S.state = 'healing'; S.reason = 'farm_stall_30s';
           record({ action: 'farm-stall', actions, result, farRing: scope.inside,
             hp: scene.hp, casts, farmIdleMs: Math.round(farmIdleMs) });
@@ -412,7 +512,7 @@ c.companion?.enabled === true ||
     const fields = [
       ['castFreezeMs', 8000, 120000], ['mapFreezeMs', 30000, 600000],
       ['castRetryMs', 5000, 120000], ['mapRetryMs', 30000, 900000],
-      ['farmStallMs', 5000, 30000]
+      ['farmStallMs', 5000, 30000], ['idleWorkMs', 3000, 120000]
     ];
     for (const [name, min, max] of fields) {
       const value = clamp(next[name], min, max);
@@ -487,6 +587,7 @@ c.companion?.enabled === true ||
     S.nextCastAt = 0;
     S.nextMapAt = 0;
     S.farm = { key: '', bestHp: null, progressAt: 0, idleMs: 0, heals: S.farm.heals, nextAt: 0 };
+    S.idleWork = { key: '', since: 0, nextAt: 0, picks: S.idleWork.picks, last: null };
     S.verify = null;
     S.state = 'starting';
     S.reason = 'started';
@@ -538,6 +639,7 @@ c.companion?.enabled === true ||
       lastAt: S.lastAt, lastAction: S.lastAction, history: S.history.slice(-10),
       thresholds: { ...S.cfg }, lastError: S.lastError, version: '1.0.0',
       farm: { idleMs: Math.round(S.farm.idleMs), heals: S.farm.heals, bestHp: S.farm.bestHp },
+      idleWork: { picks: S.idleWork.picks, last: S.idleWork.last },
       perf: { level: S.perf.level, scanFloorMs: S.perf.scanFloorMs, frameGapEmaMs: Math.round(S.perf.frameGapEmaMs), probeDriftEmaMs: Math.round(S.perf.probeDriftEmaMs), driftEmaMs: Math.round(S.perf.driftEmaMs || 0), levelSince: S.perf.levelSince, frameCount: S.frameCount },
       note: 'Outcome watchdog only. Delegates to the owning controller/scene API; never casts or moves.'
     };

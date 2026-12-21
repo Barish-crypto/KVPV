@@ -12,7 +12,7 @@
  * Watch: towerAttempt / lastTianQuanKey là generation key theo cặp (id, occ);
  *   lastFarRecoveryKey/At/Blocked chặn recovery lặp; farWatchdog* đếm lần sửa.
  *   no-cast lấy
- *   max(Skill Package.fastCasts, Skill Package.castAttempts) — cả hai chỉ đếm cast của nhân
+ *   Skill Package.fastCasts (chỉ dispatch thật có tín hiệu 1039) — chỉ đếm cast của nhân
  *   vật chính, pet/thần thú/ngự thú không làm watchdog tưởng còn sống.
  * Debug: KVPV_MODE.status() -> actorValid, bossAutoBlocked,
  *   farWatchdog.{thCasts,castAttempts,lastReason,exits,lastExitReason}.
@@ -1020,10 +1020,11 @@ __esmLocal10=watchMap;
     const attempts=Number(st?.castAttempts??0);
     farThCastCount=Number.isFinite(thCasts)?thCasts:0;
     farCastAttempts=Number.isFinite(attempts)?attempts:0;
-    // fastCasts only counts Skill Package sends, castAttempts also covers transform
-    // and other main-actor lanes. Both are bound to the owned combat component;
-    // a pet still hitting the boss cannot hide a frozen main character.
-    const casts=Math.max(farThCastCount,farCastAttempts);
+    // fastCasts counts only REAL dispatches (native 1039 signal in 08);
+    // castAttempts also bumps for combat() calls the HitRun phase guard
+    // silently swallows, so max() let a wedged phase look like continuous
+    // casting and this watchdog never fired. Measure real casts only.
+    const casts=farThCastCount;
     const now=Date.now();
     // The frozen/blind/no-cast exit must not wait for the 4 s watchdog: a
     // stale caster can keep bumping castAttempts with no target. Read the

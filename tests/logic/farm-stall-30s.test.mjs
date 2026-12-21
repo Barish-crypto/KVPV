@@ -6,7 +6,7 @@ const read = p => fs.readFileSync(new URL('../../' + p, import.meta.url), 'utf8'
 // Abigail 2026-12-21: "không nên để treo farm quá lâu 30s" — farm/train with
 // no real progress for 30s must escape the hang; a boss whose HP is really
 // dropping must never be interrupted; casting alone is not progress.
-test('farm stall 30s: progressing boss untouched, hung farm escapes', async () => {
+test('farm stall 30s: progressing boss untouched, far-ring hang soft-heals without exit', async () => {
   const soft = [], exits = [], reenters = [];
   let hp = 100000, casts = 0;
   const target = { id: 555, property: { get: k =>
@@ -55,15 +55,18 @@ test('farm stall 30s: progressing boss untouched, hung farm escapes', async () =
     now += 29000; casts += 100; api.scan();
     assert.deepEqual(exits, [], 'no escape before the 30s threshold');
     now += 1000; casts += 10; api.scan();
-    assert.equal(exits.length, 1, 'far-ring hang escapes via exit at 30s');
-    assert.match(exits[0], /farm_stall_30s/);
-    assert.ok(soft.some(r => /farm_stall_30s/.test(r)), 'soft-heal runs with the escape');
+    // Far ring: soft-heal ONLY at 30s. guard.exit() there set
+    // stage.auto=false + 60s suppress and bypassed the 09 exit ladder,
+    // re-creating the cast freeze (live 2026-12-21); 09 owns far exit.
+    assert.deepEqual(exits, [], 'far-ring farm-stall must not exit');
+    assert.ok(soft.some(r => /farm_stall_30s/.test(r)), 'soft-heal runs at 30s');
     assert.equal(api.status().farm.heals, 1);
-    // Still hung after the escape: next 30s window escapes again, no spam inside it.
+    // Still hung: next 30s window soft-heals again, no spam inside it.
     now += 10000; api.scan();
-    assert.equal(exits.length, 1);
+    assert.equal(api.status().farm.heals, 1);
     now += 20000; api.scan();
-    assert.equal(exits.length, 2);
+    assert.equal(api.status().farm.heals, 2);
+    assert.deepEqual(exits, []);
     api.stop('test');
   } finally {
     Date.now = realNow;

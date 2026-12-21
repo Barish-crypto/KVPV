@@ -35346,7 +35346,13 @@ __esmLocal2003=safe;
 
       const wrapped=__captureESMFunction((__esmLocal2008=(function(...args){
 
-        if((S.phase==='RETREAT'||S.phase==='DODGE'||S.phase==='KITE_OUT'||S.phase==='KITE_IN')&&!S.restoring)return undefined;
+        if((S.phase==='RETREAT'||S.phase==='DODGE'||S.phase==='KITE_OUT'||S.phase==='KITE_IN')&&!S.restoring){
+          // Counted, not silent: a swallowed combat() used to be invisible
+          // while cast counters upstream kept advancing.
+          S.swallowedCombat=(Number(S.swallowedCombat)||0)+1;
+          S.swallowedPhase=S.phase;
+          return undefined;
+        }
 
         return original.apply(this,args);
 
@@ -40130,10 +40136,31 @@ __esmLocal2260=stop;
 __esmLocal2261=status;
 
 
-  const api={version:'12.0.0',baseController:'10.1',config:C,start,stop,status,
+  // Owner-side phase recovery for the cast-stall watchdog (08): a dodge/kite
+  // cycle ends in ~6s and retreat resumes at hpResumePct, so a phase still
+  // swallowing combat() long past that is wedged. End it through the same
+  // internal finish paths (guard restore included), never by writing phase
+  // from outside. RETREAT is only ended by the caller when it has already
+  // waited out its heal window (far ring / 30s in 08).
+  function recoverPhase(reason='cast_stall'){
+    const from=S.phase;
+    if(!S.running||!['RETREAT','DODGE','KITE_OUT','KITE_IN'].includes(from))
+      return {ok:false,reason:'phase_'+String(from).toLowerCase(),phase:from};
+    try{
+      if(from==='RETREAT')leaveRetreat(String(reason));
+      else if(from==='DODGE')finishTqDodge(String(reason));
+      else S._tq115?.end?.(String(reason),clock(),true);
+    }catch(e){S.lastError=String(e?.message||e);return {ok:false,reason:S.lastError,phase:S.phase};}
+    if(S.phase!=='FIGHT'){S.phase='FIGHT';try{restoreGuard();}catch(_){}}
+    S.phaseRecoveries=(Number(S.phaseRecoveries)||0)+1;
+    note('warn','Phase recovered '+from+'->FIGHT: '+String(reason));
+    return {ok:true,from,phase:S.phase,swallowedCombat:Number(S.swallowedCombat)||0};
+  }
+
+  const api={version:'12.0.0',baseController:'10.1',config:C,start,stop,status,recoverPhase,
     // Lite probe: status(false) builds the full telemetry tree (sub-controller
     // statuses included); gate checks only need running/phase/reason.
-    statusLite:()=>({running:S.running,phase:S.phase,reason:S.reason,bossId:S.bossId,
+    statusLite:()=>({running:S.running,phase:S.phase,reason:S.reason,bossId:S.bossId,swallowedCombat:Number(S.swallowedCombat)||0,phaseRecoveries:Number(S.phaseRecoveries)||0,
       observedDangerRadius:S.observedDangerRadius,
       retreatSeconds:S.phase==='RETREAT'?+((clock()-S.retreatAt)/1000).toFixed(1):0}),
 

@@ -234,7 +234,7 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
   const radial = text.slice(radialStart, text.indexOf('function centreBossKey', radialStart));
   assert.match(text, /Math\.abs\(d-goal\)<=CFG\.tolerance&&Math\.hypot\(ST\.moveGoal\.x-x,ST\.moveGoal\.y-y\)<15/,
     'positioning in-progress guard only applies inside the ring band');
-  assert.match(text, /const TQ_CAST_BAND=5;/, 'cast acceptance is separate from 305 settle (304.5..310 while correcting)');
+  assert.match(text, /const TQ_CAST_BAND=7;/, 'cast acceptance is separate from 305 settle (304.5..312 while correcting; 310 cap froze cast at 310.5..312)');
   assert.match(text, /const recoverAngle=farRecover\s*\?\(recoverRetries%2\?1:-1\)\*Math\.min\(45,15\+recoverRetries\*15\)\*Math\.PI\/180/, 'far-ring recovery uses an angled waypoint from the first attempt');
   assert.doesNotMatch(text, /const tower=.*\?5:0/, 'no second tower offset: all far rings stand 305');
 
