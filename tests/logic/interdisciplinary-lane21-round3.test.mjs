@@ -240,4 +240,185 @@ test('forecast MAE measures prior estimate against completion', async () => {
   assert.equal(shadow.forecastMaeSamples, 2);
   assert.equal(shadow.forecastMaeMs, Math.round(3.51 * MIN));
   assert.equal(shadow.safetyMarginMs, Math.round(1.755 * MIN));
+  assert.equal(shadow.verdict, 'collecting');
+});
+
+test('shadow verdict gates live discussion on evidence thresholds', async () => {
+  const atMs = Date.UTC(2026, 11, 20, 14, 0);
+  const stat = {n: 30, ewmaMs: 25 * MIN, at: atMs, maeMs: MIN, maeN: 20};
+  const store = new Map([['kvpv.timeline.completion.v1', JSON.stringify([
+    ['thien_the', stat], ['tranh_ba_dinh_cao', stat], ['tientuyen', stat],
+  ])]]);
+  globalThis.localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v))};
+  delete globalThis.KVPV.timeline;
+  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/03-timeline.mjs')).href + '?lane21r15=1');
+  mod.initialize();
+  const timeline = globalThis.KVPV.timeline;
+  timeline.setSchedule([
+    {key: 'thien_the', name: 'Thien The', slots: ['21:00-21:30'], action: 'auto', priority: 2},
+    {key: 'tranh_ba_dinh_cao', name: 'Dinh Cao', slots: ['21:00-21:30'], action: 'auto', priority: 3},
+    {key: 'tientuyen', name: 'Chien Tuyen', slots: ['21:30-22:00'], action: 'auto', priority: 2},
+  ]);
+  let shadow = timeline.shadowPlan({atMs, flags: {}});
+  assert.equal(shadow.verdict, 'keep_shadow');
+  assert.equal(shadow.readyStreak, 1);
+  timeline.shadowPlan({atMs: atMs + MIN, flags: {}});
+  shadow = timeline.shadowPlan({atMs: atMs + 2 * MIN, flags: {}});
+  assert.equal(shadow.verdict, 'keep_shadow');
+  assert.deepEqual(shadow.verdictReasons, ['wilson_lb<0.5']);
+  shadow = timeline.shadowPlan({atMs: atMs + 3 * MIN, flags: {}});
+  assert.ok(shadow.evDelta > 0);
+  assert.equal(shadow.verdict, 'ready_to_discuss_live');
+  assert.deepEqual(shadow.verdictReasons, []);
+  assert.equal(shadow.readyStreak, 4);
+  assert.equal(shadow.verdictCounts.ready_to_discuss_live, 4);
+  assert.equal(shadow.readyRatio, 1);
+  assert.equal(shadow.readyWilsonLow, 0.51);
+  assert.equal(shadow.evDeltaEwma, shadow.evDelta);
+  assert.match(shadow.summary, /^shadow ready_to_discuss_live evDelta=\d+ mae=1m eff=90 streak=4 ready=100% lb=51% evAvg=\d+$/);
+  assert.equal(timeline.status(atMs + 3 * MIN, {}).shadowSummary, shadow.summary);
+});
+
+test('verdict counts halve past one day of minutes', async () => {
+  const atMs = Date.UTC(2026, 11, 20, 14, 0);
+  const store = new Map([['kvpv.timeline.verdict.v1', JSON.stringify({
+    minute: Math.floor(atMs / MIN) - 10, streak: 0,
+    counts: {ready_to_discuss_live: 1440, collecting: 1},
+  })]]);
+  globalThis.localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v))};
+  delete globalThis.KVPV.timeline;
+  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/03-timeline.mjs')).href + '?lane21r23=1');
+  mod.initialize();
+  globalThis.KVPV.timeline.setSchedule([
+    {key: 'thien_the', name: 'Thien The', slots: ['21:00-21:30'], action: 'auto', priority: 2},
+  ]);
+  const shadow = globalThis.KVPV.timeline.shadowPlan({atMs, flags: {}});
+  assert.equal(shadow.verdictCounts.ready_to_discuss_live, 720);
+  assert.equal(shadow.verdictCounts.collecting, 1);
+});
+
+test('ready verdict also needs positive evDelta trend', async () => {
+  const atMs = Date.UTC(2026, 11, 20, 14, 0);
+  const stat = {n: 30, ewmaMs: 25 * MIN, at: atMs, maeMs: MIN, maeN: 20};
+  const store = new Map([
+    ['kvpv.timeline.completion.v1', JSON.stringify([
+      ['thien_the', stat], ['tranh_ba_dinh_cao', stat], ['tientuyen', stat],
+    ])],
+    ['kvpv.timeline.verdict.v1', JSON.stringify({
+      minute: Math.floor(atMs / MIN) - 1, streak: 10,
+      counts: {ready_to_discuss_live: 100}, evEwma: -1000,
+    })],
+  ]);
+  globalThis.localStorage = {getItem: k => store.get(k) ?? null, setItem: (k, v) => store.set(k, String(v))};
+  delete globalThis.KVPV.timeline;
+  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/03-timeline.mjs')).href + '?lane21r25=1');
+  mod.initialize();
+  const timeline = globalThis.KVPV.timeline;
+  timeline.setSchedule([
+    {key: 'thien_the', name: 'Thien The', slots: ['21:00-21:30'], action: 'auto', priority: 2},
+    {key: 'tranh_ba_dinh_cao', name: 'Dinh Cao', slots: ['21:00-21:30'], action: 'auto', priority: 3},
+    {key: 'tientuyen', name: 'Chien Tuyen', slots: ['21:30-22:00'], action: 'auto', priority: 2},
+  ]);
+  const shadow = timeline.shadowPlan({atMs, flags: {}});
+  assert.ok(shadow.evDelta > 0);
+  assert.ok(shadow.evDeltaEwma < 0);
+  assert.equal(shadow.verdict, 'keep_shadow');
+  assert.deepEqual(shadow.verdictReasons, ['ev_avg<=0']);
+});
+
+test('shadowPlan defaults to server time _Sa.svrTime seconds', async () => {
+  const atMs = Date.UTC(2026, 11, 20, 14, 0); // 21:00 VN
+  globalThis.localStorage = {getItem: () => null, setItem: () => {}};
+  delete globalThis.KVPV.timeline;
+  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/03-timeline.mjs')).href + '?lane21r26=1');
+  mod.initialize();
+  const timeline = globalThis.KVPV.timeline;
+  timeline.setSchedule([
+    {key: 'thien_the', name: 'Thien The', slots: ['21:00-21:30'], action: 'auto', priority: 2},
+  ]);
+  globalThis._Sa = {svrTime: atMs / 1000};
+  try {
+    const shadow = timeline.shadowPlan({flags: {}});
+    assert.deepEqual(shadow.plannedOrder, ['thien_the']);
+    assert.equal(timeline.status(undefined, {}).vietnamTime, '21:00');
+  } finally { delete globalThis._Sa; }
+});
+
+test('decision EV reads client cfg parallel arrays', () => {
+  const row = [15503, null, [100, 10], [0.1, 0.9]];
+  assert.deepEqual(bm.decision.expectedValueCfgRow(row),
+    {expectedValue: 19, totalProbability: 1});
+  assert.deepEqual(bm.decision.expectedValueCfgRow(null),
+    {expectedValue: 0, totalProbability: 0});
+});
+
+test('decision EV by cfg id reads through native reader', () => {
+  const seen = [];
+  const reader = id => { seen.push(id); return [id, null, [100, 10], [0.1, 0.9]]; };
+  assert.equal(bm.decision.expectedValueCfgById(15503, reader).expectedValue, 19);
+  assert.deepEqual(seen, [15503]);
+  assert.equal(bm.decision.expectedValueCfgById(1, () => { throw new Error('x'); }).expectedValue, 0);
+});
+
+test('decision realCfgId mirrors native occupation remap', () => {
+  assert.equal(bm.decision.realCfgId(90010, 3), 90013);
+  assert.equal(bm.decision.realCfgId(13000, 2), 13002);
+  assert.equal(bm.decision.realCfgId(15500, 3), 15500);
+  assert.equal(bm.decision.realCfgId(90011, 3), 90011);
+});
+
+test('decision item type and cfg source index mirror native', () => {
+  assert.equal(bm.decision.itemType(90140001), 9);
+  assert.equal(bm.decision.cfgSourceIndex(90140001), 10);
+  assert.equal(bm.decision.cfgSourceIndex(40000001), 6);
+  assert.equal(bm.decision.cfgSourceIndex(150000001), -1);
+});
+
+test('decision itemSkillIds mirrors native column and occ', () => {
+  const row = []; row[9] = [90011, 12345]; row[15] = [13001]; row[16] = [91002];
+  assert.deepEqual(bm.decision.itemSkillIds(row, 40000001, 3), [90014, 12345]);
+  assert.deepEqual(bm.decision.itemSkillIds(row, 50000001, 3), [91005]);
+  assert.deepEqual(bm.decision.itemSkillIds(row, 90140001, 3), [13004]);
+  assert.deepEqual(bm.decision.itemSkillIds(null, 40000001, 3), []);
+});
+
+test('decision itemColumn mirrors native move/model columns', () => {
+  const row = []; row[10] = 'm4'; row[11] = 't4'; row[16] = 'mX';
+  row[17] = 'm5'; row[18] = 't5';
+  assert.equal(bm.decision.itemColumn(row, 50000001, 'move'), 'm5');
+  assert.equal(bm.decision.itemColumn(row, 50000001, 'model'), 't5');
+  assert.equal(bm.decision.itemColumn(row, 40000001, 'move'), 'm4');
+  assert.equal(bm.decision.itemColumn(row, 40000001, 'model'), 't4');
+  assert.equal(bm.decision.itemColumn(row, 90140001, 'move'), 'mX');
+  assert.deepEqual(bm.decision.itemColumn(null, 40000001, 'move'), []);
+});
+
+test('decision svipLimit and moneyIndex mirror native', () => {
+  assert.equal(bm.decision.svipLimit([1, 2, 7]), 7);
+  assert.equal(bm.decision.svipLimit(null), 0);
+  assert.equal(bm.decision.moneyIndex(90140001), 6);
+  assert.equal(bm.decision.moneyIndex(90430001), 5);
+  assert.equal(bm.decision.moneyIndex(123), -1);
+});
+
+test('decision moneyKind separates wallet slots from live models', () => {
+  assert.equal(bm.decision.moneyIndex(92340001), 11);
+  assert.equal(bm.decision.moneyKind(90140001), 'wallet');
+  assert.equal(bm.decision.moneyKind(91830001), 'typeInfos0');
+  assert.equal(bm.decision.moneyKind(96850001), 'goodLuckMoney');
+  assert.equal(bm.decision.moneyKind(123), 'unknown');
+});
+
+test('decision valueNotify maps native notify ids', () => {
+  assert.equal(bm.decision.valueNotify('zq'), 5051);
+  assert.equal(bm.decision.valueNotify('ttHonor'), 5053);
+  assert.equal(bm.decision.valueNotify('occ'), 5068);
+  assert.equal(bm.decision.valueNotify('nope'), -1);
+});
+
+test('decision itemDecode mirrors native digit fields', () => {
+  const d = bm.decision.itemDecode(12345678);
+  assert.equal(d.stage, 23);
+  assert.equal(d.star, 4);
+  assert.equal(d.dId, 12340000);
 });

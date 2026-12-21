@@ -355,3 +355,343 @@ test('round15 wiring: update cycle timing recorded in ops status + doctor', () =
   assert.match(read('live/ops-state.cjs'), /updateCycleMs/);
   assert.match(read('live/doctor.cjs'), /updateCycleMs/);
 });
+
+test('round16 ops-state: generic ms history for update cycles', () => {
+  const { appendMsHistory, recoveryStats, buildOpsStatus } = require('../../live/ops-state.cjs');
+  let h = [];
+  for (const ms of [60000, 90000, 120000]) h = appendMsHistory(h, ms, ms);
+  assert.equal(h.length, 3);
+  assert.deepEqual(recoveryStats(h), { count: 3, p50Ms: 90000, maxMs: 120000 });
+  const status = buildOpsStatus({ updateCycleMs: 120000, updateCycleHistory: h });
+  assert.equal(status.updateCycleHistory.length, 3);
+  assert.equal(appendMsHistory(h, -1).length, 3);
+});
+
+test('round16 wiring: host appends cycle history; doctor prints p50/max', () => {
+  assert.match(read('edge-addon/native/host.cjs'), /updateCycleHistory/);
+  assert.match(read('live/doctor.cjs'), /updateCycleHistory/);
+  assert.match(read('git-sync/auto-pull.cjs'), /updateCycleHistory/);
+});
+
+test('round17 ops-state: registry repair decision for native host key', () => {
+  const { registryRepairDecision } = require('../../live/ops-state.cjs');
+  const want = 'C:\\\\Project\\\\edge-addon\\\\native\\\\host-manifest.json';
+  assert.equal(registryRepairDecision({ currentValue: want, expectedPath: want }).action, 'ok');
+  assert.equal(registryRepairDecision({ currentValue: 'c:/project/edge-addon/native/host-manifest.json', expectedPath: want }).action, 'ok');
+  assert.equal(registryRepairDecision({ currentValue: 'C:\\\\Old\\\\host-manifest.json', expectedPath: want }).action, 'repair');
+  assert.equal(registryRepairDecision({ currentValue: '', expectedPath: want }).action, 'repair');
+  assert.equal(registryRepairDecision({ currentValue: want, expectedPath: '' }).action, 'skip');
+});
+
+test('round17 wiring: host repairs own HKCU registry keys on start', () => {
+  const host = read('edge-addon/native/host.cjs');
+  assert.match(host, /registryRepairDecision/);
+  assert.match(host, /NativeMessagingHosts/);
+  assert.match(host, /'reg',\['add'/);
+});
+
+test('round18 ops-state: trend threshold parameter + node-path validation', () => {
+  const { recoveryTrend, nodePathDecision } = require('../../live/ops-state.cjs');
+  const mk = arr => arr.map(ms => ({ recoveryMs: ms }));
+  const cycles = mk([90000, 90000, 90000, 90000, 200000, 200000, 200000, 200000]);
+  assert.equal(recoveryTrend(cycles, { minWarnMs: 180000 }).level, 'warn');
+  assert.equal(recoveryTrend(cycles, { minWarnMs: 300000 }).level, 'stable');
+  assert.equal(nodePathDecision('C:\\\\Program Files\\\\nodejs\\\\node.exe', true).ok, true);
+  assert.equal(nodePathDecision('C:\\\\Program Files\\\\nodejs\\\\node.exe', false).ok, false);
+  assert.equal(nodePathDecision('node.exe', true).ok, false);
+  assert.equal(nodePathDecision('\\\\\\\\server\\\\share\\\\node.exe', true).ok, false);
+  assert.equal(nodePathDecision('C:\\\\tools\\\\other.exe', true).ok, false);
+  assert.equal(nodePathDecision('', true).ok, false);
+});
+
+test('round18 wiring: doctor node-path + cycle trend warn', () => {
+  const doctor = read('live/doctor.cjs');
+  assert.match(doctor, /node-path\.txt/);
+  assert.match(doctor, /nodePathDecision/);
+  assert.match(doctor, /minWarnMs: 180000/);
+});
+
+test('round19 wiring: host self-repairs node-path.txt from its own runtime', () => {
+  const host = read('edge-addon/native/host.cjs');
+  assert.match(host, /nodePathDecision/);
+  assert.match(host, /node-path\.txt/);
+  assert.match(host, /process\.execPath/);
+});
+
+test('round20 ops-state: doctor --fix plan from repair decisions', () => {
+  const { fixPlan } = require('../../live/ops-state.cjs');
+  assert.deepEqual(fixPlan({ manifestChanged: true, nodePathOk: false, registry: ['repair', 'ok'] }),
+    ['host_manifest', 'node_path', 'registry']);
+  assert.deepEqual(fixPlan({ manifestChanged: false, nodePathOk: true, registry: ['ok', 'ok'] }), []);
+});
+
+test('round20 wiring: doctor --fix executes repairs', () => {
+  const doctor = read('live/doctor.cjs');
+  assert.match(doctor, /--fix/);
+  assert.match(doctor, /fixPlan/);
+  assert.match(doctor, /repairHostManifest/);
+});
+
+test('round21 wiring: host boot timing in ops status + doctor', () => {
+  assert.match(read('edge-addon/native/host.cjs'), /hostBootMs/);
+  assert.match(read('live/ops-state.cjs'), /hostBootMs/);
+  assert.match(read('live/doctor.cjs'), /hostBootMs/);
+  assert.match(read('git-sync/auto-pull.cjs'), /hostBootMs/);
+});
+
+test('round22 wiring: hostBoot history + trend + threshold warn', () => {
+  assert.match(read('edge-addon/native/host.cjs'), /hostBootHistory/);
+  assert.match(read('live/ops-state.cjs'), /hostBootHistory/);
+  const doctor = read('live/doctor.cjs');
+  assert.match(doctor, /hostBootHistory/);
+  assert.match(doctor, /120000/);
+  assert.match(read('git-sync/auto-pull.cjs'), /hostBootHistory/);
+});
+
+test('round23 wiring: popup shows hostBoot via syncState', () => {
+  assert.match(read('edge-addon/native/host.cjs'), /hostBootMs,/);
+  assert.match(read('edge-addon/background.js'), /hostBootMs/);
+  assert.match(read('edge-addon/popup.js'), /hostBootMs/);
+});
+
+test('round24 ops-state: one-line ops health summary', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const ok = opsHealthSummary({ autoOptIn: true, hostBootMs: 30000, updateCycleMs: 90000, recoveryHistory: [{ recoveryMs: 20000 }] });
+  assert.equal(ok.level, 'ok');
+  const slow = opsHealthSummary({ autoOptIn: true, hostBootMs: 200000, updateCycleMs: 90000, recoveryHistory: [] });
+  assert.equal(slow.level, 'warn');
+  assert.match(slow.line, /hostBoot/);
+  const off = opsHealthSummary({ autoOptIn: false, failed: { sha: 'abc' } });
+  assert.equal(off.level, 'bad');
+});
+
+test('round24 wiring: dashboard ops health', () => {
+  assert.match(read('dashboard/server.cjs'), /opsHealthSummary/);
+});
+
+test('round25 wiring: doctor prints ops health summary', () => {
+  assert.match(read('live/doctor.cjs'), /opsHealthSummary/);
+});
+
+test('round26 wiring: popup ops health via syncState', () => {
+  assert.match(read('edge-addon/native/host.cjs'), /opsHealthSummary/);
+  assert.match(read('edge-addon/background.js'), /opsHealth/);
+  assert.match(read('edge-addon/popup.js'), /opsHealth/);
+});
+
+test('round27: background mirror constants match ops-state spec', () => {
+  const bg = read('edge-addon/background.js');
+  assert.match(bg, /now-Math\.max\(\.\.\.history\)<60000/);
+  assert.match(bg, /now-t<600000/);
+  assert.match(bg, /history\.length<3/);
+  const ops = require('../../live/ops-state.cjs');
+  assert.equal(ops.msStats, undefined);
+});
+
+test('round28 ops-state: manifest permission audit', () => {
+  const { manifestPermissionAudit } = require('../../live/ops-state.cjs');
+  const good = manifestPermissionAudit(['activeTab', 'alarms', 'debugger', 'nativeMessaging', 'storage']);
+  assert.equal(good.ok, true);
+  const extra = manifestPermissionAudit(['activeTab', 'alarms', 'debugger', 'nativeMessaging', 'storage', 'tabs', 'cookies']);
+  assert.equal(extra.ok, false);
+  assert.deepEqual(extra.extra, ['tabs', 'cookies']);
+  const missing = manifestPermissionAudit(['storage']);
+  assert.equal(missing.ok, false);
+  assert.ok(missing.missing.includes('debugger'));
+});
+
+test('round28 wiring: doctor audits manifest permissions', () => {
+  assert.match(read('live/doctor.cjs'), /manifestPermissionAudit/);
+});
+
+test('round29 ops-state: native reconnect backoff decision', () => {
+  const { reconnectBackoff } = require('../../live/ops-state.cjs');
+  assert.deepEqual(reconnectBackoff(1000), { delayMs: 1000, nextDelayMs: 2000 });
+  assert.deepEqual(reconnectBackoff(20000), { delayMs: 20000, nextDelayMs: 30000 });
+  assert.deepEqual(reconnectBackoff(30000), { delayMs: 30000, nextDelayMs: 30000 });
+  assert.deepEqual(reconnectBackoff(0), { delayMs: 1000, nextDelayMs: 2000 });
+});
+
+test('round29 mirror: background backoff constants', () => {
+  const bg = read('edge-addon/background.js');
+  assert.match(bg, /reconnectDelay=Math\.min\(reconnectDelay\*2,30000\)/);
+  assert.match(bg, /stableConnectionTimer=setTimeout\(\(\)=>\{reconnectDelay=1000/);
+});
+
+test('round30: restore alarm survives service worker lifecycle', () => {
+  const bg = read('edge-addon/background.js');
+  const creates = bg.match(/chrome\.alarms\.create\('kvpv-restore-tabs',\{periodInMinutes:0\.5\}\)/g) || [];
+  assert.equal(creates.length, 3);
+  assert.match(bg, /chrome\.runtime\.onStartup/);
+  assert.match(bg, /chrome\.runtime\.onInstalled/);
+  assert.match(bg, /chrome\.alarms\.onAlarm/);
+});
+
+test('round31: native chunk size stays under message caps', () => {
+  const { payloadPackets } = require('../../edge-addon/native/protocol.cjs');
+  const packets = [...payloadPackets({ build: 'a'.repeat(12), bytes: Buffer.alloc(300000, 1), modules: [] })];
+  assert.equal(packets[0].chunks, 3);
+  for (const p of packets.slice(1,-1)) assert.ok(p.data.length <= 180000, p.data.length);
+  assert.match(read('edge-addon/background.js'), /m\.data\.length>180000/);
+});
+
+test('round32: native Parser survives split frames, rejects oversize', () => {
+  const { packet, Parser } = require('../../edge-addon/native/protocol.cjs');
+  const seen = [];
+  const parser = new Parser(m => seen.push(m));
+  const frame = packet({ type: 'state', text: 'xin chào' });
+  parser.push(frame.subarray(0, 2));
+  parser.push(frame.subarray(2, 7));
+  assert.equal(seen.length, 0);
+  parser.push(frame.subarray(7));
+  assert.deepEqual(seen, [{ type: 'state', text: 'xin chào' }]);
+  const bad = Buffer.alloc(4); bad.writeUInt32LE(2 * 1024 * 1024);
+  assert.throws(() => new Parser(() => {}).push(bad), /too large/);
+});
+
+test('round33: Launcher relay invariants', () => {
+  const cs = read('edge-addon/native/Launcher.cs');
+  assert.match(cs, /UTF8Encoding\(false\)/);
+  assert.match(cs, /new byte\[8192\]/);
+  assert.match(cs, /output\.Flush\(\)/);
+  for (const reason of ['node_path_invalid', 'host_script_missing', 'origin_invalid', 'launcher_exception']) {
+    assert.ok(cs.includes(reason), reason);
+  }
+  assert.match(cs, /chrome-extension:\/\/\[a-p\]\{32\}/);
+});
+
+test('round34: install.ps1 safety invariants', () => {
+  const ps = read('edge-addon/native/install.ps1');
+  assert.match(ps, /\$Browser='Both'/);
+  assert.match(ps, /ALWAYS rebuild the exe/);
+  assert.match(ps, /ExecutablePath -eq \$exePath/);
+  assert.match(ps, /UTF8Encoding\(\$false\)/);
+  assert.ok(ps.includes("allowed_origins=@('chrome-extension://'+$extensionId+'/')"));
+  assert.ok(!/Remove-Item.*HKCU/.test(ps));
+});
+
+test('round35: git-autoupdate scratch/ff-only/quarantine invariants', () => {
+  const src = read('live/git-autoupdate.cjs');
+  assert.ok(src.includes("'worktree','add','--detach'"));
+  assert.ok(src.includes("'merge','--ff-only'"));
+  assert.ok(src.includes("'--test','tests/logic/','tests/security/'"));
+  assert.ok(src.includes('worktree remove') || src.includes("'worktree','remove','--force'"));
+  assert.ok(!src.includes("'reset','--hard'"));
+  assert.ok(!src.includes('push'));
+});
+
+test('round36: auto-pull diverged/rollback invariants', () => {
+  const src = read('git-sync/auto-pull.cjs');
+  assert.ok(src.includes('không tự merge, rebase hoặc reset'));
+  assert.ok(src.includes("'merge','--ff-only'"));
+  assert.ok(src.includes('rollbackDecision'));
+  assert.ok(!src.includes("'reset','--hard'") || src.includes('decision.rollback'));
+  const { rollbackDecision } = require('../../live/update-approval.cjs');
+  assert.equal(rollbackDecision({ before: 'a', merged: 'b', currentHead: 'b', blockingChanges: [] }).rollback, true);
+  assert.equal(rollbackDecision({ before: 'a', merged: 'b', currentHead: 'c', blockingChanges: [] }).rollback, false);
+  assert.equal(rollbackDecision({ before: 'a', merged: 'b', currentHead: 'b', blockingChanges: ['x.js'] }).rollback, false);
+});
+
+test('round37: approval TTL and remote pin', () => {
+  const { approvalDecision, isExpectedRemote, APPROVAL_TTL_MS } = require('../../live/update-approval.cjs');
+  assert.equal(APPROVAL_TTL_MS, 7 * 24 * 60 * 60 * 1000);
+  const now = 1000000000000;
+  const head = 'a'.repeat(40);
+  assert.equal(approvalDecision({ remoteHead: head, approvedFileContent: head + '@' + now, now }).approved, true);
+  assert.equal(approvalDecision({ remoteHead: head, approvedFileContent: head + '@' + (now - APPROVAL_TTL_MS - 1), now }).via, 'approval_expired');
+  assert.equal(approvalDecision({ remoteHead: head, autoOptIn: true, now }).via, 'auto_opt_in_file');
+  assert.equal(isExpectedRemote('https://github.com/Barish-crypto/KVPV.git'), true);
+  assert.equal(isExpectedRemote('https://github.com/evil/KVPV.git'), false);
+  assert.ok(!read('live/update-approval.cjs').includes('Default off'));
+});
+
+test('round38: consumeApproval removes only the used sha', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { consumeApproval, approvalFile } = require('../../live/update-approval.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-approve-'));
+  try {
+    fs.mkdirSync(path.join(root, '.git'));
+    const a = 'a'.repeat(40), b = 'b'.repeat(40);
+    fs.writeFileSync(approvalFile(root), a + '@1\n' + b + '@2\n');
+    consumeApproval(root, a);
+    const left = fs.readFileSync(approvalFile(root), 'utf8');
+    assert.ok(!left.includes(a));
+    assert.ok(left.includes(b));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('round39: update lock exclusive, stale reclaim, owner-only release', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { acquireUpdateLock } = require('../../live/update-approval.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-lock-'));
+  try {
+    const release = acquireUpdateLock(root);
+    assert.equal(typeof release, 'function');
+    // Same pid re-entry is a no-op release, not a second lock.
+    assert.equal(typeof acquireUpdateLock(root), 'function');
+    release();
+    const release2 = acquireUpdateLock(root);
+    assert.equal(typeof release2, 'function');
+    release2();
+    // Stale lock from a dead pid older than 30m is reclaimed.
+    const dir = path.join(root, '.kvpv-live');
+    fs.writeFileSync(path.join(dir, 'update.lock'), '999999@' + (Date.now() - 31 * 60 * 1000));
+    const release3 = acquireUpdateLock(root);
+    assert.equal(typeof release3, 'function');
+    release3();
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('round40: quarantine counts failures, clears cleanly', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { recordFailedUpdate, checkQuarantine, clearFailedUpdate } = require('../../live/update-approval.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-quar-'));
+  try {
+    const sha = 'c'.repeat(40);
+    assert.equal(recordFailedUpdate(root, { sha: 'not-a-sha', reason: 'x' }), null);
+    assert.equal(recordFailedUpdate(root, { sha, reason: 'build fail' }).failures, 1);
+    assert.equal(recordFailedUpdate(root, { sha, reason: 'again' }).failures, 2);
+    assert.equal(checkQuarantine(root, sha).quarantined, true);
+    assert.equal(checkQuarantine(root, 'd'.repeat(40)).quarantined, false);
+    clearFailedUpdate(root);
+    assert.equal(checkQuarantine(root, sha).quarantined, false);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('round41: host relay/heartbeat/checkGit cadence invariants', () => {
+  const host = read('edge-addon/native/host.cjs');
+  assert.ok(host.includes('updateTimer=setInterval(checkGit,300000)'));
+  assert.ok(host.includes('setTimeout(checkGit,15000)'));
+  assert.ok(host.includes("heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000)"));
+  assert.ok(host.includes('relayDue=Date.now()-lastRelayBuildAt>=60000||disk!==lastRelayDisk'));
+  assert.ok(host.includes('}},3000);'));
+});
+
+test('round42 ops-state: profileKey changes only on real edits', () => {
+  const { profileKey } = require('../../live/ops-state.cjs');
+  const base = [{ actor: '1', revision: 2, modules: ['a'], scopeLock: null, stageAuto: true, junk: 1 }];
+  assert.equal(profileKey(base), profileKey([{ ...base[0], junk: 999 }]));
+  assert.notEqual(profileKey(base), profileKey([{ ...base[0], revision: 3 }]));
+  assert.notEqual(profileKey(base), profileKey([{ ...base[0], stageAuto: false }]));
+  assert.match(read('edge-addon/native/host.cjs'), /profileKey/);
+});
+
+test('round43: desktop controls cache + missing file behavior', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { readDesktopControls } = require('../../live/desktop-controls.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-controls-'));
+  try {
+    assert.deepEqual(readDesktopControls(root), []);
+    const host = read('edge-addon/native/host.cjs');
+    assert.ok(host.includes('forcedProfilesKey===key'));
+    assert.ok(host.includes("fileStamp(path.join(root,'.kvpv-live','desktop-controls.json'))"));
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('round44 ops-state: fileStampFromStat cache key', () => {
+  const { fileStampFromStat } = require('../../live/ops-state.cjs');
+  assert.equal(fileStampFromStat(null), 'missing');
+  assert.equal(fileStampFromStat({ mtimeMs: 1, size: 2, ino: 3 }), '1\0' + '2\0' + '3');
+  assert.notEqual(fileStampFromStat({ mtimeMs: 1, size: 2, ino: 3 }),
+    fileStampFromStat({ mtimeMs: 1, size: 2, ino: 4 }));
+});

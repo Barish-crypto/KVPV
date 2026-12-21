@@ -107,7 +107,7 @@ test('start order by P1 rank, stop exact reverse, stable within rank', () => {
 
 test('aging + EDF: waiting and near-deadline boost effective priority', () => {
   const realNow = Date.now;
-  let now = realNow();
+  let now = Date.UTC(2026, 11, 20, 5, 0, 0); // 12:00 VN, far from 05:00 EDF reset window
   Date.now = () => now;
   try {
     bm.stop();

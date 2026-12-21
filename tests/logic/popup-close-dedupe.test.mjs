@@ -10,12 +10,13 @@ const src = readFileSync(new URL('../../esm/modules/22-confirm-popups.mjs', impo
 // a re-opened panel bumps generation via the open hook and closes at once.
 test('explicit popup closes are deduped per panel+generation', () => {
   assert.match(src, /function closeOnce\(id,panel\)/);
-  assert.match(src, /S\.closeSeen\.set\(id,\{panel,generation,at:Date\.now\(\)/);
+  assert.match(src, /capSet\(S\.closeSeen,id,\{panel,generation,at:Date\.now\(\)/);
   assert.match(src, /closeOnce\(118,manager\.getPanelById\?\.\(118\)/);
   assert.match(src, /if\(!closeOnce\(id,panel\)\)continue;/);
   assert.match(src, /\|\|!closeOnce\(id,panel\)\)continue;/);
   // Dedupe state survives hot reload like seen/generations.
-  assert.match(src, /closeSeen:new Map\(carry\?\.actor===actor\?carry\.closeSeen:\[\]\)/);
+  assert.match(src, /closeSeen:carry\?\.actor===actor\?carryMap\(carry\.closeSeen\)/);
+  assert.match(src, /entries\.slice\(-200\)/);
   assert.match(src, /closeSeen:\[\.\.\.S\.closeSeen\]/);
   // Not a blocking guard: mayClose stays removed/always-true.
   assert.match(src, /function mayClose\(id\)\{return true;\}/);
@@ -81,8 +82,26 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /const since=prev\?\.panel===panel&&now-\(prev\.lastAt\|\|0\)<5000\?prev\.since:now;/);
   assert.match(src, /statusCache\.historyLength===S\.history\.length&&statusCache\.last===last/);
   // beforeTask: halt first, priority window skips owned().
-  assert.match(src, /if\(!S\.enabled\|\|W\.__KVPV_UNIVERSAL_HALTED\)return false;\s+const now=Date\.now\(\);\s+if\(now<S\.priorityUntil\)return true;/);
+  assert.match(src, /if\(!S\.enabled\|\|W\.__KVPV_UNIVERSAL_HALTED\)return false;\s+S\.gateCalls\+\+;\s+const now=Date\.now\(\);\s+if\(now<S\.priorityUntil\)\{S\.gateHits\+\+;return true;\}/);
   assert.match(src, /if\(raw\.length<=64\)\{\s+const hit=normCache\.get\(raw\);/);
   assert.match(src, /if\(manager\?\.open===S\.hook\.topSeen\)return;/);
   assert.match(src, /if\(!HUD_IDS\.has\(key\)\)schedule\(\);return result;/);
+  // capSet refreshes insertion order so eviction is true LRU.
+  assert.match(src, /function capSet\(map,key,value\)\{\s+if\(map\.has\(key\)\)map\.delete\(key\);/);
+  assert.equal((src.match(/\.size>200\)S\./g) || []).length, 0);
+  // One capped history writer; no scattered push+shift pairs.
+  assert.equal((src.match(/S\.history\.push/g) || []).length, 1);
+  assert.equal((src.match(/S\.history\.shift/g) || []).length, 1);
+  assert.match(src, /Object\.freeze\(value\.skipped\);Object\.freeze\(value\.history\);Object\.freeze\(value\);/);
+  assert.match(src, /skipped:Object\.freeze\(S\.skipped\.slice\(0,8\)/);
+  assert.match(src, /dwellMs:Math\.max\(0,Date\.now\(\)-\(S\.skipSeen\.get\(x\.id\)\?\.since\?\?Date\.now\(\)\)\)/);
+  assert.match(src, /\/1000\)\+'s'\)\.join/);
+  assert.match(src, /gateCalls:S\.gateCalls,gateHits:S\.gateHits/);
+  assert.match(src, /statusCache\.gateCalls===S\.gateCalls/);
+  assert.match(src, /' · gate '\+S\.gateHits\+'\/'\+S\.gateCalls/);
+  assert.match(src, /S\.busy=true;S\.ticks\+\+;try\{/);
+  assert.match(src, /' · tick '\+S\.ticks/);
+  assert.match(src, /summaryCache\.tickBucket===Math\.floor\(S\.ticks\/10\)/);
+  assert.match(src, /Math\.round\(S\.requests\/S\.ticks\*100\)/);
+  assert.match(src, /requests:S\.requests,ticks:S\.ticks,gateHits:S\.gateHits,gateCalls:S\.gateCalls/);
 });

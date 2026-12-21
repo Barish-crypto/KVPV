@@ -16,3 +16,15 @@ test('native-hooks manifest matches static scan of esm/modules', () => {
   assert.equal(manifest.totalRefs, [...counts.values()].reduce((a, b) => a + b, 0));
   for (const hook of manifest.topHooks) assert.equal(counts.get(hook.path), hook.refs, hook.path);
 });
+
+test('vòng 108: topHooks files tồn tại và chứa segment lá', () => {
+  const dir = new URL('../../esm/modules/', import.meta.url);
+  const names = new Set(readdirSync(dir));
+  for (const hook of manifest.topHooks) {
+    const leaf = hook.path.split('.').pop();
+    for (const f of hook.files) {
+      assert.ok(names.has(f), f);
+      assert.ok(readFileSync(new URL(f, dir), 'utf8').includes(leaf), `${f} ${leaf}`);
+    }
+  }
+});

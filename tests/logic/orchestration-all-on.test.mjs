@@ -101,7 +101,7 @@ test('all-on globals: multi-writer KVPV_* globals are an explicit allowlist', ()
 
 test('all-on leases: every module contends, exactly one holder per resource', () => {
   const realNow = Date.now;
-  let now = realNow();
+  let now = Date.UTC(2026, 11, 20, 5, 0, 0); // 12:00 VN, far from 05:00 EDF reset window
   Date.now = () => now;
   try {
     bm.stop();
@@ -131,7 +131,7 @@ test('all-on leases: every module contends, exactly one holder per resource', ()
 
 test('lease boost is a turn: renewing aged holder eventually yields to aged peer', () => {
   const realNow = Date.now;
-  let now = realNow();
+  let now = Date.UTC(2026, 11, 20, 5, 0, 0); // 12:00 VN, far from 05:00 EDF reset window
   Date.now = () => now;
   try {
     bm.stop();
@@ -470,4 +470,257 @@ test('bare setInterval bypass sites are allowlisted with reasons', () => {
     if (n) found[f] = n;
   }
   assert.deepEqual(found, allowed);
+});
+
+test('direct W.setInterval bypass sites are allowlisted', () => {
+  // Round 15: direct W.setInterval (no timerAPI) sites. 02 no-touch
+  // poll and 72-bag tick routed through timers; 93 perf probe stays
+  // raw on purpose (it measures native timer drift). Fallback forms
+  // `timers?.setInterval ?? W.setInterval` are not bypasses.
+  const bad = [];
+  for (const f of moduleFiles)
+    for (const line of read(`esm/modules/${f}`).split('\n'))
+      if (/=\s*W\.setInterval\s*\(/.test(line)) bad.push(`${f}: ${line.trim()}`);
+  assert.deepEqual(bad.map(b => b.split(':')[0]), ['93-freeze-heal.mjs']);
+});
+
+test('timerAPI setTimeout wraps owner attribution like setInterval', () => {
+  const src = read('runtime-v1.js');
+  const seg = src.slice(src.indexOf('setTimeout(callback, delay'));
+  assert.ok(seg.slice(0, 900).includes('wrapTimerCallback(callback, meta)'),
+    'timeout callbacks carry owner attribution');
+});
+
+test('notify listeners without off are inventoried; 61/64 hot-reload safe', () => {
+  // Round 17: notify.on in 11 files; 61/64 had no off and a fresh
+  // observer+ack per init, so each hot-reload stacked a duplicate
+  // 5038 listener. They now off the stashed previous pair first.
+  for (const [f, key] of [['61-peak-chest.mjs', '__KVPV_LISTENER_61'],
+    ['64-eight-chest.mjs', '__KVPV_LISTENER_64']]) {
+    const src = read(`esm/modules/${f}`);
+    assert.ok(src.includes(`W.${key}`) && src.includes('notify.off?.(5038,prev.observer,prev.ack)'), f);
+  }
+  // No bot-side rAF / Laya.timer scheduling anywhere.
+  for (const f of moduleFiles) {
+    const src = read(`esm/modules/${f}`).split('\n').filter(l => !l.trim().startsWith('//')).join('\n');
+    assert.ok(!/requestAnimationFrame\s*\(/.test(src), f);
+    assert.ok(!/Laya\.timer\.(once|loop|frameLoop)\s*\(/.test(src), f);
+  }
+});
+
+test('document/window listeners are hot-reload deduped or paired', () => {
+  // Round 18: addEventListener inventory -- 43/60 are DOM-element
+  // listeners (GC with the element), 04 abort listeners are once:true,
+  // 08/18/19/62 pair add/remove. 04 visibility/focus had no guard and
+  // stacked a stale resumeDue pair per hot-reload; now stashed+removed.
+  const src = read('esm/modules/04-engine.mjs');
+  assert.ok(src.includes('__KVPV_RESUME_DUE')
+    && src.includes("removeEventListener('visibilitychange',prev)"));
+});
+
+test('global hook-array pushes dedupe by marker on hot-reload', () => {
+  // Round 19: __KVPV_TQ_FOCUS_ON_HOOKS pushers 16/25 dedupe by marker;
+  // 17 pushed a fresh focusHook each init with no marker, stacking
+  // stale closures per hot-reload. Now marker-deduped like the others.
+  for (const [f, marker] of [['16-phu-van-th.mjs', '__kvpvPhuVan'],
+    ['17-linh-lung-th.mjs', '__kvpvLinhLung'],
+    ['25-rune-boss.mjs', '__kvpvRuneBoss']]) {
+    const src = read(`esm/modules/${f}`);
+    assert.ok(src.includes(marker) && src.includes('hooks.splice(i,1)'), f);
+  }
+});
+
+test('health enrollment maxDelay survives newer-firing task replacement', () => {
+  const src = read('esm/modules/72-desktop-control.mjs');
+  assert.ok(src.includes('const maxDelay=Math.max(cur?.maxDelay||0,Number(t.delay||0));'));
+  assert.ok(src.includes('byOwner.get(t.owner).maxDelay=maxDelay;'));
+});
+
+test('timers.status exposes timeout tasks; health does not enroll on them', () => {
+  const rt = read('runtime-v1.js');
+  assert.ok(rt.includes("kind:'timeout'") && rt.includes('...timeouts.values()'));
+  const dc = read('esm/modules/72-desktop-control.mjs');
+  assert.ok(dc.includes("if(t.kind==='timeout')"), 'timeout tasks skip enrollment');
+  assert.ok(dc.includes('timeoutFire'), 'timeout fire still heartbeats enrolled modules');
+});
+
+test('multi-writer globals are stub-guarded or shared state', () => {
+  // Round 23: 12 multi-writer KVPV_* globals. API-shaped ones are
+  // stub-guarded (49 adventure, 72 mathan summon keep the real API);
+  // the rest are shared state counters/flags by design. A new
+  // unguarded API overwrite turns this red via the allowlist test.
+  assert.ok(read('esm/modules/49-adventure.mjs').includes('if (__getKVPV0()) return;'));
+  assert.ok(read('esm/modules/72-desktop-control.mjs')
+    .includes("typeof W.KVPV_MATHAN_SUMMON?.status!=='function'"));
+});
+
+test('lease contention simulation: daily band rotates, no starvation inside band', () => {
+  // Round 24 (no-template measurement): 42 contenders rank 30/35/40
+  // poll at realistic cadences for 30 simulated minutes, holder
+  // renews. Measured: 29/37 daily modules held the lease (60s turns),
+  // red-dot rank35 held 0 while daily always wanted it (by design:
+  // daily before red-dot), farm rank40 held once.
+  const realNow = Date.now;
+  let now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  Date.now = () => now;
+  try {
+    bm.stop();
+    const names = moduleNames.filter(f => [30, 35, 40].includes(bm.rankOf(f)));
+    const held = new Set();
+    for (let t = 0; t < 1800; t++) {
+      now += 1000;
+      for (const f of names) {
+        const poll = bm.rankOf(f) <= 30 ? 2 : 5;
+        if (t % poll === 0) bm.acquire('scene', f, 15000);
+      }
+      const h = bm.holder('scene');
+      if (h) held.add(h.file);
+    }
+    const dailyHeld = [...held].filter(f => bm.rankOf(f) === 30).length;
+    assert.ok(dailyHeld >= 20, `daily rotation ${dailyHeld}/37`);
+    assert.ok(!held.has('01-red-dot-module.js'),
+      'red-dot yields while daily band is saturated');
+    bm.stop();
+  } finally { Date.now = realNow; }
+});
+
+test('openPanelByPanelId bypass is single-owner and lease-first', () => {
+  // Round 25: panel arbiter gates openByActionId in 02; the only
+  // openPanelByPanelId caller is 44, which must hold the ui lease
+  // before opening (and self-checks auction/no-touch). New bypass
+  // callers turn this red.
+  const callers = moduleFiles.filter(f =>
+    read(`esm/modules/${f}`).includes('openPanelByPanelId(')
+    && !read(`esm/modules/${f}`).includes('typeof nav?.openPanelByPanelId'));
+  const src44 = read('esm/modules/44-red-navigator.mjs');
+  assert.ok(src44.indexOf('acquireUiLease()') < src44.indexOf('nav.openPanelByPanelId(route.panelId)'));
+  // Evidence over assumption: 03/04 also open panel 616 (wedding
+  // ring) direct inside a daily job; inventory is exactly these 3.
+  assert.deepEqual(moduleFiles.filter(f =>
+    /nav\.openPanelByPanelId\(/.test(read(`esm/modules/${f}`))),
+    ['03-daily-core.mjs', '04-engine.mjs', '44-red-navigator.mjs']);
+});
+
+test('canRun simulation: parallel preempts red reservation, double-ok bounded', () => {
+  // Round 26: red polls ui 1s, parallel 500ms, 10 simulated minutes.
+  // Measured double-ok 5 ticks (parallel rank30 preempts red rank35
+  // reservation by design), red ok 9/600, denied counted 599.
+  const realNow = Date.now;
+  let now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  Date.now = () => now;
+  try {
+    bm.stop();
+    let doubleOk = 0, okRed = 0;
+    for (let t = 0; t < 6000; t++) {
+      now += 100;
+      let oks = 0;
+      if (t % 10 === 0 && bm.canRun('01-red-dot-module.js', 'ui').ok) { okRed++; oks++; }
+      if (t % 5 === 0 && bm.canRun('01-parallel-actions.js', 'ui').ok) oks++;
+      if (oks > 1) doubleOk++;
+    }
+    assert.ok(doubleOk <= 10, `doubleOk ${doubleOk}`);
+    assert.ok(okRed <= 30, `red ok ${okRed} while parallel saturated`);
+    bm.stop();
+  } finally { Date.now = realNow; }
+});
+
+test('status() functions have no start/stop/open side effects', () => {
+  // Round 27: desktop/monitor sweep status() every second; a status
+  // that starts/stops/opens would fight the scheduler. Scan: 0.
+  const bad = [];
+  for (const f of moduleFiles) {
+    const s = read(`esm/modules/${f}`);
+    for (const m of s.matchAll(/status\s*\(\s*\)\s*\{([^{}]{0,400})\}/g))
+      if (/\b(start|stop|open|close|acquire|release)\s*\(/.test(m[1])) bad.push(f);
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('notify listener inventory stays bounded and known', () => {
+  // Round 28: 12 distinct notify ids listened by bot; 5038 has 4
+  // listeners (61/64 deduped round17 + others). New ids must be
+  // reviewed against poll fallback (broadcast queue can drop).
+  const ids = new Set();
+  for (const f of moduleFiles)
+    for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
+      ids.add(m[1] || m[2]);
+  assert.ok(ids.size <= 23, `notify ids ${[...ids]}`); // integrated tree 2026-12-21: 23 ids (reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.has('5038'));
+});
+
+test('bot-manager hot-reload stamp guard keeps same-build state', () => {
+  // Round 29: same-build re-init returns early (leases survive),
+  // new build stops old manager and clears leases. Pin both paths.
+  const s = read('esm/modules/00-bot-manager.mjs');
+  assert.ok(s.includes('__KVPV_BOT_MANAGER_STAMP===stamp'));
+  assert.ok(s.includes('KVPV_BOT_MANAGER.stop?.()'));
+});
+
+test('sparse timers cannot false-trigger health restart', () => {
+  // Round 30: staleMs = clamp(3*maxDelay,30s,180s). Literal interval
+  // delays max at 60s, so staleMs >= 3x period for every module;
+  // heartbeat window 30s with 1s desktop tick always catches a fire.
+  let maxDelay = 0;
+  for (const f of moduleFiles)
+    for (const m of read(`esm/modules/${f}`).matchAll(/setInterval\([^,]+,\s*(\d{4,})/g))
+      maxDelay = Math.max(maxDelay, Number(m[1]));
+  assert.ok(maxDelay <= 60000, `max literal interval ${maxDelay}`);
+  assert.ok(read('esm/modules/72-desktop-control.mjs')
+    .includes('Math.min(180000,(owned.maxDelay||1000)*3)'));
+});
+
+test('visibility wake paths are inventoried and deduped', () => {
+  // Round 31: tab hidden pauses Laya timers but bot timers keep
+  // running; wake paths are 04 resumeDue (stash-deduped round18),
+  // 18 onWake (remove-before-add), 73 hidden check. No new path
+  // without review.
+  const files = moduleFiles.filter(f =>
+    read(`esm/modules/${f}`).includes('visibilitychange'));
+  assert.deepEqual(files, ['04-engine.mjs', '18-supervisors.mjs']);
+});
+
+test('bot never calls native closeAll/skipOpen mass-close', () => {
+  // Round 33: client getWayJump 37 / skipOpen 10 / closeAllDialog 14
+  // are game navigation; bot must not mass-close panels (would kill
+  // HUD/dialogs other modules own). Scan: no calls, comments only.
+  for (const f of moduleFiles) {
+    const s = read(`esm/modules/${f}`).replace(/\/\/[^\n]*/g, '');
+    assert.ok(!/\.(closeAll|skipOpen|closeAllDialog)\s*\(/.test(s), f);
+  }
+});
+
+test('panel isShow checks stay in known files', () => {
+  // Round 34: client isShow 599 refs vs isOpened 218; open != shown
+  // while atlas loads. Bot isShow checks in exactly 4 files; new
+  // files must justify opened-vs-shown semantics.
+  const files = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('isShow'));
+  assert.deepEqual(files, ['00-native-adapter.mjs', '01-red-dot-module.mjs',
+    '04-engine.mjs', '43-context-brain.mjs']);
+});
+
+test('rqEtScene caller inventory and bypass set stay pinned', () => {
+  // Round 35: client checkEnterScene 10 refs blocks entry (team,
+  // bag full, Kiếm Khiếu keep-out) before rqEtScene windows; bot
+  // arbiter mirrors windows + bypass 2241/2281. 27 caller files.
+  const files = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('rqEtScene'));
+  assert.ok(files.length <= 28, `rqEtScene files ${files.length}`);
+  assert.ok(read('esm/modules/02-scene.mjs').includes('new Set([2241,2281])'));
+});
+
+test('planJobs stays shadow: only timeline shadowPlan consumes it', () => {
+  // Round 36: no live consumer without Abigail order. Only
+  // 03-timeline shadowPlan calls planJobs; divergence measured.
+  const files = moduleFiles.filter(f =>
+    /planJobs/.test(read(`esm/modules/${f}`)) && f !== '00-bot-manager.mjs');
+  assert.deepEqual(files, ['03-timeline.mjs']);
+  assert.ok(read('esm/modules/03-timeline.mjs').includes('function shadowPlan'));
+});
+
+test('isCommonScene usage bounded, adapter shape-checked', () => {
+  // Round 37: client isCommonScene 115 / ByType 52 / curScene 207.
+  // Common = cfg type {0,35}; unknown cfg defaults common in native,
+  // so lease exemptions must not trust it alone. Bot: 51 files.
+  const files = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('isCommonScene'));
+  assert.ok(files.length <= 52, `isCommonScene files ${files.length}`);
+  assert.ok(read('esm/modules/00-native-adapter.mjs').includes("'isCommonScene' in v"));
 });

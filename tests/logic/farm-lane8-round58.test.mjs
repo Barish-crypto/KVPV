@@ -1,0 +1,18 @@
+/* Lane 8 round 58 (2026-12-21): diagnosisPreferredText helper
+ * replaces the repeated preferred-diagnosis ternary.
+ *   node --test tests/logic/farm-lane8-round58.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+
+test('diagnosisPreferredText helper exists once', () => {
+  assert.equal((farm.match(/function diagnosisPreferredText\(\)/g) || []).length, 1);
+  assert.match(farm, /lane8:\{farm:diagnosisPreferredText\(\),tower:/);
+  assert.match(farm, /diagnosis:diagnosisPreferredText\(\),diagnosisShortChars:/);
+});

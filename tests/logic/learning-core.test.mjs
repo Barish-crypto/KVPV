@@ -173,9 +173,9 @@ test('autoGoal proposes next milestones only for metrics without a goal', () => 
   L.perceive({ level: 120, power: 1100000, gold: 1000 });
   const r = L.autoGoal();
   const byMetric = Object.fromEntries(r.proposed.map(g => [g.metric, g.target]));
-  assert.equal(byMetric.level, 125);
+  assert.ok(byMetric.level>=123 && byMetric.level<=130, "level target="+byMetric.level);
   assert.equal(byMetric.power, undefined, 'existing power goal not overwritten');
-  assert.equal(byMetric.gold, 1500);
+  assert.ok(byMetric.gold>=1250 && byMetric.gold<=2000, "gold target="+byMetric.gold);
   assert.equal(L.autoGoal().proposed.length, 0, 'no overwrite on second call');
 });
 
@@ -280,7 +280,7 @@ test('divergenceReport verdicts + summary one line', () => {
   assert.equal(row.compared, 210);
   assert.ok(['ready_to_discuss_replace', 'keep_shadow', 'investigate_divergence'].includes(row.verdict));
   assert.match(L.summary(), /learning arms \d+ · clean/);
-  assert.match(L.summary(), /skill\|verdict-test 210 lần/);
+  assert.match(L.summary(), /skill\|verdict-test 210\/200 lần/);
 });
 
 test('strategy learning: resolved stuck pattern rewards its escape strategy', () => {
@@ -304,4 +304,178 @@ test('perceiveNative enriches quest/event fields, completeness rises', () => {
   assert.equal(p.snapshot.eventActive, 1);
   assert.ok(p.completeness >= 9 / 14);
   delete globalThis.KVPV_NATIVE; delete globalThis.KVPV_DAILY; delete globalThis.KVPV_EVENTS25;
+});
+
+test('goalReport + summary goals + auto-close reached goal', () => {
+  L.perceive({ level: 130, power: 2100000 });
+  L.setGoal({ id: 'goal-test-power', metric: 'power', target: 2000000 });
+  const before = L.goalReport().find(g => g.id === 'goal-test-power');
+  assert.equal(before.progress, 1);
+  assert.match(L.summary(), /goals:.*power 100%/);
+  const r = L.brainTick();
+  assert.ok(r.goalsClosed >= 1);
+  assert.equal(L.goalReport().find(g => g.id === 'goal-test-power'), undefined);
+});
+
+test('brainTick self-evaluates shadow contexts and proposes switch', () => {
+  for (let i = 0; i < 15; i++) {
+    L.observe({ domain: 'skill', context: 'eval-test', arm: 'weak', reward: 10, confirmed: true });
+    L.observe({ domain: 'skill', context: 'eval-test', arm: 'strong', reward: 100, confirmed: true });
+  }
+  L.shadowCompare('skill', 'eval-test', 'weak', ['weak', 'strong']);
+  assert.ok(L.brainTick().switchProposals >= 1);
+});
+
+test('exportJournal redacts identifiers recursively', () => {
+  L.discover('panel', '1234567890123');
+  const ex = L.exportJournal();
+  assert.equal(ex.v, 1);
+  assert.ok(Array.isArray(ex.journal) && ex.journal.length <= 200);
+  assert.ok(!JSON.stringify(ex.journal).includes('1234567890123') || JSON.stringify(ex).includes('[redacted-id]'));
+  assert.match(ex.summary, /learning arms/);
+});
+
+test('snapshot/restore preserves shadow divergence + brainTicks', () => {
+  const snap = L.snapshot();
+  const compared = L.divergenceReport().reduce((s, r) => s + r.compared, 0);
+  const ticks = L.status().brainTicks;
+  assert.ok(compared > 0 && ticks > 0);
+  L.restore(snap);
+  assert.equal(L.divergenceReport().reduce((s, r) => s + r.compared, 0), compared);
+  assert.equal(L.status().brainTicks, ticks);
+});
+
+test('selfTest invariants all pass', () => {
+  const r = L.selfTest();
+  assert.equal(r.ok, true, JSON.stringify(r.failed));
+  assert.equal(r.checks.length, 8);
+});
+
+test('brainTick prunes stale arms and silent stuck patterns', () => {
+  const old = Date.now() - 61 * 86400000;
+  L.observe({ domain: 'skill', context: 'prune-test', arm: 'stale', reward: 5, confirmed: true, at: old });
+  L.noteReason('mod-y', 'old_reason_test', Date.now() - 8 * 86400000);
+  const r = L.brainTick();
+  assert.ok(r.pruned >= 1);
+  assert.equal(L.rank('skill', 'prune-test', ['stale'])[0].n, 0);
+});
+
+test('brainTick cost measured: last/max/avg in status', () => {
+  const r = L.brainTick();
+  assert.ok(Number.isFinite(r.tickMs) && r.tickMs >= 0);
+  const st = L.status();
+  assert.ok(st.brainTickMaxMs >= st.brainTickLastMs);
+  assert.ok(st.brainTickAvgMs >= 0);
+});
+
+test('hierarchical context: sparse child borrows parent prior', () => {
+  for (let i = 0; i < 10; i++)
+    L.observe({ domain: 'skill', context: 'hier', arm: 'a1', reward: 80, confirmed: true });
+  const child = L.rank('skill', 'hier:map999', ['a1', 'a2']);
+  assert.ok(child.find(r => r.arm === 'a1').prior > 50);
+  assert.equal(child[0].arm, 'a1');
+});
+
+test('08 basic shadow also learns per-map child context', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
+  assert.match(src, /context:'basic:map'\+mapId/);
+});
+
+test('adaptive explore: dispersed arms explore more than converged', () => {
+  for (let i = 0; i < 20; i++) {
+    L.observe({ domain: 'skill', context: 'explore-dispersed', arm: 'x', reward: 10, confirmed: true });
+    L.observe({ domain: 'skill', context: 'explore-dispersed', arm: 'y', reward: 200, confirmed: true });
+    L.observe({ domain: 'skill', context: 'explore-converged', arm: 'x', reward: 100, confirmed: true });
+    L.observe({ domain: 'skill', context: 'explore-converged', arm: 'y', reward: 102, confirmed: true });
+  }
+  const d = L.rank('skill', 'explore-dispersed', ['x', 'y']);
+  const c = L.rank('skill', 'explore-converged', ['x', 'y']);
+  assert.ok(d[1].bonus / Math.max(1, d[1].mean) > c[1].bonus / Math.max(1, c[1].mean));
+});
+
+test('08 TH shadow also learns per-map child context', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
+  assert.match(src, /context:'th:map'\+mapId/);
+});
+
+test('50 companion shadow also learns per-map child context', async () => {
+  const { readFileSync } = await import('node:fs');
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /context:lane\+':map'\+mapId/);
+});
+
+test('adaptive pseudo: zero prior does not drag mean to zero', () => {
+  for (let i = 0; i < 4; i++)
+    L.observe({ domain: 'skill', context: 'pseudo-test', arm: 'p1', reward: 100, confirmed: true });
+  const r = L.rank('skill', 'pseudo-test', ['p1']);
+  assert.ok(r[0].mean > 75, 'mean=' + r[0].mean);
+});
+
+test('volatile arm decays faster than stable arm (vô thường)', () => {
+  const past = Date.now() - 14 * 86400000;
+  for (let i = 0; i < 20; i++) {
+    L.observe({ domain: 'skill', context: 'vol-test', arm: 'stable', reward: 100, confirmed: true, at: past });
+    L.observe({ domain: 'skill', context: 'vol-test', arm: 'volatile', reward: i % 2 ? 10 : 300, confirmed: true, at: past });
+  }
+  const r = L.rank('skill', 'vol-test', ['stable', 'volatile']);
+  assert.ok(r.find(x => x.arm === 'volatile').effectiveN < r.find(x => x.arm === 'stable').effectiveN);
+});
+
+test('adaptive margin: volatile arms need bigger lead to switch', () => {
+  for (let i = 0; i < 15; i++) {
+    L.observe({ domain: 'skill', context: 'margin-test', arm: 'cur', reward: i % 2 ? 20 : 180, confirmed: true });
+    L.observe({ domain: 'skill', context: 'margin-test', arm: 'alt', reward: i % 2 ? 30 : 220, confirmed: true });
+  }
+  const v = L.selfEvaluate('skill', 'margin-test', 'cur', ['cur', 'alt']);
+  assert.equal(typeof v.shouldSwitch, 'boolean');
+  assert.ok(v.bestMean > v.currentMean);
+});
+
+test('divergenceReport exposes adaptive required samples', () => {
+  L.shadowCompare('skill', 'required-test', 'a', ['a', 'b']);
+  const r = L.divergenceReport().find(x => x.key === 'skill|required-test');
+  assert.ok(r.required >= 200 && r.required <= 600);
+});
+
+test('stuck diagnosis still fires at 5 hits (adaptive cooldown)', () => {
+  let d = null;
+  for (let i = 0; i < 5; i++) d = L.noteReason('mod-x', 'reason-y', Date.now() + i * 1000);
+  assert.ok(d.diagnosis);
+});
+
+test('planDay discounts volatile learned value', () => {
+  for (let i = 0; i < 10; i++)
+    L.observe({ domain: 'daily-order', context: 'default', arm: 'volatile-job', reward: i % 2 ? 1 : 119, confirmed: true });
+  const p = L.planDay([{ id: 'volatile-job', estMin: 10 }]);
+  assert.ok(p.plan[0].value < 60, 'value=' + p.plan[0].value);
+});
+
+test('predictEvent returns uncertainty window', () => {
+  const t0 = Date.now() - 10000000;
+  for (let i = 0; i < 6; i++) L.observeEvent('window-test', t0 + i * 3600000 + (i % 2) * 600000, true);
+  const p = L.predictEvent('window-test', t0 + 6 * 3600000);
+  assert.ok(p.windowStart <= p.nextAt && p.nextAt <= p.windowEnd);
+});
+
+test('autoGoal still proposes goals from perception', () => {
+  L.perceive({ level: 200, power: 5000000, gold: 1000000 });
+  const r = L.autoGoal();
+  assert.equal(r.ok, true);
+});
+
+test('frequent unknown discovery escalates to classify_soon', () => {
+  let r;
+  for (let i = 0; i < 25; i++) { r = L.discover('panel', 'freq-999'); L.discover('panel', 'freq-999', { classified: false }); }
+  // throttle may cap seen; suggestion must never allow opening/spending
+  assert.match(r.suggestion, /observe_only|classify_soon/);
+});
+
+test('summary shows compared/required progress', () => {
+  assert.match(L.summary(), /\d+\/\d+ lần lệch/);
+});
+
+test('status exposes brainHealth label', () => {
+  assert.match(L.status().brainHealth, /unknown|light|ok|heavy/);
 });

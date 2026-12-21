@@ -1,0 +1,16 @@
+/* Lane 8 round 55 (2026-12-21): lane8.farm aggregate uses the
+ * preferred (short) diagnosis once long rests pile up.
+ *   node --test tests/logic/farm-lane8-round55.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+
+test('lane8.farm switches to short diagnosis after 3 long rests', () => {
+  assert.match(farm, /lane8:\{farm:diagnosisPreferredText\(\),tower:/);
+});
