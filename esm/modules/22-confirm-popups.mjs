@@ -127,7 +127,7 @@ export function initialize(){
   // negative live ("Dong y (-1)" on the failure popup, 2026-12-15);
   // a large negative figure is a cost baked into the button label and
   // is rejected in tick() before any agree click (lane 20 safety).
-  const agree=__captureESMFunction((__esmLocal4=(button=>button&&button.visible!==false&&button.disabled!==true&&button.gray!==true&&/^dong y\s*(?:\(\s*-?\d+(?:\.\d+)?\s*\))?$/.test(norm(button.label)))),"agree");
+  const agree=__captureESMFunction((__esmLocal4=(button=>button&&button.visible!==false&&button.disabled!==true&&button.gray!==true&&/^(?:dong y|ok)\s*(?:\(\s*-?\d+(?:\.\d+)?\s*\))?$/.test(norm(button.label)))),"agree");
   const disconnectNotice=(id,title,content)=>{const heading=norm(title);const body=norm(content);return S.disconnectAuto===true&&id===675&&(!heading||/nhac nho/.test(heading))&&/^ngat ket noi voi server\s*!?\s*$/.test(body);};
   function confirmDisconnect(panel){const id=675,button=panel?.okBtn;
     if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent||!agree(button)||typeof button.event!=='function')return false;

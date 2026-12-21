@@ -1814,7 +1814,7 @@ __esmLocal71=tuLaTarget;
     if(!tuLaWindow()){tuLaReason='waiting_window';return false;}
     if(!common()&&!inFarRing()){tuLaReason='waiting_common_map';return false;}
     if(inTeam()){tuLaReason='waiting_leave_team';return false;}
-    if(inMission()&&!inFarRing()){tuLaReason='waiting_mission_end';return false;}
+    // Big timed event outranks quest AFK in a common map: rqEtScene leaves it.
     if(!d.m){tuLaReason='waiting_native_model';return false;}
     if(d.m.funIsOpen!==true){tuLaReason='waiting_function_open';return false;}
     if(!d.opened){tuLaReason='waiting_server_open';return false;}
@@ -2211,7 +2211,7 @@ __esmLocal84=followDaoTri;
       }
       case 'tu_la':return !!(C.enableTuLa && tuLaDay());
       case 'dao_nguyen':return !!C.enableDaoTri;
-      case 'thien_the':{const e=(window.KVPV_EIGHT_FLOOR?.statusLite?.()??window.KVPV_EIGHT_FLOOR?.status?.());return !!(C.enableThienThe!==false&&e&&e.scheduled&&e.open&&e.unlocked&&!e.doneToday&&!e.passed);}
+      case 'thien_the':{const e=(window.KVPV_EIGHT_FLOOR?.statusLite?.()??window.KVPV_EIGHT_FLOOR?.status?.());return !!(C.enableThienThe!==false&&e&&(e.scheduled||e.upcoming)&&e.unlocked&&!e.doneToday&&!e.passed);}
       case 'kiem_khieu_quan_hung':{const st=window._Ba?._T_t?._k_t?.ins?.getSceneState1?.();
         const inside=Number(window._ft?._po?.ins?.getCfgById?.(Number(window._C?._Mn?._Cn?.currentID))?.[7])===84;
         return !!(Array.isArray(st)&&st[7]&&!inside);} // native window is authority; no phantom hold on young servers, release once inside 8501
@@ -3723,7 +3723,22 @@ __esmLocal186=teamLeader;
   }
 __esmLocal188=teamTick;
 
+  function bossPair(){
+    const accounts=window.KVPV_TEAM_COORDINATOR?.status?.()?.accounts??[];
+    const mine=String(window.__KVPV_OWN_ACTOR_ID||'');
+    const peers=accounts.filter(a=>String(a?.actor)!==mine&&/^[1-9]\d{4,24}$/.test(String(a?.actor??'')));
+    const role=String((window.KVPV_DESKTOP_CONTROL?.statusLite?.()??window.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();
+    const self=accounts.find(a=>String(a?.actor)===mine);
+    const myPower=Number(self?.power)||Number(_Ba?._qo?._Ro?.ins?.fight)||0;
+    const clone=peers.find(a=>a?.role==='clone')||(peers.length===1?peers[0]:null);
+    const bothOnline=!!clone;
+    const leader=role==='main'||(role!=='clone'&&bothOnline&&myPower>=Number(clone?.power||0));
+    return {bothOnline,leader,cloneId:clone?String(clone.actor):'',role};
+  }
   function startStar() {
+    const pair=bossPair();
+    if(!pair.bothOnline){team.mode='waiting_both_accounts_online';return false;}
+    if(!pair.leader){team.mode='clone_waiting_main_invite';return false;}
     const r=starRefs();
     if (!r || !num(r.model.strengthvalue) || Number(r.model.strengthvalue)<=0 ||
        r.model.auto===true || r.model.auto===1) return false;
@@ -4208,7 +4223,7 @@ __esmLocal227=tuyetHocStatus;
     try{window.KVPV_BOT_MANAGER?.acquire?.('scene','03-daily-core.js',180000);}catch(e){}
   }
   function staleTimedJob(j,t){
-    if(!TIMED_SLOTS[j.type]||t-j.started<=7200000)return false;
+    if(!TIMED_SLOTS[j.type])return false; // slot+grace passed = stale; a stuck exiting job must not block the next timed event for 2h
     const minute=Number(vnTime()?.hour)*60+Number(vnTime()?.minute);
     return !TIMED_SLOTS[j.type].some(([a,b])=>minute>=a-15&&minute<b+15);
   }
@@ -4216,14 +4231,15 @@ __esmLocal227=tuyetHocStatus;
     if(!job)return;
     const vnHour=Number(vnTime()?.hour);
     if(staleTimedJob(job,now()))finish(false,'job timed quá slot + ân hạn, tự nhả');
-    else if(!TIMED_JOB_TYPES.includes(job.type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
+    else if(!TIMED_JOB_TYPES.includes(job.type)&&!BOSS_JOB_TYPES.includes(job.type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
       finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
   }
   const TIMED_SLOTS={tientuyen:[[720,745],[1290,1320]],lanhdia:[[750,765]],daotri:[[1140,1170]],vinhdu:[[1185,1200]],tula:[[1230,1245]],dinhcao:[[1260,1290]],honghoang:[[690,720],[1245,1260]]};
   const TIMED_JOB_TYPES=['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'];
+  const BOSS_JOB_TYPES=['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'];
   function begin(type, step, target={}) {
     const vnHour=Number(vnTime()?.hour);
-    if(!TIMED_JOB_TYPES.includes(type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return false;
+    if(!TIMED_JOB_TYPES.includes(type)&&!BOSS_JOB_TYPES.includes(type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return false;
     job = {type, step, target, at:now(), started:now(), deadAt:0};
     window.KVPV?.core?.scene?.acquire?.('daily',type);
     sceneLeaseClaimAt=0;claimSceneLease();
@@ -4275,9 +4291,10 @@ __esmLocal230=blocked;
 __esmLocal231=startSmelt;
 
   function enter(type, target, call) {
-    if(!begin(type,'entering',target))return;
+    if(!begin(type,'entering',target))return false;
     call();
     log(`⚔️ Gửi yêu cầu vào ${type}`);
+    return true;
   }
 __esmLocal233=enter;
 
@@ -4379,7 +4396,7 @@ __esmLocal240=resumeDeferredRedDotJob;
           catch(e){job=suspended;throw e;}
           if(job&&priorityEventJobs.has(job.type))deferredRedDotJob=suspended;
           else job=suspended;
-        }else if(!job)dispatchFixedWindowV102(t,vnTime());
+        }else if(!job){dispatchFixedWindowV102(t,vnTime());if(!job)dispatchBoss(t);}
       }catch(e){console.warn('[LỊCH KVPV] Lỗi ưu tiên event:',e);}
     }
     if(job){const id=job.redDotId;
@@ -4484,7 +4501,7 @@ __esmLocal241=redDotTick;
           // Module 14 owns entry (rqEtScene 7101) but requires daily idle;
           // hold untimed daily work while its window is server-open.
           const e=(window.KVPV_EIGHT_FLOOR?.statusLite?.()??window.KVPV_EIGHT_FLOOR?.status?.());
-          if(C.enableThienThe!==false&&e?.scheduled&&e?.open&&e?.unlocked&&!e?.doneToday&&!e?.passed)return true;
+          if(C.enableThienThe!==false&&e?.scheduled&&e?.unlocked&&!e?.doneToday&&!e?.passed)return true;
           break;
         }
         case 'tientuyen':
@@ -4515,6 +4532,54 @@ __esmLocal242=dispatchFixedWindowV102;
 
 
   
+  // Boss entry (Tinh Than/Boss Nhom/Man Hoang/Yeu Vuong) outranks train
+  // and quest AFK, and runs evening/night: it used to sit at the bottom of
+  // dispatch behind tuVuotIdle() train re-entry, and begin() rejected
+  // untimed jobs >=17h, so these bosses never auto-entered in the evening.
+  function dispatchBoss(t){
+    if(!common()||inTeam())return false;
+    if (C.enableTinhThan && t>=due.tinhthan && !blocked('tinhthan')) {
+      due.tinhthan=t+C.tinhThanMs;
+      if (startStar()) return true;
+    }
+    if (t >= due.bossnhom && !blocked('bossnhom')) {
+      due.bossnhom = t + C.bossNhomMs;
+      const s = nhomData();
+      if (s?.yes && s.n > 0 && s.t) {
+        enter('bossnhom',{map:Number(s.t[0]),id:s.t[2]},__captureESMFunction((__esmLocal251=(() =>
+          api()?.rqEtScene?.(s.t[0],s.t[1],[],0,s.t[2]))),"")); return true;
+      }
+    }
+    
+    
+    if (t >= due.manhoang && !blocked('manhoang')) {
+      due.manhoang = t + C.manHoangMs;
+      const s = manData();
+      if (s?.yes && s.strength > 0 && !s.autoItem &&
+          [31,54].includes(s.type) && num(s.map) && num(s.layer) &&
+          s.ids.length && s.ids.every(__captureESMFunction((__esmLocal252=(id => alive(bossFlag(id)) || dead(bossFlag(id)))),"")) &&
+          s.ids.some(__captureESMFunction((__esmLocal253=(id => alive(bossFlag(id)))),""))) {
+        const b=smeltData(); if (b && num(b.free) && num(b.threshold) && b.free <= b.threshold) {
+          if (!blocked('smelt') && startSmelt(b)) return true;
+          log('⚠️ Túi đầy, chưa dung luyện được; BỎ QUA Mãn Hoang, Auto vẫn chạy');
+        } else {
+          enter('manhoang',{map:s.map,ids:s.ids},__captureESMFunction((__esmLocal254=(() => api()?.rqEtScene?.(s.map,s.layer))),"")); return true;
+        }
+      }
+    }
+    
+    if (C.enableYeuVuong && t >= due.yeuvuong && !blocked('yeuvuong')) {
+      due.yeuvuong = t + C.yeuVuongMs;
+      const s = yeuData();
+      if (s?.n > 0 && s.t) {
+        enter('yeuvuong',{map:Number(s.t[0]),id:s.t[2]},__captureESMFunction((__esmLocal255=(() =>
+          api()?.rqEtScene?.(s.t[0],s.t[1],[],0,s.t[2]))),"")); return true;
+      }
+    }
+    
+    return false;
+  }
+
   function dispatch() {
     releaseStaleJob();
     // Defer untimed dungeon/daily while inside Thien Quan/far ring, but
@@ -4562,7 +4627,7 @@ __esmLocal242=dispatchFixedWindowV102;
 
     // TU LA LOI DAI: scene 58/61; 20:30-20:45 CN,T2-T5.
     if(C.enableTuLa && !blocked('tula') &&
-      (tuLaInside() || (common() && t>=due.tula && tuLaWindow()))){
+      (tuLaInside() || ((common()||inFarRing()) && t>=due.tula && tuLaWindow()))){
       if(startTuLa(tuLaInside()))return;
       due.tula=t+6000;
     }
@@ -4646,16 +4711,13 @@ __esmLocal242=dispatchFixedWindowV102;
       log('⏳ Giữ chỗ '+timedHold.name+' '+timedHold.time+' ('+timedHold.phase+')');
       return;
     }
+    if(dispatchBoss(t))return;
 
     
     
     if (C.enableTienDuyen && t>=due.tienduyen && !blocked('tienduyen')) {
       due.tienduyen=t+C.tienDuyenMs;
       if (startTienDuyen(tienDuyenData())) return;
-    }
-    if (C.enableTinhThan && t>=due.tinhthan && !blocked('tinhthan')) {
-      due.tinhthan=t+C.tinhThanMs;
-      if (startStar()) return;
     }
     // Never let the remaining daily executors interrupt an active ordinary quest.
     if(inMission())return;
@@ -4755,41 +4817,6 @@ __esmLocal242=dispatchFixedWindowV102;
       if (s?.yes && !s.valid3) {
         due.thanthu = t + 30000;
         log('⏳ Thần Thú chưa đồng bộ đủ 3 boss; thử lại sau 30 giây');
-      }
-    }
-    
-    if (t >= due.bossnhom && !blocked('bossnhom')) {
-      due.bossnhom = t + C.bossNhomMs;
-      const s = nhomData();
-      if (s?.yes && s.n > 0 && s.t) {
-        enter('bossnhom',{map:Number(s.t[0]),id:s.t[2]},__captureESMFunction((__esmLocal251=(() =>
-          api()?.rqEtScene?.(s.t[0],s.t[1],[],0,s.t[2]))),"")); return;
-      }
-    }
-    
-    
-    if (t >= due.manhoang && !blocked('manhoang')) {
-      due.manhoang = t + C.manHoangMs;
-      const s = manData();
-      if (s?.yes && s.strength > 0 && !s.autoItem &&
-          [31,54].includes(s.type) && num(s.map) && num(s.layer) &&
-          s.ids.length && s.ids.every(__captureESMFunction((__esmLocal252=(id => alive(bossFlag(id)) || dead(bossFlag(id)))),"")) &&
-          s.ids.some(__captureESMFunction((__esmLocal253=(id => alive(bossFlag(id)))),""))) {
-        if (b && num(b.free) && num(b.threshold) && b.free <= b.threshold) {
-          if (!blocked('smelt') && startSmelt(b)) return;
-          log('⚠️ Túi đầy, chưa dung luyện được; BỎ QUA Mãn Hoang, Auto vẫn chạy');
-        } else {
-          enter('manhoang',{map:s.map,ids:s.ids},__captureESMFunction((__esmLocal254=(() => api()?.rqEtScene?.(s.map,s.layer))),"")); return;
-        }
-      }
-    }
-    
-    if (C.enableYeuVuong && t >= due.yeuvuong && !blocked('yeuvuong')) {
-      due.yeuvuong = t + C.yeuVuongMs;
-      const s = yeuData();
-      if (s?.n > 0 && s.t) {
-        enter('yeuvuong',{map:Number(s.t[0]),id:s.t[2]},__captureESMFunction((__esmLocal255=(() =>
-          api()?.rqEtScene?.(s.t[0],s.t[1],[],0,s.t[2]))),"")); return;
       }
     }
     
@@ -5064,7 +5091,7 @@ __esmLocal267=updateFishTimer;
     if (!timer) return;
     const vnHour=Number(vnTime()?.hour);
     if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){
-      if(job&&!TIMED_JOB_TYPES.includes(job.type)){
+      if(job&&!TIMED_JOB_TYPES.includes(job.type)&&!BOSS_JOB_TYPES.includes(job.type)){
         finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
       }
       // Untimed daily stays 05-17h, but timed evening events (Tu La 20:30,
@@ -5072,6 +5099,7 @@ __esmLocal267=updateFishTimer;
       // the red-dot loop calling redDotTick.
       if(!job){
         try{if(dispatchFixedWindowV102(now(),vnTime()))return;}catch(e){diagWarn('evening-timed','[LICH KVPV] Loi event toi:',e);}
+        try{if(dispatchBoss(now()))return;}catch(e){diagWarn('evening-boss','[BOSS] Loi vao boss toi:',e);}
         window.KVPV?.core?.scene?.release?.('daily',job?.type||'night-pause');return;
       }
     }

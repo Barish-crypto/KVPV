@@ -8534,7 +8534,7 @@ __esmLocal132=tuLaTarget;
 
     }
 
-    if(adopt||!tuLaWindow()||!common()||inTeam()||inMission())return false;
+    if(adopt||!tuLaWindow()||(!common()&&window.KVPV_FAR_SCOPE?.status?.()?.inside!==true)||inTeam())return false;
 
     if(!d.opened||!d.map){tuLaNotice('closed','Tu La chưa mở trên server hoặc mapId chưa hợp lệ');return false;}
 
@@ -11888,6 +11888,13 @@ __esmLocal247=teamTick;
   let starTierCap=0,starFightSince=0;
 
   function startStar() {
+    const accounts=window.KVPV_TEAM_COORDINATOR?.status?.()?.accounts??[],mine=String(window.__KVPV_OWN_ACTOR_ID||'');
+    const peers=accounts.filter(a=>String(a?.actor)!==mine&&/^[1-9]\d{4,24}$/.test(String(a?.actor??'')));
+    const role=String((window.KVPV_DESKTOP_CONTROL?.statusLite?.()??window.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();
+    const clone=peers.find(a=>a?.role==='clone')||(peers.length===1?peers[0]:null);
+    if(!clone)return false; // both accounts online only
+    const myPower=Number(accounts.find(a=>String(a?.actor)===mine)?.power)||Number(_Ba?._qo?._Ro?.ins?.fight)||0;
+    if(role==='clone'||(role!=='main'&&myPower<Number(clone?.power||0)))return false; // clone waits for main invite
 
     const r=starRefs();
 
@@ -12795,7 +12802,7 @@ __esmLocal285=tuyetHocStatus;
     try{window.KVPV_BOT_MANAGER?.acquire?.('scene','04-engine.js',180000);}catch(e){}
   }
   function staleTimedJob(j,t){
-    if(!TIMED_SLOTS[j.type]||t-j.started<=7200000)return false;
+    if(!TIMED_SLOTS[j.type])return false; // slot+grace passed = stale; a stuck exiting job must not block the next timed event for 2h
     const minute=Number(vnTime()?.hour)*60+Number(vnTime()?.minute);
     return !TIMED_SLOTS[j.type].some(([a,b])=>minute>=a-15&&minute<b+15);
   }
@@ -12803,14 +12810,15 @@ __esmLocal285=tuyetHocStatus;
     if(!job)return;
     const vnHour=Number(vnTime()?.hour);
     if(staleTimedJob(job,now()))finish(false,'job timed quá slot + ân hạn, tự nhả');
-    else if(!TIMED_JOB_TYPES.includes(job.type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
+    else if(!TIMED_JOB_TYPES.includes(job.type)&&!BOSS_JOB_TYPES.includes(job.type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
       finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
   }
   const TIMED_SLOTS={tientuyen:[[720,745],[1290,1320]],lanhdia:[[750,765]],daotri:[[1140,1170]],vinhdu:[[1185,1200]],tula:[[1230,1245]],dinhcao:[[1260,1290]],honghoang:[[690,720],[1245,1260]]};
   const TIMED_JOB_TYPES=['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'];
+  const BOSS_JOB_TYPES=['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'];
   function begin(type, step, target={}) {
     const vnHour=Number(vnTime()?.hour);
-    if(!TIMED_JOB_TYPES.includes(type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return false;
+    if(!TIMED_JOB_TYPES.includes(type)&&!BOSS_JOB_TYPES.includes(type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return false;
     job = {type, step, target, at:now(), started:now(), deadAt:0};
 
     window.KVPV?.core?.scene?.acquire?.('daily',type);
@@ -13031,7 +13039,7 @@ __esmLocal291=enter;
 
           if(C.enableTuLa&&!blocked('tula') &&
 
-             (tuLaInside()||(common()&&t>=due.tula&&tuLaWindow()))){
+             (tuLaInside()||((common()||window.KVPV_FAR_SCOPE?.status?.()?.inside===true)&&t>=due.tula&&tuLaWindow()))){
 
             if(startTuLa(tuLaInside()))return true;
 
@@ -13230,7 +13238,7 @@ __esmLocal293=dispatchFixedWindowV102;
 
     if(C.enableTuLa && !blocked('tula') &&
 
-      (tuLaInside() || (common() && t>=due.tula && tuLaWindow()))){
+      (tuLaInside() || ((common()||window.KVPV_FAR_SCOPE?.status?.()?.inside===true) && t>=due.tula && tuLaWindow()))){
 
       if(startTuLa(tuLaInside()))return;
 
@@ -14214,7 +14222,7 @@ __esmLocal320=updateFishTimer;
     // module from 05:00 to 17:00 VN, and pause/release outside that window.
     const vnHour=Number(vnTime()?.hour);
     if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){
-      if(job&&!TIMED_JOB_TYPES.includes(job.type)){
+      if(job&&!TIMED_JOB_TYPES.includes(job.type)&&!BOSS_JOB_TYPES.includes(job.type)){
         finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
       }
       if(!job){

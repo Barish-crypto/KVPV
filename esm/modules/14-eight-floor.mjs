@@ -103,6 +103,8 @@ __esmLocal1=clock;
     const serverTime=Number(W._Sa?.svrTime),next=Number(m?.nxtEnterTime);
 
     return {day:c.day,scheduled:[0,1,3,5].includes(c.weekday)&&c.minute>=1260&&c.minute<1290,
+      upcoming:[0,1,3,5].includes(c.weekday)&&c.minute>=1255&&c.minute<1260,
+      farRing:(()=>{try{return W.KVPV_FAR_SCOPE?.status?.()?.inside===true;}catch(_){return false;}})(),
 
       ended:c.minute>=1290,map:id,type,inside:type===71,open:Number(event?.[2])===2,
 
@@ -252,12 +254,6 @@ __esmLocal12=refreshTarget;
     // Daily reports idle in Vietnamese or English depending on its controller.
     const idle=job==null||['','rảnh','ranh','idle'].includes(String(job).trim().toLowerCase());
 
-    if(!idle){S.reason='waiting_daily_idle:'+String(job);return;}
-    if(__getKVPV6()?.inside?.()===true){S.reason='waiting_tq_scope';return;}
-    if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running){S.reason='waiting_boss_job';return;}
-
-    if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true){S.reason='outside_common_scene';return;}
-
     claim(d);
 
     if(completedDay===d.day&&!d.passed&&!chestDone){completedDay='';try{W.localStorage?.removeItem(storage);}catch(_){}note('STALE-COMPLETION-CLEARED');}
@@ -268,6 +264,12 @@ __esmLocal12=refreshTarget;
     if(!d.unlocked){S.reason='waiting_function_903_unlock';return;}
 
     if(d.passed){S.reason='already_passed';return;}
+
+    const farRing=d.farRing===true;
+    if(!idle&&!farRing){S.reason='waiting_daily_idle:'+String(job);return;}
+    if(__getKVPV6()?.inside?.()===true&&!farRing){S.reason='waiting_tq_scope';return;}
+    if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running&&!farRing){S.reason='waiting_boss_job';return;}
+    if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true&&!farRing){S.reason='outside_common_scene';return;}
 
     if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';return;}
 
@@ -280,7 +282,7 @@ __esmLocal12=refreshTarget;
     if(typeof sceneRpc()?.rqEtScene!=='function'){
       S.reason='native_entry_api_unavailable';return;
     }
-    if(!reserve()){
+    if(!reserve()&&!farRing){
       S.reason='scene_denied:'+String(W.KVPV?.core?.scene?.reason?.('combat','thien-the-8-tang')??'arbiter_unavailable');
       return;
     }
@@ -320,7 +322,7 @@ __esmLocal16=start;
   W.KVPV_EIGHT_FLOOR=Object.freeze({start,stop,status,
     // Daily readiness only needs schedule flags; full status calls data()
     // twice (incl. getRankInfo) plus quickState/team probes.
-    statusLite(){const d=data();return {enabled:C.enabled,scheduled:d.scheduled,
+    statusLite(){const d=data();return {enabled:C.enabled,scheduled:d.scheduled,upcoming:d.upcoming,farRing:d.farRing,
       open:d.open,unlocked:d.unlocked,inside:d.inside,passed:d.passed,
       cooldownReady:d.cooldownReady,doneToday:completedDay===d.day};},
     sync:tick,_handoff:__captureESMFunction((__esmLocal17=(()=>({actor,completedDay,day:S.day,attempts:S.attempts,phase:S.phase,claimKeys:[...S.claimKeys],claimPending:S.claimPending,rewardConfirmed:S.rewardConfirmed}))),"_handoff")});start();

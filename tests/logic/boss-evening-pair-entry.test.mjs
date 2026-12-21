@@ -1,0 +1,62 @@
+/* Abigail live 2026-12-21 evening: Boss Yeu Vuong / Man Hoang / Tinh Than /
+ * Ma Than did not auto-enter. Root: untimed boss jobs sat at the bottom of
+ * dispatch behind train re-entry, and begin() rejected untimed jobs >=17h.
+ * Flow chốt: Tinh Than + Ma Than only when BOTH accounts online; higher-power
+ * main creates highest-floor room, enters, invites clone; clone accepts the
+ * main invite (47-boss-team); OK popups clicked on both accounts. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
+
+test('boss jobs exempt from 05-17h untimed pause (03+04)', () => {
+  for (const f of ['esm/modules/03-daily-core.mjs', 'esm/modules/04-engine.mjs']) {
+    const s = read(f);
+    assert.match(s, /BOSS_JOB_TYPES=\['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'\]/, f);
+    assert.match(s, /!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)/, f);
+  }
+});
+
+test('boss entry dispatch runs at night and before train', () => {
+  const s = read('esm/modules/03-daily-core.mjs');
+  assert.match(s, /function dispatchBoss\(t\)\{/);
+  assert.match(s, /dispatchFixedWindowV102\(now\(\),vnTime\(\)\)\)return;\}catch[\s\S]{0,200}dispatchBoss\(now\(\)\)/);
+  assert.match(s, /if\(dispatchBoss\(t\)\)return;/);
+  const bossAt = s.indexOf('if(dispatchBoss(t))return;');
+  const trainAt = s.indexOf('if (C.asyncStagePriority');
+  assert.ok(bossAt > 0 && trainAt > bossAt, 'boss before train re-entry');
+});
+
+test('tinh than pair gate: both online, higher-power main only', () => {
+  const s = read('esm/modules/03-daily-core.mjs');
+  assert.match(s, /waiting_both_accounts_online/);
+  assert.match(s, /clone_waiting_main_invite/);
+  assert.match(s, /myPower>=Number\(clone\?\.power\|\|0\)/);
+  const e = read('esm/modules/04-engine.mjs');
+  assert.match(e, /both accounts online only/);
+  assert.match(e, /clone waits for main invite/);
+});
+
+test('ma than pair gate: clone online peer required, higher-power main', () => {
+  const s = read('esm/modules/01-red-dot-module.mjs');
+  assert.match(s, /waiting_both_accounts_online/);
+  assert.match(s, /clone_waits_for_higher_power_main/);
+  assert.match(s, /clone_waits_for_main_invite/);
+});
+
+test('47 boss team: leader invites clone, clone joins leader room', () => {
+  const s = read('esm/modules/47-boss-team.mjs');
+  assert.match(s, /CreateStarsSecretTeam/);
+  assert.match(s, /InviteOutMapUserJoinTeam\(Number\(id\)\)/);
+  assert.match(s, /checkCanEnterSenceTeam\(\[p\.map,p\.level,p\.line,p\.team\]\)/);
+  assert.match(s, /b\.power-a\.power/);
+});
+
+test('popup OK button clicked, spend content still blocked', () => {
+  const s = read('esm/modules/22-confirm-popups.mjs');
+  assert.match(s, /\(\?:dong y\|ok\)/);
+  assert.match(s, /paidText=\/\\b\(knb\|nguyen bao/);
+});
