@@ -159,10 +159,12 @@ test('trial: refused attempts cap at 3 with 30s/120s backoff', async () => {
   assert.equal(calls.length, 2, '120s backoff honored');
   advance(60001); api.sync();
   assert.equal(calls.length, 3);
-  assert.equal(api.status().reason, 'entry_attempt_cap:2051');
-  assert.equal(api.status().dungeons[0].excludeReason, 'entry_attempt_cap');
+  assert.equal(api.status().reason, 'entry_attempt_cooldown:2051');
+  assert.equal(api.status().dungeons[0].excludeReason, 'entry_backoff');
   advance(500000); api.sync();
-  assert.equal(calls.length, 3, 'cap is hard');
+  assert.equal(calls.length, 3, 'cooldown honored');
+  advance(400001); api.sync();
+  assert.equal(calls.length, 4, 'cooldown expires, trial retries while remaining>0');
   api.stop();
 });
 
