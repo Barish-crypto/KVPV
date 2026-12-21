@@ -39867,7 +39867,16 @@ function tick(){
 
     }
 
-    console.error('[HITRUN] Error:',e.stack||e);
+    // Expected game states (live 2026-12-21: 48/64 recent console errors
+    // were these) are a normal safety stop, not a fault: log once per
+    // reason per minute at info level, keep stop behaviour identical.
+    if(/^(?:Movement disabled by game|Character is dead|Character died|Scene changed|Boss target lost|HP format unavailable|Position disappeared)$/.test(S.lastError)){
+      const nowMs=Date.now();
+      if(S._expectedStopReason!==S.lastError||nowMs-Number(S._expectedStopAt||0)>=60000){
+        S._expectedStopReason=S.lastError;S._expectedStopAt=nowMs;
+        console.info('[HITRUN] Safety stop (expected):',S.lastError);
+      }
+    }else console.error('[HITRUN] Error:',e.stack||e);
 
     stop('Safety stop: '+S.lastError);
 

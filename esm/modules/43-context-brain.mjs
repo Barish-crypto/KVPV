@@ -593,7 +593,10 @@ __esmLocal1=activity;
     2193:'Tiên Ma Quyết Chiến',2194:'Tiên Ma Quyết Chiến',2241:'Tiên Phủ',
     2411:'Diệt Thổ Hào',2412:'Diệt Thổ Hào',2641:'Đua Thuyền Rồng',
     2711:'Boss Ma Thần',2811:'Tiên Duyên Tác Chiến',2813:'Tiên Duyên Tác Chiến',
-    8501:'Kiếm Khiếu Quần Hùng'}); // live 2026-12-20: unknown_scene_8501_type_84
+    3001:'Chúa Tể Thiên Mộ',3002:'Chúa Tể Thiên Mộ',
+    8501:'Kiếm Khiếu Quần Hùng'}); // 8501 live 2026-12-20; 3001/3002 type62
+    // live 2026-12-21, client death panel cfg 3001 for scene type 62 and
+    // type-62 boss is Thien Mo (red-dot 825), so the label is verified.
   const COMPANION_LABELS=Object.freeze({pet:'Linh Thú',fuwa:'Phúc Oa',ride:'Ngự Thú',
     than_thu:'Thần Thú',mansion:'Dinh Thự'});
   const COMPANION_KEYS=Object.freeze(['pet','fuwa','ride','than_thu','mansion']);

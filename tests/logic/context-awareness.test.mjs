@@ -356,3 +356,30 @@ test('43 context block reads no heavy status; monitor/popup render context', () 
 });
 
 console.info = realInfo;
+
+test('Chúa Tể Thiên Mộ 3001/3002 type62 không còn unknown_scene (live 2026-12-21)', () => {
+  const keepScope = globalThis.KVPV_FAR_SCOPE;
+  const keepMap = globalThis._C._Mn._Cn.currentID;
+  const keepInto = globalThis._Ba._$a._yo.ins.intoSce;
+  const keepPo = globalThis._ft._po;
+  try {
+    for (const id of [3001, 3002]) {
+      globalThis._C._Mn._Cn.currentID = id;
+      globalThis._Ba._$a._yo.ins.intoSce = [id];
+      globalThis._ft._po = { ins: { getCfgById: x => x === id
+        ? [id, '', 0, 0, 0, 0, 0, 62] : null } };
+      globalThis.KVPV_FAR_SCOPE = { status: () => ({ inside: false, kind: 'OUTSIDE',
+        effectiveKind: null, physical: null, current: id, floor: null }) };
+      brain.snapshot({ force: true });
+      const ctx = brain.context({ force: true });
+      assert.equal(ctx.map.label, 'Chúa Tể Thiên Mộ #' + id + ' type62');
+      assert.ok(!ctx.line.includes('unknown_scene_' + id), ctx.line);
+    }
+  } finally {
+    globalThis.KVPV_FAR_SCOPE = keepScope;
+    globalThis._C._Mn._Cn.currentID = keepMap;
+    globalThis._Ba._$a._yo.ins.intoSce = keepInto;
+    globalThis._ft._po = keepPo;
+    brain.context({ force: true });
+  }
+});
