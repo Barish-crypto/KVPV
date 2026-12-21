@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
- * Tự vào Phù Văn tầng kế (Abigail, 2026-12-20: "Linh lung, phù văn
- * tương tự" — đủ 3 stack Tự Vượt thì vào map, đứng cách boss 305 cast).
+ * Vào Phù Văn tầng kế (Abigail, 2026-12-21 chốt lại: KHÔNG tự động bật,
+ * chỉ khi bấm nút overlay Phù Văn mới vào; trong map đứng cách boss 305).
  * Client panel goBtn: rqEtScene(2201, cfg[0]) với cfg=getCfgByLv(currLv),
  * currLv=finishLv+1, cfg[0]===currLv; hết cfg là tầng tối đa, không vào.
  * Vào khi cổng far-ring mở (quest xong hoặc stack đủ 3 ở 43), map
@@ -63,9 +63,9 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
-  const S={enabled:same?carry.enabled:true,timer:null,focusPaused:false,
+  const S={enabled:false,timer:null,focusPaused:false,
 
-    reason:'waiting',lastError:'',requests:same?carry.requests:0,eventExitError:'',
+    reason:'manual_overlay_required',lastError:'',requests:same?carry.requests:0,eventExitError:'',
     questFirstDeferred:same?carry.questFirstDeferred===true:false,questFirstReason:'',
     questFirstExitAt:0,questFirstExitError:'',questFirstLogAt:0,
     entries:0,lastEntryAt:0,entryFloor:0,entryBackoffUntil:0,emptySince:0};
@@ -208,7 +208,15 @@ __esmLocal8=tick;
 __esmLocal9=stop;
 
 
-  function start(){if(focusOff()){pauseForFocus();return;}
+  // Manual-only (Abigail, 2026-12-21): chỉ phiên overlay Phù Văn (43)
+  // mới bật được module này; init/reload/focus/map-radar tự gọi đều tắt.
+  function manualSession(){
+    try{return W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kind==='PHU'+'_VAN';}
+    catch(_){return false;}
+  }
+  function start(){if(!manualSession()){S.enabled=false;S.focusPaused=false;
+      S.reason='manual_overlay_required';return W.KVPV_RUNE_BOSS?.status?.();}
+    if(focusOff()){pauseForFocus();return;}
     S.enabled=true;S.focusPaused=false;
     const qf=questFirstGate();
     const finishing=current()===2201&&!common()&&liveMonsters()>0;

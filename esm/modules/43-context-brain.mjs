@@ -1119,10 +1119,11 @@ __esmLocal1=activity;
   // ready. Outside the ring a consumed stack opens nothing new.
   const stackLatch={armedAt:0,scopeKey:'',insideDeadline:0};
   const FAR_KINDS=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'];
-  // Manual overlay (Abigail, 2026-12-20): 3 element hiện trên màn hình —
-  // click Linh Lung / Phù Văn là vào train ngay (vượt quest-first, đúng
-  // map đó thôi, map far-ring khác không cướp vào); Thiên Quan không cần
-  // click, đủ 3 stack tự bấm Tự Vượt như cũ, trong map đứng xa 305.
+  // Manual overlay (Abigail, 2026-12-20; chốt lại 2026-12-21): 3 element
+  // ở góc trên màn hình. Linh Lung / Phù Văn KHÔNG tự động bật: chỉ khi
+  // bấm nút overlay mới vào train (vượt quest-first, đúng map đó thôi);
+  // quest clear / đủ 3 stack không còn tự mở hai map này. Thiên Quan giữ
+  // nguyên: không cần click, đủ 3 stack tự bấm Tự Vượt, trong map 305.
   // Click lại nút đang active = tắt phiên train tay.
   const manualFar={kind:'',at:0,until:0};
   function manualFarStatus(){
@@ -1165,7 +1166,7 @@ __esmLocal1=activity;
       if(!overlay.root||!doc.body.contains(overlay.root)){
         const old=doc.getElementById?.('kvpv-far-overlay');old?.remove?.();
         const rootEl=doc.createElement('div');rootEl.id='kvpv-far-overlay';
-        rootEl.style.cssText='position:fixed;left:8px;top:42%;z-index:2147483647;'+
+        rootEl.style.cssText='position:fixed;left:8px;top:8px;z-index:2147483647;'+
           'display:flex;flex-direction:column;gap:6px;font:13px sans-serif';
         for(const kind of ['LINH'+'_LUNG','PHU'+'_VAN','THIEN'+'_QUAN']){
           const b=doc.createElement('button');b.type='button';
@@ -1220,6 +1221,16 @@ __esmLocal1=activity;
           reason:insideKind&&want===manual.kind?'manual_overlay_wait_exit'
             :'manual_overlay_'+manual.kind.toLowerCase()+'_active'};
       }
+      // Manual-only (Abigail, 2026-12-21): no overlay session above means
+      // Linh Lung / Phù Văn never open on their own — not on quest-first
+      // clear, not on 3 stacks, not on the stack latch. Thiên Quan and
+      // no-kind (stage/daily) callers keep the old behaviour below.
+      const wantKind=options?.kind?String(options.kind):null;
+      if(wantKind==='LINH'+'_LUNG'||wantKind==='PHU'+'_VAN')
+        return {...work,decision:'blocked',allow:false,
+          reason:'manual_overlay_required_'+wantKind.toLowerCase(),
+          manualKind:null,stack:tuVuotStack(),
+          questFirstReason:work.reason};
       if(work.allow===true)return work;
       const stack=tuVuotStack(),now=Date.now();
       if(stack?.ready===true){

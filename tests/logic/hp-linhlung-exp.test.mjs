@@ -151,7 +151,9 @@ test('84: HP<=35 stops cast with reason/log; death logs once', async () => {
 /* ---------------- functional: 17 entry decision status ---------------- */
 
 test('17: status exposes power/recommended/ratio/entryDecision/reason', async () => {
-  globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () => ({ allow: true, decision: 'clear', reason: 'quest_first_clear', blocking: [] }) };
+  // Manual-only (2026-12-21): phiên overlay Linh Lung đang active.
+  globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () => ({ allow: true, decision: 'clear', reason: 'manual_overlay_linh_lung', blocking: [] }),
+    manualFarStatus: () => ({ kind: 'LINH_LUNG' }) };
   let towerStarts = 0;
   globalThis.KVPV_LINHLUNG922 = {
     start: () => { towerStarts++; return { active: true }; },

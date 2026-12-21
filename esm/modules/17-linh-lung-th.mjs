@@ -51,12 +51,19 @@ export function initialize(){
   function offStore(){return OFF_KEY+String(W.__KVPV_OWN_ACTOR_ID||'');}
   function readOff(){try{return W.localStorage?.getItem?.(offStore())==='1';}catch(_){return false;}}
   function writeOff(on){try{W.localStorage?.setItem?.(offStore(),on?'1':'0');}catch(_){}}
-  let enabled=__getKVPV2()?.enabled===true,manualStopped=readOff(),lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='',timer=null,focusHook=null;
+  let enabled=false,manualStopped=readOff(),lastAutoAt=0,lastAutoScope='',focusPaused=false,lastAutoBlocked='',timer=null,focusHook=null;
   // Quest-first: start() may install (timer/hook/module ON) but must not
   // start the tower (entry/replay/challenge/next floor) while quest/task/
   // daily/free red/mail is unfinished. Already inside with a live target:
   // arm combat only to finish the current floor, never restart the tower.
   let questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,questFirstWanted=false;
+  // Manual-only (Abigail, 2026-12-21): Linh Lung chỉ bật khi bấm nút
+  // overlay (phiên manualFar ở 43). Mọi đường tự động (autoArm trong map,
+  // quest-goals, progress-planner, map radar) gọi start() đều bị từ chối.
+  function manualSession(){
+    try{return W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kind==='LINH'+'_LUNG';}
+    catch(_){return false;}
+  }
   function questFirstGate(){
     let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:'LINH'+'_LUNG'});}catch(_){g=null;}
     if(!g||g.allow!==true||g.decision!=='clear'){
@@ -115,6 +122,7 @@ export function initialize(){
     if(!questFirstGate().allow&&!finishingFloor())return true;
     const scope=W.KVPV_FAR_SCOPE?.status?.();
     if(scope?.inside!==true||String(scope?.kind??'')!=='LINH'+'_LUNG')return true;
+    if(!manualSession())return true; // manual-only: không arm profile khi chưa bấm overlay
     const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.('LINH'+'_LUNG',farStandoffGoal());
     return applied?.applied!==false;
   }
@@ -135,6 +143,11 @@ return enabled;},
 
     start(options={}){
 __esmLocal2=__captureESMMethod(this,"start","init");
+if(!manualSession()&&options?.manualOverlay!==true){
+        enabled=false;questFirstWanted=false;
+        lastAutoBlocked='manual_overlay_required';
+        return W.KVPV_LINHLUNG_TH?.status?.();
+      }
 armTimer();armFocusHook();
 if(focusOff()){
         if(focusPaused===false)focusPaused=enabled;
@@ -203,6 +216,7 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
   // the same actor; otherwise the tower caster and the task fight over the
   // native target and the actor stands on the ring with no casts.
   function autoArmGate(){
+    if(!manualSession())return autoArmBlock('manual_overlay_required');
     const qf=questFirstGate();
     if(!qf.allow&&!finishingFloor())return autoArmBlock(qf.reason);
     if(focusOff())return autoArmBlock('tq_focus');

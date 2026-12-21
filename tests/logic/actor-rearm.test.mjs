@@ -110,7 +110,9 @@ test('24 summon boss: actor mismatch pauses, owned actor resumes, halt never act
 
 test('25 rune boss: actor mismatch pauses, owned actor resumes', async () => {
   resetActor();
-  globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () => ({ allow: true, decision: 'clear', reason: 'quest_first_clear', blocking: [] }) };
+  // Manual-only (2026-12-21): phiên overlay Phù Văn đang active.
+  globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () => ({ allow: true, decision: 'clear', reason: 'manual_overlay_phu_van', blocking: [] }),
+    manualFarStatus: () => ({ kind: 'PHU_VAN' }) };
   let syncMaps = 0;
   globalThis.KVPV_MODE = { syncMap: () => { syncMaps++; }, armTianQuan: () => {},
     status: () => ({ mode: 'OFF' }) };
@@ -120,6 +122,8 @@ test('25 rune boss: actor mismatch pauses, owned actor resumes', async () => {
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/25-rune-boss.mjs')).href);
   mod.initialize();
   const api = globalThis.KVPV_RUNE_BOSS;
+  assert.equal(api.status().enabled, false, 'manual-only: init không tự bật Phù Văn');
+  api.start(); // bấm nút overlay Phù Văn
   assert.equal(api.status().reason, 'phu_van_floor_settle', 'trong Phù Văn hết quái: settle rồi xin tầng kế');
 
   user.actorId = '';

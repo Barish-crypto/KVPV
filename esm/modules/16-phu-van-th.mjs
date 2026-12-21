@@ -63,7 +63,10 @@ export function initialize(){
       scheduleApplyRetry();
       const scope0=W.KVPV_FAR_SCOPE?.status?.();
       const kind0=String(scope0?.kind??'');
-      const finishing=(kind0==='PHU'+'_VAN'||kind0===STAGE_KIND)&&scope0?.inside===true&&liveMonsters()>0;
+      // Manual-only (2026-12-21): Phù Văn finishing profile chỉ khi có
+      // phiên overlay; Thiên Quan giữ nguyên.
+      const manualPhu=(()=>{try{return W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kind==='PHU'+'_VAN';}catch(_){return false;}})();
+      const finishing=((kind0==='PHU'+'_VAN'&&manualPhu)||kind0===STAGE_KIND)&&scope0?.inside===true&&liveMonsters()>0;
       if(!finishing)return;
       // Finish current safe fight only; no next floor is armed here.
       sharedProfile(kind0);
