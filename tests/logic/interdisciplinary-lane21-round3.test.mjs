@@ -422,3 +422,68 @@ test('decision itemDecode mirrors native digit fields', () => {
   assert.equal(d.star, 4);
   assert.equal(d.dId, 12340000);
 });
+
+test('decision fwLevel and bagId mirror native', () => {
+  assert.equal(bm.decision.fwLevel(12345678), 5678);
+  assert.equal(bm.decision.bagId(50000001), 1);
+  assert.equal(bm.decision.bagId(70000001), 5);
+  assert.equal(bm.decision.bagId(90140001), 0);
+});
+
+test('decision quality name/color mirror native tables', () => {
+  assert.equal(bm.decision.qualityName(0), 'Trắng');
+  assert.equal(bm.decision.qualityName(4), 'Cam');
+  assert.equal(bm.decision.qualityColor(5), '#db2327');
+  assert.equal(bm.decision.qualityName(99), '');
+});
+
+test('decision qualityOf mirrors native column switch', () => {
+  const row = []; row[15] = 4; row[21] = 5; row[23] = 6; row[12] = 3;
+  assert.equal(bm.decision.qualityOf(row, 40000001), 4);
+  assert.equal(bm.decision.qualityOf(row, 90140001), 5);
+  assert.equal(bm.decision.qualityOf(row, 50000001), 6);
+  assert.equal(bm.decision.qualityOf(row, 70000001), 3);
+  assert.equal(bm.decision.qualityOf(null, 12345678), 4);
+});
+
+test('decision accountAgeDays keeps units explicit', () => {
+  const cre = Date.UTC(2026, 0, 1);
+  assert.equal(bm.decision.accountAgeDays(cre, cre / 1000 + 86400), 1);
+  assert.equal(bm.decision.accountAgeDays(cre, cre / 1000 + 86401), 2);
+  assert.equal(bm.decision.accountAgeDays(cre, cre / 1000), 1);
+});
+
+test('decision game day cuts at 05:00 VN', () => {
+  const before = Date.UTC(2026, 0, 1, 21, 59); // 04:59 VN Jan 2
+  const after = Date.UTC(2026, 0, 1, 22, 1);   // 05:01 VN Jan 2
+  assert.equal(bm.decision.gameDayIndex(after)
+    - bm.decision.gameDayIndex(before), 1);
+  assert.equal(bm.decision.msToReset(before), 60000);
+});
+
+test('decision bornLevDecode mirrors native era fields', () => {
+  assert.deepEqual(bm.decision.bornLevDecode(123),
+    {eraLevel: 1, eraNum: 23, earLv: 1});
+  assert.deepEqual(bm.decision.bornLevDecode(0),
+    {eraLevel: 0, eraNum: 0, earLv: 0});
+});
+
+test('decision baseAttr index map matches playerBaseAttr', () => {
+  const arr = ['A', 2, 1, 23, 100, 999, 10, 20, 30, 40, 50, 60];
+  assert.equal(bm.decision.baseAttrRead(arr, 'exp'), 999);
+  assert.equal(bm.decision.baseAttrRead(arr, 'ttHonor'), 60);
+  assert.equal(bm.decision.baseAttrRead(arr, 'nope'), null);
+  assert.equal(bm.decision.baseAttrIndex('occ'), 1);
+});
+
+test('decision fightDelta guards zero base', () => {
+  assert.deepEqual(bm.decision.fightDelta(100, 110), {delta: 10, pct: 0.1});
+  assert.deepEqual(bm.decision.fightDelta(0, 10), {delta: 10, pct: null});
+});
+
+test('decision attr name/value mirror native cfg columns', () => {
+  assert.equal(bm.decision.attrName([1, 'Công', 0]), 'Công');
+  assert.equal(bm.decision.attrValStr([1, 'Công', 0], 123), '123');
+  assert.equal(bm.decision.attrValStr([2, 'Bạo', 1], 0.25), '25%');
+  assert.equal(bm.decision.attrName(null), '');
+});

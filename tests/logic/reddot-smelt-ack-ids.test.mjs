@@ -1569,3 +1569,216 @@ test('task single 5085/5086 schedule sweep', async () => {
   assert.equal(api.status().timing.taskSingleEvents, 1);
   api.stop();
 });
+
+test('mail state 5087 schedules mail sweep', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(typeof callbacks[5087], 'function');
+  callbacks[5087]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep);
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.mailStateEvents, 1);
+  api.stop();
+});
+
+test('magic info 5090/5091 schedule sweep', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(typeof callbacks[5090], 'function');
+  assert.equal(typeof callbacks[5091], 'function');
+  callbacks[5091]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep);
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.magicInfoEvents, 1);
+  api.stop();
+});
+
+test('magic action 5420 schedules sweep', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(typeof callbacks[5420], 'function');
+  callbacks[5420]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep);
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.magicActEvents, 1);
+  api.stop();
+});
+
+test('ack listener count exposed', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.ok(api.status().timing.ackListeners >= 20);
+  api.stop();
+});
+
+test('ride info 5202/5204 schedule sweep', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(typeof callbacks[5202], 'function');
+  assert.equal(typeof callbacks[5204], 'function');
+  callbacks[5204](0);
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep);
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.rideInfoEvents, 1);
+  api.stop();
+});
+
+test('sweep coalesced metric counts burst', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  callbacks[5084](); callbacks[5085](['a']); callbacks[5091]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.sweepCoalesced, 2);
+  api.stop();
+});
+
+test('adventure info 5473/5474 schedule sweep', async () => {
+  const callbacks = {};
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(typeof callbacks[5473], 'function');
+  assert.equal(typeof callbacks[5474], 'function');
+  callbacks[5474]();
+  const sweep = [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1);
+  assert.ok(sweep);
+  advance(50); sweep.fn();
+  assert.equal(api.status().timing.adventureInfoEvents, 1);
+  api.stop();
+});
+
+test('event dues exposed in timing', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(api.status().timing.eventDues, { mail: false, coBao: false, chainDispatch: false });
+  api.stop();
+});

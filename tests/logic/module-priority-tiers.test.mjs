@@ -73,7 +73,7 @@ test('lease: better P1 rank preempts, worse rank yields with named reason', () =
 test('lease: same rank first-come, expiry frees, stop drops leases', async () => {
   bm.stop();
   assert.equal(bm.acquire('ui', '03-daily-core.js', 250).ok, true);
-  assert.equal(bm.acquire('ui', '20-daily-trial.js', 250).ok, false, 'same rank waits');
+  assert.equal(bm.acquire('ui', '01-quest-priority.js', 250).ok, false, 'same rank waits');
   assert.equal(bm.acquire('ui', '03-daily-core.js', 250).ok, true, 'holder renews');
   await new Promise(r => setTimeout(r, 300));
   assert.equal(bm.holder('ui'), null, 'expired lease frees resource');
@@ -112,15 +112,15 @@ test('aging + EDF: waiting and near-deadline boost effective priority', () => {
   try {
     bm.stop();
     assert.equal(bm.acquire('scene', '03-daily-core.js', 600000).ok, true);
-    assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false, 'same rank waits first');
-    const base = bm.priorityOf('20-daily-trial.js');
+    assert.equal(bm.acquire('scene', '01-quest-priority.js', 60000).ok, false, 'same rank waits first');
+    const base = bm.priorityOf('01-quest-priority.js');
     // 7 minutes of continuous waiting (polling each minute): -35 aging
     // boost, floored at 111 so it never crosses the timed band (110).
-    for (let i = 0; i < 7; i++) { now += 60000; bm.acquire('scene', '03-daily-core.js', 60000); bm.canRun('20-daily-trial.js', 'scene'); }
-    assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', null, now),
+    for (let i = 0; i < 7; i++) { now += 60000; bm.acquire('scene', '03-daily-core.js', 60000); bm.canRun('01-quest-priority.js', 'scene'); }
+    assert.equal(bm.effectivePriority('01-quest-priority.js', 'scene', null, now),
       Math.max(111, base - 35));
     // Deadline in 1 minute: EDF boost lets it preempt the same-rank holder.
-    assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000, now + 60000).ok, true,
+    assert.equal(bm.acquire('scene', '01-quest-priority.js', 60000, now + 60000).ok, true,
       'near deadline preempts');
     bm.stop();
   } finally { Date.now = realNow; }

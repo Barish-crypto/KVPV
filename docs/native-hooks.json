@@ -2,7 +2,6 @@
   "version": 1,
   "basis": "static scan esm/modules/*.mjs 2026-12-21",
   "distinctNativePaths": 335,
-  "totalRefs": 3134,
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
@@ -899,5 +898,6 @@
         "28-appearance-auto.mjs"
       ]
     }
-  ]
+  ],
+  "totalRefs": 3134
 }

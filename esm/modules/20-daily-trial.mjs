@@ -7,6 +7,11 @@
  * Không quét trả phí và không cổ vũ bằng KNB. Cổ vũ tiền đồng vẫn được xét.
  * Nút tự cổ vũ KNB của client ở cảnh loại 4 và 10 bị tắt khi đang bật.
  * Poll 1 giây, làm mới sổ 30 giây, timeout vào 25 giây. Vào phó bản đi qua model _sst._ist và rpc _sst._Cht, có lease cảnh.
+ * Ưu tiên đầu (Abigail 2026-12-21): rank 6, chỉ dưới sự kiện lớn có giờ
+ * (rank 5, chờ là mất lượt); trên popup/cast/daily thường/chấm đỏ/train.
+ * Đang train far-ring tự động thì thoát map để vào thí luyện; phiên
+ * Linh Lung/Phù Văn người dùng bấm tay và sự kiện lớn đang giữ cảnh
+ * thì không kéo ra.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_DAILY_CLOCK as __getKVPV3,getKVPV_DAILY_TRIAL as __getKVPV4,getKVPV_ENTRY_POLICY as __getKVPV5,getKVPV_EQUIPMENT_TREASURE as __getKVPV6,getKVPV_EVENT_PRIORITY as __getKVPV7,getKVPV_FAR_SCOPE as __getKVPV8,getKVPV_HITRUN1 as __getKVPV9,getKVPV_PROGRESS_PLANNER as __getKVPV10,getKVPV_QUEST_PRIORITY as __getKVPV11,getKVPV_RED_DOT_MODULE as __getKVPV12,getKVPV_SPENDING_POLICY as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
 export function call_KVPV_DAILY_TRIAL_start(...args){const target=globalThis["KVPV_DAILY_TRIAL"];const fn=globalThis["KVPV_DAILY_TRIAL"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_DAILY_TRIAL.start is not available");return Reflect.apply(fn,target,args);}
@@ -719,7 +724,12 @@ __esmLocal37=nextAction;
   function hasPriorityCompute(){if(__getKVPV5()?.manual===true)return false;try{
 
 
-    if(!C.enabled||!owned()||user()?.isDead===true||!common()||busy())return false;
+    if(!C.enabled||!owned()||user()?.isDead===true)return false;
+    // A timed big event (rank 5) holding the scene stays above trial.
+    try{if(__getKVPV7()?.hold?.())return false;}catch(_){}
+    // Manual Linh Lung/Phu Van overlay session is the user's click: do
+    // not claim priority over it. Auto far-ring train yields (tick exits).
+    try{if(W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kind)return false;}catch(_){}
 
     if(isForbidden(currentMap())||isForbidden(S.pending?.id))return false;
     return !!S.pending||!!nextAction().d;
@@ -744,8 +754,23 @@ __esmLocal40=hasPriority;
 
     if(user()?.isDead===true){S.reason='dead';release();return;}
 
-    if(!common()){S.reason='other_scene';release();return;}
+    if(!common()){
+      // Trial first: leave auto far-ring train (Thien Quan) to enter.
+      // Never yank a manual overlay session or a big-event hold.
+      let manualKind=null,eventHold=null;
+      try{manualKind=W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kind;}catch(_){}
+      try{eventHold=__getKVPV7()?.hold?.();}catch(_){}
+      if(__getKVPV8()?.inside?.()===true&&!manualKind&&!eventHold&&nextAction().d){
+        S.phase='WAITING';S.reason='daily_trial_first_exit_train';
+        const nowMs=Date.now();
+        if(nowMs-(S.lastTrainExitAt||0)>=2500){S.lastTrainExitAt=nowMs;
+          try{const sc=W._Ba?._$a;sc?._Gr?.ins?.exitDungeon?.call(sc._Gr.ins);
+            note('DAILY-TRIAL-FIRST-EXIT-TRAIN',{map:currentMap()});}catch(e){S.lastError=String(e?.message||e);}}
+        release();return;
+      }
+      S.reason='other_scene';release();return;}
 
+    try{if(__getKVPV7()?.hold?.()){S.phase='WAITING';S.reason='yield_big_timed_event';release();return;}}catch(_){}
     const blocked=busy();if(blocked){S.reason=blocked;release();return;}
 
     if(Date.now()<S.nextAt)return;
@@ -817,7 +842,7 @@ __esmLocal40=hasPriority;
 __esmLocal41=tick;
 
 
-  function status(){const planned=nextAction();return {enabled:C.enabled,paidSweep:C.paidSweep,priority:'first_when_idle',actorId:actor,phase:S.phase,reason:S.reason,
+  function status(){const planned=nextAction();return {enabled:C.enabled,paidSweep:C.paidSweep,priority:'first_below_big_timed_events',actorId:actor,phase:S.phase,reason:S.reason,
 
     inFlight:!!S.pending,pending:S.pending?JSON.parse(JSON.stringify(S.pending)):null,inspire:cheerData(),inspireEnabledMaps:[],knbInspireAllowed:false,entries:S.entries,returns:S.returns,
 

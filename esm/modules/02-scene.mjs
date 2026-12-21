@@ -1933,7 +1933,11 @@ __esmLocal9=eightEntryReady;
 
     
 
-    if(tag!=='daily-trial'&&!j&&!hitrun()&&!s.inside&&
+    // Daily trial first (Abigail 2026-12-21, rank 6): a running ordinary
+    // daily job no longer masks trial priority; only a timed big event
+    // hold (hasPriority false then), HitRun fight, or being inside a
+    // stage scene keeps others ahead.
+    if(tag!=='daily-trial'&&!hitrun()&&!s.inside&&
 
        (!l||l.who!=='combat'||l.tag==='daily-trial')&&__getKVPV2()?.hasPriority?.()===true)
 
@@ -1976,7 +1980,7 @@ __esmLocal9=eightEntryReady;
       const farScope=farScopeNow,farKind=farKindNow;
       const farTower=farScope?.inside===true&&(farKind==='LINH'+'_LUNG'||farKind==='PHU'+'_VAN');
 
-      if(j&&!farTower)return 'daily job '+j;
+      if(j&&!farTower&&tag!=='daily-trial')return 'daily job '+j;
 
       const commonSceneEarly=commonSceneCached();
       const controlledStage=!commonSceneEarly&&!farTower&&(s.auto||s.inside)

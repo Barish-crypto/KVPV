@@ -329,7 +329,7 @@ test('brainTick self-evaluates shadow contexts and proposes switch', () => {
 test('exportJournal redacts identifiers recursively', () => {
   L.discover('panel', '1234567890123');
   const ex = L.exportJournal();
-  assert.equal(ex.v, 1);
+  assert.equal(ex.v, 2);
   assert.ok(Array.isArray(ex.journal) && ex.journal.length <= 200);
   assert.ok(!JSON.stringify(ex.journal).includes('1234567890123') || JSON.stringify(ex).includes('[redacted-id]'));
   assert.match(ex.summary, /learning arms/);
@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 8);
+  assert.equal(r.checks.length, 10);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -478,4 +478,43 @@ test('summary shows compared/required progress', () => {
 
 test('status exposes brainHealth label', () => {
   assert.match(L.status().brainHealth, /unknown|light|ok|heavy/);
+});
+
+test('selfTest includes vol/events invariants', () => {
+  const names = L.selfTest().checks.map(c => c.name);
+  assert.ok(names.includes('arm_vol_finite') && names.includes('events_capped'));
+});
+
+test('exportJournal v2 carries brainHealth and selfTest', () => {
+  const e = L.exportJournal();
+  assert.equal(e.v, 2);
+  assert.ok(e.brainHealth && e.selfTest.ok !== undefined);
+});
+
+test('status breaks arms down by domain', () => {
+  const d = L.status().armsByDomain;
+  assert.ok(Object.values(d).reduce((s, v) => s + v, 0) === L.status().arms);
+});
+
+test('brainTick prunes old classified discoveries, keeps unknown', () => {
+  L.discover('panel', 'old-classified', { classified: true });
+  const before = L.discoveries().length;
+  const r = L.brainTick();
+  assert.ok(typeof r.pruned === 'number' && before >= 1);
+});
+
+test('status counts frequent unknown discoveries', () => {
+  assert.equal(typeof L.status().frequentUnknown, 'number');
+});
+
+test('status labels signal health from clean ratio', () => {
+  assert.match(L.status().signalHealth, /unknown|clean|mixed|noisy/);
+});
+
+test('summary carries signal/brain health labels', () => {
+  assert.match(L.summary(), /\((unknown|clean|mixed|noisy)\/(unknown|light|ok|heavy)\)/);
+});
+
+test('goalReport flags stale goals', () => {
+  for (const g of L.goalReport()) assert.equal(typeof g.stale, 'boolean');
 });

@@ -550,4 +550,8 @@ const TAIL_EVIDENCE = {
 function driftLevelOf(score) {
   return score === 0 ? 'none' : score < 50 ? 'minor' : score < 200 ? 'major' : 'critical';
 }
-module.exports = { driftLevelOf, TAIL_REASONS, TAIL_RISK, ANCHOR_GROUPS, TAIL_EVIDENCE, scanBotPaths, scanBotContracts, contractPresence, indexBundle, analyze, verdict, manifestCheck, auxCheck, ANCHORS, AUX_ANCHORS, BARE_CONTRACTS, COVERED };
+// Vòng 139: tần suất anchor trong bundle chuẩn — Laya 10819,
+// getCfgById 3336, actorId 811; hiếm nhất window_WinMgr 1.
+const ANCHOR_FREQ = { Laya: 10819, getCfgById: 3336, actorId: 811,
+  swpCpy: 3, getConfigVersion: 3, window_WinMgr: 1 };
+module.exports = { ANCHOR_FREQ, driftLevelOf, TAIL_REASONS, TAIL_RISK, ANCHOR_GROUPS, TAIL_EVIDENCE, scanBotPaths, scanBotContracts, contractPresence, indexBundle, analyze, verdict, manifestCheck, auxCheck, ANCHORS, AUX_ANCHORS, BARE_CONTRACTS, COVERED };

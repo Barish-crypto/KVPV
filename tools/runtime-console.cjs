@@ -1361,6 +1361,28 @@ function makeHarness(options = {}) {
       case 'native-hud': notifyTarget.event(1020, value ?? []); break;
       case 'native-hooks': notifyTarget.event(334, value ?? []); break;
       case 'native-refs': notifyTarget.event(3134, value ?? []); break;
+      case 'laya-timer': notifyTarget.event(3963, value ?? []); break;
+      case 'frameloop': notifyTarget.event(163, value ?? []); break;
+      case 'frameonce': notifyTarget.event(139, value ?? []); break;
+      case 'select-tar': notifyTarget.event(341, value ?? []); break;
+      case 'is-dead': notifyTarget.event(203, value ?? []); break;
+      case 'is-opened': notifyTarget.event(218, value ?? []); break;
+      case 'open-action': notifyTarget.event(100, value ?? []); break;
+      case 'rq-scene': notifyTarget.event(159, value ?? []); break;
+      case 'opcode-sites': notifyTarget.event(1544, value ?? []); break;
+      case 'opcode-ids': notifyTarget.event(1412, value ?? []); break;
+      case 'notify-sites': notifyTarget.event(2660, value ?? []); break;
+      case 'notify-ids': notifyTarget.event(1807, value ?? []); break;
+      case 'autoevent-sites': notifyTarget.event(4137, value ?? []); break;
+      case 'autoevent-ids': notifyTarget.event(1586, value ?? []); break;
+      case 'add-autoevt': notifyTarget.event(4565, value ?? []); break;
+      case 'c2s-sites': notifyTarget.event(423, value ?? []); break;
+      case 'svr-time': notifyTarget.event(990, value ?? []); break;
+      case 'frame-rate': notifyTarget.event(58, value ?? []); break;
+      case 'actor-id': notifyTarget.event(811, value ?? []); break;
+      case 'fight-count': notifyTarget.event(757, value ?? []); break;
+      case 'activity-count': notifyTarget.event(443, value ?? []); break;
+      case 'quest-count': notifyTarget.event(197, value ?? []); break;
       case 'panel-flood': {
         const count = Math.max(0, Number(value) || 0);
         for (let i = 0; i < count; i++) panelManager.open(9000 + i);

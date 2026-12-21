@@ -484,6 +484,19 @@ __esmLocal8=attach;
         /\bdong ung\s*[:]?\s*\d/.test(paidScan)||
         /\bky ung\s*[:]?\s*\d/.test(paidScan)||
         /\bgui ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bnhan ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bmat ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bhoan tra ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btra het ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btat ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthanh ly ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bxoa ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bhuy ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bduyet ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btu choi ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bchap nhan ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bxac nhan ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bdong y ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.
@@ -592,12 +605,12 @@ __esmLocal13=beforeTask;
     if(statusCache&&statusCache.skipped===S.skipped&&
        statusCache.skippedLength===S.skipped.length&&
        statusCache.historyLength===S.history.length&&statusCache.last===last&&
-       statusCache.reason===S.reason&&statusCache.requests===S.requests&&statusCache.gateCalls===S.gateCalls&&
+       statusCache.reason===S.reason&&statusCache.requests===S.requests&&statusCache.gateCalls===S.gateCalls&&statusCache.tickBucket===Math.floor(S.ticks/10)&&
        statusCache.enabled===S.enabled&&statusCache.confirmAll===S.confirmAll&&
        statusCache.disconnectAuto===S.disconnectAuto&&
        statusCache.skippedCloseMs===S.skippedCloseMs&&
        statusCache.lastError===S.lastError)return statusCache.value;
-    const value={enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'close_after_dwell',skippedCloseMs:S.skippedCloseMs,asynchronous:true,pollMs:200,requests:S.requests,gateCalls:S.gateCalls,gateHits:S.gateHits,
+    const value={enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'close_after_dwell',skippedCloseMs:S.skippedCloseMs,asynchronous:true,pollMs:200,requests:S.requests,gateCalls:S.gateCalls,gateHits:S.gateHits,ticks:S.ticks,
       reason:S.reason,lastError:S.lastError,
       // dwellMs: real waiting age per skipped box, so the 20s dwell
       // constant can be tuned from live data instead of assumed.
@@ -608,7 +621,7 @@ __esmLocal13=beforeTask;
     // value.history/skipped cannot corrupt later reads.
     Object.freeze(value.skipped);Object.freeze(value.history);Object.freeze(value);
     statusCache={skipped:S.skipped,skippedLength:S.skipped.length,
-      historyLength:S.history.length,last,reason:S.reason,requests:S.requests,gateCalls:S.gateCalls,
+      historyLength:S.history.length,last,reason:S.reason,requests:S.requests,gateCalls:S.gateCalls,tickBucket:Math.floor(S.ticks/10),
       enabled:S.enabled,confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,
       skippedCloseMs:S.skippedCloseMs,lastError:S.lastError,value};
     return value;}
@@ -620,14 +633,14 @@ __esmLocal14=status;
   function statusLite(){
     if(liteCache&&liteCache.skipped===S.skipped&&liteCache.length===S.skipped.length&&
        liteCache.reason===S.reason&&liteCache.requests===S.requests&&
-       liteCache.enabled===S.enabled&&liteCache.disconnectAuto===S.disconnectAuto)
+       liteCache.enabled===S.enabled&&liteCache.disconnectAuto===S.disconnectAuto&&liteCache.ticks===S.ticks)
       return liteCache.value;
     const value={enabled:S.enabled,reason:S.reason,requests:S.requests,ticks:S.ticks,gateHits:S.gateHits,gateCalls:S.gateCalls,
       disconnectAuto:S.disconnectAuto,
       skipped:Object.freeze(S.skipped.slice(0,8).map(x=>x.id+':'+x.reason))};
     Object.freeze(value);
     liteCache={skipped:S.skipped,length:S.skipped.length,reason:S.reason,
-      requests:S.requests,enabled:S.enabled,disconnectAuto:S.disconnectAuto,value};
+      requests:S.requests,enabled:S.enabled,disconnectAuto:S.disconnectAuto,ticks:S.ticks,value};
     return value;}
   // One bounded line for popup/monitor: state + waiting boxes with titles.
   let summaryCache=null;

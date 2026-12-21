@@ -112,8 +112,10 @@ function tierOf(file) {
 // Rank inside P1 (the only ordering now that everything is P1):
 // quest-first is a hard gate, so its owners must outrank the far-ring/farm
 // scene holders they gate (live: farm once held ~12min).
-// Rank bands: safety/context 0 < big timed events 5 < popup 10 < cast 08/50 20 <
-// remaining-work owners quest/daily/trial/mail/parallel/88/04/team 30
+// Rank bands: safety/context 0 < big timed events 5 < daily trial 6
+// (Abigail 2026-12-21: thi luyen ngay uu tien len dau; only a timed big
+// event that would be lost by waiting stays above it) < popup 10 <
+// cast 08/50 20 < remaining-work owners quest/daily/mail/parallel/88/04/team 30
 // < red-dot 35 (daily/quest before red-dot, Abigail 2026-12-20)
 // < far-ring/farm 40 < supervisors 45 < misc 50. 59 before 12, 83 before 82.
 // Timed events still preempt quest/daily/red-dot. 08/50 always-on.
@@ -132,7 +134,7 @@ const MODULE_RANK = new Map([
   ['14-eight-floor.js', 5], ['71-kiem-khieu.js', 5],
   ['08-range-evidence.js', 20], ['50-companion-combat.js', 20],
   ['01-quest-priority.js', 30], ['03-daily-core.js', 30],
-  ['20-daily-trial.js', 30], ['01-red-dot-module.js', 35],
+  ['20-daily-trial.js', 6], ['01-red-dot-module.js', 35],
   ['44-red-navigator.js', 30], ['01-parallel-actions.js', 30],
   ['88-lilian-team-rewards.js', 30], ['86-xianfu-tasks.js', 30], ['04-engine.js', 30],
   ['46-team-coordinator.js', 30],
@@ -307,8 +309,12 @@ function noteWaiting(resource, file, now) {
   if (waiter && now - waiter.lastSeen <= WAITER_CREDIT_MS) waiter.lastSeen = now;
   else waiters.set(key, {since: now, lastSeen: now});
   if (waiters.size > 512) {
-    const oldest = [...waiters.entries()].sort((a, b) => a[1].lastSeen - b[1].lastSeen);
-    for (const [k] of oldest.slice(0, 256)) waiters.delete(k);
+    // Expired waiters first (no sort); sort only if still over cap.
+    for (const [k, w] of waiters) if (now - w.lastSeen > WAITER_CREDIT_MS) waiters.delete(k);
+    if (waiters.size > 512) {
+      const oldest = [...waiters.entries()].sort((a, b) => a[1].lastSeen - b[1].lastSeen);
+      for (const [k] of oldest.slice(0, 256)) waiters.delete(k);
+    }
   }
 }
 function clearWaiting(resource, file) { waiters.delete(waiterKey(resource, file)); }
@@ -457,7 +463,7 @@ function shadowRemainingWork(remaining, options = {}) {
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   const estimates = options.estimates && typeof options.estimates === 'object'
     ? options.estimates : {};
-  const rankBySource = {quest: 30, daily: 30, parallel: 30, lilian: 30,
+  const rankBySource = {daily_trial: 6, quest: 30, daily: 30, parallel: 30, lilian: 30,
     context: 0, mail: 35, red_dot: 35};
   const jobs = [];
   let estimated = 0;
@@ -499,12 +505,12 @@ function shadowRemainingWork(remaining, options = {}) {
 // spot against candidate work. Farm is rank 40 inside P1. While a target
 // exists and real progress (target HP dropping / kill / target change) is
 // fresher than the 30s stall window, ONLY strictly higher-rank real work
-// preempts (event 5, quest/daily/scene/beast-reward 30, red-dot 35).
+// preempts (event 5, daily trial 6, quest/daily/scene/beast-reward 30, red-dot 35).
 // Weak/upcoming signals (boss ETA, ui lease, mandatory farm rest) never
 // pull a progressing bot off its bai. No target, or >=30s without
 // progress, yields/rest as before. Panel/user-UI pause in place (user
 // owns the screen) but do not count as leaving the spot.
-const FARM_SIGNAL_RANK={event:5,quest:30,daily:30,scene_lease:30,
+const FARM_SIGNAL_RANK={event:5,daily_trial:6,quest:30,daily:30,scene_lease:30,
   beast_reward:30,red_dot:35,beast_eta:45,team_eta:45,ui_lease:50,
   farm_rest:40,panel:0,user_ui:0};
 let plannerLive={decisions:0,holds:0,yields:0,last:null,holdBySignal:{}};
@@ -638,6 +644,64 @@ const decision = Object.freeze({
       star: Math.floor(n / 1e3) % 10 - 1,
       stnType: Math.floor(n / 1e5) % 100,
       dId: Math.floor(n / 1e4) * 1e4};
+  },
+  fwLevel(id) { return (Number(id) || 0) % 10000; },
+  bagId(id) {
+    const map = {5:1,4:2,6:3,7:5,8:8,10:10,11:11,12:12,13:13,14:14};
+    return map[this.itemType(id)] ?? 0;
+  },
+  qualityName(q) {
+    const names = ['Trắng','Lục','Lam','Tím','Cam','Đỏ','Hồng','Màu'];
+    return names[q] ?? '';
+  },
+  qualityColor(q) {
+    const colors = ['#a8b6c3','#58ae00','#18a5e3','#bd57ff','#ed8414','#db2327','#ff28ac','#e123dc'];
+    return colors[q] ?? '';
+  },
+  qualityOf(row, id) {
+    if (!row) return Math.floor((Number(id) || 0) / 1e4) % 10;
+    const cols = {1:21,2:21,3:21,6:21,9:21,13:21,5:23,4:15,7:12,
+      8:24,10:24,11:24,12:20,14:19};
+    const col = cols[this.itemType(id)];
+    return col === undefined ? 0 : (Number(row[col]) || 0);
+  },
+  // Native getDayNum mixes svrTime seconds with ms divisor; keep
+  // units explicit here so age is real days, minimum 1.
+  accountAgeDays(creMs, svrSec) {
+    const diffMs = (Number(svrSec) || 0) * 1000 - (Number(creMs) || 0);
+    return Math.max(1, Math.ceil(diffMs / 86400000));
+  },
+  gameDayIndex(atMs, offsetMin = 420) {
+    return Math.floor(((Number(atMs) || 0) + offsetMin * 60000
+      - 5 * 3600000) / 86400000);
+  },
+  msToReset(atMs, offsetMin = 420) {
+    const day = this.gameDayIndex(atMs, offsetMin);
+    const next = (day + 1) * 86400000 + 5 * 3600000 - offsetMin * 60000;
+    return Math.max(0, next - (Number(atMs) || 0));
+  },
+  bornLevDecode(v) {
+    const n = Number(v) || 0;
+    return {eraLevel: Math.floor(n / 100), eraNum: n % 100,
+      earLv: Number(String(n).slice(0, 1)) || 0};
+  },
+  baseAttrIndex(name) {
+    const map = {roleName:0,occ:1,eraLevel:2,eraNum:3,level:4,exp:5,
+      ingot:6,money9024:7,copper:8,zq:9,contri:10,ttHonor:11};
+    return map[name] ?? -1;
+  },
+  baseAttrRead(arr, name) {
+    const i = this.baseAttrIndex(name);
+    return i < 0 || !Array.isArray(arr) ? null : (arr[i] ?? null);
+  },
+  fightDelta(oldV, newV) {
+    const o = Number(oldV) || 0, n = Number(newV) || 0;
+    return {delta: n - o, pct: o > 0 ? (n - o) / o : null};
+  },
+  attrName(row) { return row?.[1] ?? ''; },
+  attrValStr(row, v) {
+    const n = Number(v) || 0;
+    return row?.[2] ? `${100 * n}%` : String(n);
   },
   uniformInt(min, max, random = Math.random) {
     const lo = Math.ceil(Number(min)), hi = Math.floor(Number(max));
@@ -789,16 +853,15 @@ function leaseStatus() {
   return out;
 }
 function waiterStatus() {
-  const now = Date.now();
-  return [...waiters.entries()]
-    .filter(([, w]) => now - w.lastSeen <= WAITER_CREDIT_MS)
-    .map(([key, w]) => {
-      const split = key.indexOf('|');
-      return {resource: key.slice(0, split), file: key.slice(split + 1),
-        waitMs: Math.max(0, now - w.since), lastSeenAgoMs: Math.max(0, now - w.lastSeen)};
-    })
-    .sort((a, b) => b.waitMs - a.waitMs)
-    .slice(0, 20);
+  const now = Date.now(), out = [];
+  for (const [key, w] of waiters) {
+    if (now - w.lastSeen > WAITER_CREDIT_MS) continue;
+    const split = key.indexOf('|');
+    out.push({resource: key.slice(0, split), file: key.slice(split + 1),
+      waitMs: Math.max(0, now - w.since), lastSeenAgoMs: Math.max(0, now - w.lastSeen)});
+  }
+  out.sort((a, b) => b.waitMs - a.waitMs);
+  return out.slice(0, 20);
 }
 // --- Attribution ring + reward-choice guard (2026-12-17 live audit) -------
 // Extension transitions must name their owner. Ring is bounded (300 events,
@@ -943,7 +1006,7 @@ function delegate(roleOrId, task) {
     record({by: null, role, kind, ok: false, reason: 'out-of-role'});
     return {ok: false, reason: 'out-of-role', role};
   }
-  eligible.sort((a, b) => (a.active / a.capacity) - (b.active / b.capacity) || a.lastStartAt - b.lastStartAt);
+  if (eligible.length > 1) eligible.sort((a, b) => (a.active / a.capacity) - (b.active / b.capacity) || a.lastStartAt - b.lastStartAt);
   let chosen = null;
   for (const spec of eligible) {
     if (spec.active >= spec.capacity) continue;

@@ -104,4 +104,6 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /summaryCache\.tickBucket===Math\.floor\(S\.ticks\/10\)/);
   assert.match(src, /Math\.round\(S\.requests\/S\.ticks\*100\)/);
   assert.match(src, /requests:S\.requests,ticks:S\.ticks,gateHits:S\.gateHits,gateCalls:S\.gateCalls/);
+  assert.match(src, /liteCache\.ticks===S\.ticks/);
+  assert.match(src, /statusCache\.tickBucket===Math\.floor\(S\.ticks\/10\)/);
 });

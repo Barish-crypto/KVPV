@@ -725,3 +725,65 @@ test('isCommonScene usage bounded, adapter shape-checked', () => {
   assert.ok(files.length <= 52, `isCommonScene files ${files.length}`);
   assert.ok(read('esm/modules/00-native-adapter.mjs').includes("'isCommonScene' in v"));
 });
+
+test('getRoles live-table access stays in known files', () => {
+  // Round 38: client getRoles 7 refs returns live role table (no
+  // copy); bot access in 6 files, snapshot cache mandatory there.
+  const files = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('getRoles'));
+  assert.ok(files.length <= 7, `getRoles files ${files}`);
+});
+
+test('actorState bitmask knowledge pinned, bot reads it in one place', () => {
+  // Round 39: client actorState 115 refs; CC family [8,16,64,1024,
+  // 1032], native clears ~11s. Bot references actorState in 1 file;
+  // stuck deadlines elsewhere must exceed CC clear time.
+  const files = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('actorState'));
+  assert.deepEqual(files, ['09-range-keeper310.mjs']);
+});
+
+test('isCooldown readers bounded to cast-path files', () => {
+  // Round 41: client isCooldown 47 / isPlaying 141 / getActionTween
+  // 455. Cooldown has animation-interrupt semantics; bot readers in
+  // 11 cast-path files, dispatcher settle 250ms < anim window.
+  const files = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('isCooldown'));
+  assert.ok(files.length <= 12, `isCooldown files ${files}`);
+  assert.ok(read('esm/modules/02-scene.mjs').includes('settleMs=250'));
+});
+
+test('selectTar/swpCpy native gates stay central in 02', () => {
+  // Round 42: client selectTar 341 refs, no validation; swpCpy 3
+  // refs, no checks. Bot selectTar in 18 files but wrapNative in 02
+  // is the central gate; swpCpy callers bounded.
+  const sel = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('selectTar'));
+  assert.ok(sel.length <= 19, `selectTar files ${sel.length}`);
+  const swp = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('swpCpy'));
+  assert.ok(swp.length <= 6, `swpCpy files ${swp}`);
+});
+
+test('panel arbiter windows pinned against native cfg semantics', () => {
+  // Round 43: client cfg [1]=type [4]=closeOthers [5]=fc gate,
+  // sheldFcs 2 refs; native already-open only re-param + 5008.
+  // Arbiter: same fc 1500ms dedupe, holder token 250ms, human 15s.
+  const src = read('esm/modules/02-scene.mjs');
+  assert.ok(src.includes('at-last.at<1500'));
+  assert.ok(src.includes('>250'));
+  assert.ok(src.includes('at-trustedInputAt<15000'));
+});
+
+test('notify listener sites bounded against broadcast cap', () => {
+  // Round 44: client notify.event 2663 refs, broadcast queue cap 5
+  // drops oldest; bot notify.on sites 28. Listener work must stay
+  // cheap or events drop silently.
+  let sites = 0;
+  for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
+  assert.ok(sites <= 30, `notify.on sites ${sites}`);
+});
+
+test('netStatus socket recovery surface pinned', () => {
+  // Round 45: client socket send only enqueues, flush budget
+  // 8/16/32/64/1000ms by queue, >600 error. ACK delay under load is
+  // normal; lease waits must not spam resend. netStatus exported.
+  const src = read('esm/modules/00-bot-manager.mjs');
+  assert.ok(src.includes('function netStatus()'));
+  assert.ok(src.includes('netStatus'));
+});

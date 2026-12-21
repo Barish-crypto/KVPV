@@ -496,6 +496,10 @@ export function initialize(){
        if(nowMs-(a.lastAt||0)>60*86400000&&(a.n||0)<5){delete S.arms[k];pruned++;}
      for(const [k,r] of Object.entries(S.reasons))
        if(nowMs-(r.hits.at(-1)||0)>7*86400000&&!r.pending){delete S.reasons[k];pruned++;}
+     // Buông xả discovery đã phân loại cũ (vòng 42): giữ unknown để
+     // còn phân loại, bỏ classified không thấy >90 ngày.
+     for(const [k,d] of Object.entries(S.discoveries))
+       if(d.classified&&nowMs-(d.lastSeen||0)>90*86400000){delete S.discoveries[k];pruned++;}
    }catch(_){}
    let proposed=[];try{proposed=autoGoal().proposed||[];}catch(_){}
    const tickMs=Date.now()-tickT0;
@@ -525,13 +529,16 @@ export function initialize(){
  const goalReport=()=>Object.values(S.goals).map(g=>{
    const p=planGoal(g.id);
    return {id:g.id,metric:g.metric,target:g.target,current:S.perception?.[g.metric]??null,
-     progress:p.progress??null,etaDays:p.etaDays??null,ratePerDay:p.ratePerDay??null};
+     progress:p.progress??null,etaDays:p.etaDays??null,ratePerDay:p.ratePerDay??null,
+     // Mục tiêu ì (vòng 46): rate<=0 hoặc ETA>30d là stale, cần đổi
+     // cách làm thay vì chờ.
+     stale:(p.ratePerDay!==null&&p.ratePerDay!==undefined&&p.ratePerDay<=0)||(p.etaDays!==null&&p.etaDays!==undefined&&p.etaDays>30)};
  });
  const summary=()=>{
    const d=divergenceReport();
    const parts=d.map(r=>`${r.key} ${r.compared}/${r.required} lần lệch ${(r.divergenceRate*100).toFixed(1)}% [${r.verdict}]`);
    const goals=goalReport().map(g=>`${g.metric} ${g.progress===null?'?':Math.round(g.progress*100)+'%'}${g.etaDays===null?'':` ETA ${g.etaDays.toFixed(1)}d`}`);
-   return `learning arms ${Object.keys(S.arms).length} · clean ${(S.observed+S.rejected?S.observed/(S.observed+S.rejected):1).toFixed(3)} · brainTicks ${S.brainTicks}`+
+   return `learning arms ${Object.keys(S.arms).length} · clean ${(S.observed+S.rejected?S.observed/(S.observed+S.rejected):1).toFixed(3)} (${status().signalHealth}/${status().brainHealth}) · brainTicks ${S.brainTicks}`+
      (parts.length?` · shadow: ${parts.join('; ')}`:' · shadow: chưa có dữ liệu')+(goals.length?` · goals: ${goals.join('; ')}`:'');
  };
 
@@ -547,8 +554,8 @@ export function initialize(){
        return out;}
      if(typeof v==='string'&&/^\d{10,}$/.test(v))return '[redacted-id]';
      return v;};
-   return {v:1,exportedAt:serverNow(),summary:summary(),
-     divergence:divergenceReport(),goals:goalReport(),
+   return {v:2,exportedAt:serverNow(),summary:summary(),brainHealth:status().brainHealth,
+     divergence:divergenceReport(),goals:goalReport(),selfTest:selfTest(),
      journal:redact(S.journal.slice(-200))};
  };
 
@@ -565,15 +572,21 @@ export function initialize(){
    add('perception_history_capped',S.perceptionHistory.length<=288);
    add('clean_ratio_sane',S.observed>=0&&S.rejected>=0);
    add('goals_valid',Object.values(S.goals).every(g=>PERCEIVE_FIELDS.includes(g.metric)&&Number.isFinite(g.target)));
+   add('arm_vol_finite',Object.values(S.arms).every(a=>a.vol===undefined||Number.isFinite(a.vol)));
+   add('events_capped',Object.values(S.events).every(e=>e.starts.length<=50));
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({
-   enabled:S.enabled,arms:Object.keys(S.arms).length,observed:S.observed,rejected:S.rejected,
+   enabled:S.enabled,arms:Object.keys(S.arms).length,
+   armsByDomain:Object.values(S.arms).reduce((m,a)=>{m[a.domain]=(m[a.domain]||0)+1;return m;},{}),
+   observed:S.observed,rejected:S.rejected,
    cleanRatio:S.observed+S.rejected?S.observed/(S.observed+S.rejected):null,
+   signalHealth:!(S.observed+S.rejected)?'unknown':(S.observed/(S.observed+S.rejected))>=0.9?'clean':(S.observed/(S.observed+S.rejected))>=0.5?'mixed':'noisy',
    diagnoses:S.diagnoses,stuckPatterns:diagnose().length,events:Object.keys(S.events).length,
    journal:S.journal.slice(-20),persist:S.persist,loaded:S.loaded,lastError:S.lastError,
    domains:[...DOMAINS],clockSkewMs:clockSkewMs(),currencyIds:CURRENCY_IDS,goals:Object.keys(S.goals).length,
    discoveries:Object.keys(S.discoveries).length,unknownDiscoveries:Object.values(S.discoveries).filter(d=>!d.classified).length,
+   frequentUnknown:Object.values(S.discoveries).filter(d=>!d.classified&&(d.seen||0)>=20).length,
    brainTicks:S.brainTicks,lastBrainTickAt:S.lastBrainTickAt,brainTickLastMs:S.brainTickLastMs||0,brainTickMaxMs:S.brainTickMaxMs||0,brainTickAvgMs:S.brainTicks?Math.round((S.brainTickTotalMs||0)/S.brainTicks*100)/100:0,
    // Sức khoẻ nhịp não (vòng 38, tiết độ): avg>50ms là nặng, monitor
    // thấy ngay không cần tự suy từ số thô.

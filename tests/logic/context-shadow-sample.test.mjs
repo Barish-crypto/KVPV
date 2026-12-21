@@ -32,7 +32,15 @@ test('context panels carry popup skip reasons from statusLite', () => {
   assert.match(src, /panels\.layers=panelsCache\.actor===current/);
   assert.match(src, /ui\.getPanelById\?\.\(id\)\|\|ui\.getDialogById\?\.\(id\)/);
   assert.match(src, /ctx\.panels\.layers\?\.\[s\.id\]!=null\?' L'/);
-  assert.match(src, /\['labels','openForMs','layers','types'\]/);
+  assert.match(src, /\['labels','openForMs','layers','types','fc','closeOthers','resCount'\]/);
+  assert.match(src, /Array\.isArray\(cfg\[3\]\)\?cfg\[3\]\.length/);
+  assert.match(src, /ctx\.panels\.resCount\?\.\[s\.id\]\?' res'/);
+  assert.match(src, /ctx\.panels\.stuck\.slice\(0,4\)/);
+  assert.match(src, /ctx\.panels\.stuck\.length>4/);
+  assert.match(src, /cfg\[4\]===1\)closeOthers\[id\]=true/);
+  assert.match(src, /ctx\.panels\.closeOthers\?\.\[s\.id\]\?' dong-khac'/);
+  assert.match(src, /Number\.isFinite\(cfg\[5\]\)\)fc\[id\]=cfg\[5\]/);
+  assert.match(src, /ctx\.panels\.fc\?\.\[s\.id\]\?' fc'/);
   assert.match(src, /cfg\[1\]===1\|\|cfg\[1\]===2/);
   assert.match(src, /ctx\.panels\.types\?\.\[s\.id\]===2\?' dialog'/);
 });

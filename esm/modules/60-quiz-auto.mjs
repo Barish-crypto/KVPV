@@ -448,7 +448,10 @@ function status(){
   indexedDBReady:S.ready,pendingWrites:S.pendingWrites,savedWrites:S.savedWrites,
   fileState:S.fileState,fileWrites:S.fileWrites,fileError:S.fileError,
   resultEvents:typeof W._Sa?.notify?.on==='function',unknownPolicy:'wait_no_guess',
-  unknownPct:(verified.size+S.unknown.size)?Math.round(S.unknown.size/(verified.size+S.unknown.size)*1000)/10:0,
+  unknownCount:S.unknown.size,
+verifiedCount:verified.size,
+seenTotal:verified.size+S.unknown.size,
+unknownPct:(verified.size+S.unknown.size)?Math.round(S.unknown.size/(verified.size+S.unknown.size)*1000)/10:0,
 bankCoveragePct:(verified.size+S.unknown.size)?Math.round(verified.size/(verified.size+S.unknown.size)*1000)/10:null,
 unknownSeen:S.unknown.size,unknownQuestions:[...S.unknown.values()].slice(0,50),
   // Native model diagnostics (client _llt): rewarded-question count, hook

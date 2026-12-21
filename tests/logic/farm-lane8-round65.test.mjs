@@ -1,0 +1,16 @@
+/* Lane 8 round 65 (2026-12-21): lane8 aggregate carries the
+ * over-budget flag next to the farm diagnosis.
+ *   node --test tests/logic/farm-lane8-round65.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+
+test('lane8 aggregate has diagnosisOverBudgetHigh', () => {
+  assert.match(farm, /lane8:\{diagnosisOverBudgetHigh:\(S\.farm\.diagnosisOverBudget\|\|0\)>=3,farm:diagnosisPreferredText\(\),/);
+});

@@ -244,6 +244,9 @@ winsToPromotion:(()=>{const need=Number(model()?.getUpNeedScore?.()),pro=Number(
  const avg=S.outcomes.wins>0?S.outcomes.scoreGain/S.outcomes.wins:0;
  return Number.isFinite(need)&&need>pro&&avg>0?Math.ceil((need-pro)/avg):null;})(),
 curScore:Number(model()?.getCurScore?.())||0,outcomes:{...S.outcomes,avgBattleMs:S.outcomes.battleCount?Math.round(S.outcomes.battleMs/S.outcomes.battleCount):null,
+avgBattleSec:S.outcomes.battleCount?Math.round(S.outcomes.battleMs/S.outcomes.battleCount/100)/10:null,
+gainPerBattle:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.scoreGain/(S.outcomes.wins+S.outcomes.losses)*10)/10:null,
+winsNeededForProven:Math.max(0,3-S.outcomes.wins),
 proven:S.outcomes.wins>=3&&S.outcomes.losses*3<=S.outcomes.wins,
 lossRatePct:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.losses/(S.outcomes.wins+S.outcomes.losses)*1000)/10:null,
 battles:S.outcomes.wins+S.outcomes.losses,

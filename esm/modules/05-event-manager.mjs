@@ -797,6 +797,9 @@ function status(print=false){const rows=keys.map(probeEvent);
   pluginCount:S.plugins.size,ready:rows.filter(__captureESMFunction((__esmLocal41=(x=>x.executable)),"")).length,
 
   activeExecutableEvents:rows.filter(x=>x.active&&x.executable).length,
+executableEvents:rows.filter(x=>x.executable).length,
+totalEvents:rows.length,
+inactiveEvents:rows.filter(x=>!x.active).length,
 activePct:rows.length?Math.round(rows.filter(x=>x.active).length/rows.length*1000)/10:0,
 scheduleOnlyPct:rows.length?Math.round(rows.filter(x=>!x.executable).length/rows.length*1000)/10:0,
 executableCoveragePct:rows.length?Math.round(rows.filter(x=>x.executable).length/rows.length*1000)/10:0,

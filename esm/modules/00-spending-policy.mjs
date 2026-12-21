@@ -125,9 +125,12 @@ export function initialize(){
     if(v.blocked){useStats.blocked++;useStats.byReason[v.reason]=(useStats.byReason[v.reason]||0)+1;}
     else useStats.allowed++;
     return v;};
-  const normName=t=>{const s=String(t??'');
-    return /^[\x00-\x7F]*$/.test(s)?s.toLowerCase()
-      :s.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();};
+  const normNameCache=new Map();
+  const normName=t=>{const raw=String(t??'');let v=normNameCache.get(raw);
+    if(v===undefined){v=/^[\x00-\x7F]*$/.test(raw)?raw.toLowerCase()
+      :raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+      if(normNameCache.size<256)normNameCache.set(raw,v);}
+    return v;};
   const isFireworksItem=(id,name)=>{
     let raw=name;
     if(raw==null){try{raw=window._et?.getNameById?.(Number(id));}catch(_){raw='';}}

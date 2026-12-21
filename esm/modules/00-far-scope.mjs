@@ -518,7 +518,7 @@ __esmLocal11=expeditionFinalBoss;
     TQ_FOCUS[key]=farState.tqFocus[key]===true;
   function nightTqOnly(){
     if(TQ_FOCUS.nightAuto!==true)return false;
-    const vnHour=(new Date().getUTCHours()+7)%24;
+    const vnHour=Math.floor((Date.now()+7*3600000)/3600000)%24;
     return vnHour>=22||vnHour<5;
   }
   function focusBlocks(kind){

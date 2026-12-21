@@ -685,8 +685,8 @@ __esmLocal1=activity;
     seg.push('Panel: '+(ctx.panels.open?ctx.panels.open.length?ctx.panels.open.join(','):'không mở':
       unk(ctx.panels.unknownReason||'panels_unknown'))+
       (ctx.panels.popupSkipped?.length?' · popup chờ: '+ctx.panels.popupSkipped.join(','):'')+
-      (ctx.panels.stuck?.length?' · Panel kẹt: '+ctx.panels.stuck
-        .map(s=>s.id+' '+Math.round(s.openForMs/1000)+'s'+(ctx.panels.layers?.[s.id]!=null?' L'+ctx.panels.layers[s.id]:'')+(ctx.panels.types?.[s.id]===2?' dialog':ctx.panels.types?.[s.id]===1?' panel':'')).join(','):'')+
+      (ctx.panels.stuck?.length?' · Panel kẹt: '+ctx.panels.stuck.slice(0,4)
+        .map(s=>s.id+' '+Math.round(s.openForMs/1000)+'s'+(ctx.panels.layers?.[s.id]!=null?' L'+ctx.panels.layers[s.id]:'')+(ctx.panels.types?.[s.id]===2?' dialog':ctx.panels.types?.[s.id]===1?' panel':'')+(ctx.panels.fc?.[s.id]?' fc'+ctx.panels.fc[s.id]:'')+(ctx.panels.closeOthers?.[s.id]?' dong-khac':'')+(ctx.panels.resCount?.[s.id]?' res'+ctx.panels.resCount[s.id]:'')).join(',')+(ctx.panels.stuck.length>4?' +'+(ctx.panels.stuck.length-4):''):'')+
       ((ctx.panels.popupSkipped?.length||ctx.panels.stuck?.length)&&ctx.panels.popupGate?
         ' · '+ctx.panels.popupGate:''));
     const leaseSeg=[];
@@ -886,11 +886,14 @@ __esmLocal1=activity;
         // HUD panels (1,2,3,4,5,28,692 in live log) stay open permanently
         // and sit in native isPowerModeUnClose; never report them stuck.
         const unclose=panels.open.filter(id=>{try{return ui.isPowerModeUnClose?.(id)===true;}catch(_){return false;}});
-        const layers={},types={};for(const id of panels.open){try{const inst=ui.getPanelById?.(id)||ui.getDialogById?.(id);
+        const layers={},types={},fc={},closeOthers={},resCount={};for(const id of panels.open){try{const inst=ui.getPanelById?.(id)||ui.getDialogById?.(id);
           if(Number.isFinite(inst?.layer))layers[id]=inst.layer;
           const cfg=ui.getWindowConfigById?.(id);
-          if(cfg&&(cfg[1]===1||cfg[1]===2))types[id]=cfg[1];}catch(_){}}
-        panelsCache={at:seenAt,actor:current,value:panels.open.slice(),firstSeen,showed,unclose,layers,types};
+          if(cfg&&(cfg[1]===1||cfg[1]===2))types[id]=cfg[1];
+          if(cfg&&Number.isFinite(cfg[5]))fc[id]=cfg[5];
+          if(cfg&&cfg[4]===1)closeOthers[id]=true;
+          if(cfg)resCount[id]=Array.isArray(cfg[3])?cfg[3].length:cfg[3]?1:0;}catch(_){}}
+        panelsCache={at:seenAt,actor:current,value:panels.open.slice(),firstSeen,showed,unclose,layers,types,fc,closeOthers,resCount};
       }else{panels.unknownReason='ui_open_table_unavailable';
         miss('panels','ui_open_table_unavailable');}
     }catch(_){panels.unknownReason='ui_open_table_error';miss('panels','ui_open_table_error');}
@@ -915,6 +918,9 @@ __esmLocal1=activity;
       }
     panels.labels={};panels.openForMs={};panels.layers=panelsCache.actor===current?{...(panelsCache.layers||{})}:{};
     panels.types=panelsCache.actor===current?{...(panelsCache.types||{})}:{};
+    panels.fc=panelsCache.actor===current?{...(panelsCache.fc||{})}:{};
+    panels.closeOthers=panelsCache.actor===current?{...(panelsCache.closeOthers||{})}:{};
+    panels.resCount=panelsCache.actor===current?{...(panelsCache.resCount||{})}:{};
     if(panels.open)for(const id of panels.open){
       if(PANEL_LABELS[id])panels.labels[id]=PANEL_LABELS[id];
       const since=panelsCache.actor===current?panelsCache.firstSeen?.[id]:null;
@@ -956,7 +962,7 @@ __esmLocal1=activity;
       // a caller mutating panels.open cannot corrupt the shared cache.
       if(panels){for(const k of ['open','stuck','popupSkipped'])
         if(Array.isArray(panels[k]))Object.freeze(panels[k]);
-        for(const k of ['labels','openForMs','layers','types'])
+        for(const k of ['labels','openForMs','layers','types','fc','closeOthers','resCount'])
           if(panels[k]&&typeof panels[k]==='object')Object.freeze(panels[k]);
         Object.freeze(panels);}
       contextCache.value=value;}

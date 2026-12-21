@@ -155,3 +155,10 @@ bundle phụ (đủ 6/6 trên bundle thật).
   rủi ro tập trung _Ba._rJ._O$ 375 lượt, top10 38,7%.
 - Trạng thái: 319/334 đường covered, 99,36%, test 690/690,
   chưa live-verified, khoan push.
+
+## Cập nhật vòng 130–139
+
+- Segment/contract/anchor frequency pin test; ANCHOR_FREQ
+  bundle chuẩn, window_WinMgr hiếm nhất 1 lần.
+- Trạng thái: 319/334 đường covered, 99,36%, test 699/699,
+  chưa live-verified, khoan push.

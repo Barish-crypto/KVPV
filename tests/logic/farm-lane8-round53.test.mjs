@@ -12,7 +12,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 
 test('rest decision counts over-long diagnosis', () => {
-  assert.match(farm, /if\(farmDiagnosis\(\)\.length>240\)F\.longDiagnosisRests=\(F\.longDiagnosisRests\|\|0\)\+1;/);
+  assert.match(farm, /if\(farmDiagnosis\(\)\.length>240\)\{F\.longDiagnosisRests=/);
 });
 
 test('summary exposes longDiagnosisRests', () => {

@@ -24,31 +24,31 @@ test('queue floor: aged/EDF daily never crosses timed/safety band, safety stays 
   bm.stop();
   assert.equal(bm.effectivePriority('02-scene.js', 'scene', null, now), 100, 'safety base not raised');
   assert.equal(bm.acquire('scene', '62-event-priority.js', 60000).ok, true);
-  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false);
-  for (let i = 0; i < 7; i++) { advance(60000); bm.acquire('scene', '62-event-priority.js', 60000); bm.canRun('20-daily-trial.js', 'scene'); }
-  assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', null, now), 111, 'aging floor 111');
-  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false, 'aged daily cannot preempt timed');
-  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000, now + 60000).ok, false, 'EDF daily cannot preempt timed');
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, false);
+  for (let i = 0; i < 7; i++) { advance(60000); bm.acquire('scene', '62-event-priority.js', 60000); bm.canRun('03-daily-core.js', 'scene'); }
+  assert.equal(bm.effectivePriority('03-daily-core.js', 'scene', null, now), 111, 'aging floor 111');
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, false, 'aged daily cannot preempt timed');
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000, now + 60000).ok, false, 'EDF daily cannot preempt timed');
   bm.stop();
   assert.equal(bm.acquire('scene', '08-range-evidence.js', 60000).ok, true);
-  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000, now + 60000).ok, true, 'EDF daily still preempts cast band');
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000, now + 60000).ok, true, 'EDF daily still preempts cast band');
   bm.stop();
 });
 
 test('past deadline gets no EDF boost', () => {
   bm.stop();
-  const base = bm.priorityOf('20-daily-trial.js');
-  assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', now - 86400000, now), base);
-  assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', now + 11 * 60000, now), base);
-  assert.ok(bm.effectivePriority('20-daily-trial.js', 'scene', now + 60000, now) < base);
+  const base = bm.priorityOf('03-daily-core.js');
+  assert.equal(bm.effectivePriority('03-daily-core.js', 'scene', now - 86400000, now), base);
+  assert.equal(bm.effectivePriority('03-daily-core.js', 'scene', now + 11 * 60000, now), base);
+  assert.ok(bm.effectivePriority('03-daily-core.js', 'scene', now + 60000, now) < base);
 });
 
 test('boosted priority is stored in lease: timed reclaims from EDF holder', () => {
   bm.stop();
-  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000, now + 60000).ok, true);
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000, now + 60000).ok, true);
   const reclaim = bm.acquire('scene', '62-event-priority.js', 60000);
   assert.equal(reclaim.ok, true, 'timed reclaims scene from EDF daily holder');
-  assert.equal(reclaim.preempted, '20-daily-trial.js');
+  assert.equal(reclaim.preempted, '03-daily-core.js');
   bm.stop();
 });
 
@@ -65,13 +65,13 @@ test('aged holder keeps aging credit in lease: old holder cannot steal back at o
 test('waiter credit expires when the waiter stops polling', () => {
   bm.stop();
   assert.equal(bm.acquire('scene', '03-daily-core.js', 600000).ok, true);
-  assert.equal(bm.acquire('scene', '20-daily-trial.js', 60000).ok, false);
+  assert.equal(bm.acquire('scene', '01-quest-priority.js', 60000).ok, false);
   advance(2 * 3600000);
   // Past deadline isolates waiter credit from the EDF default reset
   // deadline: advancing 2h from ~02:50 VN lands inside the 10-minute
   // pre-reset boost window and made this assertion time-of-day flaky.
-  assert.equal(bm.effectivePriority('20-daily-trial.js', 'scene', now - 1, now),
-    bm.priorityOf('20-daily-trial.js'), 'stale waiter credit gone');
+  assert.equal(bm.effectivePriority('01-quest-priority.js', 'scene', now - 1, now),
+    bm.priorityOf('01-quest-priority.js'), 'stale waiter credit gone');
   bm.stop();
 });
 

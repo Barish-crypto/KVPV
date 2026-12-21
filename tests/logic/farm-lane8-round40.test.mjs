@@ -13,7 +13,7 @@ const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), '
 
 test('lane8 summary bundles health grade ratio volatility stability', () => {
   assert.match(farm, /summary:\{health:lane8Health\(\),grade:/);
-  assert.match(farm, /volatileEpisodes:S\.farm\.volatileEpisodes\|\|0,stableMax:S\.farm\.stableMax\|\|0,/);
+  assert.match(farm, /volatileEpisodes:S\.farm\.volatileEpisodes\|\|0,stableMax:S\.farm\.stableMax\|\|0,longRestHigh:/);
 });
 
 test('rest diagnosis names total rests', () => {

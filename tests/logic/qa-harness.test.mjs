@@ -1115,3 +1115,179 @@ test('qa round58: native-refs mutation fires notify 3134', () => {
   harness.mutate('native-refs', [3134]);
   assert.deepEqual(seen, [[3134]]);
 });
+
+test('qa round59: laya-timer mutation fires notify 3963', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(3963, null, value => seen.push(value));
+  harness.mutate('laya-timer', [3963]);
+  assert.deepEqual(seen, [[3963]]);
+});
+
+test('qa round59: frameloop mutation fires notify 163', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(163, null, value => seen.push(value));
+  harness.mutate('frameloop', [163]);
+  assert.deepEqual(seen, [[163]]);
+});
+
+test('qa round60: frameonce mutation fires notify 139', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(139, null, value => seen.push(value));
+  harness.mutate('frameonce', [139]);
+  assert.deepEqual(seen, [[139]]);
+});
+
+test('qa round60: select-tar mutation fires notify 341', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(341, null, value => seen.push(value));
+  harness.mutate('select-tar', [341]);
+  assert.deepEqual(seen, [[341]]);
+});
+
+test('qa round61: is-dead mutation fires notify 203', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(203, null, value => seen.push(value));
+  harness.mutate('is-dead', [203]);
+  assert.deepEqual(seen, [[203]]);
+});
+
+test('qa round61: is-opened mutation fires notify 218', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(218, null, value => seen.push(value));
+  harness.mutate('is-opened', [218]);
+  assert.deepEqual(seen, [[218]]);
+});
+
+test('qa round62: open-action mutation fires notify 100', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(100, null, value => seen.push(value));
+  harness.mutate('open-action', [100]);
+  assert.deepEqual(seen, [[100]]);
+});
+
+test('qa round62: rq-scene mutation fires notify 159', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(159, null, value => seen.push(value));
+  harness.mutate('rq-scene', [159]);
+  assert.deepEqual(seen, [[159]]);
+});
+
+test('qa round63: opcode-sites mutation fires notify 1544', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(1544, null, value => seen.push(value));
+  harness.mutate('opcode-sites', [1544]);
+  assert.deepEqual(seen, [[1544]]);
+});
+
+test('qa round63: opcode-ids mutation fires notify 1412', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(1412, null, value => seen.push(value));
+  harness.mutate('opcode-ids', [1412]);
+  assert.deepEqual(seen, [[1412]]);
+});
+
+test('qa round64: notify-sites mutation fires notify 2660', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(2660, null, value => seen.push(value));
+  harness.mutate('notify-sites', [2660]);
+  assert.deepEqual(seen, [[2660]]);
+});
+
+test('qa round64: notify-ids mutation fires notify 1807', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(1807, null, value => seen.push(value));
+  harness.mutate('notify-ids', [1807]);
+  assert.deepEqual(seen, [[1807]]);
+});
+
+test('qa round65: autoevent-sites mutation fires notify 4137', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(4137, null, value => seen.push(value));
+  harness.mutate('autoevent-sites', [4137]);
+  assert.deepEqual(seen, [[4137]]);
+});
+
+test('qa round65: autoevent-ids mutation fires notify 1586', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(1586, null, value => seen.push(value));
+  harness.mutate('autoevent-ids', [1586]);
+  assert.deepEqual(seen, [[1586]]);
+});
+
+test('qa round66: add-autoevt mutation fires notify 4565', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(4565, null, value => seen.push(value));
+  harness.mutate('add-autoevt', [4565]);
+  assert.deepEqual(seen, [[4565]]);
+});
+
+test('qa round66: c2s-sites mutation fires notify 423', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(423, null, value => seen.push(value));
+  harness.mutate('c2s-sites', [423]);
+  assert.deepEqual(seen, [[423]]);
+});
+
+test('qa round67: svr-time mutation fires notify 990', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(990, null, value => seen.push(value));
+  harness.mutate('svr-time', [990]);
+  assert.deepEqual(seen, [[990]]);
+});
+
+test('qa round67: frame-rate mutation fires notify 58', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(58, null, value => seen.push(value));
+  harness.mutate('frame-rate', [58]);
+  assert.deepEqual(seen, [[58]]);
+});
+
+test('qa round68: actor-id mutation fires notify 811', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(811, null, value => seen.push(value));
+  harness.mutate('actor-id', [811]);
+  assert.deepEqual(seen, [[811]]);
+});
+
+test('qa round68: fight-count mutation fires notify 757', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(757, null, value => seen.push(value));
+  harness.mutate('fight-count', [757]);
+  assert.deepEqual(seen, [[757]]);
+});
+
+test('qa round69: activity-count mutation fires notify 443', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(443, null, value => seen.push(value));
+  harness.mutate('activity-count', [443]);
+  assert.deepEqual(seen, [[443]]);
+});
+
+test('qa round69: quest-count mutation fires notify 197', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(197, null, value => seen.push(value));
+  harness.mutate('quest-count', [197]);
+  assert.deepEqual(seen, [[197]]);
+});

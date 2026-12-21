@@ -683,13 +683,14 @@ function trackCast(skillId,target,call,meta){
    let map=rotation.byMap.get(mapKey);
    if(!map){
      if(rotation.byMap.size>=32)rotation.byMap.delete(rotation.byMap.keys().next().value);
-     map={mapId,casts:0,lastAt:0,lastSkill:null,repeatStreak:0,skills:Object.create(null)};
+     map={mapId,casts:0,lastAt:0,lastSkill:null,repeatStreak:0,skills:Object.create(null),skillCount:0};
      rotation.byMap.set(mapKey,map);
    }
    map.casts++;map.lastAt=now;
    map.repeatStreak=map.lastSkill===id?map.repeatStreak+1:1;
    map.lastSkill=id;
-   if(Object.prototype.hasOwnProperty.call(map.skills,id)||Object.keys(map.skills).length<64)map.skills[id]=(map.skills[id]||0)+1;
+   if(map.skills[id]!==undefined)map.skills[id]++;
+   else if(map.skillCount<64){map.skills[id]=1;map.skillCount++;}
    rotation.total++;rotation.lastAt=now;
    rotation.repeatStreak=rotation.lastMap===mapId&&rotation.lastSkill===id?rotation.repeatStreak+1:1;
    rotation.lastMap=mapId;rotation.lastSkill=id;
