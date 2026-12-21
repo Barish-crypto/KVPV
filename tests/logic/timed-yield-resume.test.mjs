@@ -38,7 +38,7 @@ test('sweep commit never precedes a bail check without abort',()=>{
 });
 test('22 confirm popups stamp at/tries on every seen path',()=>{
   const s=read('esm/modules/22-confirm-popups.mjs');
-  assert.equal((s.match(/S\.seen\.set\(id,\{panel,generation,at:Date\.now\(\)/g)||[]).length,4);
+  assert.equal((s.match(/capSet\(S\.seen,id,\{panel,generation,at:Date\.now\(\)/g)||[]).length,4);
 });
 test('stage-auto: orphan pause expiry restores without release call',()=>{
   let now=0;const gate=createStageAutoGate({now:()=>now});const m={auto:true};

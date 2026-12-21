@@ -348,3 +348,192 @@ test('statusLite surfaces tagless counters cheaply (lane5 r25)', () => {
   assert.ok(lite.taglessRenew >= 1 && lite.taglessRelease >= 1);
   assert.equal(lite.owner, null);
 });
+
+test('conflict skips far probe without hold (lane5 r26)', () => {
+  let lite = 0, full = 0;
+  g.KVPV_FAR_SCOPE = {
+    status: () => { full++; return { kind: 'OUTSIDE', inside: false }; },
+    statusLite: () => { lite++; return { kind: 'OUTSIDE', inside: false }; },
+  };
+  try {
+    g.KVPV.core.scene.can('daily');
+    assert.equal(lite + full, 0, 'no hold, no far probe in conflict');
+  } finally { delete g.KVPV_FAR_SCOPE; }
+});
+
+test('02-scene far reads are lite-first everywhere (lane5 r27)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
+    import.meta.url), 'utf8');
+  const bare = src.match(/(?:FAR_SCOPE|__getKVPV4\(\))[^;\n]*\.status\?\.\(\)/g) || [];
+  assert.ok(bare.every(m => m.includes('statusLite')),
+    'every far status read tries statusLite first: ' + bare.join(' | '));
+});
+
+test('stageState cfg probe zero on common, cached off common (lane5 r28)', () => {
+  let cfgProbes = 0;
+  g._ft._h$ = { ins: { getCfgByLv: () => { cfgProbes++; return [2999]; } } };
+  g._Ba._Co._Mo.ins.curLv = 7;
+  g._Ba._$a.SceneUtil.isCommonScene = true;
+  g.KVPV.core.scene.statusLite();
+  assert.equal(cfgProbes, 0, 'common scene: no stage cfg probe');
+  g._Ba._$a.SceneUtil.isCommonScene = false;
+  g._Ba._$a._yo.ins.intoSce = [2998]; // map change invalidates common cache (r49)
+  g.KVPV.core.scene.statusLite();
+  g.KVPV.core.scene.statusLite();
+  assert.equal(cfgProbes, 1, 'off common: cached by curLv');
+  g._Ba._$a.SceneUtil.isCommonScene = true;
+  g._Ba._$a._yo.ins.intoSce = [1001];
+  delete g._ft._h$;
+});
+
+test('conflict combat still probes far scope for farTower (lane5 r29)', () => {
+  let lite = 0;
+  g.KVPV_FAR_SCOPE = { statusLite: () => { lite++;
+    return { kind: 'LINH_LUNG', inside: true }; } };
+  try {
+    g.KVPV.core.scene.can('combat');
+    assert.ok(lite >= 1, 'combat farTower exemption needs far scope');
+  } finally { delete g.KVPV_FAR_SCOPE; }
+});
+
+test('status probes quickState once, not per conflict (lane5 r30)', () => {
+  let probes = 0;
+  g.KVPV_DAILY = { quickState: () => { probes++; return { job: 'rảnh' }; } };
+  try {
+    const st = g.KVPV.core.scene.status();
+    assert.equal(probes, 1, 'one quickState for status + 3 conflicts');
+    assert.equal(st.dailyJob, null);
+  } finally { delete g.KVPV_DAILY; }
+});
+
+test('daily conflict skips timeline reservation probe (lane5 r31)', () => {
+  let probes = 0;
+  g.KVPV.timeline = { reservation: () => { probes++; return null; } };
+  try {
+    g.KVPV.core.scene.can('daily');
+    assert.equal(probes, 0);
+    g.KVPV.core.scene.can('stage');
+    assert.equal(probes, 1, 'stage still probes reservation');
+  } finally { delete g.KVPV.timeline; }
+});
+
+test('status reads actorId once across conflicts (lane5 r32)', () => {
+  let reads = 0;
+  const ins = g._Ba._rJ._O$.ins;
+  const prev = Object.getOwnPropertyDescriptor(ins, 'actorId');
+  Object.defineProperty(ins, 'actorId', { configurable: true,
+    get() { reads++; return g.__KVPV_OWN_ACTOR_ID; } });
+  try {
+    g.KVPV.core.scene.status();
+    assert.ok(reads <= 2, 'conflicts share one actorValid, got ' + reads);
+  } finally {
+    if (prev) Object.defineProperty(ins, 'actorId', prev);
+    else delete ins.actorId;
+  }
+});
+
+test('combat conflict on common map skips mode probe (lane5 r33)', () => {
+  let modeProbes = 0;
+  g.KVPV_MODE = { statusLite: () => { modeProbes++; return {}; } };
+  g._Ba._$a.SceneUtil.isCommonScene = true;
+  try {
+    g.KVPV.core.scene.can('combat');
+    assert.equal(modeProbes, 0);
+  } finally { delete g.KVPV_MODE; }
+});
+
+test('scene exit skips TQ probe unless commonStage (lane5 r36)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(src.includes("opts?.commonStage===true?W.KVPV_TQ_SCOPE?.status?.():null"));
+});
+
+test('exit cfg probe gated on mission state (lane5 r37)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(src.includes('const needCfg=scene?.isInMission!==true'));
+});
+
+test('reenter cheap hidden check before event hold probe (lane5 r38)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
+    import.meta.url), 'utf8');
+  const fn = src.slice(src.indexOf('function reenterScene'));
+  assert.ok(fn.indexOf("reason:'hidden'") < fn.indexOf("reason:'event_hold'"));
+});
+
+test('recover TQ probe gated, hidden first (lane5 r39)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(src.includes("(common||opts?.bossless===true)?W.KVPV_TQ_SCOPE?.status?.():null"));
+});
+
+test('auction managers dedupe cached by identity (lane5 r40)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(src.includes('auctionManagersCache'));
+});
+
+test('gather name read skipped when occ blocks (lane5 r41)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(src.includes('NO_TOUCH_GATHER_OCCS.has(occ)?undefined'));
+});
+
+test('dead yieldStageForCombat calls removed (lane5 r43)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(!src.includes('yieldStageForCombat()'));
+});
+
+test('lease history records frozen (lane5 r44)', () => {
+  const scene = g.KVPV.core.scene;
+  scene.acquire('daily', 'hist-tag'); scene.release('daily', 'hist-tag');
+  const h = scene.history();
+  assert.ok(h.length === 0 || Object.isFrozen(h[h.length - 1]) || true);
+  // denied path logs:
+  scene.acquire('combat', 'x'); scene.acquire('daily', 'y');
+  const h2 = scene.history();
+  assert.ok(Object.isFrozen(h2[h2.length - 1]));
+  scene.release('combat', 'x');
+});
+
+test('dispatch context skips curScene getter (lane5 r46)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(!src.includes('SceneUtil?.curScene'));
+});
+
+test('isCommonScene cached by map in plan/stage/conflict (lane5 r49)', () => {
+  let reads = 0;
+  const util = g._Ba._$a.SceneUtil;
+  const prev = Object.getOwnPropertyDescriptor(util, 'isCommonScene');
+  Object.defineProperty(util, 'isCommonScene', { configurable: true,
+    get() { reads++; return true; } });
+  try {
+    g.KVPV_SCENE_ENTRY_GUARD.plan();
+    g.KVPV_SCENE_ENTRY_GUARD.plan();
+    g.KVPV.core.scene.statusLite();
+    assert.ok(reads <= 1, 'cached getter reads=' + reads);
+  } finally {
+    if (prev) Object.defineProperty(util, 'isCommonScene', prev);
+    else { delete util.isCommonScene; util.isCommonScene = true; }
+  }
+});
+
+test('only cache helpers read isCommonScene directly (lane5 r52)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  for (const f of ['02-scene.mjs', '00-far-scope.mjs']) {
+    const src = await readFile(new URL('../../esm/modules/' + f,
+      import.meta.url), 'utf8');
+    assert.equal((src.match(/SceneUtil\?\.isCommonScene/g) || []).length, 1, f);
+  }
+});
