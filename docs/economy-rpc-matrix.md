@@ -212,3 +212,53 @@ chưa live stats.
 ## Guard trên origin (vòng 52)
 
 origin/main đã có item-use guard; fix 43-50 chờ tích hợp.
+
+## Họ Gift (vòng 53)
+
+c2sDicntGiftBuy là mua tiền thật, bot 0; invariant khóa tập rỗng.
+
+## TurnCard + bag capacity (vòng 54)
+
+getBagLeftNumById là API sức chứa thật, bot đã dùng; TurnCard bot
+không gọi.
+
+## Đổi thưởng/tiền (vòng 55)
+
+ChangeAward + exchangeCashRedPacket bot không chạm, khóa invariant.
+
+## Shop/Store (vòng 56)
+
+Chỉ GetCrossStoreInfo; mua qua c2sBuy đã khóa.
+
+## Census c2s client (vòng 57)
+
+104 tên, Get 56; 14 tên tiêu tiền ngoài Get vắng trong bot, khóa pin.
+
+## Phân loại 48 non-Get (vòng 58)
+
+Tiêu tiền 14 · gacha 5 · qua guard 2 · gameplay/UI 27. Hết họ chưa rõ.
+
+## req census (vòng 59-60)
+
+53 tên; mua/nạp/hồi sinh/đoán cược vắng trong bot.
+
+## get*Award census (vòng 61)
+
+Client 187, bot 50; họ nạp trong bot chỉ nhận mốc đã đạt.
+
+## Rebate/consume (vòng 62)
+
+Vắng trong bot; không tiêu để đạt mốc hoàn.
+
+## Info kinh tế (vòng 63)
+
+FortuneBag/TreeCoin/MoneyDog/AuctionShop info bot không đọc trực tiếp.
+
+## Auction (vòng 64)
+
+Chỉ UI/model; chặn panel 903/904/905 là lớp chính.
+
+## Planner hints (vòng 65-66)
+
+status().plannerHints: cấm KNB/choice-box/pháo, reset 05:00.
+btnAddCoin vắng trong bot.

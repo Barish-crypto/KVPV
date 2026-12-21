@@ -293,7 +293,13 @@ __esmLocal13=stop;
  }catch{}return{source:'guild-boss',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
  W.KVPV_GUILD_BOSS=Object.freeze({sync:tick,stop,remainingWork,active:__captureESMFunction((__esmLocal16=(()=>S.enabled&&!!S.pending)),"active"),priority:__captureESMFunction((__esmLocal17=(()=>S.enabled&&!!S.pending&&!S.pending.entered)),"priority"),
 
-  status:__captureESMFunction((__esmLocal18=(()=>({enabled:S.enabled,reason:S.reason,pending:S.pending?{...S.pending}:null,lastError:S.error,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,saved:S.saved,seen:[...S.seen],entryFails:[...S.entryFails],nativeAutoFailed:[...S.nativeAutoFailed],rewardSends:[...S.rewardSends]}))),"_handoff")});
+  status:__captureESMFunction((__esmLocal18=(()=>{let boss=null;try{const m=model();
+ const idxs=W._ft?._uph?.ins?.getAllAwdIdx?.();
+ boss={leftFightTm:m?.leftFightTm??null,inspireEndTime:m?.inspireEndTime??null,
+  curTeamPassLayer:m?.curTeamPassLayer??null,
+  warbondClaimable:Array.isArray(idxs)&&typeof m?.getStateByIdx==='function'
+   ?idxs.filter(idx=>Number(m.getStateByIdx(idx))===1).length:0};}catch{}
+ return {enabled:S.enabled,reason:S.reason,pending:S.pending?{...S.pending}:null,boss,lastError:S.error,allowKNB:false};})),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,saved:S.saved,seen:[...S.seen],entryFails:[...S.entryFails],nativeAutoFailed:[...S.nativeAutoFailed],rewardSends:[...S.rewardSends]}))),"_handoff")});
 
  // Keep the exact native battle-end listener for teardown.
 

@@ -16,7 +16,7 @@ test('combat-engine preview is null-safe on rows and exterior', () => {
 // row 2+ kept knownSkillIds describing the old roster.
 test('combat-engine knownBefore fingerprint covers every row id', () => {
   assert.doesNotMatch(engine, /const firstReady/);
-  assert.match(engine, /const fingerprint=\(skill\._rtt\?\?\[\]\)\.map\(r=>Number\(r\?\.\[0\]\?\?0\)\)\.join\(','\)/);
+  assert.match(engine, /for\(const r of \(skill\._rtt\?\?\[\]\)\)fingerprint\+=/);
 });
 // Number(null)===0 and Number('')===0: a missing coordinate read as a real
 // position at (0,y), and waypoints were computed from that fake point.

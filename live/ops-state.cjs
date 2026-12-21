@@ -303,6 +303,9 @@ function opsHealthSummary(ops) {
   if (Number.isFinite(o.updateCycleMs) && o.updateCycleMs > 300000) warns.push('updateCycle ' + Math.round(o.updateCycleMs / 1000) + 's');
   const stats = recoveryStats(o.recoveryHistory);
   if (stats.count && stats.maxMs > 120000) warns.push('recovery max ' + Math.round(stats.maxMs / 1000) + 's');
+  if (o.planner && !plannerLiveDecision(o.planner).enable) {
+    warns.push('planner chưa live: ' + plannerLiveDecision(o.planner).reasons[0]);
+  }
   if (warns.length) return { level: 'warn', line: warns.join(' · ') };
   return { level: 'ok', line: 'ops ổn' };
 }
@@ -340,6 +343,21 @@ function fileStampFromStat(stat) {
   return stat.mtimeMs + '\0' + stat.size + '\0' + stat.ino;
 }
 
+/* Gate for turning the lane-21 planner live: enough server-confirmed
+ * samples, bounded prediction error, positive measured EV delta, and no
+ * quarantined build. Anything else keeps shadow — knowing when NOT to act
+ * is part of knowing when to do what. */
+function plannerLiveDecision(m) {
+  const o = m || {};
+  const reasons = [];
+  if (!(o.effectiveSamples >= 20)) reasons.push('chưa đủ mẫu server-confirmed (' + (o.effectiveSamples || 0) + '/20)');
+  if (!(o.maeSamples >= 10)) reasons.push('chưa đủ mẫu MAE (' + (o.maeSamples || 0) + '/10)');
+  if (!(Number.isFinite(o.maeMinutes) && o.maeMinutes <= 5)) reasons.push('MAE chưa ≤5 phút');
+  if (!(o.evDelta > 0)) reasons.push('EV delta chưa dương');
+  if (o.quarantined) reasons.push('build đang quarantine');
+  return { enable: reasons.length === 0, reasons };
+}
+
 module.exports = {
   EXTENSION_FILES,
   extensionStampFromContents,
@@ -366,5 +384,6 @@ module.exports = {
   reconnectBackoff,
   profileKey,
   fileStampFromStat,
+  plannerLiveDecision,
   buildOpsStatus
 };

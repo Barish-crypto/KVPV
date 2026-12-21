@@ -494,6 +494,51 @@ function shadowRemainingWork(remaining, options = {}) {
     coverage: {jobs: jobs.length, estimated,
       ratio: jobs.length ? Math.round(estimated / jobs.length * 1000) / 1000 : 1}};
 }
+// LIVE planner consumer (Abigail 2026-12-21: planner shadow -> live, and
+// "bot van hay bo bai"): the global brain arbitrates the current farm/train
+// spot against candidate work. Farm is rank 40 inside P1. While a target
+// exists and real progress (target HP dropping / kill / target change) is
+// fresher than the 30s stall window, ONLY strictly higher-rank real work
+// preempts (event 5, quest/daily/scene/beast-reward 30, red-dot 35).
+// Weak/upcoming signals (boss ETA, ui lease, mandatory farm rest) never
+// pull a progressing bot off its bai. No target, or >=30s without
+// progress, yields/rest as before. Panel/user-UI pause in place (user
+// owns the screen) but do not count as leaving the spot.
+const FARM_SIGNAL_RANK={event:5,quest:30,daily:30,scene_lease:30,
+  beast_reward:30,red_dot:35,beast_eta:45,team_eta:45,ui_lease:50,
+  farm_rest:40,panel:0,user_ui:0};
+let plannerLive={decisions:0,holds:0,yields:0,last:null,holdBySignal:{}};
+function arbitrateWork(input={}){
+  const signal=String(input.signal??'').slice(0,40);
+  const stallMs=clampInt(input.stallMs,1000,30000,30000);
+  const progressAgeMs=Number(input.progressAgeMs);
+  const hasTarget=input.hasTarget===true;
+  const progressing=hasTarget&&Number.isFinite(progressAgeMs)&&progressAgeMs<stallMs;
+  const rank=FARM_SIGNAL_RANK[signal]??50;
+  let action,reason;
+  if(!signal){action='hold';reason='no_candidate_work';}
+  else if(signal==='panel'||signal==='user_ui'){action='yield';reason='user_owns_screen_pause_in_place';}
+  else if(progressing&&rank<40){action='yield';reason='higher_rank_real_work';}
+  else if(progressing){action='hold';reason='progressing_target_hold_bai';}
+  else if(hasTarget){action='yield';reason='stall_30s_no_progress';}
+  else{action='yield';reason='no_target';}
+  plannerLive.decisions++;
+  if(action==='hold'){plannerLive.holds++;
+    plannerLive.holdBySignal[signal]=(plannerLive.holdBySignal[signal]||0)+1;}
+  else plannerLive.yields++;
+  plannerLive.last={signal,rank,currentRank:40,hasTarget,progressing,
+    progressAgeMs:Number.isFinite(progressAgeMs)?Math.round(progressAgeMs):null,
+    stallMs,action,reason,at:Date.now()};
+  return {...plannerLive.last,planner:'live'};
+}
+// Live order for remainingWork(): same mapping as shadow, but the planned
+// order is now the consumer-facing order (mode:'live'), not a measurement.
+function livePlanRemainingWork(remaining,options={}){
+  return {...shadowRemainingWork(remaining,options),mode:'live'};
+}
+function plannerLiveStatus(){return {mode:'live',decisions:plannerLive.decisions,
+  holds:plannerLive.holds,yields:plannerLive.yields,
+  holdBySignal:{...plannerLive.holdBySignal},last:plannerLive.last};}
 // Decision-math primitives feeding planJobs (lane 21, from client audit):
 // expected value from a config probability table (never assume uniform),
 // uniform integer without the native getRandomInt endpoint bias, squared
@@ -1232,7 +1277,7 @@ export function initialize() {
   W.__KVPV_BOT_MANAGER_STAMP=stamp;
   W.KVPV_ATTRIBUTION=attribution;W.KVPV_REWARD_GUARD=rewardGuard;
   W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop, attribution, rewardGuard,
-    tierOf, rankOf, priorityOf, effectivePriority, planJobs, shadowRemainingWork, decision, tiers, orderByTier, acquire, release, holder, canRun,
+    tierOf, rankOf, priorityOf, effectivePriority, planJobs, shadowRemainingWork, livePlanRemainingWork, arbitrateWork, plannerLiveStatus, decision, tiers, orderByTier, acquire, release, holder, canRun,
     registerHealth, unregisterHealth, heartbeat, healthSweep, healthStatus, netStatus,
     buildStamp:stamp});
 }

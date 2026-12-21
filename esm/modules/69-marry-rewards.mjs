@@ -109,7 +109,11 @@ function remainingWork(){const items=[];try{const model=m();
   if(Number.isSafeInteger(id)&&id>0&&model?.getSegAwdState?.(id)===0)
    items.push({id:'marry-rank:'+id,label:'Tiên Duyên hạng '+id,state:'actionable',reason:'claimable',nextAt:null,owner:'marry'});}
 }catch{}return{source:'marry',actor,at:Date.now(),ttlMs:5000,enabled:true,manualOff:false,quality:'ok',unknownReason:null,items};}
-W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,remainingWork,status:__captureESMFunction((__esmLocal6=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,pending:S.pending,sent:[...S.sent].slice(-200),attempts:[...S.attempts].slice(-200),deferKey:S.deferKey,exhaustedAt:[...S.exhaustedAt],requests:S.requests,confirmed:S.confirmed,seasonAt:S.seasonAt,seasonTries:S.seasonTries}))),"_handoff")});
+W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,remainingWork,status:__captureESMFunction((__esmLocal6=(()=>{let marry=null;try{const model=m();const d=model?.getDailyState?.();
+ marry={married:Array.isArray(model?.getWifeInfo?.()),mateOnline:Array.isArray(model?.getWifeInfo?.())&&Number(model.getWifeInfo()[3])===0,seasonClaimable:model?.hasLastTimeReward?.()===true,
+  dailyClaimable:Number(d?.seg)>0&&d?.state===0&&model?.hasDailyAwd?.()===true,
+  rankClaimable:(model?.getSegAwdInfos?.()??[]).filter(row=>model?.getSegAwdState?.(Number(row?.[0]))===0).length};}catch{}
+ return {enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending,marry,allowKNB:false};})),"status"),_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,pending:S.pending,sent:[...S.sent].slice(-200),attempts:[...S.attempts].slice(-200),deferKey:S.deferKey,exhaustedAt:[...S.exhaustedAt],requests:S.requests,confirmed:S.confirmed,seasonAt:S.seasonAt,seasonTries:S.seasonTries}))),"_handoff")});
 
 S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,2000);tick();
 

@@ -101,6 +101,12 @@ export function snapshotFromNative({ user, fightModel, governor, at, build, expN
     isDead: user?.isDead,
     vipLevel: user?.vipLevel ?? user?.curSvipLv,
     contri: user?.contri,
+    occ: user?.occ,
+    attrs: user?.attrs,
+    items: user?.items,
+    ranks: user?.ranks,
+    serverId: user?.serverId ?? user?.zoneId,
+    mailPending: user?.mailPending ?? user?.hasEml,
     resources,
     lag: governor ?? {},
     build,
@@ -161,6 +167,13 @@ export function normalizeSnapshot(raw) {
       if (n !== null && n >= 0) resources[cleanText(key, 40)] = n;
     }
   }
+  const ranks = {};
+  if (s.ranks && typeof s.ranks === 'object') {
+    for (const [k, v] of Object.entries(s.ranks).slice(0, 16)) {
+      const n = num(v);
+      if (n !== null && n > 0) ranks[cleanText(k, 40)] = n;
+    }
+  }
   const lag = s.lag && typeof s.lag === 'object' ? s.lag : {};
   return {
     at: parseTime(s.at ?? s.generatedAt),
@@ -180,7 +193,31 @@ export function normalizeSnapshot(raw) {
     isDead: typeof s.isDead === 'boolean' ? s.isDead : null,
     vipLevel: num(s.vipLevel ?? s.curSvipLv),
     contri: num(s.contri),
+    occ: num(s.occ),
+    serverId: num(s.serverId ?? s.zoneId),
+    mailPending: typeof (s.mailPending ?? s.hasEml) === 'boolean' ? (s.mailPending ?? s.hasEml) : null,
+    attrs: (() => {
+      const out = {};
+      if (s.attrs && typeof s.attrs === 'object') {
+        for (const [k, v] of Object.entries(s.attrs).slice(0, 32)) {
+          const n = num(v);
+          if (n !== null) out[cleanText(k, 40)] = n;
+        }
+      }
+      return out;
+    })(),
+    items: (() => {
+      const out = {};
+      if (s.items && typeof s.items === 'object') {
+        for (const [k, v] of Object.entries(s.items).slice(0, 64)) {
+          const n = num(v);
+          if (n !== null && n >= 0) out[cleanText(k, 40)] = n;
+        }
+      }
+      return out;
+    })(),
     resources,
+    ranks,
     lag: {
       probeDriftMs: num(lag.probeDriftMs ?? lag.probeDriftEmaMs),
       driftMs: num(lag.driftMs ?? lag.driftEmaMs),
@@ -361,6 +398,9 @@ export function summarizeProgress(input = {}, options = {}) {
     warnings.push(`Build đổi giữa kỳ (${first.build} → ${last.build}) — delta trộn hai bản bot.`);
   }
   if (unresolved > 0) warnings.push(`${unresolved} sự cố chưa ghi kết quả hồi phục.`);
+  if (last && last.mailPending === true) {
+    warnings.push('Cuối kỳ còn thư chưa nhận (hasEml) — thưởng thụ động đang nằm trong hộp thư.');
+  }
   for (const key of ['ingot', 'xj']) {
     const r = resources[key];
     if (r && r.delta !== null && r.delta < 0) {
@@ -417,6 +457,49 @@ export function summarizeProgress(input = {}, options = {}) {
     },
     lag,
     byMap: progressByMap(snapshots),
+    mail: {
+      pendingSnapshots: snapshots.filter((x) => x.mailPending === true).length,
+      pendingAtEnd: last?.mailPending ?? null,
+    },
+    rankDeltas: (() => {
+      const out = {};
+      if (first && last) {
+        for (const key of Object.keys(last.ranks ?? {})) {
+          if (first.ranks && first.ranks[key] !== undefined) {
+            // Hạng nhỏ hơn = tốt hơn; delta âm là leo hạng.
+            out[key] = last.ranks[key] - first.ranks[key];
+          }
+        }
+      }
+      return out;
+    })(),
+    itemDeltas: (() => {
+      const out = {};
+      if (first && last) {
+        const keys = new Set([...Object.keys(first.items ?? {}), ...Object.keys(last.items ?? {})]);
+        for (const key of keys) {
+          out[key] = (last.items?.[key] ?? 0) - (first.items?.[key] ?? 0);
+        }
+      }
+      return out;
+    })(),
+    attrDeltas: (() => {
+      const out = {};
+      if (first && last) {
+        for (const key of Object.keys(last.attrs ?? {})) {
+          if (first.attrs && first.attrs[key] !== undefined) {
+            out[key] = last.attrs[key] - first.attrs[key];
+          }
+        }
+      }
+      return out;
+    })(),
+    context: {
+      occ: last?.occ ?? first?.occ ?? null,
+      occChanged: Boolean(first && last && first.occ !== null && last.occ !== null && first.occ !== last.occ),
+      serverId: last?.serverId ?? first?.serverId ?? null,
+      serverChanged: Boolean(first && last && first.serverId !== null && last.serverId !== null && first.serverId !== last.serverId),
+    },
     guild: {
       contriFrom: first?.contri ?? null,
       contriTo: last?.contri ?? null,
@@ -560,6 +643,9 @@ export function buildShortReport(summary) {
   } else {
     lines.push('Kỳ: chưa có snapshot.');
   }
+  if (summary.context && summary.context.occ !== null) {
+    lines.push(`- Nghề (occ): ${summary.context.occ}${summary.context.occChanged ? ' (đổi trong kỳ)' : ''}`);
+  }
   lines.push(
     `- Cấp: ${fmt(p.level.from)} → ${fmt(p.level.to)} (${signed(p.level.delta)}), ` +
     `EXP +${fmt(p.exp.gained)}${p.exp.perHour !== null ? ` (${fmt(p.exp.perHour)}/giờ)` : ''}` +
@@ -576,6 +662,17 @@ export function buildShortReport(summary) {
   if (summary.guild && summary.guild.contriDelta !== null) {
     lines.push(`- Cống hiến bang: ${fmt(summary.guild.contriFrom)} → ${fmt(summary.guild.contriTo)} (${signed(summary.guild.contriDelta)}` +
       (summary.guild.contriPerDay !== null ? `, ${fmt(summary.guild.contriPerDay)}/ngày` : '') + ')');
+  }
+  const rankMoves = Object.entries(summary.rankDeltas ?? {}).filter(([, d]) => d !== 0);
+  if (rankMoves.length) {
+    lines.push(`- Xếp hạng: ${rankMoves.map(([k, d]) => `${k} ${d < 0 ? `leo ${-d}` : `tụt ${d}`}`).join(', ')}`);
+  }
+  const itemGains = Object.entries(summary.itemDeltas ?? {})
+    .filter(([, d]) => d !== 0)
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))
+    .slice(0, 5);
+  if (itemGains.length) {
+    lines.push(`- Vật phẩm đổi nhiều nhất: ${itemGains.map(([k, d]) => `${k} ${signed(d)}`).join(', ')}`);
   }
   const resourceLines = Object.entries(p.resources)
     .map(([key, v]) => `${key} ${signed(v.delta)}`);

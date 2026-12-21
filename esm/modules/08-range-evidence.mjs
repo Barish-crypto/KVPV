@@ -1526,16 +1526,37 @@ if(descriptor.set)descriptor.set(value);else base=value;}});}
 
   const selectedBasic=__captureESMFunction((__esmLocal92=(id=>tqFive?.active()?tqFive.ids().includes(Number(id)):!excludedBasics.has(Number(id))&&(!mixed.primary||!mixed.rotation.length||mixed.rotation.includes(Number(id))))),"selectedBasic");
 
+  function strongestThId(){let best=null,bestMean=-Infinity;
+    for(const [id,x] of cosmic.thMeasured)if(x.hits>=2){const m=x.damage/x.hits;
+      if(m>bestMean){bestMean=m;best=id;}}
+    return best;}
+  function skillObservations(){const out=[];
+    for(const [id,x] of cosmic.thMeasured)out.push({id,hits:x.hits,meanDamage:x.hits?x.damage/x.hits:null});
+    return out;}
+  function dedupeConcat(a,b){const seen=new Set(),out=[];
+    for(const v of a)if(!seen.has(v)){seen.add(v);out.push(v);}
+    for(const v of b)if(!seen.has(v)){seen.add(v);out.push(v);}
+    return out;}
+  function sortedSet(set){const out=[];for(const v of set)out.push(v);out.sort((a,b)=>a-b);return out;}
+  function heldIds(){const out=[];for(const id of basicRetry.hold.keys())out.push(id);return out;}
+  function numberIds(list){const out=[];for(const v of list)out.push(Number(v));return out;}
+  function gapIdsOf(sel,excludeJump=true){const set=new Set();
+    for(const row of [sel?._Let,sel?._ket]){const id=Number(row?.[0]);
+      if(id>0&&(!excludeJump||!JUMP_SKILL_SET.has(id)))set.add(id);}
+    return set;}
+  function rowIdsSig(rows){let sig='';for(const r of (Array.isArray(rows)?rows:[]))sig+=(sig?',':'')+(Number(r?.[0])||0);return sig;}
   let learnedBasicsCache=null,learnedBasicsSig='';
   function learnedBasics(){
     const s=role().s,active=s?._rtt??[],common=s?._wet??[];
     // basicRotation()/primaryBasicId() rebuild this every ask from the same
     // native rows; the result only depends on the row id sequence and
     // whether tqFive is active.
-    const sig=(tqFive?.active()?1:0)+'/'+active.map(r=>Number(r?.[0])||0).join(',')+'|'+common.map(r=>Number(r?.[0])||0).join(',');
+    const sig=(tqFive?.active()?1:0)+'/'+rowIdsSig(active)+'|'+rowIdsSig(common);
     if(learnedBasicsCache&&sig===learnedBasicsSig)return learnedBasicsCache.slice();
-    const out=[...new Set(active.concat(common).map(r=>Number(r?.[0]))
-      .filter(id=>isBasic(id)&&(tqFive?.active()||!excludedBasics.has(id))))].sort((a,b)=>a-b);
+    const outSet=new Set();
+    for(const r of active.concat(common)){const id=Number(r?.[0]);
+      if(isBasic(id)&&(tqFive?.active()||!excludedBasics.has(id)))outSet.add(id);}
+    const out=sortedSet(outSet);
     learnedBasicsCache=out;learnedBasicsSig=sig;
     return out.slice();
   }
@@ -1892,7 +1913,7 @@ __esmLocal157=candidate;
     return (m==='BOSS_SKILL_SCAN'||m==='BOSS_SKILL')&&scopeStatus()?.kind===STAGE_KIND;
   })),"tianQuanThMode");
   function tuyetHocCalibration(occ=ST.targetOcc){
-    const roster=skillNames().map(__captureESMFunction((__esmLocal163=(x=>Number(x.id))),"")).filter(isTuyetHocSkill);
+    const roster=[];for(const x of skillNames()){const id=Number(x.id);if(isTuyetHocSkill(id))roster.push(id);}
     const rows=roster.map(__captureESMFunction((__esmLocal164=(id=>{const c=calibRow(id)||{hits:0,attempts:0,unconfirmed:0,damage:0,proofs:0,distance:0};return {id,hits:c.hits,attempts:c.attempts,unconfirmed:c.unconfirmed,
       averageDamage:c.hits?c.damage/c.hits:0,damagePerAttempt:c.attempts?c.damage/c.attempts:0,
       verified:c.proofs>=CFG.minCastConfirmations,verifiedDistance:c.distance};})),""));
@@ -1908,10 +1929,14 @@ __esmLocal157=candidate;
     // Keep the old per-attempt winner for A/B, but lock on the UCB winner
     // among the SAME verified rows. Two lucky hits used to beat a better-sampled
     // skill; the UCB prior/bonus prevents that without relaxing the evidence gate.
-    const ucbRows=thUcbRank(roster),ucbById=new Map(ucbRows.map(r=>[r.id,r]));
-    const ucbBest=eligible.map(x=>({...x,ucb:ucbById.get(x.id)}))
-      .filter(x=>x.ucb&&x.ucb.score>0)
-      .sort((a,b)=>b.ucb.score-a.ucb.score||b.damagePerAttempt-a.damagePerAttempt||a.id-b.id)[0]??null;
+    const ucbRows=thUcbRank(roster),ucbById=new Map();
+    for(const r of ucbRows)ucbById.set(r.id,r);
+    let ucbBest=null;
+    for(const x of eligible){const ucb=ucbById.get(x.id);if(!ucb||ucb.score<=0)continue;
+      if(!ucbBest||ucb.score>ucbBest.ucb.score||ucb.score===ucbBest.ucb.score&&
+        (x.damagePerAttempt>ucbBest.damagePerAttempt||
+         x.damagePerAttempt===ucbBest.damagePerAttempt&&x.id<ucbBest.id))
+        ucbBest={...x,ucb};}
     return {complete,locked:thCalibration.autoLocked,selectedSkillId:thCalibration.skillId,
       minHitsPerSkill:thCalibration.minHitsPerSkill,rows,best:eligible[0]??null,
       ucbBest:ucbBest?{id:ucbBest.id,score:ucbBest.ucb.score,mean:ucbBest.ucb.mean,attempts:ucbBest.attempts}:null,
@@ -2019,7 +2044,7 @@ __esmLocal175=tqActiveExtraIds;
     const cloakSet=new Set();
     for(const row of rows){const id=Number(row?.[0]??row?.id??row);
       if(Number.isSafeInteger(id)&&id>=3901&&id<=3925&&varietySafe(id))cloakSet.add(id);}
-    cloakIllusion.ids=[...cloakSet].sort((a,b)=>a-b);
+    cloakIllusion.ids=sortedSet(cloakSet);
     return cloakIllusion.ids;
   }
   const cloakIllusionId=__captureESMFunction((id=>cloakIllusion.enabled&&(refreshCloakIllusion(),cloakIllusion.ids.includes(Number(id)))),"cloakIllusionId");
@@ -2228,11 +2253,11 @@ __esmLocal175=tqActiveExtraIds;
   function tqLearnedTuyetHocIds(){
     const rows=role().s?._rtt??[];
     const learned=(typeof _vX!=='undefined'?_vX?.ins?.skills:null)??W._vX?.ins?.skills??(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.skills??[];
-    const sig=scene()+'|'+(Array.isArray(rows)?rows:[]).map(r=>Number(r?.[0])).join(',')+'|'+(Array.isArray(learned)?learned.map(r=>Number(r?.[0])).join(','):'');
+    const sig=scene()+'|'+rowIdsSig(rows)+'|'+(Array.isArray(learned)?rowIdsSig(learned):'');
     if(tqLearnedCache&&sig===tqLearnedSig)return tqLearnedCache.slice();
     const fromRows=[];for(const row of (Array.isArray(rows)?rows:[]))if(tqTuyetHocOwned(row))fromRows.push(Number(row[0]));
     const fromLearned=[];for(const row of (Array.isArray(learned)?learned:[])){const id=Number(row?.[0]);if(catalogActiveId(id)&&varietySafe(id))fromLearned.push(id);}
-    const out=[...new Set(fromRows.concat(fromLearned))].sort((a,b)=>a-b);
+    const out=sortedSet(new Set(fromRows.concat(fromLearned)));
     tqLearnedCache=out;tqLearnedSig=sig;return out.slice();
   }
   function tqActiveRowReady(row,now=Date.now()){
@@ -2498,7 +2523,7 @@ __esmLocal175=tqActiveExtraIds;
     if(config.basicOrder!==undefined){
       if(!Array.isArray(config.basicOrder)||config.basicOrder.length<1||config.basicOrder.length>SKILL_CATALOG_BASIC_IDS.length)
         throw Error('Combo basicOrder must be a non-empty catalog basic id list');
-      const normalized=config.basicOrder.map(Number);
+      const normalized=numberIds(config.basicOrder);
       if(!normalized.every(catalogBasicId)||new Set(normalized).size!==normalized.length)
         throw Error('Combo basicOrder must contain unique catalog basic ids');
       comboPolicy.basicOrder=Object.freeze(normalized);
@@ -2506,7 +2531,7 @@ __esmLocal175=tqActiveExtraIds;
     if(config.thOrder!==undefined){
       if(!Array.isArray(config.thOrder)||config.thOrder.length<1||config.thOrder.length>SKILL_CATALOG_ACTIVE_IDS.length)
         throw Error('Combo thOrder must be a non-empty catalog active id list');
-      const normalized=config.thOrder.map(Number);
+      const normalized=numberIds(config.thOrder);
       if(!normalized.every(catalogActiveId)||new Set(normalized).size!==normalized.length)
         throw Error('Combo thOrder must contain unique catalog active ids');
       comboPolicy.thOrder=Object.freeze(normalized);
@@ -2536,7 +2561,7 @@ __esmLocal175=tqActiveExtraIds;
       if(config.burst.activeOrder!==undefined){
         if(!Array.isArray(config.burst.activeOrder)||config.burst.activeOrder.length<1||config.burst.activeOrder.length>SKILL_CATALOG_ACTIVE_IDS.length)
           throw Error('Combo burst.activeOrder must be a non-empty catalog active id list');
-        const normalized=config.burst.activeOrder.map(Number);
+        const normalized=numberIds(config.burst.activeOrder);
         if(!normalized.every(catalogActiveId)||new Set(normalized).size!==normalized.length)
           throw Error('Combo burst.activeOrder must contain unique catalog active ids');
         comboPolicy.burstActiveOrder=Object.freeze(normalized);
@@ -2636,15 +2661,15 @@ __esmLocal175=tqActiveExtraIds;
     // state; an identical signature means identical telemetry (holy proc
     // appearance changes the id sequence), so just refresh the timestamp.
     const sig=scene()+'/'+(formTransformed()?1:0)+'/'+
-      active.map(row=>Number(row?.[0])||0).join(',')+'|'+
-      common.map(row=>Number(row?.[0])||0).join(',')+'|'+
+      rowIdsSig(active)+'|'+
+      rowIdsSig(common)+'|'+
       Number(selector?._Let?.[0]||0)+','+Number(selector?._ket?.[0]||0);
     if(sig===comboCaptureSig){nativeOrderState.at=Date.now();return !nativeOrderState.fallback;}
     comboCaptureSig=sig;
     const varietyAllowed=varietySafe;
     const tuyet=id=>catalogActiveId(id)&&varietyAllowed(id);
     const thuong=id=>catalogBasicId(id)&&varietyAllowed(id);
-    const gapIds=new Set([Number(selector?._Let?.[0]),Number(selector?._ket?.[0])].filter(id=>id>0&&!JUMP_SKILL_SET.has(id)));
+    const gapIds=gapIdsOf(selector);
     // Keep the raw native order in telemetry; finishBasicOrder() only applies
     // when this order is consumed as a combo fallback.
     const basic=nativeIdsFromRows(active.concat(common),id=>thuong(id)&&!gapIds.has(id));
@@ -3042,14 +3067,15 @@ __esmLocal175=tqActiveExtraIds;
     // narrows the offer list and never forces a cast.
     const rotation=W.KVPV_SKILL_PACKAGE?.rotation;
     const rotStrict=rotation?.strict===true;
-    const rotBasic=rotStrict&&Array.isArray(rotation.basicIds)?rotation.basicIds.map(Number):null;
-    const rotTh=rotStrict&&Array.isArray(rotation.thIds)?rotation.thIds.map(Number):null;
+    const rotBasic=rotStrict&&Array.isArray(rotation.basicIds)?numberIds(rotation.basicIds):null;
+    const rotTh=rotStrict&&Array.isArray(rotation.thIds)?numberIds(rotation.thIds):null;
     const rotBasicSet=rotBasic?new Set(rotBasic):null,rotThSet=rotTh?new Set(rotTh):null;
     const thOrder=Array.isArray(comboPolicy.thOrder)?comboPolicy.thOrder:defaultThOrder;
-    const nativeThIds=nativeIdsFromRows(active,tuyet).filter(id=>!rotThSet||rotThSet.has(id));
-    const learnedThIds=nativeIdsFromRows(learned,tuyet).filter(id=>!rotThSet||rotThSet.has(id));
+    const tuyetRot=id=>tuyet(id)&&(!rotThSet||rotThSet.has(id));
+    const nativeThIds=nativeIdsFromRows(active,tuyetRot);
+    const learnedThIds=nativeIdsFromRows(learned,tuyetRot);
     const thBase=rotTh||(comboPolicy.source==='native'&&nativeThIds.length?nativeThIds:thOrder);
-    const thIds=orderByBase([...new Set(nativeThIds.concat(learnedThIds))],thBase);
+    const thIds=orderByBase(dedupeConcat(nativeThIds,learnedThIds),thBase);
     // STRICT used to gate only selectSkill(). fastCast() asks this sweep
     // directly, so the highest-damage skill still shared turns with every
     // other Tuyet Hoc. Prefer the locked skill; while calibration is still
@@ -3096,19 +3122,20 @@ __esmLocal175=tqActiveExtraIds;
     // Rank the fallback by UCB (damage per attempt + bounded exploration), so a
     // strong but under-sampled skill still gets a few slots and a row that spent
     // its attempt budget without a hit drops to the tail.
-    ST.thColdTail=ucbRank.filter(r=>r.dead).length;
-    const thRanked=ucbRank.map(r=>r.id);
-    const sweepIds=preferredTh>0&&thRanked.includes(preferredTh)?[preferredTh,...thRanked.filter(id=>id!==preferredTh)]:thRanked;
+    ST.thColdTail=0;const thRanked=[];let hasPreferred=false;
+    for(const r of ucbRank){if(r.dead)ST.thColdTail++;thRanked.push(r.id);if(r.id===preferredTh)hasPreferred=true;}
+    let sweepIds=thRanked;
+    if(preferredTh>0&&hasPreferred){sweepIds=[preferredTh];
+      for(const id of thRanked)if(id!==preferredTh)sweepIds.push(id);}
     pace.burstKey=null;
     // The native jump/sprint selector rows mark 8006 too; keep it eligible as
     // the configured combo jump while still excluding any other native gap skill.
-    const gapIds=new Set([Number(selector._Let?.[0]),Number(selector._ket?.[0])].filter(id=>id>0&&!JUMP_SKILL_SET.has(id)));
-    const nativeBasicIds=nativeIdsFromRows(active.concat(common),id=>thuongId(id)&&!gapIds.has(id))
-      .filter(id=>!rotBasicSet||rotBasicSet.has(id));
+    const gapIds=gapIdsOf(selector);
+    const nativeBasicIds=nativeIdsFromRows(active.concat(common),id=>thuongId(id)&&!gapIds.has(id)&&(!rotBasicSet||rotBasicSet.has(id)));
     const thuongIds=nativeBasicIds.slice();
     const baseBasic=rotBasic||(comboPolicy.source==='native'&&nativeBasicIds.length?nativeBasicIds:comboPolicy.basicOrder);
     const readyBasic=comboReadyRows(thuongIds,active,common,now);
-    const readyIds=[...readyBasic.keys()];
+    const readyIds=[];for(const id of readyBasic.keys())readyIds.push(id);
     // A controller that owns per-target evidence may supply its own ranking.
     // It only reorders already-ready native rows; the shared policy/native order
     // remains the fallback and every candidate is still validated by the native selector.
@@ -3980,7 +4007,11 @@ __esmLocal188=expire;
 
   
 
-  function supportedDistance(occ,id){const a=(ST.evidence.get(key(occ,id))||[]).map(__captureESMFunction((__esmLocal190=(x=>Math.min(x.castDistance,x.hitDistance))),"")).sort(__captureESMFunction((__esmLocal191=((a,b)=>b-a)),""));return a[CFG.minCastConfirmations-1]??0;}
+  function supportedDistance(occ,id){
+    const ev=ST.evidence.get(key(occ,id))||[],need=CFG.minCastConfirmations;
+    const top=[];for(const x of ev){const v=Math.min(x.castDistance,x.hitDistance);
+      let i=top.length;while(i>0&&top[i-1]<v)i--;if(i<need){top.splice(i,0,v);if(top.length>need)top.length=need;}}
+    return top[need-1]??0;}
 __esmLocal189=supportedDistance;
 
 
@@ -4861,12 +4892,13 @@ __esmLocal247=listen;
 
   
 
+  function orderIndexOf(order){const m=new Map();for(let i=0;i<order.length;i++)m.set(Number(order[i]),i);return m;}
   function selectBasic(native,selector,all,mode,occ,d){
 
     const basicWait=tqFive?.active()?tqFive.wait():mixed.basicPaceMs,now=Date.now(),trial=cooldownForce.enabled&&(tqFive?.active()||mixed.enabled)&&basicWait!==null;
 
     const rotation=basicRotation(),order=rotation.slice(mixed.rotationCursor).concat(rotation.slice(0,mixed.rotationCursor));
-    const orderIndex=new Map(order.map((id,i)=>[Number(id),i]));
+    const orderIndex=orderIndexOf(order);
     const basicFallback=__captureESMFunction((__esmLocal258=((a,b)=>{
       if(basicSolo4100Active()){
         const ai=basicSolo4100Prior.indexOf(Number(a[0])),bi=basicSolo4100Prior.indexOf(Number(b[0]));
@@ -4898,7 +4930,9 @@ __esmLocal247=listen;
       })),""));
     if(cosmicActive()&&!thGap.picking)cosmicRank(rows,'basic',basicFallback);
 
-    const nativeBasicReady=new Set(all.filter(__captureESMFunction((__esmLocal263=(row=>catalogBasicId(row?.[0])&&Number.isFinite(Number(row?.[1]))&&Number(row[1])<now)),"")).map(__captureESMFunction((__esmLocal264=(row=>Number(row[0]))),"")));
+    const nativeBasicReady=new Set();
+    for(const row of all)if(catalogBasicId(row?.[0])&&Number.isFinite(Number(row?.[1]))&&Number(row[1])<now)
+      nativeBasicReady.add(Number(row[0]));
     const id=Number(guardedNative(native,selector,[rows,[],mode]));
     // The rotation advances in the selector hook, on the cast that is actually
     // issued. Advancing here too would double-count every basic of the block.
@@ -4980,7 +5014,7 @@ __esmLocal257=selectBasic;
         ST.thReadyCount=thIds.length;
         const rest=pilot4100THOnly()?[]:ready.filter(row=>tqSkillThuong(row?.[0]));
         const thuongSeen=new Set();
-        const gapIds=new Set([Number(this._Let?.[0]),Number(this._ket?.[0])].filter(id=>id>0));
+        const gapIds=gapIdsOf(this,false);
         const thuong=pilot4100THOnly()?[]:(Array.isArray(active)?active:[]).concat(Array.isArray(common)?common:[]).filter(row=>{const id=Number(row?.[0]);if(!tqThuongRowReady(row,now)||gapIds.has(id)||thuongSeen.has(id))return false;thuongSeen.add(id);return true;});
         if(!thIds.length&&!rest.length&&!thuong.length)return -1;
         const basicStreak=Number(ST.tqBasicStreak)||0;
@@ -5204,10 +5238,11 @@ __esmLocal257=selectBasic;
 
       // Rows and their cooldown timestamps are never copied or rewritten.
 
-      const roster=skillNames().map(__captureESMFunction((__esmLocal283=(x=>x.id)),"")).filter(__captureESMFunction((__esmLocal284=(id=>!thModeNow||isTuyetHocSkill(Number(id)))),"")),offset=roster.length?ST.skillCursor%roster.length:0;
+      const roster=[];for(const x of skillNames())if(!thModeNow||isTuyetHocSkill(Number(x.id)))roster.push(x.id);
+      const offset=roster.length?ST.skillCursor%roster.length:0;
 
       const order=roster.slice(offset).concat(roster.slice(0,offset));
-      const orderIndex=new Map(order.map((id,i)=>[Number(id),i]));
+      const orderIndex=orderIndexOf(order);
 
 
       // Damage per ATTEMPT, not per landed hit. A skill that is dodged or
@@ -5326,7 +5361,10 @@ __esmLocal257=selectBasic;
 
         if(animationPlaying(this)&&basicTailReady())ST.basicTailReleases++;
 
-        const roster=skillNames().map(__captureESMFunction((__esmLocal291=(x=>x.id)),""));if(!isBasic(id)&&!(tqTowerSkillScope()&&tqLiveSelection(id)))ST.skillCursor=Math.max(0,roster.indexOf(id)+1);
+        ST.lastInvocation=Date.now();ST.lastDispatchAt=ST.lastInvocation;ST.ownerFailStreak=0;
+
+        let rosterIndex=-1;{let i=0;for(const x of skillNames()){if(x.id===id){rosterIndex=i;break;}i++;}}
+        if(!isBasic(id)&&!(tqTowerSkillScope()&&tqLiveSelection(id)))ST.skillCursor=Math.max(0,rosterIndex+1);
 
         if(mixed.enabled){const order=basicRotation();if(order.includes(id))mixed.rotationCursor=(order.indexOf(id)+1)%order.length;mixed.primaryStreak=catalogBasicId(id)?mixed.primaryStreak+1:0;mixed.wantBasic=(mixed.primary?(mixed.hitQuota!==null?mixed.confirmedSinceTH<mixed.hitQuota:mixed.primaryStreak<basicQuota()):!catalogBasicId(id))&&!mixed.suspended;if(catalogBasicId(id))mixed.attempts++;}
 
@@ -6338,6 +6376,10 @@ __esmLocal293=tick;
   // getCfgBySkillIdAndLv lookup and a string alloc per id, on every ask. Only
   // status() publishes the names (nativeTuyetHoc / confirmedSkills), so only it
   // asks for them.
+  function copySkillNames(list){const out=[];for(const x of list)out.push({id:x.id,name:x.name});return out;}
+  function candidateIds(active,common){const set=new Set();
+    for(const x of active.concat(common)){const id=Number(x?.[0]);if(candidate(id))set.add(id);}
+    const out=[];for(const v of set)out.push(v);return out;}
   let skillNamesCache=null,skillNamesSig='';
   function skillNames(withName=false){
     if(__getKVPV19()?.transformed?.())return __callKVPV4();
@@ -6345,13 +6387,13 @@ __esmLocal293=tick;
     // Roster rebuild per ask/status from the same native rows; cache the
     // id-only form by row-id signature (named form stays uncached).
     if(!withName){
-      const sig=active.map(x=>Number(x?.[0])||0).join(',')+'|'+common.map(x=>Number(x?.[0])||0).join(',');
-      if(skillNamesCache&&sig===skillNamesSig)return skillNamesCache.map(x=>({...x}));
-      const ids=[...new Set(active.concat(common).map(x=>Number(x?.[0])).filter(candidate))];
-      skillNamesCache=ids.map(id=>({id,name:''}));skillNamesSig=sig;
-      return skillNamesCache.map(x=>({...x}));
+      const sig=rowIdsSig(active)+'|'+rowIdsSig(common);
+      if(skillNamesCache&&sig===skillNamesSig)return copySkillNames(skillNamesCache);
+      const ids=candidateIds(active,common);
+      skillNamesCache=[];for(const id of ids)skillNamesCache.push({id,name:''});skillNamesSig=sig;
+      return copySkillNames(skillNamesCache);
     }
-    const ids=[...new Set((Array.isArray(active)?active:[]).concat(Array.isArray(common)?common:[]).map(x=>Number(x?.[0])).filter(candidate))];
+    const ids=candidateIds(active,common);
     return ids.map(id=>{let name='';try{const arr=(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.skills||[];const level=Number(arr.find(x=>Number(x?.[0])===id)?.[1])||1;name=String(W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,level)?.[2]||'');}catch(_){__getKVPV20()?.diagnostics?.record(_);}return {id,name};});
   }
 __esmLocal294=skillNames;
@@ -6470,7 +6512,7 @@ __esmLocal299=status;
           idlePct:Math.round(idle*10)/10,
           nativeRejectPct:r>0?Math.round(basicSlotSat.reject/r*1000)/10:0,regime};})(),basicLatency:{gapHoldMs:Math.round(basicLatency.gapHoldMs),chainHoldMs:Math.round(basicLatency.chainHoldMs),
         meanCastGapMs:basicLatency.castGapN>0?Math.round(basicLatency.castGapMs/basicLatency.castGapN):null,
-        minCastGapMs:basicLatency.castGapMin||null,castGaps:basicLatency.castGapN},dominantBasicPicks:Number(ST.dominantBasicPicks)||0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,basicFairCursor:Number(ST.basicFairCursor)||0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
+        minCastGapMs:basicLatency.castGapMin||null,castGaps:basicLatency.castGapN},dominantBasicPicks:Number(ST.dominantBasicPicks)||0,basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,basicFairCursor:Number(ST.basicFairCursor)||0,askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:{...(ST.scopeLoss??{})},basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:heldIds(),last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:[...excludedBasics],tianQuanFiveBasics:tqFive?.report()??null,
 
@@ -6480,8 +6522,8 @@ __esmLocal299=status;
         waitingReason:ST.lastReason,animationPlaying:animationPlaying(role().c),
         rankedTH:cosmic.thRanked,rankedBasic:cosmic.basicRanked,explorationChecks:cosmic.exploration,
         thColdTail:ST.thColdTail??0,thColdAttempts:TH_COLD.attempts,
-        strongestTH:[...cosmic.thMeasured].filter(__captureESMFunction((__esmLocal307=(([,x])=>x.hits>=2)),"")).sort(__captureESMFunction((__esmLocal308=((a,b)=>b[1].damage/b[1].hits-a[1].damage/a[1].hits)),""))[0]?.[0]??null,
-        skillObservations:[...cosmic.thMeasured].map(__captureESMFunction((__esmLocal309=(([id,x])=>({id,hits:x.hits,meanDamage:x.hits?x.damage/x.hits:null}))),"")),
+        strongestTH:strongestThId(),
+        skillObservations:skillObservations(),
         note:'Confirmed direct hits on current Boss; explores less-observed native-ready skills periodically. No cooldown modification.'},
       luoFeng:{enabled:luoFeng.enabled,active:luoFengActive(),profile:'LA_PHONG_DINH_PHONG',
         sampleWindow:luoFeng.sampleWindow,idleThresholdMs:luoFeng.idleThresholdMs,
@@ -7101,7 +7143,11 @@ __esmLocal326=performance;
     const impactModel=String(impact?.selectedBoss??'')===bossId?impact:null;
     const rows=(Array.isArray(selector?._rtt)?selector._rtt:[]).concat(Array.isArray(selector?._wet)?selector._wet:[]).slice(0,64);
     const trained=Array.isArray(castModel?.trained)?castModel.trained:[];
-    const ids=[...new Set([...rows.map(__captureESMFunction((__esmLocal340=(row=>Number(row?.[0]))),"")),...trained.map(__captureESMFunction((__esmLocal341=(row=>Number(row.skillId))),"")),Number(castModel?.pending?.skillId)].filter(__captureESMFunction((__esmLocal342=(id=>Number.isSafeInteger(id)&&id>0)),"")))].slice(0,32);
+    const ids=[];{const seen=new Set();
+      const add=id=>{if(Number.isSafeInteger(id)&&id>0&&!seen.has(id)&&ids.length<32){seen.add(id);ids.push(id);}};
+      for(const row of rows)add(Number(row?.[0]));
+      for(const row of trained)add(Number(row.skillId));
+      add(Number(castModel?.pending?.skillId));}
     const skills=ids.map(__captureESMFunction((__esmLocal343=(skillId=>{
       const live=read(__captureESMFunction((__esmLocal344=(()=>bc?._mvt?.(skillId))),"")),fallback=live?null:read(__captureESMFunction((__esmLocal345=(()=>W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(skillId,1))),"")),config=live??fallback;
       return {skillId,name:typeof config?.[2]==='string'?config[2]:null,configSource:live?'boss_native_config':fallback?'level_1_fallback_not_confirmed_boss_level':'unavailable',nativeRows:rows.filter(__captureESMFunction((__esmLocal346=(row=>Number(row?.[0])===skillId)),"")).map(raw),configRaw:raw(config),observedCastToDamageMs:snapshot(trained.find(__captureESMFunction((__esmLocal347=(row=>Number(row.skillId)===skillId)),""))?.castToImpactMs??[])};
@@ -7166,7 +7212,7 @@ __esmLocal355=setBasicPace;
       if(!Number.isFinite(n)||n<0||n>10000)throw Error('TH animation wait cap must be 0..10000 ms');
       CFG.thAnimMaxMs=n;if(n===0)thAnimClear();
     }
-    return {askMs:CFG.basicAskMs,holdMs:CFG.basicRetryMs,animMaxMs:CFG.thAnimMaxMs,fails:basicRetry.fails,skips:basicRetry.skips,held:[...basicRetry.hold.keys()],nativeCooldownPreserved:true};
+    return {askMs:CFG.basicAskMs,holdMs:CFG.basicRetryMs,animMaxMs:CFG.thAnimMaxMs,fails:basicRetry.fails,skips:basicRetry.skips,held:heldIds(),nativeCooldownPreserved:true};
   }
 
   // How long a momentarily missing target may hold the session open before the

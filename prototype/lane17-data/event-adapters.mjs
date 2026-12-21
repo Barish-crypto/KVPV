@@ -460,7 +460,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 3;
+export const INTEGRATION_VERSION = 4;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -536,6 +536,13 @@ export function buildIntegrationPack() {
       survival: 'summary.survival {minHpPct, deadSnapshots} — curHp/maxHp/isDead',
       online: 'human.perOnlineHour + recovery.incidentsPerOnlineHour — giờ online ước kẹp 2h/đoạn',
       era: 'progress.era.deltaPoints — mã hoá eraLevel*100+eraNum, notify 5060',
+      vip: 'summary.vip + cảnh báo tăng VIP (curSvipLv, đo-only)',
+      guild: 'summary.guild.contriPerDay — cống hiến bang/ngày',
+      spendWarning: 'KNB/Tiên Ngọc giảm sinh cảnh báo rà soát',
+      context: 'summary.context.occ — nghề _Y$[1]',
+      attrs: 'attrDeltas — thuộc tính config-driven bounded 32',
+      items: 'itemDeltas + top 5 vật phẩm đổi nhiều nhất',
+      ranks: 'rankDeltas — leo/tụt hạng theo module bounded 16',
       principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [
@@ -993,6 +1000,7 @@ export function buildWeeklyBrief({ csv = '', snapshot = null, powerTarget = null
   const delta = healthDelta(csv, { delimiter });
   const anomaly = findAnomalyDays(csv, { delimiter, threshold: anomalyThreshold });
   const streaks = detectStreaks(csv, { delimiter });
+  const attendance = attendanceRate(csv, { delimiter });
   const verdict = trend.days === 0
     ? 'Chưa có dữ liệu sổ ngày — chưa báo cáo được.'
     : trend.warnings.length
@@ -1005,9 +1013,12 @@ export function buildWeeklyBrief({ csv = '', snapshot = null, powerTarget = null
     trend.text.split('\n').slice(1).join('\n'),
     anomaly.anomalies.length ? anomaly.text : '',
     streaks.text,
+    attendance.ratePct !== null
+      ? `Chuyên cần: ${attendance.daysPresent}/${attendance.spanDays} ngày (${attendance.ratePct}%), chuỗi hiện tại ${attendance.currentStreak} ngày.`
+      : '',
     forecast.text,
   ].filter(Boolean).join('\n');
-  return { verdict, health, healthDelta: delta, trend, anomaly, streaks, forecast, text };
+  return { verdict, health, healthDelta: delta, trend, anomaly, streaks, attendance, forecast, text };
 }
 
 
@@ -1235,6 +1246,95 @@ export function suggestThresholds(csv, { delimiter = ',', k = 3, min = 0.05, max
     medianExpPerHour: med,
     relMad: Math.round(relMad * 1000) / 1000,
   };
+}
+
+
+// Chuyên cần từ sổ CSV: ngày có mẫu / tổng ngày trong khoảng sổ,
+// chuỗi ngày có mặt liên tiếp dài nhất + hiện tại. Client không có
+// signDay/loginDay sẵn (checkDayTimer + notify 5854 là cơ chế điểm
+// danh), nên đo từ độ phủ sổ là trung thực nhất.
+export function attendanceRate(csv, { delimiter = ',' } = {}) {
+  const records = parseDailyRecords(csv, delimiter);
+  if (!records.length) return { daysPresent: 0, spanDays: 0, ratePct: null, longestStreak: 0, currentStreak: 0, missingDays: [] };
+  const present = new Set(records.map((r) => r.day));
+  const start = Date.parse(`${records[0].day}T00:00:00Z`);
+  const end = Date.parse(`${records[records.length - 1].day}T00:00:00Z`);
+  const spanDays = Math.round((end - start) / 86400000) + 1;
+  const missingDays = [];
+  let longestStreak = 0; let streak = 0;
+  for (let i = 0; i < spanDays; i += 1) {
+    const day = new Date(start + i * 86400000).toISOString().slice(0, 10);
+    if (present.has(day)) { streak += 1; longestStreak = Math.max(longestStreak, streak); }
+    else { missingDays.push(day); streak = 0; }
+  }
+  return {
+    daysPresent: present.size,
+    spanDays,
+    ratePct: Math.round((present.size / spanDays) * 1000) / 10,
+    longestStreak,
+    currentStreak: streak,
+    missingDays: missingDays.slice(0, 31),
+  };
+}
+
+
+// Bảng điểm planner (lệnh Abigail 2026-12-21: bật planner làn 21
+// live): đo kế hoạch vs thực tế từ mẫu kết quả server/console —
+// mẫu hiệu dụng, sai số thời lượng MAE (phút), EV đúng hạn, tỉ lệ
+// hoàn thành. Cổng live: >=20 mẫu hiệu dụng, >=10 mẫu sai số,
+// MAE <=5 phút, EV dương. Chỉ đo, không ra lệnh xếp việc.
+export function plannerScorecard(samples = []) {
+  const rows = (Array.isArray(samples) ? samples : []).filter((x) => x && typeof x === 'object');
+  const effective = rows.filter((x) => x.confirmed === true);
+  const errors = effective
+    .map((x) => {
+      const planned = Number(x.plannedMinutes); const actual = Number(x.actualMinutes);
+      return Number.isFinite(planned) && Number.isFinite(actual) ? Math.abs(actual - planned) : null;
+    })
+    .filter((v) => v !== null);
+  const maeMinutes = errors.length
+    ? Math.round((errors.reduce((a, b) => a + b, 0) / errors.length) * 10) / 10 : null;
+  const evOnTime = effective.reduce((sum, x) => sum + (x.onTime === true && Number.isFinite(Number(x.ev)) ? Number(x.ev) : 0), 0);
+  const completed = effective.filter((x) => x.completed === true).length;
+  const gate = {
+    effectiveSamples: effective.length,
+    errorSamples: errors.length,
+    maeMinutes,
+    evOnTime,
+    completionRatePct: effective.length ? Math.round((completed / effective.length) * 1000) / 10 : null,
+  };
+  gate.liveReady = gate.effectiveSamples >= 20 && gate.errorSamples >= 10
+    && maeMinutes !== null && maeMinutes <= 5 && evOnTime > 0;
+  gate.missing = [
+    gate.effectiveSamples < 20 ? `thiếu ${20 - gate.effectiveSamples} mẫu hiệu dụng` : '',
+    gate.errorSamples < 10 ? `thiếu ${10 - gate.errorSamples} mẫu sai số` : '',
+    maeMinutes === null || maeMinutes > 5 ? `MAE ${maeMinutes ?? 'chưa rõ'} > 5 phút` : '',
+    evOnTime <= 0 ? 'EV đúng hạn chưa dương' : '',
+  ].filter(Boolean);
+  return gate;
+}
+
+
+// Mẫu planner từ nhật ký quyết định: chỉ outcome server-confirmed
+// mới thành mẫu hiệu dụng; planned/actual/ev/onTime lấy từ
+// context/outcome nếu có số thật, thiếu thì để trống cho cổng tự
+// tính thiếu — không bịa mẫu.
+export function plannerSamplesFromDecisions(events = []) {
+  return (Array.isArray(events) ? events : [])
+    .filter((e) => e && e.kind === 'decision')
+    .map((e) => ({
+      confirmed: e.outcome?.confirmed === true,
+      plannedMinutes: Number.isFinite(Number(e.context?.plannedMinutes)) && e.context?.plannedMinutes !== undefined
+        ? Number(e.context.plannedMinutes) : undefined,
+      actualMinutes: Number.isFinite(Number(e.outcome?.actualMinutes)) && e.outcome?.actualMinutes !== undefined
+        ? Number(e.outcome.actualMinutes) : undefined,
+      ev: Number.isFinite(Number(e.outcome?.reward)) && e.outcome?.reward !== undefined
+        ? Number(e.outcome.reward) : undefined,
+      onTime: e.outcome?.onTime === true,
+      completed: e.outcome?.completed === true || e.outcome?.result === 'completed',
+      arm: e.arm ?? null,
+      domain: e.domain ?? null,
+    }));
 }
 
 // CLI: node prototype/lane17-data/event-adapters.mjs <file.json>

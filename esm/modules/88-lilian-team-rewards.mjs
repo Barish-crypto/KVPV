@@ -404,7 +404,7 @@ __esmLocal20=stop;
   function guildSummary(){try{const fm=W._Ba?._We?._eJ?.inst;if(!fm)return null;
     const boxes=[...(Array.isArray(fm.mineBoxLst)?fm.mineBoxLst:[]),
       ...(Array.isArray(fm.tpBox)?fm.tpBox:[])];
-    return {fctId:fm.fctId??null,lv:fm.lv??null,ht:fm.ht??null,
+    return {fctId:fm.fctId??null,lv:fm.lv??null,ht:fm.ht??null,post:fm.post??null,members:Array.isArray(fm.mbLst)?fm.mbLst.length:0,
       blessing:!!fm.dialInfo?.[2],freeDial:Number(fm.dialInfo?.[3])||0,
       boxClaimable:boxes.filter(r=>Number(r?.[5])===4).length,
       cpRemainingMs:Number(fm.cpInfo?.[0])||0};}catch{return null;}}

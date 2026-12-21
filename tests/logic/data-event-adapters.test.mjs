@@ -730,7 +730,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 3);
+  assert.equal(pack.version, 4);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -844,4 +844,70 @@ test('integration pack v3 catalogs rounds 24-39 additions', () => {
   for (const key of ['adaptive', 'byMap', 'survival', 'online', 'era']) {
     assert.ok(pack.api[key], `catalog thiếu ${key}`);
   }
+});
+
+test('integration pack v4 catalogs rounds 40-49 additions', () => {
+  const pack = buildIntegrationPack();
+  for (const key of ['vip', 'guild', 'spendWarning', 'context', 'attrs', 'items', 'ranks']) {
+    assert.ok(pack.api[key], `catalog thiếu ${key}`);
+  }
+});
+
+import { attendanceRate } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('attendanceRate: present/span, streaks, missing days', () => {
+  const header = 'day,exp_per_hour';
+  const rows = ['2026-12-14,100', '2026-12-15,100', '2026-12-17,100', '2026-12-18,100', '2026-12-19,100'];
+  const out = attendanceRate([header, ...rows].join('\n'));
+  assert.equal(out.daysPresent, 5);
+  assert.equal(out.spanDays, 6);
+  assert.equal(out.ratePct, 83.3);
+  assert.equal(out.longestStreak, 3);
+  assert.equal(out.currentStreak, 3);
+  assert.deepEqual(out.missingDays, ['2026-12-16']);
+  assert.equal(attendanceRate('').ratePct, null);
+});
+
+test('weekly brief includes attendance line', () => {
+  const header = 'day,level_from,level_to,power_from,power_to,power_delta,exp_gained,exp_per_hour,incidents,auto_rate_pct,human_touches,decisions_exported,snapshots,events,coverage';
+  const row = (d) => `${d},968,968,100,110,10,100,50,0,100,0,0,4,0,95`;
+  const brief = buildWeeklyBrief({ csv: [header, row('2026-12-18'), row('2026-12-20')].join('\n') });
+  assert.match(brief.text, /Chuyên cần: 2\/3 ngày \(66\.7%\)/);
+  assert.equal(brief.attendance.missingDays[0], '2026-12-19');
+});
+
+import { plannerScorecard } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('plannerScorecard gate: 20 effective, 10 errors, MAE<=5, EV>0', () => {
+  const mk = (n, over = {}) => Array.from({ length: n }, () => ({
+    confirmed: true, plannedMinutes: 10, actualMinutes: 12, ev: 5, onTime: true, completed: true, ...over,
+  }));
+  const ready = plannerScorecard(mk(20));
+  assert.equal(ready.liveReady, true);
+  assert.equal(ready.maeMinutes, 2);
+  assert.equal(ready.evOnTime, 100);
+  const learning = plannerScorecard([...mk(5), { confirmed: false, ev: 99, onTime: true }]);
+  assert.equal(learning.liveReady, false);
+  assert.equal(learning.effectiveSamples, 5);
+  assert.ok(learning.missing.some((m) => /thiếu 15 mẫu hiệu dụng/.test(m)));
+  const sloppy = plannerScorecard(mk(20, { actualMinutes: 30 }));
+  assert.equal(sloppy.liveReady, false);
+  assert.ok(sloppy.missing.some((m) => /MAE 20/.test(m)));
+});
+
+import { plannerSamplesFromDecisions } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('planner samples only from decisions, unconfirmed not effective', () => {
+  const samples = plannerSamplesFromDecisions([
+    { kind: 'decision', domain: 'event', arm: 'kiem-khieu', context: { plannedMinutes: 15 },
+      outcome: { confirmed: true, actualMinutes: 14, reward: 20, onTime: true, result: 'completed' } },
+    { kind: 'decision', domain: 'event', arm: 'tu-la', context: {},
+      outcome: { confirmed: false, reward: 99, onTime: true } },
+    { kind: 'incident', reason: 'x' },
+  ]);
+  assert.equal(samples.length, 2);
+  const card = plannerScorecard(samples);
+  assert.equal(card.effectiveSamples, 1);
+  assert.equal(card.evOnTime, 20);
+  assert.equal(card.maeMinutes, 1);
 });

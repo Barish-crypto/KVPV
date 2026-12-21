@@ -418,3 +418,122 @@ test('premium currency drop warns, ordinary resource drop does not', () => {
   assert.ok(!summary.warnings.some((w) => /Tiên Ngọc giảm/.test(w)));
   assert.ok(!summary.warnings.some((w) => /copper/.test(w)));
 });
+
+test('occ context captured and change flagged', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, occ: 3 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, occ: 3 },
+    ],
+    events: [],
+  });
+  assert.equal(summary.context.occ, 3);
+  assert.equal(summary.context.occChanged, false);
+  assert.match(buildShortReport(summary), /Nghề \(occ\): 3/);
+});
+
+test('bounded attrs map and deltas, non-numeric dropped', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, attrs: { atk: 1000, critRate: 25, junk: 'x' } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, attrs: { atk: 1250, critRate: 25, newAttr: 7 } },
+    ],
+    events: [],
+  });
+  assert.equal(summary.attrDeltas.atk, 250);
+  assert.equal(summary.attrDeltas.critRate, 0);
+  assert.equal(summary.attrDeltas.newAttr, undefined);
+  assert.equal(summary.attrDeltas.junk, undefined);
+});
+
+test('item count deltas include appeared and disappeared items', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, items: { potion: 10, scroll: 3 } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, items: { potion: 25, gem: 2 } },
+    ],
+    events: [],
+  });
+  assert.equal(summary.itemDeltas.potion, 15);
+  assert.equal(summary.itemDeltas.scroll, -3);
+  assert.equal(summary.itemDeltas.gem, 2);
+});
+
+test('report lists top item changes by absolute delta', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, items: { potion: 10, scroll: 30 } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, items: { potion: 110, scroll: 5 } },
+    ],
+    events: [],
+  });
+  assert.match(buildShortReport(summary), /Vật phẩm đổi nhiều nhất: potion \+100, scroll -25/);
+});
+
+test('rank deltas bounded, negative means climbed', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, ranks: { power: 120, arena: 45, bad: 0 } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, ranks: { power: 98, arena: 50 } },
+    ],
+    events: [],
+  });
+  assert.equal(summary.rankDeltas.power, -22);
+  assert.equal(summary.rankDeltas.arena, 5);
+  assert.equal(summary.rankDeltas.bad, undefined);
+});
+
+test('report shows rank climbs and drops in plain words', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, ranks: { power: 120, arena: 45 } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, ranks: { power: 98, arena: 50 } },
+    ],
+    events: [],
+  });
+  assert.match(buildShortReport(summary), /Xếp hạng: power leo 22, arena tụt 5/);
+});
+
+test('server context captured, merge/change flagged', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, serverId: 12 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, zoneId: 12 },
+    ],
+    events: [],
+  });
+  assert.equal(summary.context.serverId, 12);
+  assert.equal(summary.context.serverChanged, false);
+});
+
+test('mail pending snapshots counted from hasEml', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, hasEml: true },
+      { at: '2026-12-20T12:00:00+07:00', level: 968, exp: 3, power: 105, mailPending: true },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, hasEml: false },
+    ],
+    events: [],
+  });
+  assert.equal(summary.mail.pendingSnapshots, 2);
+  assert.equal(summary.mail.pendingAtEnd, false);
+});
+
+test('pending mail at period end warns, claimed mail does not', () => {
+  const pending = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, hasEml: false },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, hasEml: true },
+    ],
+    events: [],
+  });
+  assert.ok(pending.warnings.some((w) => /thư chưa nhận/.test(w)));
+  const claimed = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, hasEml: true },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, hasEml: false },
+    ],
+    events: [],
+  });
+  assert.ok(!claimed.warnings.some((w) => /thư chưa nhận/.test(w)));
+});

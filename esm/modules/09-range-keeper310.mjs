@@ -458,8 +458,10 @@ function tick(){
    const occ=Number(scope?.expectedOcc);
    let boss=nativeBoss(role,occ);
    if(!boss){
-    const roles=Object.values(W._C?._Ba?.instance?.getRoles?.()||{});
-    const alive=roles.filter(function(r){return r&&r.property&&Number(r.property.get('type'))===1&&r.isDead!==true;});
+    const rolesObj=W._C?._Ba?.instance?.getRoles?.()||{};
+    const alive=[];
+    for(const k in rolesObj){const r=rolesObj[k];
+     if(r&&r.property&&Number(r.property.get('type'))===1&&r.isDead!==true)alive.push(r);}
     const a=pos(role);
     const pick=function(list){
      let best=null,bd=Infinity;
@@ -469,7 +471,8 @@ function tick(){
     // Prefer the occ the stage config advertises; fall back to the nearest live
     // type-1 entity, because a Thiên Quan wave can hand off to a boss whose occ
     // the config never advertised.
-    const byOcc=occ>0?alive.filter(function(r){return Number(r.property.get('occ'))===occ;}):[];
+    const byOcc=[];
+    if(occ>0)for(const r of alive)if(Number(r.property.get('occ'))===occ)byOcc.push(r);
     boss=pick(byOcc)||pick(alive);
    }
    if(boss){

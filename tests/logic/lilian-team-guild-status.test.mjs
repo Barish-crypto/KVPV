@@ -10,7 +10,7 @@ import assert from 'node:assert/strict';
 
 globalThis.window = globalThis;
 globalThis.__KVPV_OWN_ACTOR_ID = '11111';
-const faction = { fctId: 9, lv: 3, ht: 500, hrtAwardLst: [0],
+const faction = { fctId: 9, lv: 3, ht: 500, hrtAwardLst: [0], post: 1, mbLst: [[0,'11111'],[0,'22222']],
   dialInfo: [0, 0, 1, 2], mineBoxLst: [[501, '11111', 0, 0, 0, 4]] };
 globalThis.sessionStorage = { getItem: () => null, setItem() {} };
 globalThis._Sa = { getCfg: (n) => n === 'faction_boss_award'
@@ -40,4 +40,6 @@ test('status exposes guild summary', () => {
   assert.equal(g.fctId, 9);
   assert.equal(g.freeDial, 2);
   assert.equal(g.boxClaimable, 1);
+  assert.equal(g.post, 1);
+  assert.equal(g.members, 2);
 });

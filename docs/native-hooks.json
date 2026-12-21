@@ -2,7 +2,11 @@
   "version": 1,
   "basis": "static scan esm/modules/*.mjs 2026-12-21",
   "distinctNativePaths": 335,
+<<<<<<< HEAD
   "totalRefs": 3130,
+=======
+  "totalRefs": 2514,
+>>>>>>> c2279102 (feat(boss-team): bossTeam summary in status, build 6649e1330022)
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",

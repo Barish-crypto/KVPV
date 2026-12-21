@@ -333,7 +333,10 @@ __esmLocal7=recordReason;
    // Fingerprint over every row id: length+firstReady went stale when a
    // skill id changed at row 2+ with the same lengths, leaving
    // knownSkillIds/confirmedRangedAvailable describing the old roster.
-   const fingerprint=(skill._rtt??[]).map(r=>Number(r?.[0]??0)).join(',')+'|'+(skill._wet??[]).map(r=>Number(r?.[0]??0)).join(',');
+   let fingerprint='';
+   for(const r of (skill._rtt??[]))fingerprint+=(fingerprint?',':'')+Number(r?.[0]??0);
+   fingerprint+='|';let firstWet=true;
+   for(const r of (skill._wet??[])){fingerprint+=(firstWet?'':',')+Number(r?.[0]??0);firstWet=false;}
    if(!knownBefore||knownBefore.fingerprint!==fingerprint){
      const set=new Set(),skillIdOf=x=>Number(x[0]);
      for(const row of (skill._rtt??[]))if(Array.isArray(row))set.add(skillIdOf(row));
@@ -341,8 +344,9 @@ __esmLocal7=recordReason;
      S._knownBeforeCache={fingerprint,set};
    }
    const knownSet=S._knownBeforeCache.set;
-   S.knownSkillIds=ids.filter(id=>knownSet.has(id));
-   S.confirmedRangedAvailable=S.knownSkillIds.filter(id=>confirmedRanged.has(id));
+   S.knownSkillIds=[];S.confirmedRangedAvailable=[];
+   for(const id of ids)if(knownSet.has(id)){S.knownSkillIds.push(id);
+     if(confirmedRanged.has(id))S.confirmedRangedAvailable.push(id);}
    const rangeResult=typeof combat.isValidRange==='function'?combat.isValidRange():null;
    S.lastRange=rangeResult;
    if(rangeResult===false){S.reason='native_out_of_range';return;}
@@ -392,7 +396,8 @@ __esmLocal7=recordReason;
    // Cache known skills from selection rows to avoid per-tick Set creation
    const known=S._selectionKnownCache;
    // Fingerprint over every row id so a rotation cannot reuse a stale set.
-   const selFingerprint=selection.rows.map(r=>Number(r?.[0]??0)).join(',');
+   let selFingerprint='';
+   for(const r of selection.rows)selFingerprint+=(selFingerprint?',':'')+Number(r?.[0]??0);
    if(!known||known.fingerprint!==selFingerprint){
      const set=new Set(),rowIdOf=x=>Number(x[0]);
      for(const row of selection.rows)if(Array.isArray(row))set.add(rowIdOf(row));
@@ -403,12 +408,14 @@ __esmLocal7=recordReason;
    // Without a transform skill the union is just the fixed module list; skip the
    // per-dispatch Set + spread on that common path.
    const enabledIds=transformIds.length?[...new Set(ids.concat(transformIds))]:ids;
-   S.knownSkillIds=enabledIds.filter(id=>selectionKnownSet.has(id));
+   S.knownSkillIds=[];
+   for(const id of enabledIds)if(selectionKnownSet.has(id))S.knownSkillIds.push(id);
    S.lastNativeSelectionPreview=Number.isSafeInteger(selection.id)?selection.id:null;
    const kind=scopeStatus()?.kind;
    const strictlyRanged=rangedKinds.has(kind);
-   const ordered=enabledIds.filter(id=>selectionKnownSet.has(id));
-   S.filteredCloseSkillIds=strictlyRanged?ordered.filter(id=>!confirmedRanged.has(id)&&!transformIds.includes(id)):[];
+   S.filteredCloseSkillIds=[];
+   if(strictlyRanged)for(const id of S.knownSkillIds)
+     if(!confirmedRanged.has(id)&&!transformIds.includes(id))S.filteredCloseSkillIds.push(id);
    if(selection.boundary){S.nativeSelectionWaitMs=selection.waitMs;S.reason='native_selection_boundary';return;}
    if(!Number.isSafeInteger(selection.id)||selection.id<=0){S.reason='no_native_ready_skill';return;}
    if(!enabledIds.includes(selection.id)){S.reason='native_skill_not_enabled';return;}

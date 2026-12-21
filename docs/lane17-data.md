@@ -300,3 +300,19 @@ Vòng 40–41: gói tích hợp v3 (17 mục catalog); VIP đo-only
 Vòng 42–43: cống hiến bang contri/ngày; KNB/Tiên Ngọc giảm cảnh
 báo rà soát chi tiêu. _Y$[8]=copper [9]=zq [10]=contri
 [11]=ttHonor, notify 5051/5048/5053.
+Vòng 44–45: occ ngữ cảnh; attrs bounded (32 khóa số) + delta.
+occ _Y$[1]; thuộc tính config-driven theo id, không trường cố định.
+Vòng 46–47: items bounded 64 + delta xuất/hiện/mất; báo cáo top
+5 vật phẩm đổi nhiều nhất. getItemCountById 627 lượt, bagNumTxt
+"Đã có:"; bagCount/itemCount 0.
+Vòng 48–49: ranks bounded 16 + delta (âm=leo), báo cáo leo/tụt.
+myRank 234, ranks[] theo module server đẩy.
+Vòng 50–51: pack v4 (24 mục); serverId/zoneId ngữ cảnh.
+serverId 38, zoneId 4, crossServer 13 lượt client.
+Vòng 52–53: mailPending từ hasEml (notify 5088), cảnh báo thư
+chưa nhận cuối kỳ. unreadMail/mailNum/mailList 0 lượt.
+Vòng 54–55: attendanceRate từ độ phủ sổ + dòng chuyên cần brief.
+Client: signDay/loginDay 0, checkDayTimer 4 + notify 5854.
+Vòng 56–57: plannerScorecard cổng live (>=20 mẫu hiệu dụng,
+>=10 sai số, MAE<=5p, EV>0) + mẫu từ decision confirmed.
+Lệnh Abigail 2026-12-21: planner làn 21 shadow->live.

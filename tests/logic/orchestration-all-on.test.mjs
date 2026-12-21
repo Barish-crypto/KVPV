@@ -707,13 +707,14 @@ test('rqEtScene caller inventory and bypass set stay pinned', () => {
   assert.ok(read('esm/modules/02-scene.mjs').includes('new Set([2241,2281])'));
 });
 
-test('planJobs stays shadow: only timeline shadowPlan consumes it', () => {
-  // Round 36: no live consumer without Abigail order. Only
-  // 03-timeline shadowPlan calls planJobs; divergence measured.
+test('planJobs direct caller is timeline; live consumer is arbitrateWork in farm', () => {
+  // Abigail 2026-12-21 ordered planner live: 12-basic-outside farmGate
+  // consumes KVPV_BOT_MANAGER.arbitrateWork; planJobs text stays timeline.
   const files = moduleFiles.filter(f =>
     /planJobs/.test(read(`esm/modules/${f}`)) && f !== '00-bot-manager.mjs');
   assert.deepEqual(files, ['03-timeline.mjs']);
   assert.ok(read('esm/modules/03-timeline.mjs').includes('function shadowPlan'));
+  assert.ok(read('esm/modules/12-basic-outside.mjs').includes('arbitrateWork'));
 });
 
 test('isCommonScene usage bounded, adapter shape-checked', () => {

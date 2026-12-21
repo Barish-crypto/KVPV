@@ -1,5 +1,5 @@
 {
-  "version": 3,
+  "version": 4,
   "lane": "17-data-report",
   "entry": {
     "module": "prototype/lane17-data/event-adapters.mjs",
@@ -59,6 +59,13 @@
     "survival": "summary.survival {minHpPct, deadSnapshots} — curHp/maxHp/isDead",
     "online": "human.perOnlineHour + recovery.incidentsPerOnlineHour — giờ online ước kẹp 2h/đoạn",
     "era": "progress.era.deltaPoints — mã hoá eraLevel*100+eraNum, notify 5060",
+    "vip": "summary.vip + cảnh báo tăng VIP (curSvipLv, đo-only)",
+    "guild": "summary.guild.contriPerDay — cống hiến bang/ngày",
+    "spendWarning": "KNB/Tiên Ngọc giảm sinh cảnh báo rà soát",
+    "context": "summary.context.occ — nghề _Y$[1]",
+    "attrs": "attrDeltas — thuộc tính config-driven bounded 32",
+    "items": "itemDeltas + top 5 vật phẩm đổi nhiều nhất",
+    "ranks": "rankDeltas — leo/tụt hạng theo module bounded 16",
     "principle": "KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế."
   },
   "boundaries": [

@@ -53,6 +53,10 @@ export function initialize(){
         smeltConfig:cfg?{maxStage:cfg.maxStage,maxStar:cfg.maxStar,
           protectedItemIds:cfg.protectedItemIds.size,
           protectedUids:cfg.protectedUids.size}:null};
+      // Planner (làn 21) đọc ràng buộc kinh tế tại đây: không việc nào
+      // được xếp nếu cần KNB/tiền thật; reset ngày 05:00 giờ server.
+      out.plannerHints={allowKNB:false,freeClaimOnly:true,
+        noChoiceBoxOpen:true,noFireworksUse:true,dayResetHour:5};
       out.sources=['smelt','itemUse','quickUse','materialReserve','bagOpen']
         .filter(k=>out[k]!==null).length;
       return out;},

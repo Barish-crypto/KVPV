@@ -695,3 +695,168 @@ test('round44 ops-state: fileStampFromStat cache key', () => {
   assert.notEqual(fileStampFromStat({ mtimeMs: 1, size: 2, ino: 3 }),
     fileStampFromStat({ mtimeMs: 1, size: 2, ino: 4 }));
 });
+
+test('round45: selectable schema subset of ESM catalog + host cache key', () => {
+  const manifest = JSON.parse(read('esm/manifest.json'));
+  const names = new Set(manifest.modules.map(m => m.name));
+  const schema = JSON.parse(read('live/dashboard-module-schema.json'));
+  const selectable = Object.keys(schema);
+  assert.ok(selectable.length > 10);
+  for (const name of selectable) assert.ok(names.has(name), name);
+  const host = read('edge-addon/native/host.cjs');
+  for (const parts of [['esm', 'manifest.json'], ['windows-app', 'control-schema.json'],
+    ['live', 'dashboard-module-schema.json'], ['live', 'desktop-controls.cjs']]) {
+    assert.ok(host.includes(parts.map(x => "'" + x + "'").join(',')), parts.join('/'));
+  }
+});
+
+test('round46: lifecycle schema assembled from manifest + base schemas', () => {
+  const { moduleSchema } = require('../../live/desktop-controls.cjs');
+  const manifest = JSON.parse(read('esm/manifest.json'));
+  const names = new Set(manifest.modules.map(m => m.name));
+  const keys = Object.keys(moduleSchema);
+  assert.ok(keys.length > 50, String(keys.length));
+  for (const name of keys) assert.ok(names.has(name), name);
+});
+
+test('round47: aux stop APIs stay out of main schema; stub owners removed', () => {
+  const { moduleSchema, auxStopSchema } = require('../../live/desktop-controls.cjs');
+  for (const [file, apis] of Object.entries(auxStopSchema)) {
+    const main = [].concat(moduleSchema[file] || []);
+    for (const api of apis) assert.ok(!main.includes(api), file + ' ' + api);
+  }
+  for (const file of ['49-adventure.js', '03-daily-core.js', '07-hitrun-compat.js']) {
+    const values = [].concat(moduleSchema[file] || []);
+    assert.ok(!values.includes('KVPV_ADVENTURE') && !values.includes('KVPV_DAILY')
+      && !values.includes('KVPV_HITRUN_AUTO'), file);
+  }
+});
+
+test('round48: control validators enforce bounds', () => {
+  const c = require('../../live/desktop-controls.cjs');
+  assert.equal(c.validRedDotControls({ groups: { a: true }, ids: { 119: false } }), true);
+  assert.equal(c.validRedDotControls({ groups: {}, ids: { abc: true } }), false);
+  assert.equal(c.validComboPolicyControls({ source: 'native', chainTimeoutMs: 500 }), true);
+  assert.equal(c.validComboPolicyControls({ chainTimeoutMs: 50 }), false);
+  assert.equal(c.validComboPolicyControls({}), false);
+  assert.equal(c.validSelfInvincibilityControls({ enabled: true, hpPct: 30 }), true);
+  assert.equal(c.validSelfInvincibilityControls({ enabled: true, hpPct: 101 }), false);
+  assert.equal(c.validSelfInvincibilityControls({ hpPct: 30 }), false);
+});
+
+test('round49: validateProfile strips junk, enforces bounds', () => {
+  const { validateProfile, profileValidationIssue } = require('../../live/desktop-controls.cjs');
+  const rev = 'a'.repeat(32);
+  const ok = validateProfile({ revision: rev, distance: 305, junk: 1, dailyEnabled: true });
+  assert.equal(ok.distance, 305);
+  assert.equal(ok.junk, undefined);
+  assert.equal(validateProfile({ revision: rev, dailyEnabled: false }), null);
+  assert.equal(profileValidationIssue({ revision: rev, distance: 100 }), 'invalid distance');
+  assert.equal(profileValidationIssue({ revision: 'nope' }), 'invalid revision');
+});
+
+test('round50: writeModuleControls atomic roundtrip in temp root', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const c = require('../../live/desktop-controls.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-write-'));
+  try {
+    const file = Object.keys(c.moduleSchema)[0];
+    const written = c.writeModuleControls(root, '12345', { [file]: true });
+    assert.match(written.revision, /^[a-f0-9]{32}$/);
+    const profiles = c.readDesktopControls(root);
+    assert.equal(profiles.length, 1);
+    assert.equal(profiles[0].actor, '12345');
+    assert.equal(profiles[0].modules[file], true);
+    assert.throws(() => c.writeModuleControls(root, 'bad', {}), /Invalid character/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('round51: readControlDocument rejects symlink and oversize', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const c = require('../../live/desktop-controls.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-doc-'));
+  try {
+    assert.deepEqual(c.readControlDocument(root), { schema: 1, actors: {} });
+    const dir = path.join(root, '.kvpv-live'); fs.mkdirSync(dir);
+    const file = path.join(dir, 'desktop-controls.json');
+    fs.writeFileSync(file, 'x'.repeat(32769));
+    assert.throws(() => c.readControlDocument(root), /exceeds 32 KB/);
+    fs.rmSync(file);
+    fs.writeFileSync(path.join(root, 'target.json'), '{"schema":1,"actors":{}}');
+    fs.symlinkSync(path.join(root, 'target.json'), file);
+    assert.throws(() => c.readControlDocument(root), /not a regular file/);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('round52: local http guard host/origin/token', () => {
+  const { createLocalGuard } = require('../../live/local-http-guard.cjs');
+  const guard = createLocalGuard();
+  const req = headers => ({ headers });
+  assert.equal(guard.checkHost(req({ host: '127.0.0.1:8765' }), 8765), null);
+  assert.equal(guard.checkHost(req({ host: 'evil.example:8765' }), 8765).status, 403);
+  const good = { host: 'localhost:8765', origin: 'http://localhost:8765',
+    'content-type': 'application/json', 'x-kvpv-token': guard.token };
+  assert.equal(guard.checkPost(req(good), 8765), null);
+  assert.equal(guard.checkPost(req({ ...good, origin: 'http://evil.example' }), 8765).status, 403);
+  assert.equal(guard.checkPost(req({ ...good, 'x-kvpv-token': 'x' }), 8765).status, 403);
+  assert.equal(guard.checkPost(req({ ...good, 'content-type': 'text/plain' }), 8765).status, 415);
+});
+
+test('round53: dead browser-config removed, nothing references it', () => {
+  const fs = require('node:fs'); const path = require('node:path');
+  assert.equal(fs.existsSync(path.join(root, 'live/browser-config.cjs')), false);
+});
+
+test('round54: isWatchedSource + extensionId mirror ops-state', () => {
+  const { isWatchedSource, extensionId } = require('../../live/project.cjs');
+  const { extensionIdFromKey } = require('../../live/ops-state.cjs');
+  assert.equal(isWatchedSource('live/host.cjs'), true);
+  assert.equal(isWatchedSource('esm/modules/01-x.mjs'), true);
+  assert.equal(isWatchedSource('edge-addon/core.js'), false);
+  assert.equal(isWatchedSource('docs/readme.md'), false);
+  const key = JSON.parse(read('edge-addon/manifest.json')).key;
+  assert.equal(extensionId(key), extensionIdFromKey(key));
+});
+
+test('round55: sourceDigest deterministic, cached mismatch null', () => {
+  const { sourceDigest, cached } = require('../../live/verified.cjs');
+  const a = sourceDigest(root);
+  assert.match(a, /^[a-f0-9]{64}$/);
+  assert.equal(a, sourceDigest(root));
+  assert.equal(cached(root, '0'.repeat(64)), null);
+});
+
+test('round56: dashboard history bounded + corrupt safe', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const h = require('../../live/dashboard-history.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-hist-'));
+  try {
+    assert.deepEqual(h.readHistory(root).entries, []);
+    const entries = Array.from({ length: 25 }, (_, i) => ({ i }));
+    h.writeHistory(root, { entries, good: null });
+    const read = h.readHistory(root);
+    assert.equal(read.entries.length, 20);
+    assert.equal(read.entries[0].i, 5);
+    fs.writeFileSync(path.join(root, '.kvpv-live', 'dashboard-history.json'), 'not json');
+    assert.deepEqual(h.readHistory(root).entries, []);
+  } finally { fs.rmSync(root, { recursive: true, force: true }); }
+});
+
+test('round57 ops-state: plannerLiveDecision gates live planner', () => {
+  const { plannerLiveDecision } = require('../../live/ops-state.cjs');
+  assert.equal(plannerLiveDecision({ effectiveSamples: 25, maeSamples: 12, maeMinutes: 3, evDelta: 19 }).enable, true);
+  assert.equal(plannerLiveDecision({ effectiveSamples: 5, maeSamples: 12, maeMinutes: 3, evDelta: 19 }).enable, false);
+  assert.equal(plannerLiveDecision({ effectiveSamples: 25, maeSamples: 12, maeMinutes: 3, evDelta: -1 }).enable, false);
+  assert.equal(plannerLiveDecision({ effectiveSamples: 25, maeSamples: 12, maeMinutes: 3, evDelta: 19, quarantined: true }).enable, false);
+  assert.ok(plannerLiveDecision({}).reasons.length > 0);
+});
+
+test('round58 ops-state: opsHealth warns when planner not live-ready', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const held = opsHealthSummary({ planner: { effectiveSamples: 5, maeSamples: 2, maeMinutes: 3, evDelta: 19 } });
+  assert.equal(held.level, 'warn');
+  assert.match(held.line, /planner/);
+  const ready = opsHealthSummary({ planner: { effectiveSamples: 25, maeSamples: 12, maeMinutes: 3, evDelta: 19 } });
+  assert.equal(ready.level, 'ok');
+  assert.equal(opsHealthSummary({}).level, 'ok');
+});
