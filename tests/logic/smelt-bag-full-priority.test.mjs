@@ -1,0 +1,35 @@
+/* Dung luyen uu tien (Abigail 2026-12-21): tui gan day/full xu ly ngay
+ * truoc train/farm, rank 7 (sau daily trial 6, truoc popup 10/farm 40),
+ * guard gia tri KVPV_SMELT_GUARD giu nguyen. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+globalThis.window = globalThis;
+delete globalThis.KVPV_BOT_MANAGER;
+const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-bot-manager.mjs')).href + '?smeltbag=1');
+mod.initialize();
+const bm = globalThis.KVPV_BOT_MANAGER;
+
+test('smelt bag full rank 7 preempts progressing farm', () => {
+  const d = bm.arbitrateWork({signal: 'smelt_bag_full', hasTarget: true, progressAgeMs: 1000});
+  assert.equal(d.rank, 7);
+  assert.equal(d.action, 'yield');
+});
+test('remainingWork plans smelt before quest/red-dot/farm work', () => {
+  const r = bm.livePlanRemainingWork({blocking: [
+    {source: 'quest', id: 'q'}, {source: 'smelt_bag_full', id: 's'},
+    {source: 'red_dot', id: 'r'}], deferred: [], excluded: []}, {now: 0});
+  assert.equal(r.plan[0].id, 'smelt_bag_full:s');
+  assert.equal(r.plan[0].rank, 7);
+});
+test('red-dot urgent probe bypasses dispatch hold, guard intact', () => {
+  const red = fs.readFileSync(path.join(ROOT, 'esm/modules/01-red-dot-module.mjs'), 'utf8');
+  assert.match(red, /smeltBagPressure/);
+  assert.match(red, /b\.free <= 5/);
+  assert.match(red, /smeltBagFull_/);
+  assert.match(red, /KVPV_SMELT_GUARD/);
+  assert.match(red, /guard\.filter\(list\)/);
+});

@@ -6920,6 +6920,17 @@ export function initialize() {
       return { ready: bag.isBagInited === true, bags };
     }
 
+    // Dung luyen uu tien (Abigail 2026-12-21): tui gan day/full se ket
+    // loot, xu ly ngay truoc train/farm (rank 7, sau daily trial 6).
+    // Chi doc so o trong tu nhien; guard gia tri van o smeltState.
+    function smeltBagPressure() {
+      const snap = bagCapacitySnapshot();
+      if (!snap.ready) return null;
+      const urgent = snap.bags.filter(b => (b.type === 1 || b.type === 11) &&
+        Number.isFinite(b.free) && b.free <= 5);
+      return urgent.length ? { rank: 7, bags: urgent } : null;
+    }
+
     // Pending ACK reconciliation, shared by the 10s dispatcher tick and the
     // 1s pending timer. Runs BEFORE every priority early-return in tick()
     // (Tien Ton / event hold / daily trial / EXP group / night window) so a
@@ -7086,7 +7097,13 @@ export function initialize() {
           if (!S.coBao.pending && (S.coBao.chainPlacement || api.isActive(159)))
             pendingStep('coBaoEvent', S.coBao, () => runCoBao(159));
         }
-        if (S.smeltProbeDueAt && Date.now() >= S.smeltProbeDueAt && !dispatchHoldReason()) {
+        const smeltPressure = smeltBagPressure();
+        if (smeltPressure && Date.now() >= Number(W.__KVPV_USER_UI_UNTIL || 0) &&
+            __getKVPV2()?.beforeTask?.() !== true) {
+          S.smeltPressure = smeltPressure;
+          for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending)
+            pendingStep('smeltBagFull_' + key, S.smelt[key], () => runSmelt(key));
+        } else if (S.smeltProbeDueAt && Date.now() >= S.smeltProbeDueAt && !dispatchHoldReason()) {
           const probeDelay = S.smeltProbeFirstAt ? Date.now() - S.smeltProbeFirstAt : 0;
           runtimeHealth.smeltProbeRuns++; runtimeHealth.smeltProbeDelayTotalMs += probeDelay;
           if (probeDelay > runtimeHealth.smeltProbeDelayMaxMs) runtimeHealth.smeltProbeDelayMaxMs = probeDelay;

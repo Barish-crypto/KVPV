@@ -463,7 +463,7 @@ function shadowRemainingWork(remaining, options = {}) {
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   const estimates = options.estimates && typeof options.estimates === 'object'
     ? options.estimates : {};
-  const rankBySource = {daily_trial: 6, quest: 30, daily: 30, parallel: 30, lilian: 30,
+  const rankBySource = {daily_trial: 6, smelt_bag_full: 7, quest: 30, daily: 30, parallel: 30, lilian: 30,
     context: 0, mail: 35, red_dot: 35};
   const jobs = [];
   let estimated = 0;
@@ -510,7 +510,7 @@ function shadowRemainingWork(remaining, options = {}) {
 // pull a progressing bot off its bai. No target, or >=30s without
 // progress, yields/rest as before. Panel/user-UI pause in place (user
 // owns the screen) but do not count as leaving the spot.
-const FARM_SIGNAL_RANK={event:5,daily_trial:6,quest:30,daily:30,scene_lease:30,
+const FARM_SIGNAL_RANK={event:5,daily_trial:6,smelt_bag_full:7,quest:30,daily:30,scene_lease:30,
   beast_reward:30,red_dot:35,beast_eta:45,team_eta:45,ui_lease:50,
   farm_rest:40,panel:0,user_ui:0};
 let plannerLive={decisions:0,holds:0,yields:0,last:null,holdBySignal:{}};
