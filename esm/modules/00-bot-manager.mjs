@@ -353,10 +353,14 @@ function planJobs(jobs, options = {}) {
     const travelMs = Math.max(0, Math.min(86400000, Number(raw.travelMs) || 0));
     const deadlineMs = Number(raw.deadlineMs);
     const waitingSince = Number(raw.waitingSince);
+    // Scenario: an already-impossible job (window closed) must not
+    // block salvageable work through its rank band.
+    const impossible = Number.isFinite(deadlineMs) && deadlineMs > 0 &&
+      Math.max(now, Number(raw.releaseMs) || now) + durationMs + travelMs > deadlineMs;
     pool.push({
       id,
       tier: 1, // all jobs P1 (Abigail, 2026-12-20); rank orders inside P1
-      rank: clampInt(raw.rank, 0, 100, 50),
+      rank: impossible && clampInt(raw.rank, 0, 100, 50) > 0 ? 50 : clampInt(raw.rank, 0, 100, 50),
       durationMs,
       travelMs,
       costMs: durationMs + travelMs,
@@ -366,6 +370,16 @@ function planJobs(jobs, options = {}) {
       releaseMs: Number.isFinite(Number(raw.releaseMs)) ? Number(raw.releaseMs) : null,
     });
   }
+  // Scenario: two owners report the same job id; keep the stricter
+  // rank / higher EV copy so plan ids stay unique.
+  const deduped = new Map();
+  for (const job of pool) {
+    const prev = deduped.get(job.id);
+    if (!prev || job.rank < prev.rank ||
+        (job.rank === prev.rank && job.expectedValue > prev.expectedValue))
+      deduped.set(job.id, job);
+  }
+  pool.length = 0; pool.push(...deduped.values());
   const plan = [];
   let cursor = now;
   let exactTiers = 0;
@@ -387,6 +401,8 @@ function planJobs(jobs, options = {}) {
       reason});
   };
   while (pool.length) {
+    // All-P1: rank bands (big event 5 < trial 6 < smelt-full 7 <
+    // daily/quest 30 < red-dot 35 < farm 40) order inside P1.
     const rank = Math.min(...pool.map(job => job.rank));
     const sameTier = pool.filter(job => job.rank === rank);
     const deadlineJobs = sameTier.filter(job => job.deadlineMs !== null)
@@ -442,7 +458,11 @@ function planJobs(jobs, options = {}) {
     }
     const feasible = sameTier.filter(job => job.deadlineMs === null ||
       Math.max(cursor, job.releaseMs ?? cursor) + job.costMs <= job.deadlineMs);
-    const candidates = feasible.length ? feasible : sameTier;
+    // Scenario: a future-release urgent job must not idle the bot while
+    // released work can fill the gap (greedy path, >exactLimit jobs).
+    const released = feasible.filter(job => (job.releaseMs ?? cursor) <= cursor);
+    const candidates = released.length ? released
+      : feasible.length ? feasible : sameTier;
     const scored = candidates.map(job => {
       const slackMs = job.deadlineMs === null ? null :
         job.deadlineMs - Math.max(cursor, job.releaseMs ?? cursor) - job.costMs;
@@ -475,9 +495,17 @@ function shadowRemainingWork(remaining, options = {}) {
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   const estimates = options.estimates && typeof options.estimates === 'object'
     ? options.estimates : {};
-  const rankBySource = {daily_trial: 6, smelt_bag_full: 7, quest: 30, daily: 30, parallel: 30, lilian: 30,
-    context: 0, mail: 35, red_dot: 35};
+  // Full all-P1 rank bands by source: safety/context 0, big event 5,
+  // daily trial 6, smelt-bag-full 7, timed/popup 10, cast 20,
+  // quest/daily 30, red-dot/mail 35, farm 40, supervisors 45.
+  // lilian (Lịch Luyện rewards) stays daily band 30; its items carry
+  // their own rank which shadowRemainingWork honors first.
+  const rankBySource = {daily_trial: 6, trial: 6, smelt_bag_full: 7, smelt: 7,
+    quest: 30, daily: 30, parallel: 30, lilian: 30,
+    context: 0, safety: 0, event: 5, timed: 10, popup: 10, cast: 20,
+    mail: 35, red_dot: 35, farm: 40, supervisor: 45};
   const jobs = [];
+  const seenJobIds = new Set();
   let estimated = 0;
   const addItems = (items, state) => {
     for (const item of (Array.isArray(items) ? items.slice(0, 120) : [])) {
@@ -490,10 +518,17 @@ function shadowRemainingWork(remaining, options = {}) {
           ? {durationMs: item.durationMs, expectedValue: item.expectedValue,
              deadlineMs: item.deadlineMs, travelMs: item.travelMs}
           : null);
+      // Scenario round 55: same source:id reported by two owners /
+      // buckets must be one job (blocking wins, added first), else
+      // the plan double-books the same work.
+      if (seenJobIds.has(`${source}:${id}`)) continue;
+      seenJobIds.add(`${source}:${id}`);
       if (estimate) estimated++;
       jobs.push({
         id: `${source}:${id}`,
-        tier: 1, rank: rankBySource[source] ?? 50,
+        tier: 1,
+        rank: (item?.rank ?? estimate?.rank) != null && Number.isFinite(Number(item?.rank ?? estimate?.rank))
+          ? Number(item?.rank ?? estimate?.rank) : (rankBySource[source] ?? 50),
         durationMs: Number(estimate?.durationMs) || 300000,
         travelMs: Number(estimate?.travelMs) || 0,
         expectedValue: Number(estimate?.expectedValue) || 1,
@@ -574,7 +609,11 @@ function plannerLiveStatus(){return {mode:'live',decisions:plannerLive.decisions
 // still execute their own work; this only orders what runs first.
 function planRemainingWork(remaining, options = {}) {
   const result = shadowRemainingWork(remaining, options);
-  const next = result.plan.find(job => job.onTime) ?? result.plan[0] ?? null;
+  // Scenario round 55: all work deferred to the future -> next is
+  // null (wait), never a job whose release has not arrived.
+  const nowMs = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+  const due = result.plan.filter(job => job.startMs <= nowMs);
+  const next = due.find(job => job.onTime) ?? due[0] ?? null;
   return {...result, live: true, next: next ? next.id : null,
     nextOnTime: next ? next.onTime === true : false};
 }
@@ -582,15 +621,18 @@ function planRemainingWork(remaining, options = {}) {
 // only when estimate coverage >= 0.5 and no unknown blocking item exists;
 // otherwise the owner's input order stands. Returns the next job for the
 // owning module to execute; never sends anything itself.
-function observeWorkCompletion(key, durationMs, confirmed, expectedValue) {
+function observeWorkCompletion(key, durationMs, confirmed, expectedValue, atMs = Date.now()) {
   if (confirmed !== true) return false;
   const id = String(key || '').slice(0, 100), duration = Number(durationMs);
   if (!id || !(duration > 0) || duration > 86400000) return false;
   const prev = workEstimates.get(id);
+  const error = prev ? Math.abs(duration - prev.durationMs) : 0;
   workEstimates.set(id, prev
     ? {n: prev.n + 1, durationMs: prev.durationMs + 0.35 * (duration - prev.durationMs),
+       maeMs: prev.maeN ? prev.maeMs + 0.35 * (error - prev.maeMs) : error,
+       maeN: (prev.maeN || 0) + 1, at: atMs,
        expectedValue: Number.isFinite(Number(expectedValue)) ? Number(expectedValue) : prev.expectedValue}
-    : {n: 1, durationMs: duration,
+    : {n: 1, durationMs: duration, maeMs: 0, maeN: 0, at: atMs,
        expectedValue: Number.isFinite(Number(expectedValue)) ? Number(expectedValue) : 1});
   if (workEstimates.size > 256)
     workEstimates.delete(workEstimates.keys().next().value);
@@ -625,13 +667,24 @@ function observeWorkItems(items, atMs = Date.now()) {
 }
 function liveRemainingWork(remaining, options = {}) {
   const learned = {};
-  for (const [key, est] of workEstimates)
+  const nowMs = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+  for (const [key, est] of workEstimates) {
+    // Scenario: meta change makes old estimates stale; past 14 days
+    // they no longer count toward coverage.
+    if (est.at && nowMs - est.at > 14 * 86400000) continue;
     learned[key] = {durationMs: est.durationMs, expectedValue: est.expectedValue};
+  }
   const shadow = shadowRemainingWork(remaining,
     {...options, estimates: {...learned, ...(options.estimates || {})}});
   const unknown = (Array.isArray(remaining?.blocking) ? remaining.blocking : [])
     .some(item => item?.state === 'unknown');
-  const usePlanner = !unknown && shadow.coverage.ratio >= 0.5;
+  const maeHigh = (Array.isArray(remaining?.blocking) ? remaining.blocking : [])
+    .some(item => {
+      const est = workEstimates.get(
+        `${item?.source ?? item?.owner ?? 'unknown'}:${item?.id ?? ''}`);
+      return est && est.maeN >= 2 && est.maeMs > 600000;
+    });
+  const usePlanner = !unknown && !maeHigh && shadow.coverage.ratio >= 0.5;
   const order = usePlanner ? shadow.plannedOrder : shadow.inputOrder;
   const mode = usePlanner ? 'planner_live' : 'fallback_input';
   const next = order[0] ?? null;
@@ -646,7 +699,7 @@ function liveRemainingWork(remaining, options = {}) {
       plannerDecisions.splice(0, plannerDecisions.length - 64);
   }
   return {...shadow, mode,
-    fallbackReason: usePlanner ? null : unknown ? 'unknown_blocking' : 'coverage<0.5',
+    fallbackReason: usePlanner ? null : unknown ? 'unknown_blocking' : maeHigh ? 'mae_high' : 'coverage<0.5',
     order, next};
 }
 function confirmPlannerDecision(next, actualMs, onTime) {
@@ -883,7 +936,10 @@ function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   const owner = String(file ?? '').trim().slice(0, 80);
   if (!LEASE_RESOURCES.has(name) || !owner) return {ok: false, reason: 'invalid-resource'};
   const now = Date.now();
-  const ttl = clampInt(ttlMs, 250, 300000, 15000);
+  // Scenario round 56: holder dies mid-lease; a 300s TTL would wedge
+  // every peer for 5 minutes. Real callers use <=30s; cap at 60s so
+  // a dead holder self-frees within a minute, renewals extend live work.
+  const ttl = clampInt(ttlMs, 250, 60000, 15000);
   const current = liveLease(name, now);
   // Resolve the boosted priority before clearing the waiter entry, and
   // store that boosted value in the lease: clearing first lost the aging
@@ -1463,12 +1519,16 @@ function stop() {
 // Outcomes feed an EWMA duration table the planner can read back.
 let plannerFn = null;
 let plannerReady = false;
+let plannerErrors = 0;
 const plannerStats = {calls: 0, plannerUsed: 0, fallbacks: 0, outcomes: 0, ok: 0};
-const plannerDurations = new Map();
-const plannerOkRates = new Map();
+const plannerLearn = globalThis.__KVPV_PLANNER_LEARN_V1 ??=
+  {durations: new Map(), okRates: new Map()};
+const plannerDurations = plannerLearn.durations;
+const plannerOkRates = plannerLearn.okRates;
 function registerPlanner(fn, options = {}) {
   if (typeof fn !== 'function') return {ok: false, reason: 'invalid-planner'};
   plannerFn = fn;
+  plannerErrors = 0;
   plannerReady = options?.ready === true;
   return {ok: true, ready: plannerReady};
 }
@@ -1480,8 +1540,13 @@ function plannerNowMs() {
   return Number.isFinite(svr) && svr > 0 && Math.abs(svr - local) < 86400000 ? svr : local;
 }
 function planNext(jobs, now = plannerNowMs()) {
-  const list = (Array.isArray(jobs) ? jobs : []).filter(job =>
-    job && job.id != null && !(Number(job.releaseMs) > now));
+  const seenIds = new Set();
+  const list = (Array.isArray(jobs) ? jobs : []).filter(job => {
+    if (!job || job.id == null || Number(job.releaseMs) > now) return false;
+    if (seenIds.has(String(job.id))) return false;
+    seenIds.add(String(job.id));
+    return true;
+  });
   plannerStats.calls++;
   const safety = list.filter(job => rankOf(job.file) === 0);
   const rest = list.filter(job => rankOf(job.file) !== 0);
@@ -1494,7 +1559,7 @@ function planNext(jobs, now = plannerNowMs()) {
         learnedDurationMs: plannerDurations.get(String(job.id)) ?? null,
         expired: Number(job.deadlineMs) > 0 && Number(job.deadlineMs) < now,
         slackMs: Number(job.deadlineMs) > 0 ? Number(job.deadlineMs) - now : null})), now);
-      if (Array.isArray(ids)) {
+      if (Array.isArray(ids) && ids.length) {
         const byId = new Map(rest.map(job => [String(job.id), job]));
         const seen = new Set();
         ordered = [];
@@ -1504,8 +1569,9 @@ function planNext(jobs, now = plannerNowMs()) {
         }
         for (const job of rest) if (!seen.has(String(job.id))) ordered.push(job);
         plannerStats.plannerUsed++;
+        plannerErrors = 0;
       }
-    } catch (_) { ordered = null; }
+    } catch (_) { ordered = null; if (++plannerErrors >= 3) plannerReady = false; }
   }
   if (!ordered) {
     plannerStats.fallbacks++;
@@ -1513,11 +1579,13 @@ function planNext(jobs, now = plannerNowMs()) {
     ordered = [...rest].sort((a, b) =>
       (expired(a) ? 1 : 0) - (expired(b) ? 1 : 0) ||
       effectivePriority(a.file, a.resource ?? 'scene', a.deadlineMs ?? null, now) -
-      effectivePriority(b.file, b.resource ?? 'scene', b.deadlineMs ?? null, now));
+      effectivePriority(b.file, b.resource ?? 'scene', b.deadlineMs ?? null, now) ||
+      (plannerOkRates.get(String(b.id)) ?? 0.5) - (plannerOkRates.get(String(a.id)) ?? 0.5));
   }
   return [...safety, ...ordered].map(job => job.id);
 }
 function plannerOutcome(id, ok, durationMs) {
+  if (id == null) return;
   plannerStats.outcomes++;
   if (ok) plannerStats.ok++;
   const okKey = String(id);
@@ -1525,7 +1593,7 @@ function plannerOutcome(id, ok, durationMs) {
   if (prevRate !== undefined || plannerOkRates.size < 128)
     plannerOkRates.set(okKey, prevRate === undefined ? (ok ? 1 : 0)
       : prevRate * 0.65 + (ok ? 1 : 0) * 0.35);
-  const ms = Number(durationMs);
+  const ms = Math.min(Number(durationMs), 7200000);
   if (Number.isFinite(ms) && ms > 0) {
     const key = String(id);
     const prev = plannerDurations.get(key);
@@ -1536,7 +1604,11 @@ function plannerOutcome(id, ok, durationMs) {
 }
 function plannerStatus() {
   return {registered: Boolean(plannerFn), ready: plannerReady, ...plannerStats,
-    learnedJobs: plannerDurations.size};
+    mode: 'bounded_live', decisions: plannerDecisions.length,
+    confirmed: plannerDecisions.filter(item => item.confirmed).length,
+    estimates: workEstimates.size, pending: workPending.size,
+    lastNext: plannerDecisions.at(-1)?.next ?? null,
+    learnedJobs: plannerDurations.size, okRateJobs: plannerOkRates.size};
 }
 export function initialize() {
   const stamp=String(W.__KVPV_BUNDLE_BUILD||W.KVPV_V1?.build?.id||W.KVPV_V1?.id||'');

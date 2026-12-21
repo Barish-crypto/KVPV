@@ -68,6 +68,7 @@ const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='r
 // Season rank reward (client: hasLastTimeReward gate, red 432,
 // GetMarryArenaSeasonRankAward TXXt). Bounded retry 60s x3.
 if(model.hasLastTimeReward?.()===true&&typeof rpc.GetMarryArenaSeasonRankAward==='function'){
+ if(S.seasonTries>=3&&Date.now()-S.seasonAt>30*60*1000)S.seasonTries=0; // exhausted = 30m defer
  if(S.seasonTries<3&&Date.now()-S.seasonAt>=60000){S.seasonAt=Date.now();S.seasonTries++;S.requests++;rpc.GetMarryArenaSeasonRankAward();S.reason='claim_season_reward';return;}
 }else{S.seasonAt=0;S.seasonTries=0;}
 const wife=model.getWifeInfo?.();if(!Array.isArray(wife)||wife.length<2){S.reason='waiting_couple_data';return;}
@@ -100,14 +101,14 @@ function stop(){if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearI
 __esmLocal5=stop;
 
 
-function remainingWork(){const items=[];try{const model=m();
- if(model?.hasLastTimeReward?.()===true)items.push({id:'marry-season',label:'Tiên Duyên thưởng mùa',state:'actionable',reason:'claimable',nextAt:null,deadlineMs:null,durationMs:60000,rank:35,owner:'marry'});
+function remainingWork(){const items=[];try{const model=m();const vn=new Date(Date.now()+7*3600000);const dayEnd=Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate()+1)-7*3600000;
+ if(model?.hasLastTimeReward?.()===true)items.push({id:'marry-season',label:'Tiên Duyên thưởng mùa',state:'actionable',reason:'claimable',nextAt:S.seasonAt>0?S.seasonAt+(S.seasonTries>=3?30*60*1000:60000):null,deadlineMs:null,durationMs:60000,rank:35,owner:'marry'});
  const d=model?.getDailyState?.();
- if(Number(d?.seg)>0&&d?.state===0&&model?.hasDailyAwd?.()===true)items.push({id:'marry-daily',label:'Tiên Duyên thưởng ngày',state:'actionable',reason:'claimable',nextAt:null,deadlineMs:null,durationMs:60000,rank:35,owner:'marry'});
+ if(Number(d?.seg)>0&&d?.state===0&&model?.hasDailyAwd?.()===true)items.push({id:'marry-daily',label:'Tiên Duyên thưởng ngày',state:'actionable',reason:'claimable',nextAt:null,deadlineMs:dayEnd,durationMs:60000,rank:35,owner:'marry'});
  const rows=model?.getSegAwdInfos?.()??[];
  for(const row of rows){const id=Number(row?.[0]);
   if(Number.isSafeInteger(id)&&id>0&&model?.getSegAwdState?.(id)===0)
-   items.push({id:'marry-rank:'+id,label:'Tiên Duyên hạng '+id,state:'actionable',reason:'claimable',nextAt:null,deadlineMs:null,durationMs:60000,rank:35,owner:'marry'});}
+   items.push({id:'marry-rank:'+id,label:'Tiên Duyên hạng '+id,state:'actionable',reason:'claimable',nextAt:null,deadlineMs:dayEnd,durationMs:60000,rank:35,owner:'marry'});}
 }catch{}return{source:'marry',actor,at:Date.now(),ttlMs:5000,enabled:true,manualOff:false,quality:'ok',unknownReason:null,items};}
 W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,remainingWork,status:__captureESMFunction((__esmLocal6=(()=>{let marry=null;try{const model=m();const d=model?.getDailyState?.();
  marry={married:Array.isArray(model?.getWifeInfo?.()),mateOnline:Array.isArray(model?.getWifeInfo?.())&&Number(model.getWifeInfo()[3])===0,seasonClaimable:model?.hasLastTimeReward?.()===true,curScore:model?.getCurScore?.()??null,dailySeg:d?.seg??null,everydayRows:Array.isArray(model?.getEverydayAwdInfos?.())?model.getEverydayAwdInfos().length:0,

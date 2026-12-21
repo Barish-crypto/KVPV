@@ -224,6 +224,9 @@ __esmLocal11=restore;
    if(Date.now()-p.at>ENTRY_PENDING_MAX_MS){S.nativeAutoFailed.add(p.key);if(S.nativeAutoFailed.size>32)S.nativeAutoFailed.delete(S.nativeAutoFailed.keys().next().value);failEntry(p);restore();release();S.reason='native_auto_entry_ack_timeout';return;}
    S.reason='waiting_native_auto_entry_ack';return;}
 
+  // Scenario: inspiration expires while dead/lease-denied before entry:
+  // manual path must drop like native-auto does, not hold priority forever.
+  if(!d.live||!d.canFight){failEntry(p);restore();release();S.reason='team_inspiration_expired_no_entry';return;}
   if(!hold()){S.reason='combat_scene_lease_denied';return;}
 
   if(user()?.isDead===true){S.reason='waiting_revive_for_team_boss';return;}
@@ -289,13 +292,13 @@ __esmLocal13=stop;
   const m=model(),idxs=W._ft?._uph?.ins?.getAllAwdIdx?.();
   if(Array.isArray(idxs)&&typeof m?.getStateByIdx==='function')
    for(const idx of idxs)if(Number(m.getStateByIdx(idx))===1)
-    items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:'actionable',reason:'claimable',nextAt:null,deadlineMs:null,durationMs:60000,rank:30,owner:'guild-boss'});
+    items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:'actionable',reason:'claimable',nextAt:null,deadlineMs:Number(m.resetEndTm)>1e12?Number(m.resetEndTm):Number(m.resetEndTm)>0?Number(m.resetEndTm)*1000:null,durationMs:60000,rank:30,owner:'guild-boss'});
  }catch{}return{source:'guild-boss',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
  W.KVPV_GUILD_BOSS=Object.freeze({sync:tick,stop,remainingWork,active:__captureESMFunction((__esmLocal16=(()=>S.enabled&&!!S.pending)),"active"),priority:__captureESMFunction((__esmLocal17=(()=>S.enabled&&!!S.pending&&!S.pending.entered)),"priority"),
 
   status:__captureESMFunction((__esmLocal18=(()=>{let boss=null;try{const m=model();
  const idxs=W._ft?._uph?.ins?.getAllAwdIdx?.();
- boss={hasFightTeam:W._Ba?._a1?._h1?.inst?.hasFightTeam?.()===true,fightTeamId:W._Ba?._a1?._h1?.inst?.getMyFightTeamId?.()??null,leftFightTm:m?.leftFightTm??null,inspireEndTime:m?.inspireEndTime??null,resetEndTm:m?.resetEndTm??null,nativeAutoIn:m?.c_isAutoIn===true,
+ boss={hasFightTeam:W._Ba?._a1?._h1?.inst?.hasFightTeam?.()===true,fightTeamId:W._Ba?._a1?._h1?.inst?.getMyFightTeamId?.()??null,leftFightTm:m?.leftFightTm??null,inspireEndTime:m?.inspireEndTime??null,resetEndTm:m?.resetEndTm??null,nativeAutoIn:m?.c_isAutoIn===true,mvpObjId:m?.mvpObjId??null,
   curTeamPassLayer:m?.curTeamPassLayer??null,
   warbondClaimable:Array.isArray(idxs)&&typeof m?.getStateByIdx==='function'
    ?idxs.filter(idx=>Number(m.getStateByIdx(idx))===1).length:0};}catch{}

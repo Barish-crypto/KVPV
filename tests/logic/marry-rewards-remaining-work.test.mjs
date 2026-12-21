@@ -19,9 +19,9 @@ globalThis.Date = FakeDate;
 globalThis.window = globalThis;
 globalThis.__KVPV_OWN_ACTOR_ID = '11111';
 let seasonClaims = 0, hasSeason = true;
-const model = { getWifeInfo: () => [1, 2], getSegAwdInfos: () => [],
-  getSegAwdState: () => 2, getDailyState: () => ({ seg: 9, state: 2 }),
-  hasDailyAwd: () => false, hasLastTimeReward: () => hasSeason };
+const model = { getWifeInfo: () => [1, 2], getSegAwdInfos: () => [[3]],
+  getSegAwdState: () => 0, getDailyState: () => ({ seg: 9, state: 0 }),
+  hasDailyAwd: () => true, hasLastTimeReward: () => hasSeason };
 globalThis._Ba = {
   _rJ: { _O$: { ins: { actorId: '11111' } } },
   _Yo: { marryFight: { _Z9t: { ins: model },
@@ -42,4 +42,10 @@ test('remainingWork reports season reward actionable', () => {
   const item = rw.items.find(x => x.id === 'marry-season');
   assert.ok(item, 'season item present');
   assert.equal(item.state, 'actionable');
+  assert.equal(item.nextAt, now + 60000, 'scenario: planner knows season retry time, not immediate');
+  const daily = rw.items.find(x => x.id === 'marry-daily');
+  assert.ok(daily, 'daily item present');
+  assert.equal(daily.deadlineMs, RealDate.UTC(2026, 11, 20, 17, 0, 0), 'scenario: planner knows VN day-end deadline');
+  const rank = rw.items.find(x => x.id === 'marry-rank:3');
+  assert.equal(rank.deadlineMs, daily.deadlineMs, 'rank reward same day-end deadline');
 });

@@ -299,7 +299,7 @@ __esmLocal20=stop;
   // always excluded; arena 1025 is unknown only when 300 needs it.
   function remainingWork(){
     const at=t(),items=[];
-    const item=(id,label,state,reason)=>items.push({id,label,state,reason,nextAt:null,deadlineMs:null,durationMs:60000,rank:35,owner:'lilian'});
+    const item=(id,label,state,reason,deadlineMs=null,rank=35,nextAt=null)=>items.push({id,label,state,reason,nextAt,deadlineMs,durationMs:60000,rank,owner:'lilian'});
     const slice=(quality,unknownReason)=>({source:'lilian',actor,at,ttlMs:5000,
       enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items});
     if(!S.enabled){item('lilian','Lịch Luyện','excluded','manual_off');return slice('ok',null);}
@@ -309,43 +309,45 @@ __esmLocal20=stop;
         item('lilian','Lịch Luyện','unknown','lilian_model_missing');
         return slice('unknown','lilian_model_missing');
       }
-      const claim=(key,label)=>{
-        if(S.exhausted.has(key))item(key,label,'unknown','claim_exhausted_unverified');
-        else item(key,label,'actionable',S.locks.has(key)?'claim_waiting_ack':'claimable');
+      const vn=new Date(at+7*3600000);
+      const dayEnd=Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate()+1)-7*3600000;
+      const claim=(key,label,deadlineMs=null)=>{
+        if(S.exhausted.has(key))item(key,label,'unknown','claim_exhausted_unverified',deadlineMs,35,Number(S.exhaustedAt.get(key)||0)+30*60*1000);
+        else item(key,label,'actionable',S.locks.has(key)?'claim_waiting_ack':'claimable',deadlineMs);
       };
       const excluded={1002:'spend_knb_excluded',1003:'chat_manual_only',
         1008:'no_touch_excluded',1009:'no_touch_excluded'};
       for(const row of l.tasks){
         const id=Number(row?.[0]);if(!Number.isSafeInteger(id)||id<=0)continue;
         const state=Number(row[1]);
-        if(state===1)claim('lian-task:'+id,'Lịch Luyện task '+id);
+        if(state===1)claim('lian-task:'+id,'Lịch Luyện task '+id,dayEnd);
         else if(excluded[id])item('lian-task:'+id,'Lịch Luyện task '+id,
           state===2?'done':'excluded',state===2?'claimed':excluded[id]);
       }
       for(const [id,reason] of Object.entries(excluded))
         if(!items.some(x=>x.id==='lian-task:'+id))
           item('lian-task:'+id,'Lịch Luyện task '+id,'excluded',reason);
-      if(Number(l.getOtherValue?.(3))===1)claim('lian-daily','Lịch Luyện thưởng ngày');
+      if(Number(l.getOtherValue?.(3))===1)claim('lian-daily','Lịch Luyện thưởng ngày',dayEnd);
       const tm=team();
       if(tm&&Array.isArray(tm.fightTeamCopyAchievement))
         for(const row of tm.fightTeamCopyAchievement){
           const id=Number(row?.[0]);
           if(Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
-            claim('team-achievement:'+id,'Chiến Đội thành tựu '+id);
+            claim('team-achievement:'+id,'Chiến Đội thành tựu '+id,dayEnd);
         }
       const taskRows=tm?._wzn&&typeof tm._wzn==='object'?Object.values(tm._wzn):[];
       for(const row of taskRows){
         const id=Number(row?.[0]);
         if(Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
-          claim('team-task:'+id,'Chiến Đội nhiệm vụ '+id);
+          claim('team-task:'+id,'Chiến Đội nhiệm vụ '+id,dayEnd);
       }
       // Guild claimables mirror candidates() gates read-only so the
       // quest-first gate sees them (blessing/ht/dial/box).
       const fm=W._Ba?._We?._eJ?.inst;
       if(fm?.fctId&&Array.isArray(fm.dialInfo)){
-        if(fm.dialInfo[2])claim('guild-blessing','Tiên Minh phúc lợi');
+        if(fm.dialInfo[2])claim('guild-blessing','Tiên Minh phúc lợi',dayEnd);
         const free=Number(fm.dialInfo[3]);
-        if(Number.isSafeInteger(free)&&free>0)claim('guild-dial:'+free,'Tiên Minh quay free');
+        if(Number.isSafeInteger(free)&&free>0)claim('guild-dial:'+free,'Tiên Minh quay free',dayEnd);
       }
       if(fm?.fctId&&Array.isArray(fm.hrtAwardLst)){
         const rows=W._Sa?.getCfg?.('faction_boss_award');
@@ -353,18 +355,18 @@ __esmLocal20=stop;
         const thr=Array.isArray(cfg?.[1])?cfg[1]:[];
         for(let i=0;i<thr.length;i++)
           if(!fm.hrtAwardLst.includes(i)&&Number(W._Ba?._Co?._Mo?.ins?.curLv)-1>=65&&Number(fm.ht)>=Number(thr[i]))
-            claim('guild-ht:'+i,'Tiên Minh ht '+i);
+            claim('guild-ht:'+i,'Tiên Minh ht '+i,dayEnd);
       }
       for(const row of [...(Array.isArray(fm?.mineBoxLst)?fm.mineBoxLst:[]),
           ...(Array.isArray(fm?.tpBox)?fm.tpBox:[])])
           if(Number(row?.[5])===4&&row?.[0]!==undefined&&row?.[0]!==null)
-            claim('guild-box:'+row[0],'Tiên Minh rương '+row[0]);
+            claim('guild-box:'+row[0],'Tiên Minh rương '+row[0],dayEnd);
       // Guild boss copy (red 255): cpInfo[0]>0 remaining ms, entry
       // rqEtScene(2291) not yet automated (scene/combat owner
       // unverified) — report unknown instead of invisible.
       if(fm?.fctId&&Array.isArray(fm.cpInfo)&&Number(fm.cpInfo[0])>0&&
         Number(W._Ba?._Co?._Mo?.ins?.curLv)-1>=65)
-        item('guild-boss-copy','Tiên Minh phó bản boss','unknown','guild_boss_copy_unautomated');
+        item('guild-boss-copy','Tiên Minh phó bản boss','unknown','guild_boss_copy_unautomated',at+Number(fm.cpInfo[0]),30);
       // Guild dig (red 191/192): boxInfo[1]/[2]>0 and digs left
       // cfg36014[2][0]-boxInfo[0]; digging/opening costs items, so
       // report unknown, never auto-dig.
@@ -404,7 +406,7 @@ __esmLocal20=stop;
   function guildSummary(){try{const fm=W._Ba?._We?._eJ?.inst;if(!fm)return null;
     const boxes=[...(Array.isArray(fm.mineBoxLst)?fm.mineBoxLst:[]),
       ...(Array.isArray(fm.tpBox)?fm.tpBox:[])];
-    return {fctId:fm.fctId??null,lv:fm.lv??null,ht:fm.ht??null,post:fm.post??null,deadlineMs:null,durationMs:60000,rank:fm.rank??null,name:fm.name??null,members:Array.isArray(fm.mbLst)?fm.mbLst.length:0,
+    return {fctId:fm.fctId??null,lv:fm.lv??null,ht:fm.ht??null,post:fm.post??null,deadlineMs:null,durationMs:60000,rank:fm.rank??null,name:fm.name??null,title:fm.title??null,members:Array.isArray(fm.mbLst)?fm.mbLst.length:0,
       blessing:!!fm.dialInfo?.[2],freeDial:Number(fm.dialInfo?.[3])||0,
       boxClaimable:boxes.filter(r=>Number(r?.[5])===4).length,
       cpRemainingMs:Number(fm.cpInfo?.[0])||0,cpManCount:fm.cpManCount??null,bsHp:fm.bsHp??null,contri:W._Ba?._rJ?._O$?.ins?.contri??null};}catch{return null;}}

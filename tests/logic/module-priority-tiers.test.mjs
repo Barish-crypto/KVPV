@@ -77,7 +77,7 @@ test('lease: same rank first-come, expiry frees, stop drops leases', async () =>
   assert.equal(bm.acquire('ui', '03-daily-core.js', 250).ok, true, 'holder renews');
   await new Promise(r => setTimeout(r, 300));
   assert.equal(bm.holder('ui'), null, 'expired lease frees resource');
-  assert.equal(bm.acquire('ui', '20-daily-trial.js', 5000).ok, true);
+  assert.equal(bm.acquire('ui', '01-quest-priority.js', 5000).ok, true);
   bm.stop();
   assert.equal(bm.holder('ui'), null, 'stop drops phantom holders');
 });
@@ -96,7 +96,7 @@ test('start order by P1 rank, stop exact reverse, stable within rank', () => {
   // Rank bands: timed10 < cast20 < daily/quest30 < red-dot35 < far40.
   assert.ok(bm.priorityOf('62-event-priority.js') < bm.priorityOf('08-range-evidence.js'));
   assert.ok(bm.priorityOf('50-companion-combat.js') < bm.priorityOf('01-quest-priority.js'));
-  assert.ok(bm.priorityOf('20-daily-trial.js') < bm.priorityOf('11-auto-tianquan.js'));
+  assert.ok(bm.priorityOf('01-quest-priority.js') < bm.priorityOf('11-auto-tianquan.js'));
   assert.ok(bm.priorityOf('86-xianfu-tasks.js') < bm.priorityOf('12-basic-outside.js'));
   assert.ok(bm.priorityOf('03-daily-core.js') < bm.priorityOf('01-red-dot-module.js'), 'daily before red-dot');
   assert.ok(bm.priorityOf('44-red-navigator.js') < bm.priorityOf('01-red-dot-module.js'), 'navigator before red-dot');

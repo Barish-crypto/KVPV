@@ -390,10 +390,15 @@ __esmLocal15=reservation;
   // reservation order above remains the live decision.
   let shadowCache={key:'',value:null};
   // Client has no getServerTime API; _Sa.svrTime (seconds) is the clock.
+  let lastServerMs=0;
   function serverNowMs(atMs){
     if(Number.isFinite(atMs))return atMs;
-    const svr=Number(W._Sa?.svrTime);
-    return svr>1e9?svr*1000:Date.now();
+    const svr=Number(W._Sa?.svrTime),local=Date.now();
+    // Scenario: svrTime jumps backwards (reconnect/resync) or is far
+    // from local clock; planner time must stay monotonic and sane.
+    if(!(svr>1e9)||Math.abs(svr*1000-local)>30*86400000)return local;
+    lastServerMs=Math.max(lastServerMs,svr*1000);
+    return lastServerMs;
   }
   let verdictStreak={minute:-1,streak:0,counts:{},evEwma:null};
   try{const saved=JSON.parse(W.localStorage?.getItem('kvpv.timeline.verdict.v1')||'null');

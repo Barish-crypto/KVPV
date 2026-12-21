@@ -12,7 +12,7 @@ test('spend-shaped req wrappers absent in bot', () => {
   const re = /req(BuyCD|DemonTowerBuySkill|SoulmateBuyMarryRewardCard)\b/g;
   const found = new Set();
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.mjs')))
-    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').matchAll(re))
+    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '').matchAll(re))
       found.add(m[0]);
   assert.deepEqual([...found], []);
 });

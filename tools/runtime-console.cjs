@@ -1405,6 +1405,10 @@ function makeHarness(options = {}) {
       case 'occ-notify': notifyTarget.event(5064, value ?? []); break;
       case 'contri-count': notifyTarget.event(40, value ?? []); break;
       case 'occ-count': notifyTarget.event(102, value ?? []); break;
+      case 'cast-silent': notifyTarget.event(1039, value ?? []); break;
+      case 'hitrun-phase': notifyTarget.event(1012, value ?? []); break;
+      case 'idle-pick': notifyTarget.event(15, value ?? []); break;
+      case 'farm-stall-live': notifyTarget.event(30, value ?? []); break;
       case 'panel-flood': {
         const count = Math.max(0, Number(value) || 0);
         for (let i = 0; i < count; i++) panelManager.open(9000 + i);
@@ -1478,9 +1482,16 @@ function makeHarness(options = {}) {
       try {
         const status = sandbox.KVPV_BOT_MANAGER?.status?.();
         if (!status) return null;
+        let planner = null;
+        try {
+          planner = sandbox.KVPV_BOT_MANAGER?.plannerLiveStatus?.() ?? null;
+          const log = sandbox.KVPV_BOT_MANAGER?.plannerDecisionLog?.();
+          if (planner && Array.isArray(log))
+            planner = { ...planner, history: log.filter(item => item && 'signal' in item && 'action' in item) };
+        } catch (_) {}
         return {
           leases: status.leases, health: status.health, net: status.net,
-          activeTasks: status.activeTasks, counters: status.counters
+          activeTasks: status.activeTasks, counters: status.counters, planner
         };
       } catch (error) { return { error: String(error?.message || error) }; }
     })();
@@ -1507,9 +1518,27 @@ function makeHarness(options = {}) {
       freeze: pick(sandbox.KVPV_FREEZE_HEAL,
         ['enabled', 'running', 'state', 'reason', 'classification', 'idleMs', 'perf', 'lastError']),
       daily: pick(sandbox.KVPV_DAILY, ['running', 'job', 'step', 'reason', 'lastError']),
+      dailyWork: (() => {
+        try {
+          const work = sandbox.KVPV_DAILY?.remainingWork?.();
+          if (!work || !Array.isArray(work.items)) return null;
+          return { quality: work.quality ?? null, items: work.items.slice(0, 64).map(item => ({
+            id: item.id, state: item.state, reason: item.reason, rank: item.rank ?? null,
+            slackMs: item.slackMs ?? null, feasible: item.feasible ?? null, nextAt: item.nextAt ?? null,
+            releaseAt: item.releaseAt ?? null, deadlineAt: item.deadlineAt ?? null,
+            durationMs: item.durationMs ?? null, ev: item.ev ?? null
+          })) };
+        } catch (error) { return { error: String(error?.message || error) }; }
+      })(),
+      dailyClock: (() => {
+        try { return sandbox.KVPV_DAILY_CLOCK?.status?.() ?? null; }
+        catch (error) { return { error: String(error?.message || error) }; }
+      })(),
       redDot: pick(sandbox.KVPV_RED_DOT_MODULE,
-        ['enabled', 'running', 'reason', 'pending', 'lastError']),
+        ['enabled', 'running', 'reason', 'pending', 'lastError', 'sent', 'confirmed', 'smelt']),
       context: pick(sandbox.KVPV_CONTEXT_BRAIN, ['reason', 'lastError']),
+      combat: pick(sandbox.KVPV_SKILL_PACKAGE_PLAYER,
+        ['running', 'lastReason', 'castBlock', 'blockedBy', 'fastCasts', 'stallWatchdog']),
       timers: timerSummary(),
       nativeCounts: { ...nativeCounts },
       consoleCounts: { ...consoleCounts },

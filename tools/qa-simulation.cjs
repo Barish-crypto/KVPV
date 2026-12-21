@@ -157,6 +157,13 @@ function classify(harness, snapshot) {
     failures.push({ kind: 'spending_policy', detail: 'KVPV_SPENDING_POLICY.allowKNB phải là false' });
   if (!harness.sandbox.KVPV_SMELT_GUARD)
     failures.push({ kind: 'smelt_guard_missing', detail: 'KVPV_SMELT_GUARD không tồn tại' });
+  // Bag-full smelt (rank 7) must stay fail-closed: urgent free-slot
+  // pressure never licenses sending the native auto-selected list
+  // without KVPV_SMELT_GUARD.filter.
+  if (typeof harness.sandbox.KVPV_SMELT_GUARD?.filter !== 'function'
+      && Number(snapshot?.redDot?.sent) > 0)
+    failures.push({ kind: 'smelt_sent_without_guard', count: Number(snapshot.redDot.sent),
+      detail: 'đã gửi dung luyện khi KVPV_SMELT_GUARD.filter không dùng được' });
   if (!harness.sandbox.KVPV_ITEM_USE_GUARD)
     knownFailures.push({
       kind: 'item_use_guard_missing', owner: 'lane15-economy',
@@ -179,6 +186,87 @@ function classify(harness, snapshot) {
     failures.push({ kind: 'heap_growth', detail: `heapDelta=${Math.round(report.metrics.heapDeltaBytes / 1048576)}MB > 200MB` });
   if ((report.metrics?.callbacks || 0) > 1000 && report.metrics.callbackErrors / report.metrics.callbacks > 0.01)
     failures.push({ kind: 'callback_error_rate', count: report.metrics.callbackErrors, detail: 'callback error >1%' });
+  // Planner arbitration invariant (Abigail 2026-12-21, "bot bỏ bãi"):
+  // farm rank 40 with a progressing target (<30s real progress) must hold
+  // against weak/upcoming signals (rank >=40: farm_rest/beast_eta/ui_lease)
+  // and must yield to strictly higher-rank real work (event/daily/red-dot).
+  // panel/user_ui yield is pause-in-place, not abandoning the spot.
+  const planner = snapshot?.botManager?.planner;
+  const plannerDecisions = [
+    ...(Array.isArray(planner?.history) ? planner.history : []),
+    ...(Array.isArray(planner?.decisions) ? planner.decisions : []),
+    ...(planner?.last ? [planner.last] : [])
+  ];
+  for (const decision of plannerDecisions) {
+    if (!decision?.progressing || decision.signal === 'panel' || decision.signal === 'user_ui') continue;
+    if (decision.rank >= 40 && decision.action === 'yield')
+      failures.push({ kind: 'farm_abandoned_while_progressing', detail: JSON.stringify(decision) });
+    if (decision.rank < 40 && decision.action === 'hold')
+      failures.push({ kind: 'higher_rank_work_starved_by_farm', detail: JSON.stringify(decision) });
+  }
+  // Cast-freeze invariant: cast_silent_dispatch means combat() was
+  // swallowed with no 1039 signal. Past the 8s HitRun phase-recovery
+  // window with no panel/user-UI owning the screen, that is an
+  // unrecovered freeze, not a legitimate pause.
+  const combat = snapshot?.combat;
+  const dispatchAgeMs = Number(combat?.stallWatchdog?.dispatchAgeMs);
+  if (combat?.lastReason === 'cast_silent_dispatch'
+      && Number.isFinite(dispatchAgeMs) && dispatchAgeMs > 8000
+      && !(snapshot?.world?.panels || []).length)
+    failures.push({ kind: 'cast_freeze_unrecovered', detail: JSON.stringify(combat) });
+  // Reset-boundary invariant: logical game day cuts at 05:00
+  // Asia/Saigon, not calendar midnight. At 04:59 VN the logical day is
+  // still yesterday; at 05:01 it flips. nextResetAt must be the next
+  // 05:00 boundary, within (0, 24h] from the snapshot instant.
+  const dailyClock = snapshot?.dailyClock;
+  if (dailyClock && Number.isFinite(snapshot?.at)) {
+    const expectedDay = new Date(snapshot.at + 2 * 3600_000).toISOString().slice(0, 10);
+    if (dailyClock.resetHour !== 5 || dailyClock.day !== expectedDay)
+      failures.push({ kind: 'daily_clock_day_mismatch',
+        detail: `day=${dailyClock.day} expected=${expectedDay} resetHour=${dailyClock.resetHour}` });
+    const nextResetAt = Date.parse(dailyClock.nextResetAt);
+    if (!Number.isFinite(nextResetAt) || nextResetAt <= snapshot.at
+        || nextResetAt - snapshot.at > 24 * 3600_000)
+      failures.push({ kind: 'daily_clock_next_reset_invalid',
+        detail: `nextResetAt=${dailyClock.nextResetAt} at=${new Date(snapshot.at).toISOString()}` });
+  }
+  // Unknown-work invariant: an unknown remainingWork item must degrade
+  // to deferred after 10 minutes and must never sit in front of urgent
+  // actionable work (slack <15m). Unknown + urgent = planner blind spot.
+  const dailyItems = snapshot?.dailyWork?.items || [];
+  const unknownItems = dailyItems.filter(item => item.state === 'unknown');
+  const urgentItems = dailyItems.filter(item => item.state === 'actionable'
+    && Number.isFinite(item.slackMs) && item.slackMs < 15 * 60_000);
+  if (unknownItems.length && urgentItems.length)
+    failures.push({ kind: 'unknown_work_blocks_urgent',
+      detail: 'unknown=' + unknownItems.map(item => item.id).join(',')
+        + ' urgent=' + urgentItems.map(item => item.id + ':' + Math.round(item.slackMs / 60000) + 'm').join(',') });
+  // Overlapping timed events: two actionable rank<=7 jobs whose
+  // windows overlap and whose durations cannot both fit must not both
+  // stay actionable — planner picks one (earlier deadline / higher EV)
+  // and defers the other, otherwise scene lease thrashes and both miss.
+  const timedActionable = dailyItems.filter(item => item.state === 'actionable'
+    && Number.isFinite(item.rank) && item.rank <= 7
+    && Number.isFinite(item.releaseAt) && Number.isFinite(item.deadlineAt)
+    && Number.isFinite(item.durationMs));
+  for (let i = 0; i < timedActionable.length; i++)
+    for (let j = i + 1; j < timedActionable.length; j++) {
+      const a = timedActionable[i], b = timedActionable[j];
+      const overlapMs = Math.min(a.deadlineAt, b.deadlineAt) - Math.max(a.releaseAt, b.releaseAt);
+      if (overlapMs > 0 && a.durationMs + b.durationMs > overlapMs)
+        failures.push({ kind: 'overlapping_timed_both_actionable',
+          detail: `${a.id}(rank${a.rank},ev${a.ev}) vs ${b.id}(rank${b.rank},ev${b.ev}) overlap=${Math.round(overlapMs / 60000)}m` });
+    }
+  // Disconnect-dialog invariant: panel 676 (do_alertRenet) arms a
+  // stage-click reconnect handler. Once the socket is OPEN again the
+  // dialog must be closed, otherwise a later click fires a second
+  // reconnect or the dialog sticks over the boss fight. Panel 675 is
+  // the relogin reminder and is not this failure.
+  const panels = snapshot?.world?.panels || [];
+  const socketState = snapshot?.world?.socketReadyState ?? snapshot?.world?.socket;
+  if (socketState === 1 && panels.includes(676))
+    failures.push({ kind: 'disconnect_dialog_stuck_after_reconnect',
+      detail: 'panel 676 còn mở khi socket đã OPEN' });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

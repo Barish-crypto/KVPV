@@ -296,3 +296,31 @@ Không Voucher; Ticket là UI PvP.
 GetWeekCardReward tồn tại, bot chưa claim; mua thẻ cấm.
 
 Đính chính: bot đã claim WeekCard rp606 gate hasWeekCard.
+
+## Invest/Fund (vòng 77)
+
+Quỹ đầu tư mua tiền, bot 0; không Fund.
+
+## Welfare (vòng 78)
+
+Nhiều phúc lợi client; đối chiếu bot trước kết luận.
+
+## Tình huống (vòng 79-80)
+
+Túi đầy không nới guard; pháo hoa EV cao vẫn chặn.
+
+## Tình huống 81-82
+
+Trial kẹt không KNB inspire; config rác + túi đầy vẫn chặn hết.
+
+## Tình huống 85-86
+
+Hết hạn: claim miễn phí trước hạn, không trả gia hạn. Hai tab: dedupe+ACK.
+
+## Tình huống 87-88
+
+Đồ cao lẫn rác: chỉ rác qua filter. Claim túi đầy: vào túi tạm.
+
+## Tình huống 89-90
+
+Thiếu nguyên liệu: farm/chờ, không mua. Hints 14 trường.

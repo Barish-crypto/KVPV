@@ -338,7 +338,7 @@
     },
     {
       "path": "_Ba._Ic._aQ",
-      "refs": 81,
+      "refs": 82,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
@@ -899,5 +899,5 @@
       ]
     }
   ],
-  "totalRefs": 3142
+  "totalRefs": 3143
 }

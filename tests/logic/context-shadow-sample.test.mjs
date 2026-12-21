@@ -32,6 +32,7 @@ test('context panels carry popup skip reasons from statusLite', () => {
   assert.match(src, /panels\.popupPlanner\?1:0/);
   assert.match(src, /plannerBlocking:\(\(\)=>\{try\{const pl=W\.KVPV_CONFIRM_POPUPS\?\.statusLite/);
   assert.match(src, /hit\.plannerBlocking=Object\.freeze/);
+  assert.match(src, /plannerBlocking:Object\.freeze\(\{rank:10,blocking:false,etaMs:0\}\)/);
   assert.match(src, /ctx\.panels\.popupGate\?/);
   assert.match(src, /panels\.layers=panelsCache\.actor===current/);
   assert.match(src, /ui\.getPanelById\?\.\(id\)\|\|ui\.getDialogById\?\.\(id\)/);

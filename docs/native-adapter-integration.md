@@ -162,3 +162,9 @@ bundle phụ (đủ 6/6 trên bundle thật).
   bundle chuẩn, window_WinMgr hiếm nhất 1 lần.
 - Trạng thái: 319/334 đường covered, 99,36%, test 699/699,
   chưa live-verified, khoan push.
+
+## Cập nhật vòng 140–149
+
+- plannerReadiness/plannerDriftWarning cho planner làn 21 live.
+- BARE_FREQ/ANCHOR_FREQ bundle chuẩn; aux file phân biệt Laya.
+- Trạng thái: test 708/708, chưa live-verified, khoan push.

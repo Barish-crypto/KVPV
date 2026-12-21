@@ -100,7 +100,7 @@ function emitSyncState(force=false){
     failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null,
     autoOptIn:readAutoOptIn(root),extensionStamp:lastExtensionStamp||extensionStamp(),
     lastGitCheck:lastGitCheck?{status:lastGitCheck.status,at:lastGitCheck.at}:null,
-    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,planner:plannerMetrics,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,planner:plannerMetrics,failed:readSyncState(root).failed})};
+    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,planner:plannerMetrics,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,planner:plannerMetrics,plannerHistory,failed:readSyncState(root).failed})};
   const signature=JSON.stringify(message);
   if(!force&&signature===lastSyncSignature)return;
   lastSyncSignature=signature;send(message);writeOpsStatus();
@@ -217,7 +217,7 @@ function start(){if(active){if(current&&!building)emitFull();return;}active=true
 const parser=new Parser(message=>{if(message.type==='consoleLog'){try{appendConsoleEntries(root,message.entries);}catch(_){}}
  else if(message.type==='watch')start();
  else if(message.type==='recovery'){recoveryHistory=appendRecoveryHistory(recoveryHistory,message);writeOpsStatus();}
- else if(message.type==='planner'){plannerMetrics=message.planner||null;plannerHistory=appendPlannerHistory(plannerHistory,{at:Date.now(),enable:plannerMetrics?plannerLiveDecision(plannerMetrics).enable:false});writeOpsStatus();}
+ else if(message.type==='planner'){const next=message.planner||null;if(next&&plannerMetrics&&next.actor&&plannerMetrics.actor&&next.actor!==plannerMetrics.actor)plannerHistory=[];plannerMetrics=next?{...next,at:Date.now()}:null;plannerHistory=appendPlannerHistory(plannerHistory,{at:Date.now(),enable:plannerMetrics?plannerLiveDecision({...plannerMetrics,quarantined:!!readSyncState(root).failed}).enable:false});writeOpsStatus();}
  else if(message.type==='sync'&&active){const disk=diskBuild();if(current&&!building&&(!disk||disk===current.build))emitFull();else if(!building)build();emitSyncState(true);}});
 
 process.stdin.on('data',bytes=>{try{parser.push(bytes);}catch(e){console.error(e.message);process.exit(2);}});

@@ -323,3 +323,19 @@ một dòng. Client không có activityScore/activeScore.
 Vòng 62–63: plannerByDomain + verdict nêu domain yếu nhất.
 Client stamina/vigor 0, energy 15 (không phải thể lực đo được).
 Vòng 64–65: EV/giờ planner; pack v5. Client titleId/curTitle 0.
+Vòng 66–67: systems bounded 32 + delta + dòng báo cáo.
+Client mountLevel/rideLevel/zuoqi 0 lượt.
+Vòng 68–69 tình huống: boss khiên outlier arm; trộn 2 acc
+server/occ đổi cảnh báo. Lệnh Abigail 2026-12-21 tự đặt tình huống.
+Vòng 70–71 tình huống: túi đầy cuối kỳ cảnh báo; event chồng
+nhau plannerOverlaps đếm cặp + phút chồng.
+Client bagFull/fullBag 0, isFull 12 lượt.
+Vòng 72–73 tình huống: incidentCategories popup/túi/chết/mạng/map;
+snapshot trùng instant hai múi giờ dedupe + cảnh báo.
+Client popupBlock/showPopup 0 lượt.
+Vòng 74–75 tình huống: coverage null/rỗng không tính field;
+unknownSnapshotFields liệt kê field số mới của client.
+Vòng 76–77 tình huống: trùng mốc lệch giá trị nêu field;
+snapshot tương lai >5p cảnh báo lệch đồng hồ.
+Vòng 78–79 tình huống: event đúng 05:00 ngày mới + boundary count;
+mẫu sát biên reset ±10p gắn cờ nearBoundaryCount.

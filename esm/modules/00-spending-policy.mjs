@@ -59,6 +59,9 @@ export function initialize(){
         noChoiceBoxOpen:true,noFireworksUse:true,dayResetHour:5,
         smeltMaxStage:cfg?.maxStage??null,smeltMaxStar:cfg?.maxStar??null,
         costApis:['getCostMoney','checkCostEnougth','getCostListByIdAndLv'],
+        bagFullPolicy:'smelt_guard_only_never_loosen',
+        claimDeadlinePolicy:'free_claim_before_expiry_never_pay_to_extend',
+        materialShortPolicy:'farm_or_wait_never_buy_missing',
         materialApis:['getUPNeedByIdAndLv','getAllUpNeedGoodsID',
           'checkIsEnoughUp','getItemCountById']};
       out.sources=['smelt','itemUse','quickUse','materialReserve','bagOpen']

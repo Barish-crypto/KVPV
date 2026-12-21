@@ -39,4 +39,6 @@ test('guild boss copy window reported unknown, not invisible', () => {
   assert.ok(item, 'guild boss copy item present');
   assert.equal(item.state, 'unknown');
   assert.equal(item.reason, 'guild_boss_copy_unautomated');
+  assert.ok(item.deadlineMs > Date.now(), 'scenario: planner knows copy window deadline');
+  assert.equal(item.rank, 30, 'boss copy ranks with team work, not rewards');
 });

@@ -207,7 +207,7 @@ try {
   try {
     const { plannerLiveDecision, plannerReadyStreak } = require('./ops-state.cjs');
     if (ops && ops.planner) {
-      const decision = plannerLiveDecision(ops.planner);
+      const decision = plannerLiveDecision({ ...ops.planner, quarantined: !!ops.failed, autoUpdateOff: ops.autoOptIn === false, now: Date.now() });
       const streak = plannerReadyStreak(ops.plannerHistory);
       console.log((decision.enable && streak.ready ? 'OK   ' : 'WARN ') + 'Planner live — '
         + (decision.enable

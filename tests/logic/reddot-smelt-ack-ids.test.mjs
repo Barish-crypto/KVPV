@@ -1893,7 +1893,7 @@ test('planner summary one line + waitMs', async () => {
   const api = globalThis.KVPV_RED_DOT_MODULE;
   api.start();
   const summary = api.plannerSummary(now);
-  assert.match(summary, /^reddot jobs=\d+ actionable=\d+ deferred=\d+ nextInMs=/);
+  assert.match(summary, /^reddot jobs=\d+ urgent=\d+ feasible=\d+ actionable=\d+ deferred=\d+ nextInMs=/);
   assert.ok(summary.length <= 120);
   for (const j of api.plannerJobs(now)) assert.ok(Number.isFinite(j.waitMs) && j.waitMs >= 0);
   api.stop();
@@ -1974,5 +1974,190 @@ test('plannerJobs valuePerMin consistent', async () => {
   const jobs = api.plannerJobs(now);
   assert.ok(jobs.length > 0);
   for (const j of jobs) assert.equal(j.valuePerMin, Math.round(j.value / (j.durationMs / 60000) * 100) / 100);
+  api.stop();
+});
+
+test('plannerJobs feasible flag', async () => {
+  let equip = [row(101)];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const jobs = api.plannerJobs(now);
+  assert.ok(jobs.length > 0);
+  for (const j of jobs) assert.equal(j.feasible, j.slackMs >= 0);
+  api.stop();
+});
+
+test('scenario: plannerJobs NaN now + travelMs 0', async () => {
+  let equip = [row(101)];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const jobs = api.plannerJobs(NaN);
+  assert.ok(jobs.length > 0);
+  for (const j of jobs) {
+    assert.ok(Number.isFinite(j.releaseMs) && Number.isFinite(j.slackMs));
+    assert.equal(j.travelMs, 0);
+  }
+  api.stop();
+});
+
+test('scenario: plannerJobs keys unique', async () => {
+  let equip = [row(101)];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const jobs = api.plannerJobs(now);
+  assert.equal(new Set(jobs.map(j => j.key)).size, jobs.length);
+  api.stop();
+});
+
+test('scenario: bag <=5 free smelt planner rank 7', async () => {
+  let equip = [row(101)];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [],
+        getBagLeftNumById: type => (type === 1 ? 3 : 99) } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const smelt = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
+  assert.ok(smelt);
+  assert.equal(smelt.rank, 7);
+  api.stop();
+});
+
+test('scenario: holy bag <=5 free smelt planner rank 7', async () => {
+  let equip = [row(101)];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [],
+        getBagLeftNumById: type => (type === 8 ? 2 : 99) } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const smelt = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
+  assert.ok(smelt);
+  assert.equal(smelt.rank, 7);
+  api.stop();
+});
+
+test('scenario: negative bag free is not near-full', async () => {
+  let equip = [row(101)];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [],
+        getBagLeftNumById: () => -1 } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const smelt = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
+  assert.ok(smelt);
+  assert.equal(smelt.rank, 35);
+  api.stop();
+});
+
+test('scenario: bag near full but guard holds all valuable', async () => {
+  const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: () => [] };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [row(101)], getAnmlFusions: () => [],
+        getBagLeftNumById: type => (type === 1 ? 3 : 99) } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(sends.length, 0);
+  const job = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
+  assert.ok(job, 'guard-held smelt visible to planner');
+  assert.equal(job.state, 'deferred');
+  assert.equal(job.rank, 7);
+  assert.equal(job.reason, 'smelt_guard_held_all');
+  assert.equal(job.value, 1);
   api.stop();
 });

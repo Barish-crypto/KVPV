@@ -147,6 +147,7 @@ function tabBuilds(entry){try{return entry?.bridge?.statusBuilds?.()||[];}catch(
 function report(tab){return {extVersion:chrome.runtime.getManifest().version,coreStamp:core.stamp||'',nativeState,build:payload?.build||null,commit:payload?.commit||syncState?.commit||'',diskBuild:syncState?.diskBuild||payload?.build||null,
  pending:syncState?.pending||null,failed:syncState?.failed||null,autoOptIn:syncState?.autoOptIn===true,lastGitCheck:syncState?.lastGitCheck||null,recovery:recovery?{recoveryMs:recovery.recoveryMs??null,stampAt:recovery.stampAt||0,actorAt:recovery.actorAt||0}:null,recoveryP50Ms:syncState?.recoveryP50Ms??null,recoveryCount:syncState?.recoveryCount||0,recoveryTrendWarn:syncState?.recoveryTrendWarn===true,hostBootMs:syncState?.hostBootMs??null,updateCycleMs:syncState?.updateCycleMs??null,opsHealth:syncState?.opsHealth||null,planner:syncState?.planner||null,
  runningBuilds:tabBuilds(tab),
+ buildSkew:(()=>{const disk=syncState?.diskBuild||payload?.build||'';return !!disk&&Array.from(tabs.values()).some(e=>tabBuilds(e).some(b=>b&&b.build&&b.build!==disk));})(),
  allTabs:Array.from(tabs,([tabId,entry])=>({tabId,reason:entry.reason,runningBuilds:tabBuilds(entry)})),
  attachAll:attachAllState,attached:!!tab,reason:tab?.reason||'Chưa gắn vào tab này',history:tab?.history.slice(-4)||[],inputClick:tab?.input?.status?.()??{enabled:false},consoleBridge:consoleBuffer.status()};}
 function updateBadge(){
@@ -334,16 +335,22 @@ async function stampRecovery(patch){
 }
 async function maybeExtensionReload(stamp){
   if(!/^[a-f0-9]{16}$/.test(String(stamp||'')))return;
-  const stored=(await chrome.storage.local.get('kvpvExtensionStamp')).kvpvExtensionStamp||'';
-  if(!stored){await chrome.storage.local.set({kvpvExtensionStamp:stamp});return;}
-  if(stored===stamp)return;
-  if(!pendingStampAt)pendingStampAt=Date.now();
-  if(transfer||busy||syncInFlight.size){
+  const storedState=await chrome.storage.local.get(['kvpvExtensionStamp','kvpvExtensionReloadAt']);
+  const stored=storedState.kvpvExtensionStamp||'';
+  if(stored&&stored!==stamp&&Date.now()-(storedState.kvpvExtensionReloadAt||0)<60000){
     pendingExtensionStamp=stamp;
     if(extensionReloadTimer===null)extensionReloadTimer=setTimeout(()=>{extensionReloadTimer=null;const s=pendingExtensionStamp;pendingExtensionStamp=null;void maybeExtensionReload(s);},5000);
     return;
   }
-  await chrome.storage.local.set({kvpvExtensionStamp:stamp});
+  if(!stored){await chrome.storage.local.set({kvpvExtensionStamp:stamp});return;}
+  if(stored===stamp)return;
+  if(!pendingStampAt)pendingStampAt=Date.now();
+  if((transfer||busy||syncInFlight.size)&&Date.now()-pendingStampAt<=600000){
+    pendingExtensionStamp=stamp;
+    if(extensionReloadTimer===null)extensionReloadTimer=setTimeout(()=>{extensionReloadTimer=null;const s=pendingExtensionStamp;pendingExtensionStamp=null;void maybeExtensionReload(s);},5000);
+    return;
+  }
+  await chrome.storage.local.set({kvpvExtensionStamp:stamp,kvpvExtensionReloadAt:Date.now()});
   await stampRecovery({stampAt:pendingStampAt||Date.now(),reloadAt:Date.now(),restoredAt:0,actorAt:0,recoveryMs:null});
   nativeState='Code extension trên đĩa đã đổi — tự nạp lại extension';
   chrome.runtime.reload();

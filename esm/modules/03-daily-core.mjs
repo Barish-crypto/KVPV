@@ -911,7 +911,7 @@ return true;}
   };
   const completed = {};
   let completedDay='';
-  function syncCompletedDay(){const k=vnClock().dateKey;if(completedDay!==k){completedDay=k;for(const x of Object.keys(completed))delete completed[x];}}
+  function syncCompletedDay(){const c=vnClock(),k=c.h<5?new Date(Date.UTC(c.y,c.m-1,c.d-1)).toISOString().slice(0,10):c.dateKey;if(completedDay!==k){completedDay=k;for(const x of Object.keys(completed))delete completed[x];}}
   let timer = null, daoFishTimer = null, fishTimerInterval = 0,
       job = null, idleUntil = 0, lastMsg = '';
     let quickStateDepth=0;
@@ -4260,6 +4260,7 @@ __esmLocal227=tuyetHocStatus;
   function begin(type, step, target={}) {
     const vnHour=Number(vnTime()?.hour);
     if(!TIMED_JOB_TYPES.includes(type)&&!BOSS_JOB_TYPES.includes(type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return false;
+    if(TIMED_SLOTS[type]){const c=vnClock(),minute=c.h*60+c.min+c.sec/60;if(TIMED_SLOTS[type].some(([a,b])=>minute>=a&&b-minute<2))return false;}
     job = {type, step, target, at:now(), started:now(), deadAt:0};
     window.KVPV?.core?.scene?.acquire?.('daily',type);
     sceneLeaseClaimAt=0;claimSceneLease();
@@ -4272,8 +4273,8 @@ __esmLocal228=begin;
     if(k==='daotri')unwatchDaoFishAck();
     syncCompletedDay();
     if (ok) completed[k] = (completed[k] || 0) + 1;
-    {const p=successRate.get(k),v=ok?1:0;successRate.set(k,p?{rate:p.rate*0.8+v*0.2,n:p.n+1}:{rate:v,n:1});}
-    if(ok&&job?.started){const d=now()-job.started;if(d>=1000&&d<=7200000){const p=learnedDuration.get(k);learnedDuration.set(k,p?{ms:Math.round(p.ms*0.65+d*0.35),n:p.n+1}:{ms:d,n:1});}}
+    if(job&&!/tự nhả|nhả job/.test(msg)){const p=successRate.get(k),v=ok?1:0;successRate.set(k,p?{rate:p.rate*0.8+v*0.2,n:p.n+1}:{rate:v,n:1});}
+    if(job?.started&&!/tự nhả|nhả job/.test(msg)){const d=now()-job.started;if(d>=1000&&d<=7200000){const p=learnedDuration.get(k);learnedDuration.set(k,p?{ms:Math.round(p.ms*0.65+d*0.35),n:p.n+1}:{ms:d,n:1});}}
     if (blockFor) blocks[k] = now() + blockFor;
     log(`${ok ? '✅' : '⚠️'} ${k}: ${msg}`);
     job = null;
@@ -5223,7 +5224,7 @@ __esmLocal271=reset;
         const learned=learnedDuration.get(id);if(learned)durationMs=Math.min(Math.max(learned.ms,60000),durationMs*1.5);
         const sr=successRate.get(id);if(sr)ev=Math.round(ev*(0.5+0.5*sr.rate)*10)/10;
         const releaseAt=nextAt??at,deadlineAt=at+Math.max(0,endMinute-minute)*60000,slackMs=Math.round(deadlineAt-releaseAt-durationMs);
-        return {releaseAt,deadlineAt,slackMs,feasible:slackMs>=0,durationMs:Math.round(durationMs),durationSamples:learned?.n||0,ev,successRate:sr?Math.round(sr.rate*100)/100:null,successSamples:sr?.n||0};};
+        return {rank:slots?5:30,releaseAt,deadlineAt,slackMs,feasible:slackMs>=0,durationMs:Math.round(durationMs),durationSamples:learned?.n||0,ev,successRate:sr?Math.round(sr.rate*100)/100:null,successSamples:sr?.n||0};};
       items.push({id,label,state,reason,nextAt,owner:'daily',...plan()});};
     const slice=(quality,unknownReason)=>({source:'daily',actor,at,ttlMs:3000,
       enabled:true,manualOff:false,quality,unknownReason,items});
@@ -5482,6 +5483,7 @@ __esmLocal271=reset;
       deferredJob:deferredRedDotJob?.type||null,
       unknownSince:Object.fromEntries(unknownSince),
       completedDay,
+      msToReset05:((300-(vnClock().h*60+vnClock().min)+1440)%1440)*60000,
       vnClock:vnClock(),
       jobAgeMs:job?now()-job.started:null,
       scene:scene(),common:common(),
@@ -5491,14 +5493,17 @@ __esmLocal271=reset;
       blocksCount:Object.keys(blocks).length,
       unknownCount:unknownSince.size,
       redDotCooldownCount:Object.values(redDotNextAt).filter(v=>v>now()).length,
-      summary:`job=${job?.type||'none'} done=${Object.values(completed).reduce((a,b)=>a+b,0)} unknown=${unknownSince.size}`,
-      health:unknownSince.size||Object.keys(watchdogFails).length?'warn':'ok',
+      summary:`job=${job?.type||'none'} done=${Object.values(completed).reduce((a,b)=>a+b,0)} unknown=${unknownSince.size} urgent=${rwItems.filter(i=>i.slackMs<900000).length}`,
+      health:unknownSince.size||Object.keys(watchdogFails).length||rwItems.some(i=>i.slackMs<900000)?'warn':'ok',
       nextDueInMs:Math.min(...Object.values(due).filter(v=>v>now()),Infinity)===Infinity?null:Math.min(...Object.values(due).filter(v=>v>now()))-now(),
       learnedJobs:learnedDuration.size,
       durationSamples:[...learnedDuration.values()].reduce((a,v)=>a+v.n,0),
       avgSuccessRate:successRate.size?Math.round([...successRate.values()].reduce((a,v)=>a+v.rate,0)/successRate.size*100)/100:null,
       successSamples:[...successRate.values()].reduce((a,v)=>a+v.n,0),
       urgentCount:rwItems.filter(i=>i.slackMs<900000).length,
+      infeasibleCount:rwItems.filter(i=>!i.feasible).length,
+      timedOverlap:rwItems.filter(i=>i.rank===5).length,
+      nextTimedId:rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||null,
       minSlackMs:rwItems.length?Math.min(...rwItems.map(i=>i.slackMs)):null,
       cpSceneStates:Object.fromEntries([21,68,44,22].map(t=>[t,boss()?.getCpSceneStateByType?.(t)??null])),
       questNative:(()=>{const m=_Ba?._zIt?._FIt?.ins;return m?{taskInfo:m.taskInfo??null,lastAward:m.getLastGotAwardTaskId?.()??null,finished:m.taskInfo?m.isTaskFinished?.(m.taskInfo[0])??null:null}:null;})(),

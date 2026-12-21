@@ -992,3 +992,102 @@ test('integration pack v5 catalogs planner and attendance', () => {
   assert.match(pack.api.planner, /plannerVerdict/);
   assert.ok(pack.api.attendance);
 });
+
+import { plannerOutliers } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('scenario shield-phase boss: outlier arm named, gate samples kept', () => {
+  const normal = Array.from({ length: 19 }, () => ({
+    confirmed: true, domain: 'event', arm: 'kiem-khieu', plannedMinutes: 10, actualMinutes: 11, ev: 5, onTime: true, completed: true,
+  }));
+  const shield = { confirmed: true, domain: 'event', arm: 'boss-khien', plannedMinutes: 10, actualMinutes: 55, ev: 5, onTime: false, completed: true };
+  const out = plannerOutliers([...normal, shield]);
+  assert.equal(out.outliers.length, 1);
+  assert.equal(out.outliers[0].arm, 'boss-khien');
+  assert.equal(out.outliers[0].errorMinutes, 45);
+  // Mẫu outlier vẫn tính vào cổng, không bị loại để làm đẹp số.
+  assert.equal(plannerScorecard([...normal, shield]).effectiveSamples, 20);
+});
+
+import { plannerOverlaps } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('scenario overlapping events: pair counted with overlap minutes', () => {
+  const t0 = Date.parse('2026-12-20T20:00:00+07:00');
+  const out = plannerOverlaps([
+    { confirmed: true, arm: 'kiem-khieu', at: t0, actualMinutes: 30 },
+    { confirmed: true, arm: 'tu-la', at: t0 + 20 * 60000, actualMinutes: 25 },
+    { confirmed: true, arm: 'thien-quan', at: t0 + 60 * 60000, actualMinutes: 30 },
+    { confirmed: false, arm: 'fake', at: t0, actualMinutes: 99 },
+  ]);
+  assert.equal(out.count, 1);
+  assert.equal(out.pairs[0].a, 'kiem-khieu');
+  assert.equal(out.pairs[0].overlapMinutes, 10);
+});
+
+import { incidentCategories } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('scenario strange popup separated from map/bag/dead incidents', () => {
+  const out = incidentCategories([
+    { kind: 'incident', reason: 'popup_block_daily' },
+    { kind: 'incident', reason: 'unknown_modal' },
+    { kind: 'incident', reason: 'bag_full' },
+    { kind: 'incident', reason: 'character_dead' },
+    { kind: 'incident', reason: 'map_stuck' },
+    { kind: 'human_touch', reason: 'popup' },
+  ]);
+  assert.deepEqual(out, { popup: 2, bag: 1, dead: 1, map: 1 });
+});
+
+test('scenario missing client field: null does not count as coverage', () => {
+  const cov = coverageScore({
+    snapshots: [
+      { at: 1, level: null, exp: '', power: null, resources: { copper: 1 }, lag: { probe: 1 } },
+      { at: 2, level: null, exp: '', power: null, resources: { copper: 2 }, lag: { probe: 1 } },
+    ],
+    events: [], now: 2,
+  });
+  assert.ok(cov.missing.some((m) => /thiếu trường level/.test(m)));
+  assert.ok(cov.missing.some((m) => /thiếu trường power/.test(m)));
+  assert.ok(!cov.missing.some((m) => /thiếu trường resources/.test(m)));
+});
+
+import { unknownSnapshotFields } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('scenario new client field surfaced for learning, known fields ignored', () => {
+  const out = unknownSnapshotFields([
+    { at: 1, level: 968, newResonance: 12, roleName: 'x' },
+    { at: 2, level: 969, newResonance: 15 },
+  ]);
+  assert.deepEqual(out, [{ field: 'newResonance', count: 2 }]);
+});
+
+test('scenario reset boundary: 04:59 old day, 05:00 new day, event kept', () => {
+  const buckets = bucketByGameDay({
+    snapshots: [
+      { at: '2026-12-20T04:59:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T05:00:00+07:00', level: 968, exp: 10, power: 110 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [
+      { at: '2026-12-20T04:59:30+07:00', kind: 'incident', reason: 'map_stuck', recoveredBy: 'auto' },
+      { at: '2026-12-20T05:00:00+07:00', kind: 'incident', reason: 'popup_block', recoveredBy: 'auto' },
+    ],
+  });
+  assert.equal(buckets.length, 2);
+  assert.equal(buckets[0].eventCount, 1);
+  assert.equal(buckets[1].eventCount, 1);
+  assert.equal(buckets[1].summary.progress.exp.gained, 60);
+  assert.equal(buckets[1].boundaryEventCount, 1);
+});
+
+test('scenario opposite clock skew around reset flagged near boundary', () => {
+  const buckets = bucketByGameDay({
+    snapshots: [
+      { at: '2026-12-20T04:55:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T05:05:00+07:00', level: 968, exp: 10, power: 110 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [],
+  });
+  assert.equal(buckets[0].nearBoundaryCount, 1);
+  assert.equal(buckets[1].nearBoundaryCount, 1);
+});

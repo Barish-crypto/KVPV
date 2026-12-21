@@ -37,7 +37,7 @@ globalThis._Ba = {
     _vJ: { ins: { remainTimes: 1 } },
   },
   _qo: { _Ro: { ins: { fight: 1000 } } },
-  _htt: { _stt: { inst: { isopen: true, isHave: false, getEnterCD: () => 0 } } },
+  _htt: { _stt: { inst: { isopen: true, isHave: false, getEnterCD: () => 90 } } },
 };
 globalThis._M = { ins: { getCfgById: () => [0, 0, [0]] } };
 globalThis.KVPV = { core: { scene: { status: () => ({}), statusLite: () => ({}) } } };
@@ -67,4 +67,6 @@ test('remainingWork reports active boat session', () => {
   const ids = coord.remainingWork().items.map(x => x.id);
   assert.ok(ids.includes('team-boat'), 'boat session actionable');
   assert.ok(coord.remainingWork().items.every(i => Number.isFinite(i.rank)), 'planner rank present');
+  const boat = coord.remainingWork().items.find(x => x.id === 'team-boat');
+  assert.equal(boat.nextAt, now + 90000, 'scenario: planner knows boat entry cooldown');
 });

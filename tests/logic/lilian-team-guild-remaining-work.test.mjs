@@ -12,16 +12,18 @@ globalThis.window = globalThis;
 globalThis.__KVPV_OWN_ACTOR_ID = '11111';
 const faction = { fctId: 9, lv: 3, ht: 500, hrtAwardLst: [0],
   dialInfo: [0, 0, 1, 2], mineBoxLst: [[501, '11111', 0, 0, 0, 4]] };
-globalThis.sessionStorage = { getItem: () => null, setItem() {} };
+const vnDay = new Date(Date.now() + 7*3600000).toISOString().slice(0,10);
+const seedAt = Date.now() - 60000;
+globalThis.sessionStorage = { getItem: () => JSON.stringify({day: vnDay, sentAt: [], locks: [], retryCounts: [], exhausted: ['guild-blessing'], exhaustedAt: [['guild-blessing', seedAt]]}), setItem() {} };
 globalThis._Sa = { getCfg: (n) => n === 'faction_boss_award'
   ? [[3, [100, 300, 900]]] : [] };
 globalThis._Ba = {
   _rJ: { _O$: { ins: { actorId: '11111' } } },
   _Co: { _Mo: { ins: { curLv: 100 } } },
   _Xo: { _Ko: { instance: { getRpKeyState: () => true } } },
-  _$qt: { _tKt: { ins: { tasks: [[1001, 2]], getOtherValue: () => 0 } },
+  _$qt: { _tKt: { ins: { tasks: [[1001, 1]], getOtherValue: () => 1 } },
     TemperCrtl: { ins: { getLiLianTaskAward() {}, getLiLianDayAward() {} } } },
-  _Zpt: { _Jpt: { inst: { fightTeamCopyAchievement: [], _wzn: {} } },
+  _Zpt: { _Jpt: { inst: { fightTeamCopyAchievement: [[7,0,1]], _wzn: {9:[9,0,1]} } },
     _nZt: { ins: { GetFightTeamCopyAchievementReward() {}, GetFightTeamCopyTaskReward() {} } } },
   _We: { _eJ: { inst: faction },
     _Oe: { inst: { getBlsAward() {}, getHtAward() {}, fctTurn() {}, getBoxAward() {} } } },
@@ -37,6 +39,17 @@ assert.ok(rewards);
 test('remainingWork reports claimable guild rewards', () => {
   const ids = rewards.remainingWork().items
     .filter(x => x.state === 'actionable').map(x => x.id);
-  for (const id of ['guild-blessing', 'guild-ht:1', 'guild-dial:2', 'guild-box:501'])
+  for (const id of ['guild-ht:1', 'guild-dial:2', 'guild-box:501'])
     assert.ok(ids.includes(id), id + ' actionable for quest-first gate');
+  const bl = rewards.remainingWork().items.find(x => x.id === 'guild-blessing');
+  assert.ok(bl.deadlineMs > Date.now(), 'scenario: planner knows guild reward day-end vs big event');
+  assert.equal(bl.nextAt, seedAt + 30*60*1000, 'scenario: exhausted blessing nextAt = defer end');
+  const ld = rewards.remainingWork().items.find(x => x.id === 'lian-daily');
+  assert.ok(ld && ld.deadlineMs > Date.now(), 'scenario: lilian daily deadline while farming');
+  const ta = rewards.remainingWork().items.find(x => x.id === 'team-achievement:7');
+  assert.ok(ta && ta.deadlineMs > Date.now(), 'scenario: team achievement deadline vs big event');
+  const tt = rewards.remainingWork().items.find(x => x.id === 'team-task:9');
+  assert.ok(tt && tt.deadlineMs > Date.now(), 'team task deadline');
+  const lt = rewards.remainingWork().items.find(x => x.id === 'lian-task:1001');
+  assert.ok(lt && lt.deadlineMs > Date.now(), 'lilian task deadline');
 });

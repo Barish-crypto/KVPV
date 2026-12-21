@@ -6,5 +6,5 @@ const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', impo
 test('report uses shallow copies for batches/hitDiagnostics', () => {
   assert.doesNotMatch(src, /batches:JSON\.parse\(JSON\.stringify\(burst\.history\)\)/);
   assert.doesNotMatch(src, /hitDiagnostics:JSON\.parse\(JSON\.stringify\(hitDiagnostics\)\)/);
-  assert.match(src, /batches:burst\.history\.map\(g=>/);
+  assert.match(src, /batches:copyBatches\(burst\.history\)/);
 });

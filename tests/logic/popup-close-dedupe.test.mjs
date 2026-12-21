@@ -60,7 +60,7 @@ test('popup summary line and skipped title', () => {
 // handler, cancel runs p_no. Skipped countdown box declines immediately
 // via cancelBtn when visible.
 test('skipped countdown popup declines immediately via cancel', () => {
-  assert.match(src, /const countdown=\/\\\(\\s\*\\d\+\\s\*\\\)\\s\*\$\/\.test/);
+  assert.match(src, /const countdown=\/\\\(\\s\*\\d\+\(\?:\\\.\\d\+\)\?\\s\*s\?\\s\*\\\)\\s\*\$\/\.test/);
   assert.match(src, /if\(!urgent&&!countdown&&now-since<S\.skippedCloseMs\)return false;/);
   assert.match(src, /cancel\.event\('click'\);S\.reason='skipped_panel_cancelled';/);
 });
@@ -110,4 +110,12 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /action:value\.skipped\.length\?'close_after_dwell':'none'/);
   assert.match(src, /planner:Object\.freeze\(\{rank:10,blocking:S\.skipped\.length>0,etaMs:liteEta\}\)/);
   assert.match(src, /' · eta '\+Math\.ceil/);
+  assert.match(src, /cancel\.disabled!==true&&cancel\.gray!==true/);
+  assert.equal((src.match(/Math\.max\(200,/g)||[]).length,2);
+  assert.match(src, /seen\.sig===skipSig/);
+  assert.equal((src.match(/\\s\*s\?\\s\*\\\)/g)||[]).length,3);
+  assert.match(src, /id===12&&typeof panel\._aBn==='function'&&!String\(button\?\.label/);
+  assert.match(src, /panel\._oBn\?\.method\?\.name/);
+  assert.match(src, /\[22,23,49,50,2013,1293\]\.includes\(id\)/);
+  assert.equal((src.match(/isInMission/g)||[]).length,1); // free-invite mission guard kept from integrate
 });

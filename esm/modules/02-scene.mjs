@@ -974,9 +974,10 @@ export function initialize(){
   }
   function auctionVerdict(kind,id,args){
     if(auctionManual(kind,id))return {blocked:false,reason:'auction_manual_trusted_input'};
-    if(kind==='panel'&&AUCTION_PANELS.has(Number(id)))
-      return {blocked:true,panel:Number(id),reason:'auction_panel_blocked'};
-    if(kind==='feature'&&Number(id)===445)
+    const numId=Number(id);
+    if(kind==='panel'&&AUCTION_PANELS.has(numId))
+      return {blocked:true,panel:numId,reason:'auction_panel_blocked'};
+    if(kind==='feature'&&numId===445)
       return {blocked:true,feature:445,reason:'auction_feature_blocked'};
     if(kind==='rpc'&&AUCTION_RPC.has(String(id)))
       return {blocked:true,rpc:String(id),reason:'auction_rpc_blocked'};
@@ -1272,8 +1273,9 @@ export function initialize(){
       return noTouchState.installed.rqEtScene;
     lastInstallAt=nowMs;lastInstallKey=key;
     noTouchState.installed.rqEtScene=wrapNative(controller,'rqEtScene',args=>{
-      if(Number(args[0])===0)return {blocked:false,reason:'exit_allowed'};
-      const targets=[args[0],Number(args[0])===7401?args[1]:null];
+      const arg0=Number(args[0]);
+      if(arg0===0)return {blocked:false,reason:'exit_allowed'};
+      const targets=[args[0],arg0===7401?args[1]:null];
       for(const target of targets){
         if(target==null)continue;
         const verdict=noTouchScene(target);
@@ -1567,7 +1569,8 @@ export function initialize(){
       }
       const controller=W._Ba?._sst?._Cht?.inst;
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
-      const map=Number(farScope?.current)>0?Number(farScope.current):
+      const farCurrent=Number(farScope?.current);
+      const map=farCurrent>0?farCurrent:
         Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
       if(!(map>0))return {ok:false,reason:'no_map'};
       if(opts?.map!==undefined&&Number(opts.map)!==map)return {ok:false,reason:'map_changed'};
@@ -1675,12 +1678,14 @@ export function initialize(){
         ?Math.max(0,Date.now()-Number(nativeController._Yot)):null,
       nativeLastTarget:Number(nativeController?._hut)||null,
       mission:entry?.isInMission===true,
-      farKind:farKind||null,farInside:far?.inside===true,
+      farKind:farKind||null,farInside:far?.inside===true,farFloor:far?.floor??null,
       leaseOwner:heldLease?.who??null,leaseTag:heldLease?.tag??null,
+      leaseMsLeft:heldLease?Math.max(0,heldLease.until-Date.now()):null,
       // Native curSceSwitchState: 1=setupNext/enter, 2=map file load,
       // 3=coordinates set (done). Exiting mid-load fights native.
       switchState:Number(entry?.curSceSwitchState)||null};
     if(halted)return {...base,action:'wait',reason:'halted'};
+    if(!base.map&&!dead)return {...base,action:'wait',reason:'no_map'};
     if(dead){
       // Bounded dead wait: revive is owned elsewhere, but plan must say
       // how long and escalate visibly past 60s instead of wait forever.
@@ -1709,9 +1714,11 @@ export function initialize(){
           reason:'scene_transition_stuck',transitioningMs};
       return {...base,action:'wait',reason:'scene_transitioning',transitioningMs};
     }
+    if(base.switchState!==null&&base.switchState!==3&&base.switchState!==1&&base.switchState!==2)
+      return {...base,action:'wait',reason:'switch_state_unknown'};
     noTouchState.transitionSince=0;noTouchState.transitionMap=null;
     noTouchState.transitionState=null;
-    if(['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(farKind)){
+    if(FAR_RING_KINDS.has(farKind)&&base.farInside){
       let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
       if(g&&g.allow!==true)
         return {...base,action:'exit_quest_first',reason:String(g.reason||'quest_first_unfinished_quest')};
@@ -1743,10 +1750,16 @@ export function initialize(){
     // request is lost (disconnect) — recover instead of staying forever.
     if(base.nativePendingMs!==null&&base.nativePendingMs>=25000&&!base.leaseOwner)
       return {...base,action:'recover_pending',reason:'native_pending_stuck'};
+    if(targetMap!==undefined&&Number(targetMap)===base.map)
+      return {...base,action:'stay',reason:'already_on_map',target:base.map};
+    if(targetMap!==undefined&&base.nativePending)
+      return {...base,action:'wait',reason:'native_pending',target:Number(targetMap)||null};
     if(targetMap!==undefined){
+      if(!(Number(targetMap)>0))
+        return {...base,action:'blocked',reason:'invalid_target',target:null};
       const decision=entryDecision(targetMap);
       return {...base,action:decision.allow?'enter':'blocked',
-        reason:decision.reason,target:Number(targetMap)||null};
+        reason:decision.reason,system:decision.system??null,target:Number(targetMap)};
     }
     return {...base,action:'stay',reason:'no_action_needed'};
   }
@@ -1755,7 +1768,7 @@ export function initialize(){
     const startedAt=Date.now();
     const plan=scenePlan(opts?.targetMap);
     const done=out=>{sceneOutcomes.push(Object.freeze({at:startedAt,
-      action:out.plan.action,ok:out.ok===true,map:out.plan.map,
+      action:out.plan.action,ok:out.ok===true,waiting:out.waiting===true,map:out.plan.map,
       durationMs:Date.now()-startedAt}));
       if(sceneOutcomes.length>50)sceneOutcomes.splice(0,sceneOutcomes.length-50);
       return out;};
@@ -1794,7 +1807,8 @@ export function initialize(){
         :requestSceneExit('auto_recover_stuck',{unknownIdle:true,map:plan.map});
       return done({ok:result.ok===true,plan:{...plan,action:plan.common?'reenter_stuck':'exit_stuck'},result});
     }
-    return done({ok:plan.action==='stay'||plan.action==='enter',plan,result:null});
+    return done({ok:plan.action==='stay'||plan.action==='enter',plan,result:null,
+      waiting:plan.action==='wait'||plan.action==='blocked'});
   }
   // Planner-facing scene job (Abigail 2026-12-21: planner live consumer).
   // plan() stays the authority; this only translates a non-stay action
@@ -1808,7 +1822,7 @@ export function initialize(){
     const plan=scenePlan();
     return {map:plan.map,common:plan.common,mission:plan.mission,
       farKind:plan.farKind,farInside:plan.farInside,
-      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,
+      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,
       action:plan.action,reason:plan.reason,
       summary:'map '+(plan.map??'?')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
@@ -1816,7 +1830,7 @@ export function initialize(){
   }
   function plannerJob(targetMap){
     const plan=scenePlan(targetMap);
-    if(plan.action==='stay'||plan.action==='enter')return null;
+    if(plan.action==='stay'||plan.action==='enter'||plan.action==='wait'||plan.action==='blocked')return null;
     const urgent=plan.action==='exit_no_touch'||plan.action==='recover_pending'||
       plan.action==='recover_transition';
     return {key:'scene:'+plan.action,module:'02-scene',action:plan.action,
@@ -1828,10 +1842,10 @@ export function initialize(){
       ev:urgent?100:40,plan};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,autoRecover,plannerJob,plannerJobs,mapContext,version:90,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,autoRecover,plannerJob,plannerJobs,mapContext,version:111,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
-      const b=by[o.action]??(by[o.action]={n:0,ok:0,ms:0});
-      b.n++;if(o.ok)b.ok++;b.ms+=o.durationMs;}
+      const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0});
+      b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}
       for(const k in by)by[k].avgMs=Math.round(by[k].ms/by[k].n);
       return by;},
     // Hook-chain ownership for monitor/diagnostics without UI coupling:

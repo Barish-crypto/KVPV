@@ -852,3 +852,80 @@ test('live planner rank order: daily30 before red35 before misc50', () => {
   }, {now});
   assert.deepEqual(planned.plannedOrder, ['daily:d','red_dot:r','unknown:m']);
 });
+
+test('live planner big event rank5 beats daily30 and farm40', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'farm',id:'f'},{source:'daily',id:'d'},
+               {source:'event',id:'e'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['event:e','daily:d','farm:f']);
+  assert.equal(planned.next, 'event:e');
+});
+
+test('scenario: duplicate job ids dedupe, future-only work waits', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const dup = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'a'}],
+    deferred: [{source:'daily',id:'a',nextAt:now+3600000}],
+    excluded: [{source:'daily',id:'a'}],
+  }, {now});
+  assert.deepEqual(dup.plannedOrder, ['daily:a']);
+  const future = bm.planRemainingWork({
+    blocking: [], deferred: [{source:'daily',id:'b',nextAt:now+3600000}],
+    excluded: [],
+  }, {now});
+  assert.equal(future.next, null);
+  assert.deepEqual(future.plannedOrder, ['daily:b']);
+});
+
+test('scenario: dead lease holder frees peers within 60s cap', () => {
+  const got = bm.acquire('progression', '03-daily-core.js', 999999);
+  assert.equal(got.ok, true);
+  const held = bm.holder('progression');
+  assert.ok(held.expiresInMs <= 60000, `expires ${held.expiresInMs}`);
+  assert.equal(bm.release('progression', '03-daily-core.js', got.generation), true);
+});
+
+test('scenario: trial6 and smelt7 below event5 above timed10', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'timed',id:'t'},{source:'smelt',id:'s'},
+               {source:'trial',id:'l'},{source:'event',id:'e'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder,
+    ['event:e','trial:l','smelt:s','timed:t']);
+});
+
+test('scenario: unknown source huge EV never jumps daily rank', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [
+      {source:'mystery',id:'x',durationMs:1000,expectedValue:99999},
+      {source:'daily',id:'d',durationMs:3600000,expectedValue:1}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d','mystery:x']);
+});
+
+test('scenario: event rank5 preempts ui lease held by daily work', () => {
+  bm.stop();
+  assert.equal(bm.acquire('ui', '03-daily-core.js', 30000).ok, true);
+  const ev = bm.acquire('ui', '62-event-priority.js', 30000);
+  assert.equal(ev.ok, true);
+  assert.equal(ev.preempted, '03-daily-core.js');
+  // Daily cannot steal it back while event holds.
+  assert.equal(bm.acquire('ui', '03-daily-core.js', 30000).ok, false);
+  bm.release('ui', '62-event-priority.js', ev.generation);
+});
+
+test('scenario: safety rank0 preempts event rank5 lease', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '62-event-priority.js', 30000).ok, true);
+  const safe = bm.acquire('scene', '43-context-brain.js', 30000);
+  assert.equal(safe.ok, true);
+  assert.equal(safe.preempted, '62-event-priority.js');
+  bm.release('scene', '43-context-brain.js', safe.generation);
+});

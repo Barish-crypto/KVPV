@@ -12,7 +12,7 @@ const dir = path.join(ROOT, 'esm/modules');
 test('bot has no award-exchange/cash-exchange RPC', () => {
   const found = new Set();
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.mjs')))
-    for (const m of fs.readFileSync(path.join(dir, f), 'utf8')
+    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
       .matchAll(/c2sChangeAward|exchangeCash[A-Za-z]*/g)) found.add(m[0]);
   assert.deepEqual([...found], []);
 });

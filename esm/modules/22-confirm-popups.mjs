@@ -127,7 +127,7 @@ export function initialize(){
   // negative live ("Dong y (-1)" on the failure popup, 2026-12-15);
   // a large negative figure is a cost baked into the button label and
   // is rejected in tick() before any agree click (lane 20 safety).
-  const agree=__captureESMFunction((__esmLocal4=(button=>button&&button.visible!==false&&button.disabled!==true&&button.gray!==true&&/^(?:dong y|ok)\s*(?:\(\s*-?\d+(?:\.\d+)?\s*\))?$/.test(norm(button.label)))),"agree");
+  const agree=__captureESMFunction((__esmLocal4=(button=>button&&button.visible!==false&&button.disabled!==true&&button.gray!==true&&/^(?:dong y|ok)\s*(?:\(\s*-?\d+(?:\.\d+)?\s*s?\s*\))?$/.test(norm(button.label)))),"agree");
   const disconnectNotice=(id,title,content)=>{const heading=norm(title);const body=norm(content);return S.disconnectAuto===true&&id===675&&(!heading||/nhac nho/.test(heading))&&/^ngat ket noi voi server\s*!?\s*$/.test(body);};
   function confirmDisconnect(panel){const id=675,button=panel?.okBtn;
     if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent||!agree(button)||typeof button.event!=='function')return false;
@@ -191,12 +191,12 @@ __esmLocal5=detach;
     // Native confirm dialog countdown (param[9]) auto-clicks ok at zero:
     // a skipped paid/unverified box with "Dong y(n)" must be declined now,
     // not after the dwell, or the game spends by itself.
-    const countdown=/\(\s*\d+\s*\)\s*$/.test(String(panel?.okBtn?.label??''));
+    const countdown=/\(\s*\d+(?:\.\d+)?\s*s?\s*\)\s*$/.test(String(panel?.okBtn?.label??''));
     if(!urgent&&!countdown&&now-since<S.skippedCloseMs)return false;
     if(id===675&&S.disconnectAuto!==true)return false;
     if(now<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     const cancel=panel?.cancelBtn;
-    const canCancel=cancel&&cancel.visible!==false&&typeof cancel.event==='function';
+    const canCancel=cancel&&cancel.visible!==false&&cancel.disabled!==true&&cancel.gray!==true&&typeof cancel.event==='function';
     if(!canCancel&&typeof manager?.close!=='function')return false;
     if(!closeOnce(id,panel))return false;
     // Decline via cancelBtn when visible: native close() runs the close
@@ -358,24 +358,23 @@ __esmLocal8=attach;
 
       const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id),button=panel?.okBtn;
 
-      if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent||!agree(button))continue;
+      if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent)continue;
+      // Empty ok label (icon-only / locale change) on native generic 12:
+      // still evaluate content; paid/no-touch checks below protect money.
+      if(!agree(button)&&!(id===12&&typeof panel._aBn==='function'&&!String(button?.label??'').trim())&&
+        ![22,23,49,50,2013,1293].includes(id))continue;
 
       const generation=S.generations.get(id)||0,seen=S.seen.get(id);
-
-      // Same panel+generation still open >2s after our close attempt means
-      // the close was a no-op or the panel re-showed without the open hook;
-      // retry bounded instead of skipping that showing forever.
-      if(seen?.panel===panel&&seen.generation===generation&&
-        !(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))continue;
-
       const rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title,
         panel.titleTxt?.text,panel.tittle2?.text,panel.tipsTxt?.text].filter(Boolean).join(' ');
-      // Hash the whole content: length+first-120 collided when only the tail
-      // changed (e.g. a Chi tieu figure past char 120, same total length),
-      // serving the stale skip reason for that showing forever.
       let skipHash=5381;for(let i=0;i<rawContent.length;i++)skipHash=((skipHash<<5)+skipHash+rawContent.charCodeAt(i))|0;
-      const skipSig=rawContent.length+':'+skipHash,cachedSkip=S.skipCache.get(id);
-      const countdownUrgent=()=>{const cd=Number(norm(button.label).match(/\(\s*(\d+(?:\.\d+)?)\s*\)/)?.[1]||0);return cd>0&&cd<=60;};
+      const skipSig=rawContent.length+':'+skipHash+':'+(panel._oBn?.method?.name||''),cachedSkip=S.skipCache.get(id);
+      const countdownUrgent=()=>{const cd=Number(norm(button.label).match(/\(\s*(\d+(?:\.\d+)?)\s*s?\s*\)/)?.[1]||0);return cd>0&&cd<=60;};
+      // Same panel+generation+content still open >2s after our attempt:
+      // retry bounded. Content changed (safe box re-paramed into a paid
+      // box, same generation) must re-evaluate immediately, not dedupe.
+      if(seen?.panel===panel&&seen.generation===generation&&seen.sig===skipSig&&
+        !(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))continue;
       if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason,title:cachedSkip.title||''});noteSkip(manager,id,panel,generation,cachedSkip.reason,countdownUrgent());continue;}
       const skipTitle=String(panel.titleTxt?.text||panel.tittle2?.text||panel.title||'')
         .replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
@@ -503,6 +502,19 @@ __esmLocal8=attach;
         /\bung thuan ung\s*[:]?\s*\d/.test(paidScan)||
         /\bthuan ung\s*[:]?\s*\d/.test(paidScan)||
         /\bnhat tri ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btan thanh ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bung ho ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bphu hoa ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bhuong ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bdap ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthich ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btien ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btuong ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bdoi ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bsong ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bphoi ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bhop ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\blien ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.
@@ -556,7 +568,7 @@ __esmLocal8=attach;
           if(Array.isArray(rows)&&typeof guard?.filter==='function')
             ids=guard.filter(rows).map(r=>r[2]).filter(v=>v!=null);
         }catch(e){ids=[];}
-        capSet(S.seen,id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});
+        capSet(S.seen,id,{panel,generation,sig:skipSig,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});
         let pressed=false;
         if(ids.length&&typeof rpc?.c2sOneKeyFusion==='function'){rpc.c2sOneKeyFusion(ids);pressed=true;}
         if(typeof manager.close==='function')manager.close(id);
@@ -570,7 +582,7 @@ __esmLocal8=attach;
       if(!nativeGeneric&&typeof button.event!=='function'&&!(result&&typeof panel.close==='function'))continue;
 
       if(disconnect){if(confirmDisconnect(panel))return true;continue;}
-      capSet(S.seen,id,{panel,generation,at:Date.now(),tries:seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1});
+      capSet(S.seen,id,{panel,generation,sig:skipSig,at:Date.now(),tries:seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1});
       const kind=freeInvite?'free_invite':information?'information':result?'battle_result':'confirmation';
       S.requests++;S.reason='native_agree_requested';pushHistory({at:Date.now(),id,kind});
 
@@ -627,7 +639,7 @@ __esmLocal13=beforeTask;
     // use until dwell-close; etaMs = longest remaining dwell among skipped.
     value.planner=Object.freeze({rank:10,blocking:value.skipped.length>0,
       action:value.skipped.length?'close_after_dwell':'none',
-      etaMs:value.skipped.length?Math.max(...value.skipped.map(x=>
+      etaMs:value.skipped.length?Math.max(200,...value.skipped.map(x=>
         Math.max(0,S.skippedCloseMs-x.dwellMs))):0,
       ids:Object.freeze(value.skipped.map(x=>x.id))});
     // Cached value is shared across reads: freeze so a caller mutating
@@ -648,7 +660,7 @@ __esmLocal14=status;
        liteCache.reason===S.reason&&liteCache.requests===S.requests&&
        liteCache.enabled===S.enabled&&liteCache.disconnectAuto===S.disconnectAuto&&liteCache.ticks===S.ticks)
       return liteCache.value;
-    const liteEta=S.skipped.length?Math.max(...S.skipped.map(x=>{
+    const liteEta=S.skipped.length?Math.max(200,...S.skipped.map(x=>{
       const dwell=Math.max(0,Date.now()-(S.skipSeen.get(x.id)?.since??Date.now()));
       return Math.max(0,S.skippedCloseMs-dwell);})):0;
     const value={enabled:S.enabled,reason:S.reason,requests:S.requests,ticks:S.ticks,gateHits:S.gateHits,gateCalls:S.gateCalls,

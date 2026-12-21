@@ -257,7 +257,7 @@ export function initialize(){
    if(prev)for(const f of PERCEIVE_FIELDS)if(snap[f]!==undefined&&prev[f]!==undefined&&snap[f]!==prev[f])deltas[f]=snap[f]-prev[f];
    if(deltas.ingot<0||deltas.jade<0)anomalies.push('currency_decrease'); // watchdog 02 vẫn là chủ halt
    if(snap.hpMax>0&&snap.hp/snap.hpMax<0.2)anomalies.push('hp_low');
-   if(snap.bagFree!==undefined&&snap.bagFree<=2)anomalies.push('bag_almost_full');
+   if(snap.bagFree!==undefined&&snap.bagFree<=5)anomalies.push('bag_almost_full'); // ngưỡng dung luyện rank7 (Abigail 21/12 tối)
    if(prev&&snap.mapId!==undefined&&prev.mapId!==undefined&&snap.mapId!==prev.mapId)anomalies.push('map_changed');
    S.perception=snap;S.perceptionHistory.push(snap);
    if(S.perceptionHistory.length>288)S.perceptionHistory.splice(0,S.perceptionHistory.length-288);
@@ -502,11 +502,15 @@ export function initialize(){
        if(d.classified&&nowMs-(d.lastSeen||0)>90*86400000){delete S.discoveries[k];pruned++;}
    }catch(_){}
    let proposed=[];try{proposed=autoGoal().proposed||[];}catch(_){}
+   // Journal khi plannerReady đổi (vòng 57): mốc planner bắt đầu
+   // dùng được số học, không spam mỗi tick.
+   try{const ready=!!S.perception&&Object.values(S.arms).some(a=>a.domain==='daily-order');
+     if(ready!==S.plannerReadySeen){S.plannerReadySeen=ready;journal('planner_ready',{ready});}}catch(_){}
    const tickMs=Date.now()-tickT0;
    S.brainTickLastMs=tickMs;S.brainTickMaxMs=Math.max(S.brainTickMaxMs||0,tickMs);
    S.brainTickTotalMs=(S.brainTickTotalMs||0)+tickMs;
    return {tick:S.brainTicks,tickMs,completeness:perception?.completeness??null,
-     anomalies:perception?.anomalies||[],reasonsFed:fed,eventsObserved,dailyLearned,positionLearned,strategyLearned,goalsClosed,switchProposals,pruned,autoGoals:proposed.map(g=>g.id)};
+     anomalies:perception?.anomalies||[],reasonsFed:fed,eventsObserved,dailyLearned,positionLearned,strategyLearned,goalsClosed,switchProposals,pruned,plannerReady:!!S.plannerReadySeen,autoGoals:proposed.map(g=>g.id)};
  };
 
  // Báo cáo divergence tổng hợp (vòng 13): một chỗ cho làn tích hợp đọc,
@@ -539,7 +543,10 @@ export function initialize(){
    const parts=d.map(r=>`${r.key} ${r.compared}/${r.required} lần lệch ${(r.divergenceRate*100).toFixed(1)}% [${r.verdict}]`);
    const goals=goalReport().map(g=>`${g.metric} ${g.progress===null?'?':Math.round(g.progress*100)+'%'}${g.etaDays===null?'':` ETA ${g.etaDays.toFixed(1)}d`}`);
    return `learning arms ${Object.keys(S.arms).length} · clean ${(S.observed+S.rejected?S.observed/(S.observed+S.rejected):1).toFixed(3)} (${status().signalHealth}/${status().brainHealth}) · brainTicks ${S.brainTicks}`+
-     (parts.length?` · shadow: ${parts.join('; ')}`:' · shadow: chưa có dữ liệu')+(goals.length?` · goals: ${goals.join('; ')}`:'');
+     (parts.length?` · shadow: ${parts.join('; ')}`:' · shadow: chưa có dữ liệu')+(goals.length?` · goals: ${goals.join('; ')}`:'')+
+     // Popup lạ thường xuyên (vòng 67): hiện trong summary để
+     // tích hợp thấy cần phân loại, vẫn observe-only.
+     (status().frequentUnknown?` · frequentUnknown ${status().frequentUnknown}`:'');
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -587,12 +594,43 @@ export function initialize(){
      // tới cửa sổ sự kiện — planner quyết cuối, đây chỉ là gợi ý đo.
      // Điểm gợi ý (vòng 50): giá trị học nhân độ khẩn, planner vẫn
      // quyết cuối theo rank/lease của nó.
-     nextSuggested:jobs.filter(j=>j.learnedValue!==null)
-       .sort((a,b)=>b.learnedValue*(1+b.urgency)-a.learnedValue*(1+a.urgency))[0]?.id||null,
+     // Tình huống (vòng 59): job giá trị cao nhưng đang kẹt (id xuất
+     // hiện trong mẫu stuck) thì gợi ý nó là vòng lặp kẹt — phạt
+     // điểm 10 lần, planner vẫn thấy stuck để quyết.
+     nextSuggested:(()=>{const stuckIds=new Set(diagnose().flatMap(d=>[d.module,d.reason]));
+       // Tình huống event chồng nhau (vòng 60): urgency bằng nhau,
+       // giá trị cao nhưng tin cậy thấp không thắng chắc chắn —
+       // điểm nhân (0.5+0.5*confidence).
+       const score=j=>j.learnedValue*(1+j.urgency)*(0.5+0.5*(j.valueConfidence||0))/(stuckIds.has(keyOf(j.id))?10:1);
+       // Tín hiệu mâu thuẫn (vòng 64): signalHealth noisy thì
+       // không gợi ý — số học đang bẩn, planner dùng rank mặc định.
+       if(status().signalHealth==='noisy')return null;
+       return jobs.filter(j=>j.learnedValue!==null).sort((a,b)=>score(b)-score(a))[0]?.id||null;})(),
      perception:S.perception,unknownDiscoveries:status().unknownDiscoveries,
      // Mẫu kẹt hiện tại (vòng 51): planner tránh/deprioritize việc
      // thuộc module đang kẹt, kèm chiến lược thoát đã học.
      stuck:diagnose(),
+     // Goal xung đột rank (vòng 65): goalPressure 0-1 từ goal stale/
+     // ETA dài — planner cân nhưng rank cứng (event/thí luyện/dung
+     // luyện) vẫn thắng, goal không tự vượt rank.
+     // Đổi map giữa chừng (vòng 66): mapId hiện tại để planner
+     // không dùng số học map cũ cho map mới.
+     mapId:S.perception?.mapId??null,
+     // Map/job chưa từng học (vòng 68): coldStart khi không job nào
+     // có learnedValue — planner biết đang mù số học.
+     coldStart:jobs.length>0&&jobs.every(j=>j.learnedValue===null),
+     goalPressure:(()=>{const gs=goalReport();if(!gs.length)return 0;
+       return Math.min(1,gs.filter(g=>g.stale).length/gs.length);})(),
+     // Tình huống túi đầy + daily chưa xong (vòng 61): bagAlert để
+     // planner chèn dung luyện rank7 trước job thường.
+     bagAlert:S.perception?.bagFree!==undefined&&S.perception.bagFree<=5,
+     // Tình huống HP thấp giữa event (vòng 62): hpAlert để planner
+     // không gợi ý job farm nguy hiểm khi sắp chết.
+     hpAlert:!!(S.perception?.hpMax>0&&S.perception.hp/S.perception.hpMax<0.2),
+     // Tình huống reset 05:00 VN giữa daily (vòng 63): ms tới reset
+     // kế để planner không bắt job dài sát reset.
+     msToReset:(()=>{const vn=new Date(now+7*3600000);const reset=Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate(),5)-7*3600000;
+       return (reset>now?reset:reset+86400000)-now;})(),
      frequentUnknown:status().frequentUnknown};
  };
  const selfTest=()=>{

@@ -107,6 +107,8 @@ export function snapshotFromNative({ user, fightModel, governor, at, build, expN
     ranks: user?.ranks,
     serverId: user?.serverId ?? user?.zoneId,
     mailPending: user?.mailPending ?? user?.hasEml,
+    systems: user?.systems,
+    bagFull: user?.bagFull ?? user?.isFull,
     resources,
     lag: governor ?? {},
     build,
@@ -196,6 +198,17 @@ export function normalizeSnapshot(raw) {
     occ: num(s.occ),
     serverId: num(s.serverId ?? s.zoneId),
     mailPending: typeof (s.mailPending ?? s.hasEml) === 'boolean' ? (s.mailPending ?? s.hasEml) : null,
+    bagFull: typeof (s.bagFull ?? s.isFull) === 'boolean' ? (s.bagFull ?? s.isFull) : null,
+    systems: (() => {
+      const out = {};
+      if (s.systems && typeof s.systems === 'object') {
+        for (const [k, v] of Object.entries(s.systems).slice(0, 32)) {
+          const n = num(v);
+          if (n !== null && n >= 0) out[cleanText(k, 40)] = n;
+        }
+      }
+      return out;
+    })(),
     attrs: (() => {
       const out = {};
       if (s.attrs && typeof s.attrs === 'object') {
@@ -289,8 +302,27 @@ function expSegment(a, b) {
 export function summarizeProgress(input = {}, options = {}) {
   const rawSnapshots = Array.isArray(input.snapshots) ? input.snapshots : [];
   const rawEvents = Array.isArray(input.events) ? input.events : [];
-  const snapshots = rawSnapshots.map(normalizeSnapshot)
-    .filter((s) => s.at !== null).sort((a, b) => a.at - b.at);
+  // Tình huống hai tab/múi giờ gửi trùng một mốc (ISO +07:00 và Z
+  // cùng instant): giữ bản cuối, đếm trùng để cảnh báo, không nhân
+  // đôi đoạn EXP/online.
+  const deduped = new Map();
+  let duplicateSnapshots = 0;
+  const duplicateConflicts = [];
+  for (const snap of rawSnapshots.map(normalizeSnapshot).filter((x) => x.at !== null)) {
+    const prev = deduped.get(snap.at);
+    if (prev) {
+      duplicateSnapshots += 1;
+      // Hai tab lệch giá trị cùng mốc: giữ bản cuối nhưng phải nêu
+      // field lệch, không dedupe âm thầm như trùng hệt.
+      for (const field of ['level', 'exp', 'power']) {
+        if (prev[field] !== null && snap[field] !== null && prev[field] !== snap[field]) {
+          duplicateConflicts.push(`${field} ${prev[field]}≠${snap[field]}`);
+        }
+      }
+    }
+    deduped.set(snap.at, snap);
+  }
+  const snapshots = [...deduped.values()].sort((a, b) => a.at - b.at);
   const events = rawEvents.map(normalizeEvent)
     .filter((e) => e.at !== null).sort((a, b) => a.at - b.at);
   const nowMs = parseTime(options.now) ?? Date.now();
@@ -398,6 +430,25 @@ export function summarizeProgress(input = {}, options = {}) {
     warnings.push(`Build đổi giữa kỳ (${first.build} → ${last.build}) — delta trộn hai bản bot.`);
   }
   if (unresolved > 0) warnings.push(`${unresolved} sự cố chưa ghi kết quả hồi phục.`);
+  // Tình huống 2 acc lệch nhau trộn sổ: đổi server/nghề giữa kỳ
+  // làm delta mất nghĩa so sánh — cảnh báo rõ thay vì báo số đẹp.
+  if (first && last && first.serverId !== null && last.serverId !== null && first.serverId !== last.serverId) {
+    warnings.push(`Server đổi ${first.serverId} → ${last.serverId} trong kỳ — delta/rank có thể trộn 2 acc/cụm, đừng so trực tiếp.`);
+  }
+  if (first && last && first.occ !== null && last.occ !== null && first.occ !== last.occ) {
+    warnings.push(`Nghề đổi ${first.occ} → ${last.occ} trong kỳ — EXP/lực chiến có thể không cùng hệ so sánh.`);
+  }
+  // Tình huống đồng hồ tab lệch: snapshot tương lai >5 phút so now
+  // làm span/ETA sai — cảnh báo, không tự sửa giờ.
+  if (last && last.at > nowMs + 5 * 60000) {
+    warnings.push(`Snapshot cuối ở tương lai ${Math.round((last.at - nowMs) / 60000)} phút — đồng hồ tab/server lệch, span/ETA có thể sai.`);
+  }
+  if (duplicateSnapshots > 0) {
+    warnings.push(`Có ${duplicateSnapshots} snapshot trùng mốc thời gian (hai tab/múi giờ) — đã giữ bản cuối.${duplicateConflicts.length ? ` Lệch giá trị: ${duplicateConflicts.slice(0, 6).join(', ')}.` : ''}`);
+  }
+  if (last && last.bagFull === true) {
+    warnings.push('Túi đầy ở cuối kỳ — thưởng/nhặt đồ có thể đang bị chặn, cần dọn túi/dung luyện trước khi farm tiếp.');
+  }
   if (last && last.mailPending === true) {
     warnings.push('Cuối kỳ còn thư chưa nhận (hasEml) — thưởng thụ động đang nằm trong hộp thư.');
   }
@@ -457,6 +508,19 @@ export function summarizeProgress(input = {}, options = {}) {
     },
     lag,
     byMap: progressByMap(snapshots),
+    systemDeltas: (() => {
+      const out = {};
+      if (first && last) {
+        for (const key of Object.keys(last.systems ?? {})) {
+          if (first.systems && first.systems[key] !== undefined) out[key] = last.systems[key] - first.systems[key];
+        }
+      }
+      return out;
+    })(),
+    bag: {
+      fullSnapshots: snapshots.filter((x) => x.bagFull === true).length,
+      fullAtEnd: last?.bagFull === true,
+    },
     mail: {
       pendingSnapshots: snapshots.filter((x) => x.mailPending === true).length,
       pendingAtEnd: last?.mailPending ?? null,
@@ -662,6 +726,10 @@ export function buildShortReport(summary) {
   if (summary.guild && summary.guild.contriDelta !== null) {
     lines.push(`- Cống hiến bang: ${fmt(summary.guild.contriFrom)} → ${fmt(summary.guild.contriTo)} (${signed(summary.guild.contriDelta)}` +
       (summary.guild.contriPerDay !== null ? `, ${fmt(summary.guild.contriPerDay)}/ngày` : '') + ')');
+  }
+  const systemMoves = Object.entries(summary.systemDeltas ?? {}).filter(([, d]) => d !== 0);
+  if (systemMoves.length) {
+    lines.push(`- Hệ thống tăng cấp: ${systemMoves.map(([k, d]) => `${k} ${signed(d)}`).join(', ')}`);
   }
   const rankMoves = Object.entries(summary.rankDeltas ?? {}).filter(([, d]) => d !== 0);
   if (rankMoves.length) {

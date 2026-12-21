@@ -610,6 +610,7 @@ __esmLocal11=expeditionFinalBoss;
     if(!s.inside)return null;
     return {key:'far:'+String(s.effectiveKind||s.kind),module:'00-far-scope',
       action:'far_ring_hold',kind:s.effectiveKind||s.kind,map:s.current,
+      manualOnly:(s.effectiveKind||s.kind)==='LINH_LUNG'||(s.effectiveKind||s.kind)==='PHU_VAN',
       floor:s.floor,priority:20,durationMs:60000,deadlineMs:300000,ev:60};
   }
   W.KVPV_FAR_SCOPE=Object.freeze({status,statusLite,plannerJob,summary,transitions:()=>scopeTransitions.slice(),tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>statusLite().inside)),"inside"),isFarRing,eligible,genericBoss,

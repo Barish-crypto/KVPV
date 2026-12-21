@@ -6901,7 +6901,7 @@ __esmLocal13=status;
 
   const completed = {};
   let completedDay='';
-  function syncCompletedDay(){const k=vnClock().dateKey;if(completedDay!==k){completedDay=k;for(const x of Object.keys(completed))delete completed[x];}}
+  function syncCompletedDay(){const c=vnClock(),k=c.h<5?new Date(Date.UTC(c.y,c.m-1,c.d-1)).toISOString().slice(0,10):c.dateKey;if(completedDay!==k){completedDay=k;for(const x of Object.keys(completed))delete completed[x];}}
 
   let timer = null, daoFishTimer = null, fishTimerInterval = 0,
 

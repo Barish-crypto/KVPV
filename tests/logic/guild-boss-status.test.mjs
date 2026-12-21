@@ -23,7 +23,7 @@ const claims = [];
 const svr = () => Math.floor(now / 1000);
 const states = { 5: 1, 10: 2 };
 const model = { inspireEndTime: 0, leftFightTm: 1, resetEndTm: 123456, c_isAutoIn: true, curTeamPassLayer: 12,
-  c_isAutoIn: false, getStateByIdx: (i) => states[i] ?? 0 };
+  c_isAutoIn: false, mvpObjId: '99999', getStateByIdx: (i) => states[i] ?? 0 };
 globalThis._Ba = {
   _rJ: { _O$: { ins: { actorId: 'actor1', isDead: false } } },
   _a1: { _Rvn: { ins: model },
@@ -62,4 +62,5 @@ test('status exposes fight-team boss summary', () => {
   assert.equal(b.fightTeamId, '777');
   assert.equal(b.resetEndTm, 123456);
   assert.equal(b.nativeAutoIn, false);
+  assert.equal(b.mvpObjId, '99999');
 });

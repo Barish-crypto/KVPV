@@ -56,7 +56,7 @@ function readOpsStatus() {
       spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
       lastGitCheck: ops.lastGitCheck?.status ? String(ops.lastGitCheck.status).slice(0, 40) : null,
       planner: ops.planner && typeof ops.planner === 'object' ? ops.planner : null,
-      plannerDecision: (() => { try { return ops.planner ? require('./live/ops-state.cjs').plannerLiveDecision(ops.planner) : null; } catch (_) { return null; } })()
+      plannerDecision: (() => { try { return ops.planner ? require('./live/ops-state.cjs').plannerLiveDecision({ ...ops.planner, quarantined: !!ops.failed, autoUpdateOff: ops.autoOptIn === false, now: Date.now() }) : null; } catch (_) { return null; } })()
     };
   } catch (_) { return null; }
 }

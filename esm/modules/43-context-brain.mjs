@@ -1296,7 +1296,8 @@ __esmLocal1=activity;
         reason:textOf(e?.message??e,100)||'quest_first_gate_error',
         nextAt:null,owner:'context',source:'context'}],
       deferred:[],excluded:[],doneCount:0,sources:{},
-      missing:[{field:'remainingWork',reason:'quest_first_gate_error'}]};}
+      missing:[{field:'remainingWork',reason:'quest_first_gate_error'}],
+      plannerBlocking:Object.freeze({rank:10,blocking:false,etaMs:0})};}
   }
 
   function heartbeatSample(){

@@ -537,3 +537,91 @@ test('pending mail at period end warns, claimed mail does not', () => {
   });
   assert.ok(!claimed.warnings.some((w) => /thư chưa nhận/.test(w)));
 });
+
+test('system levels bounded map with deltas (mount/pet/etc)', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, systems: { mount: 12, pet: 30, junk: -1 } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, systems: { mount: 13, pet: 30 } },
+    ],
+    events: [],
+  });
+  assert.equal(summary.systemDeltas.mount, 1);
+  assert.equal(summary.systemDeltas.pet, 0);
+  assert.equal(summary.systemDeltas.junk, undefined);
+});
+
+test('report lists system level gains only', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, systems: { mount: 12, pet: 30 } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, systems: { mount: 14, pet: 30 } },
+    ],
+    events: [],
+  });
+  assert.match(buildShortReport(summary), /Hệ thống tăng cấp: mount \+2/);
+  assert.doesNotMatch(buildShortReport(summary), /pet \+0/);
+});
+
+test('scenario two accounts mixed: server/occ change warns', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, serverId: 12, occ: 3 },
+      { at: '2026-12-20T20:00:00+07:00', level: 970, exp: 5, power: 500, serverId: 99, occ: 5 },
+    ],
+    events: [],
+  });
+  assert.ok(summary.warnings.some((w) => /Server đổi 12 → 99/.test(w)));
+  assert.ok(summary.warnings.some((w) => /Nghề đổi 3 → 5/.test(w)));
+});
+
+test('scenario bag full at end warns, counted separately', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, bagFull: false },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, bagFull: true },
+    ],
+    events: [],
+  });
+  assert.equal(summary.bag.fullSnapshots, 1);
+  assert.equal(summary.bag.fullAtEnd, true);
+  assert.ok(summary.warnings.some((w) => /Túi đầy/.test(w)));
+});
+
+test('scenario duplicate snapshot same instant across timezones deduped', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T01:00:00Z', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [],
+  });
+  assert.equal(summary.period.snapshots, 2);
+  assert.equal(summary.progress.exp.gained, 60);
+  assert.ok(summary.warnings.some((w) => /trùng mốc/.test(w)));
+});
+
+test('scenario two tabs diverge at same instant: conflict named', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T01:00:00Z', level: 970, exp: 0, power: 500 },
+      { at: '2026-12-20T20:00:00+07:00', level: 970, exp: 60, power: 560 },
+    ],
+    events: [],
+  });
+  assert.ok(summary.warnings.some((w) => /Lệch giá trị: level 968≠970, power 100≠500/.test(w)));
+});
+
+test('scenario clock skew: future snapshot warns', () => {
+  const now = Date.parse('2026-12-20T20:00:00+07:00');
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: now - 3600000, level: 968, exp: 0, power: 100 },
+      { at: now + 30 * 60000, level: 968, exp: 60, power: 160 },
+    ],
+    events: [],
+  }, { now });
+  assert.ok(summary.warnings.some((w) => /tương lai 30 phút/.test(w)));
+});

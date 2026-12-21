@@ -244,8 +244,9 @@ winsToPromotion:(()=>{const need=Number(model()?.getUpNeedScore?.()),pro=Number(
  const avg=S.outcomes.wins>0?S.outcomes.scoreGain/S.outcomes.wins:0;
  return Number.isFinite(need)&&need>pro&&avg>0?Math.ceil((need-pro)/avg):null;})(),
 curScore:Number(model()?.getCurScore?.())||0,outcomes:{...S.outcomes,avgBattleMs:S.outcomes.battleCount?Math.round(S.outcomes.battleMs/S.outcomes.battleCount):null,
+plannerTier:(S.outcomes.wins+S.outcomes.losses)&&S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)>=0.75?'high':S.outcomes.wins>=3?'mid':'low',
 plannerScore:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*100):0,
-plannerReady:(S.outcomes.wins+S.outcomes.losses)>0,
+plannerReady:S.outcomes.wins>0&&S.outcomes.wins>=S.outcomes.losses,
 avgBattleSec:S.outcomes.battleCount?Math.round(S.outcomes.battleMs/S.outcomes.battleCount/100)/10:null,
 gainPerBattle:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.scoreGain/(S.outcomes.wins+S.outcomes.losses)*10)/10:null,
 winsNeededForProven:Math.max(0,3-S.outcomes.wins),

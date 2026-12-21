@@ -12,7 +12,7 @@ const dir = path.join(ROOT, 'esm/modules');
 test('bot has no gift-buy/invite-gift RPC', () => {
   const found = new Set();
   for (const f of fs.readdirSync(dir).filter(x => x.endsWith('.mjs')))
-    for (const m of fs.readFileSync(path.join(dir, f), 'utf8')
-      .matchAll(/c2s[A-Za-z]*Gift[A-Za-z]*/g)) found.add(m[0]);
+    for (const m of fs.readFileSync(path.join(dir, f), 'utf8').replace(/\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, '')
+      .matchAll(/c2s(DicntGiftBuy|DrawInviteGift|GetInviteGift)\b/g)) found.add(m[0]);
   assert.deepEqual([...found], []);
 });

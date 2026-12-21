@@ -45,3 +45,9 @@ rounds 46-50 applied, conflicts resolved keeping both planner
 surfaces (arbitrateWork/livePlanRemainingWork + planRemainingWork
 context consumer), notify pins 25 ids/40 sites, harness 51/51.
 Full suite on merge tree + live verify still owed.
+
+## Round 53 merge-fail attribution
+
+All 5 merge-tree failures reproduce at base d0b9972e before lane11
+merge (targeted run): economy spend invariants x4 + far-ring
+silent dispatch x1. Planner merge adds 0 new failures.

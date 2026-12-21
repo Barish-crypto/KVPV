@@ -33,13 +33,18 @@ function extensionStampFromContents(entries) {
  * records it — reloading then would loop on every host reconnect.
  * wait: a FULL transfer or tab sync is in flight; reload after it settles.
  * reload: disk code differs from the stamp this extension last adopted. */
-function extensionReloadDecision({ stamp, storedStamp, busy }) {
+function extensionReloadDecision({ stamp, storedStamp, busy, busySince, lastReloadAt, now = Date.now() }) {
   const next = String(stamp || '');
   if (!next) return { action: 'skip', reason: 'no_stamp' };
   const stored = String(storedStamp || '');
   if (!stored) return { action: 'adopt', reason: 'first_stamp' };
   if (stored === next) return { action: 'skip', reason: 'same_stamp' };
-  if (busy) return { action: 'wait', reason: 'sync_in_flight' };
+  if (Number.isFinite(lastReloadAt) && now - lastReloadAt < 60000) {
+    return { action: 'wait', reason: 'reload_cooldown' };
+  }
+  if (busy && !(Number.isFinite(busySince) && now - busySince > 600000)) {
+    return { action: 'wait', reason: 'sync_in_flight' };
+  }
   return { action: 'reload', reason: 'extension_code_changed' };
 }
 
@@ -111,6 +116,8 @@ function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, ext
         .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
       : [],
     planner: planner && typeof planner === 'object' ? {
+      actor: /^[1-9]\d{4,24}$/.test(String(planner.actor || '')) ? String(planner.actor) : null,
+      at: Number.isFinite(planner.at) ? planner.at : null,
       effectiveSamples: Number.isSafeInteger(planner.effectiveSamples) && planner.effectiveSamples >= 0 ? planner.effectiveSamples : 0,
       maeSamples: Number.isSafeInteger(planner.maeSamples) && planner.maeSamples >= 0 ? planner.maeSamples : 0,
       maeMinutes: Number.isFinite(planner.maeMinutes) && planner.maeMinutes >= 0 ? planner.maeMinutes : null,
@@ -316,12 +323,18 @@ function opsHealthSummary(ops) {
   if (o.spawnError) issues.push('spawn lỗi ' + o.spawnError);
   if (issues.length) return { level: 'bad', line: issues.join(' · ') };
   const warns = [];
+  if (o.diskBuild && Array.isArray(o.tabBuilds) && o.tabBuilds.some(b => b && b !== o.diskBuild)) {
+    warns.push('tab lệch build với đĩa');
+  }
   if (Number.isFinite(o.hostBootMs) && o.hostBootMs > 120000) warns.push('hostBoot ' + Math.round(o.hostBootMs / 1000) + 's');
   if (Number.isFinite(o.updateCycleMs) && o.updateCycleMs > 300000) warns.push('updateCycle ' + Math.round(o.updateCycleMs / 1000) + 's');
   const stats = recoveryStats(o.recoveryHistory);
   if (stats.count && stats.maxMs > 120000) warns.push('recovery max ' + Math.round(stats.maxMs / 1000) + 's');
   if (o.planner && !plannerLiveDecision(o.planner).enable) {
     warns.push('planner chưa live: ' + plannerLiveDecision(o.planner).reasons[0]);
+  } else if (o.planner && Array.isArray(o.plannerHistory) && o.plannerHistory.length
+      && !plannerReadyStreak(o.plannerHistory).ready) {
+    warns.push('planner chờ streak 3 phút');
   }
   if (warns.length) return { level: 'warn', line: warns.join(' · ') };
   return { level: 'ok', line: 'ops ổn' };
@@ -372,6 +385,8 @@ function plannerLiveDecision(m) {
   if (!(Number.isFinite(o.maeMinutes) && o.maeMinutes <= 5)) reasons.push('MAE chưa ≤5 phút');
   if (!(o.evDelta > 0)) reasons.push('EV delta chưa dương');
   if (o.quarantined) reasons.push('build đang quarantine');
+  if (o.autoUpdateOff) reasons.push('auto-update tắt bằng kill-switch (quyền tay thắng tự động)');
+  if (Number.isFinite(o.at) && Number.isFinite(o.now) && o.now - o.at > 600000) reasons.push('metrics planner cũ >10 phút');
   return { enable: reasons.length === 0, reasons };
 }
 
@@ -380,10 +395,14 @@ function plannerLiveDecision(m) {
 function plannerReadyStreak(history, minSpanMs = 180000) {
   const rows = (Array.isArray(history) ? history : [])
     .filter(r => r && Number.isFinite(r.at)).sort((a, b) => a.at - b.at);
-  let streakStart = null;
+  let streakStart = null, prevAt = null;
   for (const row of rows) {
+    // A gap over 2 minutes (host restart, machine sleep) breaks continuity:
+    // yesterday's enable plus today's must not fake a 3-minute streak.
+    if (prevAt !== null && row.at - prevAt > 120000) streakStart = null;
     if (row.enable) { if (streakStart === null) streakStart = row.at; }
     else streakStart = null;
+    prevAt = row.at;
   }
   const last = rows[rows.length - 1];
   const spanMs = streakStart !== null && last ? last.at - streakStart : 0;

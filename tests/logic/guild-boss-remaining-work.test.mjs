@@ -23,7 +23,7 @@ const claims = [];
 const svr = () => Math.floor(now / 1000);
 const states = { 5: 1, 10: 2 };
 const model = { inspireEndTime: 0, leftFightTm: 1, curTeamPassLayer: 12,
-  c_isAutoIn: false, getStateByIdx: (i) => states[i] ?? 0 };
+  c_isAutoIn: false, resetEndTm: now + 3600000, getStateByIdx: (i) => states[i] ?? 0 };
 globalThis._Ba = {
   _rJ: { _O$: { ins: { actorId: 'actor1', isDead: false } } },
   _a1: { _Rvn: { ins: model },
@@ -57,5 +57,5 @@ test('remainingWork reports warbond claimable', () => {
   const item = boss.remainingWork().items.find(x => x.id === 'warbond:5');
   assert.ok(item, 'warbond item present');
   assert.equal(item.state, 'actionable');
-  assert.ok('deadlineMs' in item, 'planner deadline field present');
+  assert.equal(item.deadlineMs, now + 3600000, 'scenario: warbond deadline = boss reset');
 });

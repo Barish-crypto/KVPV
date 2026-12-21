@@ -23,7 +23,7 @@ let exits = 0, joins = 0;
 const model = {
   teamPlayerData: [], curmapidScene: 2711, curMapLvScene: 1, curlineScene: 1,
   autoAgreeApplyStarsSecretTeam: 0, strengthvalue: 1,
-  getInvitedList: (f) => f === 657 ? [['11111', 'main', 2711, 1, 1, 'team9']] : [],
+  getInvitedList: (f) => f === 657 ? [['99999', 'stranger', 2711, 1, 1, 'evil'], ['11111', 'main', 2711, 1, 1, 'team9']] : [],
 };
 globalThis._Ba = {
   _rJ: { _O$: { ins: { actorId: '22222', isDead: false } } },
@@ -67,4 +67,9 @@ test('remainingWork reports eligible boss maps', () => {
   const ids = team.remainingWork().items.map(x => x.id);
   assert.ok(ids.includes('boss-team:2711'), '2711 eligible via helpPhyStren');
   assert.ok(ids.includes('boss-team:2371'), '2371 eligible via strengthvalue');
+  const pend = team.remainingWork().items.find(x => x.id === 'boss-team-pending');
+  assert.ok(pend, 'scenario: pending invite visible to planner');
+  assert.equal(pend.deadlineMs, now + 120000, 'planner knows invite TTL deadline');
+  assert.equal(team.status().pending.leader, '11111', 'scenario: stranger invite ignored, only main accepted');
+  assert.equal(team.status().pending.team, 'team9');
 });

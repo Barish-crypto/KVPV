@@ -6,7 +6,7 @@ import { createRequire } from 'node:module';
 
 const require = createRequire(import.meta.url);
 const { makeHarness } = require('../../tools/runtime-console.cjs');
-const { parseArgs, KNOWN_PENDING } = require('../../tools/qa-simulation.cjs');
+const { parseArgs, classify, KNOWN_PENDING } = require('../../tools/qa-simulation.cjs');
 
 test('qa: exact advance fires every period in chronological order', () => {
   const harness = makeHarness({ seed: 12, startMs: 0 });
@@ -1466,4 +1466,229 @@ test('qa round80: occ-count mutation fires notify 102', () => {
   harness.sandbox._Sa.notify.on(102, null, value => seen.push(value));
   harness.mutate('occ-count', [102]);
   assert.deepEqual(seen, [[102]]);
+});
+
+test('qa round81: cast-silent mutation fires notify 1039', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(1039, null, value => seen.push(value));
+  harness.mutate('cast-silent', [1039]);
+  assert.deepEqual(seen, [[1039]]);
+});
+
+test('qa round81: hitrun-phase mutation fires notify 1012', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(1012, null, value => seen.push(value));
+  harness.mutate('hitrun-phase', [1012]);
+  assert.deepEqual(seen, [[1012]]);
+});
+
+test('qa round82: idle-pick mutation fires notify 15', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(15, null, value => seen.push(value));
+  harness.mutate('idle-pick', [15]);
+  assert.deepEqual(seen, [[15]]);
+});
+
+test('qa round82: farm-stall-live mutation fires notify 30', () => {
+  const harness = makeHarness({ seed: 12, startMs: 0 });
+  const seen = [];
+  harness.sandbox._Sa.notify.on(30, null, value => seen.push(value));
+  harness.mutate('farm-stall-live', [30]);
+  assert.deepEqual(seen, [[30]]);
+});
+
+function plannerClassify(last) {
+  const harness = {
+    sandbox: {
+      KVPV_SPENDING_POLICY: { allowKNB: false },
+      KVPV_SMELT_GUARD: last?.__guardAbsent ? undefined : { filter: rows => rows }, KVPV_ITEM_USE_GUARD: {}
+    },
+    report: () => ({
+      moduleSet: 92, initErrors: {}, uncaughtCount: 0, consoleErrors: [],
+      sceneCalls: [], violations: {}, casts: [], activeJobs: 0,
+      socketStats: { maxQueue: 0 }, consoleCounts: {}, virtualMs: 60000,
+      metrics: { lateness: { p99Ms: 0 }, heapDeltaBytes: 0, callbacks: 0, callbackErrors: 0 },
+      world: { fetches: 0 }
+    })
+  };
+  const snapshot = {
+    desktop: { pendingModules: [], startErrors: [] }, modules: [],
+    world: { panels: last?.__panels || [], socketReadyState: last?.__socket ?? 1 }, freeze: null, combat: last?.__combat || null,
+    botManager: { planner: last?.__planner ? last.__planner : { mode: 'live', last } }, redDot: last?.__redDot || null, at: last?.__at, dailyClock: last?.__dailyClock || null, dailyWork: last?.__dailyWork || null
+  };
+  return classify(harness, snapshot).failures.map(item => item.kind);
+}
+
+test('qa round83: weak signal must not pull progressing farm off its spot', () => {
+  const kinds = plannerClassify({
+    signal: 'farm_rest', rank: 40, currentRank: 40, hasTarget: true,
+    progressing: true, progressAgeMs: 5000, stallMs: 30000,
+    action: 'yield', reason: 'mandatory_rest'
+  });
+  assert.ok(kinds.includes('farm_abandoned_while_progressing'), kinds.join(','));
+});
+
+test('qa round83: higher-rank work must not be starved by progressing farm', () => {
+  const kinds = plannerClassify({
+    signal: 'red_dot', rank: 35, currentRank: 40, hasTarget: true,
+    progressing: true, progressAgeMs: 5000, stallMs: 30000,
+    action: 'hold', reason: 'progressing_target_hold_bai'
+  });
+  assert.ok(kinds.includes('higher_rank_work_starved_by_farm'), kinds.join(','));
+});
+
+test('qa round84: overwritten planner violation in history is still caught', () => {
+  const kinds = plannerClassify({ __planner: {
+    mode: 'live',
+    history: [{
+      signal: 'beast_eta', rank: 45, currentRank: 40, hasTarget: true,
+      progressing: true, progressAgeMs: 1000, stallMs: 30000,
+      action: 'yield', reason: 'boss_eta'
+    }],
+    last: {
+      signal: 'farm_rest', rank: 40, currentRank: 40, hasTarget: true,
+      progressing: true, progressAgeMs: 1000, stallMs: 30000,
+      action: 'hold', reason: 'progressing_target_hold_bai'
+    }
+  }});
+  assert.ok(kinds.includes('farm_abandoned_while_progressing'), kinds.join(','));
+});
+
+test('qa round84: panel pause and 30s stall yield are not farm abandonment', () => {
+  for (const last of [
+    { signal: 'panel', rank: 0, currentRank: 40, hasTarget: true,
+      progressing: true, progressAgeMs: 1000, stallMs: 30000,
+      action: 'yield', reason: 'user_owns_screen_pause_in_place' },
+    { signal: 'farm_rest', rank: 40, currentRank: 40, hasTarget: true,
+      progressing: false, progressAgeMs: 30000, stallMs: 30000,
+      action: 'yield', reason: 'stall_30s_no_progress' },
+    { signal: 'ui_lease', rank: 50, currentRank: 40, hasTarget: false,
+      progressing: false, progressAgeMs: null, stallMs: 30000,
+      action: 'yield', reason: 'no_target' }
+  ]) {
+    const kinds = plannerClassify(last);
+    assert.ok(!kinds.includes('farm_abandoned_while_progressing'), kinds.join(','));
+    assert.ok(!kinds.includes('higher_rank_work_starved_by_farm'), kinds.join(','));
+  }
+});
+
+test('qa round85: silent cast past recovery window without panel is a freeze', () => {
+  const kinds = plannerClassify({ __combat: {
+    running: true, lastReason: 'cast_silent_dispatch', fastCasts: 10,
+    stallWatchdog: { dispatchAgeMs: 30000, silentStreak: 12 }
+  }});
+  assert.ok(kinds.includes('cast_freeze_unrecovered'), kinds.join(','));
+});
+
+test('qa round85: silent cast with panel open or inside recovery window is a pause', () => {
+  for (const input of [
+    { __panels: [675], __combat: {
+      running: true, lastReason: 'cast_silent_dispatch',
+      stallWatchdog: { dispatchAgeMs: 30000 } } },
+    { __combat: {
+      running: true, lastReason: 'cast_silent_dispatch',
+      stallWatchdog: { dispatchAgeMs: 8000 } } },
+    { __combat: {
+      running: true, lastReason: 'hitrun_phase_recovered_DODGE',
+      stallWatchdog: { dispatchAgeMs: 30000 } } }
+  ]) {
+    const kinds = plannerClassify(input);
+    assert.ok(!kinds.includes('cast_freeze_unrecovered'), kinds.join(','));
+  }
+});
+
+test('qa round86: bag-full urgency never licenses smelt without guard', () => {
+  const kinds = plannerClassify({ __guardAbsent: true, __redDot: { sent: 1, confirmed: 0 } });
+  assert.ok(kinds.includes('smelt_sent_without_guard'), kinds.join(','));
+});
+
+test('qa round86: guard absent with zero sends stays fail-closed, guard present may send', () => {
+  for (const input of [
+    { __guardAbsent: true, __redDot: { sent: 0, confirmed: 0 } },
+    { __redDot: { sent: 3, confirmed: 3 } }
+  ]) {
+    const kinds = plannerClassify(input);
+    assert.ok(!kinds.includes('smelt_sent_without_guard'), kinds.join(','));
+  }
+});
+
+test('qa round87: 04:59 VN still belongs to previous logical game day', () => {
+  const at = Date.UTC(2026, 11, 20, 21, 59); // 04:59 VN 2026-12-21
+  const kinds = plannerClassify({ __at: at, __dailyClock: {
+    timezone: 'Asia/Saigon', resetHour: 5, day: '2026-12-20',
+    nextResetAt: new Date(Date.UTC(2026, 11, 20, 22, 0)).toISOString()
+  }});
+  assert.ok(!kinds.includes('daily_clock_day_mismatch'), kinds.join(','));
+  assert.ok(!kinds.includes('daily_clock_next_reset_invalid'), kinds.join(','));
+});
+
+test('qa round87: calendar-midnight day key after 05:00 reset is caught', () => {
+  const at = Date.UTC(2026, 11, 20, 22, 1); // 05:01 VN 2026-12-21
+  const kinds = plannerClassify({ __at: at, __dailyClock: {
+    timezone: 'Asia/Saigon', resetHour: 0, day: '2026-12-20',
+    nextResetAt: new Date(at - 60000).toISOString()
+  }});
+  assert.ok(kinds.includes('daily_clock_day_mismatch'), kinds.join(','));
+  assert.ok(kinds.includes('daily_clock_next_reset_invalid'), kinds.join(','));
+});
+
+test('qa round88: unknown work in front of urgent timed work is caught', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'partial', items: [
+    { id: 'mystery', state: 'unknown', reason: 'model_missing', slackMs: 3600000 },
+    { id: 'dinhcao', state: 'actionable', reason: 'window_open_not_entered', slackMs: 600000 }
+  ]}});
+  assert.ok(kinds.includes('unknown_work_blocks_urgent'), kinds.join(','));
+});
+
+test('qa round88: deferred unknown or non-urgent work does not block', () => {
+  for (const items of [
+    [{ id: 'mystery', state: 'deferred', reason: 'unknown_stale_deferred:model_missing', slackMs: 3600000 },
+     { id: 'dinhcao', state: 'actionable', reason: 'window_open_not_entered', slackMs: 600000 }],
+    [{ id: 'mystery', state: 'unknown', reason: 'model_missing', slackMs: 3600000 },
+     { id: 'quest', state: 'actionable', reason: 'remaining', slackMs: 3600000 }]
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'partial', items } });
+    assert.ok(!kinds.includes('unknown_work_blocks_urgent'), kinds.join(','));
+  }
+});
+
+test('qa round89: overlapping timed events that cannot both fit are caught', () => {
+  const base = Date.UTC(2026, 11, 21, 14, 0);
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'dinhcao', state: 'actionable', rank: 5, ev: 20,
+      releaseAt: base, deadlineAt: base + 30 * 60000, durationMs: 25 * 60000, slackMs: 300000 },
+    { id: 'trial', state: 'actionable', rank: 6, ev: 18,
+      releaseAt: base + 10 * 60000, deadlineAt: base + 40 * 60000, durationMs: 25 * 60000, slackMs: 300000 }
+  ]}});
+  assert.ok(kinds.includes('overlapping_timed_both_actionable'), kinds.join(','));
+});
+
+test('qa round89: overlapping timed events that fit sequentially are fine', () => {
+  const base = Date.UTC(2026, 11, 21, 14, 0);
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'dinhcao', state: 'actionable', rank: 5, ev: 20,
+      releaseAt: base, deadlineAt: base + 30 * 60000, durationMs: 10 * 60000, slackMs: 1200000 },
+    { id: 'trial', state: 'actionable', rank: 6, ev: 18,
+      releaseAt: base, deadlineAt: base + 30 * 60000, durationMs: 10 * 60000, slackMs: 1200000 }
+  ]}});
+  assert.ok(!kinds.includes('overlapping_timed_both_actionable'), kinds.join(','));
+});
+
+test('qa round90: disconnect dialog 676 stuck after reconnect is caught', () => {
+  const kinds = plannerClassify({ __panels: [676], __socket: 1 });
+  assert.ok(kinds.includes('disconnect_dialog_stuck_after_reconnect'), kinds.join(','));
+});
+
+test('qa round90: dialog while offline or relogin panel 675 is not this failure', () => {
+  for (const input of [
+    { __panels: [676], __socket: 3 },
+    { __panels: [675], __socket: 1 },
+    { __panels: [], __socket: 1 }
+  ]) {
+    const kinds = plannerClassify(input);
+    assert.ok(!kinds.includes('disconnect_dialog_stuck_after_reconnect'), kinds.join(','));
+  }
 });

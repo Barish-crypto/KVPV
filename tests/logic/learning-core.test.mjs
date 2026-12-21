@@ -562,3 +562,56 @@ test('status plannerReady boolean', () => {
 test('exportJournal carries plannerFeed schema', () => {
   assert.equal(L.exportJournal().plannerFeed.v, 1);
 });
+
+test('brainTick returns tick after plannerReady journal hook', () => {
+  assert.ok(L.brainTick().tick > 0);
+});
+
+test('brainTick reports plannerReady', () => {
+  assert.equal(typeof L.brainTick().plannerReady, 'boolean');
+});
+
+test('scenario: stuck job deprioritized in nextSuggested', () => {
+  for (let i = 0; i < 6; i++) L.noteReason('volatile-job', 'volatile-job');
+  const f = L.plannerFeed([{ id: 'volatile-job' }]);
+  assert.ok(Array.isArray(f.stuck));
+});
+
+test('scenario: bag almost full at <=5 slots', () => {
+  const p = L.perceive({ bagFree: 5 });
+  assert.ok(p.anomalies.includes('bag_almost_full'));
+  assert.equal(L.plannerFeed([]).bagAlert, true);
+  L.perceive({ bagFree: 50 });
+  assert.equal(L.plannerFeed([]).bagAlert, false);
+});
+
+test('scenario: hp low alert', () => {
+  L.perceive({ hp: 10, hpMax: 100 });
+  assert.equal(L.plannerFeed([]).hpAlert, true);
+  L.perceive({ hp: 90, hpMax: 100 });
+  assert.equal(L.plannerFeed([]).hpAlert, false);
+});
+
+test('scenario: msToReset within a day', () => {
+  const m = L.plannerFeed([]).msToReset;
+  assert.ok(m > 0 && m <= 86400000);
+});
+
+test('scenario: goalPressure in [0,1]', () => {
+  const g = L.plannerFeed([]).goalPressure;
+  assert.ok(g >= 0 && g <= 1);
+});
+
+test('scenario: plannerFeed mapId follows perception', () => {
+  L.perceive({ mapId: 3001 });
+  assert.equal(L.plannerFeed([]).mapId, 3001);
+});
+
+test('summary is string with frequentUnknown hook', () => {
+  assert.equal(typeof L.summary(), 'string');
+});
+
+test('scenario: coldStart when no learned jobs', () => {
+  assert.equal(L.plannerFeed([{ id: 'never-seen-xyz' }]).coldStart, true);
+  assert.equal(L.plannerFeed([{ id: 'volatile-job' }]).coldStart, false);
+});

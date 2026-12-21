@@ -1,0 +1,47 @@
+/* Tình huống vòng 79: túi đầy, ứng viên dung luyện toàn stack>1/sao cao/
+ * protected + choice-box trong túi. Guard giữ hết, không nới vì túi đầy.
+ *   node --test tests/logic/economy-lane15-round79.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { fileURLToPath, pathToFileURL } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+globalThis.window = globalThis;
+const mod = await import(pathToFileURL(
+  path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?r79=1');
+mod.initialize();
+test('bag-full pressure never loosens smelt/item guards', () => {
+  const smelt = globalThis.KVPV_SMELT_GUARD;
+  assert.deepEqual(smelt.filter([[101000, 5, 'stack5']]), []);
+  const item = globalThis.KVPV_ITEM_USE_GUARD;
+  assert.equal(item.check(39950155, 'Hộp Chọn Đồ', 'u1').blocked, true);
+  const hints = globalThis.KVPV_SPENDING_POLICY.status().plannerHints;
+  assert.equal(hints.bagFullPolicy, 'smelt_guard_only_never_loosen');
+});
+
+test('scenario: daily trial stuck never enables KNB inspire', () => {
+  const p = globalThis.KVPV_SPENDING_POLICY;
+  for (const map of [0, 3001, 9999, 'x', null])
+    assert.equal(p.canDailyInspireKNB(map), false);
+  assert.equal(p.allowKNB, false);
+});
+
+test('scenario: expiring free reward claimed free, never pay to extend', () => {
+  const hints = globalThis.KVPV_SPENDING_POLICY.status().plannerHints;
+  assert.equal(hints.claimDeadlinePolicy,
+    'free_claim_before_expiry_never_pay_to_extend');
+  assert.equal(hints.allowKNB, false);
+});
+
+test('scenario: high-value mixed with junk, only junk smelts', () => {
+  const smelt = globalThis.KVPV_SMELT_GUARD;
+  const out = smelt.filter([[101000, 1, 'junk'], [1500000, 1, 'high-stage'],
+    [101000, 1, 'junk']]);
+  assert.deepEqual(out.map(r => r[2]), ['junk']);
+});
+
+test('scenario: material short by one, farm/wait never buy', () => {
+  const hints = globalThis.KVPV_SPENDING_POLICY.status().plannerHints;
+  assert.equal(hints.materialShortPolicy, 'farm_or_wait_never_buy_missing');
+});

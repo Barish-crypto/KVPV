@@ -265,7 +265,7 @@ test('status: blocks/due chỉ báo mốc còn hiệu lực, prune mốc hết h
 test('completed: reset theo ngày game 05:00, không tích luỹ vô hạn', () => {
   for (const src of [core, engine]) {
     assert.match(src, /let completedDay='';/);
-    assert.match(src, /function syncCompletedDay\(\)\{const k=vnClock\(\)\.dateKey;if\(completedDay!==k\)\{completedDay=k;for\(const x of Object\.keys\(completed\)\)delete completed\[x\];\}\}/);
+    assert.match(src, /function syncCompletedDay\(\)\{const c=vnClock\(\),k=c\.h<5\?new Date\(Date\.UTC\(c\.y,c\.m-1,c\.d-1\)\)\.toISOString\(\)\.slice\(0,10\):c\.dateKey;if\(completedDay!==k\)\{completedDay=k;for\(const x of Object\.keys\(completed\)\)delete completed\[x\];\}\}/);
   }
 });
 
@@ -363,14 +363,14 @@ test('status: redDotCooldownCount', () => {
   assert.match(fn, /redDotCooldownCount:Object\.values\(redDotNextAt\)\.filter\(v=>v>now\(\)\)\.length,/);
 });
 
-test('status: summary một dòng job/done/unknown', () => {
+test('status: summary một dòng job/done/unknown/urgent', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /summary:`job=\$\{job\?\.type\|\|'none'\} done=\$\{Object\.values\(completed\)\.reduce\(\(a,b\)=>a\+b,0\)\} unknown=\$\{unknownSince\.size\}`,/);
+  assert.match(fn, /summary:`job=\$\{job\?\.type\|\|'none'\} done=\$\{Object\.values\(completed\)\.reduce\(\(a,b\)=>a\+b,0\)\} unknown=\$\{unknownSince\.size\} urgent=\$\{rwItems\.filter\(i=>i\.slackMs<900000\)\.length\}`,/);
 });
 
-test('status: health ok/warn theo unknown/watchdog', () => {
+test('status: health ok/warn theo unknown/watchdog/urgent', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\?'warn':'ok',/);
+  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok',/);
 });
 
 test('status: nextDueInMs sớm nhất', () => {
@@ -388,7 +388,7 @@ test('remainingWork: item có planner fields release/deadline/duration/ev cho pl
 test('duration planner: EWMA học từ finish ok, plan dùng learned + samples', () => {
   assert.match(core, /const learnedDuration=new Map\(\);/);
   const fin = slice(core, 'function finish(ok, msg, blockFor=0) {', 'function blocked(k)');
-  assert.match(fin, /if\(ok&&job\?\.started\)\{const d=now\(\)-job\.started;if\(d>=1000&&d<=7200000\)\{const p=learnedDuration\.get\(k\);learnedDuration\.set\(k,p\?\{ms:Math\.round\(p\.ms\*0\.65\+d\*0\.35\),n:p\.n\+1\}:\{ms:d,n:1\}\);\}\}/);
+  assert.match(fin, /if\(job\?\.started&&!\/tự nhả\|nhả job\/\.test\(msg\)\)\{const d=now\(\)-job\.started;if\(d>=1000&&d<=7200000\)\{const p=learnedDuration\.get\(k\);learnedDuration\.set\(k,p\?\{ms:Math\.round\(p\.ms\*0\.65\+d\*0\.35\),n:p\.n\+1\}:\{ms:d,n:1\}\);\}\}/);
   const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
   assert.match(fn, /const learned=learnedDuration\.get\(id\);if\(learned\)durationMs=Math\.min\(Math\.max\(learned\.ms,60000\),durationMs\*1\.5\);/);
   assert.match(fn, /durationSamples:learned\?\.n\|\|0/);
@@ -426,6 +426,46 @@ test('status: urgentCount/minSlackMs từ remainingWork actionable', () => {
   assert.match(fn, /const rwItems=remainingWork\(\)\.items\.filter\(i=>i\.state==='actionable'\);/);
   assert.match(fn, /urgentCount:rwItems\.filter\(i=>i\.slackMs<900000\)\.length,/);
   assert.match(fn, /minSlackMs:rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.slackMs\)\):null,/);
+});
+
+test('tình huống: finish nhả job (tự nhả/nhả job) không tính vào successRate', () => {
+  const fin = slice(core, 'function finish(ok, msg, blockFor=0) {', 'function blocked(k)');
+  assert.match(fin, /if\(job&&!\/tự nhả\|nhả job\/\.test\(msg\)\)\{const p=successRate\.get\(k\),v=ok\?1:0;/);
+});
+
+test('tình huống: status infeasibleCount đếm actionable slack<0', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /infeasibleCount:rwItems\.filter\(i=>!i\.feasible\)\.length,/);
+});
+
+test('tình huống: begin timed còn <2p trong slot thì không vào futile', () => {
+  const fn = slice(core, 'function begin(type, step, target={}) {', 'function finish(ok, msg, blockFor=0) {');
+  assert.match(fn, /if\(TIMED_SLOTS\[type\]\)\{const c=vnClock\(\),minute=c\.h\*60\+c\.min\+c\.sec\/60;if\(TIMED_SLOTS\[type\]\.some\(\(\[a,b\]\)=>minute>=a&&b-minute<2\)\)return false;\}/);
+});
+
+test('item planner: rank big timed 5, daily thường 30', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /rank:slots\?5:30,/);
+});
+
+test('tình huống hai timed chồng: status timedOverlap + nextTimedId EDF', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /timedOverlap:rwItems\.filter\(i=>i\.rank===5\)\.length,/);
+  assert.match(fn, /nextTimedId:rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.id\|\|null,/);
+});
+
+test('tình huống job fail mãi: duration vẫn có mẫu từ finish fail thật', () => {
+  const fin = slice(core, 'function finish(ok, msg, blockFor=0) {', 'function blocked(k)');
+  assert.match(fin, /if\(job\?\.started&&!\/tự nhả\|nhả job\/\.test\(msg\)\)\{const d=now\(\)-job\.started;/);
+});
+
+test('tình huống reset 05:00: completed cắt theo game-day, không nửa đêm', () => {
+  assert.match(core, /function syncCompletedDay\(\)\{const c=vnClock\(\),k=c\.h<5\?new Date\(Date\.UTC\(c\.y,c\.m-1,c\.d-1\)\)\.toISOString\(\)\.slice\(0,10\):c\.dateKey;/);
+});
+
+test('status msToReset05: đếm ngược reset 05:00 VN', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /msToReset05:\(\(300-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000,/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

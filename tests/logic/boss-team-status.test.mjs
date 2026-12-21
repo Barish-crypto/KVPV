@@ -22,7 +22,7 @@ globalThis.__KVPV_OWN_ACTOR_ID = '22222'; // clone
 let exits = 0, joins = 0;
 const model = {
   teamPlayerData: [], curmapidScene: 2711, curMapLvScene: 1, curlineScene: 1,
-  autoAgreeApplyStarsSecretTeam: 0, strengthvalue: 1,
+  autoAgreeApplyStarsSecretTeam: 0, strengthvalue: 1, curBosslayerScene: 4,
   getInvitedList: (f) => f === 657 ? [['11111', 'main', 2711, 1, 1, 'team9']] : [],
 };
 globalThis._Ba = {
@@ -72,4 +72,5 @@ test('status exposes boss-team summary', () => {
   assert.equal(b.helpPhyStren, 1);
   assert.equal(b.strengthvalue, 1);
   assert.equal(b.autoAgree, 0);
+  assert.equal(b.curBosslayerScene, 4);
 });

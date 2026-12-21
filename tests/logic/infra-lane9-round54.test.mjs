@@ -11,6 +11,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 test('planner learns okRate', () => {
   const src = fs.readFileSync(path.join(ROOT, 'esm/modules/00-bot-manager.mjs'), 'utf8');
-  assert.match(src, /const plannerOkRates = new Map\(\);/);
+  assert.match(src, /const plannerOkRates = plannerLearn.okRates;/);
   assert.match(src, /okRate: plannerOkRates\.get\(String\(job\.id\)\) \?\? null,/);
 });

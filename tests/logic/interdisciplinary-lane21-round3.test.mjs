@@ -594,3 +594,96 @@ test('observeWorkItems learns only actionable to done transitions', () => {
     {now: 0});
   assert.equal(r.coverage.ratio, 1);
 });
+
+test('bot manager status exposes planner summary', () => {
+  const st = bm.status();
+  assert.equal(st.planner.mode, 'bounded_live');
+  assert.ok(st.planner.decisions >= 1);
+  assert.ok(st.planner.estimates >= 1);
+  assert.ok('pending' in st.planner && 'confirmed' in st.planner);
+});
+
+test('scenario: bimodal duration MAE forces planner fallback', () => {
+  // Job sometimes 1 minute, sometimes 60: EWMA estimate is unreliable,
+  // planner must not reorder on it.
+  bm.observeWorkCompletion('daily:bimodal', 60000, true, 5);
+  bm.observeWorkCompletion('daily:bimodal', 3600000, true, 5);
+  bm.observeWorkCompletion('daily:bimodal', 60000, true, 5);
+  const r = bm.liveRemainingWork({blocking: [
+    {id: 'bimodal', source: 'daily', state: 'actionable'}], deferred: [], excluded: []},
+    {now: 0});
+  assert.equal(r.mode, 'fallback_input');
+  assert.equal(r.fallbackReason, 'mae_high');
+});
+
+test('scenario: stale estimate past 14 days loses coverage', () => {
+  const t0 = 1000000000000;
+  bm.observeWorkCompletion('daily:stale-pin', 300000, true, 5, t0);
+  const remaining = {blocking: [
+    {id: 'stale-pin', source: 'daily', state: 'actionable'}], deferred: [], excluded: []};
+  assert.equal(bm.liveRemainingWork(remaining, {now: t0}).coverage.ratio, 1);
+  const old = bm.liveRemainingWork(remaining, {now: t0 + 15 * 86400000});
+  assert.equal(old.coverage.ratio, 0);
+  assert.equal(old.mode, 'fallback_input');
+});
+
+test('scenario: future-release job does not idle greedy planner', () => {
+  const jobs = [job('future', 10, 60, 1000, {releaseMs: 50 * MIN})];
+  for (let i = 0; i < 15; i++) jobs.push(job('fill' + i, 3, 45, 10));
+  const r = bm.planJobs(jobs, {now: 0});
+  assert.notEqual(r.plan[0].id, 'future');
+  assert.equal(r.plan[0].startMs, 0);
+  assert.ok(r.plan.find(j => j.id === 'future').onTime);
+});
+
+test('scenario: rank bands order inside P1 tier', () => {
+  const r = bm.planJobs([
+    job('farm', 5, 100, 10000, {tier: 1, rank: 40}),
+    job('smelt', 5, 100, 1, {tier: 1, rank: 7}),
+    job('trial', 5, 100, 1, {tier: 1, rank: 6}),
+    job('event', 5, 100, 1, {tier: 1, rank: 5}),
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['event', 'trial', 'smelt', 'farm']);
+});
+
+test('scenario: closed-window event does not block salvageable daily', () => {
+  const r = bm.planJobs([
+    job('closed-event', 30, 10, 10000, {tier: 1, rank: 5}),
+    job('daily', 10, 20, 5, {tier: 1, rank: 30}),
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['daily', 'closed-event']);
+  assert.equal(r.plan[0].onTime, true);
+});
+
+test('scenario: duplicate job ids from two owners dedupe', () => {
+  const r = bm.planJobs([
+    job('same', 10, 100, 5, {tier: 1, rank: 35}),
+    job('same', 10, 100, 50, {tier: 1, rank: 30}),
+    job('other', 10, 100, 1, {tier: 1, rank: 40}),
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['same', 'other']);
+  assert.equal(r.plan[0].expectedValue, 50);
+});
+
+test('scenario: svrTime jumping backwards keeps planner time monotonic', () => {
+  const timeline = globalThis.KVPV.timeline;
+  timeline.setSchedule([
+    {key: 'honghoang', name: 'Hong', slots: ['19:00-19:30'], action: 'auto', priority: 1},
+  ]);
+  const t19 = Date.UTC(2026, 11, 20, 12, 0);
+  globalThis._Sa = {svrTime: t19 / 1000};
+  const first = timeline.status(undefined, {});
+  globalThis._Sa = {svrTime: (t19 - 3600000) / 1000};
+  const second = timeline.status(undefined, {});
+  assert.equal(second.vietnamTime, first.vietnamTime);
+  delete globalThis._Sa;
+});
+
+test('scenario: safety rank0 beats trial and event', () => {
+  const r = bm.planJobs([
+    job('trial', 5, 100, 10000, {tier: 1, rank: 6}),
+    job('event', 5, 100, 10000, {tier: 1, rank: 5}),
+    job('safety', 5, 100, 0, {tier: 1, rank: 0}),
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['safety', 'event', 'trial']);
+});

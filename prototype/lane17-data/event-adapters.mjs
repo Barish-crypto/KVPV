@@ -332,6 +332,13 @@ export function bucketByGameDay(input, { tzOffsetMinutes = 420, resetHour = 5, n
       endAt: bucket.startAt + 86400000,
       snapshotCount: bucket.snapshots.length,
       eventCount: bucket.events.length,
+      // Event đúng mốc reset thuộc ngày mới; đếm riêng để audit biên.
+      boundaryEventCount: bucket.events.filter((e) => Number(e.at) === bucket.startAt).length,
+      // Hai acc lệch clock ngược chiều quanh reset: mẫu sát biên
+      // ±10 phút có thể thuộc ngày kia — gắn cờ, không kết luận cứng.
+      nearBoundaryCount: [...bucket.snapshots, ...bucket.events]
+        .filter((x) => Math.abs(Number(x.at) - bucket.startAt) <= 10 * 60000
+          || Math.abs(Number(x.at) - (bucket.startAt + 86400000)) <= 10 * 60000).length,
       summary,
     };
   });
@@ -674,10 +681,13 @@ export function coverageScore({ snapshots = [], events = [], collected = {}, sou
   if (snaps.length >= 2) snapScore += 15;
   else missing.push(snaps.length === 1 ? 'chỉ 1 snapshot (cần >=2 để đo delta)' : 'không có snapshot');
   const hasField = (fn) => snaps.some(fn);
+  // Tình huống client mới thiếu field: null/rỗng không phải số 0 —
+  // Number(null)===0 từng làm coverage chấm oan field vắng mặt.
+  const hasNum = (v) => v !== null && v !== undefined && v !== '' && Number.isFinite(Number(v));
   const fields = [
-    ['level', (x) => Number.isFinite(Number(x?.level))],
-    ['exp', (x) => Number.isFinite(Number(x?.exp))],
-    ['power', (x) => Number.isFinite(Number(x?.power ?? x?.fight))],
+    ['level', (x) => hasNum(x?.level)],
+    ['exp', (x) => hasNum(x?.exp)],
+    ['power', (x) => hasNum(x?.power ?? x?.fight)],
     ['resources', (x) => x?.resources && Object.keys(x.resources).length > 0],
     ['lag', (x) => x?.lag && Object.keys(x.lag).length > 0],
   ];
@@ -1404,6 +1414,98 @@ export function plannerByDomain(samples = [], options = {}) {
     };
   }
   return out;
+}
+
+
+// Tình huống lạ (Abigail 2026-12-21): boss pha khiên làm một arm
+// kéo dài gấp nhiều lần kế hoạch — MAE tổng xấu nhưng không biết
+// arm nào. plannerOutliers chỉ mặt arm có sai số >3× trung vị
+// (và >5 phút) để học riêng, không loại mẫu khỏi cổng.
+export function plannerOutliers(samples = []) {
+  const rows = (Array.isArray(samples) ? samples : [])
+    .filter((x) => x && x.confirmed === true
+      && Number.isFinite(Number(x.plannedMinutes)) && x.plannedMinutes !== undefined
+      && Number.isFinite(Number(x.actualMinutes)) && x.actualMinutes !== undefined)
+    .map((x) => ({ ...x, errorMinutes: Math.abs(Number(x.actualMinutes) - Number(x.plannedMinutes)) }));
+  if (!rows.length) return { medianError: null, outliers: [] };
+  const medianError = medianOf(rows.map((r) => r.errorMinutes));
+  const threshold = Math.max(5, medianError * 3);
+  return {
+    medianError,
+    threshold,
+    outliers: rows.filter((r) => r.errorMinutes > threshold)
+      .map((r) => ({
+        arm: r.arm ?? null, domain: r.domain ?? null,
+        plannedMinutes: Number(r.plannedMinutes), actualMinutes: Number(r.actualMinutes),
+        errorMinutes: r.errorMinutes,
+      }))
+      .sort((a, b) => b.errorMinutes - a.errorMinutes),
+  };
+}
+
+
+// Tình huống event chồng nhau: hai mẫu planner chồng cửa sổ thời
+// gian (at + actualMinutes) nghĩa là bot không thể làm cả hai —
+// EV cộng dồn sẽ thổi phồng. Đếm cặp chồng để cổng/báo cáo biết.
+export function plannerOverlaps(samples = []) {
+  const rows = (Array.isArray(samples) ? samples : [])
+    .filter((x) => x && x.confirmed === true && Number.isFinite(Number(x.at)) && x.at !== undefined
+      && Number.isFinite(Number(x.actualMinutes)) && x.actualMinutes !== undefined)
+    .map((x) => ({ arm: x.arm ?? null, start: Number(x.at), end: Number(x.at) + Number(x.actualMinutes) * 60000 }))
+    .sort((a, b) => a.start - b.start);
+  const pairs = [];
+  for (let i = 0; i < rows.length; i += 1) {
+    for (let j = i + 1; j < rows.length && rows[j].start < rows[i].end; j += 1) {
+      pairs.push({ a: rows[i].arm, b: rows[j].arm, overlapMinutes: Math.round((rows[i].end - rows[j].start) / 6000) / 10 });
+    }
+  }
+  return { pairs, count: pairs.length };
+}
+
+
+// Tình huống popup lạ chặn daily: incident reason tự do làm báo cáo
+// không tách được popup/túi/chết/mất mạng/kẹt map. Phân loại reason
+// về nhóm cố định để xu hướng nguyên nhân đọc được.
+export function incidentCategories(events = []) {
+  const rules = [
+    ['popup', /popup|modal|dialog|confirm/i],
+    ['bag', /bag|inventory|full/i],
+    ['dead', /dead|death|revive/i],
+    ['disconnect', /disconnect|reconnect|offline|network/i],
+    ['map', /map|scene|stuck|freeze|stall/i],
+    ['spend', /spend|halt/i],
+  ];
+  const out = {};
+  for (const event of (Array.isArray(events) ? events : [])) {
+    if (!event || event.kind !== 'incident') continue;
+    const reason = String(event.reason ?? '');
+    const category = rules.find(([, re]) => re.test(reason))?.[0] ?? 'other';
+    out[category] = (out[category] ?? 0) + 1;
+  }
+  return out;
+}
+
+
+// Tình huống client thêm field mới chưa biết: liệt kê field số lạ
+// xuất hiện trong snapshot để làn học tiếp, không âm thầm bỏ qua.
+const KNOWN_SNAPSHOT_FIELDS = new Set([
+  'at', 'level', 'exp', 'expNeed', 'power', 'fight', 'baseFight', 'pkFight', 'fightOld',
+  'eraLevel', 'eraNum', 'resources', 'lag', 'build', 'map', 'sceneId', 'curSceneId',
+  'hp', 'maxHp', 'isDead', 'occ', 'serverId', 'zoneId', 'vipLevel', 'curSvipLv',
+  'contri', 'attrs', 'items', 'ranks', 'systems', 'mailPending', 'hasEml', 'bagFull', 'isFull',
+]);
+export function unknownSnapshotFields(snapshots = []) {
+  const counts = {};
+  for (const snap of (Array.isArray(snapshots) ? snapshots : [])) {
+    if (!snap || typeof snap !== 'object') continue;
+    for (const [key, value] of Object.entries(snap)) {
+      if (KNOWN_SNAPSHOT_FIELDS.has(key)) continue;
+      if (typeof value !== 'number' || !Number.isFinite(value)) continue;
+      counts[key] = (counts[key] ?? 0) + 1;
+    }
+  }
+  return Object.entries(counts).map(([field, count]) => ({ field, count }))
+    .sort((a, b) => b.count - a.count || a.field.localeCompare(b.field)).slice(0, 32);
 }
 
 // CLI: node prototype/lane17-data/event-adapters.mjs <file.json>

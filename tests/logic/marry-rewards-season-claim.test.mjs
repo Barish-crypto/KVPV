@@ -43,6 +43,12 @@ test('season reward claimed bounded while gate true', () => {
   assert.equal(seasonClaims, 1, 'no spam inside retry interval');
   now += 60000; rewards.sync();
   assert.equal(seasonClaims, 2, 'bounded retry if ACK lost');
+  now += 60000; rewards.sync();
+  assert.equal(seasonClaims, 3, 'third bounded send');
+  now += 60000; rewards.sync();
+  assert.equal(seasonClaims, 3, 'exhausted: no spam');
+  now += 31*60*1000; rewards.sync();
+  assert.equal(seasonClaims, 4, 'scenario: 3 lost ACKs recover after 30m, not lost forever');
   hasSeason = false; now += 60000; rewards.sync();
-  assert.equal(seasonClaims, 2, 'gate false stops sends');
+  assert.equal(seasonClaims, 4, 'gate false stops sends');
 });

@@ -6112,7 +6112,7 @@ export function initialize() {
         const candidates = filtered.filter(__captureESMFunction((__esmLocal339 = (row => Array.isArray(row) && row[2] != null && Number.isFinite(Number(row[2])) &&
           (key !== 'holy' || !(Array.isArray(row?.[4]?.[1]) && row[4][1].length > 0)))), ""));
         const ids = [...new Set(candidates.map(__captureESMFunction((__esmLocal340 = (row => Number(row[2]))), "")))];
-        return { ready: ids.length > 0, reason: ids.length ? 'smelt_items_ready' : 'no_native_eligible_items', ids, signature: JSON.stringify(ids) };
+        return { ready: ids.length > 0, reason: ids.length ? 'smelt_items_ready' : (list.length ? 'smelt_guard_held_all' : 'no_native_eligible_items'), ids, signature: JSON.stringify(ids) };
       } catch (e) { S.lastError = String(e); return { ready: false, reason: 'smelt_list_error' }; }
     }
     __esmLocal338 = smeltState;
@@ -7679,7 +7679,7 @@ export function initialize() {
           if (task.pending) items.push(rwItem('smelt_' + key, label, 'actionable', 'waiting_smelt_ack', 'red_dot', Number(task.pending.at || now) + 25000));
           else if (task.blocked) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_blocked_no_retry', 'red_dot', Math.max(nextProbeAt, blockedNextRetryAt(task, now))));
           else if (Number(task.readyItems) > 0) items.push(rwItem('smelt_' + key, label, 'deferred', 'smelt_items_ready_' + task.readyItems, 'red_dot', nextProbeAt));
-          else if (task.probeReason === 'smelt_guard_unavailable' || task.probeReason === 'smelt_guard_error' || task.probeReason === 'smelt_list_error')
+          else if (task.probeReason === 'smelt_guard_unavailable' || task.probeReason === 'smelt_guard_error' || task.probeReason === 'smelt_list_error' || task.probeReason === 'smelt_guard_held_all')
             items.push(rwItem('smelt_' + key, label, 'deferred', task.probeReason, 'red_dot', now + RW_RECHECK_MS));
         }
       }
@@ -7879,14 +7879,26 @@ export function initialize() {
       // of remainingWork; actionable release=now, deferred release=
       // nextAt, deadline=release+15m, rank 35 (daily/quest 30 first).
       plannerJobs(now = Date.now()) {
+        if (!Number.isFinite(now)) now = Date.now();
         const rw = remainingWork();
+        // Abigail 2026-12-21: smelt rank 7 when equip/pet bag <=5 free.
+        let bagNearFull = false;
+        try {
+          const bag = W._Ba?._Ic?._aQ?.ins;
+          for (const type of [1, 8, 11]) {
+            const free = Number(bag?.getBagLeftNumById?.(type));
+            if (Number.isFinite(free) && free >= 0 && free <= 5) bagNearFull = true;
+          }
+        } catch {}
         const jobs = [];
         for (const slice of [rw.red_dot, rw.mail]) {
           for (const item of slice?.items || []) {
             if (item.state !== 'actionable' && item.state !== 'deferred') continue;
             const releaseMs = item.state === 'actionable' ? now : Math.max(now, Number(item.nextAt) || now);
             jobs.push({ key: 'reddot:' + item.id, label: item.label, owner: '01-red-dot-module',
-              state: item.state, reason: item.reason, rank: 35, priority: 35,
+              state: item.state, reason: item.reason,
+              rank: bagNearFull && String(item.id).startsWith('smelt_') ? 7 : 35,
+              priority: bagNearFull && String(item.id).startsWith('smelt_') ? 7 : 35, travelMs: 0,
               releaseMs, deadlineMs: releaseMs + 900000,
               // Learned duration: smelt ACK detect avg when sampled,
               // else 30s prior; clamped 5s..120s for planner honesty.
@@ -7897,12 +7909,19 @@ export function initialize() {
               // Aging input: how long this job has been waiting past
               // its release (actionable) — planner caps aging at 1.5x.
               waitMs: item.state === 'actionable' ? Math.max(0, now - (Number(item.nextAt) || now)) : 0,
-              value: item.state === 'actionable' ? 10 : 5 });
+              value: item.reason === 'smelt_guard_held_all' ? 1 : (item.state === 'actionable' ? 10 : 5) });
           }
         }
+        const seen = new Map();
+        for (const j of jobs) {
+          const prev = seen.get(j.key);
+          if (!prev || j.releaseMs < prev.releaseMs) seen.set(j.key, j);
+        }
+        jobs.length = 0; jobs.push(...seen.values());
         for (const j of jobs) {
           j.slackMs = j.deadlineMs - Math.max(now, j.releaseMs) - j.durationMs;
           j.valuePerMin = Math.round(j.value / (j.durationMs / 60000) * 100) / 100;
+          j.feasible = j.slackMs >= 0;
         }
         return jobs.sort((a, b) => a.releaseMs - b.releaseMs || b.value - a.value);
       },
@@ -7910,7 +7929,7 @@ export function initialize() {
         const jobs = this.plannerJobs(now);
         const act = jobs.filter(j => j.state === 'actionable').length;
         const next = jobs.length ? Math.max(0, jobs[0].releaseMs - now) : null;
-        return 'reddot jobs=' + jobs.length + ' actionable=' + act +
+        return 'reddot jobs=' + jobs.length + ' urgent=' + jobs.filter(j => j.rank < 35).length + ' feasible=' + jobs.filter(j => j.feasible).length + ' actionable=' + act +
           ' deferred=' + (jobs.length - act) + ' nextInMs=' + (next === null ? '-' : next) +
           ' durMs=' + (jobs[0]?.durationMs ?? '-');
       },

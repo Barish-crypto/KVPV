@@ -870,7 +870,7 @@ test('round59: doctor prints planner readiness', () => {
 test('round60: buildOpsStatus sanitizes planner metrics', () => {
   const { buildOpsStatus } = require('../../live/ops-state.cjs');
   const s = buildOpsStatus({ at: 1, planner: { effectiveSamples: 25, maeSamples: 12, maeMinutes: 3.5, evDelta: 19, junk: 'x' } });
-  assert.deepEqual(s.planner, { effectiveSamples: 25, maeSamples: 12, maeMinutes: 3.5, evDelta: 19 });
+  assert.deepEqual(s.planner, { actor: null, at: null, effectiveSamples: 25, maeSamples: 12, maeMinutes: 3.5, evDelta: 19 });
   assert.equal(buildOpsStatus({ at: 1 }).planner, null);
   assert.ok(read('edge-addon/native/host.cjs').includes("message.type==='planner'"));
 });
@@ -920,4 +920,98 @@ test('round66 ops-state: appendPlannerHistory bounded decision log', () => {
 test('round67: plannerHistory preserved + doctor streak', () => {
   assert.ok(read('git-sync/auto-pull.cjs').includes('plannerHistory:prev.plannerHistory||[]'));
   assert.ok(read('live/doctor.cjs').includes('plannerReadyStreak'));
+});
+
+test('round68 ops-state: opsHealth planner streak warn', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const planner = { effectiveSamples: 25, maeSamples: 12, maeMinutes: 3, evDelta: 19 };
+  const t = 1000000;
+  assert.equal(opsHealthSummary({ planner, plannerHistory: [{ at: t, enable: true }] }).level, 'warn');
+  assert.equal(opsHealthSummary({ planner, plannerHistory: [
+    { at: t, enable: true }, { at: t + 90000, enable: true }, { at: t + 180000, enable: true }] }).level, 'ok');
+  assert.equal(opsHealthSummary({ planner }).level, 'ok');
+});
+
+test('round69: host opsHealth receives plannerHistory', () => {
+  assert.ok(read('edge-addon/native/host.cjs').includes('planner:plannerMetrics,plannerHistory,failed:'));
+});
+
+test('round70 scenario: stale streak across host restart does not count', () => {
+  const { plannerReadyStreak } = require('../../live/ops-state.cjs');
+  const t = 1000000;
+  // Yesterday enable + today enable: span huge but gap breaks continuity.
+  assert.equal(plannerReadyStreak([
+    { at: t, enable: true }, { at: t + 86400000, enable: true }
+  ]).ready, false);
+  assert.equal(plannerReadyStreak([
+    { at: t, enable: true }, { at: t + 90000, enable: true }, { at: t + 180000, enable: true }
+  ]).ready, true);
+});
+
+test('round71 scenario: quarantine blocks planner ready everywhere', () => {
+  assert.ok(read('live/doctor.cjs').includes('quarantined: !!ops.failed'));
+  assert.ok(read('dashboard/server.cjs').includes('quarantined: !!ops.failed'));
+  assert.ok(read('monitor-local.cjs').includes('quarantined: !!ops.failed'));
+  assert.ok(read('edge-addon/native/host.cjs').includes('quarantined:!!readSyncState(root).failed'));
+});
+
+test('round72 scenario: kill-switch manual off blocks planner auto-live', () => {
+  const { plannerLiveDecision } = require('../../live/ops-state.cjs');
+  const good = { effectiveSamples: 25, maeSamples: 12, maeMinutes: 3, evDelta: 19 };
+  assert.equal(plannerLiveDecision(good).enable, true);
+  assert.equal(plannerLiveDecision({ ...good, autoUpdateOff: true }).enable, false);
+  assert.ok(read('live/doctor.cjs').includes('autoUpdateOff: ops.autoOptIn === false'));
+});
+
+test('round73 scenario: planner metrics carry actor, host resets on switch', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const s = buildOpsStatus({ at: 1, planner: { actor: '12345', effectiveSamples: 1, maeSamples: 1, maeMinutes: 1, evDelta: 1 } });
+  assert.equal(s.planner.actor, '12345');
+  assert.ok(read('edge-addon/native/host.cjs').includes('plannerHistory=[]'));
+});
+
+test('round74 scenario: stale planner metrics do not enable live', () => {
+  const { plannerLiveDecision } = require('../../live/ops-state.cjs');
+  const good = { effectiveSamples: 25, maeSamples: 12, maeMinutes: 3, evDelta: 19 };
+  const now = 10000000;
+  assert.equal(plannerLiveDecision({ ...good, at: now - 60000, now }).enable, true);
+  assert.equal(plannerLiveDecision({ ...good, at: now - 3600000, now }).enable, false);
+  assert.equal(plannerLiveDecision(good).enable, true);
+});
+
+test('round75: planner metrics timestamped and checked fresh', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const s = buildOpsStatus({ at: 5, planner: { at: 123, effectiveSamples: 1, maeSamples: 1, maeMinutes: 1, evDelta: 1 } });
+  assert.equal(s.planner.at, 123);
+  assert.ok(read('edge-addon/native/host.cjs').includes('at:Date.now()'));
+  assert.ok(read('live/doctor.cjs').includes('now: Date.now()'));
+});
+
+test('round76 scenario: busy sync stuck cannot defer extension reload forever', () => {
+  const { extensionReloadDecision } = require('../../live/ops-state.cjs');
+  const now = 10000000;
+  assert.equal(extensionReloadDecision({ stamp: 'b'.repeat(16), storedStamp: 'a'.repeat(16), busy: true, busySince: now - 60000, now }).action, 'wait');
+  assert.equal(extensionReloadDecision({ stamp: 'b'.repeat(16), storedStamp: 'a'.repeat(16), busy: true, busySince: now - 601000, now }).action, 'reload');
+  assert.ok(read('edge-addon/background.js').includes('600000'));
+});
+
+test('round77 scenario: stamp flapping cannot reload-loop extension', () => {
+  const { extensionReloadDecision } = require('../../live/ops-state.cjs');
+  const now = 10000000;
+  assert.equal(extensionReloadDecision({ stamp: 'b'.repeat(16), storedStamp: 'a'.repeat(16), busy: false, lastReloadAt: now - 10000, now }).action, 'wait');
+  assert.equal(extensionReloadDecision({ stamp: 'b'.repeat(16), storedStamp: 'a'.repeat(16), busy: false, lastReloadAt: now - 61000, now }).action, 'reload');
+  assert.ok(read('edge-addon/background.js').includes('kvpvExtensionReloadAt'));
+});
+
+test('round78 scenario: two tabs on different builds warn in ops health', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.equal(opsHealthSummary({ diskBuild: 'aaa', tabBuilds: ['aaa', 'aaa'] }).level, 'ok');
+  const h = opsHealthSummary({ diskBuild: 'bbb', tabBuilds: ['bbb', 'aaa'] });
+  assert.equal(h.level, 'warn');
+  assert.ok(h.line.includes('lệch build'));
+  assert.equal(opsHealthSummary({}).level, 'ok');
+});
+
+test('round79: report exposes tab build skew from real tabs', () => {
+  assert.ok(read('edge-addon/background.js').includes('buildSkew:'));
 });
