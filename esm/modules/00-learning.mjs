@@ -94,7 +94,12 @@ export function initialize(){
    const r=clampReward(reward);
    row.n++;row.sum+=r;row.lastAt=Number(input?.at)||serverNow();
    const alpha=Math.max(0.05,Math.min(0.5,1/row.n));
+   const prevEma=row.ema;
    row.ema=row.n===1?r:row.ema+alpha*(r-row.ema);
+   // Độ biến động reward (vòng 29): meta càng nhảy, bài cũ càng nhanh
+   // hết hạn — half-life thích nghi thay hằng số 14 ngày.
+   const dev=row.n===1?0:Math.abs(r-prevEma)/Math.max(1,Math.abs(prevEma));
+   row.vol=row.n===1?0:(row.vol||0)+alpha*(dev-(row.vol||0));
    S.observed++;scheduleSave();
    return {ok:true,n:row.n,ema:row.ema};
  })),"observe");
@@ -104,21 +109,45 @@ export function initialize(){
  const rank=__captureESMFunction((__esmLocal2=((domain,context,arms,opts)=>{
    const d=keyOf(domain),c=keyOf(context)||'default';
    const list=(Array.isArray(arms)?arms:[]).map(a=>typeof a==='object'?{arm:keyOf(a.arm??a.id),prior:Number(a.prior)||0}:{arm:keyOf(a),prior:0}).filter(a=>a.arm);
-   const explore=Math.max(0,Math.min(2,Number(opts?.explore??0.35)||0));
-   const pseudo=Math.max(0,Number(opts?.pseudo??4)||0);
+   // Explore thích nghi (vòng 25, không chấp kiến hằng số 0.35):
+   // arm càng phân tán/khó phân biệt thì khám phá nhiều, đã rõ thắng
+   // thua thì giảm — đo từ chính dữ liệu context này.
+   let explore=opts?.explore===undefined?null:Math.max(0,Math.min(2,Number(opts.explore)||0));
+   // Pseudo thích nghi (vòng 28): prior có nguồn thật (cha/catalog)
+   // thì co mạnh về prior, prior 0 thì gần như không co — tránh kéo
+   // mean về 0 chỉ vì hằng số 4.
+   const pseudoBase=opts?.pseudo===undefined?null:Math.max(0,Number(opts.pseudo)||0);
    const now=Number(opts?.now)||serverNow();
+   const rowsPseudo=new Map();
    const rows=list.map(({arm,prior})=>{
-     const row=S.arms[armKey(d,c,arm)];
+     let row=S.arms[armKey(d,c,arm)];
+     // Context phân cấp (vòng 23): context con 'basic:map123' ít mẫu
+     // thì mượn prior từ context cha 'basic' thay vì prior 0.
+     if((!row||row.n<3)&&c.includes(':')){
+       const parent=S.arms[armKey(d,c.split(':')[0],arm)];
+       if(parent&&parent.n>=(row?.n||0))prior=parent.ema;
+     }
      const ageDays=row?Math.max(0,(now-row.lastAt)/86400000):0;
-     const decay=row?Math.pow(0.5,ageDays/LIMITS.halfLifeDays):0;
+     const halfLife=row?Math.max(3,Math.min(30,LIMITS.halfLifeDays/(1+(row.vol||0)*4))):LIMITS.halfLifeDays;
+     const decay=row?Math.pow(0.5,ageDays/halfLife):0;
      const n=row?row.n*decay:0;
+     const pseudo=pseudoBase??(prior!==0?8:1);
      const mean=row?(n*row.ema+pseudo*prior)/(n+pseudo||1):prior;
+     rowsPseudo.set(arm,pseudo);
      return {arm,prior,n:row?row.n:0,effectiveN:n,mean,ema:row?row.ema:null,lastAt:row?row.lastAt:0};
    });
    const total=rows.reduce((s,r)=>s+r.effectiveN,0);
+   if(explore===null){
+     const means=rows.filter(r=>r.n>0).map(r=>r.mean);
+     if(means.length>=2){const m=means.reduce((s,v)=>s+v,0)/means.length;
+       const sd=Math.sqrt(means.reduce((s,v)=>s+(v-m)**2,0)/means.length);
+       const cv=m!==0?sd/Math.abs(m):1;
+       explore=Math.max(0.1,Math.min(0.8,0.15+cv*0.5));
+     }else explore=0.35;
+   }
    for(const r of rows){
      const scale=Math.max(Math.abs(r.mean),Math.abs(r.prior),1);
-     const bonus=explore*scale*Math.sqrt(Math.log(total+2)/(r.effectiveN+pseudo+1));
+     const bonus=explore*scale*Math.sqrt(Math.log(total+2)/(r.effectiveN+(rowsPseudo.get(r.arm)??4)+1));
      r.bonus=Math.min(bonus,LIMITS.exploreCap*scale);
      r.ucb=r.mean+r.bonus;
    }
@@ -141,7 +170,10 @@ export function initialize(){
      if(oldest)delete S.reasons[oldest[0]];
    }
    let diagnosis=null;
-   if(row.hits.length>=5&&now-row.lastDiagnosisAt>600000){
+   // Cooldown chẩn đoán thích nghi (vòng 32): pattern từng thoát
+   // được (episode>1 mà vẫn quay lại ít) thì chẩn đoán sớm hơn.
+   const cooldown=row.episodes>=3?900000:row.episodes===0?600000:300000;
+   if(row.hits.length>=5&&now-row.lastDiagnosisAt>cooldown){
      row.episodes++;row.lastDiagnosisAt=now;S.diagnoses++;
      // Chiến lược thoát kẹt học từ kết quả thật (vòng 14): có mẫu thì
      // bandit chọn theo reason, chưa có thì xoay vòng như cũ.
@@ -180,7 +212,10 @@ export function initialize(){
    let nextAt=row.starts.at(-1)+median;
    const t=Number(now)||serverNow();
    if(median>0)while(nextAt<=t)nextAt+=median;
-   return {nextAt,intervalMs:median,samples:row.starts.length,
+   // Cửa sổ dự đoán (vòng 34, chánh niệm): không giả vờ chính xác
+   // điểm, trả khoảng ±cv*median để planner chừa đệm.
+   const spread=Math.round(median*Math.min(cv,1));
+   return {nextAt,windowStart:nextAt-spread,windowEnd:nextAt+spread,intervalMs:median,samples:row.starts.length,
      confidence:Math.max(0,Math.min(1,(1-Math.min(cv,1))*Math.min(1,gaps.length/5)))};
  })),"predictEvent");
  // Kế hoạch ngày: greedy theo slack (deadline gần trước) rồi mật độ giá
@@ -190,7 +225,10 @@ export function initialize(){
    const startMin=Number(opts?.startMin)||0;
    const list=(Array.isArray(tasks)?tasks:[]).map(t=>{
      const learned=S.arms[armKey('daily-order','default',keyOf(t?.id))];
-     const value=Number.isFinite(Number(t?.value))?Number(t.value):(learned?learned.ema:0);
+     // Giá trị thận trọng (vòng 33, quản gia): việc biến động cao
+     // bị chiết khấu theo vol, ưu tiên việc chắc chắn trong ngày.
+     const raw=Number.isFinite(Number(t?.value))?Number(t.value):(learned?learned.ema:0);
+     const value=raw/(1+(learned?.vol||0));
      return {id:keyOf(t?.id),estMin:Math.max(1,Number(t?.estMin)||30),
        windowStart:Number(t?.windowStart)||0,windowEnd:Number.isFinite(Number(t?.windowEnd))?Number(t.windowEnd):1440,
        value,density:value/Math.max(1,Number(t?.estMin)||30)};
@@ -262,7 +300,9 @@ export function initialize(){
    row.seen++;row.lastSeen=Date.now();if(meta?.classified)row.classified=true;
    if(!known){journal('discovery',{kind:row.kind,id:row.id});scheduleSave();}
    return {ok:true,novel:!known,seen:row.seen,classified:row.classified,
-     suggestion:row.classified?'known':'observe_only_do_not_open_or_spend',
+     // Panel lạ xuất hiện thường xuyên (vòng 36) cần phân loại sớm,
+     // vẫn không tự mở/tiêu.
+     suggestion:row.classified?'known':row.seen>=20?'classify_soon_observe_only':'observe_only_do_not_open_or_spend',
      unknownCount:Object.values(S.discoveries).filter(d=>!d.classified).length};
  })),"discover");
  // 5) Tự đánh giá + đổi chiến lược: arm đang dùng thua arm tốt nhất quá
@@ -271,7 +311,11 @@ export function initialize(){
    const ranked=rank(domain,context,arms,opts);
    const cur=ranked.find(r=>r.arm===keyOf(currentArm));
    const best=ranked[0]||null;
-   const margin=Number(opts?.margin??0.2);
+   // Margin thích nghi (vòng 30, trung đạo): arm biến động cao cần
+   // margin lớn hơn mới đề xuất switch, tránh nhảy qua lại theo nhiễu.
+   const vol=Math.max(S.arms[armKey(keyOf(domain),keyOf(context),best?.arm)]?.vol||0,
+     S.arms[armKey(keyOf(domain),keyOf(context),cur?.arm)]?.vol||0);
+   const margin=opts?.margin===undefined?Math.max(0.1,Math.min(0.6,0.15+vol*0.5)):Number(opts.margin);
    const enough=cur&&best&&cur.n>=(Number(opts?.minSamples)||10)&&best.n>=(Number(opts?.minSamples)||10);
    const shouldSwitch=!!(enough&&best.arm!==cur.arm&&best.mean>cur.mean*(1+margin));
    const verdict={domain:keyOf(domain),current:cur?.arm??null,best:best?.arm??null,
@@ -313,7 +357,15 @@ export function initialize(){
    for(const [metric,next] of milestones){
      if(!Number.isFinite(p[metric])||p[metric]<=0)continue;
      if(Object.values(S.goals).some(g=>g.metric===metric))continue;
-     const target=next(p[metric]);
+     // Mục tiêu theo tốc độ thật (vòng 35): có lịch sử thì đặt mốc
+     // ~7 ngày theo rate đo được, kẹp trong [mốc mặc định/2, x2].
+     let target=next(p[metric]);
+     const hist=S.perceptionHistory.filter(h=>Number.isFinite(h[metric]));
+     if(hist.length>=2){
+       const days=(hist.at(-1).at-hist[0].at)/86400000;
+       if(days>=2){const rate=(hist.at(-1)[metric]-hist[0][metric])/days;
+         if(rate>0)target=Math.round(Math.max(p[metric]+(target-p[metric])/2,Math.min(p[metric]+(target-p[metric])*2,p[metric]+rate*7)));}
+     }
      const r=setGoal({id:'auto-'+metric,metric,target});
      if(r.ok){S.goals['auto-'+metric].autoSet=true;proposed.push(S.goals['auto-'+metric]);}
    }
@@ -351,7 +403,14 @@ export function initialize(){
  // context-brain/daily + autoGoal. Chỉ đọc/ghi nhớ, không đổi hành vi
  // module nào. Lỗi từng nguồn bị nuốt riêng, nhịp không bao giờ chết.
  const brainTick=()=>{
+   const tickT0=Date.now();
    S.brainTicks++;S.lastBrainTickAt=serverNow();
+   let goalsClosed=0;
+   try{for(const g of Object.values(S.goals)){
+     const cur=S.perception?.[g.metric];
+     if(Number.isFinite(cur)&&cur>=g.target){delete S.goals[g.id];goalsClosed++;
+       journal('goal_reached',{id:g.id,metric:g.metric,target:g.target,current:cur});}}
+   }catch(_){}
    let perception=null,fed=0;
    try{perception=perceiveNative();}catch(_){}
    const sources=[['43-context-brain.js',()=>W.KVPV_CONTEXT_BRAIN?.statusLite?.()??W.KVPV_CONTEXT_BRAIN?.status?.()],
@@ -417,9 +476,33 @@ export function initialize(){
        }
      }
    }catch(_){}
+   // Tự đánh giá định kỳ (vòng 17): mỗi shadow context đủ mẫu được
+   // selfEvaluate so arm đang dùng thật với arm tốt nhất đã học;
+   // shouldSwitch chỉ journal đề xuất, owner vẫn quyết.
+   let switchProposals=0;
+   try{for(const [key,row] of Object.entries(S.shadow)){
+     if(!row.lastActual)continue;
+     const [domain,context]=key.split('|');
+     const arms=Object.keys(S.arms).filter(k=>k.startsWith(key+'|')).map(k=>k.slice(key.length+1));
+     if(arms.length<2)continue;
+     if(selfEvaluate(domain,context,row.lastActual,arms).shouldSwitch)switchProposals++;
+   }}catch(_){}
+   // Dọn trí nhớ cũ (vòng 21): arm không dùng 60 ngày + ít mẫu và
+   // pattern kẹt im 7 ngày bị xoá — meta game đổi không bị bài cũ khoá,
+   // bộ nhớ không phình vô hạn.
+   let pruned=0;
+   try{const nowMs=serverNow();
+     for(const [k,a] of Object.entries(S.arms))
+       if(nowMs-(a.lastAt||0)>60*86400000&&(a.n||0)<5){delete S.arms[k];pruned++;}
+     for(const [k,r] of Object.entries(S.reasons))
+       if(nowMs-(r.hits.at(-1)||0)>7*86400000&&!r.pending){delete S.reasons[k];pruned++;}
+   }catch(_){}
    let proposed=[];try{proposed=autoGoal().proposed||[];}catch(_){}
-   return {tick:S.brainTicks,completeness:perception?.completeness??null,
-     anomalies:perception?.anomalies||[],reasonsFed:fed,eventsObserved,dailyLearned,positionLearned,strategyLearned,autoGoals:proposed.map(g=>g.id)};
+   const tickMs=Date.now()-tickT0;
+   S.brainTickLastMs=tickMs;S.brainTickMaxMs=Math.max(S.brainTickMaxMs||0,tickMs);
+   S.brainTickTotalMs=(S.brainTickTotalMs||0)+tickMs;
+   return {tick:S.brainTicks,tickMs,completeness:perception?.completeness??null,
+     anomalies:perception?.anomalies||[],reasonsFed:fed,eventsObserved,dailyLearned,positionLearned,strategyLearned,goalsClosed,switchProposals,pruned,autoGoals:proposed.map(g=>g.id)};
  };
 
  // Báo cáo divergence tổng hợp (vòng 13): một chỗ cho làn tích hợp đọc,
@@ -427,14 +510,62 @@ export function initialize(){
  // lệch >=20% = lõi đang học khác hẳn mầm, giữ shadow điều tra.
  const divergenceReport=()=>Object.entries(S.shadow).map(([key,v])=>{
    const rate=v.compared?v.diverged/v.compared:0;
-   return {key,compared:v.compared,diverged:v.diverged,divergenceRate:rate,
-     verdict:v.compared<200?'collecting':rate<0.05?'ready_to_discuss_replace':rate>=0.2?'investigate_divergence':'keep_shadow'};
+   // Ngưỡng mẫu thích nghi (vòng 31, kiên nhẫn): context biến động
+   // cao cần nhiều mẫu hơn 200 mới phán verdict.
+   const [dom,ctx]=key.split('|');
+   const vols=Object.values(S.arms).filter(a=>a.domain===dom&&a.context===ctx).map(a=>a.vol||0);
+   const avgVol=vols.length?vols.reduce((s,x)=>s+x,0)/vols.length:0;
+   const required=Math.round(Math.min(600,200*(1+avgVol)));
+   return {key,compared:v.compared,diverged:v.diverged,divergenceRate:rate,required,
+     verdict:v.compared<required?'collecting':rate<0.05?'ready_to_discuss_replace':rate>=0.2?'investigate_divergence':'keep_shadow'};
  }).sort((a,b)=>b.compared-a.compared);
+
+ // Báo cáo mục tiêu (vòng 16): tiến độ + ETA từng goal từ perception
+ // thật; goal đạt mốc tự đóng + journal, autoGoal đặt mốc kế tiếp.
+ const goalReport=()=>Object.values(S.goals).map(g=>{
+   const p=planGoal(g.id);
+   return {id:g.id,metric:g.metric,target:g.target,current:S.perception?.[g.metric]??null,
+     progress:p.progress??null,etaDays:p.etaDays??null,ratePerDay:p.ratePerDay??null};
+ });
  const summary=()=>{
    const d=divergenceReport();
-   const parts=d.map(r=>`${r.key} ${r.compared} lần lệch ${(r.divergenceRate*100).toFixed(1)}% [${r.verdict}]`);
+   const parts=d.map(r=>`${r.key} ${r.compared}/${r.required} lần lệch ${(r.divergenceRate*100).toFixed(1)}% [${r.verdict}]`);
+   const goals=goalReport().map(g=>`${g.metric} ${g.progress===null?'?':Math.round(g.progress*100)+'%'}${g.etaDays===null?'':` ETA ${g.etaDays.toFixed(1)}d`}`);
    return `learning arms ${Object.keys(S.arms).length} · clean ${(S.observed+S.rejected?S.observed/(S.observed+S.rejected):1).toFixed(3)} · brainTicks ${S.brainTicks}`+
-     (parts.length?` · shadow: ${parts.join('; ')}`:' · shadow: chưa có dữ liệu');
+     (parts.length?` · shadow: ${parts.join('; ')}`:' · shadow: chưa có dữ liệu')+(goals.length?` · goals: ${goals.join('; ')}`:'');
+ };
+
+ // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
+ // (actor/account/token/uid/id dài) đệ quy, cap 200 mục.
+ const exportJournal=()=>{
+   const redact=v=>{
+     if(Array.isArray(v))return v.map(redact);
+     if(v&&typeof v==='object'){const out={};
+       for(const [k,val] of Object.entries(v)){
+         if(/actor|account|token|uid|distinct|device/i.test(k))continue;
+         out[k]=redact(val);}
+       return out;}
+     if(typeof v==='string'&&/^\d{10,}$/.test(v))return '[redacted-id]';
+     return v;};
+   return {v:1,exportedAt:serverNow(),summary:summary(),
+     divergence:divergenceReport(),goals:goalReport(),
+     journal:redact(S.journal.slice(-200))};
+ };
+
+ // Tự kiểm bất biến (vòng 20): làn tích hợp/monitor gọi một chỗ để biết
+ // lõi còn lành — domain allowlist, trần bộ nhớ, shadow nhất quán.
+ const selfTest=()=>{
+   const checks=[];
+   const add=(name,ok)=>checks.push({name,ok:!!ok});
+   add('arms_within_cap',Object.keys(S.arms).length<=LIMITS.arms);
+   add('arms_domains_allowed',Object.values(S.arms).every(a=>DOMAINS.has(a.domain)));
+   add('journal_within_cap',S.journal.length<=LIMITS.journal);
+   add('reasons_within_cap',Object.keys(S.reasons).length<=LIMITS.reasons);
+   add('shadow_consistent',Object.values(S.shadow).every(r=>r.diverged<=r.compared));
+   add('perception_history_capped',S.perceptionHistory.length<=288);
+   add('clean_ratio_sane',S.observed>=0&&S.rejected>=0);
+   add('goals_valid',Object.values(S.goals).every(g=>PERCEIVE_FIELDS.includes(g.metric)&&Number.isFinite(g.target)));
+   return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({
    enabled:S.enabled,arms:Object.keys(S.arms).length,observed:S.observed,rejected:S.rejected,
@@ -443,13 +574,17 @@ export function initialize(){
    journal:S.journal.slice(-20),persist:S.persist,loaded:S.loaded,lastError:S.lastError,
    domains:[...DOMAINS],clockSkewMs:clockSkewMs(),currencyIds:CURRENCY_IDS,goals:Object.keys(S.goals).length,
    discoveries:Object.keys(S.discoveries).length,unknownDiscoveries:Object.values(S.discoveries).filter(d=>!d.classified).length,
-   brainTicks:S.brainTicks,lastBrainTickAt:S.lastBrainTickAt,
+   brainTicks:S.brainTicks,lastBrainTickAt:S.lastBrainTickAt,brainTickLastMs:S.brainTickLastMs||0,brainTickMaxMs:S.brainTickMaxMs||0,brainTickAvgMs:S.brainTicks?Math.round((S.brainTickTotalMs||0)/S.brainTicks*100)/100:0,
+   // Sức khoẻ nhịp não (vòng 38, tiết độ): avg>50ms là nặng, monitor
+   // thấy ngay không cần tự suy từ số thô.
+   brainHealth:!S.brainTicks?'unknown':((S.brainTickTotalMs||0)/S.brainTicks)>50?'heavy':((S.brainTickTotalMs||0)/S.brainTicks)>10?'ok':'light',
    shadow:Object.fromEntries(Object.entries(S.shadow).map(([k,v])=>[k,{...v,divergenceRate:v.compared?v.diverged/v.compared:null}])),
    perceptionCompleteness:S.perception?PERCEIVE_FIELDS.filter(f=>S.perception[f]!==undefined).length/PERCEIVE_FIELDS.length:null,
  }))),"status");
  const snapshot=__captureESMFunction((__esmLocal10=(()=>JSON.parse(JSON.stringify({
    v:1,arms:S.arms,events:S.events,journal:S.journal,observed:S.observed,rejected:S.rejected,diagnoses:S.diagnoses,
    goals:S.goals,discoveries:S.discoveries,perception:S.perception,
+   shadow:S.shadow,reasons:S.reasons,perceptionHistory:S.perceptionHistory.slice(-288),brainTicks:S.brainTicks,
  })))),"snapshot");
  const restore=__captureESMFunction((__esmLocal11=((snap)=>{
    if(!snap||snap.v!==1||typeof snap.arms!=='object')return {ok:false,reason:'invalid_snapshot'};
@@ -464,6 +599,12 @@ export function initialize(){
    S.goals=snap.goals&&typeof snap.goals==='object'?snap.goals:Object.create(null);
    S.discoveries=snap.discoveries&&typeof snap.discoveries==='object'?snap.discoveries:Object.create(null);
    S.perception=snap.perception||null;
+   // Vòng 19: shadow/reasons/lịch sử nhận thức bền qua reload — trước
+   // đây reload là mất sạch số divergence đã tích luỹ.
+   S.shadow=snap.shadow&&typeof snap.shadow==='object'?snap.shadow:Object.create(null);
+   S.reasons=snap.reasons&&typeof snap.reasons==='object'?snap.reasons:Object.create(null);
+   S.perceptionHistory=Array.isArray(snap.perceptionHistory)?snap.perceptionHistory.slice(-288):[];
+   S.brainTicks=Number(snap.brainTicks)||0;
    journal('restore',{arms:Object.keys(S.arms).length});scheduleSave();
    return {ok:true,arms:Object.keys(S.arms).length};
  })),"restore");
@@ -519,7 +660,7 @@ export function initialize(){
  }
  W.KVPV_LEARNING=Object.freeze({observe,rank,pick,noteReason,diagnose,observeEvent,predictEvent,
    planDay,status,snapshot,restore,reset,perceive,setGoal,planGoal,discover,selfEvaluate,
-   perceiveNative,autoGoal,shadowCompare,ingestReasons,brainTick,divergenceReport,summary,goals:()=>Object.values(S.goals),discoveries:()=>Object.values(S.discoveries),perception:()=>S.perception,
+   perceiveNative,autoGoal,shadowCompare,ingestReasons,brainTick,divergenceReport,summary,goalReport,exportJournal,selfTest,goals:()=>Object.values(S.goals),discoveries:()=>Object.values(S.discoveries),perception:()=>S.perception,
    setEnabled:v=>{S.enabled=!!v;return S.enabled;}});
  load().catch(()=>{});
  try{const brainTimer=setInterval(()=>{try{brainTick();}catch(_){}},60000);brainTimer?.unref?.();}catch(_){}

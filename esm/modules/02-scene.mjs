@@ -697,12 +697,12 @@ export function initialize(){
   const combatDispatcher=createCombatDispatcher({
     now,
     context:()=>{
-      const scope=__getKVPV4()?.status?.();
+      const scope=__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.();
+      const into=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
       return [
         String(W._Ba?._rJ?._O$?.ins?.actorId??initialActor),
-        Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]),
-        Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]),
-        Number(W._Ba?._$a?.SceneUtil?.curScene),
+        Number(W._C?._Mn?._Cn?.currentID??into),
+        into,
         String(scope?.kind??''),
         String(scope?.current??''),
         String(scope?.floor??'')
@@ -783,9 +783,14 @@ export function initialize(){
     gatherDenied:0,gatherInterrupts:0,lastGather:null,
     installed:{rqEtScene:false,swpCpy:false,openByActionId:false,selectTar:false,panel215:false,auctionOpen:false,auctionRpc:false},auctionDenied:0,auctionClosed:0,spendHalt:null,
     insideMap:null});
+  let cfgNameCache={map:null,name:null};
   function sceneCfgName(map){
-    try{const cfg=W._ft?._po?.ins?.getCfgById?.(Number(map));
-      return typeof cfg?.[1]==='string'?cfg[1]:null;}catch(_){return null;}
+    const id=Number(map);
+    if(cfgNameCache.map===id&&id>0)return cfgNameCache.name;
+    try{const cfg=W._ft?._po?.ins?.getCfgById?.(id);
+      const name=typeof cfg?.[1]==='string'?cfg[1]:null;
+      if(name!==null)cfgNameCache={map:id,name};
+      return name;}catch(_){return null;}
   }
   // Scene config is static: cache the verdict per map id instead of
   // re-normalizing the scene name on every rqEtScene/swpCpy check.
@@ -1037,11 +1042,14 @@ export function initialize(){
     try{log('auction-blocked','scene',verdict.reason+' via '+via);}catch(_){}
     return false;
   }
+  let auctionManagersCache=null;
   function closeAuctionPanels(){
     if(auctionManual())return 0;
     let closed=0;
-    const managers=[W._ft?._Y4n?.ins,(typeof _j!=='undefined'?_j?.ins:null),W._j?.ins,W.window_WinMgr];
-    for(const m of new Set(managers.filter(Boolean))){
+    const raw=[W._ft?._Y4n?.ins,(typeof _j!=='undefined'?_j?.ins:null),W._j?.ins,W.window_WinMgr];
+    if(!auctionManagersCache||auctionManagersCache.raw.some((m,i)=>m!==raw[i]))
+      auctionManagersCache={raw,managers:[...new Set(raw.filter(Boolean))]};
+    for(const m of auctionManagersCache.managers){
       // A manager without close() can never close anything: skip its
       // 3 isOpened probes on every 1s poll.
       if(typeof m.close!=='function')continue;
@@ -1157,7 +1165,8 @@ export function initialize(){
       if(gather?.gathering!==true)return null;
       const role=W._C?._Ba?.instance?.getRole?.(gather.tNpcId);
       const occ=Number(role?.property?.get?.('occ'));
-      const name=role?.property?.get?.('name');
+      // Name only matters when occ alone does not already block.
+      const name=NO_TOUCH_GATHER_OCCS.has(occ)?undefined:role?.property?.get?.('name');
       const verdict=noTouchGather(occ,name);
       return verdict.blocked?verdict:null;
     }catch(_){return null;}
@@ -1404,8 +1413,8 @@ export function initialize(){
   // native replay that never called a wrapped method. 1s poll, exit
   // re-send throttled inside checkNoTouchInside; hot reload replaces it.
   try{
-    if(W.__KVPV_NO_TOUCH_TIMER!=null)(W.clearInterval??clearInterval)(W.__KVPV_NO_TOUCH_TIMER);
-    const schedule=W.setInterval??setInterval;
+    if(W.__KVPV_NO_TOUCH_TIMER!=null)(W.KVPV_V1?.timers?.clearInterval??W.clearInterval??clearInterval)(W.__KVPV_NO_TOUCH_TIMER);
+    const schedule=W.KVPV_V1?.timers?.setInterval??W.setInterval??setInterval; // lane11 r15
     if(typeof schedule==='function'){
       let attrPrev=null;
       W.__KVPV_NO_TOUCH_TIMER=schedule(()=>{try{checkNoTouchInside();
@@ -1465,9 +1474,9 @@ export function initialize(){
       // normal `isInMission` gate must stay for every other caller; only the
       // TQ owner may ask to leave this verified broken state, and native
       // checkEnterScene(0) below still has the final authority.
-      const tq=W.KVPV_TQ_SCOPE?.status?.();
+      const tq=opts?.commonStage===true?W.KVPV_TQ_SCOPE?.status?.():null;
       const commonStage=opts?.commonStage===true&&tq?.inside===true&&
-        Number(tq?.type)===35&&W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+        Number(tq?.type)===35&&commonSceneCached()===true;
       // Tiên Phủ 2241 is cfg type 15, not mission type 1: isInMission stays
       // false inside, so the normal gate stranded the actor on the cloud
       // platform. Allow exit only with full scene proof (currentID =
@@ -1478,8 +1487,16 @@ export function initialize(){
       // below remains final native authority for both.
       const liveId=Number(W._C?._Mn?._Cn?.currentID),intoId=Number(scene?.intoSce?.[0]),
         curId=Number(scene?.curSceneId);
-      let cfgType=null;try{const cfg=liveId>0?W._ft?._po?.ins?.getCfgById?.(liveId):null;
-        cfgType=cfg?Number(cfg[7]):null;}catch(_){cfgType=null;}
+      // cfg type only decides xianfu/unknown-idle/not-in-mission paths.
+      const needCfg=scene?.isInMission!==true||opts?.unknownIdle===true||liveId===2241;
+      let cfgType=null;
+      if(needCfg&&noTouchState.cfgTypeMap===liveId&&liveId>0)
+        cfgType=noTouchState.cfgTypeValue;
+      else if(needCfg)try{const cfg=liveId>0?W._ft?._po?.ins?.getCfgById?.(liveId):null;
+        cfgType=cfg?Number(cfg[7]):null;
+        if(cfgType!==null&&!Number.isNaN(cfgType)){
+          noTouchState.cfgTypeMap=liveId;noTouchState.cfgTypeValue=cfgType;}
+      }catch(_){cfgType=null;}
       const idsAgree=liveId>0&&liveId===intoId&&(curId===intoId||!(curId>0));
       const xianfu2241=liveId===2241&&idsAgree&&(cfgType===15||cfgType===null||Number.isNaN(cfgType));
       let unknownIdle=false,unknownIdleKey=null;
@@ -1494,7 +1511,7 @@ export function initialize(){
         return {ok:false,reason:'not_in_mission',map:liveId||null,cfgType};
       const controller=W._Ba?._sst?._Cht?.inst;
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
-      const map=Number(W._C?._Mn?._Cn?.currentID??scene?.intoSce?.[0]);
+      const map=liveId>0?liveId:intoId;
       if(!(map>0))return {ok:false,reason:'no_map'};
       // Native challenge schedules a 2 s retry (_sgt) that re-sends cfg[0].
       // Left armed it drags the actor back into the same broken instance before
@@ -1529,15 +1546,15 @@ export function initialize(){
       if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
       if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
-      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
       if(W.document?.hidden===true)return {ok:false,reason:'hidden'};
+      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
       // Common maps only. A dungeon/stage re-entry would fight the native stage
       // model and 09-modes' exit ladder, so those owners keep that decision.
-      if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true)return {ok:false,reason:'not_common_scene'};
+      if(commonSceneCached()!==true)return {ok:false,reason:'not_common_scene'};
       // A broken far-ring instance can report as common scene; re-entering
       // it while quest-first blocked would be a Thiên Quan/Linh Lung/Phù
       // Văn entry bypass. Exit (above) stays allowed.
-      const farScope=W.KVPV_FAR_SCOPE?.status?.();
+      const farScope=W.KVPV_FAR_SCOPE?.statusLite?.()??W.KVPV_FAR_SCOPE?.status?.();
       if((['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(String(farScope?.kind??''))&&farScope?.inside===true)||
          ['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(String(farScope?.effectiveKind??''))){
         let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
@@ -1546,7 +1563,8 @@ export function initialize(){
       }
       const controller=W._Ba?._sst?._Cht?.inst;
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
-      const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+      const map=Number(farScope?.current)>0?Number(farScope.current):
+        Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
       if(!(map>0))return {ok:false,reason:'no_map'};
       if(opts?.map!==undefined&&Number(opts.map)!==map)return {ok:false,reason:'map_changed'};
       const store=W.sessionStorage,key=REENTER_KEY+':'+map;
@@ -1592,16 +1610,16 @@ export function initialize(){
       if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
       if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
-      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
       if(W.document?.hidden===true)return {ok:false,reason:'hidden'};
+      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
       // A relogin tears down the socket, so it is the one recovery that can
       // look to the player like a spontaneous server disconnect. Only two
       // callers own a verified unrecoverable scene: a far-ring stage, and a
       // type-35 TQ instance the client mislabels common. A plain common map is
       // never a stalled scene - 11-auto-tianquan's common-stage exit can still
       // escalate from there, and doing so dropped a live actor out of the game.
-      const common=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
-      const tq=W.KVPV_TQ_SCOPE?.status?.();
+      const common=commonSceneCached()===true;
+      const tq=(common||opts?.bossless===true)?W.KVPV_TQ_SCOPE?.status?.():null;
       const verifiedCommonStage=common&&tq?.inside===true&&Number(tq?.type)===35;
       if(common&&!verifiedCommonStage)return {ok:false,reason:'common_scene_not_stalled'};
       const bossless=opts?.bossless===true&&tq?.inside===true&&Number(tq?.type)===35&&
@@ -1644,11 +1662,12 @@ export function initialize(){
     const heldLease=halted||dead?null:lease();
     const farKind=String(far?.effectiveKind??far?.kind??'');
     const nativeController=W._Ba?._sst?._Cht?.inst;
-    const base={map:map>0?map:null,common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
+    const nativePending=nativeController?._Wot===true;
+    const base={map:map>0?map:null,common:commonSceneCached(),
       // Native rqEtScene pending gate (_Wot, cleared on reply, 20s cap):
       // while set, further scene requests return false.
-      nativePending:nativeController?._Wot===true,
-      nativePendingMs:nativeController?._Wot===true&&Number(nativeController?._Yot)>0
+      nativePending,
+      nativePendingMs:nativePending&&Number(nativeController?._Yot)>0
         ?Math.max(0,Date.now()-Number(nativeController._Yot)):null,
       nativeLastTarget:Number(nativeController?._hut)||null,
       mission:entry?.isInMission===true,
@@ -1821,6 +1840,15 @@ __esmLocal4=hitrunRunning;
 
   
 
+  // isCommonScene getter does a cfg lookup per read; cache by intoSce map.
+  let commonCache={map:null,value:false};
+  function commonSceneCached(){
+    const map=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])||null;
+    if(commonCache.map===map&&map!==null)return commonCache.value;
+    const value=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+    commonCache={map,value};return value;
+  }
+  let stageMapCache={lv:null,map:NaN};
   function stageState(){
 
     try{
@@ -1831,9 +1859,18 @@ __esmLocal4=hitrunRunning;
 
       const current=Number(_Ba?._$a?._yo?.ins?.intoSce?.[0]);
 
-      const stageMap=Number(_ft?._h$?.ins?.getCfgByLv?.(m?.curLv)?.[0]);
+      const common=commonSceneCached();
 
-      const common=_Ba?._$a?.SceneUtil?.isCommonScene===true;
+      // inside is false on common scenes regardless: skip the stage cfg
+      // probe there; off common, cache stageMap by curLv (static config).
+      let stageMap=NaN;
+      if(!common){
+        if(stageMapCache.lv===m?.curLv)stageMap=stageMapCache.map;
+        else{
+          stageMap=Number(_ft?._h$?.ins?.getCfgByLv?.(m?.curLv)?.[0]);
+          stageMapCache={lv:m?.curLv,map:stageMap};
+        }
+      }
 
       return {auto:stageAuto,inside:!common&&Number.isFinite(stageMap)&&stageMap>0&&current===stageMap};
 
@@ -1849,21 +1886,16 @@ __esmLocal5=stageState;
 __esmLocal6=lease;
 
 
-  function yieldStageForCombat(){
-    // Disabled: combat never preempts a stage lease here. The old body
-    // still probed FAR_SCOPE status on every conflict() call for nothing.
-    return false;
-  }
-__esmLocal7=yieldStageForCombat;
 
 
   
 
+  __esmLocal7=()=>false; // buông xả: combat never preempts stage lease
   function log(event,who,why){
 
-    state.history.push({time:now(),event,who,why});
+    state.history.push(Object.freeze({time:now(),event,who,why}));
 
-    if(state.history.length>opts.maxHistory)state.history.shift();
+    if(state.history.length>opts.maxHistory)state.history.splice(0,state.history.length-opts.maxHistory);
 
   }
 __esmLocal8=log;
@@ -1881,38 +1913,45 @@ __esmLocal8=log;
       return d?.enabled===true&&d?.scheduled===true&&d?.open===true&&
         d?.unlocked===true&&d?.cooldownReady===true&&
         d?.inside===false&&d?.doneToday!==true&&
-        W._Ba?._$a?.SceneUtil?.isCommonScene===true&&
+        commonSceneCached()===true&&
         (__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.())?.inFlight!==true;
     }catch(_){return false;}
   }
 __esmLocal9=eightEntryReady;
 
-  function conflict(who,tag=''){
+  function conflict(who,tag='',ctx=null){
 
-    if(!actorValid())return 'actor/session unavailable';
+    if(!(ctx?ctx.actor:actorValid()))return 'actor/session unavailable';
 
     if(!opts.enabled)return 'core stopped';
 
-    if(who==='combat')yieldStageForCombat();
 
-    const j=dailyJob(),s=stageState(),l=lease(),eight=eightEntryReady(who,tag);
-
-    
+    const j=ctx?ctx.j:dailyJob(),s=ctx?ctx.s:stageState(),l=lease(),eight=eightEntryReady(who,tag);
+    let hitrunCache=ctx?ctx.hitrun:null;const hitrun=()=>hitrunCache??(hitrunCache=hitrunRunning());
 
     
 
-    if(tag!=='daily-trial'&&!j&&!hitrunRunning()&&!s.inside&&
+    
+
+    if(tag!=='daily-trial'&&!j&&!hitrun()&&!s.inside&&
 
        (!l||l.who!=='combat'||l.tag==='daily-trial')&&__getKVPV2()?.hasPriority?.()===true)
 
       return 'priority: daily trial';
 
     // V10.2: a reservation prevents NEW scene work only; never kicks an active fight.
-    const hold=W.KVPV?.timeline?.reservation?.({atMs:now(),flags:__getKVPV1()?.config||null,forTask:who});
+    // Timeline reservation only serves long/combat/stage/honghoang tasks:
+    // a daily conflict can never be held, skip the probe.
+    const hold=who==='daily'?null
+      :W.KVPV?.timeline?.reservation?.({atMs:now(),flags:__getKVPV1()?.config||null,forTask:who});
     // An upcoming event must not stop a far-ring boss fight that is already
     // live: HitRun would go OFF and the caster would sit with zero casts for
     // the whole 5-minute lead. Event priority still yields at opening time.
-    const farScopeNow=__getKVPV4()?.status?.(),farKindNow=String(farScopeNow?.kind??'');
+    // Far scope only decides the hold exemption / tq-auto steal below:
+    // skip the probe entirely when neither can apply, lite shape else.
+    const needFar=!!hold||who==='combat'||(who==='stage'&&String(tag).startsWith('tq-auto'));
+    const farScopeNow=needFar?(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.()):null;
+    const farKindNow=String(farScopeNow?.kind??'');
     const farBossNow=farScopeNow?.inside===true&&(farKindNow==='THIEN'+'_QUAN'||farKindNow==='LINH'+'_LUNG'||farKindNow==='PHU'+'_VAN');
     // The exemption below is for the LEAD-UP only. As written it exempted every
     // phase, so a live far-ring fight ignored the reservation even once the
@@ -1939,7 +1978,10 @@ __esmLocal9=eightEntryReady;
 
       if(j&&!farTower)return 'daily job '+j;
 
-      const controlledStage=(__getKVPV4()??__getKVPV7())?.inside?.()===true&&!!(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.pendingTianQuanMode;
+      const commonSceneEarly=commonSceneCached();
+      const controlledStage=!commonSceneEarly&&!farTower&&(s.auto||s.inside)
+        &&(__getKVPV4()??__getKVPV7())?.inside?.()===true
+        &&!!(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.pendingTianQuanMode;
 
       // stageState().inside already excludes common scenes, so in a common map
       // only a leftover native auto flag can satisfy this check. TQ auto-entry
@@ -1947,7 +1989,7 @@ __esmLocal9=eightEntryReady;
       // starved HitRun (canCombat:false) and left the actor parked with frozen
       // castAttempts. There is no native Tu Vuot scene to protect outside a
       // stage, so the flag must only deny combat inside one.
-      const commonScene=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+      const commonScene=commonSceneEarly;
       if(!commonScene&&(s.auto||s.inside)&&!controlledStage&&!farTower)return 'native Tu Vuot';
 
       if(l&&l.who!==who&&!farTower)return 'reserved by '+l.who;
@@ -1960,13 +2002,13 @@ __esmLocal9=eightEntryReady;
       const tqInside=String(tag).startsWith('tq-auto')&&farBossNow&&farKindNow==='THIEN'+'_QUAN';
       if(j&&!tqInside)return 'daily job '+j;
 
-      if(hitrunRunning()&&!tqInside)return 'HitRun active';
+      if(hitrun()&&!tqInside)return 'HitRun active';
 
       if(l&&l.who!==who)return 'reserved by '+l.who;
 
     }else if(who==='daily'){
 
-      if(hitrunRunning())return 'HitRun active';
+      if(hitrun())return 'HitRun active';
 
       if(s.inside)return 'Tu Vuot scene';
 
@@ -2015,7 +2057,7 @@ __esmLocal13=__captureESMMethod(this,"acquire","init");
 
     renew(who,tag){
 __esmLocal14=__captureESMMethod(this,"renew","init");
-if(who==='stage'&&yieldStageForCombat())return false;const l=lease();if(!l||l.who!==who||(tag&&l.tag&&l.tag!==String(tag)))return false;if(!tag&&l.tag)state.taglessRenew=(state.taglessRenew||0)+1;l.until=now()+opts.leaseMs;return true;},
+const l=lease();if(!l||l.who!==who||(tag&&l.tag&&l.tag!==String(tag)))return false;if(!tag&&l.tag)state.taglessRenew=(state.taglessRenew||0)+1;l.until=now()+opts.leaseMs;return true;},
 
     release(who,tag){
 __esmLocal15=__captureESMMethod(this,"release","init");
@@ -2023,15 +2065,16 @@ const l=lease();if(l?.who===who&&(!tag||!l.tag||l.tag===String(tag))){if(!tag&&l
 
     status(){
 __esmLocal16=__captureESMMethod(this,"status","init");
-const l=lease(),stage=stageState();return {
+const l=lease(),stage=stageState(),job=dailyJob(),running=hitrunRunning();
+      const ctx={j:job,s:stage,hitrun:running,actor:actorValid()};return {
 
       owner:l?.who||null,tag:l?.tag||null,ttlMs:l?Math.max(0,l.until-now()):0,
 
-      dailyJob:dailyJob(),combatRunning:hitrunRunning(),stage,
+      dailyJob:job,combatRunning:running,stage,
 
       denied:state.denied,grants:state.grants,taglessRenew:state.taglessRenew||0,taglessRelease:state.taglessRelease||0,
 
-      canCombat:!conflict('combat'),canDaily:!conflict('daily'),canStage:!conflict('stage'),
+      canCombat:!conflict('combat','',ctx),canDaily:!conflict('daily','',ctx),canStage:!conflict('stage','',ctx),
       combatDispatch:combatDispatcher.status(),stageOwnership:stageOwnership.status(),sceneEntry:sceneEntry.status(),panelOpen:panelOpen.status()};},
 
     // Gate probes only need owner/tag; full status() runs conflict() three

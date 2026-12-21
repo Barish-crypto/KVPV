@@ -67,6 +67,11 @@ export function choosePreset(snapshot = {}, options = {}) {
         : 'chưa nhận diện nhân vật, giữ preset an toàn';
   } else if ((num(daily.remaining) ?? 0) > 0 || (num(daily.unknown) ?? 0) > 0) {
     wanted = 'daily';
+    // Vòng 34 (tri thức mới từ audit code): daily là P1, dwell giữ
+    // farm/boss thêm tới 10 phút khi daily mới xuất hiện là ngược
+    // baseline. Sang daily luôn khẩn, bỏ qua dwell; dwell chỉ chống
+    // nhảy farm<->boss.
+    urgent = true;
     reason = (num(daily.remaining) ?? 0) > 0
       ? `còn ${num(daily.remaining)} việc daily/quest, daily P1 thắng farm/boss`
       : `còn ${num(daily.unknown)} việc chưa rõ trạng thái, ở preset daily để phủ unknown trước`;

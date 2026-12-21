@@ -141,7 +141,7 @@ test('remainingWork: unknown có deadline 10 phút, sync-day, tự refresh Tiên
   const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
   assert.match(fn, /vinhSyncDay\(\);dcSyncDay\(\);/);
   assert.match(fn, /if\(state==='unknown'\)\{/);
-  assert.match(fn, /at-first>600000\)\{state='deferred';nextAt=at\+600000;reason='unknown_stale_deferred:'\+reason;\}/);
+  assert.match(fn, /at-first>600000\)\{state='deferred';nextAt=at\+60000;reason='unknown_stale_deferred:'\+reason;\}/);
   assert.match(fn, /else for\(const k of unknownSince\.keys\(\)\)if\(k\.startsWith\(id\+'\/'\)\)unknownSince\.delete\(k\);/);
   assert.match(fn, /else if\(!d\.readied\)\{try\{startTienDuyen\(d\);\}catch\(e\)\{\}add\('tienduyen','Phó Bản Tiên Duyên','unknown','remaining_not_loaded'\);\}/);
 });
@@ -227,8 +227,130 @@ test('begin() là choke-point: untimed ngoài 05-17h không tạo job, enter kh�
 test('follow: job timed ngoài mọi slot + ân hạn 15p và tuổi >2h tự nhả', () => {
   for (const src of [core, engine]) {
     assert.match(src, /const TIMED_SLOTS=\{tientuyen:\[\[720,745\],\[1290,1320\]\],lanhdia:\[\[750,765\]\],daotri:\[\[1140,1170\]\],vinhdu:\[\[1185,1200\]\],tula:\[\[1230,1245\]\],dinhcao:\[\[1260,1290\]\],honghoang:\[\[690,720\],\[1245,1260\]\]\};/);
-    assert.match(src, /if\(TIMED_SLOTS\[j\.type\]&&t-j\.started>7200000&&!TIMED_SLOTS\[j\.type\]\.some\(\(\[a,b\]\)=>minute>=a-15&&minute<b\+15\)\)\n      return finish\(false,'job timed quá slot \+ ân hạn, tự nhả'\);/);
+    assert.match(src, /if\(staleTimedJob\(j,t\)\)return finish\(false,'job timed quá slot \+ ân hạn, tự nhả'\);/);
   }
+});
+
+test('remainingWork: job timed quá slot tự nhả, không báo actionable current_job', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /if\(job&&staleTimedJob\(job,at\)\)\{finish\(false,'job timed quá slot \+ ân hạn, tự nhả'\);\}/);
+  assert.match(core, /function staleTimedJob\(j,t\)\{/);
+  assert.match(engine, /function staleTimedJob\(j,t\)\{/);
+});
+
+test('quickState/status: nhả job ma quá slot/đêm trước khi báo', () => {
+  for (const src of [core, engine]) assert.match(src, /function releaseStaleJob\(\)\{/);
+  assert.match(core, /function status\(print=false\) \{\n    releaseStaleJob\(\);/);
+  assert.match(engine, /quickState:__captureESMFunction\(\(__esmLocal339=\(\(\)=>\{releaseStaleJob\(\);return \{/);
+});
+
+test('dispatch/redDotTick: nhả job ma trước khi xét job mới', () => {
+  assert.ok(core.slice(core.indexOf('function redDotTick(){')).slice(0,400).includes('releaseStaleJob();'));
+  for (const src of [core, engine])
+    assert.ok(src.slice(src.indexOf('function dispatch() {')).slice(0,400).includes('releaseStaleJob();'));
+});
+
+test('remainingWork: unknownSince prune mốc cũ hơn 1 ngày', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /for\(const \[k,first\] of unknownSince\)if\(at-first>86400000\)unknownSince\.delete\(k\);/);
+});
+
+test('status: blocks/due chỉ báo mốc còn hiệu lực, prune mốc hết hạn', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /for\(const k of Object\.keys\(blocks\)\)if\(blocks\[k\]<=now\(\)\)delete blocks\[k\];/);
+  assert.match(fn, /blocks:\{\.\.\.blocks\},/);
+  assert.match(fn, /due:Object\.fromEntries\(Object\.entries\(due\)\.filter\(\(\[,v\]\)=>v>now\(\)\)\),/);
+});
+
+test('completed: reset theo ngày game 05:00, không tích luỹ vô hạn', () => {
+  for (const src of [core, engine]) {
+    assert.match(src, /let completedDay='';/);
+    assert.match(src, /function syncCompletedDay\(\)\{const k=vnClock\(\)\.dateKey;if\(completedDay!==k\)\{completedDay=k;for\(const x of Object\.keys\(completed\)\)delete completed\[x\];\}\}/);
+  }
+});
+
+test('jobWatchdog: prune watchdogFails cũ hơn 1 giờ', () => {
+  for (const src of [core, engine])
+    assert.match(src, /for\(const k of Object\.keys\(watchdogFails\)\)if\(t-watchdogFails\[k\]\.at>3600000\)delete watchdogFails\[k\];/);
+});
+
+test('deferred job: quá 2h hoặc quá slot/đêm thì bỏ, không resume ma', () => {
+  const fn = slice(core, 'function resumeDeferredRedDotJob(){', 'function redDotTick(){');
+  assert.match(fn, /if\(now\(\)-deferredRedDotJob\.started>7200000\|\|staleTimedJob\(deferredRedDotJob,now\(\)\)\)\{deferredRedDotJob=null;return false;\}/);
+});
+
+test('redDotDispatch cooldown trả nextAt; status báo deferred còn sống', () => {
+  assert.match(core, /return \{handled:false,reason:'red_dot_dispatch_cooldown',nextAt:redDotNextAt\[id\]\};/);
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /deferredJob:deferredRedDotJob\?\.type\|\|null,/);
+  assert.match(fn, /redDotNextAt:Object\.fromEntries\(Object\.entries\(redDotNextAt\)\.filter\(\(\[,v\]\)=>v>now\(\)\)\),/);
+});
+
+test('remainingWork untimed: ngoài 05-17h deferred night, không actionable đêm', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /const vnHour=Number\(vnTime\(\)\?\.hour\);\n        if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)\{add\(id,label,'deferred','night_pause_untimed_daily',at\+\(\(300-minute\+1440\)%1440\)\*60000\);return;\}/);
+});
+
+test('remainingWork đêm: nextAt đúng 05:00 kế tiếp, không mốc 1h tuỳ tiện', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /'night_pause_untimed_daily',at\+\(\(300-minute\+1440\)%1440\)\*60000/);
+  assert.doesNotMatch(fn, /'night_pause_untimed_daily',at\+3600000/);
+});
+
+test('unknown stale: đã chờ 10p thì recheck 60s, không chờ thêm 10p', () => {
+  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
+  assert.match(fn, /else if\(at-first>600000\)\{state='deferred';nextAt=at\+60000;/);
+});
+
+test('status: báo unknown đang chờ + ngày completed', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /unknownSince:Object\.fromEntries\(unknownSince\),/);
+  assert.match(fn, /completedDay,/);
+});
+
+test('status: quest native snapshot từ _FIt (taskInfo/lastAward/finished)', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /questNative:\(\(\)=>\{const m=_Ba\?\._zIt\?\._FIt\?\.ins;return m\?\{taskInfo:m\.taskInfo\?\?null,lastAward:m\.getLastGotAwardTaskId\?\.\(\)\?\?null,finished:m\.taskInfo\?m\.isTaskFinished\?\.\(m\.taskInfo\[0\]\)\?\?null:null\}:null;\}\)\(\),/);
+});
+
+test('status: cpSceneState native cho type timed', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /cpSceneStates:Object\.fromEntries\(\[21,68,44,22\]\.map\(t=>\[t,boss\(\)\?\.getCpSceneStateByType\?\.\(t\)\?\?null\]\)\),/);
+});
+
+test('redDotNextAt: không còn id 53 dead không đường dispatch', () => {
+  assert.match(core, /const redDotNextAt=\{36:0,37:0,44:0,377:0\};/);
+});
+
+test('status: vnClock snapshot để đối chiếu slot', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /vnClock:vnClock\(\),/);
+});
+
+test('status: jobAgeMs đo tuổi job hiện tại', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /jobAgeMs:job\?now\(\)-job\.started:null,/);
+});
+
+test('status: scene/common snapshot', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /scene:scene\(\),common:common\(\),/);
+});
+
+test('status: completedCount tổng việc xong hôm nay', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /completedCount:Object\.values\(completed\)\.reduce\(\(a,b\)=>a\+b,0\),/);
+});
+
+test('status: watchdogFails còn hiệu lực', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /watchdogFails:\{\.\.\.watchdogFails\},/);
+});
+
+test('status: dueCount/blocksCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /dueCount:Object\.values\(due\)\.filter\(v=>v>now\(\)\)\.length,/);
+  assert.match(fn, /blocksCount:Object\.keys\(blocks\)\.length,/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

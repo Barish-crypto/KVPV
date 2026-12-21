@@ -80,13 +80,16 @@ export function initialize(){
   const W=window,old=__getKVPV0(),carry=old?._handoff?.();old?.stop?.();
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
+  // Cap carried maps at init: an older/corrupt bundle could hand over an
+  // unbounded array; keep only the newest 200 entries (LRU tail).
+  const carryMap=entries=>new Map(carry?.actor===actor&&Array.isArray(entries)?entries.slice(-200):[]);
 
-  const S={enabled:true,confirmAll:carry?.actor===actor?carry.confirmAll!==false:true,timer:null,soon:null,hook:null,busy:false,lastPriorityScan:-Infinity,priorityUntil:0,
+  const S={enabled:true,confirmAll:carry?.actor===actor?carry.confirmAll!==false:true,timer:null,soon:null,hook:null,busy:false,lastPriorityScan:-Infinity,priorityUntil:0,gateCalls:0,gateHits:0,ticks:0,
 
-    generations:new Map(carry?.actor===actor?carry.generations:[]),seen:new Map(carry?.actor===actor?carry.seen:[]),
+    generations:carryMap(carry?.generations),seen:carryMap(carry?.seen),
 
-    requests:carry?.actor===actor?carry.requests:0,skipCache:new Map(),closeSeen:new Map(carry?.actor===actor?carry.closeSeen:[]),
-    skipSeen:new Map(carry?.actor===actor?carry.skipSeen:[]),
+    requests:carry?.actor===actor?carry.requests:0,skipCache:new Map(),closeSeen:carry?.actor===actor?carryMap(carry.closeSeen):new Map(),
+    skipSeen:carry?.actor===actor?carryMap(carry.skipSeen):new Map(),
     skippedCloseMs:carry?.actor===actor&&Number.isFinite(carry.skippedCloseMs)?Math.min(30000,Math.max(0,carry.skippedCloseMs)):20000,
     reason:'starting',lastError:'',skipped:[],history:[],
     disconnectAuto:carry?.actor===actor?carry.disconnectAuto!==false:true};
@@ -130,9 +133,9 @@ export function initialize(){
     if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent||!agree(button)||typeof button.event!=='function')return false;
     const generation=S.generations.get(id)||0,seen=S.seen.get(id);
     if(seen?.panel===panel&&seen.generation===generation&&!(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))return false;
-    S.seen.set(id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+    capSet(S.seen,id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});
     S.requests++;S.reason='disconnect_relogin_requested';
-    S.history.push({at:Date.now(),id,kind:'disconnect_relogin'});if(S.history.length>60)S.history.shift();
+    pushHistory({at:Date.now(),id,kind:'disconnect_relogin'});
     button.event('click');S.priorityUntil=Date.now()+10;schedule();return true;}
 
   function detach(){const h=S.hook;if(h&&h.obj.open===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'open',h.descriptor);else delete h.obj.open;}S.hook=null;}
@@ -151,11 +154,23 @@ __esmLocal5=detach;
   // Same panel+generation is retried on the agree/showcase cadence (>2s, up
   // to 5 tries, then >30s); a genuinely re-opened panel bumps its generation
   // through the open hook and closes immediately again.
+  // Map.set on an existing key does not refresh insertion order, so the
+  // size>200 eviction could drop an actively-used panel (generation reset
+  // to 0, dedupe collision). Delete+set makes eviction true LRU.
+  function pushHistory(entry){
+    S.history.push(entry);
+    if(S.history.length>60)S.history.shift();
+  }
+  function capSet(map,key,value){
+    if(map.has(key))map.delete(key);
+    map.set(key,value);
+    if(map.size>200)map.delete(map.keys().next().value);
+  }
   function closeOnce(id,panel){panel=panel??null;const generation=S.generations.get(id)||0,seen=S.closeSeen.get(id);
     if(seen?.panel===panel&&seen.generation===generation&&
       !(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))return false;
-    S.closeSeen.set(id,{panel,generation,at:Date.now(),tries:seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1});
-    if(S.closeSeen.size>200)S.closeSeen.delete(S.closeSeen.keys().next().value);return true;}
+    capSet(S.closeSeen,id,{panel,generation,at:Date.now(),tries:seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1});
+    return true;}
   // Full-automation baseline (Abigail 2026-12-20): a skipped popup must not
   // hang waiting for a human. Dwell gives the owning module/player a chance
   // to handle it; the same showing still skipped after skippedCloseMs is
@@ -172,8 +187,7 @@ __esmLocal5=detach;
     // alternates (money -> no-touch -> ...) reset the dwell every flip
     // and evaded the close forever.
     const since=prev?.panel===panel&&now-(prev.lastAt||0)<5000?prev.since:now;
-    S.skipSeen.set(id,{panel,generation,reason,since,lastAt:now});
-    if(S.skipSeen.size>200)S.skipSeen.delete(S.skipSeen.keys().next().value);
+    capSet(S.skipSeen,id,{panel,generation,reason,since,lastAt:now});
     // Native confirm dialog countdown (param[9]) auto-clicks ok at zero:
     // a skipped paid/unverified box with "Dong y(n)" must be declined now,
     // not after the dwell, or the game spends by itself.
@@ -189,13 +203,12 @@ __esmLocal5=detach;
     // handler (_sBn), cancel runs p_no — the actual refusal path.
     if(canCancel){
       cancel.event('click');S.reason='skipped_panel_cancelled';
-      S.history.push({at:now,id,kind:'skipped_panel_cancel',skipReason:reason,dwellMs:now-since,countdown});
+      pushHistory({at:now,id,kind:'skipped_panel_cancel',skipReason:reason,dwellMs:now-since,countdown});
     }else{
       manager.close(id);S.reason='skipped_panel_closed';
-      S.history.push({at:now,id,kind:'skipped_panel_close',skipReason:reason,dwellMs:now-since,countdown});
+      pushHistory({at:now,id,kind:'skipped_panel_close',skipReason:reason,dwellMs:now-since,countdown});
     }
     S.requests++;
-    if(S.history.length>60)S.history.shift();
     S.priorityUntil=now+10;schedule();return true;}
   function schedule(){if(!S.enabled||S.soon!==null)return;S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),0);}
 __esmLocal6=schedule;
@@ -221,7 +234,7 @@ __esmLocal6=schedule;
 
     const native=manager.open,fn=__captureESMFunction((__esmLocal9=(function(id,...args){const result=native.call(this,id,...args),key=Number(id);
 
-      S.generations.set(key,(S.generations.get(key)||0)+1);if(S.generations.size>200)S.generations.delete(S.generations.keys().next().value);if(!HUD_IDS.has(key))schedule();return result;})),"fn");
+      capSet(S.generations,key,(S.generations.get(key)||0)+1);if(!HUD_IDS.has(key))schedule();return result;})),"fn");
 
     fn.__KVPV_ORIGINAL=native;fn.__KVPV_POPUP_HOOK=true;
     Object.defineProperty(manager,'open',{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});S.hook={obj:manager,fn,descriptor,topSeen:fn};
@@ -230,7 +243,7 @@ __esmLocal6=schedule;
 __esmLocal8=attach;
 
 
-  function tick(){if(!S.enabled||S.busy)return false;S.busy=true;try{
+  function tick(){if(!S.enabled||S.busy)return false;S.busy=true;S.ticks++;try{
 
     const manager=ui();attach(manager);S.skipped=[];
     // One table scan per tick shared by all loops. Native isOpened(id) is
@@ -260,7 +273,7 @@ __esmLocal8=attach;
 
       manager.close(118);S.requests++;S.reason='first_recharge_closed';
 
-      S.history.push({at:Date.now(),id:118,kind:'first_recharge_close'});if(S.history.length>60)S.history.shift();
+      pushHistory({at:Date.now(),id:118,kind:'first_recharge_close'});
 
       S.priorityUntil=Date.now()+10;schedule();return true;
 
@@ -280,7 +293,7 @@ __esmLocal8=attach;
         if(id===96&&typeof W._Ba?._d6t?._MBn==='function'&&!(panel instanceof W._Ba._d6t._MBn))continue;
         if(!closeOnce(id,panel))continue;
         manager.close(id);S.requests++;S.reason=id===96?'offline_profit_panel_closed':'online_reward_panel_closed';
-        S.history.push({at:Date.now(),id,kind:'online_reward_panel_close'});if(S.history.length>60)S.history.shift();
+        pushHistory({at:Date.now(),id,kind:'online_reward_panel_close'});
         S.priorityUntil=Date.now()+10;schedule();return true;
       }
 
@@ -298,7 +311,7 @@ __esmLocal8=attach;
 
         manager.close(id);S.requests++;S.reason='quick_buy_closed';
 
-        S.history.push({at:Date.now(),id,kind:'quick_buy_close'});if(S.history.length>60)S.history.shift();
+        pushHistory({at:Date.now(),id,kind:'quick_buy_close'});
 
         S.priorityUntil=Date.now()+10;schedule();return true;
 
@@ -326,11 +339,11 @@ __esmLocal8=attach;
 
         if(seen?.panel===panel&&seen.generation===generation&&!(Date.now()-(seen.at||0)>2000&&((seen.tries||1)<5||Date.now()-(seen.at||0)>30000)))continue;
 
-        S.seen.set(id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+        capSet(S.seen,id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});
 
         S.requests++;S.reason='activation_showcase_closed';
 
-        S.history.push({at:Date.now(),id,kind:'activation_showcase_close'});if(S.history.length>60)S.history.shift();
+        pushHistory({at:Date.now(),id,kind:'activation_showcase_close'});
 
         panel.close();S.priorityUntil=Date.now()+10;schedule();return true;
 
@@ -366,7 +379,7 @@ __esmLocal8=attach;
       if(cachedSkip&&cachedSkip.panel===panel&&cachedSkip.generation===generation&&cachedSkip.sig===skipSig){S.skipped.push({id,reason:cachedSkip.reason,title:cachedSkip.title||''});noteSkip(manager,id,panel,generation,cachedSkip.reason,countdownUrgent());continue;}
       const skipTitle=String(panel.titleTxt?.text||panel.tittle2?.text||panel.title||'')
         .replace(/<[^>]*>/g,' ').replace(/\s+/g,' ').trim().slice(0,40);
-      const rememberSkip=reason=>{S.skipCache.set(id,{panel,generation,sig:skipSig,reason,title:skipTitle});if(S.skipCache.size>200)S.skipCache.delete(S.skipCache.keys().next().value);S.skipped.push({id,reason,title:skipTitle});noteSkip(manager,id,panel,generation,reason,countdownUrgent());};
+      const rememberSkip=reason=>{capSet(S.skipCache,id,{panel,generation,sig:skipSig,reason,title:skipTitle});S.skipped.push({id,reason,title:skipTitle});noteSkip(manager,id,panel,generation,reason,countdownUrgent());};
       const content=norm(rawContent);
       // Reward-choice panels are never auto-agreed, even with Chi tiêu 0.
       if(id===138||id===1766){rememberSkip('no_touch_reward_choice_panel');continue;}
@@ -417,6 +430,60 @@ __esmLocal8=attach;
         /\bgop\s*[:]?\s*\d/.test(paidScan)||
         /\btra\s*[:]?\s*\d/.test(paidScan)||
         /\bchuoc\s*[:]?\s*\d/.test(paidScan)||
+        /\bcam\s*[:]?\s*\d/.test(paidScan)||
+        /\blai\s*[:]?\s*\d/.test(paidScan)||
+        /\bno\s*[:]?\s*\d/.test(paidScan)||
+        /\bphat\s*[:]?\s*\d/.test(paidScan)||
+        /\bkhoa\s*[:]?\s*\d/.test(paidScan)||
+        /\bmo\s*[:]?\s*\d/.test(paidScan)||
+        /\bgia han\s*[:]?\s*\d/.test(paidScan)||
+        /\bnang cap\s*[:]?\s*\d/.test(paidScan)||
+        /\bkich hoat\s*[:]?\s*\d/.test(paidScan)||
+        /\bdang ky\s*[:]?\s*\d/.test(paidScan)||
+        /\bbao danh\s*[:]?\s*\d/.test(paidScan)||
+        /\bthach dau\s*[:]?\s*\d/.test(paidScan)||
+        /\bquyet toan\s*[:]?\s*\d/.test(paidScan)||
+        /\bcam ket\s*[:]?\s*\d/.test(paidScan)||
+        /\bbo sung\s*[:]?\s*\d/.test(paidScan)||
+        /\bduy tri\s*[:]?\s*\d/.test(paidScan)||
+        /\bvan hanh\s*[:]?\s*\d/.test(paidScan)||
+        /\bphuc hoi\s*[:]?\s*\d/.test(paidScan)||
+        /\bsua chua\s*[:]?\s*\d/.test(paidScan)||
+        /\bbao tri\s*[:]?\s*\d/.test(paidScan)||
+        /\bcap nhat\s*[:]?\s*\d/.test(paidScan)||
+        /\bcai dat\s*[:]?\s*\d/.test(paidScan)||
+        /\bthiet lap\s*[:]?\s*\d/.test(paidScan)||
+        /\bkhoi tao\s*[:]?\s*\d/.test(paidScan)||
+        /\bthanh lap\s*[:]?\s*\d/.test(paidScan)||
+        /\bgiai the\s*[:]?\s*\d/.test(paidScan)||
+        /\broi bang\s*[:]?\s*\d/.test(paidScan)||
+        /\broi doi\s*[:]?\s*\d/.test(paidScan)||
+        /\btruc xuat\s*[:]?\s*\d/.test(paidScan)||
+        /\bcam doan\s*[:]?\s*\d/.test(paidScan)||
+        /\bthe chap\s*[:]?\s*\d/.test(paidScan)||
+        /\bbao lanh\s*[:]?\s*\d/.test(paidScan)||
+        /\bky quy\s*[:]?\s*\d/.test(paidScan)||
+        /\bdat coc\s*[:]?\s*\d/.test(paidScan)||
+        /\btien coc\s*[:]?\s*\d/.test(paidScan)||
+        /\btra coc\s*[:]?\s*\d/.test(paidScan)||
+        /\bmat coc\s*[:]?\s*\d/.test(paidScan)||
+        /\bhoan coc\s*[:]?\s*\d/.test(paidScan)||
+        /\bthu coc\s*[:]?\s*\d/.test(paidScan)||
+        /\bdong coc\s*[:]?\s*\d/.test(paidScan)||
+        /\bky coc\s*[:]?\s*\d/.test(paidScan)||
+        /\bnop coc\s*[:]?\s*\d/.test(paidScan)||
+        /\bgui coc\s*[:]?\s*\d/.test(paidScan)||
+        /\btra truoc\s*[:]?\s*\d/.test(paidScan)||
+        /\bung truoc\s*[:]?\s*\d/.test(paidScan)||
+        /\btam ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bhoan ung\s*[:]?\s*\d/.test(paidScan)||
+        /\brut ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bnop ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btra ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthu ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bdong ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bky ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bgui ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.
@@ -470,14 +537,13 @@ __esmLocal8=attach;
           if(Array.isArray(rows)&&typeof guard?.filter==='function')
             ids=guard.filter(rows).map(r=>r[2]).filter(v=>v!=null);
         }catch(e){ids=[];}
-        S.seen.set(id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+        capSet(S.seen,id,{panel,generation,at:Date.now(),tries:(seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1)});
         let pressed=false;
         if(ids.length&&typeof rpc?.c2sOneKeyFusion==='function'){rpc.c2sOneKeyFusion(ids);pressed=true;}
         if(typeof manager.close==='function')manager.close(id);
         else if(typeof panel.close==='function')panel.close();
         S.requests++;S.reason=pressed?'fusion_guard_pressed':'fusion_no_eligible_dismissed';
-        S.history.push({at:Date.now(),id,kind:pressed?'fusion_guard':'fusion_dismissed',count:ids.length});
-        if(S.history.length>60)S.history.shift();
+        pushHistory({at:Date.now(),id,kind:pressed?'fusion_guard':'fusion_dismissed',count:ids.length});
         S.priorityUntil=Date.now()+10;schedule();return true;
       }
       if(!information&&!result&&!disconnect&&!freeInvite&&!explicitFree){rememberSkip('unverified_action_cost');continue;}
@@ -485,9 +551,9 @@ __esmLocal8=attach;
       if(!nativeGeneric&&typeof button.event!=='function'&&!(result&&typeof panel.close==='function'))continue;
 
       if(disconnect){if(confirmDisconnect(panel))return true;continue;}
-      S.seen.set(id,{panel,generation,at:Date.now(),tries:seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1});if(S.seen.size>200)S.seen.delete(S.seen.keys().next().value);
+      capSet(S.seen,id,{panel,generation,at:Date.now(),tries:seen?.panel===panel&&seen.generation===generation?(seen.tries||1)+1:1});
       const kind=freeInvite?'free_invite':information?'information':result?'battle_result':'confirmation';
-      S.requests++;S.reason='native_agree_requested';S.history.push({at:Date.now(),id,kind});if(S.history.length>60)S.history.shift();
+      S.requests++;S.reason='native_agree_requested';pushHistory({at:Date.now(),id,kind});
 
       if(nativeGeneric)panel._aBn();else if(result&&typeof panel.close==='function')panel.close();else button.event('click');
 
@@ -509,8 +575,9 @@ __esmLocal10=tick;
     // Halt is checked first and never cached; inside the 10ms priority
     // window the answer is already true, so 66 callers skip owned().
     if(!S.enabled||W.__KVPV_UNIVERSAL_HALTED)return false;
+    S.gateCalls++;
     const now=Date.now();
-    if(now<S.priorityUntil)return true;
+    if(now<S.priorityUntil){S.gateHits++;return true;}
     if(now-S.lastPriorityScan>=200){S.lastPriorityScan=now;
       if(owned()&&tick()===true)return true;} // 200ms scan shared by callers
     return now<S.priorityUntil;}
@@ -525,15 +592,23 @@ __esmLocal13=beforeTask;
     if(statusCache&&statusCache.skipped===S.skipped&&
        statusCache.skippedLength===S.skipped.length&&
        statusCache.historyLength===S.history.length&&statusCache.last===last&&
-       statusCache.reason===S.reason&&statusCache.requests===S.requests&&
+       statusCache.reason===S.reason&&statusCache.requests===S.requests&&statusCache.gateCalls===S.gateCalls&&
        statusCache.enabled===S.enabled&&statusCache.confirmAll===S.confirmAll&&
        statusCache.disconnectAuto===S.disconnectAuto&&
        statusCache.skippedCloseMs===S.skippedCloseMs&&
        statusCache.lastError===S.lastError)return statusCache.value;
-    const value={enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'close_after_dwell',skippedCloseMs:S.skippedCloseMs,asynchronous:true,pollMs:200,requests:S.requests,
-      reason:S.reason,lastError:S.lastError,skipped:S.skipped.map(x=>({...x})),history:S.history.map(x=>({...x}))};
+    const value={enabled:S.enabled,priority:'before_scene_tasks_and_quick_use',confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,allowKNB:false,unknownCosts:'close_after_dwell',skippedCloseMs:S.skippedCloseMs,asynchronous:true,pollMs:200,requests:S.requests,gateCalls:S.gateCalls,gateHits:S.gateHits,
+      reason:S.reason,lastError:S.lastError,
+      // dwellMs: real waiting age per skipped box, so the 20s dwell
+      // constant can be tuned from live data instead of assumed.
+      skipped:S.skipped.map(x=>Object.freeze({...x,
+        dwellMs:Math.max(0,Date.now()-(S.skipSeen.get(x.id)?.since??Date.now()))})),
+      history:S.history.map(x=>Object.freeze({...x}))};
+    // Cached value is shared across reads: freeze so a caller mutating
+    // value.history/skipped cannot corrupt later reads.
+    Object.freeze(value.skipped);Object.freeze(value.history);Object.freeze(value);
     statusCache={skipped:S.skipped,skippedLength:S.skipped.length,
-      historyLength:S.history.length,last,reason:S.reason,requests:S.requests,
+      historyLength:S.history.length,last,reason:S.reason,requests:S.requests,gateCalls:S.gateCalls,
       enabled:S.enabled,confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,
       skippedCloseMs:S.skippedCloseMs,lastError:S.lastError,value};
     return value;}
@@ -547,9 +622,10 @@ __esmLocal14=status;
        liteCache.reason===S.reason&&liteCache.requests===S.requests&&
        liteCache.enabled===S.enabled&&liteCache.disconnectAuto===S.disconnectAuto)
       return liteCache.value;
-    const value={enabled:S.enabled,reason:S.reason,requests:S.requests,
+    const value={enabled:S.enabled,reason:S.reason,requests:S.requests,ticks:S.ticks,gateHits:S.gateHits,gateCalls:S.gateCalls,
       disconnectAuto:S.disconnectAuto,
-      skipped:S.skipped.slice(0,8).map(x=>x.id+':'+x.reason)};
+      skipped:Object.freeze(S.skipped.slice(0,8).map(x=>x.id+':'+x.reason))};
+    Object.freeze(value);
     liteCache={skipped:S.skipped,length:S.skipped.length,reason:S.reason,
       requests:S.requests,enabled:S.enabled,disconnectAuto:S.disconnectAuto,value};
     return value;}
@@ -558,14 +634,16 @@ __esmLocal14=status;
   function summary(){
     if(summaryCache&&summaryCache.skipped===S.skipped&&
        summaryCache.length===S.skipped.length&&summaryCache.reason===S.reason&&
-       summaryCache.requests===S.requests&&summaryCache.enabled===S.enabled)
+       summaryCache.requests===S.requests&&summaryCache.enabled===S.enabled&&summaryCache.gateCalls===S.gateCalls&&summaryCache.tickBucket===Math.floor(S.ticks/10))
       return summaryCache.value;
     const wait=S.skipped.slice(0,4)
-      .map(x=>x.id+':'+x.reason+(x.title?' ('+x.title+')':'')).join(', ');
+      .map(x=>x.id+':'+x.reason+(x.title?' ('+x.title+')':'')+
+        ' '+Math.floor(Math.max(0,Date.now()-(S.skipSeen.get(x.id)?.since??Date.now()))/1000)+'s').join(', ');
     const value=('popup '+(S.enabled?S.reason:'stopped')+' · requests '+S.requests+
+      (S.gateCalls?' · gate '+S.gateHits+'/'+S.gateCalls:'')+(S.ticks?' · tick '+S.ticks+' act '+Math.round(S.requests/S.ticks*100)+'%':'')+
       (wait?' · chờ: '+wait:' · không chờ')).slice(0,240);
     summaryCache={skipped:S.skipped,length:S.skipped.length,reason:S.reason,
-      requests:S.requests,enabled:S.enabled,value};
+      requests:S.requests,enabled:S.enabled,gateCalls:S.gateCalls,tickBucket:Math.floor(S.ticks/10),value};
     return value;}
 
 

@@ -37,8 +37,8 @@ test('chết/túi đầy/chưa nhận diện: về safe ngay, bỏ qua dwell', (
   }
 });
 
-test('không nhảy preset qua lại: dwell giữ preset hiện tại', () => {
-  const r = choosePreset({ ...base, currentSinceAt: NOW - 2 * 60000, daily: { remaining: 1, unknown: 0 } });
+test('không nhảy preset qua lại: dwell giữ farm khi muốn sang boss', () => {
+  const r = choosePreset({ ...base, currentSinceAt: NOW - 2 * 60000, boss: { windowOpen: true } });
   assert.equal(r.preset, 'farm');
   assert.equal(r.heldByDwell, true);
   assert.match(r.reason, /không nhảy qua lại/);
@@ -64,4 +64,15 @@ test('ngữ cảnh thiếu: giữ preset hiện tại, không đoán; demo chạ
   assert.equal(r.preset, 'boss');
   assert.match(r.reason, /chưa đủ rõ/);
   assert.equal(choosePreset(demoPresetSnapshot(NOW)).preset, 'daily');
+});
+
+test('pin vòng 34: daily mới xuất hiện bỏ qua dwell, không giữ farm', () => {
+  const now = 1700000000000;
+  const out = choosePreset({
+    now, currentPreset: 'farm', currentSinceAt: now - 2 * 60000,
+    actor: { recognized: true, isDead: false, bagFull: false },
+    daily: { remaining: 1, unknown: 0 },
+  }, { now });
+  assert.equal(out.preset, 'daily');
+  assert.equal(out.heldByDwell, false);
 });

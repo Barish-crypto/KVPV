@@ -157,8 +157,8 @@ test('scope transitions recorded bounded, cache hits do not duplicate (lane5 r2)
   assert.equal(tr.length, 2);
   assert.equal(tr[1].kind, 'THIEN_QUAN');
   assert.equal(tr[1].inside, true);
-  tr[1].kind = 'MUTATED';
-  assert.equal(api.transitions()[1].kind, 'THIEN_QUAN', 'history is copy-on-read');
+  assert.ok(Object.isFrozen(tr[1]), 'history records frozen (r42)');
+  assert.equal(api.transitions()[1].kind, 'THIEN_QUAN');
 });
 
 test('tower inside requires entry/live agreement during transition (lane5 r3)', async () => {
@@ -282,4 +282,36 @@ test('statusLite skips nested status copy (lane5 r17)', async () => {
   assert.equal(bossReads, 0, 'lite gate never copies nested detail');
   api.status();
   assert.ok(bossReads > 0, 'full status still copies nested detail');
+});
+
+test('far inside() uses lite path, no nested copy (lane5 r34)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/00-far-scope.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(src.includes('statusLite().inside'));
+  assert.ok(!src.includes('status().inside'));
+});
+
+test('eligible/isFarRing avoid full status copy (lane5 r35)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/00-far-scope.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(src.includes('const scope=statusRaw();'));
+  assert.ok(src.includes('isFarRing(kind=statusLite().effectiveKind)'));
+});
+
+test('transition records frozen, slice copy only (lane5 r42)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/00-far-scope.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(src.includes('transitions:()=>scopeTransitions.slice()'));
+  assert.ok(src.includes('scopeTransitions.push(Object.freeze({'));
+});
+
+test('resolve shares live/entry ctx (lane5 r58)', async () => {
+  const { readFile } = await import('node:fs/promises');
+  const src = await readFile(new URL('../../esm/modules/00-far-scope.mjs',
+    import.meta.url), 'utf8');
+  assert.ok(src.includes('tower(ctx)') && src.includes('rune(ctx)'));
+  assert.ok(src.includes('truTien(ctx)') && src.includes('expedition(ctx)'));
 });

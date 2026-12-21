@@ -62,3 +62,153 @@ Cùng class RPC với `c2sGetSignAwd` (send `TXqn`, null):
 - `c2sGetAllAward(actType, id)` send `TWvY`, họ `card_rank` cùng
   `c2sGetSelfAward/GetAllScore/GetSelfScore`: thưởng xếp hạng hoạt
   động, làn event sở hữu; state qua `updAllGotAward`.
+
+### Trace GetReward/PointAward (vòng 24)
+
+- `c2sGetPointAward(arg)` send `TqgY`, họ egg/doll_rank: thưởng điểm
+  hoạt động, làn event.
+- `c2sGetReward(arg)` send `TdSY`, cùng class với `sdkBuy/askPay`:
+  UI chỉ gọi khi `buyBtn.tag==="CanGet"`, còn `"CanBuy"` đi `sdkBuy`
+  (nạp tiền). Chỉ an toàn khi chứng minh được state CanGet; tuyệt đối
+  không chạm sdkBuy. Làn event/daily sở hữu nếu làm.
+
+### Trace InviteGift/GetPkg/ItemToBag (vòng 25, khép 9 candidate)
+
+- `c2sGetInviteGift()` send `Tqji` null, client tự gọi ngay trong
+  `setup()` (fc 227): không cần bot nhận thêm.
+- `c2sGetItemToBag()` send `TMzj` null: nhận đồ về túi, không tham số;
+  candidate sạch nhưng cần state/ACK trace thêm trước khi sender.
+- `c2sGetPkg(type)` send `TmYz` (type 12/13) hoặc `TtJu`, trả về mở
+  panel 1132/1908: gói đồ có thể chứa lựa chọn, không tự mở.
+- Tổng kết 9 candidate: sạch và rõ điều kiện = DayAwd/GrowAwd;
+  client tự nhận = InviteGift; hoạt động/rank = AllAward/PointAward;
+  quảng cáo = ContinueAwd; cạnh nạp tiền = GetReward (chỉ CanGet);
+  cần trace thêm = ItemToBag; không tự mở = GetPkg.
+
+### Trace ItemToBag state/ACK (vòng 26)
+
+`c2sGetItemToBag()` chuyển đồ từ túi tạm (bag type 9, UI hiện tối đa 30
+ô, refresh khi bag-change chứa type 9) về túi chính. Điều kiện sạch:
+`getItemsByBagType(9).length > 0`. ACK chỉ báo lỗi qua tips, thành công
+thấy qua bag-change. Bot chưa đọc bag type 9 ở đâu — đồ rơi vào túi tạm
+có thể nằm đó vô hạn. Làn owner: sender khi type9 không rỗng + bounded
+retry + chờ bag-change, như module 89.
+
+## Họ req*Award/Rew* (vòng 28)
+
+Client 8 tên, bot dùng 3 (`reqSignAwd`, `reqHurtReward`,
+`reqGetDemonTowerLevelReward`); `reqSoulmateBuyMarryRewardCard` là mua,
+cấm. Chưa dùng: `c_reqEntityAwd` (send `Tmcb`, họ hồng bao tiền mặt —
+thận trọng), `reqTargetTaskAwd` (`TnxW`, nhiệm vụ mục tiêu cạnh sign),
+`reqGetRebuildReward`/`reqGetReturnTaskReward` (`TqRK`, thưởng người
+chơi quay lại, điều kiện info qua `reqRebuildInfo/reqReturnInfo`).
+Làn daily/event sở hữu nếu trace tiếp.
+
+## Họ oneKey* (vòng 29)
+
+Client 20 tên, bot tham chiếu 6: `oneKeySmelt/oneKeyResolve` (dung
+luyện qua SMELT_GUARD), `oneKeyGetAwd` (nhận thưởng), `oneKeyDelete`
+(xoá thư đã nhận), `oneKeyUp`, `oneKeyHandler` (nhãn). Chưa dùng:
+`oneKeyCompose` (ghép đồ, cần trace nguyên liệu), `oneKeyFinishEudemon`
+(hoàn thành nhanh, nghi tốn tiền — không tự gọi), `oneKeyGetVideoReward`
+(quảng cáo), `oneKeySoaring/ChangeHand/ChgSlCp/SwpSlCp` (nâng cấp/đổi
+trang bị, owner lane).
+
+## Tổng kết 30 vòng làn 15 (2026-12-21)
+
+Diff vs base `341c0a17`: 29 commit, 31 file, +1475/-290; ahead 29 /
+behind 58 origin/main. Pin làn 15: 22 file, 35 test xanh chạy chung.
+Guard dùng đồ/dung luyện fail-closed kèm stats đo được, cache config
+nhanh ~2,6x (31→12µs/check), policy status gộp 5 nguồn, 6 họ RPC nguy
+hiểm khóa invariant, ma trận 13 tên c2s, c2sGet 9/55, req-award 3/8,
+oneKey 6/20, bàn giao DayAwd/GrowAwd/ItemToBag cho làn owner.
+
+## Họ Claim (vòng 31)
+
+Client không có tên `*Claim*` nào (0/0): mọi đường nhận thưởng đi qua
+họ c2sGet*/req*Awd/oneKeyGetAwd đã rà ở vòng 20-29. Không còn họ tên
+nhận thưởng chưa phủ.
+
+## Họ c2sUp*/Upgrade (vòng 32) + không chấp kiến
+
+Client chỉ `c2sUpLvFurniture`, `c2sUpOrActivePop`; bot dùng 0. Nâng cấp
+tiêu nguyên liệu qua wrapper minified + allow-list. Theo nguyên tắc
+không chấp kiến (Abigail 2026-12-21): mọi khóa invariant trong tài liệu
+này là cổng rà soát theo bằng chứng, không phải cấm vĩnh viễn.
+
+## Bag type client (vòng 36, tri thức mới)
+
+Literal `getItemsByBagType(n)` trong client: 7 (22 lần), 5 (11), 2 (8),
+8/14 (7), 6 (5), 4 (4), 12 (3), 9/11 (2), 10/0 (1). Bot chỉ đọc literal
+{0,5} (vòng 27): các túi 7/2/14/6/4/12/10 chưa được bot rà — đồ rơi vào
+đó có thể nằm yên như túi tạm 9. Làn owner rà từng túi trước khi thêm
+sender; làn 15 giữ invariant {0,5} làm cổng rà soát.
+
+## Bag type 7 (vòng 37)
+
+Túi thưởng: chấm đỏ khi fc 307 mở và túi 7 có đồ; `getAwdState` cũng
+dựa túi 7. Bot chưa đọc — làn red-dot/event trace đường nhận.
+
+## Bag type 2 (vòng 38)
+
+Túi đá/khảm: `getStByType` + hint "Được khảm". Nguyên liệu giá trị,
+không tự tiêu; bot chưa đọc.
+
+## Bag type 14 (vòng 39)
+
+Đồ dạng trang bị vague-id (`getVagueAllId`). Chưa rõ giá trị, không tự
+tiêu; bot chưa đọc.
+
+## Bag type 6 (vòng 40)
+
+Túi chọn đồ 100 ô sắp theo phẩm chất. Sender chọn từ đây phải qua
+guard; bot chưa đọc.
+
+## Bag 4/12 (vòng 41)
+
+Bag 4: chấm đỏ 276, họ hundredDraw. Bag 12: trang bị so điểm
+`getNotGnrtScore`. Bot chưa đọc cả hai.
+
+## Census bag type đủ (vòng 42)
+
+0 vật phẩm · 2 đá khảm · 4 draw · 5 nguyên liệu · 6 chọn đồ · 7 thưởng
+· 8 thánh trang · 9 tạm · 10 best-equip · 11 thần thú · 12 trang bị
+điểm · 14 vague equip. Bot literal {0,5}, còn lại qua native list/biến.
+
+## Corpus guard (vòng 43-44)
+
+2250 chuỗi repo: chặn 37 → sửa false-positive "điểm" → 29, toàn
+true-positive.
+
+## Corpus client VN (vòng 45-46)
+
+1530 chuỗi: thẻ tuần/nhẫn cưới đã chặn; cổng SVIP mua + tiền mừng là
+tiền thật, bot không chạm.
+
+## Họ Free* (vòng 47)
+
+FreeGrowTreeCoin (TdPt) đã phủ qua moneyTree. FreeLottery chưa rõ
+state/pity — làn event trace trước khi quay.
+
+## Free* phủ sóng (vòng 48)
+
+Bot đã có freeClaimSpecs/Send + FreeGrowTreeCoin/FreeAwdRp; chỉ
+FreeLottery treo.
+
+## Chuẩn bị tổng kết 50 (vòng 49)
+
+48 commit, 36 file, +1655/-291 vs base; pin 40/40 xanh.
+
+## Tổng kết 50 vòng (2026-12-21)
+
+Guard 3 lớp fail-closed + stats, check ~4,2µs; ma trận RPC + census
+12 bag + corpus 0 FP; pin 40/40; bàn giao 4 candidate cho làn owner.
+
+## Trạng thái tích hợp (vòng 51)
+
+integrate2 chứa làn 15 tới ~vòng 42; vòng 43-50 chờ đợt kế. Chưa push,
+chưa live stats.
+
+## Guard trên origin (vòng 52)
+
+origin/main đã có item-use guard; fix 43-50 chờ tích hợp.

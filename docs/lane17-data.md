@@ -241,3 +241,62 @@ lực chiến/ngày, chạm tay/ngày, tự hồi phục, coverage (ô trống
 loại khỏi mẫu). Cảnh báo khi ngày cuối: EXP/giờ hoặc lực chiến
 tụt >=20% so trung vị, tự hồi phục thấp hơn >=10 điểm, chạm tay
 cao hơn >=2, coverage <60.
+
+## Dự báo mốc (vòng 15)
+
+`forecastMilestones({csv, snapshot, powerTarget, now})`: giờ lên
+cấp kế từ EXP còn lại / tốc độ EXP trung vị cửa sổ, ngày đạt mốc
+lực chiến từ delta/ngày trung vị. Khoảng ETA theo tứ phân vị tốc
+độ p25–p75, nới x1.25/x1.6 khi tin cậy khá/thấp (tin cậy theo số
+ngày sổ + coverage trung vị). Thiếu dữ liệu trả chưa rõ.
+
+## Báo cáo tuần + ngày bất thường (vòng 16–17)
+
+`buildWeeklyBrief({csv, snapshot, powerTarget})`: verdict một
+dòng + xu hướng trung vị/cảnh báo + dự báo mốc, một lời gọi.
+`findAnomalyDays(csv)`: gắn cờ ngày lệch >3.5 MAD theo từng chỉ
+số (chuỗi phẳng MAD=0 dùng ngưỡng tương đối 30%).
+`detectStreaks(csv)` (vòng 18): chuỗi ngày xấu liên tiếp tới ngày
+cuối sổ (EXP thấp/chạm tay/hồi phục chưa trọn/sạch), >=3 ngày
+cảnh báo hệ thống.
+Vòng 19–20: brief tuần gồm anomaly+streaks; `healthScore` điểm
+sức khoẻ 0–100 (hồi phục 30/chạm tay 25/ổn định EXP 20/coverage
+15/chuỗi xấu 10) in ở verdict brief.
+Vòng 21: `buildBriefJson` brief tuần dạng JSON version 1 cho
+dashboard/làn khác, null cho chưa rõ.
+Vòng 22–23: `healthDelta` so sức khoẻ hai cửa sổ 7 ngày kề nhau
++ nguyên nhân chính, đưa vào brief tuần và brief JSON.
+Vòng 24–25: gói tích hợp v2 catalog toàn bộ API + nguyên tắc
+KHÔNG CHẤP KIẾN (Abigail 2026-12-21); trọng số healthScore
+cấu hình được (`weights`, chuẩn hoá về 100) — giả thuyết đo được.
+Vòng 26–27: ngưỡng xu hướng cấu hình được (`thresholds`), brief/
+JSON nhận `weights`+`thresholds`+`anomalyThreshold` từ caller.
+Vòng 28–29: `suggestThresholds` ngưỡng tụt thích nghi theo MAD
+của sổ; brief `adaptiveThresholds:true`. Tri thức client mới:
+không có offlineExp/expRate/expBonus/doubleExp/worldLevel;
+`maxLevel` là độ dài fightLevelConfig (lính/hợp nhất), không
+phải trần cấp người chơi — đừng dùng làm mốc dự báo cấp.
+Vòng 30–31: helper CSV dùng chung (parseDailyRecords/csvNum/
+medianOf); snapshot bắt `fightOld` → `power.lastJump` đợt tăng
+lực gần nhất. Nguyên tắc vận hành Phật Pháp ghi vào skill.
+Tri thức client: fightNum 67 lượt, baseFight 2, pkFight 3,
+fightOld 3 (so fight>fightOld bật toast tăng lực), updFightBuyState
+là lucky-draw không liên quan lực chiến.
+Vòng 32–33: lastJump vào báo cáo ngắn; snapshot tài nguyên rơi
+xuống getItemCountById như wrapper client. Điểm áp dụng nguyên
+tắc vận hành ghi vào skill.
+Vòng 34–35: era deltaPoints (mã hoá level*100+num, notify 5060);
+sinh tồn minHpPct/deadSnapshots (curHp/maxHp/isDead, notify
+5061/5062/5063).
+Vòng 36–37: `progressByMap` gán đoạn cho map đầu đoạn, báo cáo
+nêu map EXP/giờ tốt/kém nhất. curScene là loại scene, curSceneId
+notify 5023 mới là id map.
+Vòng 38–39: chạm tay + sự cố chuẩn hoá theo giờ online ước
+(đoạn snapshot kẹp 2 giờ). onlineTime client là analytics
+retention, không phải phiên; creTime/openDay/svrTime cho tuổi
+nhân vật/ngày mở server.
+Vòng 40–41: gói tích hợp v3 (17 mục catalog); VIP đo-only
+(curSvipLv), tăng VIP cảnh báo rà soát chi tiêu.
+Vòng 42–43: cống hiến bang contri/ngày; KNB/Tiên Ngọc giảm cảnh
+báo rà soát chi tiêu. _Y$[8]=copper [9]=zq [10]=contri
+[11]=ttHonor, notify 5051/5048/5053.

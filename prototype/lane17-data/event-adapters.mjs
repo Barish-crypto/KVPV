@@ -460,7 +460,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 1;
+export const INTEGRATION_VERSION = 3;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -518,6 +518,25 @@ export function buildIntegrationPack() {
       sourceErrors: 'nguồn hỏng (báo cáo vẫn chạy với nguồn còn lại)',
       events: 'event đã khử trùng, sắp theo thời gian',
       report: 'text báo cáo đầy đủ sẵn sàng gửi',
+    },
+    api: {
+      collect: 'collectAndReport(sources, options) — gom 6 nguồn + validation/coverage/csv/report',
+      validate: 'validateIntegrationInput(sources) — kiểm schema trước pipeline',
+      coverage: 'coverageScore({snapshots, events, collected, sourceErrors, now}) — độ phủ 0-100',
+      dailyCsv: 'buildDailyCsv(buckets) / mergeDailyCsv(old, new) — sổ ngày tích luỹ',
+      trend: 'summarizeDailyCsv(csv) — trung vị 7 ngày + cảnh báo tụt',
+      forecast: 'forecastMilestones({csv, snapshot, powerTarget}) — ETA cấp/lực chiến + tin cậy',
+      brief: 'buildWeeklyBrief({csv, snapshot, powerTarget}) — báo cáo tuần một trang',
+      briefJson: 'buildBriefJson(...) — brief JSON v1 máy đọc',
+      anomaly: 'findAnomalyDays(csv) — ngày lệch >3.5 MAD',
+      streaks: 'detectStreaks(csv) — chuỗi ngày xấu liên tiếp',
+      health: 'healthScore(csv) / healthDelta(csv) — điểm sức khoẻ + so tuần trước',
+      adaptive: 'suggestThresholds(csv) + brief adaptiveThresholds — ngưỡng theo MAD sổ',
+      byMap: 'progressByMap(snapshots) — EXP/giờ + lực chiến theo map (curSceneId)',
+      survival: 'summary.survival {minHpPct, deadSnapshots} — curHp/maxHp/isDead',
+      online: 'human.perOnlineHour + recovery.incidentsPerOnlineHour — giờ online ước kẹp 2h/đoạn',
+      era: 'progress.era.deltaPoints — mã hoá eraLevel*100+eraNum, notify 5060',
+      principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [
       'Chỉ đọc, hàm thuần offline; chưa nối runtime, chưa thu snapshot trong tab (cần phê duyệt riêng).',
@@ -763,6 +782,31 @@ function parseCsvRows(text, delimiter) {
   return rows;
 }
 
+// Helper dùng chung (vòng 30, buông xả trùng lặp): parse sổ ngày,
+// số ô, trung vị — một định nghĩa duy nhất cho mọi hàm CSV.
+function parseDailyRecords(csv, delimiter = ',') {
+  const rows = parseCsvRows(csv, delimiter);
+  if (rows.length < 2) return [];
+  const header = rows[0].map((h) => h.trim());
+  return rows.slice(1)
+    .map((cells) => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])))
+    .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.day ?? '').trim()))
+    .sort((a, b) => String(a.day).localeCompare(String(b.day)));
+}
+
+function csvNum(record, col) {
+  const v = record?.[col];
+  return v !== '' && v !== undefined && v !== null && Number.isFinite(Number(v)) ? Number(v) : null;
+}
+
+function medianOf(values) {
+  const clean = values.filter((v) => v !== null && v !== undefined && Number.isFinite(v))
+    .sort((a, b) => a - b);
+  if (!clean.length) return null;
+  const mid = Math.floor(clean.length / 2);
+  return clean.length % 2 ? clean[mid] : (clean[mid - 1] + clean[mid]) / 2;
+}
+
 export function mergeDailyCsv(oldCsv, newCsv, { delimiter = ',' } = {}) {
   const byDay = new Map();
   let dropped = 0;
@@ -802,7 +846,12 @@ export function mergeDailyCsv(oldCsv, newCsv, { delimiter = ',' } = {}) {
 // chạm tay/ngày, tự hồi phục, coverage; ngày cuối tụt so với trung
 // vị thì cảnh báo. Trung vị kháng ngày bất thường tốt hơn trung
 // bình; ô trống bị loại khỏi mẫu, không tính 0.
-export function summarizeDailyCsv(csv, { windowDays = 7, delimiter = ',' } = {}) {
+export const DEFAULT_TREND_THRESHOLDS = {
+  dropPct: 0.2, autoRateDropPoints: 10, touchesAboveMedian: 2, coverageMin: 60,
+};
+
+export function summarizeDailyCsv(csv, { windowDays = 7, delimiter = ',', thresholds = DEFAULT_TREND_THRESHOLDS } = {}) {
+  const th = { ...DEFAULT_TREND_THRESHOLDS, ...thresholds };
   const rows = parseCsvRows(csv, delimiter);
   if (rows.length < 2) {
     return { days: 0, medians: {}, latest: null, warnings: ['Sổ CSV chưa có dòng ngày nào.'], text: 'Sổ CSV trống — chưa có xu hướng.' };
@@ -843,17 +892,17 @@ export function summarizeDailyCsv(csv, { windowDays = 7, delimiter = ',' } = {})
       warnings.push(`${label} ngày ${latest.day} tụt ${Math.round((1 - latest[name] / medians[name]) * 100)}% so với trung vị ${window.length} ngày.`);
     }
   };
-  dropWarn('expPerHour', 'EXP/giờ', 0.2);
-  dropWarn('powerDeltaPerDay', 'Lực chiến/ngày', 0.2);
+  dropWarn('expPerHour', 'EXP/giờ', th.dropPct);
+  dropWarn('powerDeltaPerDay', 'Lực chiến/ngày', th.dropPct);
   if (latest.autoRatePct !== null && medians.autoRatePct !== null
-    && latest.autoRatePct <= medians.autoRatePct - 10) {
-    warnings.push(`Tự hồi phục ngày ${latest.day} ${latest.autoRatePct}% thấp hơn trung vị ${medians.autoRatePct}% >=10 điểm.`);
+    && latest.autoRatePct <= medians.autoRatePct - th.autoRateDropPoints) {
+    warnings.push(`Tự hồi phục ngày ${latest.day} ${latest.autoRatePct}% thấp hơn trung vị ${medians.autoRatePct}% >=${th.autoRateDropPoints} điểm.`);
   }
   if (latest.humanTouchesPerDay !== null && medians.humanTouchesPerDay !== null
-    && latest.humanTouchesPerDay >= medians.humanTouchesPerDay + 2) {
-    warnings.push(`Chạm tay ngày ${latest.day} ${latest.humanTouchesPerDay} lần, cao hơn trung vị ${medians.humanTouchesPerDay} >=2.`);
+    && latest.humanTouchesPerDay >= medians.humanTouchesPerDay + th.touchesAboveMedian) {
+    warnings.push(`Chạm tay ngày ${latest.day} ${latest.humanTouchesPerDay} lần, cao hơn trung vị ${medians.humanTouchesPerDay} >=${th.touchesAboveMedian}.`);
   }
-  if (latest.coverage !== null && latest.coverage < 60) {
+  if (latest.coverage !== null && latest.coverage < th.coverageMin) {
     warnings.push(`Coverage ngày ${latest.day} chỉ ${latest.coverage}/100 — số liệu ngày này kém tin cậy.`);
   }
   const fmt = (v) => (v === null ? 'chưa rõ' : Math.round(v * 10) / 10);
@@ -863,6 +912,329 @@ export function summarizeDailyCsv(csv, { windowDays = 7, delimiter = ',' } = {})
     ...(warnings.length ? warnings.map((w) => `⚠ ${w}`) : ['Không có tụt đáng kể so với trung vị.']),
   ].join('\n');
   return { days: records.length, windowDays: window.length, medians, latest, warnings, text };
+}
+
+
+// Dự báo mốc (vòng 15): từ trung vị EXP/giờ + lực chiến/ngày của
+// sổ CSV và snapshot hiện tại, ước tính giờ lên cấp kế và ngày đạt
+// mốc lực chiến. Khoảng tin cậy lấy tứ phân vị tốc độ trong cửa sổ
+// (p25 chậm / p75 nhanh) nới thêm khi coverage thấp — dự báo phải
+// nói rõ độ chắc, thiếu dữ liệu thì trả chưa rõ thay vì bịa ngày.
+export function forecastMilestones({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), windowDays = 7, delimiter = ',' } = {}) {
+  const summary = summarizeDailyCsv(csv, { windowDays, delimiter });
+  const rows = parseCsvRows(csv, delimiter);
+  const header = rows[0]?.map((h) => h.trim()) ?? [];
+  const records = rows.slice(1)
+    .map((cells) => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])))
+    .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.day ?? '').trim()))
+    .sort((a, b) => String(a.day).localeCompare(String(b.day)))
+    .slice(-Math.max(1, windowDays));
+  const series = (col) => records
+    .map((r) => (r[col] !== '' && r[col] !== undefined && Number.isFinite(Number(r[col])) ? Number(r[col]) : null))
+    .filter((v) => v !== null)
+    .sort((a, b) => a - b);
+  const quantile = (sorted, q) => {
+    if (!sorted.length) return null;
+    const pos = (sorted.length - 1) * q;
+    const base = Math.floor(pos);
+    const rest = pos - base;
+    return sorted[base + 1] !== undefined
+      ? sorted[base] + rest * (sorted[base + 1] - sorted[base]) : sorted[base];
+  };
+  const coverage = summary.medians.coverage;
+  const confidence = summary.days >= 5 && coverage >= 85 ? 'cao'
+    : summary.days >= 3 && coverage >= 60 ? 'khá' : 'thấp';
+  const widen = confidence === 'cao' ? 1 : confidence === 'khá' ? 1.25 : 1.6;
+  const etaRange = (remaining, rates, unitMs) => {
+    const median = quantile(rates, 0.5);
+    if (remaining === null || remaining <= 0 || !median || median <= 0) return null;
+    const slow = quantile(rates, 0.25) || median;
+    const fast = quantile(rates, 0.75) || median;
+    const midUnits = remaining / median;
+    return {
+      medianUnits: Math.round(midUnits * 10) / 10,
+      lowUnits: Math.round((remaining / (fast * widen)) * 10) / 10,
+      highUnits: Math.round((remaining / (slow / widen)) * 10) / 10,
+      etaAt: new Date(now + midUnits * unitMs).toISOString(),
+      etaEarliest: new Date(now + (remaining / (fast * widen)) * unitMs).toISOString(),
+      etaLatest: new Date(now + (remaining / (slow / widen)) * unitMs).toISOString(),
+    };
+  };
+  const expRemaining = snapshot && Number.isFinite(Number(snapshot.expNeed)) && Number.isFinite(Number(snapshot.exp))
+    ? Number(snapshot.expNeed) - Number(snapshot.exp) : null;
+  const nextLevel = expRemaining !== null && expRemaining > 0
+    ? etaRange(expRemaining, series('exp_per_hour'), 3600000) : null;
+  const powerNow = snapshot ? Number(snapshot.power ?? snapshot.fight) : NaN;
+  const powerRemaining = powerTarget !== null && Number.isFinite(powerNow)
+    ? Number(powerTarget) - powerNow : null;
+  const powerGoal = powerRemaining !== null && powerRemaining > 0
+    ? etaRange(powerRemaining, series('power_delta'), 86400000) : null;
+  const lines = [`Dự báo (trung vị ${summary.windowDays} ngày, tin cậy ${confidence}):`];
+  if (nextLevel) {
+    lines.push(`· Lên cấp ${(Number(snapshot.level) || 0) + 1}: còn ${expRemaining} EXP, khoảng ${nextLevel.lowUnits}–${nextLevel.highUnits} giờ (trung vị ${nextLevel.medianUnits} giờ, ETA ${nextLevel.etaAt.slice(0, 16).replace('T', ' ')} UTC).`);
+  } else lines.push('· Lên cấp kế: chưa rõ (thiếu expNeed/EXP hiện tại hoặc tốc độ EXP).');
+  if (powerTarget !== null) {
+    lines.push(powerGoal
+      ? `· Mốc lực chiến ${powerTarget}: còn ${powerRemaining}, khoảng ${powerGoal.lowUnits}–${powerGoal.highUnits} ngày (trung vị ${powerGoal.medianUnits} ngày, ETA ${powerGoal.etaAt.slice(0, 10)}).`
+      : '· Mốc lực chiến: chưa rõ (thiếu lực chiến hiện tại/tốc độ tăng hoặc đã đạt).');
+  }
+  return { confidence, coverage, days: summary.days, nextLevel, powerGoal, text: lines.join('\n') };
+}
+
+
+// Báo cáo tuần một trang (vòng 16): ghép xu hướng trung vị +
+// cảnh báo + dự báo + độ phủ thành bản ngắn gửi Abigail, một lời
+// gọi thay vì ghép 3 hàm. Đầu brief là verdict một dòng.
+export function buildWeeklyBrief({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds = false } = {}) {
+  const effectiveThresholds = thresholds ?? (adaptiveThresholds ? suggestThresholds(csv, { delimiter }) : undefined);
+  const trend = summarizeDailyCsv(csv, { windowDays: 7, delimiter, thresholds: effectiveThresholds });
+  const forecast = forecastMilestones({ csv, snapshot, powerTarget, now, delimiter });
+  const health = healthScore(csv, { delimiter, weights });
+  const delta = healthDelta(csv, { delimiter });
+  const anomaly = findAnomalyDays(csv, { delimiter, threshold: anomalyThreshold });
+  const streaks = detectStreaks(csv, { delimiter });
+  const verdict = trend.days === 0
+    ? 'Chưa có dữ liệu sổ ngày — chưa báo cáo được.'
+    : trend.warnings.length
+      ? `Có ${trend.warnings.length} cảnh báo tụt trong ${trend.windowDays} ngày gần nhất.`
+      : `Ổn định ${trend.windowDays} ngày gần nhất, không tụt đáng kể.`;
+  const text = [
+    `📊 Báo cáo tuần KVPV (sổ ${trend.days} ngày, tới ${trend.latest?.day ?? 'chưa rõ'})`,
+    `${health.text} ${verdict}`,
+    delta.delta !== null ? delta.text : '',
+    trend.text.split('\n').slice(1).join('\n'),
+    anomaly.anomalies.length ? anomaly.text : '',
+    streaks.text,
+    forecast.text,
+  ].filter(Boolean).join('\n');
+  return { verdict, health, healthDelta: delta, trend, anomaly, streaks, forecast, text };
+}
+
+
+// Ngày bất thường (vòng 17): điểm lệch theo MAD (median absolute
+// deviation) cho từng chỉ số trong sổ — ngày nào lệch >3.5 MAD so
+// trung vị bị gắn cờ kèm chỉ số gây lệch, để soi nguyên nhân (lag,
+// kẹt, event lớn) thay vì đoán. MAD=0 (chuỗi phẳng) thì dùng
+// ngưỡng tương đối 30% trung vị.
+export function findAnomalyDays(csv, { delimiter = ',', threshold = 3.5 } = {}) {
+  const rows = parseCsvRows(csv, delimiter);
+  if (rows.length < 4) return { anomalies: [], text: 'Sổ dưới 3 ngày — chưa đủ mẫu gắn cờ bất thường.' };
+  const header = rows[0].map((h) => h.trim());
+  const records = rows.slice(1)
+    .map((cells) => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])))
+    .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.day ?? '').trim()))
+    .sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  const metrics = {
+    exp_per_hour: 'EXP/giờ', power_delta: 'lực chiến/ngày',
+    human_touches: 'chạm tay', auto_rate_pct: 'tự hồi phục %',
+  };
+  const medianOf = (values) => {
+    const sorted = [...values].sort((a, b) => a - b);
+    const mid = Math.floor(sorted.length / 2);
+    return sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  };
+  const stats = {};
+  for (const col of Object.keys(metrics)) {
+    const values = records
+      .map((r) => (r[col] !== '' && Number.isFinite(Number(r[col])) ? Number(r[col]) : null))
+      .filter((v) => v !== null);
+    if (values.length < 3) continue;
+    const med = medianOf(values);
+    const mad = medianOf(values.map((v) => Math.abs(v - med)));
+    stats[col] = { med, mad };
+  }
+  const anomalies = [];
+  for (const record of records) {
+    const flags = [];
+    for (const [col, label] of Object.entries(metrics)) {
+      const stat = stats[col];
+      if (!stat || record[col] === '' || !Number.isFinite(Number(record[col]))) continue;
+      const value = Number(record[col]);
+      const deviation = stat.mad > 0
+        ? Math.abs(value - stat.med) / stat.mad
+        : (stat.med !== 0 && Math.abs(value - stat.med) > Math.abs(stat.med) * 0.3 ? Infinity : 0);
+      if (deviation > threshold) {
+        flags.push({ metric: col, label, value, median: stat.med, deviation: deviation === Infinity ? 'flat-series' : Math.round(deviation * 10) / 10 });
+      }
+    }
+    if (flags.length) anomalies.push({ day: record.day, flags });
+  }
+  const text = anomalies.length
+    ? anomalies.map((a) => `⚠ ${a.day}: ${a.flags.map((f) => `${f.label}=${f.value} (trung vị ${f.median})`).join('; ')}`).join('\n')
+    : 'Không có ngày bất thường trong sổ.';
+  return { anomalies, text };
+}
+
+
+// Chuỗi ngày xấu liên tiếp (vòng 18): một ngày tụt là nhiễu, ba
+// ngày liên tiếp là hệ thống. Đếm streak kết thúc ở ngày cuối sổ:
+// EXP/giờ dưới 80% trung vị, có chạm tay, tự hồi phục <100%.
+export function detectStreaks(csv, { delimiter = ',' } = {}) {
+  const rows = parseCsvRows(csv, delimiter);
+  if (rows.length < 2) return { streaks: {}, warnings: [], text: 'Sổ trống — chưa có chuỗi ngày.' };
+  const header = rows[0].map((h) => h.trim());
+  const records = rows.slice(1)
+    .map((cells) => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])))
+    .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.day ?? '').trim()))
+    .sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  const numOf = (r, col) => (r[col] !== '' && r[col] !== undefined && Number.isFinite(Number(r[col])) ? Number(r[col]) : null);
+  const expValues = records.map((r) => numOf(r, 'exp_per_hour')).filter((v) => v !== null).sort((a, b) => a - b);
+  const expMedian = expValues.length
+    ? expValues[Math.floor(expValues.length / 2)] : null;
+  const streak = (predicate) => {
+    let count = 0;
+    for (let i = records.length - 1; i >= 0; i -= 1) {
+      if (!predicate(records[i])) break;
+      count += 1;
+    }
+    return count;
+  };
+  const streaks = {
+    lowExp: expMedian ? streak((r) => { const v = numOf(r, 'exp_per_hour'); return v !== null && v < expMedian * 0.8; }) : 0,
+    humanTouch: streak((r) => (numOf(r, 'human_touches') ?? 0) > 0),
+    imperfectRecovery: streak((r) => { const v = numOf(r, 'auto_rate_pct'); return v !== null && v < 100; }),
+    clean: streak((r) => (numOf(r, 'human_touches') ?? 0) === 0
+      && (numOf(r, 'auto_rate_pct') === null || numOf(r, 'auto_rate_pct') === 100)),
+  };
+  const warnings = [];
+  if (streaks.lowExp >= 3) warnings.push(`EXP/giờ dưới 80% trung vị ${streaks.lowExp} ngày liên tiếp — kiểm tra train/event chiếm giờ.`);
+  if (streaks.humanTouch >= 3) warnings.push(`Có chạm tay ${streaks.humanTouch} ngày liên tiếp — tự chủ đang giảm.`);
+  if (streaks.imperfectRecovery >= 3) warnings.push(`Tự hồi phục chưa trọn ${streaks.imperfectRecovery} ngày liên tiếp — soi incident unresolved.`);
+  const text = [
+    `Chuỗi ngày tới ${records[records.length - 1].day}: EXP thấp ${streaks.lowExp} · chạm tay ${streaks.humanTouch} · hồi phục chưa trọn ${streaks.imperfectRecovery} · sạch ${streaks.clean}.`,
+    ...(warnings.length ? warnings.map((w) => `⚠ ${w}`) : []),
+  ].join('\n');
+  return { streaks, warnings, text };
+}
+
+
+// Điểm sức khoẻ bot (vòng 20): một con số 0-100 tổng hợp tự hồi
+// phục 30 + chạm tay 25 + ổn định EXP 20 + coverage 15 + không
+// chuỗi xấu 10, từ trung vị/streak sổ CSV. Brief tuần in điểm này
+// ở verdict để liếc một giây biết tuần tốt hay xấu.
+export const DEFAULT_HEALTH_WEIGHTS = { recovery: 30, touches: 25, expStability: 20, coverage: 15, streaks: 10 };
+
+export function healthScore(csv, { delimiter = ',', weights = DEFAULT_HEALTH_WEIGHTS } = {}) {
+  const w = { ...DEFAULT_HEALTH_WEIGHTS, ...weights };
+  const totalWeight = Object.values(w).reduce((a, b) => a + b, 0) || 100;
+  const trend = summarizeDailyCsv(csv, { windowDays: 7, delimiter });
+  if (!trend.days) return { score: null, grade: 'chưa rõ', parts: {}, text: 'Sức khoẻ bot: chưa rõ (sổ trống).' };
+  const streaks = detectStreaks(csv, { delimiter }).streaks;
+  const m = trend.medians;
+  const recovery = m.autoRatePct === null ? w.recovery / 2 : w.recovery * m.autoRatePct / 100;
+  const touches = m.humanTouchesPerDay === null ? w.touches / 2
+    : Math.max(0, w.touches - m.humanTouchesPerDay * (w.touches / 3));
+  const expStability = trend.latest.expPerHour !== null && m.expPerHour > 0
+    ? w.expStability * Math.min(1, trend.latest.expPerHour / m.expPerHour) : w.expStability / 2;
+  const coverage = m.coverage === null ? w.coverage / 2 : w.coverage * m.coverage / 100;
+  const streakPenalty = Math.min(w.streaks,
+    (streaks.lowExp >= 3 ? w.streaks * 0.4 : 0) + (streaks.humanTouch >= 3 ? w.streaks * 0.3 : 0)
+    + (streaks.imperfectRecovery >= 3 ? w.streaks * 0.3 : 0));
+  const rawParts = { recovery, touches, expStability, coverage, streaks: w.streaks - streakPenalty };
+  const parts = Object.fromEntries(Object.entries(rawParts)
+    .map(([k, v]) => [k, Math.round(v * 100 / totalWeight)]));
+  const score = Math.round(Object.values(rawParts).reduce((a, b) => a + b, 0) * 100 / totalWeight);
+  const grade = score >= 85 ? 'tốt' : score >= 65 ? 'khá' : score >= 45 ? 'yếu' : 'xấu';
+  return { score, grade, parts, text: `Sức khoẻ bot: ${score}/100 (${grade}).` };
+}
+
+
+// Brief dạng máy đọc (vòng 21): cùng nội dung brief tuần nhưng
+// JSON phẳng cho dashboard/làn khác tiêu thụ, version hoá để đổi
+// schema không vỡ consumer. Chỉ số chưa rõ là null.
+export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds } = {}) {
+  const brief = buildWeeklyBrief({ csv, snapshot, powerTarget, now, delimiter, weights, thresholds, anomalyThreshold, adaptiveThresholds });
+  return {
+    version: 1,
+    generatedAt: new Date(now).toISOString(),
+    health: brief.health.score === null ? null
+      : { score: brief.health.score, grade: brief.health.grade, parts: brief.health.parts },
+    verdict: brief.verdict,
+    healthDelta: brief.healthDelta.delta === null ? null : {
+      delta: brief.healthDelta.delta,
+      previousScore: brief.healthDelta.previous.score,
+      partDeltas: brief.healthDelta.partDeltas,
+      driver: brief.healthDelta.driver,
+    },
+    days: brief.trend.days,
+    latestDay: brief.trend.latest?.day ?? null,
+    medians: brief.trend.medians,
+    latest: brief.trend.latest,
+    warnings: brief.trend.warnings,
+    anomalies: brief.anomaly.anomalies,
+    streaks: brief.streaks.streaks,
+    forecast: {
+      confidence: brief.forecast.confidence,
+      nextLevel: brief.forecast.nextLevel,
+      powerGoal: brief.forecast.powerGoal,
+    },
+  };
+}
+
+
+// So sức khoẻ tuần này với tuần trước (vòng 22): cắt sổ thành hai
+// cửa sổ 7 ngày kề nhau, chấm healthScore từng cửa sổ, delta từng
+// thành phần và nguyên nhân chính (thành phần đổi nhiều nhất).
+export function healthDelta(csv, { delimiter = ',' } = {}) {
+  const rows = parseCsvRows(csv, delimiter);
+  if (rows.length < 3) {
+    return { current: null, previous: null, delta: null, partDeltas: {}, driver: null, text: 'Sổ dưới 2 ngày — chưa so được tuần.' };
+  }
+  const header = rows[0];
+  const dayIdx = header.findIndex((h) => h.trim() === 'day');
+  const records = rows.slice(1)
+    .filter((cells) => /^\d{4}-\d{2}-\d{2}$/.test(String(cells[dayIdx] ?? '').trim()))
+    .sort((a, b) => String(a[dayIdx]).localeCompare(String(b[dayIdx])));
+  const toCsv = (slice) => [header, ...slice]
+    .map((cells) => cells.map((c) => (/["\n]/.test(c) || c.includes(delimiter) ? `"${c.replace(/"/g, '""')}"` : c)).join(delimiter))
+    .join('\n');
+  const currentRows = records.slice(-7);
+  const previousRows = records.slice(-14, -7);
+  const current = healthScore(toCsv(currentRows), { delimiter });
+  if (!previousRows.length) {
+    return { current, previous: null, delta: null, partDeltas: {}, driver: null, text: `Sức khoẻ tuần này ${current.score}/100 — chưa có tuần trước để so.` };
+  }
+  const previous = healthScore(toCsv(previousRows), { delimiter });
+  const labels = { recovery: 'tự hồi phục', touches: 'chạm tay', expStability: 'ổn định EXP', coverage: 'coverage', streaks: 'chuỗi xấu' };
+  const partDeltas = {};
+  for (const key of Object.keys(labels)) {
+    partDeltas[key] = (current.parts[key] ?? 0) - (previous.parts[key] ?? 0);
+  }
+  const driverKey = Object.entries(partDeltas)
+    .sort((a, b) => Math.abs(b[1]) - Math.abs(a[1]))[0];
+  const delta = current.score - previous.score;
+  const driver = driverKey && driverKey[1] !== 0
+    ? { part: driverKey[0], label: labels[driverKey[0]], delta: driverKey[1] } : null;
+  const sign = (v) => (v > 0 ? `+${v}` : `${v}`);
+  const text = `Sức khoẻ ${previous.score} → ${current.score} (${sign(delta)}) so tuần trước`
+    + (driver ? `, nguyên nhân chính: ${driver.label} ${sign(driver.delta)}.` : ', không thành phần nào đổi.');
+  return { current, previous, delta, partDeltas, driver, text };
+}
+
+
+// Ngưỡng thích nghi từ chính dữ liệu (vòng 28, không chấp kiến +
+// vô thường): độ biến động thật của chuỗi quyết định ngưỡng cảnh
+// báo, thay vì số cố định. dropPct = k * MAD/trung vị của
+// EXP/giờ, kẹp [min, max]; chuỗi phẳng/thiếu mẫu quay về mặc định.
+export function suggestThresholds(csv, { delimiter = ',', k = 3, min = 0.05, max = 0.5 } = {}) {
+  const values = parseDailyRecords(csv, delimiter)
+    .map((r) => csvNum(r, 'exp_per_hour'))
+    .filter((v) => v !== null && v > 0);
+  if (values.length < 4) {
+    return { ...DEFAULT_TREND_THRESHOLDS, basis: 'default', samples: values.length };
+  }
+  const med = medianOf(values);
+  const mad = medianOf(values.map((v) => Math.abs(v - med)));
+  const relMad = med > 0 ? mad / med : 0;
+  const dropPct = Math.min(max, Math.max(min, k * relMad));
+  return {
+    ...DEFAULT_TREND_THRESHOLDS,
+    dropPct: Math.round(dropPct * 1000) / 1000,
+    basis: relMad === 0 ? 'flat-clamped-min' : 'mad',
+    samples: values.length,
+    medianExpPerHour: med,
+    relMad: Math.round(relMad * 1000) / 1000,
+  };
 }
 
 // CLI: node prototype/lane17-data/event-adapters.mjs <file.json>

@@ -259,7 +259,7 @@ function analyze(newText, oldText, botPaths, contracts) {
   }
   broken.sort((a, b) => b.refs - a.refs);
   const top = [...botPaths].sort((a, b) => b[1] - a[1]).slice(0, 40)
-    .map(([p, refs]) => ({ path: p, refs, literalInNew: newText.includes(p) }));
+    .map(([p, refs]) => ({ path: p, refs, literalInNew: newText.includes(p), covered: !!COVERED[p] }));
   const report = {
     botPaths: botPaths.size,
     botRefs: totalRefs,
@@ -410,9 +410,7 @@ function analyze(newText, oldText, botPaths, contracts) {
     + 50 * (report.contracts?.missingOpcodes.length ?? 0)
     + 10 * ((report.contracts?.missingEventIds.length ?? 0)
       + (report.contracts?.missingPanelIds.length ?? 0));
-  report.driftLevel = report.driftScore === 0 ? 'none'
-    : report.driftScore < 50 ? 'minor'
-    : report.driftScore < 200 ? 'major' : 'critical';
+  report.driftLevel = driftLevelOf(report.driftScore);
   return report;
 }
 
@@ -425,6 +423,11 @@ function manifestCheck(manifest, botPaths) {
     issues.push(`manifest ${manifest.distinctNativePaths} đường ≠ scan ${botPaths.size} (lệch ${Math.abs(manifest.distinctNativePaths-botPaths.size)})`);
   if (manifest.totalRefs !== totalRefs)
     issues.push(`manifest ${manifest.totalRefs} lượt ≠ scan ${totalRefs} (lệch ${Math.abs(manifest.totalRefs-totalRefs)})`);
+  // Vòng 107: kiểm chéo từng topHook, không chỉ tổng.
+  for (const h of manifest.topHooks ?? []) {
+    const got = botPaths.get(h.path) ?? 0;
+    if (got !== h.refs) issues.push(`manifest topHook ${h.path} ${h.refs} ≠ scan ${got}`);
+  }
   return issues;
 }
 
@@ -508,4 +511,43 @@ function main(argv) {
 }
 
 if (require.main === module) process.exit(main(process.argv.slice(2)));
-module.exports = { scanBotPaths, scanBotContracts, contractPresence, indexBundle, analyze, verdict, manifestCheck, auxCheck, ANCHORS, AUX_ANCHORS, BARE_CONTRACTS, COVERED };
+// Vòng 99: phân loại đuôi chưa covered — cố ý bỏ, không phải quên.
+const TAIL_REASONS = {
+  '_ft._HZ': 'pingZhi trùng prototype', '_ft._RZ': 'pingZhi trùng prototype',
+  '_ft._GZ': 'pingZhi trùng prototype', '_ft._FZ': 'pingZhi trùng prototype',
+  '_ft._JZ': 'equipIds trùng prototype', '_ft._iSn': 'pingZhi trùng prototype',
+  '_Ba._CP._K1i._E1i': 'panel class generic',
+  '_Ba._dat._PYn': 'anchor rỗng', '_Ba._LJ._eBi': 'anchor rỗng',
+  '_Ba._LJ._fBi': 'anchor rỗng', '_Ba._Ytt._yti': 'anchor rỗng',
+  '_ft._Xpt': 'anchor rỗng', '_ft._sbt': 'anchor rỗng',
+  '_Ba._R1a': 'model daily-sign chưa anchor tách',
+  '_Ba._S5n': 'api daily-sign chưa anchor tách',
+  '_Ba._We._Oe': 'lilian-team fr model chưa anchor tách',
+};
+// Vòng 113: rủi ro đuôi theo lượt gọi (refs) — refs càng cao càng nguy.
+const TAIL_RISK = { '_ft._HZ':2,'_ft._RZ':2,'_ft._GZ':2,'_ft._FZ':2,
+  '_Ba._CP._K1i._E1i':2,'_ft._JZ':1,'_Ba._dat._PYn':1,'_Ba._LJ._eBi':1,
+  '_Ba._LJ._fBi':1,'_Ba._Ytt._yti':1,'_ft._Xpt':1,'_ft._iSn':1,
+  '_ft._sbt':1,'_Ba._R1a':1,'_Ba._S5n':1,'_Ba._We._Oe':2 };
+// Vòng 114: anchor theo nhóm module để biết mất anchor nào đau đâu.
+const ANCHOR_GROUPS = {
+  user: ['actorId','isDead','selectTar','selectSkill','skills','cooldowns','curLv'],
+  scene: ['curSceneId','intoSce','isInMission','rqEtScene','swpCpy','getStageById'],
+  panel: ['openByActionId','isOpened','window_WinMgr','openPanelByPanelId'],
+  bag: ['curWare','getItemCountById','getItemsByBagType','getCfgById'],
+  role: ['currentID','getRole','getRoles','getConfigVersion','Laya'],
+};
+// Vòng 116 (không chấp kiến): đào lại prototype pingZhi thấy combo
+// method khác nhau từng leaf — giả định "không tách được" cần xét lại
+// khi có bằng chứng decoy, chưa đủ chắc để mở resolver ngay.
+const TAIL_EVIDENCE = {
+  '_ft._HZ': ['getShowIds','towerDefensePer','getCrossPvpSkillId'],
+  '_ft._RZ': ['getActivateCfgByShowId','getHuanhuaCfgByIdAndLev'],
+  '_ft._GZ': ['attrs','getShowIds','towerDefensePer'],
+  '_ft._FZ': ['attrs','getSkinCfgByType','getHuanhuaCfgByIdAndLev'],
+  '_ft._iSn': ['getShowIds','getSkinCfgByType','towerDefensePer'],
+};
+function driftLevelOf(score) {
+  return score === 0 ? 'none' : score < 50 ? 'minor' : score < 200 ? 'major' : 'critical';
+}
+module.exports = { driftLevelOf, TAIL_REASONS, TAIL_RISK, ANCHOR_GROUPS, TAIL_EVIDENCE, scanBotPaths, scanBotContracts, contractPresence, indexBundle, analyze, verdict, manifestCheck, auxCheck, ANCHORS, AUX_ANCHORS, BARE_CONTRACTS, COVERED };

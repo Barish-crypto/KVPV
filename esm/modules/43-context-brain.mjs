@@ -558,7 +558,13 @@ __esmLocal1=activity;
       reason:anomalies.length?'anomalies_present':'nominal',
       state,progress,combat,anomalies,confidence:anomalies.length?'reduced':'nominal'};
     analyseCache.at=at;analyseCache.actor=current;
-    analyseCache.skip=options?.skipEventHold===true;analyseCache.value=value;
+    analyseCache.skip=options?.skipEventHold===true;
+    // state/anomalies are cloned per read; progress/combat are shared —
+    // freeze them instead of cloning more (measured: 0 extra allocation).
+    if(progress)Object.freeze(progress);
+    if(combat){if(Array.isArray(combat.hints))Object.freeze(combat.hints);
+      Object.freeze(combat);}
+    analyseCache.value=value;
     return {...value,state:cloneSnapshot(state),
       anomalies:value.anomalies.map(item=>({...item,evidence:item.evidence.slice()}))};
   }
@@ -680,7 +686,9 @@ __esmLocal1=activity;
       unk(ctx.panels.unknownReason||'panels_unknown'))+
       (ctx.panels.popupSkipped?.length?' · popup chờ: '+ctx.panels.popupSkipped.join(','):'')+
       (ctx.panels.stuck?.length?' · Panel kẹt: '+ctx.panels.stuck
-        .map(s=>s.id+' '+Math.round(s.openForMs/1000)+'s').join(','):''));
+        .map(s=>s.id+' '+Math.round(s.openForMs/1000)+'s'+(ctx.panels.layers?.[s.id]!=null?' L'+ctx.panels.layers[s.id]:'')+(ctx.panels.types?.[s.id]===2?' dialog':ctx.panels.types?.[s.id]===1?' panel':'')).join(','):'')+
+      ((ctx.panels.popupSkipped?.length||ctx.panels.stuck?.length)&&ctx.panels.popupGate?
+        ' · '+ctx.panels.popupGate:''));
     const leaseSeg=[];
     if(ctx.leases.scene?.owner)leaseSeg.push('scene:'+ctx.leases.scene.owner);
     for(const [lane,row] of Object.entries(ctx.leases.combatLanes||{}))
@@ -878,16 +886,21 @@ __esmLocal1=activity;
         // HUD panels (1,2,3,4,5,28,692 in live log) stay open permanently
         // and sit in native isPowerModeUnClose; never report them stuck.
         const unclose=panels.open.filter(id=>{try{return ui.isPowerModeUnClose?.(id)===true;}catch(_){return false;}});
-        panelsCache={at:seenAt,actor:current,value:panels.open.slice(),firstSeen,showed,unclose};
+        const layers={},types={};for(const id of panels.open){try{const inst=ui.getPanelById?.(id)||ui.getDialogById?.(id);
+          if(Number.isFinite(inst?.layer))layers[id]=inst.layer;
+          const cfg=ui.getWindowConfigById?.(id);
+          if(cfg&&(cfg[1]===1||cfg[1]===2))types[id]=cfg[1];}catch(_){}}
+        panelsCache={at:seenAt,actor:current,value:panels.open.slice(),firstSeen,showed,unclose,layers,types};
       }else{panels.unknownReason='ui_open_table_unavailable';
         miss('panels','ui_open_table_unavailable');}
     }catch(_){panels.unknownReason='ui_open_table_error';miss('panels','ui_open_table_error');}
     // Popup chờ người chơi (skip vì phí/không xác minh): statusLite rẻ của 22,
     // để dòng context tự nói panel nào kẹt vì sao thay vì chỉ liệt kê id mở.
-    panels.popupSkipped=[];panels.popupReason=null;
+    panels.popupSkipped=[];panels.popupReason=null;panels.popupGate=null;
     try{const lite=W.KVPV_CONFIRM_POPUPS?.statusLite?.();
       if(lite&&typeof lite==='object'){panels.popupReason=textOf(lite.reason,40)||null;
-        if(Array.isArray(lite.skipped))panels.popupSkipped=lite.skipped.slice(0,8).map(s=>textOf(s,60));}
+        if(Array.isArray(lite.skipped))panels.popupSkipped=lite.skipped.slice(0,8).map(s=>textOf(s,60));
+        if(Number.isFinite(lite.ticks))panels.popupGate='gate '+(lite.gateHits||0)+'/'+(lite.gateCalls||0)+' tick '+lite.ticks;}
     }catch(_){}
     // Panel mở liên tục >60s (không phải user đang mở) = kẹt chẩn đoán:
     // chỉ nêu tên trong log, không tự đóng ngoài các nhánh 22 đã sở hữu.
@@ -900,7 +913,8 @@ __esmLocal1=activity;
         const openForMs=Date.now()-(panelsCache.firstSeen?.[id]||Date.now());
         if(openForMs>60000)panels.stuck.push({id,openForMs});
       }
-    panels.labels={};panels.openForMs={};
+    panels.labels={};panels.openForMs={};panels.layers=panelsCache.actor===current?{...(panelsCache.layers||{})}:{};
+    panels.types=panelsCache.actor===current?{...(panelsCache.types||{})}:{};
     if(panels.open)for(const id of panels.open){
       if(PANEL_LABELS[id])panels.labels[id]=PANEL_LABELS[id];
       const since=panelsCache.actor===current?panelsCache.firstSeen?.[id]:null;
@@ -938,6 +952,13 @@ __esmLocal1=activity;
       (questFirst.blocking||[]).map(b=>b.source+':'+b.id).join(','),buildId,
       missing.map(m=>m.field).join(',')]);
     if(quality!=='unavailable'){contextCache.at=at;contextCache.actor=current;
+      // Cached reads shallow-copy the top level; freeze the panels nest so
+      // a caller mutating panels.open cannot corrupt the shared cache.
+      if(panels){for(const k of ['open','stuck','popupSkipped'])
+        if(Array.isArray(panels[k]))Object.freeze(panels[k]);
+        for(const k of ['labels','openForMs','layers','types'])
+          if(panels[k]&&typeof panels[k]==='object')Object.freeze(panels[k]);
+        Object.freeze(panels);}
       contextCache.value=value;}
     return {...value};
   }
@@ -1054,6 +1075,12 @@ __esmLocal1=activity;
         'quest_first_unfinished_quest',
       blocking,deferred,excluded,doneCount,sources,missing};
     if(current===actor){remainingCache.at=at;remainingCache.actor=current;
+      // Cached reads shallow-copy; freeze buckets so a caller mutating
+      // blocking/deferred cannot corrupt the quest-first gate cache.
+      for(const bucket of [blocking,deferred,excluded,missing]){
+        for(const item of bucket)Object.freeze(item);
+        Object.freeze(bucket);}
+      Object.freeze(sources);
       remainingCache.value=value;}
     return value;
   }
@@ -1235,7 +1262,7 @@ __esmLocal1=activity;
     if(at-heartbeatState.lastAt<Math.max(1000,Number(contextEngine.sampleMs)||5000))return null;
     heartbeatState.lastAt=at;
     const ctx=context();
-    const row={at,signature:ctx.signature,line:ctx.line,quality:ctx.quality};
+    const row=Object.freeze({at,signature:ctx.signature,line:ctx.line,quality:ctx.quality});
     heartbeatRing.push(row);
     const cap=Math.max(1,Math.min(600,Number(contextEngine.maxSamples)||60));
     if(heartbeatRing.length>cap)heartbeatRing.splice(0,heartbeatRing.length-cap);

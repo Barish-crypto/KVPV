@@ -18,7 +18,7 @@ test('nextBoss unifies beast and team ETAs, nearest first', () => {
 });
 
 test('three watchdog rests shrink train cap from 2 slices to 1', () => {
-  assert.match(farm, /const maxSlices=\(\(\(F\.watchdogRests\|\|0\)>=3\|\|\(F\.downStreak\|\|0\)>=3\|\|\(F\.gradeTransitions\|\|0\)>=5\)&&\(F\.upStreak\|\|0\)<3&&\(F\.stableRuns\|\|0\)<3\)\?1:FARM_MAX_SLICES;/);
+  assert.match(farm, /const maxSlices=\(\(\(F\.watchdogRests\|\|0\)>=3\|\|\(F\.downStreak\|\|0\)>=3\|\|\(F\.gradeTransitions\|\|0\)>=5\|\|\(\(F\.rests\|\|0\)>=4&&\(\(F\.watchdogRests\|\|0\)\+\(F\.ratioRests\|\|0\)\)\/F\.rests>0\.5\)\|\|\(F\.verdictChanges\|\|0\)>=5\)&&\(F\.upStreak\|\|0\)<3&&\(F\.stableRuns\|\|0\)<3\)\?1:FARM_MAX_SLICES;/);
   assert.match(farm, /if\(F\.slices>=maxSlices\)\{F\.rests\+\+;/);
 });
 

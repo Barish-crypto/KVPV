@@ -70,7 +70,7 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV1(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),storageKey='KVPV_LILIAN_TEAM_REWARDS_V1_'+actor;
-  const S={enabled:true,timer:null,lastClaim:0,sentAt:[],locks:new Map(),retryCounts:new Map(),exhausted:new Set(),exhaustedAt:new Map(),acked:0,reason:'waiting_models',lastError:'',day:''};
+  const S={enabled:true,timer:null,lastClaim:{lian:0,team:0},sentAt:[],locks:new Map(),retryCounts:new Map(),exhausted:new Set(),exhaustedAt:new Map(),acked:0,reason:'waiting_models',lastError:'',day:''};
   // Task ids repeat daily; exhausted/retry state must not leak across days
   // in a tab that stays open (or in sessionStorage after a reload).
   const dayKey=()=>new Date(Date.now()+7*3600000).toISOString().slice(0,10);
@@ -104,11 +104,14 @@ __esmLocal10=ack;
   function candidates(){
     const out=[],l=lian(),lr=lianRpc(),tm=team(),tr=teamRpc();
     if(l&&lr){
-      if(Array.isArray(l.tasks))for(const row of l.tasks){
+      if(Array.isArray(l.tasks)){
+      const present=new Set(l.tasks.map(r=>Number(r?.[0])));
+      for(const k of [...S.locks.keys()])if(k.startsWith('lian-task:')&&!present.has(Number(k.slice(10))))ack(k);
+      for(const row of l.tasks){
         const id=Number(row?.[0]);if(Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[1])===2)ack('lian-task:'+id);
         if(red(17)&&typeof lr.getLiLianTaskAward==='function'&&Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[1])===1)
           out.push({key:'lian-task:'+id,kind:'lian_task',id,ready:true,run:__captureESMFunction((__esmLocal12=(()=>lr.getLiLianTaskAward(id))),"run")});
-      }
+      }}
       const daily=Number(l.getOtherValue?.(3))===1;
       const tier=Number(l.getOtherValue?.(2));
       const dailyLock=S.locks.get('lian-daily');
@@ -119,16 +122,66 @@ __esmLocal10=ack;
       if(Number.isFinite(tier))S.lastTier=tier;
       if(daily&&red(17)&&typeof lr.getLiLianDayAward==='function')out.push({key:'lian-daily',kind:'lian_daily',tier,ready:true,run:__captureESMFunction((__esmLocal13=(()=>lr.getLiLianDayAward())),"run")});
     }
-    if(tm&&tr&&Array.isArray(tm.fightTeamCopyAchievement))for(const row of tm.fightTeamCopyAchievement){
+    if(tm&&tr&&Array.isArray(tm.fightTeamCopyAchievement)){
+      const present=new Set(tm.fightTeamCopyAchievement.map(r=>Number(r?.[0])));
+      for(const k of [...S.locks.keys()])if(k.startsWith('team-achievement:')&&!present.has(Number(k.slice(17))))ack(k);
+      for(const row of tm.fightTeamCopyAchievement){
       const id=Number(row?.[0]);if(Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===2)ack('team-achievement:'+id);
       if(red(408)&&typeof tr.GetFightTeamCopyAchievementReward==='function'&&Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
         out.push({key:'team-achievement:'+id,kind:'team_achievement',id,ready:true,run:__captureESMFunction((__esmLocal14=(()=>tr.GetFightTeamCopyAchievementReward(id))),"run")});
-    }
+    }}
     const taskRows=tm?._wzn&&typeof tm._wzn==='object'?Object.values(tm._wzn):[];
     if(tm&&tr)for(const row of taskRows){
       const id=Number(row?.[0]);if(Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===2)ack('team-task:'+id);
       if(red(407)&&typeof tr.GetFightTeamCopyTaskReward==='function'&&Array.isArray(row)&&Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
         out.push({key:'team-task:'+id,kind:'team_task',id,ready:true,run:__captureESMFunction((__esmLocal15=(()=>tr.GetFightTeamCopyTaskReward(id))),"run")});
+    }
+    // Tiên Minh blessing (client: dialInfo[2] truthy = claimable,
+    // getBlsAward TrhP no arg; ACK when dialInfo[2] clears).
+    const fm=W._Ba?._We?._eJ?.inst,fr=W._Ba?._We?._Oe?.inst;
+    if(fm&&fr&&Array.isArray(fm.dialInfo)){
+      if(!fm.dialInfo[2])ack('guild-blessing');
+      else if(fm.fctId&&typeof fr.getBlsAward==='function')
+        out.push({key:'guild-blessing',kind:'team_blessing',ready:true,run:()=>fr.getBlsAward()});
+    }
+    // Tiên Minh ht awards (client: thresholds faction_boss_award
+    // cfg[lv][1], claimable idx not in hrtAwardLst && ht>=thr &&
+    // fctId && curLv-1>=65, getHtAward(idx) TMAo).
+    if(fm&&fr&&Array.isArray(fm.hrtAwardLst)&&typeof fr.getHtAward==='function'){
+      const rows=W._Sa?.getCfg?.('faction_boss_award');
+      const cfg=Array.isArray(rows)?rows.find(r=>Number(r?.[0])===Number(fm.lv)):null;
+      const thr=Array.isArray(cfg?.[1])?cfg[1]:[];
+      for(let i=0;i<thr.length;i++){
+        if(fm.hrtAwardLst.includes(i)){ack('guild-ht:'+i);continue;}
+        if(fm.fctId&&Number(W._Ba?._Co?._Mo?.ins?.curLv)-1>=65&&Number(fm.ht)>=Number(thr[i]))
+          out.push({key:'guild-ht:'+i,kind:'team_ht',id:i,ready:true,run:()=>fr.getHtAward(i)});
+      }
+    }
+    // Tiên Minh dial free turns dialInfo[3]: spin fctTurn(1) only
+    // while free turns remain, never the item turn (cfg36030).
+    if(fm&&fr&&Array.isArray(fm.dialInfo)&&typeof fr.fctTurn==='function'){
+      const free=Number(fm.dialInfo[3]);
+      for(const k of [...S.locks.keys()])if(k.startsWith('guild-dial:')&&free<Number(k.slice(11)))ack(k);
+      if(fm.fctId&&Number.isSafeInteger(free)&&free>0)
+        out.push({key:'guild-dial:'+free,kind:'team_dial',ready:true,run:()=>fr.fctTurn(1)});
+    }
+    // Tiên Minh own treasure boxes: rows [id,owner,...,state@5],
+    // state 4 award ready -> getBoxAward([id]). openBox costs an
+    // item (cfg36019) and is never sent.
+    // tpBox = assisted boxes (row[8]=helper actor), same state-4
+    // award claim as own boxes.
+    const boxRows=[...(Array.isArray(fm?.mineBoxLst)?fm.mineBoxLst:[]),
+      ...(Array.isArray(fm?.tpBox)?fm.tpBox:[])];
+    if(fm&&fr&&typeof fr.getBoxAward==='function'){
+      const present=new Set(boxRows.map(r=>String(r?.[0])));
+      for(const k of [...S.locks.keys()])if(k.startsWith('guild-box:')&&!present.has(k.slice(10)))ack(k);
+      const seenBox=new Set();
+      for(const row of boxRows){
+        const id=row?.[0];
+        if(Number(row?.[5])===4&&id!==undefined&&id!==null&&!seenBox.has(String(id))){
+          seenBox.add(String(id));
+          out.push({key:'guild-box:'+id,kind:'team_box',id,ready:true,run:()=>fr.getBoxAward([id])});}
+      }
     }
     return out;
   }
@@ -139,6 +192,13 @@ __esmLocal11=candidates;
     if(!owned()){S.reason=actor?'actor_or_manual_guard':'waiting_actor';return;}
     try{
       const now=t();
+      // Guild ht list fetches only on panel open in native client;
+      // refresh info RPCs bounded 10m so executors never read a
+      // session-stale model.
+      const gfm=W._Ba?._We?._eJ?.inst,gfr=W._Ba?._We?._Oe?.inst;
+      if(gfm?.fctId&&gfr&&now-(S.guildRefreshAt||0)>=10*60*1000){
+        S.guildRefreshAt=now;
+        gfr.getHtAwardLst?.();gfr.getFctTurn?.();gfr.getBoxLst?.();gfr.getAstBoxLst?.();gfr.getBoxInfo?.();gfr.getFctCpInfo?.();}
       if(dayKey()!==S.day){S.day=dayKey();S.locks.clear();S.retryCounts.clear();S.exhausted.clear();S.exhaustedAt.clear();persist();}
       S.sentAt=S.sentAt.map(x=>Number.isFinite(x)?{at:x,kind:'lian'}:x).filter(x=>x&&Number.isFinite(x.at)&&now-x.at<60*60*1000);
       // A lock whose native state still says "claimable" after 30s means the
@@ -165,14 +225,23 @@ __esmLocal11=candidates;
       for(const x of pool){
         const lianKind=x.kind.startsWith('lian');
         if(S.sentAt.filter(y=>(y.kind==='lian')===lianKind).length>=(lianKind?40:12)){capped=true;continue;}
-        if(now-S.lastClaim<(lianKind?3000:9000))continue;
+        if(now-(S.lastClaim[lianKind?'lian':'team']||0)<(lianKind?3000:9000))continue;
         ready=x;break;
       }
       if(!ready){S.reason=capped?'hourly_claim_limit':'claim_cooldown';return;}
       const isLian=ready.kind.startsWith('lian');
       const lock={kind:ready.kind,id:ready.id??null,tier:ready.tier??null,at:now,status:'waiting_server_ack'};
-      S.locks.set(ready.key,lock);S.sentAt.push({at:now,kind:isLian?'lian':'team'});S.lastClaim=now;persist();
-      try{const result=ready.run();if(result===false)throw Error('native_reward_api_returned_false');
+      S.locks.set(ready.key,lock);S.sentAt.push({at:now,kind:isLian?'lian':'team'});S.lastClaim[isLian?'lian':'team']=now;
+      // Client evidence: native getLiLianTaskAward switches to
+      // oneKeyGetAwd() (claim all) when isOpenOneKey. Mirror it: one
+      // send for every ready lian task, all rows locked for ACK.
+      let run=ready.run;
+      const lianTasks=pool.filter(x=>x.kind==='lian_task');
+      if(ready.kind==='lian_task'&&lianTasks.length>=2&&W._ot?.ins?.isOpenOneKey===true&&typeof lianRpc()?.oneKeyGetAwd==='function'){
+        for(const x of lianTasks)if(!S.locks.has(x.key))S.locks.set(x.key,{kind:x.kind,id:x.id,at:now,status:'waiting_server_ack'});
+        run=()=>lianRpc().oneKeyGetAwd();}
+      persist();
+      try{const result=run();if(result===false)throw Error('native_reward_api_returned_false');
         S.reason='reward_requested_waiting_ack';}
       catch(e){lock.error=String(e?.message||e);S.lastError=lock.error;S.reason='reward_request_uncertain';persist();}
     }catch(e){S.lastError=String(e?.message||e);S.reason='error';}
@@ -270,6 +339,48 @@ __esmLocal20=stop;
         if(Number.isSafeInteger(id)&&id>0&&Number(row[2])===1)
           claim('team-task:'+id,'Chiến Đội nhiệm vụ '+id);
       }
+      // Guild claimables mirror candidates() gates read-only so the
+      // quest-first gate sees them (blessing/ht/dial/box).
+      const fm=W._Ba?._We?._eJ?.inst;
+      if(fm?.fctId&&Array.isArray(fm.dialInfo)){
+        if(fm.dialInfo[2])claim('guild-blessing','Tiên Minh phúc lợi');
+        const free=Number(fm.dialInfo[3]);
+        if(Number.isSafeInteger(free)&&free>0)claim('guild-dial:'+free,'Tiên Minh quay free');
+      }
+      if(fm?.fctId&&Array.isArray(fm.hrtAwardLst)){
+        const rows=W._Sa?.getCfg?.('faction_boss_award');
+        const cfg=Array.isArray(rows)?rows.find(r=>Number(r?.[0])===Number(fm.lv)):null;
+        const thr=Array.isArray(cfg?.[1])?cfg[1]:[];
+        for(let i=0;i<thr.length;i++)
+          if(!fm.hrtAwardLst.includes(i)&&Number(W._Ba?._Co?._Mo?.ins?.curLv)-1>=65&&Number(fm.ht)>=Number(thr[i]))
+            claim('guild-ht:'+i,'Tiên Minh ht '+i);
+      }
+      for(const row of [...(Array.isArray(fm?.mineBoxLst)?fm.mineBoxLst:[]),
+          ...(Array.isArray(fm?.tpBox)?fm.tpBox:[])])
+          if(Number(row?.[5])===4&&row?.[0]!==undefined&&row?.[0]!==null)
+            claim('guild-box:'+row[0],'Tiên Minh rương '+row[0]);
+      // Guild boss copy (red 255): cpInfo[0]>0 remaining ms, entry
+      // rqEtScene(2291) not yet automated (scene/combat owner
+      // unverified) — report unknown instead of invisible.
+      if(fm?.fctId&&Array.isArray(fm.cpInfo)&&Number(fm.cpInfo[0])>0&&
+        Number(W._Ba?._Co?._Mo?.ins?.curLv)-1>=65)
+        item('guild-boss-copy','Tiên Minh phó bản boss','unknown','guild_boss_copy_unautomated');
+      // Guild dig (red 191/192): boxInfo[1]/[2]>0 and digs left
+      // cfg36014[2][0]-boxInfo[0]; digging/opening costs items, so
+      // report unknown, never auto-dig.
+      if(fm?.fctId&&Array.isArray(fm.boxInfo)&&(Number(fm.boxInfo[1])>0||Number(fm.boxInfo[2])>0)){
+        const cap=Number(W._Sa?.getCfg?.(36014)?.[2]?.[0]);
+        if(Number.isFinite(cap)&&cap-Number(fm.boxInfo[0])>0)
+          item('guild-dig','Tiên Minh đào rương','unknown','guild_dig_unautomated_item_cost');}
+      // Guild admin applications (red 138/139): social decisions,
+      // never auto-approve; report excluded manual-only.
+      if(Array.isArray(fm?.rqstJoinLst)&&fm.rqstJoinLst.length)
+        item('guild-join-applications','Tiên Minh đơn gia nhập','excluded','admin_decision_manual_only');
+      if(Array.isArray(fm?.aplyForPosLst)&&fm.aplyForPosLst.length)
+        item('guild-position-applications','Tiên Minh đơn chức vụ','excluded','admin_decision_manual_only');
+      // Guild skill (red 141): upgrade spends contribution, excluded.
+      if(fm?.fctId&&W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(141)===true)
+        item('guild-skill','Tiên Minh kỹ năng','excluded','spend_contribution_excluded');
       const progress=lilianProgress();
       if(!progress){
         item('lilian:points','Lịch Luyện điểm','unknown','lilian_points_unproven');
@@ -290,7 +401,14 @@ __esmLocal20=stop;
       return slice('unknown','remaining_work_error');
     }
   }
-  function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),locks:[...S.locks.entries()],
+  function guildSummary(){try{const fm=W._Ba?._We?._eJ?.inst;if(!fm)return null;
+    const boxes=[...(Array.isArray(fm.mineBoxLst)?fm.mineBoxLst:[]),
+      ...(Array.isArray(fm.tpBox)?fm.tpBox:[])];
+    return {fctId:fm.fctId??null,lv:fm.lv??null,ht:fm.ht??null,
+      blessing:!!fm.dialInfo?.[2],freeDial:Number(fm.dialInfo?.[3])||0,
+      boxClaimable:boxes.filter(r=>Number(r?.[5])===4).length,
+      cpRemainingMs:Number(fm.cpInfo?.[0])||0};}catch{return null;}}
+  function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),guild:guildSummary(),locks:[...S.locks.entries()],
     sentLastHour:S.sentAt.filter(x=>t()-(Number.isFinite(x)?x:x.at)<60*60*1000).length,acked:S.acked,
     retryCounts:Object.fromEntries(S.retryCounts),exhausted:[...S.exhausted],lastError:S.lastError};}
 __esmLocal21=status;

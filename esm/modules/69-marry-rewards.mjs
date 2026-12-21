@@ -38,7 +38,7 @@ export function initialize(){
 const affiliateIds=()=>{const cfg=__getKVPV0()?.config??{};return [String(cfg.tinhThanMainId||actor||''),String(cfg.tinhThanCloneId||'')].filter(Boolean);};
 const selectedAccount=()=>affiliateIds().includes(actor);
 
-const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),attempts:new Map(same?c.attempts:[]),requests:same?c.requests:0,confirmed:same?c.confirmed:0,deferKey:same?c.deferKey||'':'',exhaustedAt:new Map(same?c.exhaustedAt:[]),last:-Infinity,reason:'waiting',error:''};
+const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),attempts:new Map(same?c.attempts:[]),requests:same?c.requests:0,confirmed:same?c.confirmed:0,deferKey:same?c.deferKey||'':'',exhaustedAt:new Map(same?c.exhaustedAt:[]),last:-Infinity,seasonAt:same?Number(c.seasonAt)||0:0,seasonTries:same?Number(c.seasonTries)||0:0,reason:'waiting',error:''};
 
 // One lost reward ACK used to block every remaining arena reward row, because the
 // pending check returns before the row loop. Dropping the pending unblocks the
@@ -56,13 +56,20 @@ if(!selectedAccount()||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KV
 
 const model=m(),rpc=r();if(!model||!rpc)return;
 
-if(S.pending){const p=S.pending,d=model.getDailyState?.(),ok=p.kind==='rank'?model.getSegAwdState?.(p.id)===2:d?.seg===p.id&&d?.state===2;if(ok){S.pending=null;S.confirmed++;}else if(Date.now()-Number(p.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;if(p.key&&Number(S.attempts.get(p.key)||0)<MAX_SENDS_PER_KEY){S.sent.delete(p.key);S.deferKey=p.key;}else if(p.key)S.exhaustedAt.set(p.key,Date.now());S.reason='reward_ack_timeout_retry';return;}else{S.reason='waiting_reward_ack_no_retry';return;}}
+if(S.pending){const p=S.pending,d=model.getDailyState?.(),ok=p.kind==='rank'?model.getSegAwdState?.(p.id)===2:(d?.seg===p.id&&d?.state===2)||Number(d?.seg)>p.id;if(ok){S.pending=null;S.confirmed++;}else if(Date.now()-Number(p.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;if(p.key&&Number(S.attempts.get(p.key)||0)<MAX_SENDS_PER_KEY){S.sent.delete(p.key);S.deferKey=p.key;}else if(p.key)S.exhaustedAt.set(p.key,Date.now());S.reason='reward_ack_timeout_retry';return;}else{S.reason='waiting_reward_ack_no_retry';return;}}
 
 for(const k of S.sent)if(!k.startsWith(day()+'/')){S.sent.delete(k);S.attempts.delete(k);S.exhaustedAt.delete(k);}
+for(const k of S.exhaustedAt.keys())if(!k.startsWith(day()+'/'))S.exhaustedAt.delete(k);
+if(S.deferKey&&!S.deferKey.startsWith(day()+'/'))S.deferKey='';
 // Exhausted is a 30m defer, not a lost day.
 for(const [k,at] of S.exhaustedAt)if(Date.now()-Number(at||0)>30*60*1000){S.exhaustedAt.delete(k);S.sent.delete(k);S.attempts.delete(k);}
 const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<2000)return;
 
+// Season rank reward (client: hasLastTimeReward gate, red 432,
+// GetMarryArenaSeasonRankAward TXXt). Bounded retry 60s x3.
+if(model.hasLastTimeReward?.()===true&&typeof rpc.GetMarryArenaSeasonRankAward==='function'){
+ if(S.seasonTries<3&&Date.now()-S.seasonAt>=60000){S.seasonAt=Date.now();S.seasonTries++;S.requests++;rpc.GetMarryArenaSeasonRankAward();S.reason='claim_season_reward';return;}
+}else{S.seasonAt=0;S.seasonTries=0;}
 const wife=model.getWifeInfo?.();if(!Array.isArray(wife)||wife.length<2){S.reason='waiting_couple_data';return;}
 
 const rows=model.getSegAwdInfos?.()??W._ft?._KXh?.ins?.geArenatCfg?.()??[];
@@ -93,7 +100,16 @@ function stop(){if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearI
 __esmLocal5=stop;
 
 
-W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal6=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,pending:S.pending,sent:[...S.sent].slice(-200),attempts:[...S.attempts].slice(-200),deferKey:S.deferKey,exhaustedAt:[...S.exhaustedAt],requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
+function remainingWork(){const items=[];try{const model=m();
+ if(model?.hasLastTimeReward?.()===true)items.push({id:'marry-season',label:'Tiên Duyên thưởng mùa',state:'actionable',reason:'claimable',nextAt:null,owner:'marry'});
+ const d=model?.getDailyState?.();
+ if(Number(d?.seg)>0&&d?.state===0&&model?.hasDailyAwd?.()===true)items.push({id:'marry-daily',label:'Tiên Duyên thưởng ngày',state:'actionable',reason:'claimable',nextAt:null,owner:'marry'});
+ const rows=model?.getSegAwdInfos?.()??[];
+ for(const row of rows){const id=Number(row?.[0]);
+  if(Number.isSafeInteger(id)&&id>0&&model?.getSegAwdState?.(id)===0)
+   items.push({id:'marry-rank:'+id,label:'Tiên Duyên hạng '+id,state:'actionable',reason:'claimable',nextAt:null,owner:'marry'});}
+}catch{}return{source:'marry',actor,at:Date.now(),ttlMs:5000,enabled:true,manualOff:false,quality:'ok',unknownReason:null,items};}
+W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,remainingWork,status:__captureESMFunction((__esmLocal6=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,pending:S.pending,sent:[...S.sent].slice(-200),attempts:[...S.attempts].slice(-200),deferKey:S.deferKey,exhaustedAt:[...S.exhaustedAt],requests:S.requests,confirmed:S.confirmed,seasonAt:S.seasonAt,seasonTries:S.seasonTries}))),"_handoff")});
 
 S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,2000);tick();
 

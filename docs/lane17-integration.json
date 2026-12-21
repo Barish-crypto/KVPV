@@ -1,5 +1,5 @@
 {
-  "version": 1,
+  "version": 3,
   "lane": "17-data-report",
   "entry": {
     "module": "prototype/lane17-data/event-adapters.mjs",
@@ -41,6 +41,25 @@
     "sourceErrors": "nguồn hỏng (báo cáo vẫn chạy với nguồn còn lại)",
     "events": "event đã khử trùng, sắp theo thời gian",
     "report": "text báo cáo đầy đủ sẵn sàng gửi"
+  },
+  "api": {
+    "collect": "collectAndReport(sources, options) — gom 6 nguồn + validation/coverage/csv/report",
+    "validate": "validateIntegrationInput(sources) — kiểm schema trước pipeline",
+    "coverage": "coverageScore({snapshots, events, collected, sourceErrors, now}) — độ phủ 0-100",
+    "dailyCsv": "buildDailyCsv(buckets) / mergeDailyCsv(old, new) — sổ ngày tích luỹ",
+    "trend": "summarizeDailyCsv(csv) — trung vị 7 ngày + cảnh báo tụt",
+    "forecast": "forecastMilestones({csv, snapshot, powerTarget}) — ETA cấp/lực chiến + tin cậy",
+    "brief": "buildWeeklyBrief({csv, snapshot, powerTarget}) — báo cáo tuần một trang",
+    "briefJson": "buildBriefJson(...) — brief JSON v1 máy đọc",
+    "anomaly": "findAnomalyDays(csv) — ngày lệch >3.5 MAD",
+    "streaks": "detectStreaks(csv) — chuỗi ngày xấu liên tiếp",
+    "health": "healthScore(csv) / healthDelta(csv) — điểm sức khoẻ + so tuần trước",
+    "adaptive": "suggestThresholds(csv) + brief adaptiveThresholds — ngưỡng theo MAD sổ",
+    "byMap": "progressByMap(snapshots) — EXP/giờ + lực chiến theo map (curSceneId)",
+    "survival": "summary.survival {minHpPct, deadSnapshots} — curHp/maxHp/isDead",
+    "online": "human.perOnlineHour + recovery.incidentsPerOnlineHour — giờ online ước kẹp 2h/đoạn",
+    "era": "progress.era.deltaPoints — mã hoá eraLevel*100+eraNum, notify 5060",
+    "principle": "KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế."
   },
   "boundaries": [
     "Chỉ đọc, hàm thuần offline; chưa nối runtime, chưa thu snapshot trong tab (cần phê duyệt riêng).",

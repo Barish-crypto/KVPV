@@ -52,7 +52,7 @@ export function initialize(){
   let applyRetryTimer=null;
   function scheduleApplyRetry(){
     if(applyRetryTimer!==null)return;
-    const schedule=W.setTimeout;if(typeof schedule!=='function')return;
+    const schedule=W.KVPV_V1?.timers?.setTimeout??W.setTimeout;if(typeof schedule!=='function')return; // lane11 r16
     applyRetryTimer=schedule(()=>{applyRetryTimer=null;applyProfile();},500);
   }
   function applyProfile(){

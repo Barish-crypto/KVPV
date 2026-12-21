@@ -78,7 +78,7 @@ function shortSha(value) {
 
 /* One bounded snapshot for .kvpv-live/ops-status.json: dashboard/popup read
  * this instead of guessing from MANIFEST + pending files separately. */
-function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory, updateCycleMs }) {
+function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory, updateCycleMs, updateCycleHistory, hostBootMs, hostBootHistory }) {
   return {
     at: Number.isFinite(at) ? at : Date.now(),
     diskBuild: String(diskBuild || '').slice(0, 32),
@@ -100,7 +100,16 @@ function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, ext
       ? recoveryHistory.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0)
         .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
       : [],
-    updateCycleMs: Number.isFinite(updateCycleMs) && updateCycleMs >= 0 ? Math.round(updateCycleMs) : null
+    updateCycleMs: Number.isFinite(updateCycleMs) && updateCycleMs >= 0 ? Math.round(updateCycleMs) : null,
+    updateCycleHistory: Array.isArray(updateCycleHistory)
+      ? updateCycleHistory.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0)
+        .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
+      : [],
+    hostBootMs: Number.isFinite(hostBootMs) && hostBootMs >= 0 ? Math.round(hostBootMs) : null,
+    hostBootHistory: Array.isArray(hostBootHistory)
+      ? hostBootHistory.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0)
+        .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
+      : []
   };
 }
 
@@ -213,14 +222,14 @@ function extensionIdFromKey(key) {
 /* Recovery trend: p50 of the recent half vs the older half of history.
  * Warn only when recent is both >1.5x older and over 60s, so fast noise
  * does not cry wolf. Needs at least 4 samples. */
-function recoveryTrend(history) {
+function recoveryTrend(history, { minWarnMs = 60000 } = {}) {
   const values = (Array.isArray(history) ? history : [])
     .map(r => r && r.recoveryMs).filter(v => Number.isFinite(v) && v >= 0);
   if (values.length < 4) return { level: 'insufficient', olderP50Ms: null, recentP50Ms: null };
   const half = Math.floor(values.length / 2);
   const olderP50Ms = recoveryStats(values.slice(0, half).map(ms => ({ recoveryMs: ms }))).p50Ms;
   const recentP50Ms = recoveryStats(values.slice(half).map(ms => ({ recoveryMs: ms }))).p50Ms;
-  const warn = recentP50Ms > olderP50Ms * 1.5 && recentP50Ms > 60000;
+  const warn = recentP50Ms > olderP50Ms * 1.5 && recentP50Ms > minWarnMs;
   return { level: warn ? 'warn' : 'stable', olderP50Ms, recentP50Ms };
 }
 
@@ -243,6 +252,94 @@ function repairHostManifest(manifest, extensionId, expectedExePath) {
   return { changed: true, manifest: next };
 }
 
+/* Generic last-10 millisecond history (update cycles reuse the recovery
+ * shape so one stats/trend implementation serves both). */
+function appendMsHistory(history, ms, at = Date.now()) {
+  return appendRecoveryHistory(history, { recoveryMs: ms, at });
+}
+
+/* Native-host registry value must point at this repo's host-manifest.
+ * Repo moved -> Chrome cannot find the host. Repair only our own HKCU
+ * key; unknown expected path skips (fail closed). */
+function registryRepairDecision({ currentValue, expectedPath }) {
+  if (!expectedPath) return { action: 'skip', reason: 'no_expected_path' };
+  if (normalizeWinPath(currentValue) === normalizeWinPath(expectedPath)) return { action: 'ok', reason: 'matches' };
+  return { action: 'repair', reason: currentValue ? 'path_mismatch' : 'missing' };
+}
+
+/* node-path.txt validation mirroring Launcher.cs: absolute local path,
+ * file name exactly node.exe, must exist. UNC/relative/other exe fail. */
+function nodePathDecision(content, exists) {
+  const value = String(content || '').trim();
+  if (!value) return { ok: false, reason: 'empty' };
+  if (value.startsWith('\\\\') || value.startsWith('//')) return { ok: false, reason: 'unc_path' };
+  if (!/^[A-Za-z]:[\\/]/.test(value)) return { ok: false, reason: 'not_absolute' };
+  if (!/[\\/]node\.exe$/i.test(value)) return { ok: false, reason: 'not_node_exe' };
+  if (!exists) return { ok: false, reason: 'missing_file' };
+  return { ok: true, reason: 'ok', path: value };
+}
+
+/* doctor --fix plan: only the repairs whose decision says broken. */
+function fixPlan({ manifestChanged, nodePathOk, registry }) {
+  const plan = [];
+  if (manifestChanged) plan.push('host_manifest');
+  if (!nodePathOk) plan.push('node_path');
+  if (Array.isArray(registry) && registry.includes('repair')) plan.push('registry');
+  return plan;
+}
+
+/* One-line ops health for dashboard/popup: bad = needs a human or a fix
+ * is quarantined; warn = slow but self-running; ok otherwise. Thresholds
+ * are starting points, not doctrine — adjust when live numbers say so. */
+function opsHealthSummary(ops) {
+  const o = ops || {};
+  const issues = [];
+  if (o.failed) issues.push('quarantine ' + String(o.failed.sha || '').slice(0, 12));
+  if (o.autoOptIn === false) issues.push('auto-update tắt (kill-switch)');
+  if (o.spawnError) issues.push('spawn lỗi ' + o.spawnError);
+  if (issues.length) return { level: 'bad', line: issues.join(' · ') };
+  const warns = [];
+  if (Number.isFinite(o.hostBootMs) && o.hostBootMs > 120000) warns.push('hostBoot ' + Math.round(o.hostBootMs / 1000) + 's');
+  if (Number.isFinite(o.updateCycleMs) && o.updateCycleMs > 300000) warns.push('updateCycle ' + Math.round(o.updateCycleMs / 1000) + 's');
+  const stats = recoveryStats(o.recoveryHistory);
+  if (stats.count && stats.maxMs > 120000) warns.push('recovery max ' + Math.round(stats.maxMs / 1000) + 's');
+  if (warns.length) return { level: 'warn', line: warns.join(' · ') };
+  return { level: 'ok', line: 'ops ổn' };
+}
+
+/* Extension permissions are exactly the five the code uses. chrome.tabs
+ * get/update/onRemoved need no 'tabs' permission (only sensitive tab
+ * properties do), so any extra permission is drift to flag. */
+const EXPECTED_PERMISSIONS = ['activeTab', 'alarms', 'debugger', 'nativeMessaging', 'storage'];
+function manifestPermissionAudit(permissions) {
+  const list = Array.isArray(permissions) ? permissions : [];
+  const extra = list.filter(p => !EXPECTED_PERMISSIONS.includes(p));
+  const missing = EXPECTED_PERMISSIONS.filter(p => !list.includes(p));
+  return { ok: !extra.length && !missing.length, extra, missing };
+}
+
+/* Native port reconnect: 1s doubling to 30s cap, reset after 60s stable
+ * (background mirror). Trung đạo: neither hammer nor give up. */
+function reconnectBackoff(currentDelayMs) {
+  const delayMs = Number.isFinite(currentDelayMs) && currentDelayMs >= 1000
+    ? Math.min(currentDelayMs, 30000) : 1000;
+  return { delayMs, nextDelayMs: Math.min(delayMs * 2, 30000) };
+}
+
+/* Desktop-control profile signature: only fields that change behavior.
+ * Extra fields must not trigger a 27KB re-send over native messaging. */
+function profileKey(profiles) {
+  return JSON.stringify((Array.isArray(profiles) ? profiles : [])
+    .map(p => [p.actor, p.revision, p.modules, p.scopeLock, p.stageAuto]));
+}
+
+/* Cache key for a file: mtime+size+inode. Inode catches replace-by-rename
+ * with same size/mtime; missing file is its own stable key. */
+function fileStampFromStat(stat) {
+  if (!stat) return 'missing';
+  return stat.mtimeMs + '\0' + stat.size + '\0' + stat.ino;
+}
+
 module.exports = {
   EXTENSION_FILES,
   extensionStampFromContents,
@@ -260,5 +357,14 @@ module.exports = {
   extensionIdFromKey,
   recoveryTrend,
   repairHostManifest,
+  appendMsHistory,
+  registryRepairDecision,
+  nodePathDecision,
+  fixPlan,
+  opsHealthSummary,
+  manifestPermissionAudit,
+  reconnectBackoff,
+  profileKey,
+  fileStampFromStat,
   buildOpsStatus
 };

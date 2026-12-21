@@ -76,6 +76,12 @@ export function snapshotFromNative({ user, fightModel, governor, at, build, expN
     let value = null;
     try {
       value = typeof user?.getMoneyById === 'function' ? num(user.getMoneyById(id)) : num(user?.[key]);
+      // Client wrapper (2026-12-21): getMoneyById null/<=0 thì rơi
+      // xuống getItemCountById — một số tiền tệ nằm dạng vật phẩm.
+      if ((value === null || value <= 0) && typeof user?.getItemCountById === 'function') {
+        const itemCount = num(user.getItemCountById(id));
+        if (itemCount !== null && itemCount > 0) value = itemCount;
+      }
     } catch (_) { value = null; }
     if (value !== null && value >= 0) resources[key] = value;
   }
@@ -89,6 +95,12 @@ export function snapshotFromNative({ user, fightModel, governor, at, build, expN
     power: fightModel?.fight,
     baseFight: fightModel?.baseFight,
     pkFight: fightModel?.pkFight,
+    fightOld: fightModel?.fightOld,
+    hp: user?.curHp ?? user?.hp,
+    maxHp: user?.maxHp,
+    isDead: user?.isDead,
+    vipLevel: user?.vipLevel ?? user?.curSvipLv,
+    contri: user?.contri,
     resources,
     lag: governor ?? {},
     build,
@@ -162,6 +174,12 @@ export function normalizeSnapshot(raw) {
     power: num(s.power ?? s.fight),
     baseFight: num(s.baseFight),
     pkFight: num(s.pkFight),
+    fightOld: num(s.fightOld),
+    hp: num(s.hp ?? s.curHp),
+    maxHp: num(s.maxHp),
+    isDead: typeof s.isDead === 'boolean' ? s.isDead : null,
+    vipLevel: num(s.vipLevel ?? s.curSvipLv),
+    contri: num(s.contri),
     resources,
     lag: {
       probeDriftMs: num(lag.probeDriftMs ?? lag.probeDriftEmaMs),
@@ -169,7 +187,7 @@ export function normalizeSnapshot(raw) {
       frameGapMs: num(lag.frameGapMs ?? lag.frameGapEmaMs),
       governorLevel: num(lag.governorLevel ?? lag.level),
     },
-    map: num(s.map),
+    map: num(s.map ?? s.sceneId ?? s.curSceneId),
     build: cleanText(s.build, 32),
   };
 }
@@ -343,6 +361,21 @@ export function summarizeProgress(input = {}, options = {}) {
     warnings.push(`Build đổi giữa kỳ (${first.build} → ${last.build}) — delta trộn hai bản bot.`);
   }
   if (unresolved > 0) warnings.push(`${unresolved} sự cố chưa ghi kết quả hồi phục.`);
+  for (const key of ['ingot', 'xj']) {
+    const r = resources[key];
+    if (r && r.delta !== null && r.delta < 0) {
+      warnings.push(`${key === 'ingot' ? 'KNB/Nguyên Bảo' : 'Tiên Ngọc'} giảm ${Math.abs(r.delta)} trong kỳ — rà soát chi tiêu (chỉ đo, không tự tiêu).`);
+    }
+  }
+  if (first && last && first.vipLevel !== null && last.vipLevel !== null && last.vipLevel > first.vipLevel) {
+    warnings.push(`VIP tăng ${first.vipLevel} → ${last.vipLevel} trong kỳ — kiểm tra có nạp/tiêu ngoài kế hoạch không (chỉ đo, không tự tiêu).`);
+  }
+
+  let onlineHoursRaw = 0;
+  for (let i = 0; i + 1 < snapshots.length; i += 1) {
+    onlineHoursRaw += Math.min(2, Math.max(0, (snapshots[i + 1].at - snapshots[i].at) / 3600000));
+  }
+  const onlineHours = snapshots.length > 1 ? Math.round(onlineHoursRaw * 100) / 100 : null;
 
   return {
     version: LEDGER_VERSION,
@@ -365,14 +398,49 @@ export function summarizeProgress(input = {}, options = {}) {
           ? last.baseFight - first.baseFight : null,
         pkDelta: first && last && first.pkFight !== null && last.pkFight !== null
           ? last.pkFight - first.pkFight : null,
+        // fightOld (client 2026-12-21): mốc lực chiến trước đợt tăng
+        // gần nhất, client dùng so fight>fightOld để bật toast tăng
+        // lực. Delta này là đợt tăng gần nhất, không phải cả kỳ.
+        lastJump: last && last.power !== null && last.fightOld !== null
+          ? last.power - last.fightOld : null,
       },
       era: {
         from: first && first.eraLevel !== null ? `${first.eraLevel}.${first.eraNum ?? 0}` : null,
         to: last && last.eraLevel !== null ? `${last.eraLevel}.${last.eraNum ?? 0}` : null,
+        // Client mã hoá kỷ nguyên một số nguyên: eraLevel=floor(v/100),
+        // eraNum=v%100, notify 5060 khi đổi. Delta điểm = hiệu v.
+        deltaPoints: first && last && first.eraLevel !== null && last.eraLevel !== null
+          ? (last.eraLevel * 100 + (last.eraNum ?? 0)) - (first.eraLevel * 100 + (first.eraNum ?? 0))
+          : null,
       },
       resources,
     },
     lag,
+    byMap: progressByMap(snapshots),
+    guild: {
+      contriFrom: first?.contri ?? null,
+      contriTo: last?.contri ?? null,
+      contriDelta: first && last && first.contri !== null && last.contri !== null
+        ? last.contri - first.contri : null,
+      contriPerDay: first && last && first.contri !== null && last.contri !== null && spanHours
+        ? Math.round(((last.contri - first.contri) / (spanHours / 24)) * 10) / 10 : null,
+    },
+    vip: {
+      from: first?.vipLevel ?? null,
+      to: last?.vipLevel ?? null,
+      delta: first && last && first.vipLevel !== null && last.vipLevel !== null
+        ? last.vipLevel - first.vipLevel : null,
+    },
+    survival: {
+      minHpPct: (() => {
+        const pcts = snapshots
+          .filter((x) => x.hp !== null && x.maxHp !== null && x.maxHp > 0)
+          .map((x) => Math.round(x.hp / x.maxHp * 1000) / 10);
+        return pcts.length ? Math.min(...pcts) : null;
+      })(),
+      deadSnapshots: snapshots.filter((x) => x.isDead === true).length,
+      hpSamples: snapshots.filter((x) => x.hp !== null && x.maxHp !== null && x.maxHp > 0).length,
+    },
     recovery: {
       incidents: incidents.length,
       recoveredAuto,
@@ -382,11 +450,18 @@ export function summarizeProgress(input = {}, options = {}) {
         ? Math.round((recoveredAuto / incidents.length) * 1000) / 10 : null,
       meanAutoRecoveryMs: recoveryDurations.length
         ? Math.round(recoveryDurations.reduce((s, v) => s + v, 0) / recoveryDurations.length) : null,
+      incidentsPerOnlineHour: onlineHours
+        ? Math.round((incidents.length / onlineHours) * 100) / 100 : null,
       byReason,
     },
     human: {
       touches: humanTouches,
       perDay: spanHours ? Math.round((humanTouches / (spanHours / 24)) * 10) / 10 : null,
+      // Giờ online ước từ độ phủ snapshot: đoạn kề nhau tính tối đa
+      // 2 giờ (quá đó coi như offline giữa chừng). Client không có
+      // onlineTime phiên thật — đó là analytics retention 1/2/3 giờ.
+      onlineHours,
+      perOnlineHour: onlineHours ? Math.round((humanTouches / onlineHours) * 100) / 100 : null,
       byReason: touchReasons,
     },
     decisions: {
@@ -405,6 +480,38 @@ export function summarizeProgress(input = {}, options = {}) {
 // ghi chú, không suy diễn. Ngưỡng: tỉ lệ tự hồi phục tụt >=10 điểm %,
 // người chạm/ngày tăng, EXP/giờ hoặc lực chiến/giờ tụt >=20%,
 // lag p95 tăng >=50%.
+// Tiến bộ theo map (vòng 36): đoạn giữa hai snapshot kề nhau tính
+// cho map của snapshot đầu đoạn. EXP chỉ tính đoạn cùng cấp và
+// không tụt (qua cấp cần expNeed, để sổ chính lo); lực chiến là
+// hiệu trực tiếp. Map chưa rõ gom vào khóa 'unknown'.
+export function progressByMap(snapshots = []) {
+  const sorted = snapshots.map(normalizeSnapshot)
+    .filter((x) => x.at !== null)
+    .sort((a, b) => a.at - b.at);
+  const byMap = {};
+  for (let i = 0; i + 1 < sorted.length; i += 1) {
+    const a = sorted[i];
+    const b = sorted[i + 1];
+    const key = a.map === null ? 'unknown' : String(a.map);
+    const entry = byMap[key] ?? (byMap[key] = {
+      map: a.map, segments: 0, hours: 0, expGained: 0, expSegments: 0, powerDelta: 0,
+    });
+    entry.segments += 1;
+    entry.hours += Math.max(0, (b.at - a.at) / 3600000);
+    if (a.level !== null && a.level === b.level && a.exp !== null && b.exp !== null && b.exp >= a.exp) {
+      entry.expGained += b.exp - a.exp;
+      entry.expSegments += 1;
+    }
+    if (a.power !== null && b.power !== null) entry.powerDelta += b.power - a.power;
+  }
+  for (const entry of Object.values(byMap)) {
+    entry.hours = Math.round(entry.hours * 100) / 100;
+    entry.expPerHour = entry.hours > 0 && entry.expSegments
+      ? Math.round(entry.expGained / entry.hours) : null;
+  }
+  return byMap;
+}
+
 export function comparePeriods(current, previous) {
   const alerts = [];
   const notes = [];
@@ -458,8 +565,18 @@ export function buildShortReport(summary) {
     `EXP +${fmt(p.exp.gained)}${p.exp.perHour !== null ? ` (${fmt(p.exp.perHour)}/giờ)` : ''}` +
     (p.exp.unknownSegments ? `, ${p.exp.unknownSegments} đoạn chưa rõ` : ''),
     `- Lực chiến: ${fmt(p.power.from)} → ${fmt(p.power.to)} (${signed(p.power.delta)}` +
-    `${p.power.pct !== null ? `, ${signed(p.power.pct)}%` : ''})`,
+    `${p.power.pct !== null ? `, ${signed(p.power.pct)}%` : ''})` +
+    (p.power.lastJump !== null && p.power.lastJump !== undefined
+      ? ` · đợt tăng gần nhất ${signed(p.power.lastJump)}` : ''),
   );
+  if (p.era.from !== null || p.era.to !== null) {
+    lines.push(`- Kỷ nguyên: ${p.era.from ?? 'chưa rõ'} → ${p.era.to ?? 'chưa rõ'}` +
+      (p.era.deltaPoints !== null ? ` (${signed(p.era.deltaPoints)} điểm)` : ''));
+  }
+  if (summary.guild && summary.guild.contriDelta !== null) {
+    lines.push(`- Cống hiến bang: ${fmt(summary.guild.contriFrom)} → ${fmt(summary.guild.contriTo)} (${signed(summary.guild.contriDelta)}` +
+      (summary.guild.contriPerDay !== null ? `, ${fmt(summary.guild.contriPerDay)}/ngày` : '') + ')');
+  }
   const resourceLines = Object.entries(p.resources)
     .map(([key, v]) => `${key} ${signed(v.delta)}`);
   lines.push(`- Tài nguyên: ${resourceLines.length ? resourceLines.join(' · ') : 'chưa rõ'}`);
@@ -467,12 +584,26 @@ export function buildShortReport(summary) {
   lines.push(probe
     ? `- Lag (probe drift): trung bình ${probe.meanMs}ms · p95 ${probe.p95Ms}ms · max ${probe.maxMs}ms · ${probe.overThresholdPct}% mẫu >${probe.thresholdMs}ms`
     : '- Lag: chưa rõ (chưa có mẫu governor)');
+  const mapEntries = Object.values(summary.byMap ?? {})
+    .filter((e) => e.map !== null && e.expPerHour !== null)
+    .sort((a, b) => b.expPerHour - a.expPerHour);
+  if (mapEntries.length) {
+    lines.push(`- Map hiệu quả nhất: ${mapEntries[0].map} (${fmt(mapEntries[0].expPerHour)} EXP/giờ, ${mapEntries[0].hours} giờ mẫu)` +
+      (mapEntries.length > 1 ? ` · kém nhất ${mapEntries[mapEntries.length - 1].map} (${fmt(mapEntries[mapEntries.length - 1].expPerHour)} EXP/giờ)` : ''));
+  }
+  if (summary.survival && summary.survival.hpSamples) {
+    lines.push(`- Sinh tồn: HP thấp nhất ${summary.survival.minHpPct}% · snapshot lúc chết ${summary.survival.deadSnapshots}/${summary.survival.hpSamples} mẫu HP`);
+  }
   lines.push(r.incidents
     ? `- Sự cố: ${r.incidents} · tự hồi phục ${r.recoveredAuto} (${r.autoRatePct}%) · người cứu ${r.recoveredHuman} · chưa rõ ${r.unresolved}` +
-      (r.meanAutoRecoveryMs !== null ? ` · hồi phục TB ${Math.round(r.meanAutoRecoveryMs / 1000)}s` : '')
+      (r.meanAutoRecoveryMs !== null ? ` · hồi phục TB ${Math.round(r.meanAutoRecoveryMs / 1000)}s` : '') +
+      (r.incidentsPerOnlineHour !== null && r.incidentsPerOnlineHour !== undefined
+        ? ` · ${r.incidentsPerOnlineHour} sự cố/giờ online` : '')
     : '- Sự cố: 0 ghi nhận trong kỳ');
   lines.push(`- Người chạm tay: ${summary.human.touches} lần` +
-    (summary.human.perDay !== null ? ` (${summary.human.perDay}/ngày)` : ''));
+    (summary.human.perDay !== null ? ` (${summary.human.perDay}/ngày)` : '') +
+    (summary.human.perOnlineHour !== null && summary.human.perOnlineHour !== undefined
+      ? ` · ${summary.human.perOnlineHour}/giờ online (ước ${summary.human.onlineHours} giờ)` : ''));
   lines.push(`- Quyết định: ${summary.decisions.total} · xuất cho làn 14 học ${summary.decisions.exportedForLearning}` +
     ` · chưa xác nhận ${summary.decisions.unconfirmed} · ngoài domain học ${summary.decisions.outOfDomain}`);
   if (summary.warnings.length) {

@@ -154,7 +154,8 @@ function buildInfo(root) {
         extensionStamp: String(ops.extensionStamp || ''),
         lastGitCheck: ops.lastGitCheck || null,
         spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
-        at: Number.isFinite(ops.at) ? ops.at : null
+        at: Number.isFinite(ops.at) ? ops.at : null,
+        health: (() => { try { return require('../live/ops-state.cjs').opsHealthSummary(ops); } catch (_) { return null; } })()
       } : null
     };
   } catch (_) {

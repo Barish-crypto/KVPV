@@ -87,8 +87,16 @@ export function touchesTrend(samples = []) {
   if (firstRate === null || secondRate === null) {
     return { verdict: 'unknown', reason: 'mỗi nửa chuỗi cần trải ít nhất 30 phút' };
   }
-  const verdict = secondRate < firstRate ? 'improving'
-    : secondRate > firstRate ? 'worsening' : 'flat';
+  // Vòng 32 (không chấp kiến): verdict cũ không có vùng chết — mô
+  // phỏng Poisson tốc độ không đổi 2 chạm/giờ cho ~95% kết luận
+  // improving/worsening giả. Chỉ gọi xu hướng khi đổi >=50% tương
+  // đối VÀ >=1 chạm/giờ tuyệt đối (quét ngưỡng mô phỏng 8h: đúng
+  // flat 76% khi không đổi, bắt giảm-nửa 55%, tăng-đôi 74%); còn
+  // lại flat.
+  const diff = secondRate - firstRate;
+  const rel = firstRate > 0 ? Math.abs(diff) / firstRate : (secondRate > 0 ? 1 : 0);
+  const verdict = Math.abs(diff) < 1 || rel < 0.5 ? 'flat'
+    : diff < 0 ? 'improving' : 'worsening';
   return {
     verdict,
     firstTouchesPerHour: firstRate,
@@ -132,8 +140,17 @@ export function buildVerdict(samples = []) {
   }
   const prev = builds[builds.length - 2];
   const curr = builds[builds.length - 1];
-  const worse = (key) => prev[key] !== null && curr[key] !== null && curr[key] > prev[key];
-  const better = (key) => prev[key] !== null && curr[key] !== null && curr[key] < prev[key];
+  // Vòng 33 (không chấp kiến, cùng bài học vòng 32): tăng 0,1/giờ
+  // là nhiễu, không đủ gọi xấu đi/tốt hơn. Vùng chết: đổi >=1/giờ
+  // và >=50% tương đối mới tính.
+  const moved = (key, dir) => {
+    if (prev[key] === null || curr[key] === null) return false;
+    const diff = curr[key] - prev[key];
+    const rel = prev[key] > 0 ? Math.abs(diff) / prev[key] : (curr[key] > 0 ? 1 : 0);
+    return Math.abs(diff) >= 1 && rel >= 0.5 && (dir > 0 ? diff > 0 : diff < 0);
+  };
+  const worse = (key) => moved(key, 1);
+  const better = (key) => moved(key, -1);
   let verdict = 'keep';
   let reason = `build ${curr.build} không xấu hơn ${prev.build} ở chạm/lỗi`;
   if (worse('touchesPerHour') && worse('errorsPerHour')) {
@@ -152,8 +169,8 @@ export function buildVerdict(samples = []) {
 // xấu nhất trước, rồi chạm người còn lại, xu hướng chạm, preset,
 // kiểm chứng cập nhật, quiz. Trần 160 ký tự, cắt phần ít quan trọng
 // nhất trước, không cắt cảnh báo rollback.
-export function summaryLine(snapshot = {}, options = {}) {
-  const all = runAll(snapshot, options);
+export function summaryLine(snapshot = {}, options = {}, precomputed = null) {
+  const all = precomputed ?? runAll(snapshot, options);
   const r = all.results;
   const parts = [];
   if (r.buildVerdict.verdict === 'consider_rollback') {
@@ -166,10 +183,12 @@ export function summaryLine(snapshot = {}, options = {}) {
   if (all.touchesRemaining !== null) parts.push(`chạm còn ${all.touchesRemaining}`);
   if (r.touchesTrend.verdict === 'improving') parts.push(`chạm/giờ giảm ${Math.abs(r.touchesTrend.changePct ?? 0)}%`);
   else if (r.touchesTrend.verdict === 'worsening') parts.push(`chạm/giờ tăng ${r.touchesTrend.changePct ?? '?'}%`);
+  // Vòng 36: quiz chưa sao lưu là chạm người thật, phải sống sót khi
+  // cắt trần ký tự trước preset/cập nhật-pass (thông tin ít hành động).
+  if (r.quizBackup.action === 'connect_file_once') parts.push('quiz chưa sao lưu file');
+  parts.push(`cập nhật ${r.updateVerify.verdict}`);
   const preset = r.preset.preset ?? r.preset.name;
   if (preset) parts.push(`preset ${preset}`);
-  parts.push(`cập nhật ${r.updateVerify.verdict}`);
-  if (r.quizBackup.action === 'connect_file_once') parts.push('quiz chưa sao lưu file');
   if (r.session.verdict === 'ok' && r.session.tasksPerHour !== null) {
     parts.push(`${r.session.tasksPerHour} việc/giờ`);
   }
@@ -197,6 +216,19 @@ export function demoUnifiedSnapshot(nowMs = Date.now()) {
       ],
     },
   };
+}
+
+// Vòng 27: chạm còn lại chỉ cần 3 module, không chạy cả 10.
+export function touchesRemainingOf(snapshot = {}, options = {}) {
+  const snap = snapshot && typeof snapshot === 'object' ? snapshot : {};
+  const now = num(options.now) ?? num(snap.now) ?? Date.now();
+  const quizSnap = snap.quiz && typeof snap.quiz === 'object' ? { now, ...snap.quiz } : snap;
+  const touches = [
+    buildHealthCard(snap, { now }).touchesRemaining,
+    planQuizBackup(quizSnap, { now }).touchesRemaining,
+    planEvents({ now, events: snap.events, busyUntil: snap.busyUntil }, { now }).touchesRemaining,
+  ].filter((n) => num(n) !== null);
+  return touches.length ? Math.max(...touches) : null;
 }
 
 export function runAll(snapshot = {}, options = {}) {

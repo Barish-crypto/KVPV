@@ -65,7 +65,7 @@ export function initialize(){
  const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);return Number.isFinite(n)&&n>=1&&n<=5000?n:50;};
  const basicIds=(catalog?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]).map(Number);
  const activeIds=(catalog?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]).map(Number);
- const ids=[...new Set([...basicIds,...activeIds])];
+ const ids=[...new Set(basicIds.concat(activeIds))];
  // Catalog-derived manual-cast roster. Native selection, readiness, range and
  // cooldown still decide whether any of these skills may actually be offered.
  const confirmedRanged=new Set(activeIds);
@@ -81,8 +81,16 @@ export function initialize(){
   return ringGoal;
  }
  const MOVE={obj:null,base:null,applied:null};
+ // FAR_SCOPE.status() probed several times per tick; 25ms memo like 08.
+ let scopeMemoAt=-1,scopeMemo=null;
+ function scopeStatus(){
+  const now=Date.now();
+  if(now-scopeMemoAt<25)return scopeMemo;
+  scopeMemo=__getKVPV5()?.status?.()??null;scopeMemoAt=now;
+  return scopeMemo;
+ }
  const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"position");
- function ring(target,scope=__getKVPV5()?.status?.()){const kind=scope?.kind;
+ function ring(target,scope=scopeStatus()){const kind=scope?.kind;
   if(!rangedKinds.has(kind))return {needed:false,ok:true,distance:null};
   const a=position(components().a),b=position(target);
   if(!scope?.inside||!a||!b)return {needed:true,ok:false,distance:null};
@@ -118,7 +126,7 @@ __esmLocal2=ring;
   return Number(W._Ba?._$a?.SceneUtil?.curScene)===17||
    Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7])===17;
  }),"hongHoang");
- const far=__captureESMFunction((__esmLocal4=((scope=__getKVPV5()?.status?.())=>{
+ const far=__captureESMFunction((__esmLocal4=((scope=scopeStatus())=>{
   const x=(__getKVPV5()??__getKVPV8());
   if(scope?.inside===true&&scope.kind==='EXPEDITION'){
    const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
@@ -135,10 +143,12 @@ __esmLocal2=ring;
  function activeTransformSkillIds(rows){
   const transform=__getKVPV10();
   if(transform?.isEnabled?.()!==true||transform.transformed?.()!==true)return [];
-  const modelIds=new Set((transform.skills?.()??[]).map(skill=>Number(skill?.id))
-   .filter(id=>Number.isSafeInteger(id)&&id>0));
-  return [...new Set(rows.filter(Array.isArray).map(row=>Number(row[0]))
-   .filter(id=>modelIds.has(id)&&transform.has?.(id)===true))];
+  const modelIds=new Set();
+  for(const skill of (transform.skills?.()??[])){const id=Number(skill?.id);if(Number.isSafeInteger(id)&&id>0)modelIds.add(id);}
+  const out=new Set();
+  for(const row of rows){if(!Array.isArray(row))continue;const id=Number(row[0]);
+   if(modelIds.has(id)&&transform.has?.(id)===true)out.add(id);}
+  return [...out];
  }
  // Mirror the client selector without mutating cooldown rows before allowlist checks.
  function previewNativeSelection(skill){
@@ -147,7 +157,7 @@ __esmLocal2=ring;
    // skillIdIsPlayBySer getter SHIFTs the queue, so a preview read would
    // consume a forced skill that may never be cast.
    const forced=W._Ba?._rJ?._O$?.ins?._$$?.[0];
-   if(forced)return {id:Number(forced),rows:[...(skill._rtt??[]),...(skill._wet??[])],forced:true};
+   if(forced)return {id:Number(forced),rows:(skill._rtt??[]).concat(skill._wet??[]),forced:true};
   }
   let ready=skill._rtt??[],common=skill._wet??[],mode=1;
   const transform=W._Ba?._s3?._ZJ?.ins;
@@ -258,7 +268,7 @@ __esmLocal7=recordReason;
   S.busy=true;
   S.nativeSelectionWaitMs=null;
   try{
-   const scope=__getKVPV5()?.status?.();
+   const scope=scopeStatus();
    const comp=components();
    moveRole=comp.a;
    // Movement boost is a client-only helper for whoever walks the boss ring.
@@ -392,10 +402,10 @@ __esmLocal7=recordReason;
    const transformIds=activeTransformSkillIds(selection.rows);
    // Without a transform skill the union is just the fixed module list; skip the
    // per-dispatch Set + spread on that common path.
-   const enabledIds=transformIds.length?[...new Set([...ids,...transformIds])]:ids;
+   const enabledIds=transformIds.length?[...new Set(ids.concat(transformIds))]:ids;
    S.knownSkillIds=enabledIds.filter(id=>selectionKnownSet.has(id));
    S.lastNativeSelectionPreview=Number.isSafeInteger(selection.id)?selection.id:null;
-   const kind=__getKVPV5()?.status?.()?.kind;
+   const kind=scopeStatus()?.kind;
    const strictlyRanged=rangedKinds.has(kind);
    const ordered=enabledIds.filter(id=>selectionKnownSet.has(id));
    S.filteredCloseSkillIds=strictlyRanged?ordered.filter(id=>!confirmedRanged.has(id)&&!transformIds.includes(id)):[];

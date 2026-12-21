@@ -6421,6 +6421,10 @@ __esmLocal13=status;
 
     const resumeDue=__captureESMFunction((__esmLocal20=(()=>{if(!document.hidden)__KVPV29.wake();})),"resumeDue");
 
+    // Lane11 round 18: hot-reload stacked a fresh resumeDue pair each
+    // init (stale schedulers kept waking). Remove the stashed pair.
+    try{const prev=window.__KVPV_RESUME_DUE;if(prev){document.removeEventListener('visibilitychange',prev);window.removeEventListener('focus',prev);}window.__KVPV_RESUME_DUE=resumeDue;}catch(_){}
+
     document.addEventListener('visibilitychange',resumeDue,{passive:true});
 
     window.addEventListener('focus',resumeDue,{passive:true});
@@ -6896,6 +6900,8 @@ __esmLocal13=status;
   const attempts = {tientuyen:{slot:'',count:0,nextAt:0}, lanhdia:{slot:'',count:0,nextAt:0}};
 
   const completed = {};
+  let completedDay='';
+  function syncCompletedDay(){const k=vnClock().dateKey;if(completedDay!==k){completedDay=k;for(const x of Object.keys(completed))delete completed[x];}}
 
   let timer = null, daoFishTimer = null, fishTimerInterval = 0,
 
@@ -12788,6 +12794,18 @@ __esmLocal285=tuyetHocStatus;
     const t=now();if(t-sceneLeaseClaimAt<60000)return;sceneLeaseClaimAt=t;
     try{window.KVPV_BOT_MANAGER?.acquire?.('scene','04-engine.js',180000);}catch(e){}
   }
+  function staleTimedJob(j,t){
+    if(!TIMED_SLOTS[j.type]||t-j.started<=7200000)return false;
+    const minute=Number(vnTime()?.hour)*60+Number(vnTime()?.minute);
+    return !TIMED_SLOTS[j.type].some(([a,b])=>minute>=a-15&&minute<b+15);
+  }
+  function releaseStaleJob(){
+    if(!job)return;
+    const vnHour=Number(vnTime()?.hour);
+    if(staleTimedJob(job,now()))finish(false,'job timed quá slot + ân hạn, tự nhả');
+    else if(!TIMED_JOB_TYPES.includes(job.type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
+      finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
+  }
   const TIMED_SLOTS={tientuyen:[[720,745],[1290,1320]],lanhdia:[[750,765]],daotri:[[1140,1170]],vinhdu:[[1185,1200]],tula:[[1230,1245]],dinhcao:[[1260,1290]],honghoang:[[690,720],[1245,1260]]};
   const TIMED_JOB_TYPES=['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'];
   function begin(type, step, target={}) {
@@ -12806,6 +12824,7 @@ __esmLocal286=begin;
 
     const k = job?.type || '?';
 
+    syncCompletedDay();
     if (ok) completed[k] = (completed[k] || 0) + 1;
 
     if (blockFor) blocks[k] = now() + blockFor;
@@ -13111,6 +13130,7 @@ __esmLocal293=dispatchFixedWindowV102;
   
 
   function dispatch() {
+    releaseStaleJob();
 
     if(__getKVPV30()?.manual===true){
 
@@ -13698,6 +13718,7 @@ __esmLocal296=dispatch;
 
   const watchdogFails={};
   function jobWatchdog(j,t){
+    for(const k of Object.keys(watchdogFails))if(t-watchdogFails[k].at>3600000)delete watchdogFails[k];
     // General progress watchdog: untimed jobs whose step+scene
     // fingerprint stands still 600s are stuck by definition; finish
     // with escalating backoff instead of holding the slot forever.
@@ -13720,9 +13741,7 @@ __esmLocal296=dispatch;
 
     const j = job, t = now(); if (!j) return;
     if(jobWatchdog(j,t))return;
-    const minute=Number(vnTime()?.hour)*60+Number(vnTime()?.minute);
-    if(TIMED_SLOTS[j.type]&&t-j.started>7200000&&!TIMED_SLOTS[j.type].some(([a,b])=>minute>=a-15&&minute<b+15))
-      return finish(false,'job timed quá slot + ân hạn, tự nhả');
+    if(staleTimedJob(j,t))return finish(false,'job timed quá slot + ân hạn, tự nhả');
 
     if (j.type==='crystal') return followCrystal(j,t);
 
@@ -14563,7 +14582,7 @@ __esmLocal333=lichDay;
   const prevDaily=window.KVPV_DAILY||{};
   if(typeof prevDaily.tuVuotStart==='function'&&prevDaily.tuVuotStart!==tuVuotStart)
     coreTuVuot={start:prevDaily.tuVuotStart,stop:prevDaily.tuVuotStop,reset:prevDaily.tuVuotReset,status:prevDaily.tuVuotStatus};
-  window.KVPV_DAILY=Object.assign(window.KVPV_DAILY||{},{quickState:__captureESMFunction((__esmLocal339=(()=>({running:!!timer,owner:__getKVPV58()?.ownsProgression?.()===true?'red-dot':timer?'daily':'stopped',stoppedReason:schedulerStopped,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null}))),"quickState"),
+  window.KVPV_DAILY=Object.assign(window.KVPV_DAILY||{},{quickState:__captureESMFunction((__esmLocal339=(()=>{releaseStaleJob();return {running:!!timer,owner:__getKVPV58()?.ownsProgression?.()===true?'red-dot':timer?'daily':'stopped',stoppedReason:schedulerStopped,job:job?.type||'rảnh',step:job?.step||'-',scene:scene(),common:common(),jobStartedAt:job?.started??null,jobUpdatedAt:job?.at??null};})),"quickState"),
     delegateThanThu:__captureESMFunction((()=>{if(job?.type!=='thanthu')return false;finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');return true;}),"delegateThanThu"),
 
     smelt25Status:__captureESMFunction((__esmLocal340=(()=>{const d=smeltData(),ids=smeltEligible(d,'equip').map(__captureESMFunction((__esmLocal341=(x=>Number(x[2]))),""));const r={enabled:C.smeltEnabled.equip,eligible:ids.length,threshold:25,draining:smeltDrainEquip,currentJob:job?.type||'rảnh',lastAck:smeltAck.equip,backoffUntil:smeltBackoff.equip||0,firstIds:ids.slice(0,25)};console.log('[SMELT25]',r);return r;})),"smelt25Status"),

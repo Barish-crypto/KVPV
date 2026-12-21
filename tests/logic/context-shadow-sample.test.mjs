@@ -19,10 +19,22 @@ test('choose returns allowed/activity that shadowSample consumes', () => {
 // cheap statusLite of 22, instead of only listing open panel ids.
 test('context panels carry popup skip reasons from statusLite', () => {
   assert.match(popups, /const value=\{enabled:S\.enabled,reason:S\.reason/);
-  assert.match(popups, /skipped:S\.skipped\.slice\(0,8\)\.map\(x=>x\.id\+':'\+x\.reason\)/);
+  assert.match(popups, /skipped:Object\.freeze\(S\.skipped\.slice\(0,8\)\.map\(x=>x\.id\+':'\+x\.reason\)\)/);
+  assert.match(src, /Object\.freeze\(panels\);/);
+  assert.match(src, /for\(const bucket of \[blocking,deferred,excluded,missing\]\)/);
+  assert.match(src, /if\(progress\)Object\.freeze\(progress\);/);
+  assert.match(src, /const row=Object\.freeze\(\{at,signature:ctx\.signature/);
   assert.match(popups, /Object\.freeze\(\{start,stop,status,statusLite,summary,sync:schedule,beforeTask,/);
   assert.match(src, /W\.KVPV_CONFIRM_POPUPS\?\.statusLite\?\.\(\)/);
   assert.match(src, /popup chờ: '\+ctx\.panels\.popupSkipped\.join\(','\)/);
+  assert.match(src, /panels\.popupGate='gate '/);
+  assert.match(src, /ctx\.panels\.popupGate\?/);
+  assert.match(src, /panels\.layers=panelsCache\.actor===current/);
+  assert.match(src, /ui\.getPanelById\?\.\(id\)\|\|ui\.getDialogById\?\.\(id\)/);
+  assert.match(src, /ctx\.panels\.layers\?\.\[s\.id\]!=null\?' L'/);
+  assert.match(src, /\['labels','openForMs','layers','types'\]/);
+  assert.match(src, /cfg\[1\]===1\|\|cfg\[1\]===2/);
+  assert.match(src, /ctx\.panels\.types\?\.\[s\.id\]===2\?' dialog'/);
 });
 
 // Auditor round: kill-switch crash, halt-blind caches, analyse skip flag,

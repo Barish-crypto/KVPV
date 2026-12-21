@@ -910,6 +910,8 @@ return true;}
     lanhdia:{slot:'',count:0,nextAt:0}
   };
   const completed = {};
+  let completedDay='';
+  function syncCompletedDay(){const k=vnClock().dateKey;if(completedDay!==k){completedDay=k;for(const x of Object.keys(completed))delete completed[x];}}
   let timer = null, daoFishTimer = null, fishTimerInterval = 0,
       job = null, idleUntil = 0, lastMsg = '';
     let quickStateDepth=0;
@@ -4205,6 +4207,18 @@ __esmLocal227=tuyetHocStatus;
     const t=now();if(t-sceneLeaseClaimAt<60000)return;sceneLeaseClaimAt=t;
     try{window.KVPV_BOT_MANAGER?.acquire?.('scene','03-daily-core.js',180000);}catch(e){}
   }
+  function staleTimedJob(j,t){
+    if(!TIMED_SLOTS[j.type]||t-j.started<=7200000)return false;
+    const minute=Number(vnTime()?.hour)*60+Number(vnTime()?.minute);
+    return !TIMED_SLOTS[j.type].some(([a,b])=>minute>=a-15&&minute<b+15);
+  }
+  function releaseStaleJob(){
+    if(!job)return;
+    const vnHour=Number(vnTime()?.hour);
+    if(staleTimedJob(job,now()))finish(false,'job timed quá slot + ân hạn, tự nhả');
+    else if(!TIMED_JOB_TYPES.includes(job.type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
+      finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
+  }
   const TIMED_SLOTS={tientuyen:[[720,745],[1290,1320]],lanhdia:[[750,765]],daotri:[[1140,1170]],vinhdu:[[1185,1200]],tula:[[1230,1245]],dinhcao:[[1260,1290]],honghoang:[[690,720],[1245,1260]]};
   const TIMED_JOB_TYPES=['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'];
   function begin(type, step, target={}) {
@@ -4220,6 +4234,7 @@ __esmLocal228=begin;
   function finish(ok, msg, blockFor=0) {
     const k = job?.type || '?';
     if(k==='daotri')unwatchDaoFishAck();
+    syncCompletedDay();
     if (ok) completed[k] = (completed[k] || 0) + 1;
     if (blockFor) blocks[k] = now() + blockFor;
     log(`${ok ? '✅' : '⚠️'} ${k}: ${msg}`);
@@ -4269,7 +4284,7 @@ __esmLocal233=enter;
 
   
   // starting the general daily scheduler.
-  const redDotNextAt={36:0,37:0,44:0,53:0,377:0};
+  const redDotNextAt={36:0,37:0,44:0,377:0};
   function redDotDispatch(id) {
     // Actor/halt gate: never dispatch boss entry for another actor or while
     // universally halted (03 previously relied on init-time checks only).
@@ -4280,7 +4295,7 @@ __esmLocal233=enter;
       return {handled:false,reason:'night_pause_untimed_daily'};
     id=Number(id);
     if(![36,37,44,377].includes(id)||!red(id))return {handled:false,reason:'red_dot_inactive'};
-    if(now()<redDotNextAt[id])return {handled:false,reason:'red_dot_dispatch_cooldown'};
+    if(now()<redDotNextAt[id])return {handled:false,reason:'red_dot_dispatch_cooldown',nextAt:redDotNextAt[id]};
     // finish() backoff (blocks[]) is the failure cooldown; without this the
     // 10s dispatch cooldown alone re-entered a failing job every ~15-55s
     // forever, holding the job slot and starving other daily work.
@@ -4337,6 +4352,7 @@ __esmLocal234=redDotDispatch;
   let deferredRedDotJob=null;
   function resumeDeferredRedDotJob(){
     if(job||!deferredRedDotJob)return false;
+    if(now()-deferredRedDotJob.started>7200000||staleTimedJob(deferredRedDotJob,now())){deferredRedDotJob=null;return false;}
     if(__getKVPV3()?.hold?.())return false;
     job=deferredRedDotJob;deferredRedDotJob=null;
     window.KVPV?.core?.scene?.acquire?.('daily',job.type);
@@ -4345,6 +4361,7 @@ __esmLocal234=redDotDispatch;
 __esmLocal240=resumeDeferredRedDotJob;
 
   function redDotTick(){
+    releaseStaleJob();
     // Baseline tự động hoá toàn bộ: lỗi timeline/follow không được giết tick
     // hay giữ job kẹt vô hạn chờ người reload. Mirror tick() của 04-engine.
     try{configureTimeline();}
@@ -4499,6 +4516,7 @@ __esmLocal242=dispatchFixedWindowV102;
 
   
   function dispatch() {
+    releaseStaleJob();
     // Defer untimed dungeon/daily while inside Thien Quan/far ring, but
     // big timed events still enter straight from the train map.
     const t = now(), c = vnTime();
@@ -4788,6 +4806,7 @@ __esmLocal245=dispatch;
 
   const watchdogFails={};
   function jobWatchdog(j,t){
+    for(const k of Object.keys(watchdogFails))if(t-watchdogFails[k].at>3600000)delete watchdogFails[k];
     // General progress watchdog: untimed jobs whose step+scene
     // fingerprint stands still 600s are stuck by definition; finish
     // with escalating backoff instead of holding the slot forever.
@@ -4809,9 +4828,7 @@ __esmLocal245=dispatch;
     claimSceneLease();
     const j = job, t = now(); if (!j) return;
     if(jobWatchdog(j,t))return;
-    const minute=Number(vnTime()?.hour)*60+Number(vnTime()?.minute);
-    if(TIMED_SLOTS[j.type]&&t-j.started>7200000&&!TIMED_SLOTS[j.type].some(([a,b])=>minute>=a-15&&minute<b+15))
-      return finish(false,'job timed quá slot + ân hạn, tự nhả');
+    if(staleTimedJob(j,t))return finish(false,'job timed quá slot + ân hạn, tự nhả');
     if (j.type==='thanthu' && __getKVPV0()?.handlesInfinite?.())
       return finish(true,'Thần Thú chuyển cho bộ điều khiển Vô Hạn → tầng 2');
     if (j.type==='crystal') return followCrystal(j,t);
@@ -5122,6 +5139,7 @@ __esmLocal271=reset;
   const unknownSince=new Map();
   function remainingWork(){
     const at=now(),items=[],seen=new Set();
+    for(const [k,first] of unknownSince)if(at-first>86400000)unknownSince.delete(k);
     vinhSyncDay();dcSyncDay();
     // Ghost 03 job: tick() is dead (timer never assigned), only redDotTick
     // drives this closure. Red off => nobody drives it, yet it reported
@@ -5137,13 +5155,14 @@ __esmLocal271=reset;
       if(state==='unknown'){
         const key=id+'/'+reason,first=unknownSince.get(key);
         if(first===undefined)unknownSince.set(key,at);
-        else if(at-first>600000){state='deferred';nextAt=at+600000;reason='unknown_stale_deferred:'+reason;}
+        else if(at-first>600000){state='deferred';nextAt=at+60000;reason='unknown_stale_deferred:'+reason;}
       }else for(const k of unknownSince.keys())if(k.startsWith(id+'/'))unknownSince.delete(k);
       items.push({id,label,state,reason,nextAt,owner:'daily'});};
     const slice=(quality,unknownReason)=>({source:'daily',actor,at,ttlMs:3000,
       enabled:true,manualOff:false,quality,unknownReason,items});
     try{
       add('tuVuot','Thiên Quan tự vượt','excluded','far_ring_quest_first_gate');
+      if(job&&staleTimedJob(job,at)){finish(false,'job timed quá slot + ân hạn, tự nhả');}
       if(job)add(job.type,'Daily '+job.type,'actionable','current_job_'+(job.step||'running'));
       const act=(id,label,reason)=>{
         if(blocked(id))add(id,label,'deferred','cooldown_backoff',blocks[id]);
@@ -5172,6 +5191,8 @@ __esmLocal271=reset;
       const untimed=(id,label,enabled,classify)=>{
         if(seen.has(id))return;
         if(!enabled){add(id,label,'excluded','config_off_policy');return;}
+        const vnHour=Number(vnTime()?.hour);
+        if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){add(id,label,'deferred','night_pause_untimed_daily',at+((300-minute+1440)%1440)*60000);return;}
         try{classify();}catch(e){add(id,label,'unknown','remaining_read_error');}
       };
       const waitingOpen=(id,label,w)=>
@@ -5365,6 +5386,8 @@ __esmLocal271=reset;
   }
 
   function status(print=false) {
+    releaseStaleJob();
+    for(const k of Object.keys(blocks))if(blocks[k]<=now())delete blocks[k];
     const hong=job?.type==='honghoang'?hongData():null;
     const out={running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',
       hongHoangJob:hong?{
@@ -5387,6 +5410,21 @@ __esmLocal271=reset;
       smeltBatches:job?.type==='smelt' ? job.target?.batches : 0,
       smeltAckReady:smeltListenersInstalled,
       done:{...completed},
+      blocks:{...blocks},
+      deferredJob:deferredRedDotJob?.type||null,
+      unknownSince:Object.fromEntries(unknownSince),
+      completedDay,
+      vnClock:vnClock(),
+      jobAgeMs:job?now()-job.started:null,
+      scene:scene(),common:common(),
+      completedCount:Object.values(completed).reduce((a,b)=>a+b,0),
+      watchdogFails:{...watchdogFails},
+      dueCount:Object.values(due).filter(v=>v>now()).length,
+      blocksCount:Object.keys(blocks).length,
+      cpSceneStates:Object.fromEntries([21,68,44,22].map(t=>[t,boss()?.getCpSceneStateByType?.(t)??null])),
+      questNative:(()=>{const m=_Ba?._zIt?._FIt?.ins;return m?{taskInfo:m.taskInfo??null,lastAward:m.getLastGotAwardTaskId?.()??null,finished:m.taskInfo?m.isTaskFinished?.(m.taskInfo[0])??null:null}:null;})(),
+      redDotNextAt:Object.fromEntries(Object.entries(redDotNextAt).filter(([,v])=>v>now())),
+      due:Object.fromEntries(Object.entries(due).filter(([,v])=>v>now())),
       team:job?.type==='tinhthan'?{...team,members:Number(starRefs()?.model?.teamLength)||0}:null,
       tienDuyen:job?.type==='tienduyen' ? {step:job.step,before:job.target?.before} : null,
       thuHoThuyTinhJob:job?.type==='crystal'?{step:job.step,doKho:job.target?.difficulty,soNguoi:crystalData()?.members,lanDanh:crystalData()?.m?.curWare,ketQua:job.target?.result}:null,

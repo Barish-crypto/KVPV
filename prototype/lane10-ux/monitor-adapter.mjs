@@ -12,7 +12,7 @@
 
 import { readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
-import { runAll, summaryLine } from './unified-snapshot.mjs';
+import { runAll, summaryLine, touchesRemainingOf } from './unified-snapshot.mjs';
 
 const NEEDED_FIELDS = [
   'generatedAt', 'actor.recognized', 'actor.isDead', 'build.disk',
@@ -93,6 +93,15 @@ export function fromMonitorExport(payload = {}, rowIndex = 0) {
   };
 }
 
+// Vòng 31 (không chấp kiến): trọng số cũ chạm*10 không trần khiến
+// nhân vật 6 chạm (60) xếp trên lệch build (50), 11 chạm trên cả
+// chết (100) — ngược ý định chết > lệch build > chạm. Trần đóng góp
+// chạm ở 40 để thứ tự luôn đúng bất kể số chạm.
+function severityOf(dead, buildMismatch, touches) {
+  return (dead ? 100 : 0) + (buildMismatch ? 50 : 0)
+    + Math.min(Math.max(touches ?? 0, 0), 4) * 10;
+}
+
 // Vòng 19: một dòng tóm tắt cho mỗi nhân vật trong payload monitor
 // nhiều tab, xếp nhân vật cần chú ý nhất lên đầu: chết > build lệch
 // > chạm còn lại nhiều > còn lại. Tên hiển thị, không lộ actor id.
@@ -107,8 +116,7 @@ export function actorSummaryLines(payload = {}) {
     const dead = row?.isDead === true;
     const buildMismatch = Boolean(snap.build?.disk && snap.build?.running
       && snap.build.disk !== snap.build.running);
-    const severity = (dead ? 100 : 0) + (buildMismatch ? 50 : 0)
-      + (all.touchesRemaining ?? 0) * 10;
+    const severity = severityOf(dead, buildMismatch, all.touchesRemaining);
     const flags = [
       dead ? 'ĐÃ CHẾT' : '',
       buildMismatch ? `build lệch ${snap.build.running}≠${snap.build.disk}` : '',
@@ -116,7 +124,7 @@ export function actorSummaryLines(payload = {}) {
     return {
       name,
       severity,
-      line: `${name}: ${flags ? `${flags} · ` : ''}${summaryLine(snap, { now: snap.now })}`,
+      line: `${name}: ${flags ? `${flags} · ` : ''}${summaryLine(snap, { now: snap.now }, all)}`,
     };
   });
   lines.sort((a, b) => b.severity - a.severity);
@@ -137,6 +145,39 @@ export function actorDigest(payload = {}) {
     .filter(Boolean).join(' ');
   if (digest.length > 500) digest = `${digest.slice(0, 497)}…`;
   return digest;
+}
+
+// Vòng 21: so digest kỳ trước/kỳ này, chỉ nêu thay đổi theo nhân
+// vật (chết/hồi sinh, build đổi, severity đổi, nhân vật mới/mất).
+// Không thay đổi thì một câu, không lặp lại toàn bộ digest.
+export function digestDiff(prevPayload = {}, currPayload = {}) {
+  const index = (payload) => {
+    const data = payload && typeof payload === 'object' ? payload : {};
+    const rows = Array.isArray(data.rows) ? data.rows : [];
+    return new Map(rows.map((row, i) => {
+      const snap = fromMonitorExport(data, i).snapshot;
+      const name = String(row?.name ?? `nhân vật ${i + 1}`).trim() || `nhân vật ${i + 1}`;
+      const mismatch = Boolean(snap.build?.disk && snap.build?.running
+        && snap.build.disk !== snap.build.running);
+      const severity = severityOf(row?.isDead === true, mismatch, touchesRemainingOf(snap, { now: snap.now }));
+      return [name, { name, severity }];
+    }));
+  };
+  const prev = index(prevPayload);
+  const curr = index(currPayload);
+  const changes = [];
+  for (const [name, line] of curr) {
+    const before = prev.get(name);
+    if (!before) { changes.push(`${name}: mới xuất hiện`); continue; }
+    if (before.severity !== line.severity) {
+      changes.push(`${name}: mức chú ý ${before.severity} → ${line.severity}`);
+    }
+  }
+  for (const name of prev.keys()) {
+    if (!curr.has(name)) changes.push(`${name}: không còn trong snapshot`);
+  }
+  if (!changes.length) return 'Không thay đổi so với kỳ trước.';
+  return `Thay đổi (${changes.length}): ${changes.join('; ')}.`;
 }
 
 export function demoMonitorPayload(nowMs = Date.now()) {

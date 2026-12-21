@@ -25,3 +25,13 @@ test('token/email/uuid rời cũng bị che; text rỗng không crash', () => {
   assert.deepEqual(redactLog(''), { text: '', redactions: 0 });
   assert.deepEqual(redactLog(undefined), { text: '', redactions: 0 });
 });
+
+test('pin vòng 28: ngân sách redactLog log 5478 dòng', () => {
+  const log = Array.from({ length: 5478 }, (_, i) =>
+    `[KVPV] ${i} {"#account_id":"123456789012345678"} gg_id=abcdef0123456789`).join('\n');
+  const start = performance.now();
+  const out = redactLog(log);
+  const ms = performance.now() - start;
+  assert.equal(out.redactions, 5478 * 2);
+  assert.ok(ms < 2000, `redactLog ${ms.toFixed(1)}ms vượt ngân sách 2000ms`);
+});

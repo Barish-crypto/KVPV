@@ -448,10 +448,16 @@ function status(){
   indexedDBReady:S.ready,pendingWrites:S.pendingWrites,savedWrites:S.savedWrites,
   fileState:S.fileState,fileWrites:S.fileWrites,fileError:S.fileError,
   resultEvents:typeof W._Sa?.notify?.on==='function',unknownPolicy:'wait_no_guess',
-  unknownSeen:S.unknown.size,unknownQuestions:[...S.unknown.values()].slice(0,50),
+  unknownPct:(verified.size+S.unknown.size)?Math.round(S.unknown.size/(verified.size+S.unknown.size)*1000)/10:0,
+bankCoveragePct:(verified.size+S.unknown.size)?Math.round(verified.size/(verified.size+S.unknown.size)*1000)/10:null,
+unknownSeen:S.unknown.size,unknownQuestions:[...S.unknown.values()].slice(0,50),
   // Native model diagnostics (client _llt): rewarded-question count, hook
   // (hang-up) time left, double-score time left, final score/accuracy.
-  joinAttempts:S.joinAttempts,session:{...S.session,avgAnswerMs:S.session.answerCount?Math.round(S.session.answerMs/S.session.answerCount):null},
+  joinAttempts:S.joinAttempts,session:{...S.session,avgAnswerMs:S.session.answerCount?Math.round(S.session.answerMs/S.session.answerCount):null,
+answered:S.session.correct+S.session.wrong,
+scorePerCorrect:S.session.correct?Math.round((Number(model()?.getScore?.(actor))||0)/S.session.correct*10)/10:null,
+wrongPct:(S.session.correct+S.session.wrong)?Math.round(S.session.wrong/(S.session.correct+S.session.wrong)*1000)/10:null,
+accuracyPct:(S.session.correct+S.session.wrong)?Math.round(S.session.correct/(S.session.correct+S.session.wrong)*1000)/10:null},
   scoreRewardsClaimable:Array.isArray(model()?._VVh)?model()._VVh.filter(r=>r?.[2]===1).length:0,
   minutesUntilNextWindow:(()=>{const d=new Date(Date.now()+25200000);
    const day=d.getUTCDay(),minute=d.getUTCHours()*60+d.getUTCMinutes();
@@ -579,7 +585,7 @@ function tick(){try{
   // Perf: getCopyInfo returns the same _zpt array until the next server
   // update. While waiting out the re-issue window on that identical
   // question, skip norm/option mapping/signature building every 500ms.
-  if(r&&r===S.lastCopy&&r[0]===1&&S.selected&&Date.now()-S.selectedAt<2500){S.reason='selected_once_wait_native';return;}
+  if(r&&r===S.lastCopy&&r[0]===1&&S.selected&&Date.now()-S.selectedAt<Math.min(2500,Math.max(1200,S.session.answerCount?S.session.answerMs/S.session.answerCount:2500))){S.reason='selected_once_wait_native';return;}
   if(!Array.isArray(r)||typeof r[2]!=='string'||!Array.isArray(r[3])||r[3].length!==2||!r[3].every(__captureESMFunction((__esmLocal60=(x=>typeof x==='string')),""))){S.reason='waiting_question';return;}
   const q=norm(r[2]),opts=r[3].map(norm),signature=JSON.stringify([r[2],r[3],r[5]]);
   S.question={text:r[2].slice(0,500),options:r[3].map(__captureESMFunction((__esmLocal61=(x=>x.slice(0,300))),"")),phase:r[0]};
@@ -616,7 +622,7 @@ function tick(){try{
   // is blocked the send never happens, and selecting once lost the point.
   // Re-issuing the same choice re-arms the native target/send flag and is
   // what the native UI's 1s-CD re-click does for a changed answer.
-  if(S.selected===signature&&Date.now()-S.selectedAt<2500){S.reason='selected_once_wait_native';return;}
+  if(S.selected===signature&&Date.now()-S.selectedAt<Math.min(2500,Math.max(1200,S.session.answerCount?S.session.answerMs/S.session.answerCount:2500))){S.reason='selected_once_wait_native';return;}
   if(m.getSyncChat?.()!==false){if(S.chatRequested!==signature&&typeof W._Ba?._vlt?._hcn?.ins?.setAnswerSyncChat==='function'){S.chatRequested=signature;W._Ba._vlt._hcn.ins.setAnswerSyncChat([false]);}S.reason='waiting_chat_disabled';return;}
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||typeof m.choiceAnswer!=='function'){S.reason='waiting_native_player';return;}
   const reselected=S.selected===signature;

@@ -225,3 +225,196 @@ test('auditLedgerInput flags gaps, build change, power drop, bad events', () => 
   assert.ok(dirty.issues.some((i) => /thiếu arm/.test(i)));
   assert.ok(dirty.issues.some((i) => /thiếu kind/.test(i)));
 });
+
+test('fightOld gives last power jump, distinct from period delta', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100000000, fightOld: 99000000 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5000, power: 113500000, fightOld: 110000000 },
+    ],
+    events: [],
+  });
+  assert.equal(summary.progress.power.delta, 13500000);
+  assert.equal(summary.progress.power.lastJump, 3500000);
+  const noOld = summarizeProgress({
+    snapshots: [{ at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 }],
+    events: [],
+  });
+  assert.equal(noOld.progress.power.lastJump, null);
+});
+
+test('short report shows last power jump when fightOld known', () => {
+  const report = buildShortReport(summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100000000 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5000, power: 113500000, fightOld: 110000000 },
+    ],
+    events: [],
+  }));
+  assert.match(report, /đợt tăng gần nhất \+3\.500\.000|đợt tăng gần nhất \+3500000/);
+});
+
+test('snapshotFromNative falls back to item count like client wrapper', () => {
+  const snap = snapshotFromNative({
+    user: {
+      level: 968, exp: 100,
+      getMoneyById: (id) => (id === 90140001 ? 500 : null),
+      getItemCountById: (id) => (id === 90330001 ? 777000 : 0),
+    },
+    fightModel: { fight: 1000 },
+    at: '2026-12-20T08:00:00+07:00',
+  });
+  assert.equal(snap.resources.ingot, 500);
+  assert.equal(snap.resources.copper, 777000);
+  assert.equal(snap.resources.zq, undefined);
+});
+
+test('era deltaPoints uses client encoding level*100+num', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, eraLevel: 12, eraNum: 95 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, eraLevel: 13, eraNum: 2 },
+    ],
+    events: [],
+  });
+  assert.equal(summary.progress.era.from, '12.95');
+  assert.equal(summary.progress.era.to, '13.2');
+  assert.equal(summary.progress.era.deltaPoints, 7);
+  assert.match(buildShortReport(summary), /Kỷ nguyên: 12\.95 → 13\.2 \(\+7 điểm\)/);
+});
+
+test('survival tracks min HP pct and dead snapshots', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, hp: 900, maxHp: 1000, isDead: false },
+      { at: '2026-12-20T12:00:00+07:00', level: 968, exp: 5, power: 110, hp: 0, maxHp: 1000, isDead: true },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 9, power: 120, hp: 1000, maxHp: 1000, isDead: false },
+    ],
+    events: [],
+  });
+  assert.equal(summary.survival.minHpPct, 0);
+  assert.equal(summary.survival.deadSnapshots, 1);
+  assert.match(buildShortReport(summary), /Sinh tồn: HP thấp nhất 0%/);
+  const noHp = summarizeProgress({
+    snapshots: [{ at: '2026-12-20T08:00:00+07:00', level: 1, exp: 0, power: 1 }],
+    events: [],
+  });
+  assert.equal(noHp.survival.minHpPct, null);
+  assert.doesNotMatch(buildShortReport(noHp), /Sinh tồn/);
+});
+
+import { progressByMap } from '../../prototype/lane17-data/progress-ledger.mjs';
+
+test('progressByMap attributes segments to starting map', () => {
+  const byMap = progressByMap([
+    { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, map: 3001 },
+    { at: '2026-12-20T10:00:00+07:00', level: 968, exp: 2000, power: 130, map: 3002 },
+    { at: '2026-12-20T11:00:00+07:00', level: 968, exp: 2600, power: 140, sceneId: 3002 },
+    { at: '2026-12-20T12:00:00+07:00', level: 969, exp: 100, power: 150 },
+  ]);
+  assert.equal(byMap['3001'].expGained, 2000);
+  assert.equal(byMap['3001'].expPerHour, 1000);
+  assert.equal(byMap['3001'].powerDelta, 30);
+  assert.equal(byMap['3002'].segments, 2);
+  assert.equal(byMap['3002'].expGained, 600);
+  assert.equal(byMap.unknown, undefined);
+});
+
+test('report names best and worst EXP maps from byMap', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, map: 3001 },
+      { at: '2026-12-20T09:00:00+07:00', level: 968, exp: 2000, power: 110, map: 3002 },
+      { at: '2026-12-20T10:00:00+07:00', level: 968, exp: 2500, power: 120, map: 3002 },
+    ],
+    events: [],
+  });
+  assert.equal(summary.byMap['3001'].expPerHour, 2000);
+  const report = buildShortReport(summary);
+  assert.match(report, /Map hiệu quả nhất: 3001/);
+  assert.match(report, /kém nhất 3002/);
+});
+
+test('human touches normalised by estimated online hours with gap cap', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T09:00:00+07:00', level: 968, exp: 100, power: 110 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 200, power: 120 },
+    ],
+    events: [
+      { at: '2026-12-20T08:30:00+07:00', kind: 'human_touch', reason: 'manual_revive' },
+      { at: '2026-12-20T08:45:00+07:00', kind: 'human_touch', reason: 'manual_revive' },
+      { at: '2026-12-20T09:15:00+07:00', kind: 'human_touch', reason: 'approve_update' },
+    ],
+  });
+  // 1h + min(2h, 11h) = 3h online ước; 3 chạm / 3h = 1
+  assert.equal(summary.human.onlineHours, 3);
+  assert.equal(summary.human.perOnlineHour, 1);
+  assert.match(buildShortReport(summary), /1\/giờ online/);
+});
+
+test('incidents per online hour uses same capped estimate', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T10:00:00+07:00', level: 968, exp: 100, power: 110 },
+    ],
+    events: [
+      { at: '2026-12-20T08:30:00+07:00', kind: 'incident', reason: 'freeze', recoveredBy: 'auto', durationMs: 30000 },
+      { at: '2026-12-20T09:00:00+07:00', kind: 'incident', reason: 'dead', recoveredBy: 'auto', durationMs: 60000 },
+      { at: '2026-12-20T09:30:00+07:00', kind: 'incident', reason: 'disconnect', recoveredBy: 'human' },
+      { at: '2026-12-20T09:45:00+07:00', kind: 'incident', reason: 'freeze', recoveredBy: 'auto', durationMs: 10000 },
+    ],
+  });
+  assert.equal(summary.human.onlineHours, 2);
+  assert.equal(summary.recovery.incidentsPerOnlineHour, 2);
+  assert.match(buildShortReport(summary), /2 sự cố\/giờ online/);
+});
+
+test('vip level measured only, increase warns for spend review', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, vipLevel: 10 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, curSvipLv: 11 },
+    ],
+    events: [],
+  });
+  assert.equal(summary.vip.delta, 1);
+  assert.ok(summary.warnings.some((w) => /VIP tăng 10 → 11/.test(w)));
+  const flat = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, vipLevel: 10 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, vipLevel: 10 },
+    ],
+    events: [],
+  });
+  assert.equal(flat.vip.delta, 0);
+  assert.ok(!flat.warnings.some((w) => /VIP tăng/.test(w)));
+});
+
+test('guild contri delta and per-day rate in summary and report', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, contri: 5000 },
+      { at: '2026-12-21T08:00:00+07:00', level: 968, exp: 5, power: 110, contri: 5600 },
+    ],
+    events: [],
+  });
+  assert.equal(summary.guild.contriDelta, 600);
+  assert.equal(summary.guild.contriPerDay, 600);
+  assert.match(buildShortReport(summary), /Cống hiến bang:/);
+});
+
+test('premium currency drop warns, ordinary resource drop does not', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100, resources: { ingot: 1000, xj: 50, copper: 999999 } },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 5, power: 110, resources: { ingot: 800, xj: 50, copper: 100 } },
+    ],
+    events: [],
+  });
+  assert.ok(summary.warnings.some((w) => /KNB\/Nguyên Bảo giảm 200/.test(w)));
+  assert.ok(!summary.warnings.some((w) => /Tiên Ngọc giảm/.test(w)));
+  assert.ok(!summary.warnings.some((w) => /copper/.test(w)));
+});

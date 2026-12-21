@@ -127,7 +127,7 @@ export function initialize(){
 __esmLocal1=tick;
 
 
-  function stop(){if(timer!==null){W.clearInterval(timer);timer=null;}}
+  function stop(){if(timer!==null){try{(W.KVPV_V1?.timers?.clearInterval??W.clearInterval)(timer);}catch(_){}timer=null;}}
 __esmLocal6=stop;
 
 
@@ -141,7 +141,7 @@ __esmLocal6=stop;
 
   if(String(W._Ba?._rJ?._O$?.ins?.actorId)!==actor){S.reason='actor_not_authorized';return;}
 
-  timer=W.setInterval(tick,1000);
+  timer=(W.KVPV_V1?.timers?.setInterval??W.setInterval)(tick,1000); // lane11 r15
 
 })),""))();
 

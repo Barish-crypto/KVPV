@@ -122,3 +122,36 @@ bundle phụ (đủ 6/6 trên bundle thật).
   20 lượt đã pin.
 - Trạng thái: test 661/661, bundle thật VERDICT OK, chưa
   live-verified, khoan push (làn chính tự push bản test xanh).
+
+## Cập nhật vòng 90–99
+
+- Fuzz đuôi 15 đường + drift tăng dần; driftLevel
+  none/minor/major/critical in ở CLI.
+- BARE_CONTRACTS 11 (thêm _curExp/_mtItemID/_curtimes/_bollZD/
+  _curprogress); TAIL_REASONS phân loại đủ 15 đường đuôi cố ý bỏ.
+- Trạng thái: 319/334 đường covered, 99,36%, test 667/667,
+  bundle thật VERDICT OK driftScore=0 (none), chưa
+  live-verified, khoan push (làn chính tự push bản test xanh).
+
+## Cập nhật vòng 100–109
+
+- Sensitivity đủ anchor/bare/opcode/event/panel; manifestCheck
+  kiểm chéo từng topHook + files tồn tại/chứa segment lá.
+- Report topHooks kèm covered theo resolver.
+- Trạng thái: 319/334 đường covered, 99,36%, test 674/674,
+  bundle thật VERDICT OK, chưa live-verified, khoan push.
+
+## Cập nhật vòng 110–119
+
+- TAIL_RISK/ANCHOR_GROUPS/TAIL_EVIDENCE (không chấp kiến: đào
+  lại pingZhi, decoy cao nên chưa mở resolver).
+- auxCheck sensitivity, driftLevelOf pin biên.
+- Trạng thái: 319/334 đường covered, 99,36%, test 681/681,
+  chưa live-verified, khoan push.
+
+## Cập nhật vòng 120–129
+
+- Phân bố root/độ sâu/refs/segment/mid namespace pin test;
+  rủi ro tập trung _Ba._rJ._O$ 375 lượt, top10 38,7%.
+- Trạng thái: 319/334 đường covered, 99,36%, test 690/690,
+  chưa live-verified, khoan push.

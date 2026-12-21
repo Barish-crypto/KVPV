@@ -52,7 +52,7 @@ export function initialize(){
   const W=window,old=__getKVPV0(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),storageKey='KVPV_CROSSSERVER_ACHIEVEMENTS_V1_'+actor;
   const S={enabled:true,timer:null,lastQuery:0,lastClaim:0,claims:new Map(),retryCounts:new Map(),sentAt:[],acked:0,
-    reason:'waiting_model',lastError:''};
+    reason:'waiting_model',lastError:'',lastRankAt:0,lastRankQuery:0};
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._gg?._Z5t?.inst)),"model");
   const api=__captureESMFunction((__esmLocal2=(()=>W._Ba?._gg?._Rhn?.ins)),"api");
   const now=__captureESMFunction((__esmLocal3=(()=>Date.now())),"now");
@@ -63,13 +63,13 @@ __esmLocal4=owned;
   function readyGate(){return W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(471)===true;}
 __esmLocal5=readyGate;
 
-  function persist(){try{sessionStorage.setItem(storageKey,JSON.stringify({sentAt:S.sentAt,claims:[...S.claims],retryCounts:[...S.retryCounts]}));}catch(_){}}
+  function persist(){try{sessionStorage.setItem(storageKey,JSON.stringify({sentAt:S.sentAt,claims:[...S.claims],retryCounts:[...S.retryCounts],lastRankAt:S.lastRankAt,lastRankQuery:S.lastRankQuery,lastQuery:S.lastQuery,acked:S.acked,lastClaim:S.lastClaim}));}catch(_){}}
 __esmLocal6=persist;
 
   function restore(){
-    if(carry?.actor===actor){S.sentAt=carry.sentAt||[];S.claims=new Map(carry.claims||[]);S.retryCounts=new Map(carry.retryCounts||[]);S.acked=carry.acked||0;return;}
+    if(carry?.actor===actor){S.sentAt=carry.sentAt||[];S.claims=new Map(carry.claims||[]);S.retryCounts=new Map(carry.retryCounts||[]);S.acked=carry.acked||0;S.lastRankAt=carry.lastRankAt||0;S.lastRankQuery=carry.lastRankQuery||0;S.lastQuery=carry.lastQuery||0;S.lastClaim=carry.lastClaim||0;return;}
     try{const x=JSON.parse(sessionStorage.getItem(storageKey)||'null');
-      if(x&&Array.isArray(x.sentAt)&&Array.isArray(x.claims)){S.sentAt=x.sentAt;S.claims=new Map(x.claims);if(Array.isArray(x.retryCounts))S.retryCounts=new Map(x.retryCounts);}}
+      if(x&&Array.isArray(x.sentAt)&&Array.isArray(x.claims)){S.sentAt=x.sentAt;S.claims=new Map(x.claims);if(Array.isArray(x.retryCounts))S.retryCounts=new Map(x.retryCounts);S.lastRankAt=Number(x.lastRankAt)||0;S.lastRankQuery=Number(x.lastRankQuery)||0;S.lastQuery=Number(x.lastQuery)||0;S.acked=Number(x.acked)||0;S.lastClaim=Number(x.lastClaim)||0;}}
     catch(_){}
   }
 __esmLocal7=restore;
@@ -81,8 +81,24 @@ __esmLocal7=restore;
       const t=now(),m=model(),r=api(),rows=m?.crossServerCopyAchievement;
       if(!m||!r){S.reason='waiting_crossserver_model';return;}
       if(t-S.lastQuery>=(Array.isArray(rows)?10*60*1000:60*1000)&&typeof r.GetCrossServerCopyAchievementInfo==='function'){
-        S.lastQuery=t;r.GetCrossServerCopyAchievementInfo();
+        S.lastQuery=t;persist();r.GetCrossServerCopyAchievementInfo();
       }
+      // Last-season cross-PvP rank reward: native panel claims the
+      // selected choice when getLastHasAwd() && !getLastAwdHasGet()
+      // (client _oOs); choice t is unlocked only when
+      // getActivityCount() > t, so claim the highest unlocked tier
+      // (0..2) and skip while count is 0 (panel blocks selection).
+      // Query rank data periodically; resend at most every 10 minutes.
+      try{
+        if(typeof m.getLastHasAwd==='function'&&typeof r.GetCrossPvpLastRankReward==='function'){
+          if(m.getLastHasAwd()&&!m.getLastAwdHasGet?.()){
+            const count=typeof m.getActivityCount==='function'?Number(m.getActivityCount()):1;
+            if(Number.isFinite(count)&&count>0&&t-S.lastRankAt>=10*60*1000){S.lastRankAt=t;persist();r.GetCrossPvpLastRankReward(Math.min(2,count-1));S.reason='last_rank_reward_requested';return;}
+          }else if(t-S.lastRankQuery>=10*60*1000&&typeof r.GetCrossPvpLastRank==='function'){
+            S.lastRankQuery=t;persist();r.GetCrossPvpLastRank();
+          }
+        }
+      }catch(_){}
       if(!Array.isArray(rows)){S.reason='waiting_achievement_data';return;}
       const sent=S.sentAt.filter(__captureESMFunction((__esmLocal9=(x=>Number.isFinite(x)&&t-x<60*60*1000)),""));S.sentAt=sent;
       if(sent.length>=12){S.reason='hourly_claim_limit';return;}
@@ -131,12 +147,12 @@ __esmLocal11=stop;
 
   function status(){return {enabled:S.enabled,actor,reason:S.reason,trackedClaims:[...S.claims.entries()],
     sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal13=(x=>now()-x<60*60*1000)),"")).length,acked:S.acked,
-    retryCounts:Object.fromEntries(S.retryCounts),lastError:S.lastError};}
+    retryCounts:Object.fromEntries(S.retryCounts),lastError:S.lastError,lastRankAt:S.lastRankAt,lastRankHasAwd:(()=>{try{return model()?.getLastHasAwd?.()??null;}catch(_){return null;}})(),lastRankHasGet:(()=>{try{return model()?.getLastAwdHasGet?.()??null;}catch(_){return null;}})()};}
 __esmLocal12=status;
 
   restore();
   W.KVPV_CROSSSERVER_ACHIEVEMENTS=Object.freeze({start,stop,tick,status,
-    _handoff:__captureESMFunction((__esmLocal14=(()=>({actor,sentAt:S.sentAt,claims:[...S.claims.entries()],retryCounts:[...S.retryCounts.entries()],acked:S.acked}))),"_handoff")});
+    _handoff:__captureESMFunction((__esmLocal14=(()=>({actor,sentAt:S.sentAt,claims:[...S.claims.entries()],retryCounts:[...S.retryCounts.entries()],acked:S.acked,lastRankAt:S.lastRankAt,lastRankQuery:S.lastRankQuery,lastQuery:S.lastQuery,lastClaim:S.lastClaim}))),"_handoff")});
   start();
 })),""))();
 

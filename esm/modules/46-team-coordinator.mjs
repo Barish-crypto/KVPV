@@ -190,7 +190,7 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
- const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,lanhdiaSession:null,lanhdiaReason:'outside_window',boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:same&&carry.actionAt?carry.actionAt:{},actionAttempts:same&&carry.actionAttempts?carry.actionAttempts:{},actionGen:same&&carry.actionGen?carry.actionGen:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,leaveAt:same?Number(carry.leaveAt)||0:0,leaveTries:same?Number(carry.leaveTries)||0:0,startKey:same?String(carry.startKey||''):'',startAt:same?Number(carry.startAt)||0:0,startTries:same?Number(carry.startTries)||0:0,boatEnterKey:same?String(carry.boatEnterKey||''):'',boatEnterAt:same?Number(carry.boatEnterAt)||0:0,boatEnterTries:same?Number(carry.boatEnterTries)||0:0,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};
+ const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,lanhdiaSession:null,lanhdiaReason:'outside_window',boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:same&&carry.actionAt?carry.actionAt:{},actionAttempts:same&&carry.actionAttempts?carry.actionAttempts:{},actionGen:same&&carry.actionGen?carry.actionGen:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,leaveAt:same?Number(carry.leaveAt)||0:0,leaveTries:same?Number(carry.leaveTries)||0:0,startKey:same?String(carry.startKey||''):'',startAt:same?Number(carry.startAt)||0:0,startTries:same?Number(carry.startTries)||0:0,boatEnterKey:same?String(carry.boatEnterKey||''):'',boatEnterAt:same?Number(carry.boatEnterAt)||0:0,boatEnterTries:same?Number(carry.boatEnterTries)||0:0,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};while(S.locks.size>256)S.locks.delete(S.locks.values().next().value);
 
  const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),party=__captureESMFunction((__esmLocal2=(()=>W._Ba?._cm?._q3t?.ins)),"party"),rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._cm?._u3t?.ins)),"rpc");
 
@@ -246,7 +246,7 @@ __esmLocal18=roomMapMatches;
 __esmLocal19=peers;
 
 
- function send(key,method,args){if(S.locks.has(key)||typeof rpc()?.[method]!=='function')return false;S.locks.add(key);try{rpc()[method](args);return true;}catch(e){S.locks.delete(key);throw e;}}
+ function send(key,method,args){if(S.locks.has(key)||typeof rpc()?.[method]!=='function')return false;S.locks.add(key);while(S.locks.size>256)S.locks.delete(S.locks.values().next().value);try{rpc()[method](args);return true;}catch(e){S.locks.delete(key);throw e;}}
 __esmLocal22=send;
 
 
@@ -651,7 +651,13 @@ __esmLocal49=attach;
 
     // Start the clone-join deadline only after the room is confirmed open.
     // Room creation latency must not consume the invitation window.
-    if(s.type===2){s.inviteStartedAt=Number(s.inviteStartedAt)||Date.now();if(Date.now()-s.inviteStartedAt>12000){S.expFailUntil=Date.now()+30000;if(!s.abortSent&&typeof rpc()?.exitSerAreRoom==='function'){s.abortSent=true;rpc().exitSerAreRoom([2]);}S.reason='exp_clone_invitation_timeout_exit';return;}}
+    if(s.type===2){s.inviteStartedAt=Number(s.inviteStartedAt)||Date.now();if(Date.now()-s.inviteStartedAt>12000){
+     // Bounded abort exit: one refused exit used to hold the dead room forever.
+     if(!s.abortAt){S.expFailUntil=Date.now()+30000;s.abortSent=true;s.abortAt=Date.now();s.abortTries=1;rpc()?.exitSerAreRoom?.([2]);}
+     else if(Date.now()-s.abortAt>=15000){
+      if(s.abortTries>=6){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.reason='exp_abort_exit_timeout_cleared';announce();return;}
+      s.abortAt=Date.now();s.abortTries++;rpc()?.exitSerAreRoom?.([2]);}
+     S.reason='exp_clone_invitation_timeout_exit';return;}}
     if(s.type===2&&Date.now()-S.applyListAt>=2500&&typeof rpc()?.getApplyList==='function'){S.applyListAt=Date.now();rpc().getApplyList([2]);}
     const missing=s.ids.filter(__captureESMFunction((__esmLocal71=(id=>id!==actor&&!ids.includes(id))),""));let inviteSent=false;
     if(missing.length&&typeof rpc()?.inviUserSARoom!=='function'){S.reason='missing_invite_rpc';return;}
@@ -726,7 +732,12 @@ __esmLocal73=observe;
 __esmLocal78=receive;
 
 
- W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,setLanhDiaPair,status:__captureESMFunction((__esmLocal79=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}))),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],actionAt:S.actionAt,actionAttempts:S.actionAttempts,actionGen:S.actionGen,seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,leaveAt:S.leaveAt,leaveTries:S.leaveTries,startKey:S.startKey,startAt:S.startAt,startTries:S.startTries,boatEnterKey:S.boatEnterKey,boatEnterAt:S.boatEnterAt,boatEnterTries:S.boatEnterTries,expFailUntil:S.expFailUntil}))),"_handoff")});
+ function remainingWork(){const items=[];try{
+  if(S.session)items.push({id:'team-session:'+S.session.type,label:'Đội type '+S.session.type,state:'actionable',reason:S.reason,nextAt:null,owner:'team-coordinator'});
+  if(S.boatSession)items.push({id:'team-boat',label:'Thuyền rồng',state:'actionable',reason:S.boatReason,nextAt:null,owner:'team-coordinator'});
+  if(S.lanhdiaSession)items.push({id:'team-lanhdia',label:'Lãnh Địa đội',state:'actionable',reason:S.lanhdiaReason,nextAt:null,owner:'team-coordinator'});
+ }catch{}return{source:'team-coordinator',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
+ W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,setLanhDiaPair,remainingWork,status:__captureESMFunction((__esmLocal79=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'}))),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],actionAt:S.actionAt,actionAttempts:S.actionAttempts,actionGen:S.actionGen,seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,leaveAt:S.leaveAt,leaveTries:S.leaveTries,startKey:S.startKey,startAt:S.startAt,startTries:S.startTries,boatEnterKey:S.boatEnterKey,boatEnterAt:S.boatEnterAt,boatEnterTries:S.boatEnterTries,expFailUntil:S.expFailUntil}))),"_handoff")});
 
  S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

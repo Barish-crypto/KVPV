@@ -98,3 +98,26 @@ test('pin vòng 18: một dòng monitor, rollback đứng đầu, trần 160 ký
   assert.ok(empty.length <= 160);
   assert.match(empty, /cập nhật/);
 });
+
+test('pin vòng 32: vùng chết xu hướng chạm, nhiễu nhỏ là flat', () => {
+  const H = 3600000;
+  const mk = (rates) => rates.map((t, i) => ({ at: i * H, touches: t }));
+  // 2/h -> 2,5/h: đổi nhỏ, flat (trước vòng 32: worsening giả)
+  assert.equal(touchesTrend(mk([0, 2, 4, 6, 9, 11])).verdict, 'flat');
+  // 4/h -> 1/h: giảm thật rõ
+  assert.equal(touchesTrend(mk([0, 4, 8, 9, 10, 11])).verdict, 'improving');
+  // 1/h -> 4/h: tăng thật rõ
+  assert.equal(touchesTrend(mk([0, 1, 2, 6, 10, 14])).verdict, 'worsening');
+});
+
+test('pin vòng 33: buildVerdict nhiễu nhỏ không gọi rollback/watch', () => {
+  const H = 3600000;
+  const samples = [
+    { at: 0, build: 'old', tasksDone: 0, errors: 0, touches: 0 },
+    { at: 2 * H, build: 'old', tasksDone: 20, errors: 4, touches: 4 },
+    { at: 3 * H, build: 'new', tasksDone: 20, errors: 4, touches: 4 },
+    { at: 5 * H, build: 'new', tasksDone: 40, errors: 9, touches: 9 },
+  ];
+  // lỗi 2->2,5/h, chạm 2->2,5/h: nhiễu, giữ (trước: consider_rollback)
+  assert.equal(buildVerdict(samples).verdict, 'keep');
+});

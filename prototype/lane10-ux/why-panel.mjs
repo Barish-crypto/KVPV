@@ -36,6 +36,7 @@ const REASON_TEXT = new Map([
   ['waiting_server_open', 'chờ server mở hoạt động'],
   ['waiting_server', 'chờ server'],
   ['waiting_window', 'chờ tới khung giờ hoạt động'],
+  ['waiting_schedule', 'chờ tới lịch hoạt động'],
   ['waiting_common_map', 'chờ về map thường'],
   ['waiting_goal', 'chờ điều kiện mục tiêu'],
   ['waiting_exit_confirmation', 'chờ xác nhận rời map'],

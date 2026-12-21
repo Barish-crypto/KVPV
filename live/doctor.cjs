@@ -1,12 +1,57 @@
-/* One-command install/health check: node live/doctor.cjs
- * Read-only. Reports each prerequisite with the exact fix when missing,
- * instead of leaving first-install failures silent. */
+/* One-command install/health check: node live/doctor.cjs [--fix]
+ * Read-only by default. --fix runs the bounded self-repairs (host-manifest
+ * origins/path, node-path.txt, own HKCU registry keys) then re-checks. */
 'use strict';
 const fs = require('node:fs');
 const path = require('node:path');
 const { execFileSync } = require('node:child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+if (process.argv.includes('--fix')) {
+  const { repairHostManifest, extensionIdFromKey, nodePathDecision, registryRepairDecision, fixPlan } = require('./ops-state.cjs');
+  const nativeDir = path.join(ROOT, 'edge-addon', 'native');
+  const manifestFile = path.join(nativeDir, 'host-manifest.json');
+  let manifestChanged = false, repairedManifest = null;
+  try {
+    const ext = JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon', 'manifest.json'), 'utf8'));
+    const current = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    const result = repairHostManifest(current, extensionIdFromKey(ext.key), path.join(nativeDir, 'KvpvNativeHost.exe'));
+    manifestChanged = result.changed; repairedManifest = result.manifest;
+  } catch (_) {}
+  const nodePathFile = path.join(nativeDir, 'node-path.txt');
+  let nodeContent = ''; try { nodeContent = fs.readFileSync(nodePathFile, 'utf8'); } catch (_) {}
+  const nodePathOk = nodePathDecision(nodeContent, nodeContent.trim() ? fs.existsSync(nodeContent.trim()) : false).ok;
+  const registryKeys = process.platform === 'win32' ? [
+    'HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.kvpv.localwatch',
+    'HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.kvpv.localwatch'] : [];
+  const registry = registryKeys.map(key => {
+    let value = '';
+    try {
+      const out = execFileSync('reg', ['query', key, '/ve'], { encoding: 'utf8', timeout: 10000 });
+      const match = out.match(/REG_SZ\s+(.+)/); value = match ? match[1].trim() : '';
+    } catch (_) {}
+    return registryRepairDecision({ currentValue: value, expectedPath: manifestFile }).action;
+  });
+  const plan = fixPlan({ manifestChanged, nodePathOk, registry });
+  console.log('doctor --fix plan: ' + (plan.length ? plan.join(', ') : '(không cần sửa)'));
+  if (plan.includes('host_manifest') && repairedManifest) {
+    fs.writeFileSync(manifestFile, JSON.stringify(repairedManifest, null, 2));
+    console.log('FIX  host-manifest.json');
+  }
+  if (plan.includes('node_path')) {
+    if (/node\.exe$/i.test(process.execPath)) {
+      fs.writeFileSync(nodePathFile, process.execPath);
+      console.log('FIX  node-path.txt -> ' + process.execPath);
+    } else console.log('SKIP node-path.txt (doctor không chạy bằng node.exe Windows)');
+  }
+  if (plan.includes('registry')) registryKeys.forEach((key, i) => {
+    if (registry[i] !== 'repair') return;
+    try {
+      execFileSync('reg', ['add', key, '/ve', '/t', 'REG_SZ', '/d', manifestFile, '/f'], { timeout: 10000 });
+      console.log('FIX  registry ' + key);
+    } catch (e) { console.log('FAIL registry ' + key + ': ' + e.message); }
+  });
+}
 let failures = 0;
 function check(name, ok, detail, fix) {
   console.log((ok ? 'OK   ' : 'FAIL ') + name + (detail ? ' — ' + detail : ''));
@@ -38,6 +83,27 @@ try {
   const core = fs.readFileSync(path.join(ROOT, 'edge-addon', 'core.js'), 'utf8');
   check('Extension core export', core.includes('gameTabCandidates'), '', 'Chạy: node build-edge-addon.cjs rồi reload extension');
 } catch (e) { check('Extension core', false, e.message, 'Chạy: node build-edge-addon.cjs'); }
+
+try {
+  const { manifestPermissionAudit } = require('./ops-state.cjs');
+  const extManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon', 'manifest.json'), 'utf8'));
+  const audit = manifestPermissionAudit(extManifest.permissions);
+  check('Quyền extension tối thiểu', audit.ok,
+    audit.ok ? extManifest.permissions.join(', ')
+      : 'thừa: ' + (audit.extra.join(', ') || '-') + ' · thiếu: ' + (audit.missing.join(', ') || '-'),
+    'Đưa permissions về đúng 5 quyền code đang dùng');
+} catch (_) {}
+
+try {
+  const { nodePathDecision } = require('./ops-state.cjs');
+  const nodePathFile = path.join(ROOT, 'edge-addon', 'native', 'node-path.txt');
+  let content = '';
+  try { content = fs.readFileSync(nodePathFile, 'utf8'); } catch (_) {}
+  const decision = nodePathDecision(content, content.trim() ? fs.existsSync(content.trim()) : false);
+  if (!content) console.log('INFO node-path.txt: chưa có (install.ps1 sinh khi cài)');
+  else check('node-path.txt', decision.ok, decision.ok ? decision.path : decision.reason,
+    'Chạy lại CAI_DONG_BO_CHROME.bat để ghi lại đường dẫn node.exe');
+} catch (_) {}
 
 try {
   // Native host manifest must allow exactly our extension ID, or Chrome
@@ -115,8 +181,32 @@ try {
   if (stats.count) console.log('INFO Hồi phục extension: ' + stats.count + ' lần gần nhất · p50 '
     + Math.round(stats.p50Ms / 1000) + 's · max ' + Math.round(stats.maxMs / 1000) + 's'
     + (stats.maxMs > 120000 ? ' · có lần vượt ngưỡng 120s' : ''));
-  if (ops && Number.isFinite(ops.updateCycleMs)) console.log('INFO Chu kỳ cập nhật gần nhất (checkGit→merge→build→inject): '
-    + Math.round(ops.updateCycleMs / 1000) + 's');
+  if (ops && Number.isFinite(ops.updateCycleMs)) {
+    const cycleStats = recoveryStats(ops.updateCycleHistory);
+    console.log('INFO Chu kỳ cập nhật gần nhất (checkGit→merge→build→inject): '
+      + Math.round(ops.updateCycleMs / 1000) + 's'
+      + (cycleStats.count ? ' · p50 ' + Math.round(cycleStats.p50Ms / 1000) + 's · max '
+        + Math.round(cycleStats.maxMs / 1000) + 's (' + cycleStats.count + ' lần)' : ''));
+  }
+  if (ops && Number.isFinite(ops.hostBootMs)) {
+    const bootStats = recoveryStats(ops.hostBootHistory);
+    const bootTrend = recoveryTrend(ops.hostBootHistory, { minWarnMs: 60000 });
+    console.log((ops.hostBootMs > 120000 ? 'WARN ' : 'INFO ') + 'Host start→emitFull đầu tiên: '
+      + Math.round(ops.hostBootMs / 1000) + 's'
+      + (bootStats.count ? ' · p50 ' + Math.round(bootStats.p50Ms / 1000) + 's · max '
+        + Math.round(bootStats.maxMs / 1000) + 's (' + bootStats.count + ' lần)' : '')
+      + (bootTrend.level === 'warn' ? ' · đang chậm dần' : ''));
+  }
+  try {
+    const { opsHealthSummary } = require('./ops-state.cjs');
+    const health = opsHealthSummary(ops);
+    console.log((health.level === 'bad' ? 'FAIL ' : health.level === 'warn' ? 'WARN ' : 'OK   ')
+      + 'Ops health — ' + health.line);
+    if (health.level === 'bad') failures++;
+  } catch (_) {}
+  const cycleTrend = recoveryTrend(ops && ops.updateCycleHistory, { minWarnMs: 180000 });
+  if (cycleTrend.level === 'warn') console.log('WARN Chu kỳ cập nhật đang chậm dần: p50 gần đây '
+    + Math.round(cycleTrend.recentP50Ms / 1000) + 's so với trước ' + Math.round(cycleTrend.olderP50Ms / 1000) + 's');
   const trend = recoveryTrend(ops && ops.recoveryHistory);
   if (trend.level === 'warn') console.log('WARN Hồi phục đang xấu dần: p50 gần đây '
     + Math.round(trend.recentP50Ms / 1000) + 's so với trước ' + Math.round(trend.olderP50Ms / 1000) + 's');

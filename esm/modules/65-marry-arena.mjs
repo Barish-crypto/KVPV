@@ -52,7 +52,7 @@ export function initialize(){
 const affiliateIds=()=>{const cfg=__getKVPV1()?.config??{};return [String(cfg.tinhThanMainId||actor||''),String(cfg.tinhThanCloneId||'')].filter(Boolean);};
 const selectedAccount=()=>affiliateIds().includes(actor);
 
-const S={timer:null,pending:same?c.pending:null,retryAfter:same?Number(c.retryAfter)||0:0,lastAction:same?c.lastAction:-Infinity,queriedAt:0,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,award:same?c.award:null,awardFails:same&&c.awardFails&&typeof c.awardFails==='object'?c.awardFails:{},outcomes:same&&c.outcomes?c.outcomes:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.arena.outcomes.v1.'+actor)||'null');
+const S={timer:null,pending:same?c.pending:null,retryAfter:same?Number(c.retryAfter)||0:0,lastAction:same?c.lastAction:-Infinity,queriedAt:same?Number(c.queriedAt)||0:0,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,award:same?c.award:null,awardFails:same&&c.awardFails&&typeof c.awardFails==='object'?c.awardFails:{},outcomes:same&&c.outcomes?c.outcomes:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.arena.outcomes.v1.'+actor)||'null');
  return o&&Number.isFinite(o.wins)?{wins:o.wins|0,losses:o.losses|0,scoreGain:o.scoreGain|0,lastTier:o.lastTier??null,lastWon:o.lastWon??null,byTier:o.byTier&&typeof o.byTier==='object'?o.byTier:{},battleMs:o.battleMs|0,battleCount:o.battleCount|0}
  :{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{},battleMs:0,battleCount:0};}catch(_){return{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{},battleMs:0,battleCount:0};}})(),reason:'waiting_idle',error:''};
 
@@ -168,7 +168,7 @@ const candidates=available.filter(__captureESMFunction((__esmLocal10=(x=>teamPow
 // Opponent choice learns from server outcomes: proven wins (>=3, no loss
 // yet) step up to the strongest beatable opponent for a higher tier;
 // any loss drops back to the weakest beatable. Never fight stronger.
-const proven=S.outcomes.wins>=3&&S.outcomes.losses===0;
+const proven=S.outcomes.wins>=3&&S.outcomes.losses*3<=S.outcomes.wins;
 if(proven)candidates.reverse();
 // Per-tier evidence: a tier lost more than won is skipped while a weaker
 // alternative exists; never gamble a free turn on a proven-bad tier.
@@ -199,7 +199,10 @@ function stop(reason){if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.
 __esmLocal12=stop;
 
 
-W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,teamPower:model()?.getTotalFightVal?.()??null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,
+W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,beatableCount:(()=>{const l=model()?.getFightInfo?.(),tp=Number(model()?.getTotalFightVal?.());
+ if(!Array.isArray(l)||!(tp>0))return 0;
+ return l.filter(x=>Array.isArray(x)&&Number(x[3])===0&&Number(x[1])<tp).length;})(),
+teamPower:model()?.getTotalFightVal?.()??null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,
 freeRefreshInSec:(()=>{const t=Number(model()?.getRefFightCtDown?.()),svr=Number(W._Sa?.svrTime);
  return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,t-svr):null;})(),
 turnRestoreInSec:(()=>{const t=Number(model()?.getFightFlushTime?.()),svr=Number(W._Sa?.svrTime);
@@ -212,6 +215,11 @@ curLev:Number(model()?.getCurLev?.())||null,
 rankName:model()?.getCurRankName?.(Number(model()?.getCurLev?.()))||null,
 upNeedScore:Number(model()?.getUpNeedScore?.())||null,
 curProScore:Number(model()?.getCurProScore?.())||0,
+teamPower:Number(model()?.getTotalFightVal?.())||0,
+powerMarginPct:(()=>{const l=model()?.getFightInfo?.(),tp=Number(model()?.getTotalFightVal?.());
+ if(!Array.isArray(l)||!(tp>0))return null;
+ const ps=l.filter(x=>Array.isArray(x)&&Number(x[3])===0&&Number(x[1])<tp).map(x=>Number(x[1]));
+ return ps.length?Math.round((tp/Math.max(...ps)-1)*1000)/10:null;})(),
 weakestOpponentPower:(()=>{const l=model()?.getFightInfo?.();
  if(!Array.isArray(l))return null;
  const ps=l.filter(x=>Array.isArray(x)&&Number(x[3])===0).map(x=>Number(x[1])).filter(Number.isFinite);
@@ -235,7 +243,13 @@ lastWinSegScore:Array.isArray(model()?.winAwdScore)?Number(model().winAwdScore[1
 winsToPromotion:(()=>{const need=Number(model()?.getUpNeedScore?.()),pro=Number(model()?.getCurProScore?.());
  const avg=S.outcomes.wins>0?S.outcomes.scoreGain/S.outcomes.wins:0;
  return Number.isFinite(need)&&need>pro&&avg>0?Math.ceil((need-pro)/avg):null;})(),
-curScore:Number(model()?.getCurScore?.())||0,outcomes:{...S.outcomes,avgBattleMs:S.outcomes.battleCount?Math.round(S.outcomes.battleMs/S.outcomes.battleCount):null},allowKNB:false,selectedAccount:selectedAccount()}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,retryAfter:S.retryAfter,lastAction:S.lastAction,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,lease:S.lease,stageAuto:S.stageAuto,award:S.award,awardFails:S.awardFails,outcomes:S.outcomes}))),"_handoff")});
+curScore:Number(model()?.getCurScore?.())||0,outcomes:{...S.outcomes,avgBattleMs:S.outcomes.battleCount?Math.round(S.outcomes.battleMs/S.outcomes.battleCount):null,
+proven:S.outcomes.wins>=3&&S.outcomes.losses*3<=S.outcomes.wins,
+lossRatePct:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.losses/(S.outcomes.wins+S.outcomes.losses)*1000)/10:null,
+battles:S.outcomes.wins+S.outcomes.losses,
+gainPerMinute:S.outcomes.battleMs?Math.round(S.outcomes.scoreGain/(S.outcomes.battleMs/60000)*10)/10:null,
+avgGainPerWin:S.outcomes.wins?Math.round(S.outcomes.scoreGain/S.outcomes.wins*10)/10:null,
+winRatePct:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*1000)/10:null},allowKNB:false,selectedAccount:selectedAccount()}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,retryAfter:S.retryAfter,lastAction:S.lastAction,queriedAt:S.queriedAt,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,lease:S.lease,stageAuto:S.stageAuto,award:S.award,awardFails:S.awardFails,outcomes:S.outcomes}))),"_handoff")});
 
 S.timer=(__getKVPV5()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

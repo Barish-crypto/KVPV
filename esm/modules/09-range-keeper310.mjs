@@ -65,7 +65,9 @@ const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:
 const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
-function crystalMap(){const id=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);return id===2992&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])===id;}
+function crystalMap(){const into=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+ const id=Number(W._C?._Mn?._Cn?.currentID??into);
+ return id===2992&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&into===id;}
 function keeperScope(scope){
  // Bossless type-35 TQ wave still stands at 305 (Abigail live 2026-12-20
  // 20:02, TQ #2998 distance 0): returning false here let native chase pin

@@ -87,18 +87,26 @@ __esmLocal1=genericBoss;
   // bundle. The table is static per instance, so one Map lookup replaces it.
   let towerIndexIns=null,towerIndexUpper=-1,towerIndexMap=null;
 
-  function tower(){try{
+  let commonCacheFar={map:null,value:false};
+  function commonSceneFar(){
+    const map=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])||null;
+    if(commonCacheFar.map===map&&map!==null)return commonCacheFar.value;
+    const value=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+    commonCacheFar={map,value};return value;
+  }
+  function tower(ctx){try{
 
-    const entry=W._Ba?._$a?._yo?.ins,live=Number(W._C?._Mn?._Cn?.currentID);
+    const entry=ctx?.entry??W._Ba?._$a?._yo?.ins,live=ctx?ctx.live:Number(W._C?._Mn?._Cn?.currentID);
 
-    const current=Number.isFinite(live)&&live>0?live:Number(entry?.intoSce?.[0]);
+    const entryId=Number(entry?.intoSce?.[0]);
+    const current=Number.isFinite(live)&&live>0?live:entryId;
 
     // Common scene + not in mission is definitively not the tower:
     // skip the LINHLUNG statusLite probe and up to 3 floor cfg probes
     // on every resolve (the common-map majority of ticks).
-    if(entry?.isInMission!==true&&W._Ba?._$a?.SceneUtil?.isCommonScene===true)
+    if(entry?.isInMission!==true&&commonSceneFar()===true)
       return {inside:false,current:current>0?current:null,floor:null,
-        entryMap:Number(entry?.intoSce?.[0])||null,entryOk:true,highestFloor:null};
+        entryMap:entryId||null,entryOk:true,highestFloor:null};
     const model=W._Ba?._tQ?._$Y?.ins,progress=Number(model?.finishLevel);
 
     const run=(__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false));
@@ -112,7 +120,7 @@ __esmLocal1=genericBoss;
     // A stopped/pending tower state clears the floor hints while the actor is
     // still physically inside the tower scene. Fall back to the authoritative
     // floor config so scope/kind and the 310 ring never collapse to OUTSIDE.
-    if(floor===null&&current>0&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false)){
+    if(floor===null&&current>0&&(entry?.isInMission===true||commonSceneFar()===false)){
       const ins=W._ft?._u$?.ins;
       const max=Number(ins?.maxLv);
       const upper=Number.isSafeInteger(max)&&max>0?Math.min(max,500):Math.min(500,Math.max(80,...floors));
@@ -139,7 +147,7 @@ __esmLocal1=genericBoss;
     // keeps the physical fallback above.
     const entryMap=Number(entry?.intoSce?.[0]);
     const entryOk=!(entryMap>0)||entryMap===current;
-    const inside=floor!==null&&current>0&&entryOk&&(entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false);
+    const inside=floor!==null&&current>0&&entryOk&&(entry?.isInMission===true||commonSceneFar()===false);
 
     return {inside,current,floor,entryMap:entryMap>0?entryMap:null,entryOk,highestFloor:Number.isFinite(progress)?progress:null};
 
@@ -158,11 +166,12 @@ __esmLocal2=tower;
     if(current>0){sceneCfgMap=current;sceneCfgValue=cfg;}
     return cfg;
   }
-  function rune(){try{
+  function rune(ctx){try{
 
-    const entry=W._Ba?._$a?._yo?.ins,live=Number(W._C?._Mn?._Cn?.currentID);
+    const entry=ctx?.entry??W._Ba?._$a?._yo?.ins,live=ctx?ctx.live:Number(W._C?._Mn?._Cn?.currentID),
+      entryId=Number(entry?.intoSce?.[0]);
 
-    const current=Number.isFinite(live)&&live>0?live:Number(entry?.intoSce?.[0]);
+    const current=Number.isFinite(live)&&live>0?live:entryId;
 
     const model=W._Ba?._IH?._ZY?.inst;
 
@@ -177,18 +186,19 @@ __esmLocal2=tower;
     // drops inside to false, which reads downstream as "target lost" even when
     // the actor never left 2201. Keep every sub-condition readable so a live
     // fight can say which one actually failed instead of guessing.
-    const mapLive=current===2201,mapEntry=Number(entry?.intoSce?.[0])===2201,
+    const mapLive=current===2201,mapEntry=entryId===2201,
 
       floorOk=Number.isSafeInteger(floor)&&floor>0,cfgOk=Number(cfg?.[0])===floor,
 
-      missionOk=entry?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene===false;
+      missionOk=entry?.isInMission===true||commonSceneFar()===false;
 
     const inside=mapLive&&mapEntry&&floorOk&&cfgOk&&missionOk;
 
     const reason=inside?'inside':!mapLive?'map_live_mismatch':!mapEntry?'map_entry_mismatch':
       !floorOk?'floor_invalid':!cfgOk?'floor_cfg_mismatch':'mission_or_common_scene';
 
-    return {inside,current,floor,highestFloor:Number.isFinite(Number(model?.finishLv))?Number(model?.finishLv):null,mapLive,mapEntry,floorOk,cfgOk,missionOk,reason};
+    const finishLv=Number(model?.finishLv);
+    return {inside,current,floor,highestFloor:Number.isFinite(finishLv)?finishLv:null,mapLive,mapEntry,floorOk,cfgOk,missionOk,reason};
 
   }catch(e){return {inside:false,error:String(e)};}}
 __esmLocal4=rune;
@@ -196,13 +206,15 @@ __esmLocal4=rune;
 
   
 
-  function truTien(){try{
+  function truTien(ctx){try{
 
-    const entry=W._Ba?._$a?._yo?.ins,live=Number(W._C?._Mn?._Cn?.currentID),current=Number.isFinite(live)&&live>0?live:Number(entry?.intoSce?.[0]);
+    const entry=ctx?.entry??W._Ba?._$a?._yo?.ins,live=ctx?ctx.live:Number(W._C?._Mn?._Cn?.currentID),
+      entryId=Number(entry?.intoSce?.[0]),
+      current=Number.isFinite(live)&&live>0?live:entryId;
 
     const cfg=sceneCfg(current),type=Number(cfg?.[7]);
 
-    const inside=current>0&&Number(entry?.intoSce?.[0])===current&&type===52&&W._Ba?._$a?.SceneUtil?.isCommonScene===false;
+    const inside=current>0&&entryId===current&&type===52&&commonSceneFar()===false;
 
     return {inside,current,floor:Number(entry?.intoSce?.[3])||null,type};
 
@@ -213,19 +225,21 @@ __esmLocal5=truTien;
   // The checked-in client switches into Expedition from scene type 74.
   // Require the live and entry maps, native scene type, non-common scene,
   // and owned actor to agree before enabling combat.
-  function expedition(){try{
-    const entry=W._Ba?._$a?._yo?.ins;
-    const live=Number(W._C?._Mn?._Cn?.currentID),entryMap=Number(entry?.intoSce?.[0]);
+  function expedition(ctx){try{
+    const entry=ctx?.entry??W._Ba?._$a?._yo?.ins;
+    const live=ctx?ctx.live:Number(W._C?._Mn?._Cn?.currentID),entryMap=Number(entry?.intoSce?.[0]);
     const current=Number.isFinite(live)&&live>0?live:entryMap;
     const type=Number(sceneCfg(current)?.[7]);
     // Type gate first: curScene getter does a cfg lookup (and logs
     // throwError when cfg is missing); off type-74 it is pure waste.
     if(type!==74)return {inside:false,current,entryMap,scene:null,type,owned:false};
     const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
-    const scene=Number(W._Ba?._$a?.SceneUtil?.curScene);
+    // curScene is cfg type of intoSce; inside already requires
+    // current===entryMap and type===74, so scene===74 adds no information.
+    const scene=type;
     const owned=actor!==''&&actor===String(W.__KVPV_OWN_ACTOR_ID??'');
-    const inside=owned&&current>0&&current===entryMap&&scene===74&&type===74&&
-      W._Ba?._$a?.SceneUtil?.isCommonScene===false;
+    const inside=owned&&current>0&&current===entryMap&&type===74&&
+      commonSceneFar()===false;
     return {inside,current,entryMap,scene,type,owned};
   }catch(e){return {inside:false,error:String(e)};}}
 
@@ -259,10 +273,10 @@ __esmLocal5=truTien;
       value.current??'',value.floor??''].join('|');
     if(signature===scopeSignature)return;
     scopeSignature=signature;
-    scopeTransitions.push({at,kind:value.kind??null,
+    scopeTransitions.push(Object.freeze({at,kind:value.kind??null,
       effectiveKind:value.effectiveKind??null,inside:value.inside===true,
       current:value.current??null,floor:value.floor??null,
-      physical:value.physical??null,reason:value.reason??null});
+      physical:value.physical??null,reason:value.reason??null}));
     if(scopeTransitions.length>20)scopeTransitions.splice(0,scopeTransitions.length-20);
   }
   function statusRaw(){
@@ -291,36 +305,39 @@ __esmLocal5=truTien;
       floor:s.floor??null,physical:s.physical??null,
       anyMap:s.anyMap===true};
   }
-  function resolveStatus(){    const ll=tower();
+  function resolveStatus(){
+    const ctx={entry:W._Ba?._$a?._yo?.ins,live:Number(W._C?._Mn?._Cn?.currentID)};
+    const ll=tower(ctx);
 
     // Physical map wins over module state. The TQ focus pause switches
     // KVPV_LINHLUNG_TH.enabled off, but the actor can still walk into Linh
     // Lung; hiding the scope there disabled standstill and the 310 ring.
     if(ll.inside)return {...ll,kind:TOWER_KIND};
 
-    const rv=rune();if(rv.inside)return {...rv,kind:RUNE_KIND};
+    const rv=rune(ctx);if(rv.inside)return {...rv,kind:RUNE_KIND};
 
-    const tt=truTien();if(tt.inside)return {...tt,kind:'TRU_TIEN'};
+    const tt=truTien(ctx);if(tt.inside)return {...tt,kind:'TRU_TIEN'};
 
     // TQ status() scans every role when the stage boss is unmatched.
     // Common + not mission + type!=35 cannot be proven inside (nativeStage
     // needs mission/type-35 boss, observed needs type 35), so skip the
     // scan on ordinary maps; type-35 common stage still probes.
     let st=null;
-    const tqEntry=W._Ba?._$a?._yo?.ins;
-    const tqLive=Number(W._C?._Mn?._Cn?.currentID);
-    const tqCurrent=tqLive>0?tqLive:Number(tqEntry?.intoSce?.[0]);
+    const tqEntry=ctx.entry;
+    const tqLive=ctx.live;
+    const tqEntryId=Number(tqEntry?.intoSce?.[0]);
+    const tqCurrent=tqLive>0?tqLive:tqEntryId;
     const tqType=Number(sceneCfg(tqCurrent)?.[7]);
     if(tqEntry?.isInMission!==true&&tqType!==35&&
-       W._Ba?._$a?.SceneUtil?.isCommonScene===true){
+       commonSceneFar()===true){
       st={inside:false,current:tqCurrent>0?tqCurrent:null,
-        entry:Number(tqEntry?.intoSce?.[0])||null,expected:null,type:tqType,
+        entry:tqEntryId||null,expected:null,type:tqType,
         mission:false,observedStageMap:false,stageBossMatches:false};
     }else{
       try{st=__getKVPV4()?.status?.();}catch(_){st=null;}
     }
     if(st?.inside)return {...st,inside:true,kind:STAGE_KIND};
-    const ex=expedition();if(ex.inside)return {...ex,kind:'EXPEDITION'};
+    const ex=expedition(ctx);if(ex.inside)return {...ex,kind:'EXPEDITION'};
     // Nothing resolved. Report which far-ring map is physically live so callers
     // can tell a normal map from a far-ring map whose sub-conditions failed for
     // one tick. Without it anyMap treated a Phu Van scope flicker as a normal
@@ -348,7 +365,7 @@ __esmLocal6=status;
   let anyMapEligible=typeof farState.anyMap==='boolean'?farState.anyMap:farStateFresh?true:W.KVPV_FAR_SCOPE?.anyMap!==false; // user config survives hot-reload
   function eligible(target){if(!target||target.isValid===false)return false;
     const targetType=Number(target.property?.get?.('type'));
-    const scope=status();
+    const scope=statusRaw();
     // Tru Tien can select a type-3 combat entity; still reject players (type 4).
     if(targetType!==1&&!(scope.inside&&scope.kind==='TRU_TIEN'&&targetType===3))return false;
 
@@ -462,7 +479,7 @@ __esmLocal11=expeditionFinalBoss;
       try{
         if(W._BLa?.isLandScapeScreen?.()===true)return 250;
         const liveMap=Number(W._C?._Mn?._Cn?.currentID);const map=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-        if(Number(W._ft?._po?.ins?.getCfgById?.(map)?.[0])===8601)return 500;
+        if(Number(sceneCfg(map)?.[0])===8601)return 500;
         const range=Number(W._ft?._tY?.ins?.getCfgById?.(Number(target.property?.get?.('occ')))?.[3]);
         if(Number.isFinite(range)&&range>0)return range;
       }catch(_){}
@@ -470,7 +487,7 @@ __esmLocal11=expeditionFinalBoss;
     }
     try{
       const liveMap=Number(W._C?._Mn?._Cn?.currentID);const map=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-      const sceneType=Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]);
+      const sceneType=Number(sceneCfg(map)?.[7]);
       if(sceneType===85||sceneType===24||sceneType===51)return 500;
     }catch(_){}
     return 250;
@@ -581,8 +598,8 @@ __esmLocal11=expeditionFinalBoss;
 
   // Shared owner check for every force-enabled module. A PvP/event sender must
   // not stop or overwrite a combat mode that belongs to one of the three rings.
-  function isFarRing(kind=status().effectiveKind){return [STAGE_KIND,TOWER_KIND,RUNE_KIND].includes(String(kind??''));}
-  W.KVPV_FAR_SCOPE=Object.freeze({status,statusLite,transitions:()=>scopeTransitions.map(t=>({...t})),tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>status().inside)),"inside"),isFarRing,eligible,genericBoss,
+  function isFarRing(kind=statusLite().effectiveKind){return [STAGE_KIND,TOWER_KIND,RUNE_KIND].includes(String(kind??''));}
+  W.KVPV_FAR_SCOPE=Object.freeze({status,statusLite,transitions:()=>scopeTransitions.slice(),tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>statusLite().inside)),"inside"),isFarRing,eligible,genericBoss,
     get anyMap(){return anyMapEligible===true;},
     setAnyMap(enabled){anyMapEligible=enabled!==false;farState.anyMap=anyMapEligible;statusCache=null;return {anyMap:anyMapEligible};},
     setAllBosses(){

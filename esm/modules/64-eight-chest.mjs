@@ -80,7 +80,7 @@ function tick(){try{
 
 if(!S.enabled||!own())return;
 
-if(!S.listening&&typeof W._Sa?.notify?.on==='function'){W._Sa.notify.on(5038,observer,ack);S.listening=true;}
+if(!S.listening&&typeof W._Sa?.notify?.on==='function'){const prev=W.__KVPV_LISTENER_64;if(prev)try{W._Sa.notify.off?.(5038,prev.observer,prev.ack);}catch(_ ){}W.__KVPV_LISTENER_64={observer,ack};W._Sa.notify.on(5038,observer,ack);S.listening=true;} // lane11 r17 hot-reload leak
 
 if(!inside()){S.reason='waiting_floor9';return;}
 

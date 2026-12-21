@@ -3,7 +3,7 @@
 const fs=require('node:fs'),path=require('node:path'),{execFile}=require('node:child_process');
 
 
-function fileStamp(file){try{const s=fs.statSync(file);return s.mtimeMs+'\0'+s.size+'\0'+s.ino;}catch(_){return 'missing';}}
+function fileStamp(file){try{return fileStampFromStat(fs.statSync(file));}catch(_){return fileStampFromStat(null);}}
 let selectableOrderCache=null,selectableKey='';
 function selectableModules(root){
  const key=[path.join(root,'esm','manifest.json'),path.join(root,'windows-app','control-schema.json'),
@@ -34,7 +34,7 @@ const {readArtifact,extensionId,watchSources}=require('../../live/project.cjs');
 const {moduleCatalog}=require('../../live/runtime-bundles.cjs');
 const {update:gitAutoUpdate}=require('../../live/git-autoupdate.cjs');
 const {readSyncState,readAutoOptIn}=require('../../live/update-approval.cjs');
-const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus,appendRecoveryHistory,recoveryStats,recoveryTrend,repairHostManifest,extensionIdFromKey}=require('../../live/ops-state.cjs');
+const {EXTENSION_FILES,extensionStampFromContents,buildOpsStatus,appendRecoveryHistory,recoveryStats,recoveryTrend,repairHostManifest,extensionIdFromKey,appendMsHistory,registryRepairDecision,nodePathDecision,opsHealthSummary,profileKey,fileStampFromStat}=require('../../live/ops-state.cjs');
 const {appendConsoleEntries}=require('../../live/console-log.cjs');
 
 const root=path.resolve(__dirname,'../..'),manifest=JSON.parse(fs.readFileSync(path.join(root,'edge-addon','manifest.json'),'utf8'));
@@ -77,14 +77,14 @@ function emitExtensionStamp(force=false){
   // code changes under it, and defers while a FULL sync is in flight.
   send({type:'extensionReload',stamp});
 }
-let recoveryHistory=[],updateCycleMs=null,updateCycleStartAt=0;
-try{recoveryHistory=JSON.parse(fs.readFileSync(path.join(root,'.kvpv-live','ops-status.json'),'utf8')).recoveryHistory||[];}catch(_){}
+let recoveryHistory=[],updateCycleMs=null,updateCycleStartAt=0,updateCycleHistory=[],hostBootMs=null,hostStartAt=0,hostBootHistory=[];
+try{const prevOps=JSON.parse(fs.readFileSync(path.join(root,'.kvpv-live','ops-status.json'),'utf8'));recoveryHistory=prevOps.recoveryHistory||[];updateCycleHistory=prevOps.updateCycleHistory||[];updateCycleMs=prevOps.updateCycleMs??null;hostBootHistory=prevOps.hostBootHistory||[];}catch(_){}
 function writeOpsStatus(){
   try{
     const sync=readSyncState(root);
     const status=buildOpsStatus({at:Date.now(),diskBuild:diskBuild(),commit:headCommit(),
       pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),
-      extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid,recoveryHistory,updateCycleMs});
+      extensionStamp:lastExtensionStamp||extensionStamp(),lastGitCheck,hostPid:process.pid,recoveryHistory,updateCycleMs,updateCycleHistory,hostBootMs,hostBootHistory});
     fs.mkdirSync(path.join(root,'.kvpv-live'),{recursive:true});
     fs.writeFileSync(path.join(root,'.kvpv-live','ops-status.json'),JSON.stringify(status,null,2)+'\n');
   }catch(_){}
@@ -100,7 +100,7 @@ function emitSyncState(force=false){
     failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null,
     autoOptIn:readAutoOptIn(root),extensionStamp:lastExtensionStamp||extensionStamp(),
     lastGitCheck:lastGitCheck?{status:lastGitCheck.status,at:lastGitCheck.at}:null,
-    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory)};
+    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,failed:readSyncState(root).failed})};
   const signature=JSON.stringify(message);
   if(!force&&signature===lastSyncSignature)return;
   lastSyncSignature=signature;send(message);writeOpsStatus();
@@ -137,9 +137,8 @@ function send(m){
 }
 const state=text=>send({type:'state',text});
 
-function profileKey(profiles){return JSON.stringify(profiles.map(profile=>[profile.actor,profile.revision,profile.modules,profile.scopeLock,profile.stageAuto]));}
 function emitBundle(bundle,actor=null){for(const m of payloadPackets({build:bundle.build,commit:bundle.commit||headCommit(),sha256:bundle.sha256,bytes:bundle.bytes,modules:bundle.modules,actor}))send(m);}
-function emitFull(profiles=readDesktopControls(root)){if(!current)return;profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});emitBundle(current);send({type:'profilesReady'});}
+function emitFull(profiles=readDesktopControls(root)){if(!current)return;if(hostStartAt&&hostBootMs===null){hostBootMs=Date.now()-hostStartAt;hostBootHistory=appendMsHistory(hostBootHistory,hostBootMs);writeOpsStatus();}profileSignature=profileKey(profiles);send({type:'profilesBegin'});send({type:'desktopControls',profiles});emitBundle(current);send({type:'profilesReady'});}
 function emitProfiles(profiles,key=profileKey(profiles)){profileSignature=key;send({type:'profilesBegin'});send({type:'desktopControls',profiles});send({type:'profilesReady'});}
 
 function build(){if(!active)return;if(building){queued=true;return;}building=true;state('Đang build bản đồng bộ…');
@@ -148,7 +147,7 @@ function build(){if(!active)return;if(building){queued=true;return;}building=tru
 
   building=false;if(error){state('Build lỗi, giữ bản đang chạy'+(current?' '+current.build:'')+'. '+String(stderr||stdout||error.message).slice(-600));emitSyncState(true);}
 
-  else try{current={...readArtifact(root),commit:headCommit(),modules:selectableModules(root)};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build+(current.commit?' @ '+current.commit:''));emitFull();if(updateCycleStartAt){updateCycleMs=Date.now()-updateCycleStartAt;updateCycleStartAt=0;}emitSyncState(true);}}catch(e){state(e.message+' (giữ bản đang chạy'+(current?' '+current.build:'')+')');emitSyncState(true);}
+  else try{current={...readArtifact(root),commit:headCommit(),modules:selectableModules(root)};if(!queued&&!debounce){state((stdout.includes('CACHED ')?'Dùng bản đã xác thực · ':'Đã build · ')+current.build+(current.commit?' @ '+current.commit:''));emitFull();if(updateCycleStartAt){updateCycleMs=Date.now()-updateCycleStartAt;updateCycleHistory=appendMsHistory(updateCycleHistory,updateCycleMs);updateCycleStartAt=0;}emitSyncState(true);}}catch(e){state(e.message+' (giữ bản đang chạy'+(current?' '+current.build:'')+')');emitSyncState(true);}
 
   if(queued){queued=false;build();}
 
@@ -170,7 +169,33 @@ function repairHostManifestFile(){
     if(changed){fs.writeFileSync(manifestPath,JSON.stringify(manifest,null,2)+'\n');state('Đã tự sửa allowed_origins trong host-manifest');}
   }catch(_){}
 }
-function start(){if(active){if(current&&!building)emitFull();return;}active=true;repairHostManifestFile();
+function repairRegistry(){
+  if(process.platform!=='win32')return;
+  const expectedPath=path.join(__dirname,'host-manifest.json');
+  for(const key of ['HKCU\\Software\\Google\\Chrome\\NativeMessagingHosts\\com.kvpv.localwatch',
+                    'HKCU\\Software\\Microsoft\\Edge\\NativeMessagingHosts\\com.kvpv.localwatch']){
+    execFile('reg',['query',key,'/ve'],{windowsHide:true,timeout:10000},(error,stdout)=>{
+      const match=String(stdout||'').match(/REG_SZ\s+(.+)/);
+      const currentValue=match?match[1].trim():'';
+      if(registryRepairDecision({currentValue,expectedPath}).action!=='repair')return;
+      execFile('reg',['add',key,'/ve','/t','REG_SZ','/d',expectedPath,'/f'],
+        {windowsHide:true,timeout:10000},e=>{if(!e)state('Đã tự sửa registry native host: '+key);});
+    });
+  }
+}
+function repairNodePath(){
+  // Launcher spawns host.cjs via node-path.txt; if that path rots (Node
+  // upgraded/moved) the host never starts again. The running host knows
+  // a working node: itself. Rewrite only when invalid/missing.
+  if(process.platform!=='win32'||!/node\.exe$/i.test(process.execPath))return;
+  try{
+    const file=path.join(__dirname,'node-path.txt');
+    let content='';try{content=fs.readFileSync(file,'utf8');}catch(_){}
+    const decision=nodePathDecision(content,content.trim()?fs.existsSync(content.trim()):false);
+    if(!decision.ok){fs.writeFileSync(file,process.execPath);state('Đã tự sửa node-path.txt: '+process.execPath);}
+  }catch(_){}
+}
+function start(){if(active){if(current&&!building)emitFull();return;}active=true;hostStartAt=Date.now();hostBootMs=null;repairHostManifestFile();repairRegistry();repairNodePath();
 
  watchers=AUTO_REBUILD_ON_FILE_CHANGE?watchSources(root,changed):[];
  updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{

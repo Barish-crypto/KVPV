@@ -80,9 +80,16 @@ export function initialize(){
   const bm=W.KVPV_BOT_MANAGER;if(!bm?.registerHealth)return;
   let tasks=[];try{tasks=W.KVPV_V1?.timers?.status?.()?.tasks??[];}catch(_){}
   const byOwner=new Map();
-  for(const t of tasks){if(!t.owner)continue;const cur=byOwner.get(t.owner);
+  const timeoutFire=new Map();
+  for(const t of tasks){if(!t.owner)continue;
+   if(t.kind==='timeout'){timeoutFire.set(t.owner,Math.max(timeoutFire.get(t.owner)||0,Number(t.lastFireAt||0)));continue;}
+   const cur=byOwner.get(t.owner);
+   // Lane11 round 20: replacing cur with a newer-firing task dropped
+   // the accumulated maxDelay, shrinking staleMs and risking false
+   // health restarts for modules with one sparse + one fast timer.
+   const maxDelay=Math.max(cur?.maxDelay||0,Number(t.delay||0));
    if(!cur||Number(t.lastFireAt||0)>Number(cur.lastFireAt||0))byOwner.set(t.owner,t);
-   const e=byOwner.get(t.owner);e.maxDelay=Math.max(e.maxDelay||0,Number(t.delay||0));}
+   byOwner.get(t.owner).maxDelay=maxDelay;}
   for(const file of schemaFiles){
    const on=states.get(file)===true,owned=byOwner.get(file);
    if(!on){if(healthEnrolled.delete(file))bm.unregisterHealth?.(file);continue;}
@@ -96,7 +103,8 @@ export function initialize(){
      restart:()=>{for(const name of names){if(typeof W[name]?.start==='function')withAttr(file,'health-restart',()=>W[name].start());}}});
     if(r?.ok)healthEnrolled.add(file);
    }
-   if(owned.lastFireAt&&Date.now()-owned.lastFireAt<30000)bm.heartbeat?.(file);
+   const lastFire=Math.max(Number(owned.lastFireAt||0),timeoutFire.get(file)||0);
+   if(lastFire&&Date.now()-lastFire<30000)bm.heartbeat?.(file);
   }
  }
 

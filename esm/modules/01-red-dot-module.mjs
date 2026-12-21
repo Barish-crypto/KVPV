@@ -1546,8 +1546,8 @@ export function initialize() {
       lastTickStartedAt: 0, lastTickCompletedAt: 0, lastTickDurationMs: 0, consecutiveTickErrors: 0,
       timerRecoveries: 0, lastRecoveryAt: 0, lastRecovery: '', lastHandlerId: null, events: [],
       // Read-only timing for lag attribution: no new timers, no behavior change.
-      tickRuns: 0, maxTickDurationMs: 0, slowTicks: 0,
-      inspectScans: 0, maxInspectMs: 0, stageRuns: 0, maxStageMs: 0, builtinSyncs: 0, pluginCatalogWrites: 0, smeltAckSweeps: 0, smeltAckDetectCount: 0, smeltAckDetectTotalMs: 0, smeltAckDetectMaxMs: 0, composeAckDetectCount: 0, composeAckDetectTotalMs: 0, composeAckDetectMaxMs: 0, mailEvents: 0, pendingSweeps: 0, pendingSweepTotalMs: 0, maxPendingSweepMs: 0, slowPendingSweeps: 0, lastPendingSweepMs: 0, slowestStepName: null, slowestStepMs: 0, slowSteps: 0
+      tickRuns: 0, maxTickDurationMs: 0, slowTicks: 0, tickDurationTotalMs: 0,
+      inspectScans: 0, maxInspectMs: 0, inspectTotalMs: 0, stageRuns: 0, maxStageMs: 0, stageTotalMs: 0, builtinSyncs: 0, pluginCatalogWrites: 0, smeltAckSweeps: 0, smeltAckDetectCount: 0, smeltAckDetectTotalMs: 0, smeltAckDetectMaxMs: 0, composeAckDetectCount: 0, composeAckDetectTotalMs: 0, composeAckDetectMaxMs: 0, mailEvents: 0, coBaoEvents: 0, adventureEvents: 0, xianfuEvents: 0, pendingSweeps: 0, pendingSweepTotalMs: 0, maxPendingSweepMs: 0, slowPendingSweeps: 0, lastPendingSweepMs: 0, slowestStepName: null, slowestStepMs: 0, slowSteps: 0, rwCalls: 0, rwTotalMs: 0, rwMaxMs: 0, catalogCalls: 0, catalogTotalMs: 0, catalogMaxMs: 0, bagNewEvents: 0, fusionInfoEvents: 0, wearEvents: 0, holyWearEvents: 0, bagChangeEvents: 0, bagProbeCoalesced: 0, smeltProbeRuns: 0, smeltProbeDelayTotalMs: 0, smeltProbeDelayMaxMs: 0, holyInfoEvents: 0, equipInfoEvents: 0, taskAwardEvents: 0, taskSingleEvents: 0
     };
     const handlerHealth = new Map();
     const handlerFailureLimit = 3, handlerQuarantineMs = 30000, handlerMaxQuarantines = 3, watchdogTimeoutMs = 15000;
@@ -1651,7 +1651,7 @@ export function initialize() {
         }
       } catch (e) { redScanReady = false; S.lastError = String(e?.stack ?? e); return; }
       const scanMs = Date.now() - scanAt;
-      runtimeHealth.inspectScans++;
+      runtimeHealth.inspectScans++; runtimeHealth.inspectTotalMs += scanMs;
       if (scanMs > runtimeHealth.maxInspectMs) runtimeHealth.maxInspectMs = scanMs;
     }
     __esmLocal5 = inspectRed;
@@ -2072,7 +2072,7 @@ export function initialize() {
     function xianfuWatch() {
       const notify = W._Sa?.notify, T = S.xianfu;
       if (T.watcher || typeof notify?.on !== 'function') return;
-      try { T.ackOk = __captureESMFunction((__esmLocal25 = (() => { T.ack++; })), "ackOk"); T.ackErr = __captureESMFunction((__esmLocal26 = (() => { T.ack++; })), "ackErr"); notify.on(5410, T, T.ackOk); notify.on(5411, T, T.ackErr); T.watcher = true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
+      try { T.ackOk = __captureESMFunction((__esmLocal25 = (() => { T.ack++; runtimeHealth.xianfuEvents++; scheduleSmeltAckSweep(); })), "ackOk"); T.ackErr = __captureESMFunction((__esmLocal26 = (() => { T.ack++; runtimeHealth.xianfuEvents++; scheduleSmeltAckSweep(); })), "ackErr"); notify.on(5410, T, T.ackOk); notify.on(5411, T, T.ackErr); T.watcher = true; } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
     }
     __esmLocal24 = xianfuWatch;
 
@@ -5878,11 +5878,18 @@ export function initialize() {
       if (!S.enabled) return;
       const list = Array.isArray(types) ? types : null;
       if (list && !list.some(t => t === 1 || t === 8 || t === 11)) return;
+      runtimeHealth.bagChangeEvents++;
       const now = Date.now();
       const delay = !list || list.includes(8) ? 2100 : 1000;
       const due = now + delay;
       if (S.smeltProbeDueAt && S.smeltProbeDueAt > now) {
-        S.smeltProbeDueAt = Math.min(Math.max(S.smeltProbeDueAt, due), (S.smeltProbeFirstAt || now) + 5000);
+        runtimeHealth.bagProbeCoalesced++;
+        // Holy events may push the probe to the rebuild-ready time;
+        // equip/pet loot must not defer an already-armed probe (loot
+        // bursts used to push it to the 5s cap).
+        S.smeltProbeDueAt = list?.includes(8)
+          ? Math.min(Math.max(S.smeltProbeDueAt, due), (S.smeltProbeFirstAt || now) + 5000)
+          : Math.min(S.smeltProbeDueAt, due);
       } else {
         S.smeltProbeDueAt = due; S.smeltProbeFirstAt = now;
       }
@@ -5910,6 +5917,17 @@ export function initialize() {
           notify.on(5074, smeltAckOwner, onBagChanged);
           smeltAckRegistered.add('bagInit');
         }
+        // 5079 = new items entered the bag (native _Ctt flushes _eK as
+        // [items]); payload carries rows not bag types, so probe with the
+        // conservative holy-rebuild delay. Covers loot paths that emit
+        // 5079 without a 5078 type change.
+        if (!smeltAckRegistered.has('bagNew')) {
+          if (!smeltAckCallbacks.bagNew) smeltAckCallbacks.bagNew = __captureESMFunction((__esmLocal337 = (() => {
+            runtimeHealth.bagNewEvents++; onBagChanged([8]);
+          })), "callback");
+          notify.on(5079, smeltAckOwner, smeltAckCallbacks.bagNew);
+          smeltAckRegistered.add('bagNew');
+        }
         // 5088 = mail list changed (new mail arrived / list emptied,
         // native emlUuidRef/addUuidAndEmlData). Claim within ~50ms
         // instead of the next 10s dispatch tick.
@@ -5919,6 +5937,85 @@ export function initialize() {
           })), "callback");
           notify.on(5088, smeltAckOwner, smeltAckCallbacks.mail);
           smeltAckRegistered.add('mail');
+        }
+        // 5600/5601 = coBao info/fragment list updated (native _cJt after
+        // getShQiInfoRep/updFrgmtLst, also sets RP 159). Place the claimed
+        // fragment within ~50ms instead of the 5s chain refresh poll.
+        if (!smeltAckRegistered.has('coBao')) {
+          if (!smeltAckCallbacks.coBao) smeltAckCallbacks.coBao = __captureESMFunction((__esmLocal338 = (() => {
+            runtimeHealth.coBaoEvents++; S.coBaoEventDue = true; scheduleSmeltAckSweep();
+          })), "callback");
+          notify.on(5601, smeltAckOwner, smeltAckCallbacks.coBao);
+          smeltAckRegistered.add('coBao');
+        }
+        // 5080 = fusion info updated (native initFusionInfo/updFusionInfo
+        // notify after curFusionLv/Exp change) — a smelt just landed
+        // server-side; sweep ACKs now instead of the next 1s tick.
+        if (!smeltAckRegistered.has('fusionInfo')) {
+          if (!smeltAckCallbacks.fusionInfo) smeltAckCallbacks.fusionInfo = __captureESMFunction((__esmLocal337 = (() => {
+            runtimeHealth.fusionInfoEvents++; scheduleSmeltAckSweep();
+          })), "callback");
+          notify.on(5080, smeltAckOwner, smeltAckCallbacks.fusionInfo);
+          smeltAckRegistered.add('fusionInfo');
+        }
+        // 5082 = worn-equip slots refreshed (native _Lai dataSource
+        // rebuild then notify.event(5082)); best-equip exclusion in the
+        // fusion list changes, so probe smelt again shortly after.
+        if (!smeltAckRegistered.has('wear')) {
+          if (!smeltAckCallbacks.wear) smeltAckCallbacks.wear = __captureESMFunction((__esmLocal337 = (() => {
+            runtimeHealth.wearEvents++; onBagChanged([1]);
+          })), "callback");
+          notify.on(5082, smeltAckOwner, smeltAckCallbacks.wear);
+          smeltAckRegistered.add('wear');
+        }
+        // 5056 = holy-equip wear set/scheme changed (native setEquips /
+        // curWearSchemeNo setter notify.event(5056)); holy smelt list
+        // exclusion changes, probe with holy-rebuild delay.
+        if (!smeltAckRegistered.has('holyWear')) {
+          if (!smeltAckCallbacks.holyWear) smeltAckCallbacks.holyWear = __captureESMFunction((__esmLocal337 = (() => {
+            runtimeHealth.holyWearEvents++; onBagChanged([8]);
+          })), "callback");
+          notify.on(5056, smeltAckOwner, smeltAckCallbacks.holyWear);
+          smeltAckRegistered.add('holyWear');
+        }
+        // 5764 = holy smelt info updated (initSmeltInfo/updSmeltInfo
+        // set smeltLev/Exp then notify) — holy smelt landed server-side.
+        if (!smeltAckRegistered.has('holyInfo')) {
+          if (!smeltAckCallbacks.holyInfo) smeltAckCallbacks.holyInfo = __captureESMFunction((__esmLocal337 = (() => {
+            runtimeHealth.holyInfoEvents++; scheduleSmeltAckSweep();
+          })), "callback");
+          notify.on(5764, smeltAckOwner, smeltAckCallbacks.holyInfo);
+          smeltAckRegistered.add('holyInfo');
+        }
+        // 6295/6296 = equip strengthen / rank-up success replies
+        // (native _Xan/_Uan notify after success toast); gear pending
+        // ACKs confirm on the 50ms sweep instead of the 1s tick.
+        for (const [key, event] of [['equipStr', 6295], ['equipRank', 6296]]) {
+          if (smeltAckRegistered.has(key)) continue;
+          if (!smeltAckCallbacks[key]) smeltAckCallbacks[key] = __captureESMFunction((__esmLocal337 = (() => {
+            runtimeHealth.equipInfoEvents++; scheduleSmeltAckSweep();
+          })), "callback");
+          notify.on(event, smeltAckOwner, smeltAckCallbacks[key]);
+          smeltAckRegistered.add(key);
+        }
+        // 5084 = got-award task ids updated (native updateGotAwardTaskIds
+        // path); task-reward pending ACKs confirm on the 50ms sweep.
+        if (!smeltAckRegistered.has('taskAward')) {
+          if (!smeltAckCallbacks.taskAward) smeltAckCallbacks.taskAward = __captureESMFunction((__esmLocal337 = (() => {
+            runtimeHealth.taskAwardEvents++; scheduleSmeltAckSweep();
+          })), "callback");
+          notify.on(5084, smeltAckOwner, smeltAckCallbacks.taskAward);
+          smeltAckRegistered.add('taskAward');
+        }
+        // 5085 = single got-award task id added, 5086 = single done
+        // task id added (native updateGotAwardTaskIds/_EIt with [id]).
+        for (const [key, event] of [['taskGot', 5085], ['taskDone', 5086]]) {
+          if (smeltAckRegistered.has(key)) continue;
+          if (!smeltAckCallbacks[key]) smeltAckCallbacks[key] = __captureESMFunction((__esmLocal337 = (() => {
+            runtimeHealth.taskSingleEvents++; scheduleSmeltAckSweep();
+          })), "callback");
+          notify.on(event, smeltAckOwner, smeltAckCallbacks[key]);
+          smeltAckRegistered.add(key);
         }
         smeltAckEventsReady = true; return true;
       }
@@ -6535,7 +6632,7 @@ export function initialize() {
         recordHealthEvent('stage_flow_error', { error: S.lastError.slice(0, 500) });
       } finally {
         const stageMs = Date.now() - stageAt;
-        runtimeHealth.stageRuns++;
+        runtimeHealth.stageRuns++; runtimeHealth.stageTotalMs += stageMs;
         if (stageMs > runtimeHealth.maxStageMs) runtimeHealth.maxStageMs = stageMs;
       }
     }
@@ -6930,7 +7027,15 @@ export function initialize() {
           S.mailEventDue = false;
           pendingStep('mailEvent', S.mail, () => { if (mailModel()?.hasEml) runMail(); });
         }
+        if (S.coBaoEventDue && !dispatchHoldReason()) {
+          S.coBaoEventDue = false;
+          if (!S.coBao.pending && (S.coBao.chainPlacement || api.isActive(159)))
+            pendingStep('coBaoEvent', S.coBao, () => runCoBao(159));
+        }
         if (S.smeltProbeDueAt && Date.now() >= S.smeltProbeDueAt && !dispatchHoldReason()) {
+          const probeDelay = S.smeltProbeFirstAt ? Date.now() - S.smeltProbeFirstAt : 0;
+          runtimeHealth.smeltProbeRuns++; runtimeHealth.smeltProbeDelayTotalMs += probeDelay;
+          if (probeDelay > runtimeHealth.smeltProbeDelayMaxMs) runtimeHealth.smeltProbeDelayMaxMs = probeDelay;
           S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
           S.lastSmeltProbeAt = Date.now();
           for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) pendingStep('smeltBagProbe_' + key, S.smelt[key], () => runSmelt(key));
@@ -7032,7 +7137,7 @@ export function initialize() {
       } finally {
         runtimeHealth.lastTickCompletedAt = Date.now();
         runtimeHealth.lastTickDurationMs = runtimeHealth.lastTickCompletedAt - tickAt;
-        runtimeHealth.tickRuns++;
+        runtimeHealth.tickRuns++; runtimeHealth.tickDurationTotalMs += runtimeHealth.lastTickDurationMs;
         if (runtimeHealth.lastTickDurationMs > runtimeHealth.maxTickDurationMs) runtimeHealth.maxTickDurationMs = runtimeHealth.lastTickDurationMs;
         if (runtimeHealth.lastTickDurationMs >= 50) runtimeHealth.slowTicks++;
         if (!tickFailed) runtimeHealth.consecutiveTickErrors = 0;
@@ -7052,8 +7157,12 @@ export function initialize() {
       if (S.pendingTimer !== null) (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(S.pendingTimer);
       if (watchdogTimer !== null) { (__getKVPV14()?.timers?.clearInterval ?? W.clearInterval)(watchdogTimer); watchdogTimer = null; }
       if (S.xianfu.watcher) { try { W._Sa?.notify?.off?.(5410, S.xianfu, S.xianfu.ackOk); W._Sa?.notify?.off?.(5411, S.xianfu, S.xianfu.ackErr); } catch { } S.xianfu.watcher = false; S.xianfu.ackOk = S.xianfu.ackErr = null; }
-      if (smeltAckRegistered.size) { for (const key of smeltAckRegistered) { try { if (key === 'bag') W._Sa?.notify?.off?.(5078, smeltAckOwner, onBagChanged); else if (key === 'bagInit') W._Sa?.notify?.off?.(5074, smeltAckOwner, onBagChanged); else if (key === 'mail') W._Sa?.notify?.off?.(5088, smeltAckOwner, smeltAckCallbacks.mail); else W._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckRegistered.clear(); smeltAckEventsReady = false; if (smeltAckSweepTimer !== null) { clearTimeout(smeltAckSweepTimer); smeltAckSweepTimer = null; } }
+      if (smeltAckRegistered.size) { for (const key of smeltAckRegistered) { try { if (key === 'bag') W._Sa?.notify?.off?.(5078, smeltAckOwner, onBagChanged); else if (key === 'bagInit') W._Sa?.notify?.off?.(5074, smeltAckOwner, onBagChanged); else if (key === 'bagNew') W._Sa?.notify?.off?.(5079, smeltAckOwner, smeltAckCallbacks.bagNew); else if (key === 'fusionInfo') W._Sa?.notify?.off?.(5080, smeltAckOwner, smeltAckCallbacks.fusionInfo); else if (key === 'wear') W._Sa?.notify?.off?.(5082, smeltAckOwner, smeltAckCallbacks.wear); else if (key === 'holyWear') W._Sa?.notify?.off?.(5056, smeltAckOwner, smeltAckCallbacks.holyWear); else if (key === 'holyInfo') W._Sa?.notify?.off?.(5764, smeltAckOwner, smeltAckCallbacks.holyInfo); else if (key === 'equipStr') W._Sa?.notify?.off?.(6295, smeltAckOwner, smeltAckCallbacks.equipStr); else if (key === 'equipRank') W._Sa?.notify?.off?.(6296, smeltAckOwner, smeltAckCallbacks.equipRank); else if (key === 'taskAward') W._Sa?.notify?.off?.(5084, smeltAckOwner, smeltAckCallbacks.taskAward); else if (key === 'taskGot') W._Sa?.notify?.off?.(5085, smeltAckOwner, smeltAckCallbacks.taskGot); else if (key === 'taskDone') W._Sa?.notify?.off?.(5086, smeltAckOwner, smeltAckCallbacks.taskDone); else if (key === 'mail') W._Sa?.notify?.off?.(5088, smeltAckOwner, smeltAckCallbacks.mail); else if (key === 'coBao') W._Sa?.notify?.off?.(5601, smeltAckOwner, smeltAckCallbacks.coBao); else W._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]); } catch { } } smeltAckRegistered.clear(); smeltAckEventsReady = false; }
       S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
+      // Sweep timer can be armed by compose/adventure ACKs even when the
+      // smelt cluster never registered; clear unconditionally + dues.
+      if (smeltAckSweepTimer !== null) { clearTimeout(smeltAckSweepTimer); smeltAckSweepTimer = null; }
+      S.mailEventDue = false; S.coBaoEventDue = false; S.chainDispatchDue = false;
       if (composeAckCallback) { try { W._Sa?.notify?.off?.(5225, composeAckOwner, composeAckCallback); } catch { } composeAckCallback = null; composeAckOwner = null; }
       S.timer = null; S.stageTimer = null; S.pendingTimer = null; S.stageReason = 'stopped';
     }
@@ -7279,7 +7388,7 @@ export function initialize() {
       function send(row, kind, fn) { const key = String(row[0]); T.pending.set(key, { kind, before: signature(row), at: Date.now() }); T.requests++; T.reason = 'waiting_' + kind + '_ack'; fn(); }
       __esmLocal434 = send;
 
-      T._onEvent ??= __captureESMFunction((__esmLocal435 = (function (data) { const id = String(data?.[0]?.[0] ?? ''), pending = T.pending.get(id); if (pending?.kind === 'mini') pending.acked = true; })), "_onEvent");
+      T._onEvent ??= __captureESMFunction((__esmLocal435 = (function (data) { const id = String(data?.[0]?.[0] ?? ''), pending = T.pending.get(id); if (pending?.kind === 'mini') { pending.acked = true; runtimeHealth.adventureEvents++; scheduleSmeltAckSweep(); } })), "_onEvent");
       try { if (!T.notifyReady && typeof W._Sa?.notify?.on === 'function' && typeof W._Sa?.notify?.off === 'function') { W._Sa.notify.on(5475, T, T._onEvent); T.notifyReady = true; } } catch { }
       if (!T.enabled || !owned()) { T.blocking = false; T.reason = 'waiting_actor'; return; }
       // A panel we opened for an objective must not stay up forever (live:
@@ -7480,6 +7589,67 @@ export function initialize() {
             items.push(rwItem('smelt_' + key, label, 'deferred', task.probeReason, 'red_dot', now + RW_RECHECK_MS));
         }
       }
+      // Compose 48/49 slice: pending ACK and ack-timeout backoff were
+      // invisible to the aggregator (only the generic lit-red item
+      // showed), so quest-first could not tell a 18s ACK wait or a 15min
+      // backoff from actionable work. Cached state only.
+      if (S.enabled && gate.manualOff !== true && !gate.unknownReason) {
+        const C = S.compose;
+        if (C.pending) items.push(rwItem('compose_48_49', 'Ghép đá/đạo cụ', 'actionable', 'waiting_compose_ack', 'red_dot', Number(C.pending.at || now) + 18000));
+        else if (Number(C.blockedUntil) > now) items.push(rwItem('compose_48_49', 'Ghép đá/đạo cụ', 'deferred', 'compose_ack_timeout_backoff', 'red_dot', Number(C.blockedUntil)));
+        else if (Number(C.probe?.available) > 0) items.push(rwItem('compose_48_49', 'Ghép đá/đạo cụ', 'deferred', 'compose_recipes_ready_' + Number(C.probe.available), 'red_dot', now + RW_RECHECK_MS));
+      }
+      // coBao + adventure slices: both run pending ACKs (30s) that were
+      // invisible to the aggregator beyond the generic lit-red item.
+      if (S.enabled && gate.manualOff !== true && !gate.unknownReason) {
+        const B = S.coBao;
+        if (B.pending) items.push(rwItem('cobao_46_159', 'Cổ Bảo/Thiên Kiếp', 'actionable', 'waiting_cobao_' + String(B.pending.action || 'ack') + '_ack', 'red_dot', Number(B.pending.at || now) + 30000));
+        else if (B.blocked) items.push(rwItem('cobao_46_159', 'Cổ Bảo/Thiên Kiếp', 'deferred', 'cobao_blocked_no_retry', 'red_dot', blockedNextRetryAt(B, now)));
+        else if (B.chainPlacement) items.push(rwItem('cobao_46_159', 'Cổ Bảo/Thiên Kiếp', 'deferred', 'waiting_claimed_fragment_sync', 'red_dot', now + RW_RECHECK_MS));
+        const A = S.adventure;
+        if (A.pending?.size > 0) {
+          const oldest = Math.min(...[...A.pending.values()].map(v => Number(v?.at || now)));
+          items.push(rwItem('adventure_141', 'Kỳ ngộ', 'actionable', 'waiting_adventure_ack_' + A.pending.size, 'red_dot', oldest + 30000));
+        }
+      }
+      // Catch-all pending slice: ~54 pending systems, only smelt/compose/
+      // coBao/adventure/mail have dedicated slices. Any other in-flight
+      // ACK was invisible to the aggregator. Count them generically from
+      // cached task state (object/Map/Set pending shapes).
+      if (S.enabled && gate.manualOff !== true && !gate.unknownReason) {
+        const sliced = new Set(['smelt', 'compose', 'coBao', 'adventure', 'mail']);
+        const names = []; let oldest = Infinity;
+        for (const [key, task] of Object.entries(S)) {
+          if (sliced.has(key) || !task || typeof task !== 'object') continue;
+          const pending = task.pending;
+          const count = pending instanceof Map || pending instanceof Set ? pending.size
+            : pending && typeof pending === 'object' ? 1 : 0;
+          if (!count) continue;
+          names.push(key + (count > 1 ? 'x' + count : ''));
+          const ats = pending instanceof Map || pending instanceof Set
+            ? [...pending.values()].map(v => Number(v?.at || now))
+            : [Number(pending.at || now)];
+          oldest = Math.min(oldest, ...ats);
+        }
+        if (names.length) items.push(rwItem('red_pending_other', 'Chấm đỏ chờ ACK (' + names.length + ')', 'actionable',
+          'waiting_ack:' + names.slice(0, 8).join(','), 'red_dot', (Number.isFinite(oldest) ? oldest : now) + 30000));
+        // Blocked catch-all: same systems parked in ack_timeout_no_retry
+        // were invisible too; deferred to the earliest real retry time
+        // (blockedNextRetryAt mirrors expireBlocked incl. daily cap).
+        const blockedNames = []; let earliestRetry = Infinity;
+        for (const [key, task] of Object.entries(S)) {
+          if (sliced.has(key) || !task || typeof task !== 'object') continue;
+          const blocked = task.blocked;
+          const count = blocked instanceof Map || blocked instanceof Set ? blocked.size
+            : blocked && typeof blocked === 'object' ? 1 : 0;
+          if (!count || task.pending) continue;
+          blockedNames.push(key + (count > 1 ? 'x' + count : ''));
+          earliestRetry = Math.min(earliestRetry, blockedNextRetryAt(task, now));
+        }
+        if (blockedNames.length) items.push(rwItem('red_blocked_other', 'Chấm đỏ chờ backoff (' + blockedNames.length + ')', 'deferred',
+          'blocked_no_retry:' + blockedNames.slice(0, 8).join(','), 'red_dot',
+          Math.max(now + RW_RECHECK_MS, Number.isFinite(earliestRetry) ? earliestRetry : now + RW_RECHECK_MS)));
+      }
       // at is the last scan attempt (redAt) so the aggregator's own
       // age>ttlMs check also lands on stale_red_dot; a failed scan keeps
       // redAt fresh, so redScanReady carries that failure as unknown.
@@ -7578,7 +7748,13 @@ export function initialize() {
       return { ...base, quality, unknownReason, items };
     }
     function remainingWork() {
-      return { red_dot: redRemainingWork(), mail: mailRemainingWork() };
+      const t0 = performance.now();
+      try { return { red_dot: redRemainingWork(), mail: mailRemainingWork() }; }
+      finally {
+        const ms = performance.now() - t0;
+        runtimeHealth.rwCalls++; runtimeHealth.rwTotalMs += ms;
+        if (ms > runtimeHealth.rwMaxMs) runtimeHealth.rwMaxMs = ms;
+      }
     }
 
     const api = Object.freeze({
@@ -7592,7 +7768,9 @@ export function initialize() {
       },
       catalog() {
         __esmLocal463 = __captureESMMethod(this, "catalog", "init");
-        syncBuiltInHandlers(); inspectRed(); syncPluginMappings(); return [...redCatalog].map(__captureESMFunction((__esmLocal464 = (([id, meta]) => catalogView(id, meta, redActive.has(id)))), ""));
+        const t0 = performance.now();
+        try { syncBuiltInHandlers(); inspectRed(); syncPluginMappings(); return [...redCatalog].map(__captureESMFunction((__esmLocal464 = (([id, meta]) => catalogView(id, meta, redActive.has(id)))), "")); }
+        finally { const ms = performance.now() - t0; runtimeHealth.catalogCalls++; runtimeHealth.catalogTotalMs += ms; if (ms > runtimeHealth.catalogMaxMs) runtimeHealth.catalogMaxMs = ms; }
       }
     });
     W.KVPV_RED_DOT = api;
@@ -7651,9 +7829,9 @@ export function initialize() {
           reason: S.reason, lastError: S.lastError, lastTickStartedAt: runtimeHealth.lastTickStartedAt,
           lastTickCompletedAt: runtimeHealth.lastTickCompletedAt, lastTickDurationMs: runtimeHealth.lastTickDurationMs,
           timing: {
-            tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks,
-            inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs,
-            stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs
+            tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks, tickAvgMs: runtimeHealth.tickRuns ? Math.round(runtimeHealth.tickDurationTotalMs / runtimeHealth.tickRuns * 100) / 100 : 0,
+            inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs, inspectAvgMs: runtimeHealth.inspectScans ? Math.round(runtimeHealth.inspectTotalMs / runtimeHealth.inspectScans * 100) / 100 : 0,
+            stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, stageAvgMs: runtimeHealth.stageRuns ? Math.round(runtimeHealth.stageTotalMs / runtimeHealth.stageRuns * 100) / 100 : 0
           },
           consecutiveTickErrors: runtimeHealth.consecutiveTickErrors, timerRecoveries: runtimeHealth.timerRecoveries,
           lastRecoveryAt: runtimeHealth.lastRecoveryAt, lastRecovery: runtimeHealth.lastRecovery, lastHandlerId: runtimeHealth.lastHandlerId,
@@ -7706,9 +7884,9 @@ export function initialize() {
         dispatchPolicy: 'red-dot dispatcher and native auto-stage run on independent timers',
         stageFlow: { running: S.stageTimer !== null, intervalMs: 1000, reason: S.stageReason, lastTickAt: S.lastStageTickAt },
         timing: {
-          tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks,
-          inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs,
-          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, builtinSyncs: runtimeHealth.builtinSyncs, pluginCatalogWrites: runtimeHealth.pluginCatalogWrites, smeltAckSweeps: runtimeHealth.smeltAckSweeps, smeltAckDetectAvgMs: runtimeHealth.smeltAckDetectCount ? Math.round(runtimeHealth.smeltAckDetectTotalMs / runtimeHealth.smeltAckDetectCount) : null, smeltAckDetectMaxMs: runtimeHealth.smeltAckDetectMaxMs, composeAckDetectAvgMs: runtimeHealth.composeAckDetectCount ? Math.round(runtimeHealth.composeAckDetectTotalMs / runtimeHealth.composeAckDetectCount) : null, composeAckDetectMaxMs: runtimeHealth.composeAckDetectMaxMs, mailEvents: runtimeHealth.mailEvents, pendingSweeps: runtimeHealth.pendingSweeps, pendingSweepAvgMs: runtimeHealth.pendingSweeps ? Math.round(runtimeHealth.pendingSweepTotalMs / runtimeHealth.pendingSweeps * 10) / 10 : null, maxPendingSweepMs: runtimeHealth.maxPendingSweepMs, slowPendingSweeps: runtimeHealth.slowPendingSweeps, lastPendingSweepMs: runtimeHealth.lastPendingSweepMs, slowestStepName: runtimeHealth.slowestStepName, slowestStepMs: runtimeHealth.slowestStepMs, slowSteps: runtimeHealth.slowSteps
+          tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks, tickAvgMs: runtimeHealth.tickRuns ? Math.round(runtimeHealth.tickDurationTotalMs / runtimeHealth.tickRuns * 100) / 100 : 0,
+          inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs, inspectAvgMs: runtimeHealth.inspectScans ? Math.round(runtimeHealth.inspectTotalMs / runtimeHealth.inspectScans * 100) / 100 : 0,
+          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, stageAvgMs: runtimeHealth.stageRuns ? Math.round(runtimeHealth.stageTotalMs / runtimeHealth.stageRuns * 100) / 100 : 0, builtinSyncs: runtimeHealth.builtinSyncs, pluginCatalogWrites: runtimeHealth.pluginCatalogWrites, smeltAckSweeps: runtimeHealth.smeltAckSweeps, smeltAckDetectAvgMs: runtimeHealth.smeltAckDetectCount ? Math.round(runtimeHealth.smeltAckDetectTotalMs / runtimeHealth.smeltAckDetectCount) : null, smeltAckDetectMaxMs: runtimeHealth.smeltAckDetectMaxMs, composeAckDetectAvgMs: runtimeHealth.composeAckDetectCount ? Math.round(runtimeHealth.composeAckDetectTotalMs / runtimeHealth.composeAckDetectCount) : null, composeAckDetectMaxMs: runtimeHealth.composeAckDetectMaxMs, mailEvents: runtimeHealth.mailEvents, coBaoEvents: runtimeHealth.coBaoEvents, adventureEvents: runtimeHealth.adventureEvents, xianfuEvents: runtimeHealth.xianfuEvents, pendingSweeps: runtimeHealth.pendingSweeps, pendingSweepAvgMs: runtimeHealth.pendingSweeps ? Math.round(runtimeHealth.pendingSweepTotalMs / runtimeHealth.pendingSweeps * 10) / 10 : null, maxPendingSweepMs: runtimeHealth.maxPendingSweepMs, slowPendingSweeps: runtimeHealth.slowPendingSweeps, lastPendingSweepMs: runtimeHealth.lastPendingSweepMs, slowestStepName: runtimeHealth.slowestStepName, slowestStepMs: runtimeHealth.slowestStepMs, slowSteps: runtimeHealth.slowSteps, rwCalls: runtimeHealth.rwCalls, rwAvgMs: runtimeHealth.rwCalls ? Math.round(runtimeHealth.rwTotalMs / runtimeHealth.rwCalls * 100) / 100 : 0, rwMaxMs: Math.round(runtimeHealth.rwMaxMs * 100) / 100, catalogCalls: runtimeHealth.catalogCalls, catalogAvgMs: runtimeHealth.catalogCalls ? Math.round(runtimeHealth.catalogTotalMs / runtimeHealth.catalogCalls * 100) / 100 : 0, catalogMaxMs: Math.round(runtimeHealth.catalogMaxMs * 100) / 100, bagNewEvents: runtimeHealth.bagNewEvents, fusionInfoEvents: runtimeHealth.fusionInfoEvents, wearEvents: runtimeHealth.wearEvents, holyWearEvents: runtimeHealth.holyWearEvents, bagChangeEvents: runtimeHealth.bagChangeEvents, bagProbeCoalesced: runtimeHealth.bagProbeCoalesced, smeltProbeRuns: runtimeHealth.smeltProbeRuns, smeltProbeDelayAvgMs: runtimeHealth.smeltProbeRuns ? Math.round(runtimeHealth.smeltProbeDelayTotalMs / runtimeHealth.smeltProbeRuns) : null, smeltProbeDelayMaxMs: runtimeHealth.smeltProbeDelayMaxMs, holyInfoEvents: runtimeHealth.holyInfoEvents, equipInfoEvents: runtimeHealth.equipInfoEvents, taskAwardEvents: runtimeHealth.taskAwardEvents, taskSingleEvents: runtimeHealth.taskSingleEvents
         },
         reason: S.reason, sent: S.sent, confirmed: S.confirmed, lastError: S.lastError,
         personalDungeon: __getKVPV4()?.status?.() ?? null,

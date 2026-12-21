@@ -220,8 +220,15 @@ const MODULE_RANK = new Map([
 function rankOf(file) {
   return MODULE_RANK.get(String(file ?? '')) ?? 50;
 }
+const PRIORITY_CACHE = new Map();
 function priorityOf(file) {
-  return tierOf(file) * 100 + rankOf(file);
+  const name = String(file ?? '');
+  let value = PRIORITY_CACHE.get(name);
+  if (value === undefined) {
+    value = tierOf(name) * 100 + rankOf(name);
+    if (PRIORITY_CACHE.size < 512) PRIORITY_CACHE.set(name, value);
+  }
+  return value;
 }
 function tiers() {
   return {1: [...MODULE_TIERS[1]], 2: [...MODULE_TIERS[2]], 3: [...MODULE_TIERS[3]]};
@@ -505,6 +512,88 @@ const decision = Object.freeze({
     return {expectedValue: totalProbability > 0 ? ev / totalProbability : 0,
       totalProbability};
   },
+  // Client cfg shape (e.g. 15503): parallel value/probability arrays.
+  expectedValueCfgRow(row, valuesIndex = 2, probsIndex = 3) {
+    const values = Array.isArray(row?.[valuesIndex]) ? row[valuesIndex] : [];
+    const probs = Array.isArray(row?.[probsIndex]) ? row[probsIndex] : [];
+    const outcomes = [];
+    for (let i = 0; i < Math.min(values.length, probs.length, 256); i++)
+      outcomes.push({value: values[i], probability: probs[i]});
+    return this.expectedValue(outcomes);
+  },
+  // Native getCfgById remaps ids ending in 0; always read through it.
+  expectedValueCfgById(id, reader, valuesIndex = 2, probsIndex = 3) {
+    let row = null;
+    try { row = typeof reader === 'function' ? reader(id) : null; } catch (_) {}
+    return this.expectedValueCfgRow(row, valuesIndex, probsIndex);
+  },
+  // Native remap: id%10==0 and prefix 90/91/13 -> id + occupation.
+  realCfgId(id, occ = 0) {
+    const n = Number(id);
+    if (!Number.isFinite(n) || n % 10 !== 0) return id;
+    const prefix = Math.floor(n / 1000);
+    return (prefix === 90 || prefix === 91 || prefix === 13)
+      ? n + (Number(occ) || 0) : id;
+  },
+  // Native item type = floor(id/1e7); source index by type, -1 unknown
+  // (native throws; bot degrades instead of dying on one bad id).
+  itemType(id) { const n = Number(id); return Number.isFinite(n) ? Math.floor(n / 1e7) : -1; },
+  cfgSourceIndex(id) {
+    const map = {4:6,1:10,5:14,10:15,11:15,13:13,7:7,8:12,2:10,9:10,12:11,3:10,6:10,14:10};
+    return map[this.itemType(id)] ?? -1;
+  },
+  // Native getItemSIdById: skill column by item type, occ added to
+  // 90/91/13-prefixed skill ids (no %10 condition here).
+  itemSkillIds(row, id, occ = 0) {
+    const type = this.itemType(id);
+    const col = type === 5 ? 16 : type === 4 ? 9 : 15;
+    const list = Array.isArray(row?.[col]) ? row[col] : [];
+    return list.slice(0, 256).map(sid => {
+      const prefix = Math.floor(Number(sid) / 1000);
+      return (prefix === 90 || prefix === 91 || prefix === 13)
+        ? Number(sid) + (Number(occ) || 0) : sid;
+    });
+  },
+  // Native columns shift by item type: moveState 17/10/16,
+  // modelType 18/11/17 for type 5/4/other.
+  itemColumn(row, id, kind) {
+    const type = this.itemType(id);
+    const cols = kind === 'model'
+      ? {5: 18, 4: 11} : {5: 17, 4: 10};
+    const col = cols[type] ?? (kind === 'model' ? 17 : 16);
+    const value = row?.[col];
+    return value ?? [];
+  },
+  // getCfgByItemId is a direct table hit (no occ remap); svip limit
+  // is row[2] or 0. Money ids map to fixed wallet slots.
+  svipLimit(row) { return Number(row?.[2]) || 0; },
+  moneyIndex(id) {
+    const map = {90140001:6,90240001:7,90330001:8,90530001:9,90430001:5,92340001:11,93430001:10};
+    return map[Number(id)] ?? -1;
+  },
+  // Other money ids read live models, not wallet slots.
+  moneyKind(id) {
+    if (this.moneyIndex(id) >= 0) return 'wallet';
+    const special = {91830001:'typeInfos0',91930001:'typeInfos1',
+      94150001:'curXjNum',94840001:'teamMoney',95650001:'dragonBoatCoin',
+      96640001:'wxShopIntegral',96850001:'goodLuckMoney'};
+    return special[Number(id)] ?? 'unknown';
+  },
+  // _Sa.notify value-change ids: sample on event, not poll.
+  valueNotify(name) {
+    const map = {level:5046,exp:5047,contri:5048,money:5049,zq:5051,
+      ttHonor:5053,fight:5054,wearEup:5057,wearEups:5058,era:5060,
+      hp:5061,dead:5062,maxHp:5063,pkMode:5065,occ:5068,xj:5645};
+    return map[name] ?? -1;
+  },
+  // Item id digits encode stage/star/stnType/dId natively.
+  itemDecode(id) {
+    const n = Number(id) || 0;
+    return {stage: Math.floor(n / 1e5) % 100,
+      star: Math.floor(n / 1e3) % 10 - 1,
+      stnType: Math.floor(n / 1e5) % 100,
+      dId: Math.floor(n / 1e4) * 1e4};
+  },
   uniformInt(min, max, random = Math.random) {
     const lo = Math.ceil(Number(min)), hi = Math.floor(Number(max));
     if (!Number.isFinite(lo) || !Number.isFinite(hi) || hi < lo) return null;
@@ -595,7 +684,7 @@ function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   const priority = renewing && now < boostUntil
     ? Math.min(current.priority ?? eff, eff) : eff;
   leases.set(name, {file: owner, tier: tierOf(owner), priority, until: now + ttl, generation, boostUntil, lastAcquireAt: now});
-  try{attrRecord({kind:'lease.acquire',module:owner,reason:preempted?'preempt_'+preempted:'acquire',target:name,result:'ok'});}catch(_){}
+  if(!renewing){try{attrRecord({kind:'lease.acquire',module:owner,reason:preempted?'preempt_'+preempted:'acquire',target:name,result:'ok'});}catch(_){}}
   return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted, generation};
 }
 function release(resource, file, generation = null) {
@@ -793,13 +882,17 @@ function delegate(roleOrId, task) {
     return {ok: false, reason: 'missing-kind'};
   }
   const role = String(roleOrId ?? '').trim();
-  const candidates = [...registry.values()].filter(spec => spec.id === role || spec.role === role);
-  if (!candidates.length) {
+  let candidateCount=0;const eligible=[];
+  for (const spec of registry.values()) {
+    if (spec.id !== role && spec.role !== role) continue;
+    candidateCount++;
+    if (!spec.owns.length || spec.owns.includes(kind)) eligible.push(spec);
+  }
+  if (!candidateCount) {
     counters.rejected++;
     record({by: null, role, kind, ok: false, reason: 'no-specialist'});
     return {ok: false, reason: 'no-specialist', role};
   }
-  const eligible = candidates.filter(spec => !spec.owns.length || spec.owns.includes(kind));
   if (!eligible.length) {
     counters.rejected++;
     record({by: null, role, kind, ok: false, reason: 'out-of-role'});
@@ -1093,14 +1186,25 @@ function healthStatus() {
     failures: entry.failures, lastRestartAt: entry.lastRestartAt,
     backoffMs: Math.max(0, entry.backoffUntil - now), lastError: entry.lastError}));
 }
-function status() {
-  expireStale(Date.now());
-  return {registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
+// Monitor polls status() far faster than anything in it changes; rebuilding
+// leases/waiters/health/history/attribution per call cost ~0.11ms each
+// (bench x5000 = 570ms). Cache the snapshot 250ms.
+let statusCache=null,statusCacheAt=0;
+function status(force=false) {
+  const nowMs=Date.now();
+  if(!force&&statusCache&&nowMs-statusCacheAt<250)return statusCache;
+  expireStale(nowMs);
+  statusCache={registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
     tiers: {1: MODULE_TIERS[1].length, 2: MODULE_TIERS[2].length, 3: MODULE_TIERS[3].length},
     leases: leaseStatus(), waiters: waiterStatus(), reservationsDenied, health: healthStatus(), net: netStatus(),
     gameClock: gameClockStatus(),
     counters: {...counters}, history: history.map(entry => ({...entry})), attribution: attribution.recent(30),
     limits: {maxRoles: MAX_ROLES, maxHistory: MAX_HISTORY, staleMs: STALE_MS}};
+  // Freeze: cached snapshot is shared with every poller for 250ms.
+  Object.freeze(statusCache.counters);Object.freeze(statusCache.tiers);
+  Object.freeze(statusCache.limits);Object.freeze(statusCache);
+  statusCacheAt=nowMs;
+  return statusCache;
 }
 function stop() {
   for (const taskId of inflight.keys()) {

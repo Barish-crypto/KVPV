@@ -42,6 +42,16 @@ export function initialize(){
     // into a retry, never into a permanent "đơ".
     const ACK_MS = 6000, STALE_MS = 20000, LOCAL_RETRY_MS = 600;
     function say(reason) { if (S.reason !== reason) { S.reason = reason; S.reasonSince = Date.now(); } }
+    // cfg 92001 rage threshold is static config; cache once known so the
+    // 100ms tick + status() stop re-probing getCfgById. Unknown (config
+    // not loaded yet) keeps retrying.
+    let needCache = null;
+    function needNow() {
+        if (needCache !== null) return needCache;
+        const need = Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]);
+        if (Number.isFinite(need) && need > 0) needCache = need;
+        return need;
+    }
     function backoff() { return Math.min(30000, 5000 * Math.max(1, S.ackTimeouts)); }
     function scope() {
         // Own actor only: any non-empty live actor used to pass, so a relogin
@@ -59,7 +69,7 @@ __esmLocal1=scope;
             if (!scope()) { say('actor_mismatch'); return; }
             if (__getKVPV1()?.manual === true) { say('manual_combat'); return; }
             const now = Date.now();
-            const m = W._Ba?._s3?._ZJ?.ins, need = Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]), energy = Number(m?.curStrength);
+            const m = W._Ba?._s3?._ZJ?.ins, need = needNow(), energy = Number(m?.curStrength);
             S.lastStrength = energy;
             S.strengthKnown = Number.isFinite(need) && need > 0 && Number.isFinite(energy);
             if (m?.isTransforming?.() === true || Number(m?.curShowId) > 0) {
@@ -167,7 +177,7 @@ __esmLocal3=stop;
         return 'đang chờ: ' + S.reason;
     }
     function status() {
-        const m = W._Ba?._s3?._ZJ?.ins, need = Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]), energy = Number(m?.curStrength);
+        const m = W._Ba?._s3?._ZJ?.ins, need = needNow(), energy = Number(m?.curStrength);
         return { enabled: S.enabled, scope: scope(), energy, need, strengthKnown: S.strengthKnown, full: S.strengthKnown && energy >= need, transforming: m?.isTransforming?.() === true, reason: S.reason, diagnosis: diagnosis(), reasonMs: Date.now() - Number(S.reasonSince || Date.now()), requests: S.requests, pending: S.pending, ackTimeouts: S.ackTimeouts, staleResets: S.staleResets, retryInMs: Math.max(0, Number(S.retryAt || 0) - Date.now()), modelFound: !!m, rpcFound: typeof W._Ba?._s3?._Kyt?.ins?.Transforming === 'function', lastError: S.lastError, allowKNB: false };
     }
 __esmLocal4=status;

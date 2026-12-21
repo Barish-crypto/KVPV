@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { demoMonitorPayload, fromMonitorExport, actorSummaryLines, actorDigest } from './monitor-adapter.mjs';
+import { demoMonitorPayload, fromMonitorExport, actorSummaryLines, actorDigest, digestDiff } from './monitor-adapter.mjs';
 import { runAll } from './unified-snapshot.mjs';
 
 const NOW = Date.parse('2026-12-20T12:00:00+07:00');
@@ -87,4 +87,39 @@ test('pin vòng 20: digest một đoạn, đầu đoạn đếm cần chú ý, t
   assert.match(digest, /và 3 nhân vật còn lại/);
   assert.ok(digest.length <= 500, digest);
   assert.equal(actorDigest({}), 'Chưa có nhân vật nào trong snapshot monitor.');
+});
+
+test('pin vòng 21: digest diff chỉ nêu thay đổi', () => {
+  const prev = demoMonitorPayload(NOW);
+  prev.rows = [{ ...prev.rows[0], name: 'A' }, { ...prev.rows[0], name: 'B' }];
+  const curr = demoMonitorPayload(NOW);
+  curr.rows = [{ ...curr.rows[0], name: 'A', isDead: true }, { ...curr.rows[0], name: 'C' }];
+  const diff = digestDiff(prev, curr);
+  assert.match(diff, /A: mức chú ý/);
+  assert.match(diff, /C: mới xuất hiện/);
+  assert.match(diff, /B: không còn/);
+  assert.equal(digestDiff(prev, prev), 'Không thay đổi so với kỳ trước.');
+});
+
+test('pin vòng 26-27: ngân sách hiệu năng digest/diff 20 nhân vật', () => {
+  const payload = demoMonitorPayload(NOW);
+  payload.rows = Array.from({ length: 20 }, (_, i) => ({ ...payload.rows[0], name: `NV${i}` }));
+  const start = performance.now();
+  for (let i = 0; i < 50; i += 1) { actorDigest(payload); digestDiff(payload, payload); }
+  const perPair = (performance.now() - start) / 50;
+  assert.ok(perPair < 100, `digest+diff ${perPair.toFixed(2)}ms/cặp vượt ngân sách 100ms`);
+});
+
+test('pin vòng 31: chạm nhiều không xếp trên chết/lệch build', () => {
+  const payload = demoMonitorPayload(NOW);
+  const many = { ...payload.rows[0], name: 'Nhiều chạm', quizAnswerCount: 321, quizFileState: 'not_connected' };
+  payload.rows = [
+    many,
+    { ...payload.rows[0], name: 'Lệch build', buildId: 'oldbuild1234' },
+    { ...payload.rows[0], name: 'Chết', isDead: true },
+  ];
+  const lines = actorSummaryLines(payload);
+  assert.equal(lines[0].name, 'Chết');
+  assert.equal(lines[1].name, 'Lệch build');
+  assert.ok(lines[2].severity <= 40, `severity chạm ${lines[2].severity} vượt trần 40`);
 });

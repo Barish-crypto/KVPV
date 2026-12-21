@@ -104,7 +104,7 @@ function recordCompanionDamage(source,marker,damage,flags){
   }
   companionLanes.lastLane=lane;
   companionLanes.recent.push({at:now,lane,skill,damage:amount});
-  if(companionLanes.recent.length>32)companionLanes.recent.shift();
+  if(companionLanes.recent.length>32)companionLanes.recent.splice(0,16);
 }
 function companionSkillStatus(elapsed){
   const out={};
@@ -172,6 +172,7 @@ const NON_COMBAT_ANIM=/^(?:stand|idle|run|walk|move|sprint|jump|dead|die|hurt|si
 // these to 1e9 finishes the pose inside one frame, which looks like a ~150-200ms
 // freeze between casts. Only other combat effect tweens are accelerated.
 const ACTOR_COMBAT_ANIM=/^(?:attack(?:_\d+(?:_\d+)?)?|skill_\d+|技能攻击)$/i;
+const ANIM_CLASS_CACHE=new Map();
 function visualOwned(){
   return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&!W.__KVPV_UNIVERSAL_HALTED;
 }
@@ -189,13 +190,20 @@ function visualGetActionTween(original,allowActorCombat=false){
   const wrapper=function kvpvCombatVisualTween(...args){
     if(visualEnabled()&&visualOwned()){
       const name=String(args[0]??'');
-      if(name&&!NON_COMBAT_ANIM.test(name)){
+      // Tween wrapper is per-animation hot; cache name classification
+      // (0=non-combat,1=combat,2=actor-combat) instead of two regex tests.
+      let animClass=name?ANIM_CLASS_CACHE.get(name):0;
+      if(animClass===undefined){
+        animClass=NON_COMBAT_ANIM.test(name)?0:(ACTOR_COMBAT_ANIM.test(name)?2:1);
+        if(ANIM_CLASS_CACHE.size<256)ANIM_CLASS_CACHE.set(name,animClass);
+      }
+      if(name&&animClass!==0){
         // The player's own attack/skill pose gets its own bounded factor. The
         // 1e9 cap is only safe for effect tweens: at that scale the pose
         // finishes inside one frame and reads as a 150-200ms freeze between
         // casts. Companions keep the full factor because their pose IS their
         // attack, and finishing it early is what releases their next cast.
-        const actorCombat=!allowActorCombat&&ACTOR_COMBAT_ANIM.test(name),
+        const actorCombat=!allowActorCombat&&animClass===2,
           factor=actorCombat?Number(visual.actorFactor):Number(visual.factor);
         if(Number.isFinite(factor)&&factor>1){
           const before=Number(args[2]??1);
@@ -299,14 +307,20 @@ function syncVisualHook(){
 // animation rate is high, then slowly hands the original gap back. Every
 // combat module reads window.KVPV_ASK_GAP_MS on each ask, so one write here is
 // enough; no cooldown, RPC or damage value is ever modified.
+// Governor slice only: the 100ms timer sample used to build the whole
+// visualStatus (observed slice, mateHooks map) just to return .governor.
+function governorStatus(){const g=visual.governor;return {enabled:g.enabled,active:g.active,
+  baselineMs:g.baselineMs,currentGapMs:Number(W.KVPV_ASK_GAP_MS??g.baselineMs),
+  throttleMs:g.throttleMs,appliedPerSec:g.rate,
+  maxThrottleMs:g.maxThrottleMs,highRate:g.highRate,lowRate:g.lowRate};}
 function sampleVisualGovernor(now=Date.now()){
-  const g=visual.governor;if(!g.enabled)return visualStatus().governor;
+  const g=visual.governor;if(!g.enabled)return governorStatus();
   const current=Number(W.KVPV_ASK_GAP_MS);
   if(Number.isFinite(current)&&current>=1&&current<=5000&&current!==g.lastWrittenMs&&current!==g.baselineMs){
     g.baselineMs=current;g.throttleMs=0;g.lastWrittenMs=current;g.highSamples=0;g.lowSamples=0;
   }
   const elapsed=now-g.lastAt;g.lastAt=now;
-  if(elapsed<50||elapsed>5000){g.lastApplied=visual.applied;return visualStatus().governor;}
+  if(elapsed<50||elapsed>5000){g.lastApplied=visual.applied;return governorStatus();}
   const delta=Math.max(0,visual.applied-g.lastApplied);g.lastApplied=visual.applied;
   g.rate=Math.round(delta*1000/elapsed);
   if(g.rate>=g.highRate){
@@ -319,7 +333,7 @@ function sampleVisualGovernor(now=Date.now()){
   const next=g.baselineMs+g.throttleMs;
   if(next!==g.lastWrittenMs){W.KVPV_ASK_GAP_MS=next;g.lastWrittenMs=next;}
   g.active=g.throttleMs>0;
-  return visualStatus().governor;
+  return governorStatus();
 }
 function configureVisual(config={}){
   if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Visual config must be an object');
@@ -354,10 +368,7 @@ function visualStatus(){
     cap:VISUAL_MAX_FACTOR,active:visualEnabled(),hookActive:!!visual.hook,
     companionHooks:visual.mateHooks.size,companionKinds:[...visual.mateHooks.values()].map(hook=>hook.key),
     applied:visual.applied,unavailable:visual.unavailable,lastAction:visual.lastAction,
-    governor:{enabled:visual.governor.enabled,active:visual.governor.active,
-      baselineMs:visual.governor.baselineMs,currentGapMs:Number(W.KVPV_ASK_GAP_MS??visual.governor.baselineMs),
-      throttleMs:visual.governor.throttleMs,appliedPerSec:visual.governor.rate,
-      maxThrottleMs:visual.governor.maxThrottleMs,highRate:visual.governor.highRate,lowRate:visual.governor.lowRate},
+    governor:governorStatus(),
     lastSkill:visual.lastSkill,observedActions:visual.observed.slice(),reason:visual.reason,
     error:visual.error,visualOnly:true,serverCooldownUnchanged:true,serverDamageUnchanged:true,
     note:'Scales only the client getActionTween timeScale argument. Effect tweens and pet/fuwa/ride companion poses use the finite 1e9 cap; the player own attack/skill pose uses the separate bounded actorFactor because the 1e9 cap finishes that pose inside one frame and reads as a freeze between casts. Unlimited mode uses a finite 1e9 cap because Laya tweens require a finite timeScale. Movement/idle/death animations are excluded; no RPC, cooldown, damage or coordinate is modified. The cast-gap governor is off by default so tween bursts never slow cadence; opt in with configure({governor:true}).'};
@@ -453,7 +464,7 @@ function configureChain(config={}){
 }
 function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0;chain.misses=0;chain.lastReason='reset';return chainStatus();}
  const REMAP_SCENES=new Set([3102,7301,2403]);
- const pollMs=1000; // Cast events are observed immediately; inventory polling runs once per second.
+ const pollMs=1000;let scanSignature=''; // Cast events are observed immediately; inventory polling runs once per second.
  const suiteControllers=[
    ['combatEngine','KVPV_COMBAT_ENGINE',[]],
    ['skillPackagePlayerCombat','KVPV_SKILL_PACKAGE_PLAYER',[false]],
@@ -539,25 +550,29 @@ function trackCast(skillId,target,call,meta){
  function observeCast(targetId,skillId){
    const id=Number(skillId),now=Date.now(),key=verifyKey(targetId);
    if(!Number.isSafeInteger(id)||id<=0)return;
-   const matches=verify.pending.filter(token=>!token.confirmed&&!token.canceled&&token.id===id&&
-     now-token.at>=0&&now-token.at<=verify.ttlMs&&
-     (!token.targetKey||!key||token.targetKey===key));
-  if(matches.length){
-    for(const token of matches){token.confirmed=true;token.emissionConfirmed=true;}
-     if(matches.length>1)verify.ambiguous++;
+   let matchCount=0;
+   for(const token of verify.pending){
+     if(token.confirmed||token.canceled||token.id!==id||now-token.at<0||now-token.at>verify.ttlMs||
+        (token.targetKey&&key&&token.targetKey!==key))continue;
+     token.confirmed=true;token.emissionConfirmed=true;matchCount++;
+   }
+  if(matchCount){
+     if(matchCount>1)verify.ambiguous++;
      verify.confirmed++;verify.byId[id]=(verify.byId[id]||0)+1;verify.lastAt=now;verify.lastError='';
     // 1039 emission is the cast ACK: confirm the provisional TH anim hold.
     try{W.KVPV_MAP_SKILL_SWEEP_CASTED?.(id);}catch(_){}
    }else if(verify.pending.some(token=>!token.confirmed&&!token.canceled&&now-token.at<=verify.ttlMs)){
      verify.mismatch++;
    }else verify.unexpected++;
-   verify.recent.push({at:now,id,targetId:String(targetId??''),matched:matches.length>0,ambiguous:matches.length>1});
-   if(verify.recent.length>32)verify.recent.shift();
+   verify.recent.push({at:now,id,targetId:String(targetId??''),matched:matchCount>0,ambiguous:matchCount>1});
+   if(verify.recent.length>32)verify.recent.splice(0,16);
  }
  function verifyStatus(){
    const observed=verify.confirmed+verify.expired+verify.mismatch;
+   let pendingCount=0;
+   for(const token of verify.pending)if(!token.confirmed&&!token.canceled)pendingCount++;
    return {enabled:true,ttlMs:verify.ttlMs,maxPending:verify.maxPending,
-     pending:verify.pending.filter(token=>!token.confirmed&&!token.canceled).length,
+     pending:pendingCount,
      confirmed:verify.confirmed,expired:verify.expired,mismatch:verify.mismatch,superseded:verify.superseded,
      unexpected:verify.unexpected,ambiguous:verify.ambiguous,lastAt:verify.lastAt,lastError:verify.lastError,
      emissionAccuracyPct:observed>0?Math.round(verify.confirmed/observed*10000)/100:null,
@@ -578,6 +593,9 @@ function trackCast(skillId,target,call,meta){
    // (1012) can arrive well after the 1039 emission proof, and dropping a
    // confirmed token at the 1s scan made that hit unmatchable
    // (serverUnexpected++, strict chain timed out despite the hit).
+   // Pending is push-ordered, so the oldest token decides: nothing expired
+   // means no filter allocation on the 1s scan.
+   if(!verify.pending.length||now-verify.pending[0].at<=verify.ttlMs)return;
    verify.pending=verify.pending.filter(token=>{
      if(now-token.at<=verify.ttlMs)return true;
      if(!token.confirmed&&!token.canceled)verify.expired++;
@@ -607,27 +625,29 @@ function trackCast(skillId,target,call,meta){
      verify.server.filtered++;return;
    }
    const receiverKey=verifyKey(receiver);
-   const matches=verify.pending.filter(token=>{
-     if(token.serverHandled||token.canceled||now-token.at<0||now-token.at>verify.ttlMs)return false;
+   let first=null,matchCount=0;
+   for(const token of verify.pending){
+     if(token.serverHandled||token.canceled||now-token.at<0||now-token.at>verify.ttlMs)continue;
      const remap=REMAP_SCENES.has(Number(token.scene))&&token.id>=8001&&token.id<=8009&&id===8014;
-     if(token.id!==id&&!remap)return false;
-     return !token.targetKey||!receiverKey||token.targetKey===receiverKey;
-   });
-  if(!matches.length){verify.server.unexpected++;return;}
-  for(const token of matches)token.serverHandled=true;
-  verify.server.recent.push({at:now,id,seq:matches[0]?.seq??null,targetId:receiverKey||String(receiver??''),damage:amount,matches:matches.length});
-  if(verify.server.recent.length>32)verify.server.recent.shift();
+     if(token.id!==id&&!remap)continue;
+     if(token.targetKey&&receiverKey&&token.targetKey!==receiverKey)continue;
+     token.serverHandled=true;if(!first)first=token;matchCount++;
+     if(matchCount>1)token.serverAmbiguous=true;
+   }
+  if(!matchCount){verify.server.unexpected++;return;}
+  verify.server.recent.push({at:now,id,seq:first?.seq??null,targetId:receiverKey||String(receiver??''),damage:amount,matches:matchCount});
+  if(verify.server.recent.length>32)verify.server.recent.splice(0,16);
   // Several same-id pending casts can share one server hit marker. Dropping
   // the hit threw away the only authoritative damage sample and left every
   // pending token unverified. Attribute it to the oldest pending token (same
   // skill + target), flag the others as ambiguous, and still feed the damage
   // map. This changes telemetry/attribution only, never the cast or the hit.
-  if(matches.length!==1){
-    for(const token of matches)token.serverAmbiguous=true;
+  if(matchCount!==1){
+    first.serverAmbiguous=true;
     verify.server.ambiguous++;verify.server.attributedAmbiguous++;
-    matches[0].attributedAmbiguous=true;
+    first.attributedAmbiguous=true;
   }
-  matches[0].serverConfirmed=true;matches[0].serverAt=now;
+  first.serverConfirmed=true;first.serverAt=now;
   verify.server.confirmed++;
    verify.server.byServerId[id]=(verify.server.byServerId[id]||0)+1;
   // Feed the spatial damage map: this is the only authoritative per-cast damage
@@ -674,7 +694,7 @@ function trackCast(skillId,target,call,meta){
    rotation.repeatStreak=rotation.lastMap===mapId&&rotation.lastSkill===id?rotation.repeatStreak+1:1;
    rotation.lastMap=mapId;rotation.lastSkill=id;
    rotation.recent.push({at:now,mapId,skillId:id});
-   if(rotation.recent.length>64)rotation.recent.shift();
+   if(rotation.recent.length>64)rotation.recent.splice(0,16);
  }
  async function scan(){
    if(!S.enabled||S.busy)return;
@@ -695,6 +715,10 @@ function trackCast(skillId,target,call,meta){
      const skills=a.getComponent?.(selectorClass);
      if(!skills){S.reason='waiting_skill_component';return;}
      const rows=[...(skills._rtt??[]),...(skills._wet??[])];
+     // Inventory rebuild (Map + two array maps) ran every 1s scan even when
+     // native rows were identical; signature on id:readyAt skips it.
+     const signature=rows.map(row=>Array.isArray(row)?row[0]+':'+row[1]:'x').join('|');
+     if(signature!==scanSignature){
      const known=new Map(rows.filter(Array.isArray).map(__captureESMFunction((__esmLocal5=(row=>[Number(row[0]),row])),"")));
      S.nativeSkills=[...known.entries()].filter(([id,row])=>Number.isSafeInteger(id)&&id>0&&Array.isArray(row))
        .slice(0,128).map(([id,row])=>{const readyAt=Number(row[1]);return {id,nativeReadyAt:Number.isFinite(readyAt)?readyAt:null,
@@ -707,6 +731,8 @@ function trackCast(skillId,target,call,meta){
          nativeReadyAt:row&&Number.isFinite(readyAt)?readyAt:null,
          estimatedRemainingMs:row&&Number.isFinite(readyAt)?Math.max(0,readyAt-now):null};
      })),""));
+     scanSignature=signature;
+     }
      S.checks++;S.updatedAt=Date.now();S.reason='observed_native_skill_inventory';S.error='';
    }catch(e){S.error=String(e?.message??e);S.reason='observer_error';}
    finally{S.busy=false;}
@@ -750,12 +776,18 @@ __esmLocal10=status;
      }
    }
    const results=Object.values(controllers);
+   let availableCount=0,errorCount=0;
+   for(const result of results){
+     if(result.available)availableCount++;
+     if(typeof result.error==='string'&&result.error.length>0)errorCount++;
+   }
    suiteCache={checkedAt:Date.now(),observer:status(),summary:{
      controllerCount:results.length,
-     availableCount:results.filter(result=>result.available).length,
-     unavailableCount:results.filter(result=>!result.available).length,
-     errorCount:results.filter(result=>typeof result.error==='string'&&result.error.length>0).length
+     availableCount,
+     unavailableCount:results.length-availableCount,
+     errorCount
    },controllers};
+   Object.freeze(suiteCache.summary);Object.freeze(suiteCache);
    suiteCacheAt=suiteCache.checkedAt;
    return suiteCache;
  }

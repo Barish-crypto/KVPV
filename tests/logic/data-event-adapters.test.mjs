@@ -490,3 +490,358 @@ test('summarizeDailyCsv: 7-day medians ignore blanks, latest drop warns', () => 
   ].join('\n'));
   assert.deepEqual(stable.warnings, []);
 });
+
+import { forecastMilestones } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('forecastMilestones: ETA range from rate quartiles, confidence by coverage', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH, power, coverage) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: power, coverage });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header,
+    row('2026-12-15', 800, 80000, 90),
+    row('2026-12-16', 900, 90000, 92),
+    row('2026-12-17', 1200, 120000, 91),
+    row('2026-12-18', 1100, 110000, 93),
+    row('2026-12-19', 1000, 100000, 90),
+    row('2026-12-20', 1000, 100000, 92),
+  ].join('\n');
+  const now = Date.parse('2026-12-20T20:00:00+07:00');
+  const out = forecastMilestones({
+    csv, now, powerTarget: 140000000,
+    snapshot: { level: 968, exp: 20000, expNeed: 520000, power: 138500000 },
+  });
+  assert.equal(out.confidence, 'cao');
+  assert.equal(out.nextLevel.medianUnits, 500);
+  assert.ok(out.nextLevel.lowUnits < 500 && out.nextLevel.highUnits > 500);
+  assert.equal(out.powerGoal.medianUnits, 15);
+  assert.match(out.text, /Lên cấp 969/);
+  assert.match(out.text, /Mốc lực chiến 140000000/);
+  const weak = forecastMilestones({ csv: [header, row('2026-12-20', 1000, 100000, 30)].join('\n'), now, snapshot: { level: 968, exp: 0, expNeed: 100000 } });
+  assert.equal(weak.confidence, 'thấp');
+  assert.ok(weak.nextLevel.highUnits > weak.nextLevel.medianUnits * 1.4);
+  const unknown = forecastMilestones({ csv: '', now, snapshot: null });
+  assert.equal(unknown.nextLevel, null);
+  assert.match(unknown.text, /chưa rõ/);
+});
+
+import { buildWeeklyBrief } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('buildWeeklyBrief: one call verdict + trend + forecast', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH, power, auto, touches, coverage) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: power, auto_rate_pct: auto, human_touches: touches, coverage });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header,
+    row('2026-12-18', 1000, 100000, 100, 0, 92),
+    row('2026-12-19', 1100, 110000, 100, 1, 91),
+    row('2026-12-20', 400, 30000, 60, 5, 50),
+  ].join('\n');
+  const out = buildWeeklyBrief({
+    csv, now: Date.parse('2026-12-20T20:00:00+07:00'), powerTarget: 140000000,
+    snapshot: { level: 968, exp: 20000, expNeed: 520000, power: 138500000 },
+  });
+  assert.match(out.verdict, /cảnh báo tụt/);
+  assert.match(out.text, /Báo cáo tuần KVPV/);
+  assert.match(out.text, /Trung vị EXP\/giờ/);
+  assert.match(out.text, /Dự báo/);
+  assert.match(out.text, /Lên cấp 969/);
+  const empty = buildWeeklyBrief({ csv: '' });
+  assert.match(empty.verdict, /Chưa có dữ liệu/);
+});
+
+import { findAnomalyDays } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('findAnomalyDays flags MAD outliers, flat series uses relative threshold', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH, touches) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, human_touches: touches, power_delta: 100000, auto_rate_pct: 100 });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header,
+    row('2026-12-14', 1000, 0), row('2026-12-15', 1020, 1),
+    row('2026-12-16', 980, 0), row('2026-12-17', 1010, 1),
+    row('2026-12-18', 990, 0), row('2026-12-19', 1005, 1),
+    row('2026-12-20', 200, 12),
+  ].join('\n');
+  const out = findAnomalyDays(csv);
+  assert.equal(out.anomalies.length, 1);
+  assert.equal(out.anomalies[0].day, '2026-12-20');
+  assert.ok(out.anomalies[0].flags.some((f) => f.metric === 'exp_per_hour'));
+  assert.ok(out.anomalies[0].flags.some((f) => f.metric === 'human_touches'));
+  assert.match(out.text, /2026-12-20/);
+  const calm = findAnomalyDays([header,
+    row('2026-12-18', 1000, 0), row('2026-12-19', 1010, 1), row('2026-12-20', 990, 0),
+  ].join('\n'));
+  assert.deepEqual(calm.anomalies, []);
+  assert.equal(findAnomalyDays('').anomalies.length, 0);
+});
+
+import { detectStreaks } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('detectStreaks counts trailing bad-day runs', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH, auto, touches) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, auto_rate_pct: auto, human_touches: touches });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header,
+    row('2026-12-14', 1020, 100, 0), row('2026-12-15', 980, 100, 0),
+    row('2026-12-16', 1000, 100, 0), row('2026-12-17', 1050, 100, 0),
+    row('2026-12-18', 600, 80, 2), row('2026-12-19', 550, 75, 1),
+    row('2026-12-20', 500, 70, 3),
+  ].join('\n');
+  const out = detectStreaks(csv);
+  assert.equal(out.streaks.lowExp, 3);
+  assert.equal(out.streaks.humanTouch, 3);
+  assert.equal(out.streaks.imperfectRecovery, 3);
+  assert.equal(out.streaks.clean, 0);
+  assert.equal(out.warnings.length, 3);
+  const good = detectStreaks([header,
+    row('2026-12-19', 1000, 100, 0), row('2026-12-20', 1100, 100, 0),
+  ].join('\n'));
+  assert.equal(good.streaks.clean, 2);
+  assert.deepEqual(good.warnings, []);
+});
+
+test('buildWeeklyBrief includes anomaly days and streaks without extra calls', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH, auto, touches) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: 100000, auto_rate_pct: auto, human_touches: touches, coverage: 90 });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header,
+    row('2026-12-14', 1000, 100, 0), row('2026-12-15', 1020, 100, 0),
+    row('2026-12-16', 980, 100, 0), row('2026-12-17', 1010, 100, 0),
+    row('2026-12-18', 600, 80, 2), row('2026-12-19', 550, 75, 1),
+    row('2026-12-20', 200, 70, 12),
+  ].join('\n');
+  const out = buildWeeklyBrief({ csv, snapshot: { level: 968, exp: 0, expNeed: 520000, power: 138500000 } });
+  assert.ok(out.anomaly.anomalies.some((a) => a.day === '2026-12-20'));
+  assert.equal(out.streaks.streaks.humanTouch, 3);
+  assert.match(out.text, /⚠ 2026-12-20/);
+  assert.match(out.text, /Chuỗi ngày tới 2026-12-20/);
+  assert.match(out.text, /chạm tay 3 ngày liên tiếp/);
+});
+
+import { healthScore } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('healthScore composite and weekly brief headline', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH, auto, touches, coverage) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: 100000, auto_rate_pct: auto, human_touches: touches, coverage });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const good = [header,
+    row('2026-12-18', 1000, 100, 0, 95), row('2026-12-19', 1020, 100, 0, 96),
+    row('2026-12-20', 1010, 100, 0, 95),
+  ].join('\n');
+  const goodHealth = healthScore(good);
+  assert.ok(goodHealth.score >= 95);
+  assert.equal(goodHealth.grade, 'tốt');
+  const bad = [header,
+    row('2026-12-16', 1000, 100, 0, 90), row('2026-12-17', 1000, 100, 0, 90),
+    row('2026-12-18', 500, 60, 3, 30), row('2026-12-19', 450, 55, 4, 25),
+    row('2026-12-20', 400, 50, 5, 20),
+  ].join('\n');
+  const badHealth = healthScore(bad);
+  assert.ok(badHealth.score < 45);
+  assert.equal(healthScore('').score, null);
+  const brief = buildWeeklyBrief({ csv: good });
+  assert.match(brief.text, /Sức khoẻ bot: \d+\/100 \(tốt\)/);
+  assert.equal(brief.health.score, goodHealth.score);
+});
+
+import { buildBriefJson } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('buildBriefJson: versioned machine-readable brief, nulls for unknown', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: 100000, auto_rate_pct: 100, human_touches: 0, coverage: 95 });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header, row('2026-12-19', 1000), row('2026-12-20', 1010)].join('\n');
+  const out = buildBriefJson({
+    csv, now: Date.parse('2026-12-20T20:00:00+07:00'),
+    snapshot: { level: 968, exp: 20000, expNeed: 520000, power: 138500000 },
+  });
+  assert.equal(out.version, 1);
+  assert.equal(out.days, 2);
+  assert.equal(out.latestDay, '2026-12-20');
+  assert.ok(out.health.score >= 90);
+  assert.ok(out.forecast.nextLevel.medianUnits > 0);
+  assert.deepEqual(JSON.parse(JSON.stringify(out)), out);
+  const empty = buildBriefJson({ csv: '' });
+  assert.equal(empty.health, null);
+  assert.equal(empty.latestDay, null);
+});
+
+import { healthDelta } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('healthDelta compares adjacent 7-day windows with main driver', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH, auto, touches, coverage) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: 100000, auto_rate_pct: auto, human_touches: touches, coverage });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const prev = Array.from({ length: 7 }, (_, i) => row(`2026-12-${String(7 + i).padStart(2, '0')}`, 1000, 100, 0, 95));
+  const curr = Array.from({ length: 7 }, (_, i) => row(`2026-12-${String(14 + i).padStart(2, '0')}`, 1000, 50, 0, 95));
+  const out = healthDelta([header, ...prev, ...curr].join('\n'));
+  assert.ok(out.previous.score >= 95);
+  assert.ok(out.delta < 0);
+  assert.equal(out.driver.part, 'recovery');
+  assert.equal(out.partDeltas.recovery, -15);
+  assert.match(out.text, /nguyên nhân chính: tự hồi phục -15/);
+  const short = healthDelta([header, row('2026-12-20', 1000, 100, 0, 95)].join('\n'));
+  assert.equal(short.delta, null);
+});
+
+test('weekly brief and JSON include healthDelta when two weeks exist', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, auto) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: 1000, power_delta: 100000, auto_rate_pct: auto, human_touches: 0, coverage: 95 });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header,
+    ...Array.from({ length: 7 }, (_, i) => row(`2026-12-${String(7 + i).padStart(2, '0')}`, 100)),
+    ...Array.from({ length: 7 }, (_, i) => row(`2026-12-${String(14 + i).padStart(2, '0')}`, 50)),
+  ].join('\n');
+  const brief = buildWeeklyBrief({ csv });
+  assert.match(brief.text, /so tuần trước, nguyên nhân chính: tự hồi phục -15/);
+  const json = buildBriefJson({ csv });
+  assert.equal(json.healthDelta.driver.part, 'recovery');
+  assert.ok(json.healthDelta.delta < 0);
+  const oneWeek = buildBriefJson({ csv: [header, row('2026-12-20', 100)].join('\n') });
+  assert.equal(oneWeek.healthDelta, null);
+});
+
+import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('integration pack v2 catalog covers the real exported API surface', () => {
+  const pack = buildIntegrationPack();
+  assert.equal(pack.version, 3);
+  const catalogText = JSON.stringify(pack.api);
+  const exportedFns = Object.entries(adapters)
+    .filter(([, v]) => typeof v === 'function')
+    .map(([name]) => name);
+  // Mọi hàm public chính phải xuất hiện trong catalog hoặc entry —
+  // catalog cũ không được cứng nhắc giữ nguyên khi API đã đổi
+  // (nguyên tắc không chấp kiến: bằng chứng code thắng tài liệu cũ).
+  const mainFns = ['collectAndReport', 'validateIntegrationInput', 'coverageScore',
+    'buildDailyCsv', 'mergeDailyCsv', 'summarizeDailyCsv', 'forecastMilestones',
+    'buildWeeklyBrief', 'buildBriefJson', 'findAnomalyDays', 'detectStreaks',
+    'healthScore', 'healthDelta', 'suggestThresholds'];
+  for (const name of mainFns) {
+    assert.ok(exportedFns.includes(name), `${name} không còn export`);
+    assert.ok(catalogText.includes(name), `catalog thiếu ${name}`);
+  }
+  assert.match(pack.api.principle, /KHÔNG CHẤP KIẾN/);
+});
+
+test('healthScore weights are a tunable hypothesis, not a fixed template', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, auto, touches) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: 1000, power_delta: 100000, auto_rate_pct: auto, human_touches: touches, coverage: 95 });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header, row('2026-12-19', 50, 0), row('2026-12-20', 50, 0)].join('\n');
+  const def = healthScore(csv);
+  const recoveryHeavy = healthScore(csv, { weights: { recovery: 90, touches: 2, expStability: 2, coverage: 2, streaks: 4 } });
+  const recoveryLight = healthScore(csv, { weights: { recovery: 2, touches: 40, expStability: 30, coverage: 18, streaks: 10 } });
+  assert.ok(recoveryHeavy.score < def.score);
+  assert.ok(recoveryLight.score > def.score);
+  assert.ok(recoveryLight.score <= 100 && recoveryHeavy.score >= 0);
+});
+
+
+test('trend thresholds are tunable: same data, different sensitivity', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: 100000, auto_rate_pct: 100, human_touches: 0, coverage: 95 });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header, row('2026-12-18', 1000), row('2026-12-19', 1000), row('2026-12-20', 850)].join('\n');
+  assert.equal(summarizeDailyCsv(csv).warnings.length, 0);
+  const sensitive = summarizeDailyCsv(csv, { thresholds: { dropPct: 0.1 } });
+  assert.equal(sensitive.warnings.length, 1);
+  assert.match(sensitive.warnings[0], /tụt 15%/);
+});
+
+test('brief honors caller weights/thresholds instead of fixed defaults', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH, auto) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: 100000, auto_rate_pct: auto, human_touches: 0, coverage: 95 });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header, row('2026-12-18', 1000, 50), row('2026-12-19', 1000, 50), row('2026-12-20', 850, 50)].join('\n');
+  const def = buildWeeklyBrief({ csv });
+  const tuned = buildWeeklyBrief({
+    csv,
+    thresholds: { dropPct: 0.1 },
+    weights: { recovery: 2, touches: 40, expStability: 30, coverage: 18, streaks: 10 },
+  });
+  assert.equal(def.trend.warnings.length, 0);
+  assert.equal(tuned.trend.warnings.length, 1);
+  assert.ok(tuned.health.score > def.health.score);
+  const json = buildBriefJson({ csv, thresholds: { dropPct: 0.1 } });
+  assert.equal(json.warnings.length, 1);
+});
+
+import { suggestThresholds } from '../../prototype/lane17-data/event-adapters.mjs';
+
+test('suggestThresholds adapts dropPct to real volatility', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: 100000, auto_rate_pct: 100, human_touches: 0, coverage: 95 });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const calm = [header, ...[1000, 1010, 990, 1005, 995, 1000].map((v, i) => row(`2026-12-${15 + i}`, v))].join('\n');
+  const wild = [header, ...[600, 1400, 800, 1600, 700, 1500].map((v, i) => row(`2026-12-${15 + i}`, v))].join('\n');
+  const calmTh = suggestThresholds(calm);
+  const wildTh = suggestThresholds(wild);
+  assert.ok(calmTh.dropPct <= 0.06);
+  assert.ok(wildTh.dropPct > calmTh.dropPct);
+  assert.equal(wildTh.basis, 'mad');
+  const few = suggestThresholds([header, row('2026-12-20', 1000)].join('\n'));
+  assert.equal(few.basis, 'default');
+  assert.equal(few.dropPct, 0.2);
+});
+
+test('brief adaptiveThresholds catches drops fixed defaults miss on calm ledgers', () => {
+  const header = DAILY_CSV_COLUMNS.join(',');
+  const row = (day, expH) => {
+    const cells = Object.fromEntries(DAILY_CSV_COLUMNS.map((c) => [c, '']));
+    Object.assign(cells, { day, exp_per_hour: expH, power_delta: 100000, auto_rate_pct: 100, human_touches: 0, coverage: 95 });
+    return DAILY_CSV_COLUMNS.map((c) => cells[c]).join(',');
+  };
+  const csv = [header,
+    ...[1000, 1010, 990, 1005, 995, 1000].map((v, i) => row(`2026-12-${14 + i}`, v)),
+    row('2026-12-20', 900),
+  ].join('\n');
+  assert.equal(buildWeeklyBrief({ csv }).trend.warnings.length, 0);
+  const adaptive = buildWeeklyBrief({ csv, adaptiveThresholds: true });
+  assert.ok(adaptive.trend.warnings.length >= 1);
+  assert.match(adaptive.trend.warnings[0], /EXP\/giờ/);
+});
+
+test('integration pack v3 catalogs rounds 24-39 additions', () => {
+  const pack = buildIntegrationPack();
+  for (const key of ['adaptive', 'byMap', 'survival', 'online', 'era']) {
+    assert.ok(pack.api[key], `catalog thiếu ${key}`);
+  }
+});

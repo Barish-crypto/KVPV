@@ -1,4 +1,7 @@
 // Lane 10 vòng 11 — công cụ đo độ phủ mã lý do, chỉ đọc.
+// Vòng 40: audit cũ chỉ quét nháy đơn, sót mã nháy kép
+// (waiting_schedule) — nay quét cả hai; mã ghép template động
+// vẫn ngoài tầm quét tĩnh, panel gắn cờ [mã lạ] khi chạy.
 // Tiến hoá đo được: mỗi vòng chạy audit này trên esm/modules để biết
 // % lượt + % mã phân biệt có bản dịch và danh sách unknown còn lại,
 // thay vì ước lượng. Dùng: node coverage-audit.mjs [thư-mục-modules]
@@ -11,7 +14,7 @@ import { explainReason } from './why-panel.mjs';
 export function auditCoverage(texts) {
   const codes = new Map();
   for (const text of texts) {
-    for (const match of String(text).matchAll(/'(waiting_[a-z0-9_]+|quest_first_[a-z_]+)'/g)) {
+    for (const match of String(text).matchAll(/['\"](waiting_[a-z0-9_]+|quest_first_[a-z_]+)['\"]/g)) {
       codes.set(match[1], (codes.get(match[1]) ?? 0) + 1);
     }
   }

@@ -19,6 +19,15 @@ const ID_KEYS = [
   'auth', 'uid', 'user_id', 'userId', 'openid', 'open_id',
 ];
 
+// Vòng 28: gộp 17 khoá thành 2 regex biên dịch một lần ở module
+// (trước: 34 lượt quét toàn văn bản mỗi lần gọi). Regex hợp nhất
+// một lượt đã đo thử vòng 29: chậm hơn (200ms vs 164ms) nên bỏ.
+const KEY_ALT = ID_KEYS
+  .map((key) => key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'))
+  .join('|');
+const JSON_ID_RE = new RegExp(`("(?:${KEY_ALT})"\\s*:\\s*")[^"]*(")`, 'g');
+const KV_ID_RE = new RegExp(`\\b((?:${KEY_ALT})=)[^&\\s"']+`, 'g');
+
 export function redactLog(text) {
   let out = String(text ?? '');
   let redactions = 0;
@@ -29,12 +38,9 @@ export function redactLog(text) {
     });
   };
 
-  // "key": "value" và key=value / key: value cho các trường định danh.
-  for (const key of ID_KEYS) {
-    const escaped = key.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-    sub(new RegExp(`("${escaped}"\\s*:\\s*")[^"]*(")`, 'g'), (m, a, b) => `${a}<redacted>${b}`);
-    sub(new RegExp(`\\b(${escaped}=)[^&\\s"']+`, 'g'), (m, a) => `${a}<redacted>`);
-  }
+  // "key": "value" và key=value cho các trường định danh.
+  sub(JSON_ID_RE, (m, a, b) => `${a}<redacted>${b}`);
+  sub(KV_ID_RE, (m, a) => `${a}<redacted>`);
 
   // UUID dạng distinct/device id.
   sub(/\b[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}\b/g, '<uuid>');

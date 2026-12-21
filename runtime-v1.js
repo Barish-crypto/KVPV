@@ -123,7 +123,7 @@ const __KVPV_V1_READY = (() => {
         if (offset > 40) {
           const handle = { kvpvTimer: timerSeq };
           const entry = { timeout: null, interval: null };
-          const meta = {delay, name:callback?.name || 'anonymous'};
+          const meta = {delay, name:callback?.name || 'anonymous', kind:'interval'};
           const wrapped = wrapTimerCallback(callback, meta);
           entry.timeout = W.setTimeout(() => {
             entry.interval = W.setInterval(wrapped, delay, ...args);
@@ -133,7 +133,7 @@ const __KVPV_V1_READY = (() => {
           return handle;
         }
       }
-      const meta = {delay, name:callback?.name || 'anonymous'};
+      const meta = {delay, name:callback?.name || 'anonymous', kind:'interval'};
       const wrapped = typeof callback === 'function' ? wrapTimerCallback(callback, meta) : callback;
       const handle = W.setInterval(wrapped, delay, ...args);
       intervals.set(handle, meta);
@@ -159,15 +159,20 @@ const __KVPV_V1_READY = (() => {
 
       if (typeof callback !== 'function') return W.setTimeout(callback, delay, ...args);
 
+      // Lane11 round 16: timeout chains (retry/poll) get the same owner
+      // attribution + fire record as intervals; before, only intervals
+      // were wrapped and timeout work was native_unknown.
+      const meta = {delay, name:callback.name || 'anonymous', kind:'timeout'};
+      const wrapped = wrapTimerCallback(callback, meta);
       const handle = W.setTimeout(function (...values) {
 
         timeouts.delete(handle);
 
-        return callback.apply(this, values);
+        return wrapped.apply(this, values);
 
       }, delay, ...args);
 
-      timeouts.set(handle, {delay, name:callback.name || 'anonymous'});
+      timeouts.set(handle, meta);
 
       return handle;
 
@@ -185,7 +190,9 @@ const __KVPV_V1_READY = (() => {
 
       return {intervals:intervals.size,timeouts:timeouts.size,coalescedSkips,
 
-        tasks:[...intervals.values()].map(item => ({...item}))};
+        // Lane11 round 21: timeout chains visible too (kind:'timeout');
+        // health enrollment must not treat one-shot timeouts as ticks.
+        tasks:[...intervals.values(),...timeouts.values()].map(item => ({...item}))};
 
     }
 

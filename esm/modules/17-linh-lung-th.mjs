@@ -97,7 +97,7 @@ export function initialize(){
       // verified 305 interleaved profile when Linh Lung becomes available again.
       applyProfile();
     };
-    if(hooks.indexOf(focusHook)<0)hooks.push(focusHook);
+    focusHook.__kvpvLinhLung=true;for(let i=hooks.length-1;i>=0;i--)if(hooks[i]?.__kvpvLinhLung)hooks.splice(i,1);if(hooks.indexOf(focusHook)<0)hooks.push(focusHook); // lane11 r19
   }
   function stopFocusHook(){
     if(focusHook==null)return;

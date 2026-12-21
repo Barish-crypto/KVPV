@@ -66,7 +66,7 @@ export function initialize(){
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
- const S={enabled:true,timer:null,busy:false,pending:same?carry.pending:null,saved:same?carry.saved:null,seen:new Set(same?carry.seen:[]),entryFails:new Map(same?carry.entryFails:[]),reason:'waiting_team_inspiration',error:'',refreshAt:0,listener:null};
+ const S={enabled:true,timer:null,busy:false,pending:same?carry.pending:null,saved:same?carry.saved:null,seen:new Set(same?carry.seen:[]),entryFails:new Map(same?carry.entryFails:[]),nativeAutoFailed:new Set(same?carry.nativeAutoFailed:[]),rewardSends:new Map(same?carry.rewardSends:[]),reason:'waiting_team_inspiration',error:'',refreshAt:0,listener:null};
 
  const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._a1?._Rvn?.ins)),"model"),team=__captureESMFunction((__esmLocal2=(()=>W._Ba?._a1?._h1?.inst)),"team"),user=__captureESMFunction((__esmLocal3=(()=>W._Ba?._rJ?._O$?.ins)),"user");
 
@@ -154,9 +154,22 @@ __esmLocal11=restore;
 
    if(Date.now()>=S.refreshAt){S.refreshAt=Date.now()+30000;W._Ba?._a1?._qvn?.inst?.getFTBossInfo?.();}
 
-   if(!d.live||!d.canFight||S.seen.has(d.key)||(S.entryFails?.get(d.key)||0)>=2){S.reason='waiting_team_inspiration';return;}
+   if(!d.live||!d.canFight||S.seen.has(d.key)||(S.entryFails?.get(d.key)||0)>=2){
+    // WarBond layer rewards (client: _Gra rows via getStateByIdx,
+    // 1=claimable 2=claimed, idx from _ft._uph.getAllAwdIdx, claim
+    // getWarBondBossReward([1,idx])). Bounded: retry 60s, max 3/idx.
+    const idxs=W._ft?._uph?.ins?.getAllAwdIdx?.(),rpc2=W._Ba?._a1?._qvn?.inst;
+    if(Array.isArray(idxs)&&typeof rpc2?.getWarBondBossReward==='function'&&typeof m?.getStateByIdx==='function'){
+     for(const idx of idxs){const st=Number(m.getStateByIdx(idx));
+      if(st===2){S.rewardSends.delete(idx);continue;}
+      if(st!==1)continue;
+      const rec=S.rewardSends.get(idx)||{at:0,tries:0};
+      if(rec.tries>=3||Date.now()-rec.at<60000)continue;
+      S.rewardSends.set(idx,{at:Date.now(),tries:rec.tries+1});
+      rpc2.getWarBondBossReward([1,idx]);S.reason='claiming_warbond_layer_reward';return;}}
+    S.reason='waiting_team_inspiration';return;}
 
-   S.seen.add(d.key);S.pending={key:d.key,team:d.team,until:d.until,at:Date.now(),entered:map()===3301,exitSent:false,enterSent:false,nativeAuto:m?.c_isAutoIn===true};
+   S.seen.add(d.key);S.pending={key:d.key,team:d.team,until:d.until,at:Date.now(),entered:map()===3301,exitSent:false,enterSent:false,nativeAuto:m?.c_isAutoIn===true&&!S.nativeAutoFailed.has(d.key)};
 
    // Native auto-entry already reacts to 6763; do not become a second sender.
 
@@ -186,7 +199,10 @@ __esmLocal11=restore;
 
    if(d.finished||p.battleEnded){
 
-    if(exitRetry(p,rpc,Date.now(),'boss-map')){S.pending=null;S.reason='team_boss_exit_ack_timeout';release();return;}
+    // Exit timeout defers with pending kept: dropping it stranded the
+    // actor in 3301 (seen blocks a new pending, no exit retry ever).
+    if(Date.now()<Number(p.exitDeferUntil||0)){S.reason='team_boss_exit_deferred';return;}
+    if(exitRetry(p,rpc,Date.now(),'boss-map')){p.exitPhase='';p.exitAt=0;p.exitTries=0;p.exitDeferUntil=Date.now()+5*60*1000;S.reason='team_boss_exit_ack_timeout_defer';release();return;}
 
     p.endExitSent=true;S.reason='waiting_team_boss_return_ack';
 
@@ -205,7 +221,7 @@ __esmLocal11=restore;
    // never lands, drop the pending instead of holding priority forever and
    // starving boss-team/combat/daily behind a dead wait.
    if(!d.live||!d.canFight){failEntry(p);restore();release();S.reason='team_inspiration_expired_no_entry';return;}
-   if(Date.now()-p.at>ENTRY_PENDING_MAX_MS){failEntry(p);restore();release();S.reason='native_auto_entry_ack_timeout';return;}
+   if(Date.now()-p.at>ENTRY_PENDING_MAX_MS){S.nativeAutoFailed.add(p.key);if(S.nativeAutoFailed.size>32)S.nativeAutoFailed.delete(S.nativeAutoFailed.keys().next().value);failEntry(p);restore();release();S.reason='native_auto_entry_ack_timeout';return;}
    S.reason='waiting_native_auto_entry_ack';return;}
 
   if(!hold()){S.reason='combat_scene_lease_denied';return;}
@@ -214,7 +230,7 @@ __esmLocal11=restore;
 
   if(!common()){
 
-   if(exitRetry(p,rpc,Date.now(),'old-activity')){S.pending=null;S.reason='current_activity_exit_ack_timeout';release();return;}
+   if(exitRetry(p,rpc,Date.now(),'old-activity')){failEntry(p);S.reason='current_activity_exit_ack_timeout';release();return;}
 
    p.exitSent=true;S.reason='waiting_current_activity_exit_ack';return;
 
@@ -268,9 +284,16 @@ __esmLocal13=stop;
 
  W._Sa?.notify?.on?.(5112,S,ended);
 
- W.KVPV_GUILD_BOSS=Object.freeze({sync:tick,stop,active:__captureESMFunction((__esmLocal16=(()=>S.enabled&&!!S.pending)),"active"),priority:__captureESMFunction((__esmLocal17=(()=>S.enabled&&!!S.pending&&!S.pending.entered)),"priority"),
+ function remainingWork(){const items=[];try{
+  if(S.pending&&!S.pending.entered)items.push({id:'fight-team-boss-rally',label:'Chiến Đội boss rally',state:'actionable',reason:'rally_pending',nextAt:null,owner:'guild-boss'});
+  const m=model(),idxs=W._ft?._uph?.ins?.getAllAwdIdx?.();
+  if(Array.isArray(idxs)&&typeof m?.getStateByIdx==='function')
+   for(const idx of idxs)if(Number(m.getStateByIdx(idx))===1)
+    items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:'actionable',reason:'claimable',nextAt:null,owner:'guild-boss'});
+ }catch{}return{source:'guild-boss',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
+ W.KVPV_GUILD_BOSS=Object.freeze({sync:tick,stop,remainingWork,active:__captureESMFunction((__esmLocal16=(()=>S.enabled&&!!S.pending)),"active"),priority:__captureESMFunction((__esmLocal17=(()=>S.enabled&&!!S.pending&&!S.pending.entered)),"priority"),
 
-  status:__captureESMFunction((__esmLocal18=(()=>({enabled:S.enabled,reason:S.reason,pending:S.pending?{...S.pending}:null,lastError:S.error,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,saved:S.saved,seen:[...S.seen],entryFails:[...S.entryFails]}))),"_handoff")});
+  status:__captureESMFunction((__esmLocal18=(()=>({enabled:S.enabled,reason:S.reason,pending:S.pending?{...S.pending}:null,lastError:S.error,allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,saved:S.saved,seen:[...S.seen],entryFails:[...S.entryFails],nativeAutoFailed:[...S.nativeAutoFailed],rewardSends:[...S.rewardSends]}))),"_handoff")});
 
  // Keep the exact native battle-end listener for teardown.
 

@@ -171,7 +171,7 @@ export function initialize(){
       let raw=name;
       if(raw==null){try{raw=window._et?.getNameById?.(Number(id));}catch(_){raw='';}}
       const n=normName(raw??'');
-      return n.includes('que diem')||n.includes('phao hoa');
+      return /(que|hop) diem|diem le|phao (hoa|bong|tet|sang)/.test(n);
     },
   }),writable:false,configurable:true});
 
@@ -213,9 +213,10 @@ export function initialize(){
       let raw=name;
       if(raw==null){try{raw=window._et?.getNameById?.(n);}catch(_){raw='';}}
       const label=normName(raw??'');
-      if(label.includes('que diem')||label.includes('phao hoa'))
+      if(/(que|hop) diem|diem le|phao (hoa|bong|tet|sang)/.test(label))
         return recordUse({blocked:true,itemId:n,reason:'fireworks_match_reserved'});
-      if(label.includes('tu chon')||label.includes('chon 1')||label.includes('nguyen bao')||label.includes('knb'))
+      if(label.includes('tu chon')||label.includes('chon 1')||label.includes('nguyen bao')||label.includes('tien ngoc')||label.includes('knb')||/(qua|goi|hop) nap|the (thang|quy|tuan)|nhan cuoi|ve quay|lenh quay/.test(label)||
+        /(hop|tui|ruong|qua|goi)[^a-z]*([a-z]+ )*chon|chon ([a-z]+ )*(hop|tui|ruong|qua|goi)/.test(label))
         return recordUse({blocked:true,itemId:n,reason:'choice_or_ingot_item_needs_decision'});
       return recordUse({blocked:false,itemId:n,reason:'item_use_allowed'});
     },

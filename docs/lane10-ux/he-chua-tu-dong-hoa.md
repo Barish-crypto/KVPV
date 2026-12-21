@@ -136,3 +136,53 @@ tay thì là việc của làn sở hữu tối ưu tiếp, không phải hệ m
    giao (nhóm B) — hai chỗ baseline tự động hoá đụng chính sách.
 3. Đào tiếp mini-game theo `gameType` và nhóm D theo lịch sự kiện
    trong config khi có `configs_yuenan.mpacks` để đối chiếu.
+
+## Kiểm chứng lại 2026-12-21 (vòng 35)
+
+Đếm lại trên client bundle + toàn bộ `esm/modules` hiện tại: nhóm A
+vẫn **0 tham chiếu trong bot** — `n_seve_day_gif` client 1,
+`festivalExchange` 11, `addSmallGameNoti` 131, `enterByGameType`
+104, `recordSmallGame` 35, `SmallGame` 206,
+`n_watchVideoAdvertisement` 32, `getQinmiInfo` 14; bot đều 0.
+Kết luận không đổi: chưa làn nào phủ các hệ này, và vẫn chưa có
+`configs_yuenan.mpacks` để kiểm chứng lịch/thưởng/điều kiện tĩnh.
+
+## Tri thức mới vòng 37: namespace chưa từng ghi
+
+Quét lại `modules.n_*` trong client: 58 namespace phân biệt (bản ghi
+cũ nói 59 — chênh do cách đếm, lấy 58 theo regex `modules.(n_*)`).
+12 namespace chưa từng xuất hiện trong docs làn 10 và 0 tham chiếu
+trong bot: `n_sign` (điểm danh — ứng viên nhận miễn phí ngày, cần
+kiểm chứng red id/RPC/ACK như nhóm A), `n_marry`, `n_make`,
+`n_stone`, `n_treasure`, `n_adventure`, `n_faction`, `n_chat`,
+`n_icon`, `n_xianfu`, `n_immortals`, `n_fairy`. Chưa gán tên hệ/
+thưởng khi chưa có config/live; `n_sign` xếp đầu hàng kiểm chứng
+cùng nhóm A vì khả năng là chạm ngày lặp lại.
+
+## Tri thức mới vòng 38: đào sâu `n_sign`
+
+Client có 13 lượt `n_sign`; method liên quan: `c2sSign`,
+`c2sGetSignAwd`, `reqSignAwd`, `getSign`, `todaySignTag`,
+`curSignDay`, `signState`, `signNum`, `signMaxDay`, và cặp phân biệt
+quan trọng `checkSignFreeAwdRp` (thưởng miễn phí) /
+`checkSignPayAwdRp` (thưởng trả phí — không tự động hoá theo chính
+sách chi tiêu). Bot hiện 0 tham chiếu mọi method trên. Ứng viên
+handler miễn phí cần làn red-dot/event kiểm chứng: red id, điều
+kiện `todaySignTag`, ACK sau `c2sSign`, và chỉ nhận nhánh Free.
+
+**Đính chính cùng vòng 38:** kiểm tra lại cho thấy bot đã có
+`esm/modules/89-free-daily-sign.mjs` dùng `curSignDay` +
+`checkSignFreeAwdRp` — điểm danh miễn phí đã được tự động hoá, gỡ
+`n_sign` khỏi hàng ứng viên. Ghi đính chính thay vì sửa lặng.
+
+## Tri thức mới vòng 39: phân loại n_make/n_stone/n_treasure
+
+`n_make` client 1 lượt, method `makeItem`, `checkCanMake`,
+`getEqMakeLvBestPart`, `makeLvCurNum/MaxNum` — chế tạo/nâng cấp
+trang bị, tiêu nguyên liệu, thuộc chính sách level-up, không phải
+nhận miễn phí. `n_stone` client 1, method `updateStone`,
+`getStoneBuyLimit`, `stoneMaxLv` — nâng cấp đá, có cả mua giới hạn,
+cũng ngoài nhóm nhận miễn phí. `n_treasure` client 5 nhưng không
+method `*treasure*` qua `.ins.` — chưa đủ bằng chứng gán hệ.
+Cả ba hạ ưu tiên khỏi hàng ứng viên chạm ngày; nhóm A còn lại vẫn
+là quà 7 ngày/save-game, đổi lễ hội, mini-game.

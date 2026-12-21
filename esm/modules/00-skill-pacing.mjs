@@ -110,7 +110,9 @@ function thRecord(id,now=Date.now()){
   const active=window.KVPV_SKILL_CATALOG?.isActive?.(id)===true;
   if(active){th.lastThAt=now;th.basicSinceTh=0;th.thCasts++;}
   else th.basicSinceTh++;
-  return thStatus();
+  // Both production callers ignore the return; full thStatus() probed
+  // FAR_SCOPE twice per cast. Lite counters only.
+  return {thCasts:th.thCasts,basicSinceTh:th.basicSinceTh,lastThAt:th.lastThAt};
 }
 function thConfigure(config={}){
   if(!config||typeof config!=='object'||Array.isArray(config))throw Error('TH config must be an object');
@@ -144,7 +146,7 @@ function thStatus(){
     allowed:thAllow(),note:'Both minimum basics since last TH and wall-clock gap must pass; native readiness still required.'};
 }
 window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thConfigure,status:thStatus,
-  skip(){th.skippedTh++;return thStatus();}});
+  skip(){th.skippedTh++;return {skippedTh:th.skippedTh};}});
 
 // Active "move while attacking". Native combat() does not check the mover; the
 // real blockers were our own stop-before-cast, gap-retreat and the animation
@@ -545,19 +547,19 @@ function maSpotTarget(ctx,bucket,sector,distance,now){
   return {sector:target,best,mode:'scan'};
 }
 
-function orbitTick(){
+function orbitTick(forTimer=false){
   try{window.KVPV_BOT_MANAGER?.heartbeat?.('00-skill-pacing.js');
     window.KVPV_BOT_MANAGER?.healthSweep?.();}catch(_){}
   // Never let one bad frame kill the timer silently: count it and keep going.
   orbit.ticks++;orbit.lastTickAt=Date.now();
   try{
-    return orbitTickUnsafe();
+    return orbitTickUnsafe(forTimer);
   }catch(error){
     orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);orbit.reason='tick_error';
-    return maStatus();
+    return forTimer?maLite():maStatus();
   }
 }
-function orbitTickUnsafe(){
+function orbitTickUnsafe(forTimer=false){
   const gate=maGate();
   if(gate)return maSkip(gate);
   const ctx=maContext();
@@ -606,7 +608,7 @@ function orbitTickUnsafe(){
   // alive, so if the Boss drags us inside the cast band nobody else backs off
   // and the standing combat stalls forever.
   if(farOffGoal(distance,far)){
-    if(now-orbit.lastAt<ma.intervalMs)return maStatus(scope);
+    if(now-orbit.lastAt<ma.intervalMs)return forTimer?maLite():maStatus(scope);
     spots.holding=false;
     const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
     const ringGoal=farGoal(far);
@@ -623,7 +625,9 @@ function orbitTickUnsafe(){
         orbit.reason='far_scope_backoff';
       }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
       finally{orbit.owning=false;}
-      return maStatus(scope);
+      // Timer ticks have no consumer for the full status build (diagnosis,
+  // spots, skips copy); sync() callers still get it.
+  return forTimer?maLite():maStatus(scope);
     }
   }
   // Standstill scopes never orbit: if the hard standoff above could not
@@ -646,7 +650,7 @@ function orbitTickUnsafe(){
     spots.holding=true;orbit.reason='back_arc_yield_to_skills';return maSkip('back_arc_reached','movement_yielded');
   }
   if(still&&!activeFine){spots.holding=false;return maSkip('still_scope','standing_still');}
-  if(now-orbit.lastAt<ma.intervalMs)return maStatus(scope);
+  if(now-orbit.lastAt<ma.intervalMs)return forTimer?maLite():maStatus(scope);
   // Tower windows are only 30s. Take the movement lease on the very first
   // scan instead of waiting for the normal ~1s standing-still proof.
   if(entryArc&&!maOwned())maOwner(true,ma.goal);
@@ -672,7 +676,9 @@ function orbitTickUnsafe(){
       spots.holding=true;orbit.spotHolds++;
       orbit.lastPoint={x:point.x,y:point.y,distance,at:now};
       orbit.reason=decision.mode==='best'?'holding_best_spot':'spot_sampling';
-      return maStatus(scope);
+      // Timer ticks have no consumer for the full status build (diagnosis,
+  // spots, skips copy); sync() callers still get it.
+  return forTimer?maLite():maStatus(scope);
     }
     spots.holding=false;
     try{
@@ -682,7 +688,9 @@ function orbitTickUnsafe(){
       orbit.reason=decision.mode==='best'?'spot_approach_best':'spot_approach_sample';
     }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
     finally{orbit.owning=false;}
-    return maStatus(scope);
+    // Timer ticks have no consumer for the full status build (diagnosis,
+  // spots, skips copy); sync() callers still get it.
+  return forTimer?maLite():maStatus(scope);
   }
   spots.holding=false;
   let angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
@@ -703,12 +711,14 @@ function orbitTickUnsafe(){
     orbit.totalMoves++;
   }catch(error){orbit.errors++;orbit.lastError=String(error?.message??error).slice(0,200);return maSkip('move_error');}
   finally{orbit.owning=false;}
-  return maStatus(scope);
+  // Timer ticks have no consumer for the full status build (diagnosis,
+  // spots, skips copy); sync() callers still get it.
+  return forTimer?maLite():maStatus(scope);
 }
 function maStartOrbit(){
   if(orbit.timer!=null)return;
   const schedule=window.KVPV_V1?.timers?.setInterval??window.setInterval;
-  if(typeof schedule==='function')orbit.timer=schedule(orbitTick,ma.intervalMs);
+  if(typeof schedule==='function')orbit.timer=schedule(()=>orbitTick(true),ma.intervalMs);
   orbit.lastAt=0;orbit.startedAt=Date.now();orbitTick();
   if(!orbit.announced){
     orbit.announced=true;

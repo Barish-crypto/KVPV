@@ -48,7 +48,9 @@ export function initialize(){
     const nowMs=Date.now();
     if(statusMemo.value&&nowMs-statusMemo.at<25&&statusMemo.current===liveNow)
       return statusMemo.value;
-    const value=statusCompute();
+    // Freeze: the memo object is handed to every caller for 25ms; one
+    // caller mutating it (st.inside=...) would poison all scope gates.
+    const value=Object.freeze(statusCompute());
     statusMemo={at:nowMs,current:liveNow,value};
     return value;
   }

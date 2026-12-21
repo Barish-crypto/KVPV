@@ -80,7 +80,7 @@ export function initialize(){
 
   const W=window,NS=W.KVPV||(W.KVPV={});
 
-  if(NS.timeline?.version==='10.2.10')return;
+  if(NS.timeline?.version==='10.2.22')return;
 
   const config={enabled:true, activeHoldMs:90000, maxPreview:12,
 
@@ -277,10 +277,11 @@ __esmLocal8=isReady;
 __esmLocal9=occurrences;
 
 
-  function activeAuto({atMs=Date.now(),flags:cfg=null}={}){
+  function activeAuto({atMs:atMsIn,flags:cfg=null}={}){
 
     if(!config.enabled)return [];
 
+    const atMs=serverNowMs(atMsIn);
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
 
     // Read potentially expensive game models only for events active NOW.
@@ -310,10 +311,11 @@ __esmLocal11=activeAuto;
 
   
 
-  function reservation({atMs=Date.now(),flags:cfg=null,excludeKeys=[],forTask='long'}={}){
+  function reservation({atMs:atMsIn,flags:cfg=null,excludeKeys=[],forTask='long'}={}){
 
     if(!config.enabled||!['long','combat','stage','honghoang'].includes(forTask))return null;
 
+    const atMs=serverNowMs(atMsIn);
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
 
     const skips=new Set(excludeKeys);
@@ -371,6 +373,16 @@ __esmLocal15=reservation;
   // owner instead of the round-6 default estimates. Shadow only: the
   // reservation order above remains the live decision.
   let shadowCache={key:'',value:null};
+  // Client has no getServerTime API; _Sa.svrTime (seconds) is the clock.
+  function serverNowMs(atMs){
+    if(Number.isFinite(atMs))return atMs;
+    const svr=Number(W._Sa?.svrTime);
+    return svr>1e9?svr*1000:Date.now();
+  }
+  let verdictStreak={minute:-1,streak:0,counts:{},evEwma:null};
+  try{const saved=JSON.parse(W.localStorage?.getItem('kvpv.timeline.verdict.v1')||'null');
+    if(saved&&Number.isFinite(saved.minute)&&Number.isFinite(saved.streak))
+      verdictStreak={minute:saved.minute,streak:Math.max(0,Math.min(10000,saved.streak)),counts:(saved.counts&&typeof saved.counts==='object')?saved.counts:{},evEwma:Number.isFinite(saved.evEwma)?saved.evEwma:null};}catch(_){}
   // Round 9: learned completion durations. Only server-confirmed samples
   // count; EWMA alpha 0.35, estimate shrinks toward the slot-length prior
   // with pseudo-count 2 and is capped at 1.5x slot, so a few fast samples
@@ -444,7 +456,8 @@ __esmLocal15=reservation;
     return{ms:Math.max(60000,Math.min(slotMs*1.5,blended+safetyMarginMs)),learned:true,
       samples:stat.n,effectiveSamples,maeMs:stat.maeMs||0,maeN:stat.maeN||0,safetyMarginMs};
   }
-  function shadowPlan({atMs=Date.now(),flags:cfg=null}={}){
+  function shadowPlan({atMs:atMsIn,flags:cfg=null}={}){
+    const atMs=serverNowMs(atMsIn);
     const planner=W.KVPV_BOT_MANAGER?.planJobs;
     if(typeof planner!=='function')return null;
     const flagSig=cfg?Object.values(flags).map(f=>cfg[f]===false?'0':'1').join(''):'null';
@@ -491,27 +504,80 @@ __esmLocal15=reservation;
       for(let j=i+1;j<currentOrder.length;j++)
         if(rank.get(currentOrder[i])>rank.get(currentOrder[j]))inversions++;
     }
-    const value={jobs:jobs.length,coverage:jobs.length?1:0,
+    // Round 15 verdict: one readable decision for the integration lane.
+    const forecastMaeMs=maeSamples?Math.round(maeWeighted/maeSamples):null;
+    const verdictReasons=[];
+    if(effectiveSamples<20)verdictReasons.push('effective_samples<20');
+    if(maeSamples<10)verdictReasons.push('mae_samples<10');
+    if(forecastMaeMs!==null&&forecastMaeMs>300000)verdictReasons.push('mae>5m');
+    if(result.expectedValueOnTime-currentExpectedValueOnTime<=0)verdictReasons.push('ev_delta<=0');
+    const baseVerdict=(result.expectedValueOnTime-currentExpectedValueOnTime<0||
+        (forecastMaeMs!==null&&forecastMaeMs>600000))?'investigate'
+      :verdictReasons.length===0?'ready_to_discuss_live'
+      :(effectiveSamples<20||maeSamples<10)?'collecting':'keep_shadow';
+    // Round 18: ready must hold 3 consecutive minutes before it counts.
+    const minute=Math.floor(atMs/60000);
+    if(minute!==verdictStreak.minute){
+      const counts={...verdictStreak.counts};
+      counts[baseVerdict]=Math.min(100000,(counts[baseVerdict]||0)+1);
+      // Round 23: halve history past one day of minutes so recent
+      // verdicts outweigh ancient ones (khong chap kien: no frozen past).
+      if(Object.values(counts).reduce((a,b)=>a+b,0)>1440)
+        for(const k of Object.keys(counts)){
+          counts[k]=Math.floor(counts[k]/2);if(!counts[k])delete counts[k];
+        }
+      const evNow=result.expectedValueOnTime-currentExpectedValueOnTime;
+      verdictStreak={minute,streak:baseVerdict==='ready_to_discuss_live'
+        ?(verdictStreak.minute===minute-1?verdictStreak.streak+1:1):0,counts,
+        evEwma:verdictStreak.evEwma===null?evNow
+          :Math.round(100*(0.8*verdictStreak.evEwma+0.2*evNow))/100};
+      try{W.localStorage?.setItem('kvpv.timeline.verdict.v1',
+        JSON.stringify(verdictStreak));}catch(_){}
+    }
+    const readyStreak=verdictStreak.streak;
+    let verdict=baseVerdict;
+    if(baseVerdict==='ready_to_discuss_live'&&readyStreak<3){
+      verdict='keep_shadow';verdictReasons.push('ready_streak<3');
+    }
+    const verdictTotal=Object.values(verdictStreak.counts).reduce((a,b)=>a+b,0);
+    const readyRatio=verdictTotal?Math.round(1000*(verdictStreak.counts.ready_to_discuss_live||0)/verdictTotal)/1000:0;
+    const z2=3.8416,readyWilsonLow=verdictTotal?Math.round(1000*Math.max(0,
+      (readyRatio+z2/(2*verdictTotal)-1.96*Math.sqrt(
+        readyRatio*(1-readyRatio)/verdictTotal+z2/(4*verdictTotal*verdictTotal)))/
+      (1+z2/verdictTotal)))/1000:0;
+    if(verdict==='ready_to_discuss_live'&&readyWilsonLow<0.5){
+      verdict='keep_shadow';verdictReasons.push('wilson_lb<0.5');
+    }
+    if(verdict==='ready_to_discuss_live'&&!(verdictStreak.evEwma>0)){
+      verdict='keep_shadow';verdictReasons.push('ev_avg<=0');
+    }
+    const summary=('shadow '+verdict+' evDelta='+
+      (result.expectedValueOnTime-currentExpectedValueOnTime)+
+      ' mae='+(forecastMaeMs===null?'na':Math.round(forecastMaeMs/6000)/10+'m')+
+      ' eff='+Math.round(effectiveSamples*10)/10+' streak='+readyStreak+' ready='+Math.round(readyRatio*100)+'% lb='+Math.round(readyWilsonLow*100)+'% evAvg='+(verdictStreak.evEwma??0)).slice(0,120);
+    const value={jobs:jobs.length,coverage:jobs.length?1:0,verdict,verdictReasons,readyStreak,verdictCounts:{...verdictStreak.counts},readyRatio,readyWilsonLow,evDeltaEwma:verdictStreak.evEwma,summary,
       plannedOrder,currentOrder,
       expectedValueOnTime:result.expectedValueOnTime,
       currentExpectedValueOnTime,
       evDelta:result.expectedValueOnTime-currentExpectedValueOnTime,
       inversions,firstDivergenceIndex,
-      lateCount:result.lateCount,exactTiers:result.exactTiers,learnedJobs,completionSamples,effectiveSamples:Math.round(effectiveSamples*100)/100,forecastMaeMs:maeSamples?Math.round(maeWeighted/maeSamples):null,forecastMaeSamples:maeSamples,safetyMarginMs:Math.round(safetyMarginMs),producer:{pending:pendingStarts.size,learnedTotal:producerLearned,persistedKeys:completionStats.size}};
+      lateCount:result.lateCount,exactTiers:result.exactTiers,learnedJobs,completionSamples,effectiveSamples:Math.round(effectiveSamples*100)/100,forecastMaeMs,forecastMaeSamples:maeSamples,safetyMarginMs:Math.round(safetyMarginMs),producer:{pending:pendingStarts.size,learnedTotal:producerLearned,persistedKeys:completionStats.size}};
     shadowCache={key:cacheKey,value};
     return value;
   }
 
 
-  function status(atMs=Date.now(),cfg=__getKVPV0()?.config||null){
+  function status(atMsIn,cfg=__getKVPV0()?.config||null){
 
+    const atMs=serverNowMs(atMsIn);
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
+    const shadow=shadowPlan({atMs,flags:cfg});
 
-    return {version:'10.2.10',enabled:config.enabled,scheduleLoaded:registered.length>0,
+    return {version:'10.2.22',enabled:config.enabled,scheduleLoaded:registered.length>0,
 
       eventSlots:registered.length,vietnamDate:clock.key,vietnamTime:clock.hhmm,
 
-      reservation:reservation({atMs,flags:cfg}),shadowPlan:shadowPlan({atMs,flags:cfg}),
+      reservation:reservation({atMs,flags:cfg}),shadowPlan:shadow,shadowSummary:shadow?.summary||null,
 
       // Same order the reservation uses, so the panel shows which event would
       // actually win instead of the raw schedule order.
@@ -525,7 +591,7 @@ __esmLocal15=reservation;
 __esmLocal17=status;
 
 
-  NS.timeline=Object.freeze({version:'10.2.10',config,setSchedule,setReadiness,
+  NS.timeline=Object.freeze({version:'10.2.22',config,setSchedule,setReadiness,
 
     activeAuto,reservation,shadowPlan,observeCompletion,observeRemainingWork,status,start(){
 __esmLocal22=__captureESMMethod(this,"start","init");

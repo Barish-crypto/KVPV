@@ -795,7 +795,9 @@ __esmLocal10=watchMap;
     if(scope?.inside!==true||String(scope?.kind??'')!=='THIEN'+'_QUAN')return false;
     const model=W._Ba?._Co?._Mo?.ins,stage=W._Ba?._$a?._yo?.ins;
     const monsters=stage?.monsters;
-    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    let alive=0;
+    if(Array.isArray(monsters))alive=monsters.length;
+    else if(monsters){for(const k in monsters){alive=1;break;}}
     const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
     const ware=Number(model?.curWare);
     const stageComplete=alive===0&&Number.isFinite(needed)&&needed>0&&Number.isFinite(ware)&&ware>=needed;
@@ -1229,7 +1231,14 @@ __esmLocal10=watchMap;
 
   }},"readStatus");
 
-  const inspect=__captureESMFunction((__esmLocal14=(()=>({boss:readStatus(__getKVPV3,'boss'),
+  var inspectMemoAt=-1,inspectMemo=null;
+  const inspect=__captureESMFunction((__esmLocal14=(()=>{
+    const nowMs=Date.now();
+    if(inspectMemo&&nowMs===inspectMemoAt)return inspectMemo;
+    inspectMemo=inspectInner();inspectMemoAt=nowMs;
+    return inspectMemo;
+  })),"inspect");
+  const inspectInner=__captureESMFunction((()=>({boss:readStatus(__getKVPV3,'boss'),
 
     auto:readStatus(__getKVPV4,'auto'),
 
@@ -1241,7 +1250,7 @@ __esmLocal10=watchMap;
 
     farScope:readStatus(__getKVPV2,'farScope'),
 
-    mapScope:readStatus(__getKVPV10,'mapScope')}))),"inspect");
+    mapScope:readStatus(__getKVPV10,'mapScope')})),"inspectInner");
   
 
   function stopTqHealing(reason){
@@ -1510,7 +1519,15 @@ __esmLocal20=stop;
 
         if(target!==MODE.BOSS&&__getKVPV6()?.enable){
 
-          if(typeof __getKVPV6().setTrialRange==='function')__getKVPV6().setTrialRange([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)?(FAR_RING_KINDS.includes(String(__getKVPV2()?.status?.()?.kind??''))?tqDistance(__getKVPV2()?.status?.()?.kind)+5:Number(__getKVPV7().status(false).requestedDistance??__getKVPV7().status(false).goalDistance??302)+10):281);
+          if(typeof __getKVPV6().setTrialRange==='function'){
+            // One scope probe + one 08 status instead of 2+2 full calls.
+            const scopeKind=__getKVPV2()?.status?.()?.kind;
+            const pkg=[MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)&&!FAR_RING_KINDS.includes(String(scopeKind??''))
+              ?__getKVPV7().status(false):null;
+            __getKVPV6().setTrialRange([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)
+              ?(FAR_RING_KINDS.includes(String(scopeKind??''))?tqDistance(scopeKind)+5
+                :Number(pkg?.requestedDistance??pkg?.goalDistance??302)+10):281);
+          }
 
           __getKVPV6().enable(true);
 

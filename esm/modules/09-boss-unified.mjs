@@ -45,7 +45,7 @@ export function initialize(){
    for(const name of pvpOwners){
      const owner=W[name];if(typeof owner?.status!=='function')continue;
      try{
-       const state=owner.status(false);
+       const state=owner.statusLite?.()??owner.status(false);
        if(state?.running===true||state?.active===true||state?.phase==='ACTIVE'||
           state?.enabled===true&&state?.inside===true)return name;
      }catch(_){__getKVPV4()?.diagnostics?.record?.(_);return name;}
@@ -113,15 +113,14 @@ __esmLocal4=tick;
    if(!Object.hasOwn(modes,mode))throw Error('Unknown unified boss combat mode');
    if(!valid())throw Error('Actor not ready');
    const scene=Number(W._Ba?._$a?.SceneUtil?.curScene);
+   const scope=__getKVPV1()?.status?.();
    if(scene===74){
-     const scope=__getKVPV1()?.status?.();
      if(scope?.inside!==true||scope.kind!=='EXPEDITION'||typeof __getKVPV1()?.eligible!=='function')
        throw Error('Expedition scope is not authoritatively verified');
      const pvpOwner=activePvpOwner();
      if(pvpOwner)throw Error('Expedition combat yielded to active PvP owner: '+pvpOwner);
    }
-   const far=__getKVPV1()?.status?.();
-   if(far?.inside===true&&__getKVPV1()?.isFarRing?.(far?.kind)===true)throw Error('Far ring owns the actor');
+   if(scope?.inside===true&&__getKVPV1()?.isFarRing?.(scope?.kind)===true)throw Error('Far ring owns the actor');
    if(typeof __getKVPV2()?.start!=='function')throw Error('Native combat coordinator missing');
    // A single transition, never activate multiple mode senders.
    // KVPV_MODE.start() reports failure in its status instead of throwing

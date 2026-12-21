@@ -1,8 +1,8 @@
 {
   "version": 1,
   "basis": "static scan esm/modules/*.mjs 2026-12-21",
-  "distinctNativePaths": 334,
-  "totalRefs": 3134,
+  "distinctNativePaths": 335,
+  "totalRefs": 3130,
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
@@ -120,7 +120,7 @@
     },
     {
       "path": "_Ba._$a._yo",
-      "refs": 205,
+      "refs": 206,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
@@ -191,7 +191,7 @@
     },
     {
       "path": "_Ba._$a",
-      "refs": 162,
+      "refs": 148,
       "files": [
         "00-far-scope.mjs",
         "00-native-adapter.mjs",
@@ -251,7 +251,7 @@
     },
     {
       "path": "_Ba._Co._Mo",
-      "refs": 85,
+      "refs": 88,
       "files": [
         "00-far-scope.mjs",
         "00-native-adapter.mjs",
@@ -436,7 +436,7 @@
     },
     {
       "path": "_ft._po",
-      "refs": 49,
+      "refs": 47,
       "files": [
         "00-far-scope.mjs",
         "00-native-adapter.mjs",
@@ -570,7 +570,7 @@
     },
     {
       "path": "_ft._gY",
-      "refs": 29,
+      "refs": 28,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
@@ -588,7 +588,7 @@
     },
     {
       "path": "_Ba._zIt._FIt",
-      "refs": 26,
+      "refs": 27,
       "files": [
         "00-native-adapter.mjs",
         "01-quest-priority.mjs",
@@ -619,7 +619,7 @@
     },
     {
       "path": "_Ba._Xo._Ko",
-      "refs": 23,
+      "refs": 24,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
@@ -635,7 +635,7 @@
     },
     {
       "path": "_ft._tY",
-      "refs": 22,
+      "refs": 20,
       "files": [
         "00-far-scope.mjs",
         "00-native-adapter.mjs",
@@ -736,7 +736,7 @@
     },
     {
       "path": "_ft._nY",
-      "refs": 17,
+      "refs": 16,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
