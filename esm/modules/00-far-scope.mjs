@@ -74,8 +74,8 @@ export function initialize(){
   // TQ focus, anyMap) must survive re-initialize instead of silently
   // re-enabling themselves (lane9 backlog). Mutated live by configure/
   // setAnyMap; a fresh tab has no stash and gets defaults.
-  const farState=(W.__KVPV_FAR_STATE_V1&&typeof W.__KVPV_FAR_STATE_V1==='object')
-    ?W.__KVPV_FAR_STATE_V1:(W.__KVPV_FAR_STATE_V1={});
+  const farStateFresh=!(W.__KVPV_FAR_STATE_V1&&typeof W.__KVPV_FAR_STATE_V1==='object');
+  const farState=farStateFresh?(W.__KVPV_FAR_STATE_V1={}):W.__KVPV_FAR_STATE_V1;
   function genericBoss(){return null;}
 __esmLocal1=genericBoss;
 
@@ -246,7 +246,6 @@ __esmLocal5=truTien;
 
   const TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN',STAGE_KIND='THIEN'+'_QUAN';
   const FAR_RING_KINDS_FAR=new Set([STAGE_KIND,TOWER_KIND,RUNE_KIND]);
-  const FAR_INSIDE_KINDS=new Set([TOWER_KIND,RUNE_KIND,'TRU_TIEN']);
 
   // status() is read by every combat/scope gate in the same tick. Keep a
   // sub-tick snapshot so the 5-6 native probes run once instead of repeatedly;
@@ -364,7 +363,7 @@ __esmLocal6=status;
   // type-1 monster is now a valid combat target everywhere; the native target,
   // range and cooldown checks stay the authority, this only decides whether the
   // controller is allowed to work the target at all.
-  let anyMapEligible=farState.anyMap!==false;
+  let anyMapEligible=typeof farState.anyMap==='boolean'?farState.anyMap:farStateFresh?true:W.KVPV_FAR_SCOPE?.anyMap!==false; // user config survives hot-reload
   function eligible(target){if(!target||target.isValid===false)return false;
     const targetType=Number(target.property?.get?.('type'));
     const scope=statusRaw();
@@ -388,22 +387,22 @@ __esmLocal6=status;
       return pvpCoordinateDistance(a,b)!==null&&targetType===1;
     }
 
-    if(FAR_INSIDE_KINDS.has(s.kind))return true;
+    if([TOWER_KIND,RUNE_KIND,'TRU_TIEN'].includes(s.kind))return true;
 
     const lv=W._Ba?._Co?._Mo?.ins?.curLv,cfg=W._ft?._h$?.ins?.getCfgByLv?.(lv);
 
     const expected=Number(cfg&&W._ft?._h$?.ins?.occ?.(cfg,lv));
     const occ=Number(target.property?.get?.('occ'));
-    const id=String(target.property?.get?.('id')??target.id??''),nowMs=Date.now();
+    const id=String(target.property?.get?.('id')??target.id??'');
 
-    if(expected>0&&occ===expected){tqAcceptedTarget={id,occ,at:nowMs,lv:Number(lv)||null,current:Number(s.current)||null};return true;}
+    if(expected>0&&occ===expected){tqAcceptedTarget={id,occ,at:Date.now(),lv:Number(lv)||null,current:Number(s.current)||null};return true;}
     if(s.kind===STAGE_KIND&&s.inside===true&&id){
       // The same promoted boss stays eligible on every later scan; otherwise
       // the handoff path rejects its own reselected target and never re-arms.
       // Latch is scoped to the stage generation that proved it: same
       // (id,occ) at a different level/map, or after 10 minutes, must
       // re-prove through the native-boss + stage-proof path below.
-      const latchFresh=nowMs-Number(tqAcceptedTarget.at||0)<600000&&
+      const latchFresh=Date.now()-Number(tqAcceptedTarget.at||0)<600000&&
         (tqAcceptedTarget.lv===null||Number(lv)===tqAcceptedTarget.lv)&&
         (tqAcceptedTarget.current===null||Number(s.current)===tqAcceptedTarget.current);
       if(latchFresh&&String(tqAcceptedTarget.id)===id&&Number(tqAcceptedTarget.occ)===occ)return true;
@@ -420,7 +419,7 @@ __esmLocal6=status;
       try{if(Number.isSafeInteger(occ)&&occ>0&&typeof W._ft?._tY?.ins?.isBoss==='function')nativeBoss=W._ft._tY.ins.isBoss(occ)===true;}catch(_){nativeBoss=false;}
       if(generationChanged&&nativeBoss&&
          (s.type===35||s.mission===true||s.observedStageMap===true)){
-        tqAcceptedTarget={id,occ,at:nowMs,lv:Number(lv)||null,current:Number(s.current)||null};return true;
+        tqAcceptedTarget={id,occ,at:Date.now(),lv:Number(lv)||null,current:Number(s.current)||null};return true;
       }
     }
     return false;
@@ -504,7 +503,7 @@ __esmLocal11=expeditionFinalBoss;
   const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;
   const FAR_SETTLE_EPSILON=0.5;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
-  W.__KVPV_FAR_STANDOFF_OFF=farState.standoffOff===true;
+  W.__KVPV_FAR_STANDOFF_OFF=typeof farState.standoffOff==='boolean'?farState.standoffOff:farStateFresh?false:W.__KVPV_FAR_STANDOFF_OFF===true; // melee opt-in survives hot-reload
   // Single-map focus is opt-in for short tests only. The normal profile runs
   // all three far rings, so leaving this on by default stopped the Linh Lung
   // auto-arm and the Phù Văn module on every fresh tab.
@@ -513,12 +512,14 @@ __esmLocal11=expeditionFinalBoss;
   // night. The old 22:00-05:00 Thiên-Quan-only window made monitor rows
   // flap to TẮT (night_tq_only) while modules were still enabled, so it is
   // opt-in now: KVPV_TQ_FOCUS.configure({nightAuto:true}) restores it.
-  const TQ_FOCUS={enabled:false,linhLung:false,phuVan:false,nightAuto:false};
+  const TQ_FOCUS=farStateFresh?{enabled:false,linhLung:false,phuVan:false,nightAuto:false}
+    :{enabled:W.KVPV_TQ_FOCUS?.enabled===true,linhLung:W.KVPV_TQ_FOCUS?.linhLung===true,
+    phuVan:W.KVPV_TQ_FOCUS?.phuVan===true,nightAuto:W.KVPV_TQ_FOCUS?.nightAuto===true};
   if(farState.tqFocus)for(const key of Object.keys(TQ_FOCUS))
     TQ_FOCUS[key]=farState.tqFocus[key]===true;
   function nightTqOnly(){
     if(TQ_FOCUS.nightAuto!==true)return false;
-    const vnHour=(new Date().getUTCHours()+7)%24;
+    const vnHour=Math.floor((Date.now()+7*3600000)/3600000)%24;
     return vnHour>=22||vnHour<5;
   }
   function focusBlocks(kind){

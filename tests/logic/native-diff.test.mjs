@@ -32,10 +32,10 @@ test('native-diff: đổi tên _O$ -> báo đường gãy, segment mất, ứng 
   assert.deepEqual(r.lostAnchors, []);
 });
 
-test('native-diff: quét bot thật khớp manifest 335 đường / 3134 lượt', () => {
+test('native-diff: quét bot thật khớp manifest 335 đường / 3142 lượt', () => {
   const bot = scanBotPaths(modulesDir);
   assert.equal(bot.size, 335);
-  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3134);
+  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3142);
 });
 
 test('native-diff CLI: --fail-on-missing thoát 1 khi có đường gãy', () => {
@@ -598,7 +598,7 @@ test('vòng 121: phân bố root native _Ba/_ft/_C', () => {
   const bot = scanBotPaths(modulesDir); const roots = {};
   for (const [p, r] of bot) { const k = p.split('.')[0];
     roots[k] = roots[k] || { paths: 0, refs: 0 }; roots[k].paths++; roots[k].refs += r; }
-  assert.deepEqual(roots, { _Ba: { paths: 224, refs: 2350 },
+  assert.deepEqual(roots, { _Ba: { paths: 224, refs: 2358 },
     _C: { paths: 2, refs: 158 }, _ft: { paths: 109, refs: 626 } });
 });
 
@@ -607,8 +607,8 @@ test('vòng 122: độ sâu đường native 2/3/4 segment', () => {
   const bot = scanBotPaths(modulesDir); const d = {};
   for (const [p, r] of bot) { const k = p.split('.').length;
     d[k] = d[k] || { paths: 0, refs: 0 }; d[k].paths++; d[k].refs += r; }
-  assert.deepEqual(d, { 2: { paths: 126, refs: 971 },
-    3: { paths: 202, refs: 2137 }, 4: { paths: 7, refs: 26 } });
+  assert.deepEqual(d, { 2: { paths: 126, refs: 974 },
+    3: { paths: 202, refs: 2142 }, 4: { paths: 7, refs: 26 } });
 });
 
 test('vòng 123: 439 segment native phân biệt', () => {
@@ -619,14 +619,14 @@ test('vòng 123: 439 segment native phân biệt', () => {
   assert.equal(seg.size, 439);
 });
 
-test('vòng 124: segment rủi ro nhất _rJ/_O$ 382 lượt', () => {
+test('vòng 124: segment rủi ro nhất _rJ/_O$ 383 lượt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir))
     for (const s of new Set(p.split('.').slice(1))) {
       c[s] = c[s] || { paths: 0, refs: 0 }; c[s].paths++; c[s].refs += r; }
-  assert.deepEqual(c['_rJ'], { paths: 1, refs: 382 });
-  assert.deepEqual(c['_$a'], { paths: 3, refs: 366 });
+  assert.deepEqual(c['_rJ'], { paths: 1, refs: 383 });
+  assert.deepEqual(c['_$a'], { paths: 3, refs: 367 });
 });
 
 test('vòng 125: độ phủ theo root _Ba/_C/_ft', () => {
@@ -634,7 +634,7 @@ test('vòng 125: độ phủ theo root _Ba/_C/_ft', () => {
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.')[0];
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
-  assert.deepEqual(c, { _Ba: { cov: 2340, tot: 2350 },
+  assert.deepEqual(c, { _Ba: { cov: 2348, tot: 2358 },
     _C: { cov: 158, tot: 158 }, _ft: { cov: 614, tot: 626 } });
 });
 
@@ -643,23 +643,23 @@ test('vòng 126: độ phủ theo độ sâu segment', () => {
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.').length;
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
-  assert.deepEqual(c, { 2: { cov: 957, tot: 971 },
-    3: { cov: 2131, tot: 2137 }, 4: { cov: 24, tot: 26 } });
+  assert.deepEqual(c, { 2: { cov: 960, tot: 974 },
+    3: { cov: 2136, tot: 2142 }, 4: { cov: 24, tot: 26 } });
 });
 
-test('vòng 127: phân bố refs median 4 p90 12 max 382', () => {
+test('vòng 127: phân bố refs median 4 p90 12 max 383', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const vals = [...scanBotPaths(modulesDir).values()].sort((a, b) => a - b);
   assert.equal(vals[167], 4);
   assert.equal(vals[Math.floor(vals.length * 0.9)], 12);
-  assert.equal(vals.at(-1), 382);
+  assert.equal(vals.at(-1), 383);
   assert.equal(vals.filter(v => v === 1).length, 17);
 });
 
-test('vòng 128: top 10 đường chiếm 1215/3134 lượt', () => {
+test('vòng 128: top 10 đường chiếm 1217/3142 lượt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const vals = [...scanBotPaths(modulesDir).values()].sort((a, b) => b - a);
-  assert.equal(vals.slice(0, 10).reduce((a, b) => a + b, 0), 1215);
+  assert.equal(vals.slice(0, 10).reduce((a, b) => a + b, 0), 1217);
 });
 
 test('vòng 129: 113 namespace mid, _Ba._rJ rủi ro nhất', () => {
@@ -669,7 +669,7 @@ test('vòng 129: 113 namespace mid, _Ba._rJ rủi ro nhất', () => {
     if (a.length >= 3) { const k = a[0] + '.' + a[1];
       mid[k] = mid[k] || { paths: 0, refs: 0 }; mid[k].paths++; mid[k].refs += r; } }
   assert.equal(Object.keys(mid).length, 113);
-  assert.deepEqual(mid['_Ba._rJ'], { paths: 1, refs: 382 });
+  assert.deepEqual(mid['_Ba._rJ'], { paths: 1, refs: 383 });
 });
 
 test('vòng 131: leaf segment dài 3–4 ký tự', () => {
@@ -684,7 +684,7 @@ test('vòng 132: đường chứa $ segment', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   let paths = 0, refs = 0;
   for (const [p, r] of scanBotPaths(modulesDir)) if (p.includes('$')) { paths++; refs += r; }
-  assert.equal(paths, 22); assert.equal(refs, 882);
+  assert.equal(paths, 22); assert.equal(refs, 884);
 });
 
 test('vòng 141: plannerReadiness theo driftScore', () => {

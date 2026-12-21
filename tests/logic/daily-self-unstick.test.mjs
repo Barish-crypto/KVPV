@@ -204,9 +204,9 @@ test('remainingWork: unknown boss đối chiếu RP native, không unknown mù',
     assert.match(fn, new RegExp(`rpClassify\\('${id}','[^']+',${rp}\\)`));
 });
 
-test('ngoài 05-17h: job untimed tự nhả, redDotDispatch không dispatch boss đêm', () => {
+test('ngoài 05-17h: job untimed tự nhả, boss job được vào đêm (Abigail 2026-12-21)', () => {
   for (const src of [core, engine]) {
-    assert.match(src, /if\(job&&!TIMED_JOB_TYPES\.includes\(job\.type\)\)\{/);
+    assert.match(src, /if\(job&&!TIMED_JOB_TYPES\.includes\(job\.type\)&&!BOSS_JOB_TYPES\.includes\(job\.type\)\)\{/);
     assert.match(src, /finish\(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng'\);/);
   }
   assert.match(core, /const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)\n      return \{handled:false,reason:'night_pause_untimed_daily'\};/);
@@ -217,10 +217,10 @@ test('manual/idle 04: ngoài 05-17h không dispatch/follow smelt đêm', () => {
   assert.match(tick, /if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return;\n\n      try\{if\(job\)\{if\(job\.type==='smelt'\)follow\(\);\}else dispatch\(\);\}/);
 });
 
-test('begin() là choke-point: untimed ngoài 05-17h không tạo job, enter không gửi RPC', () => {
+test('begin() là choke-point: untimed (trừ boss) ngoài 05-17h không tạo job', () => {
   for (const src of [core, engine]) {
-    assert.match(src, /function begin\(type, step, target=\{\}\) \{\n(?:\n)?    const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(!TIMED_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return false;/);
-    assert.match(src, /if\(!begin\(type,'entering',target\)\)return;/);
+    assert.match(src, /function begin\(type, step, target=\{\}\) \{\n(?:\n)?    const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(!TIMED_JOB_TYPES\.includes\(type\)&&!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return false;/);
+    assert.match(src, /if\(!begin\(type,'entering',target\)\)return( false)?;/);
   }
 });
 

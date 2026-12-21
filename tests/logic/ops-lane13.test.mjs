@@ -46,11 +46,31 @@ test('ops-state: ops status is bounded and carries sync visibility', () => {
   assert.equal(s.lastGitCheck.status, 'current');
 });
 
-test('update-approval: one-time auto opt-in file approves, absence stays pending (manual pull default)', () => {
-  const { approvalDecision } = require('../../live/update-approval.cjs');
+test('update-approval: auto-update ON by default, local kill switch opts out (Abigail 2026-12-20)', () => {
+  const { approvalDecision, readAutoOptIn, checkApproval } = require('../../live/update-approval.cjs');
   const head = 'a'.repeat(40);
   assert.equal(approvalDecision({ remoteHead: head, env: {}, autoOptIn: true }).via, 'auto_opt_in_file');
   assert.equal(approvalDecision({ remoteHead: head, env: {}, autoOptIn: false }).approved, false);
+  // Env kill switch blocks only the automatic path; per-SHA approval still works.
+  assert.equal(approvalDecision({ remoteHead: head, env: { KVPV_UPDATE_AUTO: '0' }, autoOptIn: true }).approved, false);
+  assert.equal(approvalDecision({ remoteHead: head, env: { KVPV_UPDATE_AUTO: '0', KVPV_APPROVED_UPDATE: head }, autoOptIn: true }).approved, true);
+  // Fresh checkout (no kill-switch file) defaults ON; explicit 0/off turns it off.
+  const os = require('node:os');
+  const tmp = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-auto-'));
+  try {
+    fs.mkdirSync(path.join(tmp, '.git'));
+    assert.equal(readAutoOptIn(tmp), true, 'missing kill-switch file = auto ON');
+    assert.equal(checkApproval(tmp, head, {}).approved, true, 'pushed fix applies with no manual step');
+    fs.writeFileSync(path.join(tmp, '.git', 'kvpv-auto-update.txt'), '0\n');
+    assert.equal(readAutoOptIn(tmp), false, 'kill switch 0 = auto OFF');
+    assert.equal(checkApproval(tmp, head, {}).approved, false);
+    fs.writeFileSync(path.join(tmp, '.git', 'kvpv-auto-update.txt'), 'off\n');
+    assert.equal(readAutoOptIn(tmp), false);
+    fs.writeFileSync(path.join(tmp, '.git', 'kvpv-auto-update.txt'), '1\n');
+    assert.equal(readAutoOptIn(tmp), true, 'BAT_BAT re-enable');
+  } finally { fs.rmSync(tmp, { recursive: true, force: true }); }
+  // TAT bat must write the kill switch, not delete the file (delete = ON again).
+  assert.match(read('TAT_TU_CAP_NHAT.bat'), /kvpv-auto-update\.txt" echo 0/);
 });
 
 test('background: self-reload, alert auto-close, autoDiscardable, transient detach, stall cap wired', () => {

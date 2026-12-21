@@ -27,9 +27,10 @@ test('reward work pulls farm off the world map', () => {
   assert.match(farm, /if\(now-F\.beastCheckedAt>=10000\)/);
 });
 
-test('daily and quest-turnin yields still come before reward signals', () => {
+test('farm yield order follows P1 ranks: event > daily_trial > quest > daily', () => {
+  const event = farm.indexOf("return 'event'");
+  const trial = farm.indexOf("return 'daily_trial'");
   const quest = farm.indexOf("return 'quest'");
   const daily = farm.indexOf("return 'daily'");
-  const event = farm.indexOf("return 'event'");
-  assert.ok(quest > 0 && daily > quest && event > daily);
+  assert.ok(event > 0 && trial > event && quest > trial && daily > quest);
 });
