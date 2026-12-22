@@ -7,6 +7,14 @@ const popups = readFileSync(new URL('../../esm/modules/22-confirm-popups.mjs', i
 // shadowSample read decision.allowed.length / decision.facts.activity, but
 // choose() returned neither: every M4 shadow sample threw TypeError and was
 // swallowed by autoPveTick, leaving shadow ring/stats permanently empty.
+test('module toggle panel pins', () => {
+  assert.match(src, /KVPV_MODULE_PANEL/);
+  assert.match(src, /kvpv-module-panel-btn/);
+  assert.match(src, /modulePanelLocked/);
+  assert.match(src, /modulePanelManual/);
+  assert.match(src, /kvpv_module_panel_v1/);
+});
+
 test('choose returns allowed/activity that shadowSample consumes', () => {
   assert.match(src, /allowed:Array\.isArray\(gate\.allowed\)\?gate\.allowed\.slice\(\):\[\]/);
   assert.match(src, /activity:gate\.facts\?\.activity\?\?null/);

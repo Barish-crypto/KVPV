@@ -337,7 +337,13 @@ __esmLocal5=truTien;
     }else{
       try{st=__getKVPV4()?.status?.();}catch(_){st=null;}
     }
-    if(st?.inside)return {...st,inside:true,kind:STAGE_KIND};
+    // Default common cycle maps 2990-2998 type35 are NOT TQ instances
+    // (Abigail live 2026-12-22 13:15 map 2998): observedStageMap alone
+    // (type35+scene35+entry===current) mislabels them. Real TQ needs
+    // mission or stage boss proof on a common map.
+    const defaultCommonStage=commonSceneFar()===true&&st?.mission!==true&&
+      st?.stageBossMatches!==true;
+    if(st?.inside&&!defaultCommonStage)return {...st,inside:true,kind:STAGE_KIND};
     const ex=expedition(ctx);if(ex.inside)return {...ex,kind:'EXPEDITION'};
     // Nothing resolved. Report which far-ring map is physically live so callers
     // can tell a normal map from a far-ring map whose sub-conditions failed for
@@ -345,7 +351,7 @@ __esmLocal5=truTien;
     // map: the actor was dragged out of the 300..310 ring, could not get back,
     // and every cast was refused with blockedBy.positioning.
     const physical=ll.current>0&&ll.floor!==null?TOWER_KIND:rv.mapLive===true?RUNE_KIND:
-      (st?.observedStageMap===true||(Number(st?.type)===35&&st?.mission===true))?STAGE_KIND:null;
+      (!defaultCommonStage&&st?.observedStageMap===true||(Number(st?.type)===35&&st?.mission===true))?STAGE_KIND:null;
     const base=genericBoss()??{...st,inside:false,kind:'OUTSIDE'};
     return {...base,physical,effectiveKind:base.inside===true?base.kind:(physical??base.kind)};
 

@@ -2042,6 +2042,61 @@ __esmLocal2=plan;
         cachedActor:snapCache.actor||null,cachedAgeMs:snapCache.at?Math.max(0,Date.now()-snapCache.at):null,
         analysisAgeMs:analyseCache.at?Math.max(0,Date.now()-analyseCache.at):null,
         constraintsKey:constraintCache.key||null};}})});
+
+  // Module toggle panel (Abigail 2026-12-22): small top-right button opens
+  // a searchable list of KVPV_* modules with start/stop; state persists in
+  // localStorage and applies immediately. Safety modules stay locked on;
+  // Linh Lung/Phu Van stay manual-overlay-only (toggle disabled).
+  const MODULE_PANEL_KEY='kvpv_module_panel_v1';
+  const modulePanelLocked=name=>/SPENDING|SMELT_GUARD|SAFETY|CONFIRM_POPUPS|ITEM_USE_GUARD/.test(name);
+  const modulePanelManual=name=>/LINH_LUNG|PHU_VAN|PHUVAN/.test(name);
+  function modulePanelState(){try{return JSON.parse(W.localStorage?.getItem(MODULE_PANEL_KEY)||'{}')||{};}catch(_){return {};}}
+  function modulePanelSave(state){try{W.localStorage?.setItem(MODULE_PANEL_KEY,JSON.stringify(state));}catch(_){}}
+  function modulePanelList(){const out=[];try{for(const name of Object.keys(W).sort()){
+    if(!name.startsWith('KVPV_'))continue;const mod=W[name];
+    if(!mod||typeof mod!=='object')continue;
+    if(typeof mod.start!=='function'&&typeof mod.stop!=='function')continue;
+    out.push({name,locked:modulePanelLocked(name),manual:modulePanelManual(name)});}}catch(_){}
+    return out;}
+  function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
+    try{const mod=W[name];if(on&&typeof mod?.start==='function')mod.start();
+      if(!on&&typeof mod?.stop==='function')mod.stop();
+      const state=modulePanelState();state[name]=on===true;modulePanelSave(state);return true;}
+    catch(_){return false;}}
+  function modulePanelMount(){try{
+    if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
+    const btn=W.document.createElement('button');btn.id='kvpv-module-panel-btn';
+    btn.textContent='⚙ Module';
+    btn.style.cssText='position:fixed;right:8px;top:8px;z-index:2147483646;padding:4px 8px;font-size:12px;opacity:.85;cursor:pointer';
+    const panel=W.document.createElement('div');panel.id='kvpv-module-panel';
+    panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(20,20,20,.92);color:#eee;font-size:12px;padding:8px;border-radius:8px;display:none';
+    const search=W.document.createElement('input');search.placeholder='Tìm module…';
+    search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
+    const list=W.document.createElement('div');panel.append(search,list);
+    const render=()=>{list.textContent='';const q=String(search.value||'').toLowerCase();
+      const state=modulePanelState();
+      for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
+        const row=W.document.createElement('label');
+        row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
+        const box=W.document.createElement('input');box.type='checkbox';
+        box.checked=m.locked?true:state[m.name]!==false;
+        box.disabled=m.locked||m.manual;
+        box.addEventListener('change',()=>modulePanelToggle(m.name,box.checked));
+        const label=W.document.createElement('span');
+        label.textContent=m.name.replace(/^KVPV_/,'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':'');
+        row.append(box,label);list.append(row);}};
+    search.addEventListener('input',render);
+    btn.addEventListener('click',()=>{panel.style.display=panel.style.display==='none'?'block':'none';
+      if(panel.style.display==='block')render();});
+    W.document.body.append(btn,panel);
+    // Apply persisted off-states once at mount.
+    const state=modulePanelState();
+    for(const m of modulePanelList())if(state[m.name]===false&&!m.locked&&!m.manual)
+      try{W[m.name]?.stop?.();}catch(_){}
+  }catch(_){}}
+  W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
+    mount:modulePanelMount,state:modulePanelState});
+  modulePanelMount();
   initializeAutoPve();startFarOverlay();
 
 })),""))();

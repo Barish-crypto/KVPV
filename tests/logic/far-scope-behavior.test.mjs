@@ -138,9 +138,24 @@ test('TQ accepted latch does not carry across stage level without proof', async 
   globalThis._Ba._Co._Mo.ins.curLv = 6;
   globalThis.KVPV_TQ_SCOPE = { status: () =>
     ({ inside: true, type: 0, mission: false, current: 2999 }) };
+  api.setAnyMap(false);
   await new Promise(r => setTimeout(r, 60)); // outlive 50ms status cache
   assert.equal(api.eligible(target('boss2', 888)), false,
     'same id/occ at new level with no stage proof is not grandfathered');
+});
+
+test('default common 2998 type35 is not TQ instance (live 2026-12-22)', async () => {
+  const api = await load(g => {
+    g._Ba._$a._yo.ins = { intoSce: [2998], isInMission: false };
+    g._Ba._$a.SceneUtil.isCommonScene = true;
+    g._C._Mn._Cn.currentID = 2998;
+    g._ft._po.ins.getCfgById = id => [id, 'Default', 0, 0, 0, 0, 0, 35];
+    g.KVPV_TQ_SCOPE = { status: () => ({ inside: true, type: 35, mission: false,
+      observedStageMap: true, stageBossMatches: false, current: 2998 }) };
+  });
+  const st = api.status();
+  assert.notEqual(st.kind, 'THIEN_QUAN');
+  assert.equal(st.inside, false);
 });
 
 test('scope transitions recorded bounded, cache hits do not duplicate (lane5 r2)', async () => {
