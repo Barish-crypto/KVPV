@@ -294,6 +294,7 @@ export function initialize(){
     const qfTick=questFirstGate();
     if(!qfTick.allow){
       const insideTQ=String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true;
+      if(insideTQ&&liveMonsters()>0)autoVuot.lastLiveAt=Date.now();
       if(insideTQ&&liveMonsters()>0){
         // Finish current wave; maintainStageAuto clears native auto and
         // blocks final rewrite/next challenge. Combat stays armed.
@@ -301,6 +302,10 @@ export function initialize(){
       }
       // Outside, or inside at safe settle/no target: no entry, no next wave.
       clearStageAuto(qfTick.reason);
+      // Wave gaps read empty for a few seconds while casting/progressing:
+      // only exit after 20s sustained empty, never right after a live wave
+      // (live 2026-12-22: entered TQ, cast, self-exited shortly).
+      if(insideTQ&&Date.now()-Number(autoVuot.lastLiveAt||0)<20000){autoVuot.lastReason='tq_hold_recent_live_wave';return;}
       if(insideTQ&&Date.now()-questFirstExitAt>=15000){
         questFirstExitAt=Date.now();
         const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('quest_first_defer');
@@ -328,7 +333,7 @@ export function initialize(){
     if(insideFar){
       // Press != entry (native dedupe/retry/mover wait): only an observed
       // inside scope confirms the pending entry press.
-      if(autoVuot.loop.pendingEntryAt){autoVuot.loop.confirmedEnters++;autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;}
+      if(autoVuot.loop.pendingEntryAt){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;}
       if(autoVuot.loop.wasInside&&autoVuot.loop.insideKey&&autoVuot.loop.insideKey!==String(scope.kind)){
         autoVuot.loop.exits++;autoVuot.loop.scopeChanges++;autoVuot.loop.lastAt=Date.now();
       }
