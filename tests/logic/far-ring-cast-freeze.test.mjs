@@ -172,9 +172,9 @@ test('(b) far-ring cast band covers d=308..312, settle stays 305', () => {
   for (const d of [304.4, 312.1, 320]) assert.equal(tqCastBand(d), false, 'd=' + d);
   // Recovering/stall cast: distance authority, no isValidRange demand in band.
   assert.match(range, /ringAuthority=\(isFarRingKind\(currentFarKind\(\)\)\|\|ringScope\(\)\)/);
-  assert.match(range, /if\(!ringAuthority&&typeof r\.c\?\.isValidRange==='function'/);
+  assert.match(range, /if\(!ringAuthority&&isFn\(r\.c\?\.isValidRange\)/);
   // Scope flicker OUTSIDE + physical far map still resolves the 305 goal kind.
-  assert.match(range, /const farKindOf=\(sc\)=>String\(sc\?\.effectiveKind\?\?sc\?\.kind\?\?''\);/);
+  assert.match(range, /const farKindOf=\(sc\)=>strOf\(sc\?\.effectiveKind\?\?sc\?\.kind\);/);
   assert.match(range, /isFarRingKind\(currentFarKind\(\)\)\|\|ringScope\(kind\)/);
   // Trial range 310 ensured on far-ring entry, not only via 09 handoff.
   assert.match(range, /function ensureTrialRange\(\)/);

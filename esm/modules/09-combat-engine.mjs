@@ -143,6 +143,18 @@ __esmLocal2=ring;
   const c=W._d?._Yct;
   return {a,skill:a?.getComponent?.(c?._Eet),combat:a?.getComponent?.(c?._Het)};
  })),"components");
+ function copyList(list){const out=[];
+  if(list&&typeof list[Symbol.iterator]==='function')
+   for(const v of list)out.push(v);return out;}
+ function concatRows(a,b){const out=copyList(a);
+  if(b&&typeof b[Symbol.iterator]==='function')
+   for(const v of b)out.push(v);return out;}
+ function hasId(list,id){if(Array.isArray(list))
+  for(const v of list)if(v===id)return true;return false;}
+ function dedupeList(list){const seen=new Set(),out=[];
+  for(const v of list)if(!seen.has(v)){seen.add(v);out.push(v);}return out;}
+ function copyObj(obj){const out={};
+  if(obj&&typeof obj==='object')for(const k in obj)out[k]=obj[k];return out;}
  function activeTransformSkillIds(rows){
   const transform=__getKVPV10();
   if(transform?.isEnabled?.()!==true||transform.transformed?.()!==true)return [];
@@ -151,7 +163,7 @@ __esmLocal2=ring;
   const out=new Set();
   for(const row of rows){if(!Array.isArray(row))continue;const id=Number(row[0]);
    if(modelIds.has(id)&&transform.has?.(id)===true)out.add(id);}
-  return [...out];
+  return copyList(out);
  }
  // Mirror the client selector without mutating cooldown rows before allowlist checks.
  function previewNativeSelection(skill){
@@ -160,7 +172,7 @@ __esmLocal2=ring;
    // skillIdIsPlayBySer getter SHIFTs the queue, so a preview read would
    // consume a forced skill that may never be cast.
    const forced=W._Ba?._rJ?._O$?.ins?._$$?.[0];
-   if(forced)return {id:Number(forced),rows:(skill._rtt??[]).concat(skill._wet??[]),forced:true};
+   if(forced)return {id:Number(forced),rows:concatRows(skill._rtt,skill._wet),forced:true};
   }
   let ready=skill._rtt??[],common=skill._wet??[],mode=1;
   const transform=W._Ba?._s3?._ZJ?.ins;
@@ -173,7 +185,7 @@ __esmLocal2=ring;
   const now=Date.now();
   // One shared rows array per preview: callers only read it, and building
   // [...ready,...common] at every return allocated several arrays per tick.
-  const allRows=ready.concat(common);
+  const allRows=concatRows(ready,common);
   let id=-1,nextReady=null,nextReadyAt=null;
   if(!skill._Cet)for(const row of ready){
    const readyAt=Number(row?.[1]);
@@ -222,7 +234,7 @@ __esmLocal2=ring;
   return S.enabled&&valid()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&
    role!==null&&role!==undefined&&role===components().a;
  }
- function state(){return {enabled:S.enabled,armed:S.armed,busy:S.busy,actor,casts:S.casts,checks:S.checks,lastSkill:S.lastSkill,reason:S.reason,error:S.error,singleSender:true,legacyModes:false,pollIntervalMs:S.timerMs,askGapMs:askGap(),schedulerLagMs:S.schedulerLagMs,targetSearches:S.targetSearches,lastCastAt:S.lastCastAt,lastCooldown:S.lastCooldown,lastCooldownAt:S.lastCooldownAt,lastTargetType:S.lastTargetType,knownSkillIds:S.knownSkillIds.slice(),filteredCloseSkillIds:S.filteredCloseSkillIds.slice(),lastNativeSelectedSkill:S.lastNativeSelectedSkill,lastNativeSelectionPreview:S.lastNativeSelectionPreview,nativeSelectionWaitMs:S.nativeSelectionWaitMs,confirmedRangedAvailable:S.confirmedRangedAvailable.slice(),ringDistance:S.ringDistance,ringReady:S.ringReady,ringGoal:Number.isFinite(S.ringGoal)?S.ringGoal:ringGoal,ringTolerance,lastRange:S.lastRange,movementSpeed:{factor:moveFactor,active:MOVE.obj!==null,base:S.moveBase,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},reasonCounts:{...S.reasonCounts}};}
+ function state(){return {enabled:S.enabled,armed:S.armed,busy:S.busy,actor,casts:S.casts,checks:S.checks,lastSkill:S.lastSkill,reason:S.reason,error:S.error,singleSender:true,legacyModes:false,pollIntervalMs:S.timerMs,askGapMs:askGap(),schedulerLagMs:S.schedulerLagMs,targetSearches:S.targetSearches,lastCastAt:S.lastCastAt,lastCooldown:S.lastCooldown,lastCooldownAt:S.lastCooldownAt,lastTargetType:S.lastTargetType,knownSkillIds:copyList(S.knownSkillIds),filteredCloseSkillIds:copyList(S.filteredCloseSkillIds),lastNativeSelectedSkill:S.lastNativeSelectedSkill,lastNativeSelectionPreview:S.lastNativeSelectionPreview,nativeSelectionWaitMs:S.nativeSelectionWaitMs,confirmedRangedAvailable:copyList(S.confirmedRangedAvailable),ringDistance:S.ringDistance,ringReady:S.ringReady,ringGoal:Number.isFinite(S.ringGoal)?S.ringGoal:ringGoal,ringTolerance,lastRange:S.lastRange,movementSpeed:{factor:moveFactor,active:MOVE.obj!==null,base:S.moveBase,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},reasonCounts:copyObj(S.reasonCounts)};}
 __esmLocal6=state;
 
  function recordReason(){S.reasonCounts[S.reason]=(S.reasonCounts[S.reason]||0)+1;
@@ -411,7 +423,7 @@ __esmLocal7=recordReason;
    const transformIds=activeTransformSkillIds(selection.rows);
    // Without a transform skill the union is just the fixed module list; skip the
    // per-dispatch Set + spread on that common path.
-   const enabledIds=transformIds.length?[...new Set(ids.concat(transformIds))]:ids;
+   const enabledIds=transformIds.length?dedupeList(concatRows(ids,transformIds)):ids;
    S.knownSkillIds=[];
    for(const id of enabledIds)if(selectionKnownSet.has(id))S.knownSkillIds.push(id);
    S.lastNativeSelectionPreview=Number.isSafeInteger(selection.id)?selection.id:null;
@@ -419,12 +431,12 @@ __esmLocal7=recordReason;
    const strictlyRanged=rangedKinds.has(kind);
    S.filteredCloseSkillIds=[];
    if(strictlyRanged)for(const id of S.knownSkillIds)
-     if(!confirmedRanged.has(id)&&!transformIds.includes(id))S.filteredCloseSkillIds.push(id);
+     if(!confirmedRanged.has(id)&&!hasId(transformIds,id))S.filteredCloseSkillIds.push(id);
    if(selection.boundary){S.nativeSelectionWaitMs=selection.waitMs;S.reason='native_selection_boundary';return;}
    if(!Number.isSafeInteger(selection.id)||selection.id<=0){S.reason='no_native_ready_skill';return;}
-   if(!enabledIds.includes(selection.id)){S.reason='native_skill_not_enabled';return;}
+   if(!hasId(enabledIds,selection.id)){S.reason='native_skill_not_enabled';return;}
    if(!selection.forced&&!selectionKnownSet.has(selection.id)){S.reason='no_native_ready_skill';return;}
-   if(strictlyRanged&&!confirmedRanged.has(selection.id)&&!transformIds.includes(selection.id)){S.reason='filtered_close_range_skill';return;}
+   if(strictlyRanged&&!confirmedRanged.has(selection.id)&&!hasId(transformIds,selection.id)){S.reason='filtered_close_range_skill';return;}
    if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
    W.KVPV_PLAYER_ASK_AT=Date.now();W.KVPV_PLAYER_ASK_OPEN=true;
    let nativeId=-1;
@@ -432,9 +444,9 @@ __esmLocal7=recordReason;
    finally{W.KVPV_PLAYER_ASK_OPEN=false;}
    S.lastNativeSelectedSkill=nativeId||null;
    if(nativeId!==selection.id){S.reason='native_selection_changed';return;}
-   const chosen=ordered.includes(nativeId)?nativeId:null;
+   const chosen=hasId(ordered,nativeId)?nativeId:null;
    if(!chosen){S.reason='no_native_ready_skill';return;}
-   if(strictlyRanged&&!confirmedRanged.has(chosen)&&!transformIds.includes(chosen)){S.reason='filtered_close_range_skill';return;}
+   if(strictlyRanged&&!confirmedRanged.has(chosen)&&!hasId(transformIds,chosen)){S.reason='filtered_close_range_skill';return;}
    S.checks++;
    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(chosen,target,combat,'09-combat-engine-transform');else combat.combat(chosen);W.KVPV_COMBO_POLICY?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=Date.now();S.reason='native_cast_requested';
   }catch(e){S.reason='error';S.error=String(e?.message??e);}
@@ -464,7 +476,7 @@ __esmLocal18=start;
  // spreads reasonCounts on every call.
  function statusLite(){return {enabled:S.enabled,armed:S.armed,reason:S.reason,
   casts:S.casts,lastSkill:S.lastSkill,error:S.error};}
- W.KVPV_COMBAT_ENGINE=Object.freeze({start,stop,tick,status:state,statusLite,skillIds:ids.slice()});
+ W.KVPV_COMBAT_ENGINE=Object.freeze({start,stop,tick,status:state,statusLite,skillIds:copyList(ids)});
  // Startup is timerless in preflight; in the real game, arm once and wait for boss scope.
  start();
 })),""))();

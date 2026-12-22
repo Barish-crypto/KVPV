@@ -305,6 +305,7 @@ function effectivePriority(file, resource = 'scene', deadlineMs = null, now = Da
   const key = waiterKey(resource, file);
   const waiter = waiters.get(key);
   if (waiter) {
+    if (waiter.lastSeen > now) waiter.lastSeen = now;
     if (now - waiter.lastSeen > WAITER_CREDIT_MS) waiters.delete(key);
     else priority -= Math.max(0, Math.min(35, Math.floor((now - waiter.since) / 60000) * 5));
   }
@@ -401,7 +402,7 @@ function planJobs(jobs, options = {}) {
     pool.splice(pool.indexOf(job), 1);
     const startMs = Math.max(cursor, job.releaseMs ?? cursor);
     cursor = startMs + job.costMs;
-    plan.push({id: job.id, tier: job.tier, rank: job.rank, startMs, finishMs: cursor,
+    plan.push({id: job.id, tier: job.tier, rank: job.rank, startMs, finishMs: cursor, releaseMs: job.releaseMs ?? null,
       deadlineMs: job.deadlineMs,
       slackMs: job.deadlineMs === null ? null : job.deadlineMs - cursor,
       expectedValue: job.expectedValue,
@@ -411,10 +412,21 @@ function planJobs(jobs, options = {}) {
       reason});
   };
   while (pool.length) {
-    // All-P1: rank bands (big event 5 < trial 6 < smelt-full 7 <
-    // daily/quest 30 < red-dot 35 < farm 40) order inside P1.
-    const rank = Math.min(...pool.map(job => job.rank));
-    const sameTier = pool.filter(job => job.rank === rank);
+    const tier = Math.min(...pool.map(job => job.tier));
+    // All jobs P1 (tier normalized to 1 above); rank bands (big event 5 < trial 6 < smelt-full 7 <
+    // daily/quest 30 < red-dot 35 < farm 40) order inside a tier.
+    const rank = Math.min(...pool.filter(job => job.tier === tier)
+      .map(job => job.rank));
+    const sameTier = pool.filter(job => job.tier === tier && job.rank === rank);
+    // Scenario: higher-rank job releases later; fill idle gap with
+    // lower-rank work that finishes before that release.
+    const earliestRelease = Math.min(...sameTier.map(job => job.releaseMs ?? cursor));
+    if (earliestRelease > cursor) {
+      const filler = pool.filter(job => job.tier === tier && job.rank > rank &&
+        (job.releaseMs ?? cursor) <= cursor && cursor + job.costMs <= earliestRelease)
+        .sort((a, b) => a.rank - b.rank || scoreOf(b) - scoreOf(a))[0];
+      if (filler) { append(filler, 'gap_fill'); continue; }
+    }
     const deadlineJobs = sameTier.filter(job => job.deadlineMs !== null)
       .sort((a, b) => scoreOf(b) - scoreOf(a) || a.id.localeCompare(b.id));
     // Exact subset DP for a small same-rank deadline set: greedy EDF/density
@@ -531,7 +543,24 @@ function shadowRemainingWork(remaining, options = {}) {
       // Scenario round 55: same source:id reported by two owners /
       // buckets must be one job (blocking wins, added first), else
       // the plan double-books the same work.
-      if (seenJobIds.has(`${source}:${id}`)) continue;
+      if (seenJobIds.has(`${source}:${id}`)) {
+        // Round 75: second tab/owner report may carry the tighter
+        // deadline / real estimate; merge it instead of dropping.
+        const kept = jobs.find(job => job.id === `${source}:${id}`);
+        // Round 76: excluded (manual-only/safety) copy wins over a
+        // deferred/blocking copy of the same job.
+        if (kept && state === 'excluded' && kept.releaseMs !== null) kept.policyAllowed = false;
+        if (kept && estimate) {
+          if (Number(estimate.deadlineMs) > 0 &&
+              (kept.deadlineMs === null || estimate.deadlineMs < kept.deadlineMs))
+            kept.deadlineMs = Number(estimate.deadlineMs);
+          if (Number(estimate.expectedValue) > 0)
+            kept.expectedValue = Number(estimate.expectedValue);
+          if (Number(estimate.durationMs) > 0)
+            kept.durationMs = Number(estimate.durationMs);
+        }
+        continue;
+      }
       seenJobIds.add(`${source}:${id}`);
       if (estimate) estimated++;
       jobs.push({
@@ -622,7 +651,10 @@ function planRemainingWork(remaining, options = {}) {
   // Scenario round 55: all work deferred to the future -> next is
   // null (wait), never a job whose release has not arrived.
   const nowMs = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
-  const due = result.plan.filter(job => job.startMs <= nowMs);
+  // Round 74: a late rank-5 job scheduled first must not hide an
+  // on-time daily behind it; due means released, not startMs<=now
+  // (startMs is after the late job's duration in the plan).
+  const due = result.plan.filter(job => (job.releaseMs ?? nowMs) <= nowMs);
   const next = due.find(job => job.onTime) ?? due[0] ?? null;
   return {...result, live: true, next: next ? next.id : null,
     nextOnTime: next ? next.onTime === true : false};
@@ -1359,6 +1391,7 @@ function sweepNet(now) {
   if (!netWatch.closedSince) { netWatch.closedSince = now; return; }
   if (netWatch.closedSince > now) netWatch.closedSince = now;
   if (now - netWatch.closedSince < 20000) return;
+  if (netWatch.lastReconnectAt > now) netWatch.lastReconnectAt = 0;
   if (now - netWatch.lastReconnectAt < Math.min(600000, 60000 * 2 ** Math.max(0, netWatch.attempts - 1))) return;
   if (W.__KVPV_UNIVERSAL_HALTED === true || W.KVPV_ENTRY_POLICY?.manual === true) return;
   netWatch.lastReconnectAt = now;
@@ -1390,6 +1423,7 @@ function sweepGameClock(now) {
     gameClock.lastAdvanceAt = now;
     gameClock.stallAttributed = false;
   }
+  if (gameClock.lastAdvanceAt > now) gameClock.lastAdvanceAt = now;
   gameClock.scale = Number.isFinite(scale) ? scale : null;
   gameClock.visible = visible;
   if (visible && now - gameClock.lastAdvanceAt >= 15000 && !gameClock.stallAttributed) {
@@ -1464,6 +1498,8 @@ function healthSweep(now = Date.now()) {
   for (const entry of health.values()) {
     let desired = true;
     try { desired = entry.check ? entry.check() !== false : true; } catch (_) { desired = true; }
+    if (entry.lastBeatAt > now) entry.lastBeatAt = now;
+    if (entry.backoffUntil - now > 600000) entry.backoffUntil = now;
     if (!desired) { entry.lastBeatAt = now; continue; }
     if (now - entry.lastBeatAt <= entry.staleMs || now < entry.backoffUntil) continue;
     entry.failures++;
@@ -1493,7 +1529,7 @@ function healthStatus() {
 let statusCache=null,statusCacheAt=0;
 function status(force=false) {
   const nowMs=Date.now();
-  if(!force&&statusCache&&nowMs-statusCacheAt<250)return statusCache;
+  if(!force&&statusCache&&nowMs-statusCacheAt>=0&&nowMs-statusCacheAt<250)return statusCache;
   expireStale(nowMs);
   statusCache={registered: [...registry.values()].map(snapshot), activeTasks: inflight.size,
     tiers: {1: MODULE_TIERS[1].length, 2: MODULE_TIERS[2].length, 3: MODULE_TIERS[3].length},

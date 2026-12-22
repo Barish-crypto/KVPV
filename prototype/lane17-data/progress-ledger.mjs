@@ -270,6 +270,7 @@ export function normalizeEvent(raw) {
     outcome: {
       confirmed: outcome.confirmed === true,
       reward: num(outcome.reward),
+      rewardInvalid: outcome.reward !== undefined && outcome.reward !== null && num(outcome.reward) === null,
       result: cleanText(outcome.result, 120),
     },
     humanTouch: e.humanTouch === true || e.kind === 'human_touch',
@@ -345,12 +346,33 @@ export function summarizeProgress(input = {}, options = {}) {
     deduped.set(snap.at, snap);
   }
   const snapshots = [...deduped.values()].sort((a, b) => a.at - b.at);
-  const events = rawEvents.map(normalizeEvent)
+  const normalizedEvents = rawEvents.map(normalizeEvent)
     .filter((e) => e.at !== null).sort((a, b) => a.at - b.at);
+  // Incident/human_touch trùng hai nguồn: giữ một, không thổi tỉ lệ.
+  const seenEvents = new Set();
+  let duplicateEvents = 0;
+  const events = normalizedEvents.filter((e) => {
+    if (e.kind === 'decision') return true;
+    const key = `${e.at}|${e.kind}|${e.module}|${e.reason}`;
+    if (seenEvents.has(key)) { duplicateEvents += 1; return false; }
+    seenEvents.add(key);
+    return true;
+  });
   const nowMs = parseTime(options.now) ?? Date.now();
 
   const first = snapshots[0] ?? null;
   const last = snapshots[snapshots.length - 1] ?? null;
+  // Event ngoài kỳ snapshot không tính vào tỉ lệ kỳ này.
+  let outsidePeriodEvents = 0;
+  const periodStart = parseTime(options.periodStart) ?? first?.at;
+  const periodEnd = parseTime(options.periodEnd) ?? last?.at;
+  const periodEvents = first && last && snapshots.length >= 2
+    ? events.filter((e) => {
+      const inside = e.at >= periodStart && e.at < periodEnd + (options.periodEnd ? 0 : 1);
+      if (!inside) outsidePeriodEvents += 1;
+      return inside;
+    })
+    : events;
   const spanMs = first && last && last.at > first.at ? last.at - first.at : null;
   const spanHours = spanMs ? spanMs / 3600000 : null;
   const perHour = (delta) => (delta !== null && spanHours ? Math.round((delta / spanHours) * 10) / 10 : null);
@@ -400,7 +422,7 @@ export function summarizeProgress(input = {}, options = {}) {
   };
 
   // Sự cố / tự hồi phục / người chạm tay
-  const incidents = events.filter((e) => e.kind === 'incident');
+  const incidents = periodEvents.filter((e) => e.kind === 'incident');
   const recoveredAuto = incidents.filter((e) => e.recoveredBy === 'auto').length;
   const recoveredHuman = incidents.filter((e) => e.recoveredBy === 'human').length;
   const unresolved = incidents.filter((e) => e.recoveredBy !== 'auto' && e.recoveredBy !== 'human').length;
@@ -412,16 +434,18 @@ export function summarizeProgress(input = {}, options = {}) {
     const key = e.reason || e.module || 'unknown';
     byReason[key] = (byReason[key] ?? 0) + 1;
   }
-  const humanTouches = events.filter((e) => e.humanTouch).length;
+  const humanTouches = periodEvents.filter((e) => e.humanTouch).length;
   const touchReasons = {};
-  for (const e of events.filter((x) => x.humanTouch)) {
+  for (const e of periodEvents.filter((x) => x.humanTouch)) {
     const key = e.reason || e.module || 'unknown';
     touchReasons[key] = (touchReasons[key] ?? 0) + 1;
   }
 
   // Nhật ký quyết định -> dữ liệu học làn 14
-  const decisions = events.filter((e) => e.kind === 'decision');
+  const decisions = periodEvents.filter((e) => e.kind === 'decision');
   const learningExport = [];
+  const seenDecisions = new Set();
+  let duplicateDecisions = 0;
   let unconfirmedDecisions = 0;
   let outOfDomainDecisions = 0;
   for (const d of decisions) {
@@ -433,6 +457,9 @@ export function summarizeProgress(input = {}, options = {}) {
       outOfDomainDecisions += 1;
       continue;
     }
+    const decisionKey = `${d.at}|${d.domain}|${d.context}|${d.arm}`;
+    if (seenDecisions.has(decisionKey)) { duplicateDecisions += 1; continue; }
+    seenDecisions.add(decisionKey);
     learningExport.push({
       domain: d.domain, context: d.context, arm: d.arm,
       reward: d.outcome.reward, confirmed: true, at: d.at,
@@ -497,6 +524,29 @@ export function summarizeProgress(input = {}, options = {}) {
   }
   if (snapshots.some((x) => x.lag?.negativeLag)) {
     warnings.push('Lag âm trong snapshot — lỗi đọc, mẫu lag âm đã loại khỏi thống kê.');
+  }
+  if (periodEvents.some((e) => e.durationMs !== null && e.durationMs < 0)) {
+    warnings.push('durationMs âm trong event — lỗi đồng hồ/dữ liệu, đã loại khỏi thời gian hồi phục TB.');
+  }
+  const invalidRewards = decisions.filter((d) => d.outcome.rewardInvalid).length;
+  if (invalidRewards > 0) {
+    warnings.push(`${invalidRewards} decision reward không phải số hữu hạn (NaN/Infinity/chuỗi) — không xuất học.`);
+  }
+  if (duplicateDecisions > 0) {
+    warnings.push(`${duplicateDecisions} decision trùng (cùng mốc/domain/context/arm) — chỉ xuất học một lần.`);
+  }
+  if (duplicateEvents > 0) {
+    warnings.push(`${duplicateEvents} event trùng hai nguồn — chỉ tính một lần.`);
+  }
+  if (outsidePeriodEvents > 0) {
+    warnings.push(`${outsidePeriodEvents} event ngoài kỳ snapshot — không tính vào tỉ lệ kỳ này.`);
+  }
+  let maxSnapshotGapHours = 0;
+  for (let i = 1; i < snapshots.length; i += 1) {
+    maxSnapshotGapHours = Math.max(maxSnapshotGapHours, (snapshots[i].at - snapshots[i - 1].at) / 3600000);
+  }
+  if (maxSnapshotGapHours > 12) {
+    warnings.push(`Đứt mẫu snapshot ${Math.round(maxSnapshotGapHours * 10) / 10} giờ — tốc độ/giờ kỳ này độ tin thấp.`);
   }
   if (outOfOrder > 0) {
     warnings.push(`Có ${outOfOrder} mẫu/event đến không thứ tự thời gian — đã sort trước khi tính delta.`);
@@ -680,7 +730,7 @@ export function summarizeProgress(input = {}, options = {}) {
     // Dữ liệu thiếu một phần vẫn kết luận được nhưng phải gắn độ tin:
     // cảnh báo dữ liệu (trùng/lệch/tương lai/không thứ tự) hạ độ tin.
     confidence: (() => {
-      const dataWarnings = warnings.filter((w) => /trùng|lệch|tương lai|không thứ tự|Server đổi|Nghề đổi|chưa rõ|cũ/.test(w)).length;
+      const dataWarnings = warnings.filter((w) => /trùng|lệch|tương lai|không thứ tự|Server đổi|Nghề đổi|chưa rõ|cũ|Đứt mẫu|ngoài kỳ|âm|vượt maxHp|bất thường|tụt trong/.test(w)).length;
       if (!first || !last || snapshots.length < 2) return { level: 'thấp', dataWarnings };
       if (dataWarnings === 0) return { level: 'cao', dataWarnings };
       return { level: dataWarnings <= 2 ? 'khá' : 'thấp', dataWarnings };

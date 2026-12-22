@@ -730,7 +730,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 5);
+  assert.equal(pack.version, 6);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -1105,4 +1105,10 @@ test('scenario session across reset: online hours split, not doubled', () => {
   const totalOnline = buckets.reduce((sum, b) => sum + (b.onlineHours ?? 0), 0);
   // Ngày cũ chỉ mốc mở, ngày mới 04:00→06:00→08:00 = 4 giờ ước, không nhân đôi.
   assert.equal(totalOnline, 4);
+});
+
+test('integration pack v6 catalogs scenario confidence warnings', () => {
+  const pack = buildIntegrationPack();
+  assert.equal(pack.version, 6);
+  assert.match(pack.api.scenarios, /confidence/);
 });

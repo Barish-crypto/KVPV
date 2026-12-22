@@ -806,7 +806,9 @@ executableCoveragePct:rows.length?Math.round(rows.filter(x=>x.executable).length
   activeEvents:rows.filter(x=>x.active).length,
   verifiedAutoEvents:rows.filter(x=>x.mode==='auto'||x.mode==='partial-auto').length,
   traceEvents:1,scheduleOnlyEvents:rows.filter(x=>x.mode==='schedule').length,
-  plannerTier:rows.length&&rows.filter(x=>x.executable).length/rows.length>=0.5?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
+  sampleEnough:rows.filter(x=>x.executable).length>=3,
+sampleNeeded:Math.max(0,3-rows.filter(x=>x.executable).length),
+plannerTier:rows.filter(x=>x.executable).length>=3&&rows.filter(x=>x.executable).length/rows.length>=0.5?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
 plannerScore:rows.filter(x=>x.executable).length>=3?Math.round(rows.filter(x=>x.executable).length/rows.length*100):0,
 plannerReady:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&(x.active||(x.minutesUntilNext!=null&&x.minutesUntilNext<=30))),
 plannerNextExecutable:rows.filter(x=>x.executable&&(x.active||x.minutesUntilNext!=null))

@@ -72,4 +72,13 @@ test('remainingWork reports active boat session', () => {
   assert.equal(boat.nextAt, now + 90000, 'scenario: planner knows boat entry cooldown');
   const sess = coord.remainingWork().items.find(x => x.id === 'team-session:2');
   assert.equal(sess.deadlineMs, now + 12000, 'scenario: EXP invite deadline for planner');
+  assert.equal(sess.durationMs, 120000, 'scenario: team session duration realistic');
+  assert.equal(boat.durationMs, 180000, 'boat duration realistic');
+  assert.equal(boat.expectedValue, 30, 'boat EV');
+  assert.equal(sess.expectedValue, 30, 'team EV');
+  assert.equal(sess.actionable, true, 'session actionable');
+  assert.equal(boat.actionable, false, 'boat cooldown not actionable');
+  assert.ok(coord.status().remaining.total > 0, 'status remaining');
+  assert.ok(['ok','warn','bad'].includes(coord.status().health), 'health verdict');
+  assert.ok(coord.status().summaryLine.startsWith('team '), 'summary line');
 });

@@ -646,7 +646,7 @@ test('scenario partial data still concludes with confidence level', () => {
   const clean = summarizeProgress({
     snapshots: [
       { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
-      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 120 },
     ],
     events: [],
   }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
@@ -676,7 +676,7 @@ test('scenario low confidence report states it up front', () => {
   const clean = summarizeProgress({
     snapshots: [
       { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
-      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 120 },
     ],
     events: [],
   }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
@@ -753,4 +753,130 @@ test('scenario negative lag excluded and warned', () => {
   }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
   assert.ok(summary.warnings.some((w) => /Lag âm/.test(w)));
   assert.ok(summary.lag.probeDrift.meanMs >= 0);
+});
+
+test('scenario negative incident duration excluded and warned', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [
+      { at: '2026-12-20T09:00:00+07:00', kind: 'incident', module: 'm', reason: 'a', recoveredBy: 'auto', durationMs: -5000 },
+      { at: '2026-12-20T10:00:00+07:00', kind: 'incident', module: 'm', reason: 'b', recoveredBy: 'auto', durationMs: 60000 },
+    ],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.equal(summary.recovery.meanAutoRecoveryMs, 60000);
+  assert.ok(summary.warnings.some((w) => /durationMs âm/.test(w)));
+});
+
+test('scenario NaN/Infinity reward not exported, negative reward is valid learning', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [
+      { at: '2026-12-20T09:00:00+07:00', kind: 'decision', domain: 'skill', context: 'boss', arm: 'a', outcome: { confirmed: true, reward: NaN } },
+      { at: '2026-12-20T10:00:00+07:00', kind: 'decision', domain: 'skill', context: 'boss', arm: 'b', outcome: { confirmed: true, reward: Infinity } },
+      { at: '2026-12-20T11:00:00+07:00', kind: 'decision', domain: 'skill', context: 'boss', arm: 'c', outcome: { confirmed: true, reward: -50 } },
+    ],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.equal(summary.decisions.exportedForLearning, 1);
+  assert.ok(summary.warnings.some((w) => /2 decision reward không phải số hữu hạn/.test(w)));
+});
+
+test('scenario duplicate decision exported once', () => {
+  const decision = { at: '2026-12-20T09:00:00+07:00', kind: 'decision', domain: 'skill', context: 'boss', arm: 'a', outcome: { confirmed: true, reward: 100 } };
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [decision, { ...decision }],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.equal(summary.decisions.exportedForLearning, 1);
+  assert.ok(summary.warnings.some((w) => /decision trùng/.test(w)));
+});
+
+test('scenario duplicate incident from two sources counted once', () => {
+  const incident = { at: '2026-12-20T09:00:00+07:00', kind: 'incident', module: '93-freeze-heal', reason: 'cast_frozen', recoveredBy: 'auto', durationMs: 30000 };
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [incident, { ...incident }],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.equal(summary.recovery.incidents, 1);
+  assert.ok(summary.warnings.some((w) => /event trùng hai nguồn/.test(w)));
+});
+
+test('scenario duplicate human_touch counted once', () => {
+  const touch = { at: '2026-12-20T09:00:00+07:00', kind: 'human_touch', module: 'ops', reason: 'approve_update' };
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [touch, { ...touch }, { ...touch, at: '2026-12-20T10:00:00+07:00' }],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.equal(summary.human.touches, 2);
+});
+
+test('scenario events outside snapshot period excluded from rates', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-20T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [
+      { at: '2026-12-19T09:00:00+07:00', kind: 'incident', module: 'm', reason: 'old', recoveredBy: 'human' },
+      { at: '2026-12-20T09:00:00+07:00', kind: 'incident', module: 'm', reason: 'now', recoveredBy: 'auto', durationMs: 1000 },
+      { at: '2026-12-21T09:00:00+07:00', kind: 'human_touch', module: 'm', reason: 'future' },
+    ],
+  }, { now: Date.parse('2026-12-20T20:05:00+07:00') });
+  assert.equal(summary.recovery.incidents, 1);
+  assert.equal(summary.human.touches, 0);
+  assert.ok(summary.warnings.some((w) => /2 event ngoài kỳ snapshot/.test(w)));
+});
+
+test('scenario long snapshot gap warns low rate confidence', () => {
+  const summary = summarizeProgress({
+    snapshots: [
+      { at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 },
+      { at: '2026-12-21T20:00:00+07:00', level: 968, exp: 60, power: 160 },
+    ],
+    events: [],
+  }, { now: Date.parse('2026-12-21T20:05:00+07:00') });
+  assert.ok(summary.warnings.some((w) => /Đứt mẫu snapshot 36 giờ/.test(w)));
+  assert.notEqual(summary.confidence.level, 'cao');
+});
+
+test('scenario single snapshot many events: rates known, deltas unknown', () => {
+  const summary = summarizeProgress({
+    snapshots: [{ at: '2026-12-20T08:00:00+07:00', level: 968, exp: 0, power: 100 }],
+    events: [
+      { at: '2026-12-20T09:00:00+07:00', kind: 'incident', module: 'm', reason: 'a', recoveredBy: 'auto', durationMs: 1000 },
+      { at: '2026-12-20T10:00:00+07:00', kind: 'human_touch', module: 'm', reason: 'b' },
+    ],
+  }, { now: Date.parse('2026-12-20T10:05:00+07:00') });
+  assert.equal(summary.recovery.autoRatePct, 100);
+  assert.equal(summary.human.touches, 1);
+  assert.equal(summary.progress.exp.gained, null);
+  assert.equal(summary.confidence.level, 'thấp');
+});
+
+test('scenario zero snapshots with events: rates known, progress unknown', () => {
+  const summary = summarizeProgress({
+    snapshots: [],
+    events: [
+      { at: '2026-12-20T09:00:00+07:00', kind: 'incident', module: 'm', reason: 'a', recoveredBy: 'human' },
+      { at: '2026-12-20T10:00:00+07:00', kind: 'incident', module: 'm', reason: 'b', recoveredBy: 'auto', durationMs: 2000 },
+    ],
+  }, { now: Date.parse('2026-12-20T10:05:00+07:00') });
+  assert.equal(summary.recovery.incidents, 2);
+  assert.equal(summary.recovery.autoRatePct, 50);
+  assert.equal(summary.progress.power.delta, null);
+  assert.equal(summary.confidence.level, 'thấp');
 });

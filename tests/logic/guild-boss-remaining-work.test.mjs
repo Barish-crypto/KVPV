@@ -61,6 +61,15 @@ test('remainingWork reports warbond claimable', () => {
   assert.equal(item.deadlineMs, now + 3600000, 'scenario: warbond deadline = boss reset');
   assert.equal(item.nextAt, now + 60000, 'scenario: warbond claim retry nextAt');
   assert.equal(item.durationMs, 5000, 'warbond claim duration realistic');
+  assert.equal(item.expectedValue, 10, 'warbond EV');
   const rally = boss.remainingWork().items.find(x => x.id === 'fight-team-boss-rally');
   assert.equal(rally.nextAt, now + 20000, 'scenario: rally entry retry nextAt');
+  assert.equal(rally.expectedValue, 50, 'rally EV');
+  assert.equal(rally.actionable, false, 'entry retry not actionable now');
+  assert.ok(boss.status().remaining.total > 0, 'status remaining');
+  assert.ok(['ok','warn','bad'].includes(boss.status().health), 'health verdict');
+  assert.ok(boss.status().summaryLine.startsWith('guild-boss '), 'summary line');
+  const savedA1 = globalThis._Ba._a1; delete globalThis._Ba._a1;
+  assert.equal(boss.remainingWork().quality, 'unknown', 'scenario: model missing not ok');
+  globalThis._Ba._a1 = savedA1;
 });

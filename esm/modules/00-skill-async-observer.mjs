@@ -762,7 +762,7 @@ __esmLocal10=status;
  let suiteCache=null,suiteCacheAt=0;
  function suiteStatus(force=false){
    const nowMs=Date.now();
-   if(!force&&suiteCache&&nowMs-suiteCacheAt<1000)return suiteCache;
+   if(!force&&suiteCache&&nowMs-suiteCacheAt>=0&&nowMs-suiteCacheAt<1000)return suiteCache;
    const controllers={};
    for(const [name,key,args] of suiteControllers){
      const controller=W[key],readStatus=controller?.status;

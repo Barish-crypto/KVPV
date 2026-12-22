@@ -811,3 +811,39 @@ test('vòng 164: driftLevelOf biên', () => {
   assert.equal(driftLevelOf(0), 'none');
   assert.equal(driftLevelOf(200), 'critical');
 });
+
+test('vòng 165: drift critical planner không ready', () => {
+  const { plannerReadiness } = require('../../scripts/native-diff.cjs');
+  assert.equal(plannerReadiness({ driftScore: 270, driftLevel: 'critical', verdict: { level: 'broken' } }).ready, false);
+});
+
+test('vòng 166: cảnh báo critical chứa score', () => {
+  const { plannerDriftWarning } = require('../../scripts/native-diff.cjs');
+  assert.ok(plannerDriftWarning({ driftScore: 270, driftLevel: 'critical' }).includes('270'));
+});
+
+test('vòng 167: TAIL_EVIDENCE 5 đường pingZhi', () => {
+  const { TAIL_EVIDENCE } = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.keys(TAIL_EVIDENCE).length, 5);
+});
+
+test('vòng 168: ANCHOR_FREQ max Laya', () => {
+  const { ANCHOR_FREQ } = require('../../scripts/native-diff.cjs');
+  assert.equal(Math.max(...Object.values(ANCHOR_FREQ)), 10819);
+});
+
+test('vòng 169: AUX anchor gồm timer Laya', () => {
+  const { AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.ok(AUX_ANCHORS.includes('timer'));
+});
+
+test('vòng 171: manifest làn16 335 đường 3143 lượt (census tích hợp)', () => {
+  const m = require('../../docs/native-hooks.json');
+  assert.equal(m.distinctNativePaths, 335);
+  assert.equal(m.totalRefs, 3143);
+});
+
+test('vòng 172: topHooks 40 mục', () => {
+  const m = require('../../docs/native-hooks.json');
+  assert.equal(m.topHooks.length, 40);
+});

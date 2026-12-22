@@ -46,7 +46,7 @@ export function initialize(){
   function status(){
     const liveNow=Number(W._C?._Mn?._Cn?.currentID);
     const nowMs=Date.now();
-    if(statusMemo.value&&nowMs-statusMemo.at<25&&statusMemo.current===liveNow)
+    if(statusMemo.value&&nowMs-statusMemo.at>=0&&nowMs-statusMemo.at<25&&statusMemo.current===liveNow)
       return statusMemo.value;
     // Freeze: the memo object is handed to every caller for 25ms; one
     // caller mutating it (st.inside=...) would poison all scope gates.

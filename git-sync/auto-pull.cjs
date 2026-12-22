@@ -18,7 +18,7 @@ const {buildOpsStatus,maintenanceLockDecision}=require('../live/ops-state.cjs');
 fs.mkdirSync(stateDir,{recursive:true});
 function writeStatus(status,detail=''){
  const data={at:new Date().toISOString(),status,detail:String(detail).slice(0,1000)};
- try{fs.writeFileSync(statusFile,JSON.stringify(data,null,2)+'\n');}catch(_){}
+ try{fs.writeFileSync(statusFile+'.tmp',JSON.stringify(data,null,2)+'\n');fs.renameSync(statusFile+'.tmp',statusFile);}catch(_){}
  try{
    const line=`${data.at} ${data.status}: ${data.detail}\n`;
    if(fs.existsSync(logFile)&&fs.statSync(logFile).size>1048576)fs.renameSync(logFile,logFile+'.old');
@@ -33,7 +33,7 @@ function writeStatus(status,detail=''){
    const ops=buildOpsStatus({at:Date.now(),diskBuild:prev.diskBuild||'',commit:prev.commit||'',
      pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),
      extensionStamp:prev.extensionStamp||'',lastGitCheck:{status,at:Date.now()},hostPid:prev.hostPid||null,recoveryHistory:prev.recoveryHistory||[],updateCycleMs:prev.updateCycleMs??null,updateCycleHistory:prev.updateCycleHistory||[],hostBootMs:prev.hostBootMs??null,hostBootHistory:prev.hostBootHistory||[],planner:prev.planner||null,plannerHistory:prev.plannerHistory||[]});
-   fs.writeFileSync(opsFile,JSON.stringify(ops,null,2)+'\n');
+   fs.writeFileSync(opsFile+'.tmp',JSON.stringify(ops,null,2)+'\n');fs.renameSync(opsFile+'.tmp',opsFile);
  }catch(_){}
  console.log(data.at,status,data.detail);
 }

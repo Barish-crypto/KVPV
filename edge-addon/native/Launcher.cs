@@ -12,8 +12,12 @@ class KvpvNativeHost {
       string stateDir=Path.GetFullPath(Path.Combine(dir,"..","..",".kvpv-live"));
       Directory.CreateDirectory(stateDir);
       long at=DateTimeOffset.UtcNow.ToUnixTimeMilliseconds();
-      File.WriteAllText(Path.Combine(stateDir,"host-status.json"),
+      string tmp=Path.Combine(stateDir,"host-status.json.tmp");
+      File.WriteAllText(tmp,
         "{\"at\":"+at+",\"spawnError\":\""+reason+"\"}\n");
+      string dst=Path.Combine(stateDir,"host-status.json");
+      if(File.Exists(dst))File.Delete(dst);
+      File.Move(tmp,dst);
     } catch {}
   }
   static void Relay(Stream input,Stream output) {

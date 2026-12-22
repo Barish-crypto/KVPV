@@ -59,7 +59,7 @@ function approvalDecision({ remoteHead, env = {}, approvedFileContent = '', now 
     // shows up at the remote head months later. Timestamped lines carry
     // their own time; legacy bare lines fall back to the file mtime.
     const stamp = at >= 0 ? Number(line.slice(at + 1)) : approvedFileMtimeMs;
-    if (Number.isFinite(stamp) && stamp > 0 && now - stamp > APPROVAL_TTL_MS) {
+    if (Number.isFinite(stamp) && stamp > 0 && (now - stamp > APPROVAL_TTL_MS || stamp - now > 3600000)) {
       return { approved: false, via: 'approval_expired' };
     }
     return { approved: true, via: 'approved_file' };
@@ -109,16 +109,22 @@ function checkApproval(root, remoteHead, env = process.env) {
   return approvalDecision({ remoteHead, env, approvedFileContent: content, approvedFileMtimeMs: mtimeMs, autoOptIn: readAutoOptIn(root) });
 }
 
+function writeJsonAtomic(file, value) {
+  fs.writeFileSync(file + '.tmp', JSON.stringify(value, null, 2) + '\n');
+  fs.renameSync(file + '.tmp', file);
+}
+
 function recordPending(root, { from, to }) {
   try {
     fs.mkdirSync(stateDir(root), { recursive: true });
-    fs.writeFileSync(path.join(stateDir(root), 'pending-update.json'), JSON.stringify({
+    writeJsonAtomic(path.join(stateDir(root), 'pending-update.json'), {
       at: new Date().toISOString(),
       from: String(from || ''),
       pending: String(to || ''),
       approve: 'Auto-update is ON by default; this commit is pending only because the local kill switch is set. Run BAT_BAT_TU_CAP_NHAT.bat to re-enable auto-update, or DUYET_CAP_NHAT.bat to approve just this commit.'
-    }, null, 2) + '\n');
-  } catch (_) {}
+    });
+    return true;
+  } catch (_) { return false; }
 }
 
 function clearPending(root) {
@@ -161,8 +167,9 @@ function recordFailedUpdate(root, { sha, reason }) {
   };
   try {
     fs.mkdirSync(stateDir(root), { recursive: true });
-    fs.writeFileSync(failedFile(root), JSON.stringify(record, null, 2) + '\n');
-  } catch (_) {}
+    writeJsonAtomic(failedFile(root), record);
+    record.persisted = true;
+  } catch (_) { record.persisted = false; }
   return record;
 }
 
@@ -191,7 +198,7 @@ function consumeApproval(root, sha) {
   try { content = fs.readFileSync(file, 'utf8'); } catch (_) { return; }
   const kept = content.split(/\r?\n/).filter((line) => line.trim() && !shaMatches(line.trim().split('@')[0], sha));
   try {
-    if (kept.length) fs.writeFileSync(file, kept.join('\n') + '\n');
+    if (kept.length) { fs.writeFileSync(file + '.tmp', kept.join('\n') + '\n'); fs.renameSync(file + '.tmp', file); }
     else fs.unlinkSync(file);
   } catch (_) {}
 }

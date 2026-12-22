@@ -498,7 +498,7 @@ test('tình huống panel kẹt: status jobStuck khi job tuổi >5p', () => {
 
 test('summary thêm ghost=ghostReleases', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /timed=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.id\|\|'none'\} ghost=\$\{ghostReleases\}`/);
+  assert.match(fn, /timed=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.id\|\|'none'\} ghost=\$\{ghostReleases\} health=/);
 });
 
 test('tình huống lease cướp-trả: status deferredAgeMs', () => {
@@ -509,6 +509,46 @@ test('tình huống lease cướp-trả: status deferredAgeMs', () => {
 test('health warn khi jobStuck', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
   assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok',/);
+});
+
+test('tình huống remainingWork lệch server: status serverDriftMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /serverDriftMs:serverMs\(\)-Date\.now\(\),/);
+});
+
+test('summary thêm health', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /ghost=\$\{ghostReleases\} health=\$\{unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok'\} drift=/);
+});
+
+test('tình huống quest xong panel chưa cập nhật: status unknownOldestMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /unknownOldestMs:unknownSince\.size\?now\(\)-Math\.min\(\.\.\.unknownSince\.values\(\)\):null,/);
+});
+
+test('summary thêm drift', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /health=\$\{unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok'\} drift=\$\{serverMs\(\)-Date\.now\(\)\} unknown=/);
+});
+
+test('tình huống lượt hết nửa chừng: status blocksLongestMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /blocksLongestMs:Object\.keys\(blocks\)\.length\?Math\.max\(\.\.\.Object\.values\(blocks\)\)-now\(\):null,/);
+});
+
+test('summary thêm unknown', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /drift=\$\{serverMs\(\)-Date\.now\(\)\} unknown=\$\{unknownSince\.size\} next=/);
+});
+
+test('tình huống timed chen: status nextTimedInMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /nextTimedInMs:rwItems\.filter\(i=>i\.rank===5\)\.length\?Math\.min\(\.\.\.rwItems\.filter\(i=>i\.rank===5\)\.map\(i=>i\.releaseAt\)\)-now\(\):null,/);
+});
+
+test('summary thêm next', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /unknown=\$\{unknownSince\.size\} next=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.id\|\|'none'\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

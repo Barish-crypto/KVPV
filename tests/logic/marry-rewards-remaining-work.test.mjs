@@ -40,6 +40,10 @@ assert.ok(rewards);
 
 test('remainingWork reports season reward actionable', () => {
   const rw = rewards.remainingWork();
+  assert.equal(rw.quality, 'ok');
+  const savedYo = globalThis._Ba._Yo; delete globalThis._Ba._Yo;
+  assert.equal(rewards.remainingWork().quality, 'unknown', 'scenario: model missing not ok');
+  globalThis._Ba._Yo = savedYo;
   const item = rw.items.find(x => x.id === 'marry-season');
   assert.ok(item, 'season item present');
   assert.equal(item.state, 'actionable');
@@ -51,6 +55,12 @@ test('remainingWork reports season reward actionable', () => {
   const pend = rw.items.find(x => x.id === 'marry-pending');
   assert.ok(pend && pend.nextAt === now + 30000, 'scenario: marry ACK wait nextAt');
   assert.equal(daily.durationMs, 5000, 'scenario: marry claim duration realistic');
+  assert.equal(daily.expectedValue, 10, 'scenario: marry claim EV');
+  assert.equal(daily.actionable, false, 'exhausted not actionable');
+  assert.ok(daily.slackMs > 0, 'slack present');
+  assert.ok(rewards.status().remaining.total > 0, 'status remaining');
+  assert.ok(['ok','warn','bad'].includes(rewards.status().health), 'health verdict');
+  assert.ok(rewards.status().summaryLine.startsWith('marry '), 'summary line');
   const rankItem = rw.items.find(x => x.id === 'marry-rank:3');
   assert.ok(rankItem);
   assert.equal(daily.deadlineMs, RealDate.UTC(2026, 11, 20, 17, 0, 0), 'scenario: planner knows VN day-end deadline');

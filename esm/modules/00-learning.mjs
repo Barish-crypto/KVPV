@@ -81,6 +81,9 @@ export function initialize(){
  const observe=__captureESMFunction((__esmLocal1=((input)=>{
    const domain=keyOf(input?.domain),context=keyOf(input?.context)||'default',arm=keyOf(input?.arm);
    const reward=Number(input?.reward);
+   // Fail mạng (vòng 83): disconnect không phải lỗi cơ chế,
+   // không học reward đó. Caller gắn cause:'network'.
+   if(input?.cause==='network'){S.networkSkips=(S.networkSkips||0)+1;return {ok:false,reason:'network_cause'};}
    if(!S.enabled||input?.confirmed!==true||!DOMAINS.has(domain)||!arm||!Number.isFinite(reward)){
      S.rejected++;return {ok:false,reason:!S.enabled?'disabled':input?.confirmed!==true?'unconfirmed':!DOMAINS.has(domain)?'domain_not_allowed':'invalid'};
    }
@@ -253,8 +256,11 @@ export function initialize(){
    if(input?.currency)for(const [cid,field] of Object.entries(CURRENCY_IDS)){const v=Number(input.currency[cid]);if(Number.isFinite(v)&&input[field]===undefined)input={...input,[field]:v};}let present=0;
    for(const f of PERCEIVE_FIELDS){const v=Number(input?.[f]);if(Number.isFinite(v)){snap[f]=v;present++;}}
    if(input?.sceneType!==undefined)snap.sceneType=keyOf(input.sceneType);
+   // Hai acc (vòng 87): actorId đổi = tab/acc khác, không trộn học.
+   if(input?.actorId!==undefined)snap.actorId=keyOf(input.actorId);
    const prev=S.perception;const deltas={};const anomalies=[];
    if(prev)for(const f of PERCEIVE_FIELDS)if(snap[f]!==undefined&&prev[f]!==undefined&&snap[f]!==prev[f])deltas[f]=snap[f]-prev[f];
+   if(prev?.actorId&&snap.actorId&&prev.actorId!==snap.actorId)anomalies.push('actor_changed');
    if(deltas.ingot<0||deltas.jade<0)anomalies.push('currency_decrease'); // watchdog 02 vẫn là chủ halt
    if(snap.hpMax>0&&snap.hp/snap.hpMax<0.2)anomalies.push('hp_low');
    if(snap.bagFree!==undefined&&snap.bagFree<=5)anomalies.push('bag_almost_full'); // ngưỡng dung luyện rank7 (Abigail 21/12 tối)
@@ -262,6 +268,7 @@ export function initialize(){
    S.perception=snap;S.perceptionHistory.push(snap);
    if(S.perceptionHistory.length>288)S.perceptionHistory.splice(0,S.perceptionHistory.length-288);
    scheduleSave();
+   snap.anomalies=anomalies;
    return {ok:true,completeness:present/PERCEIVE_FIELDS.length,deltas,anomalies,snapshot:snap};
  })),"perceive");
  // 2) Mục tiêu dài hạn tự đặt + phân rã: tiến độ và ETA từ tốc độ đo thật
@@ -548,17 +555,25 @@ export function initialize(){
      // tích hợp thấy cần phân loại, vẫn observe-only.
      (status().frequentUnknown?` · frequentUnknown ${status().frequentUnknown}`:'')+
      (Object.values(S.arms).some(a=>(a.vol||0)>=1)?` · drift ${Object.values(S.arms).filter(a=>(a.vol||0)>=1).length}`:'')+
-     (plannerFeed([]).alerts.length?` · alerts ${plannerFeed([]).alerts.join(',')}`:'');
+     (plannerFeed([]).alerts.length?` · alerts ${plannerFeed([]).alerts.join(',')}`:'')+
+     (plannerFeed([]).feedHealth!=='ok'?` · feed ${plannerFeed([]).feedHealth}`:'');
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
  // (actor/account/token/uid/id dài) đệ quy, cap 200 mục.
+ let exporting=false;
  const exportJournal=()=>{
+   // Guard đệ quy (vòng 91): export gọi summary/selfTest/plannerFeed.
+   if(exporting)return {v:2,recursive:true};
+   exporting=true;
+   try{return exportJournalInner();}finally{exporting=false;}
+ };
+ const exportJournalInner=()=>{
    const redact=v=>{
      if(Array.isArray(v))return v.map(redact);
      if(v&&typeof v==='object'){const out={};
        for(const [k,val] of Object.entries(v)){
-         if(/actor|account|token|uid|distinct|device/i.test(k))continue;
+         if(/actor|account|token|uid|distinct|device|openid|roleid|serverid/i.test(k))continue;
          out[k]=redact(val);}
        return out;}
      if(typeof v==='string'&&/^\d{10,}$/.test(v))return '[redacted-id]';
@@ -611,6 +626,8 @@ export function initialize(){
        if(jobs.every(j=>j.learnedValue===null||j.valueConfidence<0.1))return null;
        // Meta shift (vòng 78): số học cũ không còn tin, không gợi ý.
        if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)return null;
+       // Stale (vòng 85): học cũ >7 ngày không gợi ý.
+       if(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)return null;
        return jobs.filter(j=>j.learnedValue!==null).sort((a,b)=>score(b)-score(a))[0]?.id||null;})(),
      perception:S.perception,unknownDiscoveries:status().unknownDiscoveries,
      // Mẫu kẹt hiện tại (vòng 51): planner tránh/deprioritize việc
@@ -622,6 +639,7 @@ export function initialize(){
      // Đổi map giữa chừng (vòng 66): mapId hiện tại để planner
      // không dùng số học map cũ cho map mới.
      mapId:S.perception?.mapId??null,
+     actorId:S.perception?.actorId??null,
      // Map/job chưa từng học (vòng 68): coldStart khi không job nào
      // có learnedValue — planner biết đang mù số học.
      coldStart:jobs.length>0&&jobs.every(j=>j.learnedValue===null),
@@ -635,7 +653,11 @@ export function initialize(){
      // không có version marker trong client nên suy từ reward.
      metaShift:Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3,
      // Feed health (vòng 80): một nhãn cho planner/monitor.
-     feedHealth:status().signalHealth==='noisy'?'noisy':(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)?'meta-shift':'ok',
+     // Dữ liệu cũ (vòng 84): arm mới nhất >7 ngày = stale.
+     newestArmAt:Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0),
+     networkSkips:S.networkSkips||0,
+     actorChanged:!!(S.perception?.anomalies||[]).includes('actor_changed'),
+     feedHealth:status().signalHealth==='noisy'?'noisy':(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)?'meta-shift':(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)?'stale':'ok',
      // Alert gộp (vòng 72): planner đọc một mảng thay vì nhiều cờ.
      alerts:[...(S.perception?.bagFree!==undefined&&S.perception.bagFree<=5?['bag']:[]),
        ...(S.perception?.hpMax>0&&S.perception.hp/S.perception.hpMax<0.2?['hp']:[]),
@@ -671,6 +693,8 @@ export function initialize(){
    add('planner_feed_v1',plannerFeed([]).v===1);
    add('planner_alerts_bool',typeof plannerFeed([]).bagAlert==='boolean'&&typeof plannerFeed([]).hpAlert==='boolean');
    add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta'].includes(a)));
+   add('feed_health_label',['ok','noisy','meta-shift','stale'].includes(plannerFeed([]).feedHealth));
+   add('network_skips_counted',Number.isFinite(S.networkSkips||0));
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({

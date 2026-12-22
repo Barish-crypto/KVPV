@@ -63,6 +63,8 @@ prev?.stop?.();
 const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
 const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+function isFarKind(kind){return FAR_KINDS.has(kind);}
+function isKeeperKind(kind){return isFarKind(kind)||kind==='EXPEDITION'||kind==='ALL_BOSS';}
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
 function crystalMap(){const into=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
@@ -73,7 +75,7 @@ function keeperScope(scope){
  // 20:02, TQ #2998 distance 0): returning false here let native chase pin
  // the actor on the wave mob core and the wave-mob fallback never ran.
  // keeperScope is local to this module; cast/target choice untouched.
- if(scope?.inside===true||scope?.physical)return ['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION','ALL_BOSS'].includes(scope.effectiveKind??scope.kind);
+ if(scope?.inside===true||scope?.physical)return isKeeperKind(scope.effectiveKind??scope.kind);
  if(crystalMap())return false;
  const live=Number(W._C?._Mn?._Cn?.currentID),entry=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
  return scope?.kind==='OUTSIDE'&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&
@@ -88,7 +90,7 @@ function targetEligible(scope,target){
  return scope?.inside===true?__getKVPV3()?.eligible?.(target)===true:keeperScope(scope);
 }
 function farStandStill(scope){
- return ['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.effectiveKind??scope?.kind)&&
+ return isFarKind(scope?.effectiveKind??scope?.kind)&&
    W.KVPV_MOVE_ATTACK?.standStill?.()===true;
 }
 function holdDistance(scope,target,currentDistance){

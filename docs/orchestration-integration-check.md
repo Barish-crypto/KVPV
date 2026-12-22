@@ -51,3 +51,8 @@ Full suite on merge tree + live verify still owed.
 All 5 merge-tree failures reproduce at base d0b9972e before lane11
 merge (targeted run): economy spend invariants x4 + far-ring
 silent dispatch x1. Planner merge adds 0 new failures.
+
+## Round 70 summary
+
+70 rounds, harness 67 tests, scenario chain rounds 55-69 pins every
+rank band lease/planner behavior. Live verify still owed.

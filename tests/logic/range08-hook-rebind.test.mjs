@@ -6,8 +6,8 @@ const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', impo
 // through the hook chain, not demand a manual refresh forever.
 test('bind rebinds after escalating grace instead of refresh demand', () => {
   assert.doesNotMatch(src, /refresh before resuming/);
-  assert.match(src, /const grace=Math\.min\(30000,2000\*2\*\*Math\.min\(Number\(ST\.hookRebinds\)\|\|0,4\)\);/);
-  assert.match(src, /ST\.hookRebinds=\(Number\(ST\.hookRebinds\)\|\|0\)\+1;/);
+  assert.match(src, /const grace=Math\.min\(30000,2000\*2\*\*Math\.min\(num0\(ST\.hookRebinds\),4\)\);/);
+  assert.match(src, /ST\.hookRebinds=\(num0\(ST\.hookRebinds\)\)\+1;/);
   const grace = r => Math.min(30000, 2000 * 2 ** Math.min(r, 4));
   assert.deepEqual([0, 1, 2, 3, 4, 9].map(grace), [2000, 4000, 8000, 16000, 30000, 30000]);
 });

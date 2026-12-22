@@ -119,6 +119,13 @@ export function initialize(){
   // on `not_tianquan_boss`, HitRun yields to Skill Package, and the only native target
   // search lived in the Tru Tien branch. Keep one bounded re-acquire path.
   const FAR_RING_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+  function isFarRingKind(kind){return kind==='THIEN'+'_QUAN'||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN';}
+  function isSkillMode(mode){return mode===MODE.BOSS_SKILL||mode===MODE.BOSS_SKILL_SCAN;}
+  function isTowerKind(kind){return kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN'||kind==='TRU_TIEN';}
+  function isBossMode(mode){return mode===MODE.BOSS||mode===MODE.BOSS_TH||isSkillMode(mode);}
+  function tailHistory(n){const out=[],h=S.history;
+    for(let i=Math.max(0,h.length-n);i<h.length;i++)out.push(h[i]);return out;}
+  function copyHistory(){const out=[];for(const v of S.history)out.push(v);return out;}
   let lastFarTargetSearchAt=-Infinity,farTargetSearches=0,lastFarForcedKey='';
   // A target that never becomes eligible used to get a fresh re-select key on
   // every watchdog pass (`/farWatchdogRecoveries`) and spun forever. Bound the
@@ -277,7 +284,7 @@ __esmLocal4=releaseEntryMove;
 
       const tianQuanRing=scope?.kind==='THIEN'+'_QUAN'&&__getKVPV7()?.basicRangeProbeGoal?.()==null&&
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
-      const farStandStill=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(scope?.kind)&&
+      const farStandStill=isFarRingKind(scope?.kind)&&
         W.KVPV_MOVE_ATTACK?.standStill?.()===true;
       // Chỉ 3 map far-ring giữ khoảng cách; wave mob cũng không được kéo ra khỏi vòng.
       const stageHold=farStandStill&&scope?.inside===true;
@@ -359,7 +366,7 @@ __esmLocal5=guardEntryMove;
   function syncTowerBoss(){
 
     const scope=__getKVPV2()?.status?.();
-    if(!['LINH'+'_LUNG','PHU'+'_VAN','TRU_TIEN'].includes(scope?.kind))return;
+    if(!isTowerKind(scope?.kind))return;
     if(String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN')return;
 
     if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true)return;
@@ -668,7 +675,7 @@ __esmLocal10=watchMap;
   // authority: a stale live monster from the previous wave is not a valid Boss
   // target and must not freeze the ring forever.
   function reacquireFarTarget(scope,target,reason,options={}){
-    if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
+    if(!scope||scope.inside!==true||!isFarRingKind(String(scope.kind??'')))return false;
     const force=options.force===true,forcedKey=String(options.forceKey??'');
     // A floor/wave change is a new target generation. Linh Lung / Phù Văn only
     // have a loose type-1 gate, so a leftover live monster would otherwise stay
@@ -737,7 +744,7 @@ __esmLocal10=watchMap;
   // reason; re-applying the package keeps the basic/Tuyet Hoc cycle continuous
   // instead of depending on the exact stall reason seen by the watchdog.
   function rearmFarSkillPackage(scope,actions){
-    if(!scope||!FAR_RING_KINDS.includes(String(scope.kind??'')))return false;
+    if(!scope||!isFarRingKind(String(scope.kind??'')))return false;
     const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.kind)??305);
     try{
       const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(String(scope.kind),goal);
@@ -1015,7 +1022,7 @@ __esmLocal10=watchMap;
   // owner and native target directly, bounded by the watchdog cooldown.
   function observeFarCastWatchdog(){
     const scope=__getKVPV2()?.status?.();
-    if(!scope||scope.inside!==true||!FAR_RING_KINDS.includes(String(scope.kind??'')))return;
+    if(!scope||scope.inside!==true||!isFarRingKind(String(scope.kind??'')))return;
     if(String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN'&&scope.kind!=='THIEN_QUAN'){
       resetFarWatchdog('scope_lock');return;
     }
@@ -1320,7 +1327,7 @@ __esmLocal17=cleanState;
 
       bossAutoState:z.auto?.lastMode??null,bossAutoBlocked:z.auto?.lastBlocked??null,bossAutoError:z.auto?.lastError??'',
 
-      bossDistanceTarget:[MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(S.mode)?z.long?.goalDistance??null:S.mode===MODE.BOSS_TH?z.th?.goalDistance??null:null,
+      bossDistanceTarget:isSkillMode(S.mode)?z.long?.goalDistance??null:S.mode===MODE.BOSS_TH?z.th?.goalDistance??null:null,
 
       tuyetHocOnly:S.mode===MODE.BOSS_TH&&z.th?.enabled===true||(z.long?.running===true&&!z.long?.interleavedBasic&&!z.long?.basicOnly&&!z.long?.tianQuanFiveBasics?.enabled),tuyetHocConfirmed:z.th?.confirmedTH??0,
 
@@ -1357,7 +1364,7 @@ __esmLocal17=cleanState;
         thCasts:farThCastCount,castAttempts:farCastAttempts,
         rotationCasts:farCastAttempts,rotationAttached:lastFarCastAt>=0},
 
-      errors:S.errors,lastError:S.lastError,history:S.history.slice(-8),
+      errors:S.errors,lastError:S.lastError,history:tailHistory(8),
 
       note:'BOSS_SKILL_SCAN probes native Tuyet Hoc at the configured distance (default 302) to measure cast+hit; BOSS_SKILL only uses independently confirmed skills at the configured distance. If none verified, it waits. Range override never guarantees server reach.'};
 
@@ -1462,7 +1469,7 @@ __esmLocal20=stop;
 
     if(target===MODE.BOSS_TH && !__getKVPV8()?.start)return failStart('Thiếu TUYET HOC FAR');
 
-    if(([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)) && !__getKVPV7()?.start)return failStart('Thiếu bộ điều khiển Skill Package');
+    if((isSkillMode(target)) && !__getKVPV7()?.start)return failStart('Thiếu bộ điều khiển Skill Package');
 
     if(target===MODE.BOSS_SKILL){
 
@@ -1476,7 +1483,7 @@ __esmLocal20=stop;
 
     }
 
-    if([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)){
+    if(isSkillMode(target)){
 
       watchMap(target);
 
@@ -1491,7 +1498,7 @@ __esmLocal20=stop;
 
     // An idempotent command never destroys an active session.
 
-    const z=inspect(),skillTarget=[MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target);
+    const z=inspect(),skillTarget=isSkillMode(target);
 
     if(previous===target &&
 
@@ -1516,7 +1523,7 @@ __esmLocal20=stop;
 
     try{
 
-      if([MODE.BOSS,MODE.BOSS_TH,MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)){
+      if(isBossMode(target)){
 
         // All Boss safety decisions remain with the original HitRun controller.
 
@@ -1525,10 +1532,10 @@ __esmLocal20=stop;
           if(typeof __getKVPV6().setTrialRange==='function'){
             // One scope probe + one 08 status instead of 2+2 full calls.
             const scopeKind=__getKVPV2()?.status?.()?.kind;
-            const pkg=[MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)&&!FAR_RING_KINDS.includes(String(scopeKind??''))
+            const pkg=isSkillMode(target)&&!isFarRingKind(String(scopeKind??''))
               ?__getKVPV7().status(false):null;
-            __getKVPV6().setTrialRange([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target)
-              ?(FAR_RING_KINDS.includes(String(scopeKind??''))?tqDistance(scopeKind)+5
+            __getKVPV6().setTrialRange(isSkillMode(target)
+              ?(isFarRingKind(String(scopeKind??''))?tqDistance(scopeKind)+5
                 :Number(pkg?.requestedDistance??pkg?.goalDistance??302)+10):281);
           }
 
@@ -1556,7 +1563,7 @@ __esmLocal20=stop;
           if(ar?.enabled!==true)throw Error('Boss auto-arm chưa bật');
         }
 
-        if([MODE.BOSS_SKILL,MODE.BOSS_SKILL_SCAN].includes(target))__getKVPV7().sync?.();
+        if(isSkillMode(target))__getKVPV7().sync?.();
 
         S.reason=target===MODE.BOSS_SKILL_SCAN?'Skill Package SCAN: thử kỹ năng native ở khoảng cách cấu hình, ghi nhận sát thương':target===MODE.BOSS_SKILL?'Skill Package STRICT: chỉ dùng chiêu có >=2 hit xác nhận ở khoảng cách đã đo, không có thì chờ':target===MODE.BOSS_TH?'Boss chỉ dùng Tuyệt Học 1001..1008, đứng xa 280.4 khi FIGHT':'Boss combo gốc; HP <=35% chạy vòng ngoài tầm, đầy 100% mới đánh tiếp';
 
@@ -1598,12 +1605,12 @@ __esmLocal22=armTianQuan;
     // Gate checks only need mode/history/combatRunning; full status()
     // inspect()s seven sub-controllers' full status trees.
     statusLite:()=>({mode:S.mode,pendingTianQuanMode:scopedMode,autoMaintain:!!scopedMode,
-      actorValid:valid(),reason:cleanState(),history:S.history.slice(-8),
+      actorValid:valid(),reason:cleanState(),history:tailHistory(8),
       combatRunning:(__getKVPV7()?.statusLite?.()?.running===true)||
         ((__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running===true)}),
     syncMap,armTianQuan,
 
-    modes:MODE,history:__captureESMFunction((__esmLocal23=(()=>S.history.slice())),"history")});
+    modes:MODE,history:__captureESMFunction((__esmLocal23=(()=>copyHistory())),"history")});
 
   try{__getKVPV5()?.stop?.('Reload integrated FULL');}catch(_){__getKVPV12()?.diagnostics?.record(_);}
 

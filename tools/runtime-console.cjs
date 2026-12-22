@@ -1526,7 +1526,8 @@ function makeHarness(options = {}) {
             id: item.id, state: item.state, reason: item.reason, rank: item.rank ?? null,
             slackMs: item.slackMs ?? null, feasible: item.feasible ?? null, nextAt: item.nextAt ?? null,
             releaseAt: item.releaseAt ?? null, deadlineAt: item.deadlineAt ?? null,
-            durationMs: item.durationMs ?? null, ev: item.ev ?? null
+            durationMs: item.durationMs ?? null, ev: item.ev ?? null,
+            attempts: item.attempts ?? null, confirmed: item.confirmed ?? null
           })) };
         } catch (error) { return { error: String(error?.message || error) }; }
       })(),

@@ -1079,3 +1079,87 @@ test('round90 scenario: ops-status write is atomic', () => {
   assert.ok(host.includes("opsFile+'.tmp'"));
   assert.ok(host.includes('renameSync'));
 });
+
+test('round91 scenario: host-status write atomic in launcher', () => {
+  const cs = read('edge-addon/native/Launcher.cs');
+  assert.ok(cs.includes('host-status.json.tmp'));
+  assert.ok(cs.includes('File.Move'));
+});
+
+test('round92 scenario: pending and failed writes atomic', () => {
+  const src = read('live/update-approval.cjs');
+  assert.ok(src.includes('function writeJsonAtomic'));
+  assert.ok((src.match(/writeJsonAtomic\(/g) || []).length >= 3);
+});
+
+test('round93 scenario: approval and git-sync status writes atomic', () => {
+  assert.ok(read('live/approve-update.cjs').includes("file + '.tmp'"));
+  assert.ok(read('live/update-approval.cjs').includes("file + '.tmp'"));
+  assert.ok(read('git-sync/auto-pull.cjs').includes("'.tmp'"));
+});
+
+test('round94 scenario: pending write failure is visible to caller', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { recordPending } = require('../../live/update-approval.cjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-pending-'));
+  try {
+    assert.equal(recordPending(dir, { from: 'a'.repeat(40), to: 'b'.repeat(40) }), true);
+    const file = path.join(dir, '.kvpv-live');
+    fs.rmSync(file, { recursive: true }); fs.writeFileSync(file, 'x');
+    assert.equal(recordPending(dir, { from: 'a'.repeat(40), to: 'b'.repeat(40) }), false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('round95 scenario: failed write failure visible via persisted flag', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { recordFailedUpdate } = require('../../live/update-approval.cjs');
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-failed-'));
+  try {
+    assert.equal(recordFailedUpdate(dir, { sha: 'a'.repeat(40), reason: 'x' }).persisted, true);
+    const file = path.join(dir, '.kvpv-live');
+    fs.rmSync(file, { recursive: true }); fs.writeFileSync(file, 'x');
+    assert.equal(recordFailedUpdate(dir, { sha: 'a'.repeat(40), reason: 'x' }).persisted, false);
+  } finally { fs.rmSync(dir, { recursive: true, force: true }); }
+});
+
+test('round96: updater surfaces quarantine persistence', () => {
+  assert.ok(read('live/git-autoupdate.cjs').includes('persisted:failed?failed.persisted:false'));
+});
+
+test('round97 scenario: doctor flags stale tmp leftovers', () => {
+  assert.ok(read('live/doctor.cjs').includes('tmpLeftover'));
+});
+
+test('round98 scenario: host cleans stale tmp on start', () => {
+  assert.ok(read('edge-addon/native/host.cjs').includes('cleanStaleTmp'));
+});
+
+test('round99 scenario: ops-status write failures counted', () => {
+  const host = read('edge-addon/native/host.cjs');
+  assert.ok(host.includes('opsWriteFailures++'));
+  assert.ok(host.includes('opsWriteFailures,'));
+});
+
+test('round100 scenario: ops write failures warn in health', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.equal(opsHealthSummary({ opsWriteFailures: 0 }).level, 'ok');
+  const h = opsHealthSummary({ opsWriteFailures: 2 });
+  assert.equal(h.level, 'warn');
+  assert.ok(h.line.includes('ghi ops-status'));
+  assert.ok(read('edge-addon/native/host.cjs').includes('opsWriteFailures})'));
+});
+
+test('round101 scenario: future-dated pending flags clock skew', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const now = Date.parse('2026-12-22T00:00:00Z');
+  const h = opsHealthSummary({ pending: { sha: 'abc', at: '2026-12-23T00:00:00Z' }, now });
+  assert.equal(h.level, 'warn');
+  assert.ok(h.line.includes('đồng hồ'));
+});
+
+test('round102 scenario: future approval stamp does not bypass TTL', () => {
+  const { approvalDecision } = require('../../live/update-approval.cjs');
+  const sha = 'a'.repeat(40); const now = 1000000000000;
+  assert.equal(approvalDecision({ remoteHead: sha, approvedFileContent: sha + '@' + (now + 86400000), now }).approved, false);
+  assert.equal(approvalDecision({ remoteHead: sha, approvedFileContent: sha + '@' + (now - 60000), now }).approved, true);
+});

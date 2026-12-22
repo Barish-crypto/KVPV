@@ -541,3 +541,9 @@ test('transform remainingWork source pin', () => {
   assert.match(transformSrc, /owner:'transform'/);
   assert.match(transformSrc, /actionable:!/);
 });
+
+test('silentLane helper is single source', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /function silentLane\(k\)/);
+  assert.match(src, /lanes\.some\(k=>silentLane\(k\)\)/);
+});

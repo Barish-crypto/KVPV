@@ -359,6 +359,103 @@ function classify(harness, snapshot) {
       failures.push({ kind: 'manual_overlay_auto_enter',
         detail: `${item.id} reason=${item.reason}` });
   }
+  // Rank-order invariant: daily trial rank 6 sits only below big
+  // timed events rank 5. Trial holding while a rank-5 event is
+  // actionable with slack <15m means the event will be missed.
+  const trialHolding = plannerDecisions.some(decision =>
+    decision.signal === 'daily_trial' && decision.action === 'hold');
+  const urgentBigEvent = dailyItems.some(item => item.state === 'actionable'
+    && item.rank === 5 && Number.isFinite(item.slackMs) && item.slackMs < 15 * 60_000);
+  if (trialHolding && urgentBigEvent)
+    failures.push({ kind: 'trial_blocks_big_event',
+      detail: 'daily_trial hold trong khi big event rank5 slack<15m' });
+  // Hard-rank invariant: EV orders within a rank band, never across
+  // it. Farm rank 40 actionable while daily rank 30 sits deferred
+  // for an EV reason means EV broke Abigail's rank order.
+  const farmActionable = dailyItems.some(item => item.state === 'actionable' && item.rank >= 40);
+  const dailyDeferredByEv = dailyItems.some(item => item.state === 'deferred'
+    && item.rank <= 30 && /ev|value/.test(String(item.reason || '')));
+  if (farmActionable && dailyDeferredByEv)
+    failures.push({ kind: 'ev_breaks_hard_rank',
+      detail: 'farm rank>=40 actionable trong khi daily rank<=30 deferred vì EV' });
+  // Safety invariant: rank 0 (disconnect/spending/context) beats
+  // every band even at EV 0. Safety deferred while an event or trial
+  // stays actionable means the lease order inverted.
+  const safetyDeferred = dailyItems.some(item => item.rank === 0
+    && (item.state === 'deferred' || item.state === 'unknown'));
+  const eventActionable = dailyItems.some(item => item.state === 'actionable'
+    && item.rank >= 5 && item.rank <= 6);
+  if (safetyDeferred && eventActionable)
+    failures.push({ kind: 'safety_blocked_by_event',
+      detail: 'rank0 deferred trong khi event/trial actionable' });
+  // Shield-phase invariant: boss HP still >30s by design (shield)
+  // must read as stallRisk/stallImminent, not fire farm-stall heal
+  // exit. A boss whose HP really drops is never cut either.
+  const watchdog = snapshot?.combat?.stallWatchdog;
+  if (watchdog?.shieldPhase === true
+      && /farm_stall|stall_heal|stall_exit/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'shield_phase_cut_by_stall',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Lease-thrash invariant: same signal alternating hold/yield 4+
+  // times in planner history means two same-rank jobs keep stealing
+  // the scene lease from each other instead of one finishing.
+  const bySignal = new Map();
+  for (const decision of plannerDecisions) {
+    if (!decision.signal || !decision.action) continue;
+    const rows = bySignal.get(decision.signal) || [];
+    rows.push(decision.action);
+    bySignal.set(decision.signal, rows);
+  }
+  for (const [signal, actions] of bySignal) {
+    let flips = 0;
+    for (let i = 1; i < actions.length; i++) if (actions[i] !== actions[i - 1]) flips++;
+    if (flips >= 4)
+      failures.push({ kind: 'scene_lease_thrash', detail: `${signal} flips=${flips}` });
+  }
+  // Silent-cast streak invariant: one swallowed cast is noise, a
+  // streak of 5+ without a 1039 signal while combat claims running
+  // is the live cast-freeze. Streak resets on a real cast signal.
+  const silentStreak = Number(snapshot?.combat?.silentStreak
+    ?? snapshot?.combat?.stallWatchdog?.silentStreak);
+  if (Number.isFinite(silentStreak) && silentStreak >= 5
+      && snapshot?.combat?.running !== false)
+    failures.push({ kind: 'cast_silent_streak', detail: `silentStreak=${silentStreak}` });
+  // Late-entry invariant: big events reserve 5-20m ahead. A rank-5
+  // event still not entered with slack under 2m means reserve/entry
+  // failed and the slot is about to be missed.
+  for (const item of dailyItems) {
+    if (item.state === 'actionable' && item.rank === 5
+        && Number.isFinite(item.slackMs) && item.slackMs < 2 * 60_000
+        && /not_entered|window_open/.test(String(item.reason || '')))
+      failures.push({ kind: 'event_entry_late',
+        detail: `${item.id} slack=${Math.round(item.slackMs / 1000)}s reason=${item.reason}` });
+  }
+  // Companion silent-lane invariant: attempts>=10 with confirmed=0
+  // is a silent cast lane; it must back off (nextAt pushed +60s),
+  // not stay actionable for immediate planner retry.
+  for (const item of dailyItems) {
+    if (item.state === 'actionable'
+        && Number(item.attempts) >= 10 && Number(item.confirmed) === 0
+        && Number.isFinite(snapshot?.at)
+        && (!Number.isFinite(item.nextAt) || item.nextAt <= snapshot.at))
+      failures.push({ kind: 'silent_lane_immediate_retry',
+        detail: `${item.id} attempts=${item.attempts} confirmed=0` });
+  }
+  // Bag-full invariant: smelt_bag_full rank 7 smelts in place even
+  // mid pair-boss, without leaving room/spot. Rank-7 smelt deferred
+  // while farm/train stays actionable means bag will stick the bot.
+  const smeltDeferred = dailyItems.some(item => item.rank === 7
+    && item.state === 'deferred' && /smelt|bag/.test(String(item.id + item.reason)));
+  const farmActionable2 = dailyItems.some(item => item.state === 'actionable' && item.rank >= 40);
+  if (smeltDeferred && farmActionable2)
+    failures.push({ kind: 'smelt_bag_full_deferred',
+      detail: 'smelt rank7 deferred trong khi farm actionable' });
+  // Thien Quan shuttle invariant: with no real boss target the
+  // character holds position at the 305 ring, never shuttles back
+  // and forth or targets wave monsters instead of the boss.
+  if (/shuttle|no_boss_target_moving|wave_target/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'thienquan_shuttle_no_target',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

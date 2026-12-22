@@ -1839,3 +1839,182 @@ test('qa round98: manual overlay session and Thien Quan auto are fine', () => {
   ]}});
   assert.ok(!kinds.includes('manual_overlay_auto_enter'), kinds.join(','));
 });
+
+test('qa round99: trial holding over urgent big event is caught', () => {
+  const kinds = plannerClassify({
+    __planner: { history: [{ signal: 'daily_trial', rank: 6, action: 'hold', progressing: true }] },
+    __dailyWork: { quality: 'ok', items: [
+      { id: 'dinhcao', state: 'actionable', rank: 5, reason: 'window_open', slackMs: 600000 }
+    ]}
+  });
+  assert.ok(kinds.includes('trial_blocks_big_event'), kinds.join(','));
+});
+
+test('qa round99: trial holding with no urgent big event is fine', () => {
+  const kinds = plannerClassify({
+    __planner: { history: [{ signal: 'daily_trial', rank: 6, action: 'hold', progressing: true }] },
+    __dailyWork: { quality: 'ok', items: [
+      { id: 'dinhcao', state: 'actionable', rank: 5, reason: 'window_later', slackMs: 3600000 },
+      { id: 'quest', state: 'actionable', rank: 30, reason: 'remaining', slackMs: 600000 }
+    ]}
+  });
+  assert.ok(!kinds.includes('trial_blocks_big_event'), kinds.join(','));
+});
+
+test('qa round100: high-EV farm over deferred daily is caught', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'farm', state: 'actionable', rank: 40, ev: 999, reason: 'progressing', slackMs: 3600000 },
+    { id: 'quest', state: 'deferred', rank: 30, ev: 5, reason: 'lower_ev', slackMs: 3600000 }
+  ]}});
+  assert.ok(kinds.includes('ev_breaks_hard_rank'), kinds.join(','));
+});
+
+test('qa round100: farm with daily done or deferred for time is fine', () => {
+  for (const items of [
+    [{ id: 'farm', state: 'actionable', rank: 40, ev: 999, reason: 'progressing', slackMs: 3600000 },
+     { id: 'quest', state: 'done', rank: 30, ev: 5, reason: 'done_today' }],
+    [{ id: 'farm', state: 'actionable', rank: 40, ev: 999, reason: 'progressing', slackMs: 3600000 },
+     { id: 'quest', state: 'deferred', rank: 30, ev: 5, reason: 'night_pause', slackMs: 3600000 }]
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items } });
+    assert.ok(!kinds.includes('ev_breaks_hard_rank'), kinds.join(','));
+  }
+});
+
+test('qa round101: safety deferred under event is caught', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'disconnect', state: 'deferred', rank: 0, ev: 0, reason: 'waiting', slackMs: 0 },
+    { id: 'dinhcao', state: 'actionable', rank: 5, ev: 20, reason: 'window_open', slackMs: 600000 }
+  ]}});
+  assert.ok(kinds.includes('safety_blocked_by_event'), kinds.join(','));
+});
+
+test('qa round101: safety actionable or no event is fine', () => {
+  for (const items of [
+    [{ id: 'disconnect', state: 'actionable', rank: 0, ev: 0, reason: 'reconnect', slackMs: 0 },
+     { id: 'dinhcao', state: 'actionable', rank: 5, ev: 20, reason: 'window_open', slackMs: 600000 }],
+    [{ id: 'disconnect', state: 'deferred', rank: 0, ev: 0, reason: 'waiting', slackMs: 0 },
+     { id: 'quest', state: 'actionable', rank: 30, ev: 5, reason: 'remaining', slackMs: 600000 }]
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items } });
+    assert.ok(!kinds.includes('safety_blocked_by_event'), kinds.join(','));
+  }
+});
+
+test('qa round102: shield phase cut by farm-stall is caught', () => {
+  const kinds = plannerClassify({ __combat: {
+    lastReason: 'farm_stall_heal', stallWatchdog: { shieldPhase: true, progressAgeMs: 31000 }
+  }});
+  assert.ok(kinds.includes('shield_phase_cut_by_stall'), kinds.join(','));
+});
+
+test('qa round102: shield risk warning or real stall heal is fine', () => {
+  for (const combat of [
+    { lastReason: 'stall_risk_shield', stallWatchdog: { shieldPhase: true, progressAgeMs: 26000 } },
+    { lastReason: 'farm_stall_heal', stallWatchdog: { shieldPhase: false, progressAgeMs: 31000 } }
+  ]) {
+    const kinds = plannerClassify({ __combat: combat });
+    assert.ok(!kinds.includes('shield_phase_cut_by_stall'), kinds.join(','));
+  }
+});
+
+test('qa round103: scene lease thrash is caught', () => {
+  const kinds = plannerClassify({ __planner: { history: [
+    { signal: 'quest', rank: 30, action: 'hold' },
+    { signal: 'quest', rank: 30, action: 'yield' },
+    { signal: 'quest', rank: 30, action: 'hold' },
+    { signal: 'quest', rank: 30, action: 'yield' },
+    { signal: 'quest', rank: 30, action: 'hold' }
+  ]}});
+  assert.ok(kinds.includes('scene_lease_thrash'), kinds.join(','));
+});
+
+test('qa round103: single yield then hold is fine', () => {
+  const kinds = plannerClassify({ __planner: { history: [
+    { signal: 'quest', rank: 30, action: 'yield' },
+    { signal: 'quest', rank: 30, action: 'hold' },
+    { signal: 'quest', rank: 30, action: 'hold' }
+  ]}});
+  assert.ok(!kinds.includes('scene_lease_thrash'), kinds.join(','));
+});
+
+test('qa round104: silent cast streak is caught', () => {
+  const kinds = plannerClassify({ __combat: { running: true, silentStreak: 7 } });
+  assert.ok(kinds.includes('cast_silent_streak'), kinds.join(','));
+});
+
+test('qa round104: short streak or stopped combat is fine', () => {
+  for (const combat of [
+    { running: true, silentStreak: 2 },
+    { running: false, silentStreak: 9 }
+  ]) {
+    const kinds = plannerClassify({ __combat: combat });
+    assert.ok(!kinds.includes('cast_silent_streak'), kinds.join(','));
+  }
+});
+
+test('qa round105: big event not entered under 2m slack is caught', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'dinhcao', state: 'actionable', rank: 5, reason: 'window_open_not_entered', slackMs: 90000 }
+  ]}});
+  assert.ok(kinds.includes('event_entry_late'), kinds.join(','));
+});
+
+test('qa round105: reserved or entered event is fine', () => {
+  for (const item of [
+    { id: 'dinhcao', state: 'actionable', rank: 5, reason: 'reserved', slackMs: 900000 },
+    { id: 'dinhcao', state: 'actionable', rank: 5, reason: 'in_event', slackMs: 90000 }
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [item] } });
+    assert.ok(!kinds.includes('event_entry_late'), kinds.join(','));
+  }
+});
+
+test('qa round106: silent companion lane retrying immediately is caught', () => {
+  const at = Date.UTC(2026, 11, 21, 14, 0);
+  const kinds = plannerClassify({ __at: at, __dailyWork: { quality: 'ok', items: [
+    { id: 'thanthu', state: 'actionable', rank: 20, reason: 'cast', attempts: 12, confirmed: 0, nextAt: at, slackMs: 3600000 }
+  ]}});
+  assert.ok(kinds.includes('silent_lane_immediate_retry'), kinds.join(','));
+});
+
+test('qa round106: silent lane backed off or confirmed is fine', () => {
+  const at = Date.UTC(2026, 11, 21, 14, 0);
+  for (const item of [
+    { id: 'thanthu', state: 'actionable', rank: 20, reason: 'cast', attempts: 12, confirmed: 0, nextAt: at + 60000, slackMs: 3600000 },
+    { id: 'thanthu', state: 'actionable', rank: 20, reason: 'cast', attempts: 12, confirmed: 3, nextAt: at, slackMs: 3600000 }
+  ]) {
+    const kinds = plannerClassify({ __at: at, __dailyWork: { quality: 'ok', items: [item] } });
+    assert.ok(!kinds.includes('silent_lane_immediate_retry'), kinds.join(','));
+  }
+});
+
+test('qa round107: bag-full smelt deferred under farm is caught', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'smelt_bag_full', state: 'deferred', rank: 7, reason: 'bag_full_wait', slackMs: 60000 },
+    { id: 'farm', state: 'actionable', rank: 40, reason: 'progressing', slackMs: 3600000 }
+  ]}});
+  assert.ok(kinds.includes('smelt_bag_full_deferred'), kinds.join(','));
+});
+
+test('qa round107: smelt actionable in place is fine', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'smelt_bag_full', state: 'actionable', rank: 7, reason: 'bag_full', slackMs: 60000 },
+    { id: 'farm', state: 'actionable', rank: 40, reason: 'progressing', slackMs: 3600000 }
+  ]}});
+  assert.ok(!kinds.includes('smelt_bag_full_deferred'), kinds.join(','));
+});
+
+test('qa round108: Thien Quan shuttle without boss target is caught', () => {
+  for (const lastReason of ['thienquan_shuttle', 'no_boss_target_moving', 'wave_target']) {
+    const kinds = plannerClassify({ __combat: { running: true, lastReason } });
+    assert.ok(kinds.includes('thienquan_shuttle_no_target'), kinds.join(','));
+  }
+});
+
+test('qa round108: holding position or boss target is fine', () => {
+  for (const lastReason of ['hold_position_no_boss', 'boss_target_305', 'casting']) {
+    const kinds = plannerClassify({ __combat: { running: true, lastReason } });
+    assert.ok(!kinds.includes('thienquan_shuttle_no_target'), kinds.join(','));
+  }
+});

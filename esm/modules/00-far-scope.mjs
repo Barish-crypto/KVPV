@@ -287,7 +287,7 @@ __esmLocal5=truTien;
     const liveMap=Number(W._C?._Mn?._Cn?.currentID);
     const mapKey=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0])||null;
     if(statusCache&&mapKey===statusCacheMap&&now>=statusCacheAt&&now-statusCacheAt<50)
-      return statusCache;
+      return {...statusCache};
     const value=resolveStatus();
     if(value.effectiveKind===undefined)value.effectiveKind=value.inside===true?value.kind:(value.physical??value.kind);
     value.anyMap=anyMapEligible===true;

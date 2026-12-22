@@ -349,3 +349,13 @@ Vòng 86–87 tình huống: EXP tụt cùng cấp không tính âm;
 tài nguyên âm cảnh báo lỗi đọc.
 Vòng 88–89 tình huống: HP>maxHp kẹp 100 + cảnh báo;
 lag âm loại khỏi mẫu + cảnh báo.
+Vòng 90–91: gói tích hợp v6 catalog tình huống;
+durationMs âm loại khỏi TB + cảnh báo.
+Vòng 92–93 tình huống: reward NaN/Infinity không xuất học
+(reward âm hợp lệ); decision trùng chỉ xuất một lần.
+Vòng 94–95 tình huống: incident/human_touch trùng hai nguồn
+chỉ tính một lần trong summarizeProgress.
+Vòng 96–97 tình huống: event ngoài kỳ loại khỏi tỉ lệ
+(bucket truyền biên ngày); đứt mẫu >12h cảnh báo.
+Vòng 98–99 tình huống: 1/0 snapshot nhiều event — tỉ lệ
+tính được, delta chưa rõ, confidence thấp.

@@ -169,6 +169,10 @@ try {
   if (!ops) {
     try { ops = JSON.parse(fs.readFileSync(path.join(ROOT, '.kvpv-live', 'host-status.json'), 'utf8')); } catch (_) {}
   }
+  try {
+    const tmpLeftover = fs.readdirSync(path.join(ROOT, '.kvpv-live')).filter(f => f.endsWith('.tmp'));
+    if (tmpLeftover.length) console.log('INFO File tạm còn sót (ghi atomic bị cắt): ' + tmpLeftover.join(', '));
+  } catch (_) {}
   const health = opsStatusHealth(ops);
   if (!ops) console.log('INFO Ops status: chưa có (host chưa chạy lần nào — gắn đồng bộ tab game một lần)');
   else check('Ops status (native host)', health.ok,

@@ -12,5 +12,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 
 test('lane8.farm switches to short diagnosis after 3 long rests', () => {
-  assert.match(farm, /lane8:\{progressAgeMs:/);
+  assert.match(farm, /lane8:\{selfDead:.*bossDuringRest:.*stallImminent:.*progressAgeMs:/);
 });

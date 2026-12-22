@@ -74,6 +74,12 @@ test('remainingWork reports eligible boss maps', () => {
   assert.ok(pend, 'scenario: pending invite visible to planner');
   assert.equal(pend.nextAt, now + 15000, 'scenario: join retry nextAt');
   assert.equal(pend.durationMs, 180000, 'scenario: boss team duration realistic');
+  assert.equal(pend.expectedValue, 50, 'scenario: boss EV');
+  assert.equal(pend.actionable, false, 'join retry not actionable now');
+  assert.ok(pend.slackMs < 0, 'pending TTL shorter than duration');
+  assert.ok(team.status().remaining.total > 0, 'status remaining');
+  assert.ok(['ok','warn','bad'].includes(team.status().health), 'health verdict');
+  assert.ok(team.status().summaryLine.startsWith('boss-team '), 'summary line');
   assert.equal(pend.deadlineMs, now + 120000, 'planner knows invite TTL deadline');
   assert.equal(team.status().pending.leader, '11111', 'scenario: stranger invite ignored, only main accepted');
   assert.equal(team.status().pending.team, 'team9');

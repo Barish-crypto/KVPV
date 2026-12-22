@@ -1000,3 +1000,89 @@ test('scenario: supervisor rank45 preempts misc rank50 lease', () => {
   assert.equal(sup.preempted, '99-unknown-future.js');
   bm.release('cast', '18-supervisors.js', sup.generation);
 });
+
+test('scenario: same rank30 first-come holds scene lease', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 30000).ok, true);
+  assert.equal(bm.acquire('scene', '01-quest-priority.js', 30000).ok, false);
+  bm.release('scene', '03-daily-core.js');
+  assert.equal(bm.acquire('scene', '01-quest-priority.js', 30000).ok, true);
+  bm.release('scene', '01-quest-priority.js');
+});
+
+test('scenario: expired lease frees scene, late release fenced', () => {
+  const realNow = Date.now;
+  let now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  Date.now = () => now;
+  try {
+    bm.stop();
+    const first = bm.acquire('scene', '03-daily-core.js', 1000);
+    assert.equal(first.ok, true);
+    now += 2000; // TTL expired mid scene-entry
+    const peer = bm.acquire('scene', '12-basic-outside.js', 30000);
+    assert.equal(peer.ok, true, 'expired lease does not wedge peers');
+    assert.equal(bm.release('scene', '03-daily-core.js', first.generation),
+      false, 'late release cannot drop peer lease');
+    assert.equal(bm.holder('scene').file, '12-basic-outside.js');
+    bm.release('scene', '12-basic-outside.js', peer.generation);
+  } finally { Date.now = realNow; }
+});
+
+test('scenario: manual-only excluded job never becomes next', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'farm',id:'f'}],
+    deferred: [],
+    excluded: [{source:'event',id:'linh-lung-manual',
+      durationMs:1000,expectedValue:9999}],
+  }, {now});
+  assert.equal(planned.next, 'farm:f');
+  assert.ok(!planned.plannedOrder.includes('event:linh-lung-manual'));
+});
+
+test('scenario: policy-blocked event job never planned', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const result = bm.planJobs([
+    {id:'event:paid',tier:1,rank:5,durationMs:1000,expectedValue:9999,
+     policyAllowed:false},
+    {id:'daily:free',tier:1,rank:30,durationMs:60000,expectedValue:1},
+  ], {now});
+  assert.deepEqual(result.plan.map(j => j.id), ['daily:free']);
+});
+
+test('scenario: late event does not block on-time daily next', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [
+      {source:'event',id:'closed',durationMs:3600000,expectedValue:999,
+       deadlineMs:now-1000},
+      {source:'daily',id:'d',durationMs:60000,expectedValue:1}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.next, 'daily:d');
+  assert.equal(planned.nextOnTime, true);
+});
+
+test('scenario: duplicate report tighter deadline wins', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'event',id:'e'}],
+    deferred: [{source:'event',id:'e',durationMs:60000,expectedValue:5,
+      deadlineMs:now+600000}],
+    excluded: [],
+  }, {now});
+  assert.equal(planned.plan.length, 1);
+  assert.equal(planned.plan[0].deadlineMs, now+600000);
+  assert.equal(planned.plan[0].expectedValue, 5);
+});
+
+test('scenario: excluded duplicate overrides deferred copy', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'farm',id:'f'}],
+    deferred: [{source:'event',id:'manual',nextAt:now}],
+    excluded: [{source:'event',id:'manual'}],
+  }, {now});
+  assert.equal(planned.next, 'farm:f');
+  assert.ok(!planned.plannedOrder.includes('event:manual'));
+});

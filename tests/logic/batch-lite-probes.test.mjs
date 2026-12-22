@@ -33,7 +33,7 @@ test('daily trial hasPriority memoized', () => {
 test('cloak ids refresh without status call', () => {
   const s = read('08-range-evidence.mjs');
   assert.ok(s.includes('listRef'));
-  assert.ok(s.includes('refreshCloakIllusion(),cloakIllusion.ids.includes'));
+  assert.ok(s.includes('refreshCloakIllusion(),hasId(cloakIllusion.ids'));
 });
 test('tq learned ids cached by roster sig', () => {
   assert.ok(read('08-range-evidence.mjs').includes('tqLearnedSig'));

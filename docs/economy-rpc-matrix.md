@@ -360,3 +360,51 @@ plannerHints chưa có consumer; guard là lớp chặn thật.
 ## Tình huống 102
 
 Hết thể lực: chờ/bình thường, không mua KNB.
+
+## Tình huống 103
+
+EXP tràn: nhận gói miễn phí, không mua gói KNB.
+
+## Tình huống 104
+
+Đồng cạn: bỏ cổ vũ, không KNB.
+
+## Tình huống 105
+
+Đồ thường hết hạn: dùng qua guard. Nhóm quyết định: vẫn giữ.
+
+## Tình huống 106
+
+Buff hết giữa boss: không dùng đồ quyết định cứu boss.
+
+## Tình huống 107
+
+Chuỗi đăng nhập đứt: không mua bù KNB.
+
+## Tình huống 108
+
+Thưởng hạng hết mùa: nhận miễn phí, không tiêu giữ hạng.
+
+## Tình huống 109
+
+Quà bang hội: không đóng KNB.
+
+## Tình huống 110
+
+Thẻ cưới hết hạn: nhận phần đã mua, không mua lại.
+
+## Tổng kết 30 tình huống
+
+Nhận miễn phí, giữ quyết định, không mua bù KNB.
+
+## Tình huống 112
+
+Quà nạp đầu: không nạp để mở.
+
+## Tình huống 113
+
+Tích nạp gần mốc: không nạp nốt.
+
+## Tình huống 114
+
+Mốc tiêu ngày: không tiêu KNB cho đủ.

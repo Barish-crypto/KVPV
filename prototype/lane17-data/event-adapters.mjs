@@ -323,7 +323,7 @@ export function bucketByGameDay(input, { tzOffsetMinutes = 420, resetHour = 5, n
       : bucket.snapshots;
     const summary = summarizeProgress(
       { snapshots: daySnapshots, events: bucket.events },
-      { now: Math.min(now, bucket.startAt + 86400000) },
+      { now: Math.min(now, bucket.startAt + 86400000), periodStart: bucket.startAt, periodEnd: bucket.startAt + 86400000 },
     );
     if (bucket.snapshots.length) opening = bucket.snapshots[bucket.snapshots.length - 1];
     return {
@@ -468,7 +468,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 5;
+export const INTEGRATION_VERSION = 6;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -553,6 +553,7 @@ export function buildIntegrationPack() {
       ranks: 'rankDeltas — leo/tụt hạng theo module bounded 16',
       attendance: 'attendanceRate(csv) — chuyên cần từ độ phủ sổ',
       planner: 'plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)',
+      scenarios: 'confidence + cảnh báo tình huống v68-89: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
       principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [

@@ -333,17 +333,22 @@ __esmLocal14=tick;
 __esmLocal21=stop;
 
 
- function remainingWork(){const items=[];try{
+ function remainingWork(){const items=[];let quality='ok',unknownReason=null;try{
   for(const map of [2711,2371])if(eligible(map))
-   items.push({id:'boss-team:'+map,label:'Boss đội map '+map,state:'actionable',reason:'eligible',nextAt:Math.max(0,...Object.values(S.inviteCooldownUntil||{}).map(Number).filter(v=>v>Date.now()))||null,deadlineMs:null,durationMs:180000,rank:30,owner:'boss-team'});
-  if(S.pending)items.push({id:'boss-team-pending',label:'Boss đội đang chờ',state:'actionable',reason:'pending_invitation',nextAt:Number(S.pending.joinAt||S.pending.at||0)>0?Number(S.pending.joinAt||S.pending.at)+15000:null,deadlineMs:Number(S.pending.at)>0?Number(S.pending.at)+PENDING_TTL_MS:null,durationMs:180000,rank:30,owner:'boss-team'});
- }catch{}return{source:'boss-team',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
+   items.push({id:'boss-team:'+map,label:'Boss đội map '+map,state:'actionable',reason:'eligible',nextAt:Math.max(0,...Object.values(S.inviteCooldownUntil||{}).map(Number).filter(v=>v>Date.now()))||null,deadlineMs:null,durationMs:180000,expectedValue:50,rank:30,owner:'boss-team'});
+  if(S.pending)items.push({id:'boss-team-pending',label:'Boss đội đang chờ',state:'actionable',reason:'pending_invitation',nextAt:Number(S.pending.joinAt||S.pending.at||0)>0?Number(S.pending.joinAt||S.pending.at)+15000:null,deadlineMs:Number(S.pending.at)>0?Number(S.pending.at)+PENDING_TTL_MS:null,durationMs:180000,expectedValue:50,rank:30,owner:'boss-team'});
+ }catch{quality='unknown';unknownReason='boss-team_remaining_error';}for(const it of items){it.actionable=it.state==='actionable'&&!(it.nextAt>Date.now());it.slackMs=it.deadlineMs?it.deadlineMs-Date.now()-it.durationMs:null;it.feasible=!it.deadlineMs||it.deadlineMs-Date.now()>=it.durationMs;}return{source:'boss-team',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items};}
  W.KVPV_BOSS_TEAM=Object.freeze({sync:tick,stop,remainingWork,ownsBossTeams:__captureESMFunction((__esmLocal22=(()=>S.enabled)),"ownsBossTeams"),priority:__captureESMFunction((__esmLocal23=(()=>S.enabled&&(!!S.pending||__getKVPV4()?.priority?.()===true))),"priority"),status:__captureESMFunction((__esmLocal24=(()=>{let bossTeam=null;try{bossTeam={eligible2711:eligible(2711),eligible2371:eligible(2371),
  challengePhyStren:W._Ba?._Dvt?._Hvt?.ins?.challengePhyStren??null,
  helpPhyStren:W._Ba?._Dvt?._Hvt?.ins?.helpPhyStren??null,
  strengthvalue:model()?.strengthvalue??null,autoAgree:model()?.autoAgreeApplyStarsSecretTeam??null,curBosslayerScene:model()?.curBosslayerScene??null,
  curmapidScene:model()?.curmapidScene??null,teamLength:Array.isArray(model()?.teamPlayerData)?model().teamPlayerData.filter(r=>Number(r?.[0])!==0).length:0};}catch{}
- return {enabled:S.enabled,role:localRole(),leader:S.leader,roster:S.roster,pending:S.pending,createAttempts:S.createAttempts,reason:S.reason,bossTeam,lastError:S.error,allowKNB:false};})),"status"),
+ const rw=(()=>{try{return remainingWork();}catch{return{items:[]};}})();const remaining={total:rw.items.length,actionable:rw.items.filter(x=>x.actionable).length,unknown:rw.items.filter(x=>x.state==='unknown').length,excluded:rw.items.filter(x=>x.state==='excluded').length,minSlackMs:rw.items.reduce((m,x)=>x.slackMs==null?m:Math.min(m,x.slackMs),Infinity)};if(!Number.isFinite(remaining.minSlackMs))remaining.minSlackMs=null;
+    remaining.urgentCount=rw.items.filter(x=>x.slackMs!=null&&x.slackMs<15*60*1000).length;
+    remaining.infeasibleCount=rw.items.filter(x=>x.feasible===false).length;
+    const health=remaining.infeasibleCount>0?'bad':(remaining.unknown>0||remaining.urgentCount>0)?'warn':'ok';
+    const summaryLine=`boss-team ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount}`;
+ return {remaining,health,summaryLine,enabled:S.enabled,role:localRole(),leader:S.leader,roster:S.roster,pending:S.pending,createAttempts:S.createAttempts,reason:S.reason,bossTeam,lastError:S.error,allowKNB:false};})),"status"),
 
   _handoff:__captureESMFunction((__esmLocal25=(()=>({actor,locks:[...S.locks],pending:S.pending,leader:S.leader,roster:S.roster,saved:S.saved,inviteAt:S.inviteAt,inviteCounts:S.inviteCounts,inviteCooldownUntil:S.inviteCooldownUntil,createKey:S.createKey,createAttempts:S.createAttempts,createAt:S.createAt,createGen:S.createGen,privateKey:S.privateKey,privateAt:S.privateAt,privateTries:S.privateTries}))),"_handoff")});
 

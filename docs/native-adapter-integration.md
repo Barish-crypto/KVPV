@@ -173,3 +173,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Tình huống anchor/bare/tail/manifest/signature/RPC pin test.
 - Trạng thái: test 717/717, chưa live-verified, khoan push.
+
+## Cập nhật vòng 160–169
+
+- Tình huống config/aux/drift/planner/tail/Laya timer pin test.
+- Trạng thái: test 726/726, chưa live-verified, khoan push.

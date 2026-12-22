@@ -102,10 +102,9 @@ export function initialize(){
   // never needs a popup tick wake.
   const HUD_IDS=new Set([1,2,3,4,5,6,28,692]);
 
+  const ui=__captureESMFunction((__esmLocal1=(()=>{try{return W.KVPV_NATIVE?.panelManager()??W._ft?._Y4n?.ins;}catch{return null;}})),"ui");
 
-  const ui=__captureESMFunction((__esmLocal1=(()=>(W.KVPV_NATIVE?.panelManager()??W._ft?._Y4n?.ins))),"ui");
-
-  const owned=__captureESMFunction((__esmLocal2=(()=>actor&&String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+  const owned=__captureESMFunction((__esmLocal2=(()=>{try{return actor&&String((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED;}catch{return false;}})),"owned");
 
   // Short strings (button labels, titles) repeat every tick for every
   // panel; cache their normalization. Long content is never cached.
@@ -246,18 +245,19 @@ __esmLocal8=attach;
 
   function tick(){if(!S.enabled||S.busy)return false;S.busy=true;S.ticks++;try{
 
-    const manager=ui();attach(manager);S.skipped=[];
+    const manager=ui();try{attach(manager);}catch(e){S.lastError=String(e?.message||e);}S.skipped=[];
     // One table scan per tick shared by all loops. Native isOpened(id) is
     // exactly openTable[id].isOpen, so build the open set once instead of
     // re-calling isOpened in every branch loop.
-    const table=manager?.openTable||manager?._H$t||{};
+    let table;try{table=manager?.openTable||manager?._H$t||{};}catch(e){S.lastError=String(e?.message||e);table={};}
     const openIds=Object.keys(table).map(Number);
-    const openSet=new Set(openIds.filter(id=>{const entry=table[id];
-      return entry&&'isOpen' in entry?entry.isOpen===true:manager?.isOpened?.(id)===true;}));
+    const openSet=new Set(openIds.filter(id=>{try{const entry=table[id];
+      return entry&&'isOpen' in entry?entry.isOpen===true:manager?.isOpened?.(id)===true;}
+      catch(e){S.lastError=String(e?.message||e);return false;}}));
     // Lane 14 record-only discovery: strange panel ids after a game update
     // are journaled (throttled in the core), never opened/clicked here.
     try{for(const id of openIds)W.KVPV_LEARNING?.discover('panel',String(id));}catch(_){}
-    for(const id of FIXED_IDS)if(!openSet.has(id)&&manager?.isOpened?.(id)===true)openSet.add(id);
+    for(const id of FIXED_IDS){try{if(!openSet.has(id)&&manager?.isOpened?.(id)===true)openSet.add(id);}catch(e){S.lastError=String(e?.message||e);}}
     // One ordered list shared by all branch loops: fixed ids first, then
     // the rest of the open table. Replaces three per-tick Set+spread builds.
     const orderedIds=[];
@@ -357,7 +357,8 @@ __esmLocal8=attach;
 
       if(!openSet.has(id))continue;
 
-      const panel=manager.getPanelById?.(id)||manager.getDialogById?.(id),button=panel?.okBtn;
+      let panel,button;try{panel=manager.getPanelById?.(id)||manager.getDialogById?.(id);button=panel?.okBtn;}
+      catch(e){S.lastError=String(e?.message||e);continue;}
 
       if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent)continue;
       // Empty ok label (icon-only / locale change) on native generic 12:
@@ -367,8 +368,9 @@ __esmLocal8=attach;
         ![22,23,49,50,2013,1293].includes(id))continue;
 
       const generation=S.generations.get(id)||0,seen=S.seen.get(id);
-      const rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title,
-        panel.titleTxt?.text,panel.tittle2?.text,panel.tipsTxt?.text].filter(Boolean).join(' ');
+      let rawContent;try{rawContent=[panel.contentTxt?.innerHTML,panel.contentTxt?.text,panel.content,panel.title,
+        panel.titleTxt?.text,panel.tittle2?.text,panel.tipsTxt?.text].filter(Boolean).join(' ');}
+      catch(e){S.lastError=String(e?.message||e);continue;}
       let skipHash=5381;for(let i=0;i<rawContent.length;i++)skipHash=((skipHash<<5)+skipHash+rawContent.charCodeAt(i))|0;
       const skipSig=rawContent.length+':'+skipHash+':'+(panel._oBn?.method?.name||'')+':'+norm(button?.label).replace(/\d+/g,'#'),cachedSkip=S.skipCache.get(id);
       const countdownUrgent=()=>{const cd=Number(norm(button.label).match(/\(\s*(\d+(?:\.\d+)?)\s*s?\s*\)/)?.[1]||0);return cd>0&&cd<=60;};
@@ -531,6 +533,20 @@ __esmLocal8=attach;
         /\btat ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bhuy ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bduyet ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bchap nhan ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btu choi ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bxac nhan ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bdong y ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthong qua ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bphe duyet ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bchap thuan ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bung thuan ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthuan ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bnhat tri ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btan thanh ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bung ho ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bphu hoa ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bhuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.

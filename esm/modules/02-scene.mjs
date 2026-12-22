@@ -1452,7 +1452,7 @@ export function initialize(){
       lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside,
       plannerJob:(()=>{try{return plannerJob();}catch(_){return null;}})(),
       summary:(()=>{try{return mapContext().summary;}catch(_){return '';}})(),
-      plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
+      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
   }
   function entryDecision(map){
     installNoTouchGuard();
@@ -1672,7 +1672,15 @@ export function initialize(){
     const nativePending=nativeController?._Wot===true,nowMs=Date.now();
     const mapChanged=noTouchState.lastPlanMap!=null&&map>0&&noTouchState.lastPlanMap!==map;
     if(map>0)noTouchState.lastPlanMap=map;
-    const base={map:map>0?map:null,mapChanged,dead,halted,common:commonSceneCached(),
+    const base={map:map>0?map:null,mapChanged,dead,halted,
+      haltedChanged:(()=>{const changed=noTouchState.lastHalted!=null&&noTouchState.lastHalted!==halted;
+        noTouchState.lastHalted=halted;return changed;})(),
+      deadChanged:(()=>{const changed=noTouchState.lastDead!=null&&noTouchState.lastDead!==dead;
+        noTouchState.lastDead=dead;return changed;})(),
+      common:commonSceneCached(),
+      commonChanged:(()=>{const v=commonSceneCached();
+        const changed=noTouchState.lastCommon!=null&&noTouchState.lastCommon!==v;
+        noTouchState.lastCommon=v;return changed;})(),
       // Native rqEtScene pending gate (_Wot, cleared on reply, 20s cap):
       // while set, further scene requests return false.
       nativePending,
@@ -1686,6 +1694,9 @@ export function initialize(){
         const changed=noTouchState.lastMission!=null&&noTouchState.lastMission!==v;
         noTouchState.lastMission=v;return changed;})(),
       farKind:farKind||null,farInside:far?.inside===true,farFloor:far?.floor??null,
+      floorChanged:(()=>{const v=far?.floor??null;
+        const changed=noTouchState.lastFloor!==undefined&&noTouchState.lastFloor!==v;
+        noTouchState.lastFloor=v;return changed;})(),
       farChanged:(()=>{const key=farKind+'/'+(far?.inside===true);
         const changed=noTouchState.lastFarKey!=null&&noTouchState.lastFarKey!==key;
         noTouchState.lastFarKey=key;return changed;})(),
@@ -1840,10 +1851,18 @@ export function initialize(){
       farKind:plan.farKind,farInside:plan.farInside,
       leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,
       action:plan.action,reason:plan.reason,
-      switchChanged:plan.switchChanged,changedAny:!!(plan.mapChanged||plan.leaseChanged||plan.farChanged||plan.missionChanged||plan.switchChanged),
+      reasonChanged:(()=>{const v=plan.reason??'';
+        const changed=noTouchState.lastReason!=null&&noTouchState.lastReason!==v;
+        noTouchState.lastReason=v;return changed;})(),
+      actionChanged:(()=>{const key=plan.action+'/'+(plan.reason??'');
+        const changed=noTouchState.lastActionKey!=null&&noTouchState.lastActionKey!==key;
+        noTouchState.lastActionKey=key;return changed;})(),
+      switchChanged:plan.switchChanged,pendingChanged:plan.pendingChanged,deadChanged:plan.deadChanged,haltedChanged:plan.haltedChanged,changedAny:!!(plan.mapChanged||plan.leaseChanged||plan.farChanged||plan.missionChanged||plan.switchChanged||plan.pendingChanged||plan.deadChanged||plan.haltedChanged||plan.commonChanged||plan.floorChanged),
+      commonChanged:plan.commonChanged,
+      floorChanged:plan.floorChanged,changedCount:[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length,
       summary:'map '+(plan.map??'?')+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
-        ' -> '+plan.action};
+        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.mapChanged||plan.leaseChanged?' !':'')};
   }
   function plannerJob(targetMap){
     const plan=scenePlan(targetMap);
@@ -1859,7 +1878,7 @@ export function initialize(){
       ev:urgent?100:40,plan};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,autoRecover,plannerJob,plannerJobs,mapContext,version:120,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,autoRecover,plannerJob,plannerJobs,mapContext,version:140,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

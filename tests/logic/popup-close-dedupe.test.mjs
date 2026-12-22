@@ -74,7 +74,7 @@ test('tick builds one openSet from openTable isOpen', () => {
   // One orderedIds list per tick, no per-branch Set+spread; fixed ids are
   // polled via isOpened even when omitted from openTable (675 notice).
   assert.doesNotMatch(src, /new Set\(\[(372|92|12),/);
-  assert.match(src, /for\(const id of FIXED_IDS\)if\(!openSet\.has\(id\)&&manager\?\.isOpened\?\.\(id\)===true\)openSet\.add\(id\);/);
+  assert.match(src, /for\(const id of FIXED_IDS\)\{try\{if\(!openSet\.has\(id\)&&manager\?\.isOpened\?\.\(id\)===true\)openSet\.add\(id\);/);
   // statusLite/summary cached by skipped identity+length.
   assert.match(src, /liteCache\.skipped===S\.skipped&&liteCache\.length===S\.skipped\.length/);
   assert.match(src, /summaryCache\.skipped===S\.skipped/);
@@ -125,4 +125,12 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /try\{button\.event\('click'\);\}catch/);
   assert.match(src, /try\{panel\.close\(\);\}catch/);
   assert.equal((src.match(/try\{manager\.close\(/g)||[]).length,4);
+  assert.match(src, /let rawContent;try\{rawContent=/);
+  assert.match(src, /let panel,button;try\{panel=manager\.getPanelById/);
+  assert.match(src, /let table;try\{table=manager\?\.openTable/);
+  assert.match(src, /try\{if\(!openSet\.has\(id\)&&manager\?\.isOpened/);
+  assert.match(src, /filter\(id=>\{try\{const entry=table\[id\]/);
+  assert.match(src, /try\{attach\(manager\);\}catch/);
+  assert.match(src, /try\{return W\.KVPV_NATIVE\?\.panelManager\(\)\?\?W\._ft\?\._Y4n\?\.ins;\}catch\{return null;\}/);
+  assert.match(src, /UNIVERSAL_HALTED;\}catch\{return false;\}/);
 });

@@ -1547,7 +1547,7 @@ export function initialize() {
       timerRecoveries: 0, lastRecoveryAt: 0, lastRecovery: '', lastHandlerId: null, events: [],
       // Read-only timing for lag attribution: no new timers, no behavior change.
       tickRuns: 0, maxTickDurationMs: 0, slowTicks: 0, tickDurationTotalMs: 0,
-      inspectScans: 0, maxInspectMs: 0, inspectTotalMs: 0, stageRuns: 0, maxStageMs: 0, stageTotalMs: 0, builtinSyncs: 0, pluginCatalogWrites: 0, smeltAckSweeps: 0, smeltAckDetectCount: 0, smeltAckDetectTotalMs: 0, smeltAckDetectMaxMs: 0, composeAckDetectCount: 0, composeAckDetectTotalMs: 0, composeAckDetectMaxMs: 0, mailEvents: 0, coBaoEvents: 0, adventureEvents: 0, xianfuEvents: 0, pendingSweeps: 0, pendingSweepTotalMs: 0, maxPendingSweepMs: 0, slowPendingSweeps: 0, lastPendingSweepMs: 0, slowestStepName: null, slowestStepMs: 0, slowSteps: 0, rwCalls: 0, rwTotalMs: 0, rwMaxMs: 0, catalogCalls: 0, catalogTotalMs: 0, catalogMaxMs: 0, bagNewEvents: 0, fusionInfoEvents: 0, wearEvents: 0, holyWearEvents: 0, bagChangeEvents: 0, bagProbeCoalesced: 0, smeltProbeRuns: 0, smeltProbeDelayTotalMs: 0, smeltProbeDelayMaxMs: 0, holyInfoEvents: 0, equipInfoEvents: 0, taskAwardEvents: 0, taskSingleEvents: 0, mailStateEvents: 0, magicInfoEvents: 0, magicActEvents: 0, rideInfoEvents: 0, sweepCoalesced: 0, adventureInfoEvents: 0, xianfuInfoEvents: 0, resolveReplyEvents: 0, smeltBlockedCleared: 0
+      inspectScans: 0, maxInspectMs: 0, inspectTotalMs: 0, stageRuns: 0, maxStageMs: 0, stageTotalMs: 0, builtinSyncs: 0, pluginCatalogWrites: 0, smeltAckSweeps: 0, smeltAckDetectCount: 0, smeltAckDetectTotalMs: 0, smeltAckDetectMaxMs: 0, composeAckDetectCount: 0, composeAckDetectTotalMs: 0, composeAckDetectMaxMs: 0, mailEvents: 0, coBaoEvents: 0, adventureEvents: 0, xianfuEvents: 0, pendingSweeps: 0, pendingSweepTotalMs: 0, maxPendingSweepMs: 0, slowPendingSweeps: 0, lastPendingSweepMs: 0, slowestStepName: null, slowestStepMs: 0, slowSteps: 0, rwCalls: 0, rwTotalMs: 0, rwMaxMs: 0, catalogCalls: 0, catalogTotalMs: 0, catalogMaxMs: 0, bagNewEvents: 0, fusionInfoEvents: 0, wearEvents: 0, holyWearEvents: 0, bagChangeEvents: 0, bagProbeCoalesced: 0, smeltProbeRuns: 0, smeltProbeDelayTotalMs: 0, smeltProbeDelayMaxMs: 0, holyInfoEvents: 0, equipInfoEvents: 0, taskAwardEvents: 0, taskSingleEvents: 0, mailStateEvents: 0, magicInfoEvents: 0, magicActEvents: 0, rideInfoEvents: 0, sweepCoalesced: 0, adventureInfoEvents: 0, xianfuInfoEvents: 0, resolveReplyEvents: 0, smeltBlockedCleared: 0, smeltChains: 0, smeltCooldownProbes: 0
     };
     const handlerHealth = new Map();
     const handlerFailureLimit = 3, handlerQuarantineMs = 30000, handlerMaxQuarantines = 3, watchdogTimeoutMs = 15000;
@@ -6124,6 +6124,7 @@ export function initialize() {
     // yielding to event/daily/lease holds exactly like the 30s probe in tick().
     function chainSmelt(except) {
       if (!S.enabled) return;
+      runtimeHealth.smeltChains++;
       if (dispatchHoldReason()) {
         // Hold (user UI / event / lease) at the ACK tick used to drop the
         // chain entirely: the next type waited for the 30s scan or a bag
@@ -6140,7 +6141,9 @@ export function initialize() {
       const keys = Object.keys(S.smelt), start = keys.indexOf(except);
       for (let i = 1; i <= keys.length; i++) {
         const other = keys[(start + i) % keys.length];
-        if (other !== except && !S.smelt[other].pending) runSmelt(other);
+        // except last, only when ready again: red reappearing right
+        // after ACK re-probes same type without clobbering ACK reason.
+        if (!S.smelt[other].pending && (other !== except || smeltState(other).ready)) runSmelt(other);
       }
     }
 
@@ -6203,7 +6206,12 @@ export function initialize() {
         T.blocked = null; runtimeHealth.smeltBlockedCleared++;
       }
       if (!state.ready) { T.reason = state.reason; return; }
-      if (Date.now() - T.lastSend < 2500) { T.blocking = true; T.reason = 'request_cooldown'; return; }
+      if (Date.now() - T.lastSend < 2500) { T.blocking = true; T.reason = 'request_cooldown';
+        // Chain lost to cooldown used to wait for 30s scan: probe again
+        // exactly when cooldown ends.
+        const due = T.lastSend + 2500;
+        if (!S.smeltProbeDueAt || S.smeltProbeDueAt > due) { S.smeltProbeDueAt = due; S.smeltProbeFirstAt = S.smeltProbeFirstAt || Date.now(); runtimeHealth.smeltCooldownProbes++; }
+        return; }
       const rpc = spec.rpc?.(); if (typeof rpc?.[spec.method] !== 'function') { T.reason = 'waiting_smelt_rpc'; return; }
       T.pending = { before: state.signature, ackBefore: T.ack, at: Date.now(), ids: state.ids.slice() }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_server_ack'; S.sent++;
       try { if (key === 'pet') rpc[spec.method]([state.ids]); else rpc[spec.method](state.ids); }
@@ -7903,7 +7911,7 @@ export function initialize() {
             jobs.push({ key: 'reddot:' + item.id, label: item.label, owner: '01-red-dot-module',
               state: item.state, reason: item.reason,
               rank: bagNearFull && String(item.id).startsWith('smelt_') ? 7 : 35,
-              priority: bagNearFull && String(item.id).startsWith('smelt_') ? 7 : 35, travelMs: 0,
+              priority: bagNearFull && String(item.id).startsWith('smelt_') ? 7 : 35, travelMs: 0, inPlace: true, bagNearFull,
               releaseMs, deadlineMs: releaseMs + 900000,
               // Learned duration: smelt ACK detect avg when sampled,
               // else 30s prior; clamped 5s..120s for planner honesty.
@@ -7914,6 +7922,7 @@ export function initialize() {
               // Aging input: how long this job has been waiting past
               // its release (actionable) — planner caps aging at 1.5x.
               waitMs: item.state === 'actionable' ? Math.max(0, now - (Number(item.nextAt) || now)) : 0,
+              heldItems: String(item.id).startsWith('smelt_') ? (Number(S.smelt[String(item.id).slice(6)]?.heldItems) || 0) : 0,
               value: String(item.reason).startsWith('smelt_guard_held') ? 1 : (item.state === 'actionable' ? 10 : 5) });
           }
         }
@@ -7935,9 +7944,9 @@ export function initialize() {
         const act = jobs.filter(j => j.state === 'actionable').length;
         const next = jobs.length ? Math.max(0, jobs[0].releaseMs - now) : null;
         const held = Object.values(S.smelt).reduce((a, t) => a + (Number(t.heldItems) || 0), 0);
-        return 'reddot jobs=' + jobs.length + ' held=' + held + ' cleared=' + runtimeHealth.smeltBlockedCleared + ' urgent=' + jobs.filter(j => j.rank < 35).length + ' feasible=' + jobs.filter(j => j.feasible).length + ' actionable=' + act +
-          ' deferred=' + (jobs.length - act) + ' nextInMs=' + (next === null ? '-' : next) +
-          ' durMs=' + (jobs[0]?.durationMs ?? '-');
+        return 'reddot jobs=' + jobs.length + ' bag=' + (jobs.some(j => j.bagNearFull) ? 1 : 0) + ' held=' + held + ' cleared=' + runtimeHealth.smeltBlockedCleared + ' urgent=' + jobs.filter(j => j.rank < 35).length + ' feasible=' + jobs.filter(j => j.feasible).length + ' actionable=' + act +
+          ' deferred=' + (jobs.length - act) + ' nextInS=' + (next === null ? '-' : Math.round(next / 1000)) +
+          ' durS=' + (jobs[0] ? Math.round(jobs[0].durationMs / 1000) : '-');
       },
       blocksProgression() {
         __esmLocal465 = __captureESMMethod(this, "blocksProgression", "init");
@@ -8045,7 +8054,7 @@ export function initialize() {
         timing: {
           tickRuns: runtimeHealth.tickRuns, maxTickDurationMs: runtimeHealth.maxTickDurationMs, slowTicks: runtimeHealth.slowTicks, tickAvgMs: runtimeHealth.tickRuns ? Math.round(runtimeHealth.tickDurationTotalMs / runtimeHealth.tickRuns * 100) / 100 : 0,
           inspectScans: runtimeHealth.inspectScans, maxInspectMs: runtimeHealth.maxInspectMs, inspectAvgMs: runtimeHealth.inspectScans ? Math.round(runtimeHealth.inspectTotalMs / runtimeHealth.inspectScans * 100) / 100 : 0,
-          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, stageAvgMs: runtimeHealth.stageRuns ? Math.round(runtimeHealth.stageTotalMs / runtimeHealth.stageRuns * 100) / 100 : 0, builtinSyncs: runtimeHealth.builtinSyncs, pluginCatalogWrites: runtimeHealth.pluginCatalogWrites, smeltAckSweeps: runtimeHealth.smeltAckSweeps, smeltAckDetectAvgMs: runtimeHealth.smeltAckDetectCount ? Math.round(runtimeHealth.smeltAckDetectTotalMs / runtimeHealth.smeltAckDetectCount) : null, smeltAckDetectMaxMs: runtimeHealth.smeltAckDetectMaxMs, composeAckDetectAvgMs: runtimeHealth.composeAckDetectCount ? Math.round(runtimeHealth.composeAckDetectTotalMs / runtimeHealth.composeAckDetectCount) : null, composeAckDetectMaxMs: runtimeHealth.composeAckDetectMaxMs, mailEvents: runtimeHealth.mailEvents, coBaoEvents: runtimeHealth.coBaoEvents, adventureEvents: runtimeHealth.adventureEvents, xianfuEvents: runtimeHealth.xianfuEvents, pendingSweeps: runtimeHealth.pendingSweeps, pendingSweepAvgMs: runtimeHealth.pendingSweeps ? Math.round(runtimeHealth.pendingSweepTotalMs / runtimeHealth.pendingSweeps * 10) / 10 : null, maxPendingSweepMs: runtimeHealth.maxPendingSweepMs, slowPendingSweeps: runtimeHealth.slowPendingSweeps, lastPendingSweepMs: runtimeHealth.lastPendingSweepMs, slowestStepName: runtimeHealth.slowestStepName, slowestStepMs: runtimeHealth.slowestStepMs, slowSteps: runtimeHealth.slowSteps, rwCalls: runtimeHealth.rwCalls, rwAvgMs: runtimeHealth.rwCalls ? Math.round(runtimeHealth.rwTotalMs / runtimeHealth.rwCalls * 100) / 100 : 0, rwMaxMs: Math.round(runtimeHealth.rwMaxMs * 100) / 100, catalogCalls: runtimeHealth.catalogCalls, catalogAvgMs: runtimeHealth.catalogCalls ? Math.round(runtimeHealth.catalogTotalMs / runtimeHealth.catalogCalls * 100) / 100 : 0, catalogMaxMs: Math.round(runtimeHealth.catalogMaxMs * 100) / 100, bagNewEvents: runtimeHealth.bagNewEvents, fusionInfoEvents: runtimeHealth.fusionInfoEvents, wearEvents: runtimeHealth.wearEvents, holyWearEvents: runtimeHealth.holyWearEvents, bagChangeEvents: runtimeHealth.bagChangeEvents, bagProbeCoalesced: runtimeHealth.bagProbeCoalesced, smeltProbeRuns: runtimeHealth.smeltProbeRuns, smeltProbeDelayAvgMs: runtimeHealth.smeltProbeRuns ? Math.round(runtimeHealth.smeltProbeDelayTotalMs / runtimeHealth.smeltProbeRuns) : null, smeltProbeDelayMaxMs: runtimeHealth.smeltProbeDelayMaxMs, holyInfoEvents: runtimeHealth.holyInfoEvents, equipInfoEvents: runtimeHealth.equipInfoEvents, taskAwardEvents: runtimeHealth.taskAwardEvents, taskSingleEvents: runtimeHealth.taskSingleEvents, mailStateEvents: runtimeHealth.mailStateEvents, magicInfoEvents: runtimeHealth.magicInfoEvents, magicActEvents: runtimeHealth.magicActEvents, rideInfoEvents: runtimeHealth.rideInfoEvents, sweepCoalesced: runtimeHealth.sweepCoalesced, adventureInfoEvents: runtimeHealth.adventureInfoEvents, xianfuInfoEvents: runtimeHealth.xianfuInfoEvents, resolveReplyEvents: runtimeHealth.resolveReplyEvents, smeltBlockedCleared: runtimeHealth.smeltBlockedCleared, eventDues: { mail: !!S.mailEventDue, coBao: !!S.coBaoEventDue, chainDispatch: !!S.chainDispatchDue }, ackListeners: smeltAckRegistered.size
+          stageRuns: runtimeHealth.stageRuns, maxStageMs: runtimeHealth.maxStageMs, stageAvgMs: runtimeHealth.stageRuns ? Math.round(runtimeHealth.stageTotalMs / runtimeHealth.stageRuns * 100) / 100 : 0, builtinSyncs: runtimeHealth.builtinSyncs, pluginCatalogWrites: runtimeHealth.pluginCatalogWrites, smeltAckSweeps: runtimeHealth.smeltAckSweeps, smeltAckDetectAvgMs: runtimeHealth.smeltAckDetectCount ? Math.round(runtimeHealth.smeltAckDetectTotalMs / runtimeHealth.smeltAckDetectCount) : null, smeltAckDetectMaxMs: runtimeHealth.smeltAckDetectMaxMs, composeAckDetectAvgMs: runtimeHealth.composeAckDetectCount ? Math.round(runtimeHealth.composeAckDetectTotalMs / runtimeHealth.composeAckDetectCount) : null, composeAckDetectMaxMs: runtimeHealth.composeAckDetectMaxMs, mailEvents: runtimeHealth.mailEvents, coBaoEvents: runtimeHealth.coBaoEvents, adventureEvents: runtimeHealth.adventureEvents, xianfuEvents: runtimeHealth.xianfuEvents, pendingSweeps: runtimeHealth.pendingSweeps, pendingSweepAvgMs: runtimeHealth.pendingSweeps ? Math.round(runtimeHealth.pendingSweepTotalMs / runtimeHealth.pendingSweeps * 10) / 10 : null, maxPendingSweepMs: runtimeHealth.maxPendingSweepMs, slowPendingSweeps: runtimeHealth.slowPendingSweeps, lastPendingSweepMs: runtimeHealth.lastPendingSweepMs, slowestStepName: runtimeHealth.slowestStepName, slowestStepMs: runtimeHealth.slowestStepMs, slowSteps: runtimeHealth.slowSteps, rwCalls: runtimeHealth.rwCalls, rwAvgMs: runtimeHealth.rwCalls ? Math.round(runtimeHealth.rwTotalMs / runtimeHealth.rwCalls * 100) / 100 : 0, rwMaxMs: Math.round(runtimeHealth.rwMaxMs * 100) / 100, catalogCalls: runtimeHealth.catalogCalls, catalogAvgMs: runtimeHealth.catalogCalls ? Math.round(runtimeHealth.catalogTotalMs / runtimeHealth.catalogCalls * 100) / 100 : 0, catalogMaxMs: Math.round(runtimeHealth.catalogMaxMs * 100) / 100, bagNewEvents: runtimeHealth.bagNewEvents, fusionInfoEvents: runtimeHealth.fusionInfoEvents, wearEvents: runtimeHealth.wearEvents, holyWearEvents: runtimeHealth.holyWearEvents, bagChangeEvents: runtimeHealth.bagChangeEvents, bagProbeCoalesced: runtimeHealth.bagProbeCoalesced, smeltProbeRuns: runtimeHealth.smeltProbeRuns, smeltProbeDelayAvgMs: runtimeHealth.smeltProbeRuns ? Math.round(runtimeHealth.smeltProbeDelayTotalMs / runtimeHealth.smeltProbeRuns) : null, smeltProbeDelayMaxMs: runtimeHealth.smeltProbeDelayMaxMs, holyInfoEvents: runtimeHealth.holyInfoEvents, equipInfoEvents: runtimeHealth.equipInfoEvents, taskAwardEvents: runtimeHealth.taskAwardEvents, taskSingleEvents: runtimeHealth.taskSingleEvents, mailStateEvents: runtimeHealth.mailStateEvents, magicInfoEvents: runtimeHealth.magicInfoEvents, magicActEvents: runtimeHealth.magicActEvents, rideInfoEvents: runtimeHealth.rideInfoEvents, sweepCoalesced: runtimeHealth.sweepCoalesced, adventureInfoEvents: runtimeHealth.adventureInfoEvents, xianfuInfoEvents: runtimeHealth.xianfuInfoEvents, resolveReplyEvents: runtimeHealth.resolveReplyEvents, smeltBlockedCleared: runtimeHealth.smeltBlockedCleared, smeltChains: runtimeHealth.smeltChains, smeltCooldownProbes: runtimeHealth.smeltCooldownProbes, eventDues: { mail: !!S.mailEventDue, coBao: !!S.coBaoEventDue, chainDispatch: !!S.chainDispatchDue }, ackListeners: smeltAckRegistered.size
         },
         reason: S.reason, sent: S.sent, confirmed: S.confirmed, lastError: S.lastError,
         personalDungeon: __getKVPV4()?.status?.() ?? null,

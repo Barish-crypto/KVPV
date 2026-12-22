@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 13);
+  assert.equal(r.checks.length, 15);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -634,5 +634,40 @@ test('metaShift boolean', () => {
 });
 
 test('feedHealth label', () => {
-  assert.ok(['ok','noisy','meta-shift'].includes(L.plannerFeed([]).feedHealth));
+  assert.ok(['ok','noisy','meta-shift','stale'].includes(L.plannerFeed([]).feedHealth));
+});
+
+test('network-caused fail not learned', () => {
+  const r = L.observe({ domain: 'daily-order', context: 'job', arm: 'net-job', reward: 0, confirmed: true, cause: 'network' });
+  assert.equal(r.ok, false); assert.equal(r.reason, 'network_cause');
+});
+
+test('networkSkips exposed', () => {
+  assert.ok(L.plannerFeed([]).networkSkips >= 1);
+});
+
+test('actor change anomaly', () => {
+  L.perceive({ actorId: 'a1', level: 10 });
+  const r = L.perceive({ actorId: 'a2', level: 10 });
+  assert.ok(r.anomalies.includes('actor_changed'));
+});
+
+test('actorId in feed', () => {
+  assert.equal(L.plannerFeed([]).actorId, 'a2');
+});
+
+test('exportJournal redacts actorId', () => {
+  const e = L.exportJournal();
+  assert.equal(e.plannerFeed.actorId, undefined);
+  assert.ok(!JSON.stringify(e).includes('"a2"'));
+});
+
+test('exportJournal not recursive', () => {
+  assert.equal(L.exportJournal().recursive, undefined);
+  assert.equal(L.exportJournal().v, 2);
+});
+
+test('actorChanged in feed after switch', () => {
+  L.perceive({ actorId: 'a3', level: 10 });
+  assert.equal(L.plannerFeed([]).actorChanged, true);
 });

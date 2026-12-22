@@ -329,7 +329,11 @@ function opsHealthSummary(ops) {
   if (o.spawnError) issues.push('spawn lỗi ' + o.spawnError);
   if (issues.length) return { level: 'bad', line: issues.join(' · ') };
   const warns = [];
+  if (o.opsWriteFailures > 0) warns.push('ghi ops-status fail ' + o.opsWriteFailures + ' lần');
   const pendingAt = o.pending ? Date.parse(o.pending.at || '') : NaN;
+  if (Number.isFinite(pendingAt) && Number.isFinite(o.now) && pendingAt - o.now > 3600000) {
+    warns.push('pending từ tương lai — đồng hồ máy lệch');
+  }
   if (Number.isFinite(pendingAt) && Number.isFinite(o.now) && o.now - pendingAt > 86400000) {
     warns.push('pending update >1 ngày');
   }

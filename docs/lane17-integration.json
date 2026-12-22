@@ -1,5 +1,5 @@
 {
-  "version": 5,
+  "version": 6,
   "lane": "17-data-report",
   "entry": {
     "module": "prototype/lane17-data/event-adapters.mjs",
@@ -68,6 +68,7 @@
     "ranks": "rankDeltas — leo/tụt hạng theo module bounded 16",
     "attendance": "attendanceRate(csv) — chuyên cần từ độ phủ sổ",
     "planner": "plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)",
+    "scenarios": "confidence + cảnh báo tình huống v68-89: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt",
     "principle": "KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế."
   },
   "boundaries": [
@@ -195,6 +196,6 @@
     },
     "eventCount": 5,
     "learningExported": 1,
-    "report": "Độ phủ dữ liệu: 95/100 (cao) — thiếu: snapshot cuối cũ 60 phút\nNguồn đã gom: freezeHeal=1 · spendHalt=0 · ops=0 · life=1 · net=1 · reloads=1 · tổng event sau khử trùng 5.\n# Xu hướng theo ngày game (reset 05:00)\n- 2026-12-19: lực chiến +0 · EXP chưa rõ · tự hồi phục chưa rõ% · người chạm 0\n- 2026-12-20: lực chiến +13500000 · EXP +550000 · tự hồi phục 100% · người chạm 1\n  - ⚠ Lag probe p95 tăng 12ms → 18ms.\n\n# Ngày game 2026-12-20\n- Tiến bộ: cấp 967→968 · lực chiến +13500000 (10.8%) · EXP +550000\n- Tự chủ: tự hồi phục 100% (3 sự cố) · người chạm 1 lần (1/ngày)\n- Đáng chú ý:\n  - Lag probe p95 tăng 12ms → 18ms.\n  - Snapshot cuối đã cũ 60 phút.\n\nNhật ký quyết định: xuất shadow cho làn 14 1 dòng (bỏ: chưa xác nhận 0, ngoài domain 0, thiếu arm/reward 0)."
+    "report": "Độ phủ dữ liệu: 95/100 (cao) — thiếu: snapshot cuối cũ 60 phút\nNguồn đã gom: freezeHeal=1 · spendHalt=0 · ops=0 · life=1 · net=1 · reloads=1 · tổng event sau khử trùng 5.\n# Xu hướng theo ngày game (reset 05:00)\n- 2026-12-19: lực chiến +0 · EXP chưa rõ · tự hồi phục chưa rõ% · người chạm 0\n- 2026-12-20: lực chiến +13500000 · EXP +550000 · tự hồi phục 100% · người chạm 1\n  - ⚠ Lag probe p95 tăng 12ms → 18ms.\n\n# Ngày game 2026-12-20\n- Tiến bộ: cấp 967→968 · lực chiến +13500000 (10.8%) · EXP +550000\n- Tự chủ: tự hồi phục 100% (3 sự cố) · người chạm 1 lần (1/ngày)\n- Đáng chú ý:\n  - Lag probe p95 tăng 12ms → 18ms.\n  - Snapshot cuối đã cũ 60 phút.\n  - Đứt mẫu snapshot 24 giờ — tốc độ/giờ kỳ này độ tin thấp.\n\nNhật ký quyết định: xuất shadow cho làn 14 1 dòng (bỏ: chưa xác nhận 0, ngoài domain 0, thiếu arm/reward 0)."
   }
 }

@@ -299,7 +299,7 @@ __esmLocal20=stop;
   // always excluded; arena 1025 is unknown only when 300 needs it.
   function remainingWork(){
     const at=t(),items=[];
-    const item=(id,label,state,reason,deadlineMs=null,rank=35,nextAt=null,durationMs=5000)=>items.push({id,label,state,reason,nextAt,deadlineMs,durationMs,rank,owner:'lilian'});
+    const item=(id,label,state,reason,deadlineMs=null,rank=35,nextAt=null,durationMs=5000,expectedValue=10)=>items.push({id,label,state,actionable:state==='actionable'&&!(nextAt>at),reason,nextAt,deadlineMs,slackMs:deadlineMs?deadlineMs-at-durationMs:null,feasible:!deadlineMs||deadlineMs-at>=durationMs,durationMs,expectedValue,rank,owner:'lilian'});
     const slice=(quality,unknownReason)=>({source:'lilian',actor,at,ttlMs:5000,
       enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items});
     if(!S.enabled){item('lilian','Lịch Luyện','excluded','manual_off');return slice('ok',null);}
@@ -368,7 +368,7 @@ __esmLocal20=stop;
       // unverified) — report unknown instead of invisible.
       if(fm?.fctId&&Array.isArray(fm.cpInfo)&&Number(fm.cpInfo[0])>0&&
         Number(W._Ba?._Co?._Mo?.ins?.curLv)-1>=65)
-        item('guild-boss-copy','Tiên Minh phó bản boss','unknown','guild_boss_copy_unautomated',at+Number(fm.cpInfo[0]),30,(S.guildRefreshAt||at)+10*60*1000,Math.min(Number(fm.cpInfo[0])||60000,30*60*1000));
+        item('guild-boss-copy','Tiên Minh phó bản boss','unknown','guild_boss_copy_unautomated',at+Number(fm.cpInfo[0]),30,(S.guildRefreshAt||at)+10*60*1000,Math.min(Number(fm.cpInfo[0])||60000,30*60*1000),50);
       // Guild dig (red 191/192): boxInfo[1]/[2]>0 and digs left
       // cfg36014[2][0]-boxInfo[0]; digging/opening costs items, so
       // report unknown, never auto-dig.
@@ -412,7 +412,16 @@ __esmLocal20=stop;
       blessing:!!fm.dialInfo?.[2],freeDial:Number(fm.dialInfo?.[3])||0,
       boxClaimable:boxes.filter(r=>Number(r?.[5])===4).length,
       cpRemainingMs:Number(fm.cpInfo?.[0])||0,cpManCount:fm.cpManCount??null,bsHp:fm.bsHp??null,contri:W._Ba?._rJ?._O$?.ins?.contri??null};}catch{return null;}}
-  function status(){return {enabled:S.enabled,actor,reason:S.reason,lilian:lilianProgress(),guild:guildSummary(),lilianSummary:(()=>{try{const l=lian();return {
+  function status(){const rw=(()=>{try{return remainingWork();}catch{return{items:[]};}})();
+    const remaining={total:rw.items.length,actionable:rw.items.filter(x=>x.actionable).length,
+      unknown:rw.items.filter(x=>x.state==='unknown').length,excluded:rw.items.filter(x=>x.state==='excluded').length,
+      minSlackMs:rw.items.reduce((m,x)=>x.slackMs==null?m:Math.min(m,x.slackMs),Infinity)};
+    if(!Number.isFinite(remaining.minSlackMs))remaining.minSlackMs=null;
+    remaining.urgentCount=rw.items.filter(x=>x.slackMs!=null&&x.slackMs<15*60*1000).length;
+    remaining.infeasibleCount=rw.items.filter(x=>x.feasible===false).length;
+    const health=remaining.infeasibleCount>0?'bad':(remaining.unknown>0||remaining.urgentCount>0)?'warn':'ok';
+    const summaryLine=`lilian ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount}`;
+    return {enabled:S.enabled,actor,reason:S.reason,remaining,health,summaryLine,lilian:lilianProgress(),guild:guildSummary(),lilianSummary:(()=>{try{const l=lian();return {
     taskClaimable:Array.isArray(l?.tasks)?l.tasks.filter(r=>Number(r?.[1])===1).length:0,
     dailyClaimable:Number(l?.getOtherValue?.(3))===1};}catch{return null;}})(),team:(()=>{try{const tm=team();return {
     achievementClaimable:Array.isArray(tm?.fightTeamCopyAchievement)?tm.fightTeamCopyAchievement.filter(r=>Number(r?.[2])===1).length:0,

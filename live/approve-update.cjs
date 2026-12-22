@@ -39,7 +39,8 @@ function commitSummary(root, sha) {
 function approve(root, sha) {
   const file = approvalFile(root);
   fs.mkdirSync(path.dirname(file), { recursive: true });
-  fs.writeFileSync(file, sha + '@' + Date.now() + '\n'); // timestamped: approval expires (see update-approval TTL)
+  fs.writeFileSync(file + '.tmp', sha + '@' + Date.now() + '\n'); // timestamped: approval expires (see update-approval TTL)
+  fs.renameSync(file + '.tmp', file);
   // Explicit re-approval is the only way out of quarantine for a SHA that
   // previously failed build/verify.
   const failed = readFailedUpdate(root);

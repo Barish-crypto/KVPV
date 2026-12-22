@@ -93,7 +93,7 @@ async function update(){
   if(approvedHead&&(stage==='build'||stage==='merge')){
     const failed=recordFailedUpdate(root,{sha:approvedHead,reason:stage+': '+message.slice(0,400)});
     consumeApproval(root,approvedHead);
-    return {status:'quarantined',head:approvedHead.slice(0,12),error:message.slice(0,500),failures:failed?failed.failures:1};
+    return {status:'quarantined',head:approvedHead.slice(0,12),error:message.slice(0,500),failures:failed?failed.failures:1,persisted:failed?failed.persisted:false};
   }
   return /spawn git ENOENT|ENOENT.*git/i.test(message)?{status:'git_not_installed',error:'Git for Windows not found; install Git or set KVPV_GIT_PATH'}:{status:'kept_current',error:message.slice(0,500)};}
  finally{

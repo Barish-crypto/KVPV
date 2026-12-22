@@ -77,7 +77,7 @@ function emitExtensionStamp(force=false){
   // code changes under it, and defers while a FULL sync is in flight.
   send({type:'extensionReload',stamp});
 }
-let recoveryHistory=[],updateCycleMs=null,updateCycleStartAt=0,updateCycleHistory=[],hostBootMs=null,hostStartAt=0,hostBootHistory=[],plannerMetrics=null,plannerHistory=[];
+let recoveryHistory=[],updateCycleMs=null,updateCycleStartAt=0,updateCycleHistory=[],hostBootMs=null,hostStartAt=0,hostBootHistory=[],plannerMetrics=null,plannerHistory=[],opsWriteFailures=0;
 try{const prevOps=JSON.parse(fs.readFileSync(path.join(root,'.kvpv-live','ops-status.json'),'utf8'));recoveryHistory=prevOps.recoveryHistory||[];updateCycleHistory=prevOps.updateCycleHistory||[];updateCycleMs=prevOps.updateCycleMs??null;hostBootHistory=prevOps.hostBootHistory||[];plannerMetrics=prevOps.planner||null;plannerHistory=prevOps.plannerHistory||[];}catch(_){}
 function writeOpsStatus(){
   try{
@@ -89,7 +89,7 @@ function writeOpsStatus(){
     const opsFile=path.join(root,'.kvpv-live','ops-status.json');
     fs.writeFileSync(opsFile+'.tmp',JSON.stringify(status,null,2)+'\n');
     fs.renameSync(opsFile+'.tmp',opsFile);
-  }catch(_){}
+  }catch(_){opsWriteFailures++;}
 }
 function emitSyncState(force=false){
   const sync=readSyncState(root);
@@ -102,7 +102,7 @@ function emitSyncState(force=false){
     failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null,
     autoOptIn:readAutoOptIn(root),extensionStamp:lastExtensionStamp||extensionStamp(),
     lastGitCheck:lastGitCheck?{status:lastGitCheck.status,at:lastGitCheck.at}:null,
-    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,planner:plannerMetrics,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,planner:plannerMetrics,plannerHistory,failed:readSyncState(root).failed,pending:readSyncState(root).pending,now:Date.now()})};
+    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,planner:plannerMetrics,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,planner:plannerMetrics,plannerHistory,failed:readSyncState(root).failed,pending:readSyncState(root).pending,now:Date.now(),opsWriteFailures}),opsWriteFailures,};
   const signature=JSON.stringify(message);
   if(!force&&signature===lastSyncSignature)return;
   lastSyncSignature=signature;send(message);writeOpsStatus();
@@ -197,7 +197,8 @@ function repairNodePath(){
     if(!decision.ok){fs.writeFileSync(file,process.execPath);state('Đã tự sửa node-path.txt: '+process.execPath);}
   }catch(_){}
 }
-function start(){if(active){if(current&&!building)emitFull();return;}active=true;hostStartAt=Date.now();hostBootMs=null;repairHostManifestFile();repairRegistry();repairNodePath();
+function cleanStaleTmp(){try{for(const f of fs.readdirSync(path.join(root,'.kvpv-live'))){if(f.endsWith('.tmp'))try{fs.unlinkSync(path.join(root,'.kvpv-live',f));}catch(_){}}}catch(_){}}
+function start(){cleanStaleTmp();if(active){if(current&&!building)emitFull();return;}active=true;hostStartAt=Date.now();hostBootMs=null;repairHostManifestFile();repairRegistry();repairNodePath();
 
  watchers=AUTO_REBUILD_ON_FILE_CHANGE?watchSources(root,changed):[];
  updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{

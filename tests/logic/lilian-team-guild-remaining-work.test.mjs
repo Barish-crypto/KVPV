@@ -49,6 +49,15 @@ test('remainingWork reports claimable guild rewards', () => {
   const ht = rewards.remainingWork().items.find(x => x.id === 'lian-daily');
   assert.ok(ht.nextAt > Date.now(), 'scenario: claim cooldown nextAt for planner');
   assert.equal(ht.durationMs, 5000, 'scenario: claim duration realistic, not 60s');
+  assert.equal(ht.expectedValue, 10, 'scenario: claim EV for planner');
+  assert.equal(ht.actionable, false, 'cooldown not actionable now');
+  assert.ok(ht.slackMs > 0, 'slack before deadline');
+  assert.equal(bl.actionable, false, 'exhausted not actionable');
+  assert.ok(rewards.status().remaining.total > 0, 'status remaining count');
+  assert.ok(rewards.status().remaining.unknown >= 1, 'status unknown count');
+  assert.equal(rewards.status().health, 'warn', 'unknown work warns');
+  assert.ok(rewards.status().remaining.urgentCount >= 0, 'urgent count');
+  assert.ok(rewards.status().summaryLine.includes('warn'), 'summary line health');
   const ta = rewards.remainingWork().items.find(x => x.id === 'team-achievement:7');
   assert.ok(ta && ta.deadlineMs > Date.now(), 'scenario: team achievement deadline vs big event');
   const tt = rewards.remainingWork().items.find(x => x.id === 'team-task:9');

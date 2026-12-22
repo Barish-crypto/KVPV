@@ -288,13 +288,13 @@ __esmLocal13=stop;
 
  W._Sa?.notify?.on?.(5112,S,ended);
 
- function remainingWork(){const items=[];try{
-  if(S.pending&&!S.pending.entered)items.push({id:'fight-team-boss-rally',label:'Chiến Đội boss rally',state:'actionable',reason:'rally_pending',nextAt:S.pending.enterLastAt?Number(S.pending.enterLastAt)+20000:null,deadlineMs:Number(S.pending.until)||null,durationMs:180000,rank:30,owner:'guild-boss'});
+ function remainingWork(){const items=[];let quality='ok',unknownReason=null;try{if(!model()){quality='unknown';unknownReason='guild_boss_model_missing';}
+  if(S.pending&&!S.pending.entered)items.push({id:'fight-team-boss-rally',label:'Chiến Đội boss rally',state:'actionable',reason:'rally_pending',nextAt:S.pending.enterLastAt?Number(S.pending.enterLastAt)+20000:null,deadlineMs:Number(S.pending.until)||null,durationMs:180000,expectedValue:50,rank:30,owner:'guild-boss'});
   const m=model(),idxs=W._ft?._uph?.ins?.getAllAwdIdx?.();
   if(Array.isArray(idxs)&&typeof m?.getStateByIdx==='function')
    for(const idx of idxs)if(Number(m.getStateByIdx(idx))===1){const rec=S.rewardSends.get(idx);
-    items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:rec&&rec.tries>=3?'unknown':'actionable',reason:rec&&rec.tries>=3?'claim_exhausted_unverified':'claimable',nextAt:rec?rec.at+(rec.tries>=3?30*60*1000:60000):null,deadlineMs:Number(m.resetEndTm)>1e12?Number(m.resetEndTm):Number(m.resetEndTm)>0?Number(m.resetEndTm)*1000:null,durationMs:5000,rank:30,owner:'guild-boss'});}
- }catch{}return{source:'guild-boss',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality:'ok',unknownReason:null,items};}
+    items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:rec&&rec.tries>=3?'unknown':'actionable',reason:rec&&rec.tries>=3?'claim_exhausted_unverified':'claimable',nextAt:rec?rec.at+(rec.tries>=3?30*60*1000:60000):null,deadlineMs:Number(m.resetEndTm)>1e12?Number(m.resetEndTm):Number(m.resetEndTm)>0?Number(m.resetEndTm)*1000:null,durationMs:5000,expectedValue:10,rank:30,owner:'guild-boss'});}
+ }catch{quality='unknown';unknownReason='guild_boss_remaining_error';}for(const it of items){it.actionable=it.state==='actionable'&&!(it.nextAt>Date.now());it.slackMs=it.deadlineMs?it.deadlineMs-Date.now()-it.durationMs:null;it.feasible=!it.deadlineMs||it.deadlineMs-Date.now()>=it.durationMs;}return{source:'guild-boss',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items};}
  W.KVPV_GUILD_BOSS=Object.freeze({sync:tick,stop,remainingWork,active:__captureESMFunction((__esmLocal16=(()=>S.enabled&&!!S.pending)),"active"),priority:__captureESMFunction((__esmLocal17=(()=>S.enabled&&!!S.pending&&!S.pending.entered)),"priority"),
 
   status:__captureESMFunction((__esmLocal18=(()=>{let boss=null;try{const m=model();
@@ -303,7 +303,12 @@ __esmLocal13=stop;
   curTeamPassLayer:m?.curTeamPassLayer??null,
   warbondClaimable:Array.isArray(idxs)&&typeof m?.getStateByIdx==='function'
    ?idxs.filter(idx=>Number(m.getStateByIdx(idx))===1).length:0};}catch{}
- return {enabled:S.enabled,reason:S.reason,pending:S.pending?{...S.pending}:null,boss,lastError:S.error,allowKNB:false};})),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,saved:S.saved,seen:[...S.seen],entryFails:[...S.entryFails],nativeAutoFailed:[...S.nativeAutoFailed],rewardSends:[...S.rewardSends]}))),"_handoff")});
+ const rw=(()=>{try{return remainingWork();}catch{return{items:[]};}})();const remaining={total:rw.items.length,actionable:rw.items.filter(x=>x.actionable).length,unknown:rw.items.filter(x=>x.state==='unknown').length,excluded:rw.items.filter(x=>x.state==='excluded').length,minSlackMs:rw.items.reduce((m,x)=>x.slackMs==null?m:Math.min(m,x.slackMs),Infinity)};if(!Number.isFinite(remaining.minSlackMs))remaining.minSlackMs=null;
+    remaining.urgentCount=rw.items.filter(x=>x.slackMs!=null&&x.slackMs<15*60*1000).length;
+    remaining.infeasibleCount=rw.items.filter(x=>x.feasible===false).length;
+    const health=remaining.infeasibleCount>0?'bad':(remaining.unknown>0||remaining.urgentCount>0)?'warn':'ok';
+    const summaryLine=`guild-boss ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount}`;
+ return {remaining,health,summaryLine,enabled:S.enabled,reason:S.reason,pending:S.pending?{...S.pending}:null,boss,lastError:S.error,allowKNB:false};})),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,saved:S.saved,seen:[...S.seen],entryFails:[...S.entryFails],nativeAutoFailed:[...S.nativeAutoFailed],rewardSends:[...S.rewardSends]}))),"_handoff")});
 
  // Keep the exact native battle-end listener for teardown.
 

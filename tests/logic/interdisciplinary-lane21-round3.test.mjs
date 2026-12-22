@@ -772,3 +772,85 @@ test('scenario: daily deadline at 05:00 reset beats farm', () => {
   assert.equal(r.plan[0].id, 'daily');
   assert.equal(r.plan[0].onTime, true);
 });
+
+test('scenario: event releases while daily running', () => {
+  const r = bm.planJobs([
+    job('daily', 10, 100, 10, {tier: 1, rank: 30}),
+    {...job('event', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 3 * MIN},
+  ], {now: 0});
+  assert.equal(r.plan[0].id, 'event');
+  assert.equal(r.plan[0].startMs, 3 * MIN);
+  const fill = bm.planJobs([
+    job('daily', 2, 100, 10, {tier: 1, rank: 30}),
+    {...job('event', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 3 * MIN},
+  ], {now: 0});
+  assert.deepEqual(fill.plan.map(j => j.id), ['daily', 'event']);
+  assert.equal(fill.plan[1].startMs, 3 * MIN);
+});
+
+test('scenario: gap filler respects own deadline', () => {
+  const r = bm.planJobs([
+    job('daily', 2, 1, 10, {tier: 1, rank: 30}),
+    {...job('event', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 3 * MIN},
+  ], {now: 0});
+  assert.equal(r.plan.find(j => j.id === 'daily').onTime, false);
+  assert.equal(r.plan.find(j => j.id === 'event').startMs, 3 * MIN);
+});
+
+test('scenario: two staggered events, filler fits only first gap', () => {
+  const r = bm.planJobs([
+    job('daily', 2, 100, 10, {tier: 1, rank: 30}),
+    {...job('eventA', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 3 * MIN},
+    {...job('eventB', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 20 * MIN},
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['daily', 'eventA', 'eventB']);
+  assert.equal(r.plan[1].startMs, 3 * MIN);
+  assert.equal(r.plan[2].startMs, 20 * MIN);
+});
+
+test('scenario: filler travel counts against gap', () => {
+  const r = bm.planJobs([
+    {...job('daily', 2, 100, 10, {tier: 1, rank: 30}), travelMs: 2 * MIN},
+    {...job('event', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 3 * MIN},
+  ], {now: 0});
+  assert.equal(r.plan[0].id, 'event');
+  assert.equal(r.plan[0].startMs, 3 * MIN);
+});
+
+test('scenario: filler picks tighter rank over farm EV', () => {
+  const r = bm.planJobs([
+    job('farm', 2, 100, 1000, {tier: 1, rank: 40}),
+    job('reddot', 2, 100, 1, {tier: 1, rank: 35}),
+    {...job('event', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 3 * MIN},
+  ], {now: 0});
+  assert.equal(r.plan[0].id, 'reddot');
+  assert.equal(r.plan[1].id, 'event');
+});
+
+test('scenario: two fillers chain into one gap', () => {
+  const r = bm.planJobs([
+    job('a', 2, 100, 1, {tier: 1, rank: 30}),
+    job('b', 2, 100, 1, {tier: 1, rank: 35}),
+    {...job('event', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 5 * MIN},
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['a', 'b', 'event']);
+  assert.equal(r.plan[2].startMs, 5 * MIN);
+});
+
+test('scenario: forbidden job never fills gap', () => {
+  const r = bm.planJobs([
+    {...job('auction', 2, 100, 1000, {tier: 1, rank: 30}), policyAllowed: false},
+    {...job('event', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 3 * MIN},
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['event']);
+  assert.deepEqual(r.excluded, [{id: 'auction', reason: 'policy_forbidden'}]);
+});
+
+test('scenario: safety future release still gap-filled', () => {
+  const r = bm.planJobs([
+    job('daily', 2, 100, 1, {tier: 1, rank: 30}),
+    {...job('safety', 5, 100, 0, {tier: 1, rank: 0}), releaseMs: 3 * MIN},
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['daily', 'safety']);
+  assert.equal(r.plan[1].startMs, 3 * MIN);
+});
