@@ -22,6 +22,10 @@ test('module toggle panel pins', () => {
   assert.match(src, /Tắt hết/);
   assert.match(src, /modulePanelGroupToggle/);
   assert.match(src, /đang bật/);
+  assert.match(src, /runState/);
+  assert.match(src, /#f7f3e8/);
+  assert.doesNotMatch(src, /rgba\(20,20,20/);
+  assert.match(src, /không có start\/stop/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {
