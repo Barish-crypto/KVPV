@@ -25,14 +25,14 @@
 const fs = require('node:fs');
 const path = require('node:path');
 
-const EXPECTED_REMOTE = /^(?:https:\/\/github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)Barish-crypto\/KVPV(?:\.git)?$/i;
+const EXPECTED_REMOTE = /^(?:https:\/\/github\.com(?::\d+)?\/|git:\/\/github\.com(?::\d+)?\/|git@github\.com:|ssh:\/\/git@github\.com(?::\d+)?\/)Barish-crypto\/KVPV(?:\.git)?\/?$/i;
 
 function isExpectedRemote(url) {
   return EXPECTED_REMOTE.test(String(url || '').trim());
 }
 
 function shaMatches(approved, remoteHead) {
-  const a = String(approved || '').trim().toLowerCase();
+  const a = String(approved || '').trim().replace(/^["'“”‘’]|["'“”‘’.;,]$/g, '').toLowerCase();
   const head = String(remoteHead || '').trim().toLowerCase();
   return /^[0-9a-f]{12,40}$/.test(a) && head.startsWith(a);
 }
@@ -95,7 +95,7 @@ function readAutoOptIn(root) {
   // It lives in .git/ so a merged commit cannot plant or flip it.
   try {
     const first = fs.readFileSync(autoUpdateFile(root), 'utf8').replace(/^\uFEFF/, '').replace(/[\0\uFFFD]/g, '').trim().split(/\s+/)[0].replace(/^["'“”‘’]|["'“”‘’.;,]$/g, '').toLowerCase();
-    return !(first === '0' || first === 'off' || first === 'no' || first === 'false' || first === 'tat');
+    return !['0','off','no','false','disabled','tat'].includes(first);
   } catch (_) { return true; }
 }
 

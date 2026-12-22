@@ -1082,3 +1082,47 @@ test('context: attempts exhausted not next', () => {
   const work=[{id:'trial',rank:6,attemptsLeft:0},{id:'daily',rank:30,attemptsLeft:1}];
   assert.equal(bm.contextSummary({remainingWork:work}).next.id,'daily');
 });
+
+test('context: future release not next', () => {
+  const work=[{id:'event',rank:5,releaseMs:9999},{id:'daily',rank:30,releaseMs:0}];
+  assert.equal(bm.contextSummary({now:1000,remainingWork:work}).next.id,'daily');
+});
+
+test('context: past deadline not next', () => {
+  const work=[{id:'event',rank:5,deadlineMs:500},{id:'daily',rank:30,deadlineMs:9999}];
+  assert.equal(bm.contextSummary({now:1000,remainingWork:work}).next.id,'daily');
+});
+
+test('context: manualOnly never next', () => {
+  const work=[{id:'linh_lung',rank:5,manualOnly:true},{id:'daily',rank:30}];
+  assert.equal(bm.contextSummary({remainingWork:work}).next.id,'daily');
+});
+
+test('context: noTouch never next', () => {
+  const work=[{id:'than_binh',rank:5,noTouch:true},{id:'daily',rank:30}];
+  assert.equal(bm.contextSummary({remainingWork:work}).next.id,'daily');
+});
+
+test('context: duplicate id stricter rank wins next', () => {
+  const work=[{id:'daily',rank:40},{id:'daily',rank:30},{id:'farm',rank:35}];
+  const r=bm.contextSummary({remainingWork:work});
+  assert.equal(r.next.id,'daily');
+  assert.equal(r.next.rank,30);
+});
+
+test('context: learning confirmed flag', () => {
+  assert.equal(bm.contextSummary({learning:{confirmed:3}}).learningOk,true);
+  assert.equal(bm.contextSummary({learning:{confirmed:0}}).learningOk,false);
+  assert.equal(bm.contextSummary({}).learningOk,null);
+});
+
+test('context: summary line bounded', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'daily',rank:30}]});
+  assert.ok(r.summary.includes('ctx 1/7'));
+  assert.ok(r.summary.includes('next=daily'));
+  assert.ok(r.summary.length<=80);
+});
+
+test('context: summary none', () => {
+  assert.ok(bm.contextSummary({}).summary.includes('next=none'));
+});

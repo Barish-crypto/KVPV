@@ -256,6 +256,8 @@ nextStep:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'fight_weaker':S
 blocker:S.outcomes.wins<3?'wins_too_few':S.outcomes.wins<S.outcomes.losses?'losses_exceed_wins':null,
 plannerPriority:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?10:35,
 urgency:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'mid':'low',
+expectedValue:S.outcomes.wins>=3?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses||1)*100):0,
+evTier:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'high':S.outcomes.wins>=3?'mid':'low',
 plannerTier:S.outcomes.wins>=3&&S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)>=0.75?'high':S.outcomes.wins>=3?'mid':'low',
 plannerScore:S.outcomes.wins>=3?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*100):0,
 plannerReady:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses,

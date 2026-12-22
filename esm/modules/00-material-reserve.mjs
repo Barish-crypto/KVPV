@@ -73,12 +73,12 @@ __esmLocal2=disable;
    try{W.KVPV_BOT_MANAGER?.heartbeat?.('00-material-reserve.js');
      W.KVPV_BOT_MANAGER?.healthSweep?.();}catch(_){}
    const now=Date.now(),fp=fingerprint();
-   if(fp===S.lastFingerprint&&now-S.lastApplyAt<60000){S.skipped++;return true;}
+   if(fp===S.lastFingerprint&&now-S.lastApplyAt<60000){S.skipped = Math.min(S.skipped + 1, 1e9);return true;}
    // Keep legacy broad senders disabled; approved progression runs through
    // KVPV_APPEARANCE_AUTO with an explicit per-category allow-list.
    __getKVPV1()?.stop?.();
    __getKVPV3()?.stop?.('user_upgrade_disabled');
-   S.stops+=2;
+   S.stops = Math.min(S.stops + 2, 1e9);
    disable(__getKVPV4()?.config);
    disable(__getKVPV0()?.config?.enabled);
    disable(__getKVPV8()?.config,['autoWeapon','autoWing','autoArm']);
@@ -86,7 +86,7 @@ __esmLocal2=disable;
    disable(__getKVPV7()?.config,['autoFeed']);
    S.lastFingerprint=fingerprint();
    S.lastApplyAt=now;
-   S.applications++;return true;
+   S.applications = Math.min(S.applications + 1, 1e9);return true;
  }
 __esmLocal3=apply;
 

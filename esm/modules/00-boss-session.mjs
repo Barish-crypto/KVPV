@@ -92,7 +92,7 @@ __esmLocal1=append;
 
       waypoint:data.waypoint?{x:data.waypoint.x,y:data.waypoint.y}:null};
 
-    function event(type,detail){droppedEvents+=append(events,{...item,type,detail},MAX_EVENTS);}
+    function event(type,detail){droppedEvents = Math.min(droppedEvents + append(events,{...item,type,detail},MAX_EVENTS), 1e9);}
 __esmLocal3=event;
 
 
@@ -118,7 +118,7 @@ __esmLocal3=event;
 
     if(item.at-lastSampleAt>=SAMPLE_MS||!last||!sameBoss||last.phase!==item.phase){
 
-      droppedSamples+=append(samples,item,MAX_SAMPLES);
+      droppedSamples = Math.min(droppedSamples + append(samples,item,MAX_SAMPLES), 1e9);
 
       lastSampleAt=item.at;
 

@@ -394,3 +394,9 @@ Vòng 140–141: remainingWork dedupe + sắp rank.
 Vòng 142–143: attemptsLeft 0 loại; pack v12.
 Vòng 144–145: attempts âm loại; rank thiếu xếp cuối.
 Vòng 146–147: label trim/loại khoảng trắng + dedupe sau trim.
+Vòng 148–149: pack v13; context getter hỏng không sập báo cáo.
+Vòng 150–151: pack v14; getter lồng hỏng không sập.
+Vòng 152–153: work getter an toàn; noTouch chỉ chuỗi sạch.
+Vòng 154–155: pack v15; mapType/lease trim, trắng là thiếu.
+Vòng 156–157: reason/build trắng là chưa rõ.
+Vòng 158–159: pack v16; capturedAt trắng độ tươi chưa rõ.

@@ -47,6 +47,12 @@ test('module toggle panel pins', () => {
   assert.match(src, /box\.checked=!box\.checked/);
   assert.match(src, /m\.runState==='đang chạy'/);
   assert.match(src, /onCount=inGroup\.filter\(m=>m\.locked\|\|m\.runState/);
+  assert.match(src, /MODULE_CATALOG\.find/);
+  assert.match(src, /'Combat':'Đánh quái'/);
+  assert.match(src, /m\.label\|\|''/);
+  assert.match(src, /Không có module khớp/);
+  assert.match(src, /e\.key==='Escape'/);
+  assert.match(src, /F9 mở, Esc đóng/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

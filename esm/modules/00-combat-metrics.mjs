@@ -16,13 +16,13 @@ export function combatBurstWindow(s,windowMs=30000){
   for(const event of events){
     const id=Number(event?.id),damage=Number(event?.damage);
     if(!Number.isSafeInteger(id)||!Number.isFinite(damage)||damage<=0)continue;
-    matchedDamage+=damage;
+    matchedDamage = Math.min(matchedDamage + Math.min(damage, 1e12), 1e15);
     const row=bySkill[id]??(bySkill[id]={id,casts:0,hits:0,matchedDamage:0});
-    row.hits++;row.matchedDamage+=damage;
+    row.hits = Math.min(row.hits + 1, 1e9);row.matchedDamage = Math.min(matchedDamage + Math.min(damage, 1e12), 1e15);
   }
   for(const cast of casts){
     const id=Number(cast?.id);if(!Number.isSafeInteger(id))continue;
-    const row=bySkill[id]??(bySkill[id]={id,casts:0,hits:0,matchedDamage:0});row.casts++;
+    const row=bySkill[id]??(bySkill[id]={id,casts:0,hits:0,matchedDamage:0});row.casts = Math.min(row.casts + 1, 1e9);
   }
   return {windowMs:spanMs,elapsedMs,complete:end>=cutoff,casts:casts.length,matchedDamage,
     matchedDps:elapsedMs>0?matchedDamage*1000/elapsedMs:null,bySkill:Object.values(bySkill)};
@@ -107,7 +107,7 @@ __esmLocal1=__captureESMMethod(this,"create","init");
     const combatStates=new Set(['fighting','native_cooldown','skill_readiness','waiting_pace','waiting_burst_gap','dungeon_native_finish_2pct']);
     const group=__captureESMFunction((__esmLocal3=(id=>{let g=groupCache.get(id);if(g===undefined){const catalog=globalThis.KVPV_SKILL_CATALOG;g=catalog?.isBasic?.(id)?'basic':catalog?.isActive?.(id)?'tuyetHoc':'other';if(groupCache.size<512)groupCache.set(id,g);}return g;})),"group");
     const rate=__captureESMFunction((__esmLocal4=((damage,ms)=>ms>0?damage*1000/ms:null)),"rate");
-    function finishAnimation(now,interrupted=false){if(!active?.animation)return;const wait=active.animation,r=row(wait.id),duration=Math.max(0,now-wait.startedAt);if(r){r.animationWaitMs+=duration;r.animationWaitEpisodes++;r.animationWaitMaxMs=Math.max(r.animationWaitMaxMs,duration);}if(interrupted)active.animationCensored++;active.animation=null;}
+    function finishAnimation(now,interrupted=false){if(!active?.animation)return;const wait=active.animation,r=row(wait.id),duration=Math.max(0,now-wait.startedAt);if(r){r.animationWaitMs = Math.min(r.animationWaitMs + Math.min(duration, 86400000), 1e12);r.animationWaitEpisodes = Math.min(r.animationWaitEpisodes + 1, 1e9);r.animationWaitMaxMs=Math.max(r.animationWaitMaxMs,duration);}if(interrupted)active.animationCensored = Math.min(active.animationCensored + 1, 1e9);active.animation=null;}
 __esmLocal5=finishAnimation;
 
     function charge(now){if(active){const delta=Math.max(0,now-active.updatedAt);active.timeMs[active.state]=(active.timeMs[active.state]||0)+delta;if(active.eligible)active.attackWindowMs+=delta;active.updatedAt=now;}}
@@ -148,7 +148,7 @@ __esmLocal7=row;
 __esmLocal8=snapshot;
 
     function close(reason='target_changed'){if(!active)return;const now=at();charge(now);finishAnimation(now,true);
-      for(const id of active.pending.values()){const r=row(id);if(r)r.interrupted++;}active.pending.clear();
+      for(const id of active.pending.values()){const r=row(id);if(r)r.interrupted = Math.min(r.interrupted + 1, 1e9);}active.pending.clear();
       active.endedAt=now;active.reason=reason;completed.push(snapshot(active,now));if(completed.length>20)completed.shift();completedClone=null;active=null;}
 __esmLocal21=close;
 
@@ -180,23 +180,23 @@ if(!active)return;charge(at());
         active.paceMs=pace;active.paceReason=paceReason??null;},
       cast(serial,id,pace){
 __esmLocal24=__captureESMMethod(this,"cast","init");
-const r=row(id);if(!r)return;finishAnimation(at(),true);active.lastCastId=id;r.attempts++;r.lastPaceMs=pace;
+const r=row(id);if(!r)return;finishAnimation(at(),true);active.lastCastId=id;r.attempts = Math.min(r.attempts + 1, 1e9);r.lastPaceMs=pace;
         const castAt=at();
         active.castEvents.push({id,at:castAt});if(active.castEvents.length>256)active.castEvents.splice(0,64); // chunk evict: shift() memmoved 255/cast (bench 500k: 389ms -> 78ms)
-        if(castAt<active.startedAt+30000){active.burst.casts++;
+        if(castAt<active.startedAt+30000){active.burst.casts = Math.min(active.burst.casts + 1, 1e9);
           const brow=active.burst.bySkill.get(id)??{id,casts:0,hits:0,matchedDamage:0};
-          brow.casts++;active.burst.bySkill.set(id,brow);}
+          brow.casts = Math.min(brow.casts + 1, 1e9);active.burst.bySkill.set(id,brow);}
         if(active.pending.size>=250){const [old,oldId]=active.pending.entries().next().value;row(oldId).interrupted++;active.pending.delete(old);}active.pending.set(serial,id);},
       result(serial,hit,damage=0,interrupted=false){
 __esmLocal25=__captureESMMethod(this,"result","init");
 if(!active?.pending.has(serial))return;const id=active.pending.get(serial),r=row(id);active.pending.delete(serial);
-        if(hit){const amount=Number.isFinite(Number(damage))&&Number(damage)>0?Number(damage):0;r.hits++;r.matchedDamage+=amount;const now=at();active.damageEvents.push({id,damage:amount,at:now});
-        if(amount>0&&now<active.startedAt+30000){active.burst.matchedDamage+=amount;
+        if(hit){const amount=Number.isFinite(Number(damage))&&Number(damage)>0?Number(damage):0;r.hits = Math.min(r.hits + 1, 1e9);r.matchedDamage+=amount;const now=at();active.damageEvents.push({id,damage:amount,at:now});
+        if(amount>0&&now<active.startedAt+30000){active.burst.matchedDamage = Math.min(active.burst.matchedDamage + Math.min(amount, 1e12), 1e15);
           const brow=active.burst.bySkill.get(id)??{id,casts:0,hits:0,matchedDamage:0};
-          brow.hits++;brow.matchedDamage+=amount;active.burst.bySkill.set(id,brow);}{const ev=active.damageEvents;let drop=0;while(drop<ev.length&&ev[drop].at<=now-30000)drop++;if(ev.length-drop>1024){drop=ev.length-1024;active.rollingTruncated=true;}if(drop)ev.splice(0,drop);}}else if(interrupted)r.interrupted++;else r.unconfirmed++;},
+          brow.hits = Math.min(brow.hits + 1, 1e9);brow.matchedDamage+=amount;active.burst.bySkill.set(id,brow);}{const ev=active.damageEvents;let drop=0;while(drop<ev.length&&ev[drop].at<=now-30000)drop++;if(ev.length-drop>1024){drop=ev.length-1024;active.rollingTruncated=true;}if(drop)ev.splice(0,drop);}}else if(interrupted)r.interrupted = Math.min(r.interrupted + 1, 1e9);else r.unconfirmed = Math.min(r.unconfirmed + 1, 1e9);},
       resume(){
 __esmLocal26=__captureESMMethod(this,"resume","init");
-if(active)active.resumes++;},
+if(active)active.resumes = Math.min(active.resumes + 1, 1e9);},
       report(){
 __esmLocal27=__captureESMMethod(this,"report","init");
 return {current:active?snapshot(active,at()):null,completed:completedClone??(completedClone=JSON.parse(JSON.stringify(completed))),

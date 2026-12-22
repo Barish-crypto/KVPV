@@ -100,7 +100,7 @@ function recordCompanionDamage(source,marker,damage,flags){
   const skill=Math.floor(Number(marker)/10000);
   if(Number.isSafeInteger(skill)&&skill>0){
     const row=companionSkillRow(lane,skill);
-    row.damage+=amount;row.events++;row.lastAt=now;
+    row.damage = Math.min(row.damage + Math.min(amount, 1e12), 1e15);row.events++;row.lastAt=now;
   }
   companionLanes.lastLane=lane;
   companionLanes.recent.push({at:now,lane,skill,damage:amount});
@@ -336,10 +336,10 @@ function sampleVisualGovernor(now=Date.now()){
   const delta=Math.max(0,visual.applied-g.lastApplied);g.lastApplied=visual.applied;
   g.rate=Math.round(delta*1000/elapsed);
   if(g.rate>=g.highRate){
-    g.highSamples++;g.lowSamples=0;
+    g.highSamples = Math.min(g.highSamples + 1, 1e9);g.lowSamples=0;
     if(g.highSamples>=1&&g.throttleMs<g.maxThrottleMs){g.throttleMs=Math.min(g.maxThrottleMs,g.throttleMs+10);g.highSamples=0;}
   }else if(g.rate<=g.lowRate){
-    g.lowSamples++;g.highSamples=0;
+    g.lowSamples = Math.min(g.lowSamples + 1, 1e9);g.highSamples=0;
     if(g.lowSamples>=4&&g.throttleMs>0){g.throttleMs=Math.max(0,g.throttleMs-10);g.lowSamples=0;}
   }else{g.highSamples=0;g.lowSamples=0;}
   const next=g.baselineMs+g.throttleMs;
@@ -698,7 +698,7 @@ function trackCast(skillId,target,call,meta){
      map={mapId,casts:0,lastAt:0,lastSkill:null,repeatStreak:0,skills:Object.create(null),skillCount:0};
      rotation.byMap.set(mapKey,map);
    }
-   map.casts++;map.lastAt=now;
+   map.casts = Math.min(map.casts + 1, 1e9);map.lastAt=now;
    map.repeatStreak=map.lastSkill===id?map.repeatStreak+1:1;
    map.lastSkill=id;
    if(map.skills[id]!==undefined)map.skills[id]++;

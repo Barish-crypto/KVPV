@@ -2690,3 +2690,143 @@ test('qa round152: impossible demoted is fine', () => {
     assert.ok(!kinds.includes('impossible_job_blocks'), kinds.join(','));
   }
 });
+
+test('qa round153: lease TTL uncapped is caught', () => {
+  for (const lastReason of ['lease_ttl_300', 'dead_holder_locks_peer', 'lease_renew_broken']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('lease_ttl_uncapped'), kinds.join(','));
+  }
+});
+
+test('qa round153: lease TTL capped is fine', () => {
+  for (const lastReason of ['lease_ttl_60_cap', 'dead_holder_freed', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('lease_ttl_uncapped'), kinds.join(','));
+  }
+});
+
+test('qa round154: lease fencing missing is caught', () => {
+  for (const lastReason of ['late_release_drops_peer', 'lease_fencing_missing', 'expire_blocks_peer']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('lease_fencing_missing'), kinds.join(','));
+  }
+});
+
+test('qa round154: lease fencing holds is fine', () => {
+  for (const lastReason of ['generation_fencing_ok', 'peer_lease_kept', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('lease_fencing_missing'), kinds.join(','));
+  }
+});
+
+test('qa round155: travelMs stripped is caught', () => {
+  for (const lastReason of ['travelms_stripped', 'distant_job_false_ontime', 'travel_not_in_cost']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('travelms_stripped'), kinds.join(','));
+  }
+});
+
+test('qa round155: travelMs preserved is fine', () => {
+  for (const lastReason of ['travelms_preserved', 'slack_negative_late', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('travelms_stripped'), kinds.join(','));
+  }
+});
+
+test('qa round156: late ACK reschedules done is caught', () => {
+  for (const lastReason of ['late_ack_rescheduled', 'finished_work_replanned', 'ack_after_deadline_redo']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('late_ack_reschedules_done'), kinds.join(','));
+  }
+});
+
+test('qa round156: late ACK confirmed done is fine', () => {
+  for (const lastReason of ['late_ack_confirmed_done', 'finished_not_rescheduled', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('late_ack_reschedules_done'), kinds.join(','));
+  }
+});
+
+test('qa round157: excluded deferred confused is caught', () => {
+  for (const lastReason of ['excluded_enters_plan', 'manual_in_next', 'deferred_future_next']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('excluded_deferred_confused'), kinds.join(','));
+  }
+});
+
+test('qa round157: excluded beats deferred is fine', () => {
+  for (const lastReason of ['excluded_never_plan', 'deferred_waits_release', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('excluded_deferred_confused'), kinds.join(','));
+  }
+});
+
+test('qa round158: late event hides daily is caught', () => {
+  for (const lastReason of ['late_event_hides_daily', 'expired_before_indate', 'expired_event_blocks']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('late_event_hides_daily'), kinds.join(','));
+  }
+});
+
+test('qa round158: expired after indate is fine', () => {
+  for (const lastReason of ['expired_after_indate', 'daily_salvaged', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('late_event_hides_daily'), kinds.join(','));
+  }
+});
+
+test('qa round159: planner learn lost reload is caught', () => {
+  for (const lastReason of ['planner_learn_reset_reload', 'learn_stash_missing', 'okrate_lost_update']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_learn_lost_reload'), kinds.join(','));
+  }
+});
+
+test('qa round159: planner learn survives is fine', () => {
+  for (const lastReason of ['planner_learn_stash_ok', 'okrate_survives_reload', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_learn_lost_reload'), kinds.join(','));
+  }
+});
+
+test('qa round160: planner breaker missing is caught', () => {
+  for (const lastReason of ['planner_broken_called_forever', 'breaker_not_tripped', 'planner_errors_hidden']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_breaker_missing'), kinds.join(','));
+  }
+});
+
+test('qa round160: planner breaker trips is fine', () => {
+  for (const lastReason of ['breaker_tripped_3_errors', 'planner_errors_exposed', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_breaker_missing'), kinds.join(','));
+  }
+});
+
+test('qa round161: pin time of day flake is caught', () => {
+  for (const lastReason of ['pin_time_of_day_flake', 'real_clock_dependent_pin', 'edf_window_flake']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('pin_time_of_day_flake'), kinds.join(','));
+  }
+});
+
+test('qa round161: explicit deadline pin is fine', () => {
+  for (const lastReason of ['explicit_deadline_pin', 'deterministic_clock', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('pin_time_of_day_flake'), kinds.join(','));
+  }
+});
+
+test('qa round162: ready streak faked is caught', () => {
+  for (const lastReason of ['ready_streak_fake_sleep', 'streak_gap_ignored', 'quarantined_planner_ready']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('ready_streak_faked'), kinds.join(','));
+  }
+});
+
+test('qa round162: ready streak real is fine', () => {
+  for (const lastReason of ['streak_gap_cut', 'quarantined_not_ready', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('ready_streak_faked'), kinds.join(','));
+  }
+});

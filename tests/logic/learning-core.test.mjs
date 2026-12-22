@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 20);
+  assert.equal(r.checks.length, 22);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -778,4 +778,32 @@ test('evQualityFlapping bool', () => {
 
 test('journalKinds count', () => {
   assert.ok(Number.isInteger(L.plannerFeed([]).journalKinds));
+});
+
+test('journalSize count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).journalSize));
+});
+
+test('journalFull bool', () => {
+  assert.equal(typeof L.plannerFeed([]).journalFull, 'boolean');
+});
+
+test('journalAgeDays finite', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).journalAgeDays));
+});
+
+test('journalLastKind present', () => {
+  assert.ok('journalLastKind' in L.plannerFeed([]));
+});
+
+test('journalLastAgeMs present', () => {
+  assert.ok('journalLastAgeMs' in L.plannerFeed([]));
+});
+
+test('journalStale bool', () => {
+  assert.equal(typeof L.plannerFeed([]).journalStale, 'boolean');
+});
+
+test('armsTotal count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).armsTotal));
 });

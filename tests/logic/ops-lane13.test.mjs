@@ -1481,3 +1481,75 @@ test('round150 scenario: approval trailing punctuation matches', () => {
   const sha = 'd'.repeat(40);
   assert.equal(approvalDecision({ remoteHead: sha, approvedFileContent: sha + '.' }).approved, true);
 });
+
+test('round151 scenario: kill switch false/disabled blocks', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  for (const v of ['false', 'disabled', 'tat']) {
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-ks-'));
+    fs.mkdirSync(path.join(root, '.git'));
+    fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), v);
+    assert.equal(require('../../live/update-approval.cjs').readAutoOptIn(root), false, v);
+  }
+});
+
+test('round152 scenario: quoted env approval matches', () => {
+  const { approvalDecision } = require('../../live/update-approval.cjs');
+  const sha = 'e'.repeat(40);
+  assert.equal(approvalDecision({ remoteHead: sha, env: { KVPV_APPROVED_UPDATE: '"' + sha + '"' } }).approved, true);
+});
+
+test('round153 scenario: remote trailing slash accepted', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote('https://github.com/Barish-crypto/KVPV.git/'), true);
+  assert.equal(isExpectedRemote('https://github.com/Barish-crypto/KVPV/'), true);
+  assert.equal(isExpectedRemote('https://github.com/evil/KVPV/'), false);
+});
+
+test('round154 scenario: ssh remote with port accepted', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote('ssh://git@github.com:22/Barish-crypto/KVPV.git'), true);
+  assert.equal(isExpectedRemote('ssh://git@evil.com:22/Barish-crypto/KVPV.git'), false);
+});
+
+test('round155 audit: credential/query remote rejected', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote('https://user:pass@github.com/Barish-crypto/KVPV.git'), false);
+  assert.equal(isExpectedRemote('https://github.com/Barish-crypto/KVPV.git?x=1'), false);
+});
+
+test('round156 scenario: git protocol remote accepted', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote('git://github.com/Barish-crypto/KVPV.git'), true);
+});
+
+test('round157 audit: plain http remote rejected', () => {
+  assert.equal(require('../../live/update-approval.cjs').isExpectedRemote('http://github.com/Barish-crypto/KVPV.git'), false);
+});
+
+test('round158 scenario: https remote with port accepted', () => {
+  assert.equal(require('../../live/update-approval.cjs').isExpectedRemote('https://github.com:443/Barish-crypto/KVPV.git'), true);
+});
+
+test('round159 scenario: git remote with port accepted', () => {
+  assert.equal(require('../../live/update-approval.cjs').isExpectedRemote('git://github.com:9418/Barish-crypto/KVPV.git'), true);
+});
+
+test('round160 audit: remote variants matrix', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  const ok = ['https://github.com/Barish-crypto/KVPV', 'git@github.com:Barish-crypto/KVPV.git', 'ssh://git@github.com/Barish-crypto/KVPV'];
+  const bad = ['https://github.com/Barish-crypto/KVPV2', 'https://github.com.evil.com/Barish-crypto/KVPV', 'file:///tmp/KVPV'];
+  for (const u of ok) assert.equal(isExpectedRemote(u), true, u);
+  for (const u of bad) assert.equal(isExpectedRemote(u), false, u);
+});
+
+test('round161 scenario: future reload stamp does not block', () => {
+  const { extensionReloadDecision } = require('../../live/ops-state.cjs');
+  const now = 1000000;
+  assert.equal(extensionReloadDecision({ stamp: 'b', storedStamp: 'a', busy: false, lastReloadAt: now + 3600000, now }).action, 'reload');
+});
+
+test('round162 scenario: future busy stamp does not block forever', () => {
+  const { extensionReloadDecision } = require('../../live/ops-state.cjs');
+  const now = 1000000;
+  assert.equal(extensionReloadDecision({ stamp: 'b', storedStamp: 'a', busy: true, busySince: now + 3600000, now }).action, 'reload');
+});

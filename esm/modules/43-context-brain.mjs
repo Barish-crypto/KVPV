@@ -2126,7 +2126,7 @@ __esmLocal2=plan;
   function modulePanelMount(){try{
     if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
     const btn=W.document.createElement('button');btn.id='kvpv-module-panel-btn';
-    btn.textContent='⚙ Module';
+    btn.textContent='⚙ Module';btn.title='Bật/tắt module (F9 mở, Esc đóng)';
     btn.style.cssText='position:fixed;right:8px;top:8px;z-index:2147483646;padding:4px 8px;font-size:12px;opacity:.85;cursor:pointer';
     const panel=W.document.createElement('div');panel.id='kvpv-module-panel';
     panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:300px;max-height:70vh;overflow:auto;background:#f7f3e8;color:#1a1a1a;font-size:13px;padding:10px;border:2px solid #8a6d2f;box-shadow:0 4px 18px rgba(0,0,0,.45);border-radius:8px;display:none';
@@ -2144,7 +2144,7 @@ __esmLocal2=plan;
       for(const g of ['Tất cả',...MODULE_GROUPS.map(x=>x[0]),'Khác']){
         const n=g==='Tất cả'?all.length:(counts[g]||0);if(!n)continue;
         const chip=W.document.createElement('button');
-        chip.textContent=g+' ('+n+')';
+        chip.textContent=({'Combat':'Đánh quái','Companion':'Thần thú','Daily/Quest':'Nhiệm vụ','Red-dot':'Chấm đỏ','Scene':'Bản đồ','Popup/UI':'Popup','Event':'Sự kiện','Farm/Boss':'Boss','Economy':'Tài nguyên','PvP':'Đấu trường','Guild':'Bang hội','Safety':'An toàn','Infra':'Hệ thống'}[g]||g)+' ('+n+')';
         chip.style.cssText='font-size:11px;padding:2px 6px;border-radius:10px;cursor:pointer;'+
           (activeGroup===g?'background:#2e7d32;color:#fff':'background:#e8dfc8;color:#1a1a1a');
         chip.addEventListener('click',()=>{activeGroup=g;render();});
@@ -2166,7 +2166,7 @@ __esmLocal2=plan;
        {const log=(state.__log||[]).slice(-3);
         if(log.length){const ld=W.document.createElement('div');
           ld.style.cssText='font-size:11px;color:#555;margin-bottom:6px';
-          ld.textContent='Nhật ký: '+log.map(e=>e.name.replace(/^KVPV_/,'')+' '+(e.on?'bật':'tắt')).join(' · ');
+          ld.textContent='Nhật ký: '+log.map(e=>(MODULE_CATALOG.find(c=>c[0]===e.name)?.[1]||e.name.replace(/^KVPV_/,'').replace(/_/g,' '))+' '+(e.on?'bật':'tắt')).join(' · ');
           list.append(ld);}}}
       {const inGroup=all.filter(m=>activeGroup==='Tất cả'||m.group===activeGroup);
        const onCount=inGroup.filter(m=>m.locked||m.runState==='đang chạy').length;
@@ -2179,9 +2179,9 @@ __esmLocal2=plan;
        onBtn.addEventListener('click',()=>{modulePanelGroupToggle(activeGroup,true);render();});
        offBtn.addEventListener('click',()=>{modulePanelGroupToggle(activeGroup,false);render();});
        bar.append(info,onBtn,offBtn);list.append(bar);}
-      const pinned=new Set(state.__pin||[]);
+      const pinned=new Set(state.__pin||[]);let shown=0;
       for(const m of [...all].sort((a,b)=>(pinned.has(b.name)?1:0)-(pinned.has(a.name)?1:0))){if(activeGroup!=='Tất cả'&&m.group!==activeGroup)continue;
-        if(q&&!normQ(m.name+' '+m.group).includes(q))continue;
+        if(q&&!normQ(m.name+' '+m.group+' '+(m.label||'')).includes(q))continue;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:3px 2px;color:#1a1a1a;opacity:1;border-bottom:1px solid #eee3c2';
         const box=W.document.createElement('input');box.type='checkbox';
@@ -2199,13 +2199,14 @@ __esmLocal2=plan;
         pin.addEventListener('click',ev=>{ev.preventDefault();const st=modulePanelState();
           const arr=new Set(st.__pin||[]);arr.has(m.name)?arr.delete(m.name):arr.add(m.name);
           st.__pin=[...arr];modulePanelSave(st);render();});
-        row.append(box,label,pin);list.append(row);}};
+        row.append(box,label,pin);list.append(row);shown++;}
+      if(!shown){const e=W.document.createElement('div');e.textContent='Không có module khớp.';list.append(e);}};
     search.addEventListener('input',render);
     const togglePanel=()=>{panel.style.display=panel.style.display==='none'?'block':'none';
       if(panel.style.display==='block')render();};
     btn.addEventListener('click',togglePanel);
     if(!W.__KVPV_MODULE_PANEL_F9){W.__KVPV_MODULE_PANEL_F9=true;
-    W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();W.document?.getElementById('kvpv-module-panel-btn')?.click?.();}});}
+    W.addEventListener?.('keydown',e=>{if(e.key==='Escape'){const p=W.document?.getElementById('kvpv-module-panel');if(p)p.style.display='none';}else if(e.key==='F9'){e.preventDefault?.();W.document?.getElementById('kvpv-module-panel-btn')?.click?.();}});}
     W.document.body.append(btn,panel);
     // Apply persisted off-states once at mount.
     const state=modulePanelState();

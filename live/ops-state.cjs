@@ -39,10 +39,10 @@ function extensionReloadDecision({ stamp, storedStamp, busy, busySince, lastRelo
   const stored = String(storedStamp || '');
   if (!stored) return { action: 'adopt', reason: 'first_stamp' };
   if (stored === next) return { action: 'skip', reason: 'same_stamp' };
-  if (Number.isFinite(lastReloadAt) && now - lastReloadAt < 60000) {
+  if (Number.isFinite(lastReloadAt) && now - lastReloadAt >= 0 && now - lastReloadAt < 60000) {
     return { action: 'wait', reason: 'reload_cooldown' };
   }
-  if (busy && !(Number.isFinite(busySince) && now - busySince > 600000)) {
+  if (busy && !(Number.isFinite(busySince) && (now - busySince > 600000 || busySince - now > 60000))) {
     return { action: 'wait', reason: 'sync_in_flight' };
   }
   return { action: 'reload', reason: 'extension_code_changed' };

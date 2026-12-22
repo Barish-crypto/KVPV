@@ -654,3 +654,33 @@ test('ride event pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
   assert.match(src, /ride/);
 });
+
+test('mansion event pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /mansion/);
+});
+
+test('cloak event pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /cloak/);
+});
+
+test('warcraft event pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /warcraft/);
+});
+
+test('thanthu event pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /than_thu|7701/);
+});
+
+test('transform event pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/13-transform-skills.mjs', import.meta.url), 'utf8');
+  assert.match(src, /transform|huanhua/);
+});
+
+test('pet notify pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /pet/);
+});

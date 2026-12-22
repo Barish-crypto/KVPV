@@ -615,7 +615,7 @@ __esmLocal11=expeditionFinalBoss;
     const s=statusLite();
     if(!s.inside)return null;
     return {key:'far:'+String(s.effectiveKind||s.kind),module:'00-far-scope',
-      action:'far_ring_hold',kind:s.effectiveKind||s.kind,map:s.current,label:s.label,
+      action:'far_ring_hold',kind:s.effectiveKind||s.kind,map:s.current,label:s.label,farLabel:s.label,
       manualOnly:(s.effectiveKind||s.kind)==='LINH_LUNG'||(s.effectiveKind||s.kind)==='PHU_VAN',
       floor:s.floor,summary:summary(),priority:20,durationMs:60000,deadlineMs:300000,ev:60};
   }

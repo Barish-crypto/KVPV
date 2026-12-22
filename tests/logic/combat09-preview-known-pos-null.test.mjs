@@ -7,9 +7,9 @@ const range = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', im
 // previewNativeSelection dereferenced row[1]/exterior[5] bare: a null row
 // or missing exterior threw, tick catch ate it, transform cast lost.
 test('combat-engine preview is null-safe on rows and exterior', () => {
-  assert.doesNotMatch(engine, /Number\(row\[1\]\)/);
+  assert.doesNotMatch(engine, /numOf\(row\[1\]\)/);
   assert.doesNotMatch(engine, /property\.get\('exterior'\)\[5\]/);
-  assert.match(engine, /const readyAt=Number\(row\?\.\[1\]\);/);
+  assert.match(engine, /const readyAt=numOf\(row\?\.\[1\]\);/);
   assert.match(engine, /exterior\?\.\[5\]>0/);
 });
 // knownBefore fingerprint was lengths+firstReady: swapping a skill id at

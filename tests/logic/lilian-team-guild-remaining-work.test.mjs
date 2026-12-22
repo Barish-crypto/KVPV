@@ -83,6 +83,12 @@ test('remainingWork reports claimable guild rewards', () => {
   assert.ok(rewards.status().remaining.actorCoverage >= 0, 'actor coverage');
   assert.ok(rewards.status().remaining.atCoverage >= 0, 'at coverage');
   assert.ok(rewards.status().remaining.ttlCoverage >= 0, 'ttl coverage');
+  assert.ok(rewards.status().remaining.enabledCoverage >= 0, 'enabled coverage');
+  assert.ok(rewards.status().remaining.manualOffCoverage >= 0, 'manualOff coverage');
+  assert.ok(rewards.status().remaining.qualityCoverage >= 0, 'quality coverage');
+  assert.ok(rewards.status().remaining.unknownReasonCoverage >= 0, 'unknownReason coverage');
+  assert.ok(rewards.status().remaining.itemsCoverage >= 0, 'items coverage');
+  assert.ok(rewards.status().remaining.sliceCoverage >= 0, 'slice coverage');
   const ta = rewards.remainingWork().items.find(x => x.id === 'team-achievement:7');
   assert.ok(ta && ta.deadlineMs > Date.now(), 'scenario: team achievement deadline vs big event');
   const tt = rewards.remainingWork().items.find(x => x.id === 'team-task:9');

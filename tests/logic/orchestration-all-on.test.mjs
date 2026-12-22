@@ -646,7 +646,7 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 33, `notify ids ${[...ids]}`); // integrated tree 2026-12-22 20:12: 33 ids (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.size <= 41, `notify ids ${[...ids]}`); // integrated tree 2026-12-22 23:12: 41 ids (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -794,11 +794,11 @@ test('panel arbiter windows pinned against native cfg semantics', () => {
 test('notify listener sites bounded against broadcast cap', () => {
   // Round 44: client notify.event 2663 refs, broadcast queue cap 5
   // drops oldest; bot notify.on sites 28 on lane11 tree, 41 on the
-  // integrated tree; 51 after lane4 smelt ACK 5107-5112 (+6 sites). Listener work must
+  // integrated tree; 51 after lane4 smelt ACK 5107-5112 (+6 sites); 59 after lane4 ACK sweep 5113-5120 (+8 sites, 2026-12-22 23:12 integration). Listener work must
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 51, `notify.on sites ${sites}`);
+  assert.ok(sites <= 59, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1359,4 +1359,78 @@ test('scenario: tianquan entry owner keeps movement vs daily', () => {
   const daily = bm.acquire('movement', '03-daily-core.js', 30000);
   assert.equal(daily.ok, true);
   assert.equal(daily.preempted, '11-auto-tianquan.js');
+});
+
+test('scenario: quest first holds scene against daily', () => {
+  bm.stop();
+  const held = bm.acquire('scene', '01-quest-priority.js', 30000);
+  assert.equal(held.ok, true);
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 30000).ok, false);
+  bm.release('scene', '01-quest-priority.js', held.generation);
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 30000).ok, true);
+});
+
+test('scenario: five bands full order planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'farm',id:'f'},{source:'daily',id:'d'},
+      {source:'smelt',id:'s'},{source:'trial',id:'t'},{source:'event',id:'e'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder,
+    ['event:e','trial:t','smelt:s','daily:d','farm:f']);
+});
+
+test('scenario: safety supervisor misc order planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'misc',id:'m'},{source:'supervisor',id:'s'},
+      {source:'safety',id:'safe'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['safety:safe','supervisor:s','misc:m']);
+});
+
+test('scenario: cast red farm order planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'farm',id:'f'},{source:'red_dot',id:'r'},{source:'cast',id:'c'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['cast:c','red_dot:r','farm:f']);
+});
+
+test('scenario: timed cast daily order planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'d'},{source:'cast',id:'c'},{source:'timed',id:'t'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['timed:t','cast:c','daily:d']);
+});
+
+test('scenario: all eleven bands full order planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const sources = ['misc','supervisor','farm','red_dot','daily','cast',
+    'timed','smelt','trial','event','safety'];
+  const planned = bm.planRemainingWork({
+    blocking: sources.map(source => ({source, id: source})),
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder,
+    ['safety:safety','event:event','trial:trial','smelt:smelt','timed:timed',
+     'cast:cast','daily:daily','red_dot:red_dot','farm:farm',
+     'supervisor:supervisor','misc:misc']);
+});
+
+test('scenario: all bands reverse EV still rank order', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const sources = ['safety','event','trial','smelt','timed','cast','daily',
+    'red_dot','farm','supervisor','misc'];
+  const planned = bm.planRemainingWork({
+    blocking: sources.map((source,i) => ({source,id:source,expectedValue:(i+1)*1000})),
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder[0], 'safety:safety');
+  assert.equal(planned.plannedOrder[10], 'misc:misc');
 });

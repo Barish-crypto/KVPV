@@ -69,6 +69,7 @@ test('movement lane incumbent not flapped by equal priority (shuttle 2026-12-22)
   assert.equal(d.claim('owner-b', 60, 'movement'), false, 'higher priority wins after settle');
   t += 300;
   assert.equal(d.claim('owner-b', 60, 'movement'), true);
+  assert.ok(d.status().summary.includes('movement:owner-b'));
 });
 
 test('scene labels verified only, 2616 type49 explicit unknown', () => {
@@ -81,7 +82,8 @@ test('scene labels verified only, 2616 type49 explicit unknown', () => {
   assert.equal(guard.sceneLabel(9999, 77).kind, 'unknown_type77');
   assert.equal(guard.sceneLabel(2998, 35).label, 'Map mặc định #2998 type35');
   assert.equal(guard.sceneLabel(2990, 35).label, 'Map mặc định #2990 type35');
-  assert.equal(typeof guard.plannerJobsSummary(), 'string');
+  assert.equal(typeof guard.plannerJobsSummary(), 'string'); // plannerJobsSummary far pin
+  assert.equal(typeof guard.status().dispatcherSummary, 'string');
 });
 
 test('autoRecover self-exits a no-touch map', () => {

@@ -318,9 +318,9 @@ test('monitor EVAL: ctx passthrough, blockedBy object + red-dot array + no guess
 test('08/50 contextDiag + last-cast stamps, no cast/gate change markers', () => {
   const s08 = read('esm/modules/08-range-evidence.mjs');
   assert.match(s08, /function contextDiag\(\)/);
-  assert.match(s08, /ST\.lastThId=Number\(id\)/);
-  assert.match(s08, /ST\.lastBasicId=Number\(id\)/);
-  assert.match(s08, /cloakIllusionId\(Number\(id\)\)\)\{ST\.lastCloakAttemptId=Number\(id\);ST\.lastCloakAttemptAt=stamp;\}/);
+  assert.match(s08, /ST\.lastThId=numOf\(id\)/);
+  assert.match(s08, /ST\.lastBasicId=numOf\(id\)/);
+  assert.match(s08, /cloakIllusionId\(numOf\(id\)\)\)\{ST\.lastCloakAttemptId=numOf\(id\);ST\.lastCloakAttemptAt=stamp;\}/);
   assert.match(s08, /status,contextDiag,report/);
   assert.match(s08, /goalReason:farRing\?null:'not_far_ring_scope'/);
   const s50 = read('esm/modules/50-companion-combat.mjs');

@@ -104,4 +104,10 @@ test('remainingWork reports active boat session', () => {
   assert.ok(coord.status().remaining.actorCoverage >= 0, 'actor coverage');
   assert.ok(coord.status().remaining.atCoverage >= 0, 'at coverage');
   assert.ok(coord.status().remaining.ttlCoverage >= 0, 'ttl coverage');
+  assert.ok(coord.status().remaining.enabledCoverage >= 0, 'enabled coverage');
+  assert.ok(coord.status().remaining.manualOffCoverage >= 0, 'manualOff coverage');
+  assert.ok(coord.status().remaining.qualityCoverage >= 0, 'quality coverage');
+  assert.ok(coord.status().remaining.unknownReasonCoverage >= 0, 'unknownReason coverage');
+  assert.ok(coord.status().remaining.itemsCoverage >= 0, 'items coverage');
+  assert.ok(coord.status().remaining.sliceCoverage >= 0, 'slice coverage');
 });

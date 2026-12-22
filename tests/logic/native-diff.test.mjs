@@ -1010,3 +1010,38 @@ test('vòng 206: ANCHOR_GROUPS values subset ANCHORS', () => {
   for (const v of Object.values(ANCHOR_GROUPS))
     for (const k of v) assert.ok(ANCHORS.includes(k));
 });
+
+test('vòng 207: Laya vừa anchor vừa aux', () => {
+  const { ANCHORS, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.ok(ANCHORS.includes('Laya') && AUX_ANCHORS.includes('Laya'));
+});
+
+test('vòng 208: timer chỉ aux không anchor chính', () => {
+  const { ANCHORS, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.ok(AUX_ANCHORS.includes('timer') && !ANCHORS.includes('timer'));
+});
+
+test('vòng 209: stage chỉ aux', () => {
+  const { ANCHORS, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.ok(AUX_ANCHORS.includes('stage') && !ANCHORS.includes('stage'));
+});
+
+test('vòng 211: Point chỉ aux', () => {
+  const { ANCHORS, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.ok(AUX_ANCHORS.includes('Point') && !ANCHORS.includes('Point'));
+});
+
+test('vòng 212: Event chỉ aux', () => {
+  const { ANCHORS, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.ok(AUX_ANCHORS.includes('Event') && !ANCHORS.includes('Event'));
+});
+
+test('vòng 213: CLICK chỉ aux', () => {
+  const { ANCHORS, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.ok(AUX_ANCHORS.includes('CLICK') && !ANCHORS.includes('CLICK'));
+});
+
+test('vòng 214: giao ANCHORS/AUX chỉ Laya', () => {
+  const { ANCHORS, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(AUX_ANCHORS.filter(x => ANCHORS.includes(x)), ['Laya']);
+});

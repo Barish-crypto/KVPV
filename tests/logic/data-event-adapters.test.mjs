@@ -731,7 +731,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 12);
+  assert.equal(pack.version, 16);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -1110,12 +1110,12 @@ test('scenario session across reset: online hours split, not doubled', () => {
 
 test('integration pack v6 catalogs scenario confidence warnings', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 12);
+  assert.equal(pack.version, 16);
   assert.match(pack.api.scenarios, /confidence/);
 });
 
 test('integration pack v7 at round 100', () => {
-  assert.equal(buildIntegrationPack().version, 12);
+  assert.equal(buildIntegrationPack().version, 16);
 });
 
 test('scenario CSV future day warns clock skew', () => {
@@ -1202,7 +1202,7 @@ test('scenario forecast negative power days do not invert ETA range', () => {
 });
 
 test('integration pack v8 at round 110', () => {
-  assert.equal(buildIntegrationPack().version, 12);
+  assert.equal(buildIntegrationPack().version, 16);
 });
 
 test('scenario weekly brief empty CSV no undefined', () => {
@@ -1258,7 +1258,7 @@ test('scenario liveDebt duplicate label keeps highest status', () => {
 });
 
 test('integration pack v9 at round 118', () => {
-  assert.equal(buildIntegrationPack().version, 12);
+  assert.equal(buildIntegrationPack().version, 16);
 });
 
 test('scenario liveDebt since preserved', () => {
@@ -1317,7 +1317,7 @@ test('scenario verdict states overdue debt count', () => {
 });
 
 test('integration pack v10 at round 127', () => {
-  assert.equal(buildIntegrationPack().version, 12);
+  assert.equal(buildIntegrationPack().version, 16);
 });
 
 test('context snapshot 7 layers + missing report', () => {
@@ -1368,7 +1368,7 @@ test('context captured before 05:00 reset flagged', () => {
 });
 
 test('integration pack v11 at round 134', () => {
-  assert.equal(buildIntegrationPack().version, 12);
+  assert.equal(buildIntegrationPack().version, 16);
 });
 
 test('context trust low when stale/missing', () => {
@@ -1433,7 +1433,7 @@ test('context remainingWork attemptsLeft zero removed', () => {
 });
 
 test('integration pack v12 at round 143', () => {
-  assert.equal(buildIntegrationPack().version, 12);
+  assert.equal(buildIntegrationPack().version, 16);
 });
 
 test('context remainingWork negative attempts removed', () => {
@@ -1454,4 +1454,70 @@ test('context remainingWork whitespace label removed', () => {
 test('context remainingWork trim dedupe', () => {
   const out = contextSnapshot({ remainingWork: [{ label: 'daily' }, { label: ' daily ' }] });
   assert.equal(out.snapshot.remainingWork.length, 1);
+});
+
+test('integration pack v13 at round 148', () => {
+  assert.equal(buildIntegrationPack().version, 16);
+});
+
+test('context throwing getter does not crash report', () => {
+  const input = {};
+  Object.defineProperty(input, 'character', { get() { throw new Error('boom'); } });
+  const out = contextSnapshot(input);
+  assert.ok(out.missing.includes('character.level'));
+});
+
+test('integration pack v14 at round 150', () => {
+  assert.equal(buildIntegrationPack().version, 16);
+});
+
+test('context nested throwing getter does not crash', () => {
+  const character = {};
+  Object.defineProperty(character, 'level', { get() { throw new Error('boom'); } });
+  const out = contextSnapshot({ character });
+  assert.ok(out.missing.includes('character.level'));
+});
+
+test('context work item throwing getter removed safely', () => {
+  const bad = {};
+  Object.defineProperty(bad, 'label', { get() { throw new Error('boom'); } });
+  const out = contextSnapshot({ remainingWork: [bad, { label: 'daily' }] });
+  assert.deepEqual(out.snapshot.remainingWork.map((w) => w.label), ['daily']);
+});
+
+test('context noTouch keeps only clean strings', () => {
+  const out = contextSnapshot({ risk: { noTouch: [' Thần Binh ', {}, null, ''] } });
+  assert.deepEqual(out.snapshot.risk.noTouch, ['Thần Binh']);
+});
+
+test('integration pack v15 at round 154', () => {
+  assert.equal(buildIntegrationPack().version, 16);
+});
+
+test('context map strings trimmed, blank is missing', () => {
+  const out = contextSnapshot({ map: { mapId: 1, mapType: '  ', lease: ' combat ' } });
+  assert.equal(out.snapshot.map.mapType, null);
+  assert.equal(out.snapshot.map.lease, 'combat');
+  assert.ok(out.missing.includes('map.mapType'));
+});
+
+test('context work reason blank is null', () => {
+  const out = contextSnapshot({ remainingWork: [{ label: 'daily', reason: '  ' }] });
+  assert.equal(out.snapshot.remainingWork[0].reason, null);
+});
+
+test('context blank build is unknown not mismatch', () => {
+  const out = contextSnapshot({ build: '  ' }, { expectedBuild: 'abc' });
+  assert.equal(out.build, null);
+  assert.equal(out.buildMismatch, null);
+});
+
+test('integration pack v16 at round 158', () => {
+  assert.equal(buildIntegrationPack().version, 16);
+});
+
+test('context blank capturedAt freshness unknown', () => {
+  const out = contextSnapshot({ capturedAt: '' });
+  assert.equal(out.capturedAt, null);
+  assert.equal(out.stale, null);
 });

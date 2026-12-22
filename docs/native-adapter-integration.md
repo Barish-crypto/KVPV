@@ -193,3 +193,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Anchor/bare/aux/covered/tail unique pin test.
 - Trạng thái: test 753/753, chưa live-verified, khoan push.
+
+## Cập nhật vòng 200–209
+
+- Disjoint/subset/aux pin test.
+- Trạng thái: test 762/762, chưa live-verified, khoan push.

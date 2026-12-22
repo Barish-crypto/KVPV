@@ -568,7 +568,10 @@ export function initialize(){
      (plannerFeed([]).feedHealth!=='ok'?` · feed ${plannerFeed([]).feedHealth}`:'')+
      (plannerFeed([]).trustLabel!=='high'?` · trust ${plannerFeed([]).trustLabel}`:'')+
      (plannerFeed([]).evSkewHigh?' · ev-skew':'')+
-     (plannerFeed([]).evQualityFlapping?' · ev-flap':'');
+     (plannerFeed([]).evQualityFlapping?' · ev-flap':'')+
+     (plannerFeed([]).journalFull?' · journal-full':'')+
+     (plannerFeed([]).journalStale?' · journal-stale':'')+
+     ` · arms ${Object.keys(S.arms).length}`;
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -690,6 +693,13 @@ export function initialize(){
      evQualityChanges:S.journal.filter(j=>j.kind==='ev_quality_changed').length,
      evQualityFlapping:S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      journalKinds:Object.keys(S.journal.reduce((m,j)=>{m[j.kind]=(m[j.kind]||0)+1;return m;},{})).length,
+     journalSize:S.journal.length,
+     journalFull:S.journal.length>=200,
+     journalAgeDays:S.journal.length?Math.max(0,(serverNow()-(S.journal[0].at||serverNow()))/86400000):0,
+     journalLastKind:S.journal.length?S.journal[S.journal.length-1].kind:null,
+     journalLastAgeMs:S.journal.length?Math.max(0,serverNow()-(S.journal[S.journal.length-1].at||serverNow())):null,
+     journalStale:S.journal.length>0&&serverNow()-(S.journal[S.journal.length-1].at||serverNow())>3600000,
+     armsTotal:Object.keys(S.arms).length,
      trustFlapping:S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      volatileArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
      evSpread:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
@@ -786,6 +796,8 @@ export function initialize(){
    add('ev_finite',Number.isFinite(plannerFeed([]).evSkew)&&Number.isFinite(plannerFeed([]).evMedian));
    add('ev_quality_valid',['few','skewed','ok'].includes(plannerFeed([]).evQuality));
    add('flap_bool',typeof plannerFeed([]).evQualityFlapping==='boolean');
+   add('journal_finite',Number.isFinite(plannerFeed([]).journalAgeDays)&&plannerFeed([]).journalSize<=200);
+   add('journal_stale_bool',typeof plannerFeed([]).journalStale==='boolean');
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({

@@ -9,5 +9,5 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 test('summary has lane8State', () => {
-  assert.match(farm, /lane8State:.*bossDuringRest:/);
+  assert.match(farm, /lane8State:.*lane8Ok:/);
 });

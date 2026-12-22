@@ -851,7 +851,7 @@ function maRecordDamage(amount){
   const sector=now-spots.lastCastAt<=2000&&spots.lastCastSector>=0?spots.lastCastSector:spots.sector;
   if(sector<0)return maLite();
   const bucket=maSpotBucket(spots.key,spots.sectorCount),entry=bucket.sectors[sector];
-  if(entry){entry.damage+=value;entry.hits++;entry.lastAt=now;}
+  if(entry){entry.damage = Math.min(entry.damage + Math.min(value, 1e12), 1e15);entry.hits++;entry.lastAt=now;}
   return maLite();
 }
 function maSpotsStatus(){

@@ -690,7 +690,47 @@ test('tình huống reset giữa chừng: status rwTtlMs', () => {
 
 test('summary thêm ttl', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /why=\$\{rw\.unknownReason\?\?'none'\} ttl=\$\{rw\.ttlMs\}`/);
+  assert.match(fn, /why=\$\{rw\.unknownReason\?\?'none'\} ttl=\$\{rw\.ttlMs\} src=/);
+});
+
+test('tình huống alt offline: status rwSource', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rwSource:rw\.source,/);
+});
+
+test('summary thêm src', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /ttl=\$\{rw\.ttlMs\} src=\$\{rw\.source\} actor=/);
+});
+
+test('tình huống lease kẹt: status rwActor', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rwActor:rw\.actor,/);
+});
+
+test('summary thêm actor', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /src=\$\{rw\.source\} actor=\$\{rw\.actor\?\?'none'\} rwage=/);
+});
+
+test('tình huống panel thí luyện: status rwAtAgeMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rwAtAgeMs:now\(\)-rw\.at,/);
+});
+
+test('summary thêm rwage', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /actor=\$\{rw\.actor\?\?'none'\} rwage=\$\{now\(\)-rw\.at\} fresh=/);
+});
+
+test('tình huống reset sát: status rwFresh', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rwFresh:now\(\)-rw\.at<=rw\.ttlMs,/);
+});
+
+test('summary thêm fresh', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rwage=\$\{now\(\)-rw\.at\} fresh=\$\{now\(\)-rw\.at<=rw\.ttlMs\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

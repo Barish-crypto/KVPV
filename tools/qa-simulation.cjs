@@ -746,6 +746,56 @@ function classify(harness, snapshot) {
   if (/impossible_blocks_daily|closed_window_high_rank|safety_demoted_impossible/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'impossible_job_blocks',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Lease TTL invariant: capped 60s dead holder frees peers,
+  // renew extends live work; 300s lock is failure.
+  if (/lease_ttl_300|dead_holder_locks_peer|lease_renew_broken/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'lease_ttl_uncapped',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Lease fencing invariant: expire mid-entry peer in, old holder
+  // late release must not drop peer lease (generation fencing).
+  if (/late_release_drops_peer|lease_fencing_missing|expire_blocks_peer/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'lease_fencing_missing',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // TravelMs strip invariant: context must preserve travelMs,
+  // planner counts travel cost/slack; distant late not on-time.
+  if (/travelms_stripped|distant_job_false_ontime|travel_not_in_cost/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'travelms_stripped',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Late ACK invariant: server confirms completion after deadline,
+  // planner must not reschedule finished work.
+  if (/late_ack_rescheduled|finished_work_replanned|ack_after_deadline_redo/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'late_ack_reschedules_done',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Excluded vs deferred invariant: manual/policy excluded never
+  // enters plan/next even high EV; deferred future not next.
+  if (/excluded_enters_plan|manual_in_next|deferred_future_next/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'excluded_deferred_confused',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Late event hiding daily invariant: expired event must not
+  // hide salvageable daily; expired sorts after in-date.
+  if (/late_event_hides_daily|expired_before_indate|expired_event_blocks/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'late_event_hides_daily',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Planner learn hot-reload invariant: duration/okRate survive
+  // extension auto-update via stash; reset to zero is failure.
+  if (/planner_learn_reset_reload|learn_stash_missing|okrate_lost_update/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_learn_lost_reload',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Planner breaker invariant: 3 consecutive errors disable ready
+  // until re-register, success resets; broken called forever fail.
+  if (/planner_broken_called_forever|breaker_not_tripped|planner_errors_hidden/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_breaker_missing',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Time-of-day flake invariant: pins must pass explicit deadline,
+  // not depend on real clock falling into 05:00 EDF window.
+  if (/pin_time_of_day_flake|real_clock_dependent_pin|edf_window_flake/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'pin_time_of_day_flake',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Ready streak invariant: gap >2m cuts streak, sleep/restart
+  // cannot fake 3m streak; quarantined never ready.
+  if (/ready_streak_fake_sleep|streak_gap_ignored|quarantined_planner_ready/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'ready_streak_faked',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

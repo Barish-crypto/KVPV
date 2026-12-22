@@ -60,10 +60,15 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{
  'use strict';
  const W=window,old=__getKVPV1();old?.stop?.();
- const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
+ const numOf=v=>Number(v);
+ const strRaw=v=>String(v);
+ const isArr=v=>Array.isArray(v);
+ const isFn=v=>typeof v==='function';
+ const lenOf=v=>v?.length??0;
+ const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const catalog=W.KVPV_SKILL_CATALOG;
- const askGap=()=>{const n=Number(W.KVPV_ASK_GAP_MS??50);return Number.isFinite(n)&&n>=1&&n<=5000?n:50;};
- const numberIds=list=>{const out=[];for(const v of list)out.push(Number(v));return out;};
+ const askGap=()=>{const n=numOf(W.KVPV_ASK_GAP_MS??50);return Number.isFinite(n)&&n>=1&&n<=5000?n:50;};
+ const numberIds=list=>{const out=[];for(const v of list)out.push(numOf(v));return out;};
  const basicIds=numberIds(catalog?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]);
  const activeIds=numberIds(catalog?.activeIds??[1001,1002,1003,1004,1005,1006,1007,1008]);
  const ids=[];{const seen=new Set();
@@ -78,7 +83,7 @@ export function initialize(){
  // that correction instead of freezing.
  const ringGoal=305,ringTolerance=5,moveFactor=5;
  function ringGoalFor(kind){
-  const explicit=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
+  const explicit=numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
   if(Number.isFinite(explicit)&&explicit>0)return explicit;
   if(kind==='THIEN'+'_QUAN'||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return ringGoal;
   return ringGoal;
@@ -92,17 +97,17 @@ export function initialize(){
   scopeMemo=__getKVPV5()?.status?.()??null;scopeMemoAt=now;
   return scopeMemo;
  }
- const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"position");
+ const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=numOf(p?.x),y=numOf(p?.y);return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"position");
  function ring(target,scope=scopeStatus()){const kind=scope?.kind;
   if(!rangedKinds.has(kind))return {needed:false,ok:true,distance:null};
   const a=position(components().a),b=position(target);
   if(!scope?.inside||!a||!b)return {needed:true,ok:false,distance:null};
   const distance=Math.hypot(a.x-b.x,a.y-b.y);
   // Holy proc approach is ordinary-map only; far rings stay at 305.
-  const tagGoal=rangedKinds.has(kind)&&kind!=='EXPEDITION'?NaN:Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(distance));
+  const tagGoal=rangedKinds.has(kind)&&kind!=='EXPEDITION'?NaN:numOf(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(distance));
   let goal=Number.isFinite(tagGoal)&&tagGoal>0?tagGoal:ringGoalFor(kind);
   if(kind==='EXPEDITION'&&!Number.isFinite(tagGoal)){
-   goal=Number(__getKVPV5()?.expeditionCastDistance?.(target));
+   goal=numOf(__getKVPV5()?.expeditionCastDistance?.(target));
    if(!Number.isFinite(goal)||goal<=0)return {needed:true,ok:false,distance,goal:null};
   }
   return {needed:true,ok:Math.abs(distance-goal)<=ringTolerance,distance,goal,
@@ -123,33 +128,33 @@ __esmLocal2=ring;
    'non_monster_target','honghoang_combat_paused']);
  const basicSkillIds=new Set(basicIds);
  const targetPollReasons=new Set(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_305','waiting_expedition_cast_distance']);
- const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
+ const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
  const hongHoang=__captureESMFunction((()=>{
-  const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-  return Number(W._Ba?._$a?.SceneUtil?.curScene)===17||
-   Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7])===17;
+  const map=numOf(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+  return numOf(W._Ba?._$a?.SceneUtil?.curScene)===17||
+   numOf(W._ft?._po?.ins?.getCfgById?.(map)?.[7])===17;
  }),"hongHoang");
  const far=__captureESMFunction((__esmLocal4=((scope=scopeStatus())=>{
   const x=(__getKVPV5()??__getKVPV8());
   if(scope?.inside===true&&scope.kind==='EXPEDITION'){
-   const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
+   const role=W._C?._Ba?.instance?.getRole?.(numOf(actor));
    const target=role?.getComponent?.(W._d?._Yct?._Het)?.target;
    if(x?.expeditionFinalBoss?.(target)!==true&&!x?.expeditionFinalTarget?.()){S.reason='expedition_waiting_final_boss';return false;}
   }
   return !hongHoang()&&x?.inside?.()===true&&scope?.kind!=='TRU_TIEN';
  })),"far");
  const components=__captureESMFunction((__esmLocal5=(()=>{
-  const a=W._C?._Ba?.instance?.getRole?.(Number(actor));
+  const a=W._C?._Ba?.instance?.getRole?.(numOf(actor));
   const c=W._d?._Yct;
   return {a,skill:a?.getComponent?.(c?._Eet),combat:a?.getComponent?.(c?._Het)};
  })),"components");
  function copyList(list){const out=[];
-  if(list&&typeof list[Symbol.iterator]==='function')
+  if(list&&isFn(list[Symbol.iterator]))
    for(const v of list)out.push(v);return out;}
  function concatRows(a,b){const out=copyList(a);
-  if(b&&typeof b[Symbol.iterator]==='function')
+  if(b&&isFn(b[Symbol.iterator]))
    for(const v of b)out.push(v);return out;}
- function hasId(list,id){if(Array.isArray(list))
+ function hasId(list,id){if(isArr(list))
   for(const v of list)if(v===id)return true;return false;}
  function dedupeList(list){const seen=new Set(),out=[];
   for(const v of list)if(!seen.has(v)){seen.add(v);out.push(v);}return out;}
@@ -159,9 +164,9 @@ __esmLocal2=ring;
   const transform=__getKVPV10();
   if(transform?.isEnabled?.()!==true||transform.transformed?.()!==true)return [];
   const modelIds=new Set();
-  for(const skill of (transform.skills?.()??[])){const id=Number(skill?.id);if(Number.isSafeInteger(id)&&id>0)modelIds.add(id);}
+  for(const skill of (transform.skills?.()??[])){const id=numOf(skill?.id);if(Number.isSafeInteger(id)&&id>0)modelIds.add(id);}
   const out=new Set();
-  for(const row of rows){if(!Array.isArray(row))continue;const id=Number(row[0]);
+  for(const row of rows){if(!isArr(row))continue;const id=numOf(row[0]);
    if(modelIds.has(id)&&transform.has?.(id)===true)out.add(id);}
   return copyList(out);
  }
@@ -172,7 +177,7 @@ __esmLocal2=ring;
    // skillIdIsPlayBySer getter SHIFTs the queue, so a preview read would
    // consume a forced skill that may never be cast.
    const forced=W._Ba?._rJ?._O$?.ins?._$$?.[0];
-   if(forced)return {id:Number(forced),rows:concatRows(skill._rtt,skill._wet),forced:true};
+   if(forced)return {id:numOf(forced),rows:concatRows(skill._rtt,skill._wet),forced:true};
   }
   let ready=skill._rtt??[],common=skill._wet??[],mode=1;
   const transform=W._Ba?._s3?._ZJ?.ins;
@@ -188,46 +193,46 @@ __esmLocal2=ring;
   const allRows=concatRows(ready,common);
   let id=-1,nextReady=null,nextReadyAt=null;
   if(!skill._Cet)for(const row of ready){
-   const readyAt=Number(row?.[1]);
-   if(readyAt<now){id=Number(row[0]);break;}
-   if(nextReady===null&&Number.isFinite(readyAt)&&readyAt<=now+25){nextReady=Number(row[0]);nextReadyAt=readyAt;}
+   const readyAt=numOf(row?.[1]);
+   if(readyAt<now){id=numOf(row[0]);break;}
+   if(nextReady===null&&Number.isFinite(readyAt)&&readyAt<=now+25){nextReady=numOf(row[0]);nextReadyAt=readyAt;}
   }
-  if(id===-1&&common.length){
+  if(id===-1&&lenOf(common)){
    let index;
    if(skill._Tet===-1){
     const exterior=skill.property?.get?.('exterior');
     index=mode!==1||exterior?.[5]>0?0:1;
     const row=common[index];
     if(row){
-     const readyAt=Number(row?.[1]);
-     if(readyAt<now)id=Number(row[0]);
-     else if(Number.isFinite(readyAt)&&readyAt<=now+25)return {id:Number(row[0]),rows:allRows,boundary:true,waitMs:Math.max(0,readyAt-now)};
+     const readyAt=numOf(row?.[1]);
+     if(readyAt<now)id=numOf(row[0]);
+     else if(Number.isFinite(readyAt)&&readyAt<=now+25)return {id:numOf(row[0]),rows:allRows,boundary:true,waitMs:Math.max(0,readyAt-now)};
     }
    }else{
-    index=(skill._Tet+1)%common.length;
+    index=(skill._Tet+1)%lenOf(common);
     if(mode===1&&index===0)index=skill.property?.get?.('exterior')?.[5]>0?0:1;
-    id=Number(common[index]?.[0]??-1);
+    id=numOf(common[index]?.[0]??-1);
    }
   }
   if(id===-1&&nextReady!==null)return {id:nextReady,rows:allRows,boundary:true,waitMs:Math.max(0,nextReadyAt-now)};
   let selectedRow=null;for(const row of allRows)
-   if(Number(row?.[0])===id){selectedRow=row;break;}
-  const selectedReadyAt=Number(selectedRow?.[1]);
+   if(numOf(row?.[0])===id){selectedRow=row;break;}
+  const selectedReadyAt=numOf(selectedRow?.[1]);
   const boundary=Number.isFinite(selectedReadyAt)&&selectedReadyAt>now&&selectedReadyAt<=now+25;
   return {id,rows:allRows,boundary,waitMs:boundary?selectedReadyAt-now:null};
  }
  function restoreMove(){
   try{if(MOVE.obj&&MOVE.obj.speed===MOVE.applied)MOVE.obj.speed=MOVE.base;}
-  catch(error){S.error=String(error?.message??error);S.reason='movement_restore_error';}
+  catch(error){S.error=strRaw(error?.message??error);S.reason='movement_restore_error';}
   finally{MOVE.obj=null;MOVE.base=null;MOVE.applied=null;S.moveBase=null;S.moveApplied=null;}
  }
  function applyMove(role){
   const mover=role?.getComponent?.(W._d?._Yct?._zet);
-  if(!mover||!Number.isFinite(Number(mover.speed))||Number(mover.speed)<=0){restoreMove();return false;}
+  if(!mover||!Number.isFinite(numOf(mover.speed))||numOf(mover.speed)<=0){restoreMove();return false;}
   const shared=W.KVPV_EXPERIMENTAL_BOOST?.status?.();
   if(shared?.active===true&&shared.movementApplied===true){restoreMove();return true;}
-  if(MOVE.obj!==mover){restoreMove();MOVE.obj=mover;MOVE.base=Number(mover.speed);MOVE.applied=MOVE.base*moveFactor;}
-  else if(mover.speed!==MOVE.applied){MOVE.base=Number(mover.speed);MOVE.applied=MOVE.base*moveFactor;}
+  if(MOVE.obj!==mover){restoreMove();MOVE.obj=mover;MOVE.base=numOf(mover.speed);MOVE.applied=MOVE.base*moveFactor;}
+  else if(mover.speed!==MOVE.applied){MOVE.base=numOf(mover.speed);MOVE.applied=MOVE.base*moveFactor;}
   mover.speed=MOVE.applied;S.moveBase=MOVE.base;S.moveApplied=MOVE.applied;return true;
  }
  function canBoostMove(role){
@@ -239,7 +244,7 @@ __esmLocal6=state;
 
  function recordReason(){S.reasonCounts[S.reason]=(S.reasonCounts[S.reason]||0)+1;
   // Error streak drives poll backoff below; any clean reason resets it.
-  if(S.reason==='error'||S.reason==='movement_boost_error')S.errorStreak=(Number(S.errorStreak)||0)+1;
+  if(S.reason==='error'||S.reason==='movement_boost_error')S.errorStreak=(numOf(S.errorStreak)||0)+1;
   else S.errorStreak=0;}
 __esmLocal7=recordReason;
 
@@ -247,7 +252,7 @@ __esmLocal7=recordReason;
   // A persistently throwing tick must not rethrow every 10ms poll:
   // escalate 1s->30s cap while the error streak lasts.
   if(S.reason==='error'||S.reason==='movement_boost_error')
-   return Math.min(30000,1000*2**Math.min(Math.max((Number(S.errorStreak)||1)-1,0),5));
+   return Math.min(30000,1000*2**Math.min(Math.max((numOf(S.errorStreak)||1)-1,0),5));
   if(idlePollReasons.has(S.reason))return 100;
   if(basicSkillIds.has(S.lastSkill)&&basicFastPollReasons.has(S.reason))return 1;
   if(S.reason==='native_cast_requested'||S.reason==='ask_gap'||S.reason==='waiting_ready_skill_thuong_or_tuyet_hoc')return 10;
@@ -296,7 +301,7 @@ __esmLocal7=recordReason;
     const daily=__getKVPV2()?.quickState?.();
     // Daily scene 10 (Yeu Vuong) uses native encounter combat; do not steal its skill sender.
     S.reason=scope?.inside===true&&scope.kind==='EXPEDITION'?'expedition_waiting_final_boss':
-      daily?.running===true&&daily?.job==='yeuvuong'&&daily?.step==='fighting'&&Number(daily?.scene)===10
+      daily?.running===true&&daily?.job==='yeuvuong'&&daily?.step==='fighting'&&numOf(daily?.scene)===10
        ? 'daily_yeuvuong_native_combat' : 'outside_boss_scope';
     return;
    }
@@ -311,24 +316,24 @@ __esmLocal7=recordReason;
    const recovery=(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false));
    if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';return;}
    const {a,skill,combat}=comp;
-   if(!a||!skill||typeof combat?.combat!=='function'){S.reason='waiting_native_components';return;}
+   if(!a||!skill||!isFn(combat?.combat)){S.reason='waiting_native_components';return;}
    let nativeTarget=combat.target;
    if(scope?.kind==='EXPEDITION'&&__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)!==true){
     const boss=__getKVPV5()?.expeditionFinalTarget?.();
-    if(boss&&boss!==nativeTarget&&typeof combat.setTarget==='function'){combat.setTarget(boss);
+    if(boss&&boss!==nativeTarget&&isFn(combat.setTarget)){combat.setTarget(boss);
      // Native setTarget silently keeps the old target when testTarget
      // rejects; only the read-back counts, never the intended boss.
      nativeTarget=combat.target;}
    }
    const rawType=nativeTarget?.property?.get?.('type');
-   const type=rawType==null?NaN:Number(rawType);
+   const type=rawType==null?NaN:numOf(rawType);
    S.lastTargetType=Number.isFinite(type)?type:null;
    const hpNow=nativeTarget?.property?.get?.('hp');
    const expeditionBoss=__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)===true;
-   const stale=!nativeTarget||(!expeditionBoss&&type===4)||(Array.isArray(hpNow)&&hpNow[0]!==null&&hpNow[0]!==''&&Number(hpNow[0])<=0);
+   const stale=!nativeTarget||(!expeditionBoss&&type===4)||(isArr(hpNow)&&hpNow[0]!==null&&hpNow[0]!==''&&numOf(hpNow[0])<=0);
    if(stale){
      const now=Date.now();
-     if(scope?.kind!=='EXPEDITION'&&now-S.lastTargetSearchAt>=1000&&typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
+     if(scope?.kind!=='EXPEDITION'&&now-S.lastTargetSearchAt>=1000&&isFn(W._Ba?._rJ?._O$?.ins?.selectTar)){
        S.lastTargetSearchAt=now;W._Ba._rJ._O$.ins.selectTar(1,-1);S.targetSearches++;
      }
      S.reason='waiting_native_boss_target';return;
@@ -350,27 +355,27 @@ __esmLocal7=recordReason;
    // skill id changed at row 2+ with the same lengths, leaving
    // knownSkillIds/confirmedRangedAvailable describing the old roster.
    let fingerprint='';
-   for(const r of (skill._rtt??[]))fingerprint+=(fingerprint?',':'')+Number(r?.[0]??0);
+   for(const r of (skill._rtt??[]))fingerprint+=(fingerprint?',':'')+numOf(r?.[0]??0);
    fingerprint+='|';let firstWet=true;
-   for(const r of (skill._wet??[])){fingerprint+=(firstWet?'':',')+Number(r?.[0]??0);firstWet=false;}
+   for(const r of (skill._wet??[])){fingerprint+=(firstWet?'':',')+numOf(r?.[0]??0);firstWet=false;}
    if(!knownBefore||knownBefore.fingerprint!==fingerprint){
-     const set=new Set(),skillIdOf=x=>Number(x[0]);
-     for(const row of (skill._rtt??[]))if(Array.isArray(row))set.add(skillIdOf(row));
-     for(const row of (skill._wet??[]))if(Array.isArray(row))set.add(skillIdOf(row));
+     const set=new Set(),skillIdOf=x=>numOf(x[0]);
+     for(const row of (skill._rtt??[]))if(isArr(row))set.add(skillIdOf(row));
+     for(const row of (skill._wet??[]))if(isArr(row))set.add(skillIdOf(row));
      S._knownBeforeCache={fingerprint,set};
    }
    const knownSet=S._knownBeforeCache.set;
    S.knownSkillIds=[];S.confirmedRangedAvailable=[];
    for(const id of ids)if(knownSet.has(id)){S.knownSkillIds.push(id);
      if(confirmedRanged.has(id))S.confirmedRangedAvailable.push(id);}
-   const rangeResult=typeof combat.isValidRange==='function'?combat.isValidRange():null;
+   const rangeResult=isFn(combat.isValidRange)?combat.isValidRange():null;
    S.lastRange=rangeResult;
    if(rangeResult===false){S.reason='native_out_of_range';return;}
-   const cooldownResult=typeof combat.isCooldown==='function'?combat.isCooldown():null;
+   const cooldownResult=isFn(combat.isCooldown)?combat.isCooldown():null;
    S.lastCooldown=cooldownResult;S.lastCooldownAt=Date.now();
    const target=combat.target;
    const hp=target?.property?.get?.('hp');
-   if(Array.isArray(hp)&&hp[0]!==null&&hp[0]!==''&&Number(hp[0])<=0){S.reason='target_dead';return;}
+   if(isArr(hp)&&hp[0]!==null&&hp[0]!==''&&numOf(hp[0])<=0){S.reason='target_dead';return;}
    // Keep the selector preview and combat call in the same synchronous pass.
    // We only allow one native selection attempt after the final target/range/cooldown checks.
    if(!S.enabled||!valid()||combat.target!==target)return;
@@ -382,23 +387,23 @@ __esmLocal7=recordReason;
    const recoveryNow=(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false));
    if(recoveryNow?.running===true&&recoveryNow.phase!=='FIGHT'){S.reason='yield_recovery';return;}
    const rawTypeNow=target?.property?.get?.('type');
-   const typeNow=rawTypeNow==null?NaN:Number(rawTypeNow);
+   const typeNow=rawTypeNow==null?NaN:numOf(rawTypeNow);
    const hpNowFinal=target?.property?.get?.('hp');
    if(!Number.isFinite(typeNow)||(__getKVPV5()?.expeditionFinalBoss?.(target)!==true&&typeNow!==0&&typeNow!==1)||
-     (Array.isArray(hpNowFinal)&&hpNowFinal[0]!==null&&hpNowFinal[0]!==''&&Number(hpNowFinal[0])<=0)){S.reason='target_changed_or_dead';return;}
+     (isArr(hpNowFinal)&&hpNowFinal[0]!==null&&hpNowFinal[0]!==''&&numOf(hpNowFinal[0])<=0)){S.reason='target_changed_or_dead';return;}
    const finalRing=ring(target);
    S.ringDistance=finalRing.distance;S.ringReady=finalRing.ok;if(Number.isFinite(finalRing.goal))S.ringGoal=finalRing.goal;
    if(finalRing.needed&&!finalRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_305';return;}
    // isValidRange() was asked a second time here. Nothing between the two calls
    // can change it: the first result already returned on false, ring() only reads
    // positions and no selector/cast runs in between. One native call per tick.
-   const cooldownFinal=typeof combat.isCooldown==='function'?combat.isCooldown():null;
+   const cooldownFinal=isFn(combat.isCooldown)?combat.isCooldown():null;
    S.lastCooldown=cooldownFinal;S.lastCooldownAt=Date.now();
    const form=W._Ba?._s3?._ZJ?.ins;
    const transforming=!!(form&&form.curShowId!=0&&skill._Net==0);
    if(!transforming){
     if(Date.now()-S.lastCastAt<askGap()){S.reason='ask_gap';return;}
-    const chosen=Number(W.KVPV_MAP_SKILL_SWEEP?.(skill,S.sweep)??-1);
+    const chosen=numOf(W.KVPV_MAP_SKILL_SWEEP?.(skill,S.sweep)??-1);
     if(chosen<=0){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
     if(W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,chosen)!==true){S.reason='sweep_not_committed';return;}
     if(combat.target!==target){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(chosen);S.reason='target_changed_after_commit';return;}
@@ -407,23 +412,23 @@ __esmLocal7=recordReason;
     return;
    }
    if(cooldownFinal!==false){S.reason=cooldownFinal===true?'native_cooldown':'native_cooldown_unknown';return;}
-   if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
+   if(Date.now()-numOf(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
    const selection=previewNativeSelection(skill);
    // Cache known skills from selection rows to avoid per-tick Set creation
    const known=S._selectionKnownCache;
    // Fingerprint over every row id so a rotation cannot reuse a stale set.
    let selFingerprint='';
-   for(const r of selection.rows)selFingerprint+=(selFingerprint?',':'')+Number(r?.[0]??0);
+   for(const r of selection.rows)selFingerprint+=(selFingerprint?',':'')+numOf(r?.[0]??0);
    if(!known||known.fingerprint!==selFingerprint){
-     const set=new Set(),rowIdOf=x=>Number(x[0]);
-     for(const row of selection.rows)if(Array.isArray(row))set.add(rowIdOf(row));
+     const set=new Set(),rowIdOf=x=>numOf(x[0]);
+     for(const row of selection.rows)if(isArr(row))set.add(rowIdOf(row));
      S._selectionKnownCache={fingerprint:selFingerprint,set};
    }
    const selectionKnownSet=S._selectionKnownCache.set;
    const transformIds=activeTransformSkillIds(selection.rows);
    // Without a transform skill the union is just the fixed module list; skip the
    // per-dispatch Set + spread on that common path.
-   const enabledIds=transformIds.length?dedupeList(concatRows(ids,transformIds)):ids;
+   const enabledIds=lenOf(transformIds)?dedupeList(concatRows(ids,transformIds)):ids;
    S.knownSkillIds=[];
    for(const id of enabledIds)if(selectionKnownSet.has(id))S.knownSkillIds.push(id);
    S.lastNativeSelectionPreview=Number.isSafeInteger(selection.id)?selection.id:null;
@@ -437,10 +442,10 @@ __esmLocal7=recordReason;
    if(!hasId(enabledIds,selection.id)){S.reason='native_skill_not_enabled';return;}
    if(!selection.forced&&!selectionKnownSet.has(selection.id)){S.reason='no_native_ready_skill';return;}
    if(strictlyRanged&&!confirmedRanged.has(selection.id)&&!hasId(transformIds,selection.id)){S.reason='filtered_close_range_skill';return;}
-   if(Date.now()-Number(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
+   if(Date.now()-numOf(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
    W.KVPV_PLAYER_ASK_AT=Date.now();W.KVPV_PLAYER_ASK_OPEN=true;
    let nativeId=-1;
-   try{nativeId=Number(skill.selectSkill?.());}
+   try{nativeId=numOf(skill.selectSkill?.());}
    finally{W.KVPV_PLAYER_ASK_OPEN=false;}
    S.lastNativeSelectedSkill=nativeId||null;
    if(nativeId!==selection.id){S.reason='native_selection_changed';return;}
@@ -449,10 +454,10 @@ __esmLocal7=recordReason;
    if(strictlyRanged&&!confirmedRanged.has(chosen)&&!hasId(transformIds,chosen)){S.reason='filtered_close_range_skill';return;}
    S.checks++;
    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(chosen,target,combat,'09-combat-engine-transform');else combat.combat(chosen);W.KVPV_COMBO_POLICY?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=Date.now();S.reason='native_cast_requested';
-  }catch(e){S.reason='error';S.error=String(e?.message??e);}
+  }catch(e){S.reason='error';S.error=strRaw(e?.message??e);}
   finally{
    try{if(!movementOwner||!canBoostMove(moveRole))restoreMove();}
-   catch(error){S.error=String(error?.message??error);S.reason='movement_boost_error';restoreMove();}
+   catch(error){S.error=strRaw(error?.message??error);S.reason='movement_boost_error';restoreMove();}
    recordReason();S.busy=false;if(S.enabled&&S.timer!==null)schedule(pollInterval());
   }
  }
@@ -464,7 +469,7 @@ __esmLocal8=tick;
 __esmLocal17=stop;
 
  function start(){S.armed=true;
-  if(typeof W.setInterval!=='function'){S.reason='waiting_timer_api';return state();}
+  if(!isFn(W.setInterval)){S.reason='waiting_timer_api';return state();}
   // Arm the watcher even before the actor reads back (early init / frame
   // reload): tick() pauses on waiting_actor and self-resumes, instead of
   // start() returning timerless and staying dead until reload.

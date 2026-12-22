@@ -592,3 +592,51 @@ Pháp bảo: sender cũ tắt.
 ## Tình huống 160
 
 Phệ hồn: không tự ăn đồ.
+
+## Tình huống 161
+
+Trận pháp: không mua đá.
+
+## Tình huống 162
+
+Kinh mạch: không tự đả thông.
+
+## Tình huống 163
+
+Đột phá: không tự làm.
+
+## Tình huống 164
+
+Sách kỹ năng hiếm: giữ.
+
+## Tình huống 165
+
+Reset kỹ năng: không tự làm.
+
+## Tình huống 166
+
+Chuyển phái: không tự làm.
+
+## Tình huống 167
+
+Thẻ đổi tên: không tự dùng.
+
+## Tình huống 168
+
+Chuyển giới: không tự làm.
+
+## Tình huống 169
+
+Ô nhân vật: không mua.
+
+## Tình huống 170
+
+Xóa nhân vật: không.
+
+## Tổng kết 170 vòng
+
+Pin 54/54.
+
+## Tình huống 172
+
+Chuyển server: không tự làm.
