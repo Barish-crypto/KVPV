@@ -153,6 +153,7 @@ test('smelt: status diagnostics + remainingWork slice without lit red dot', asyn
   assert.ok(slice, 'smelt slice present');
   assert.equal(slice.state, 'actionable');
   assert.equal(slice.reason, 'waiting_smelt_ack');
+  assert.ok(api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip').pendingAgeMs >= 0);
 
   // ACK lands, one new item ready but cooldown/probe not due: deferred,
   // never actionable (must not block far-ring entry forever).
@@ -1893,7 +1894,7 @@ test('planner summary one line + waitMs', async () => {
   const api = globalThis.KVPV_RED_DOT_MODULE;
   api.start();
   const summary = api.plannerSummary(now);
-  assert.match(summary, /^reddot jobs=\d+ bag=[01] rdy=\d+ held=\d+ pend=\d+ blocked=\d+ cleared=\d+ urg=\d+ feas=\d+ act=\d+ def=\d+ nextInS=\S+ durS=\S+$/);
+  assert.match(summary, /^reddot jobs=\d+ bag=[01] rdy=\d+ held=\d+ pend=\d+ blk=\d+ clr=\d+ ch=\d+ cd=\d+ sw=\d+ bg=\d+ urg=\d+ fs=\d+ act=\d+ def=\d+ nx=\S+ dur=\S+ ack=\S+$/);
   assert.ok(summary.length <= 120);
   for (const j of api.plannerJobs(now)) assert.ok(Number.isFinite(j.waitMs) && j.waitMs >= 0);
   api.stop();
@@ -1924,6 +1925,10 @@ test('resolve reply 5226 schedules sweep', async () => {
   assert.ok(sweep);
   advance(50); sweep.fn();
   assert.equal(api.status().timing.resolveReplyEvents, 1);
+  assert.equal(typeof callbacks[5095], 'function');
+  callbacks[5095]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.petRefineEvents, 1);
   api.stop();
 });
 

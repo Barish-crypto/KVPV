@@ -331,8 +331,8 @@ function hold(){
     mode:reservation.requiresManualEntry===true?'manual':'auto',
     requiresManualEntry:reservation.requiresManualEntry===true}:null;
   try{const bm=globalThis.KVPV_BOT_MANAGER;
-   if(S.hold&&S.hold.key!=='tientuyen')bm?.acquire?.('scene','62-event-priority.js',5000);else if(S.hold?.key==='tientuyen')bm?.release?.('scene','62-event-priority.js');
-   else bm?.release?.('scene','62-event-priority.js');}catch(_){}
+   bm?.release?.('scene','62-event-priority.js'); // hold is the signal; a scene lease here self-locks every external entry owner
+  }catch(_){}
   const key=S.hold?.key+'/'+S.hold?.phase+'/'+S.hold?.mode;
   if(key!==S.lastHoldKey){S.lastHoldKey=key;
    note(S.hold?.requiresManualEntry?'manual_event_hold':S.hold?'event_hold':'event_released',

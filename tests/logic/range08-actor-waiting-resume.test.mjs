@@ -14,5 +14,5 @@ test('08 initialize retries when actor/component keys not ready', () => {
 });
 // start() threw on empty live actor; only a different actor is wrong.
 test('08 start allows empty live actor, rejects different actor', () => {
-  assert.match(src, /if\(liveActor!==''&&liveActor!==actorId\)throw Error\('wrong actor'\);/);
+  assert.match(src, /if\(liveActor!==''&&liveActor!==actorId\)throwErr\('wrong actor'\);/);
 });

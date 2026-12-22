@@ -1167,3 +1167,88 @@ test('scenario: equal rank movement owners do not flap', () => {
   assert.equal(bm.holder('movement').file, '03-daily-core.js');
   bm.release('movement', '03-daily-core.js');
 });
+
+test('scenario: safety rank0 preempts stale combat scene lease', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '08-range-evidence.js', 60000).ok, true);
+  const safety = bm.acquire('scene', '43-context-brain.js', 30000);
+  assert.equal(safety.ok, true);
+  assert.equal(safety.preempted, '08-range-evidence.js');
+  bm.release('scene', '43-context-brain.js', safety.generation);
+});
+
+test('scenario: preempted holder renew cannot resurrect lease', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '12-basic-outside.js', 30000).ok, true);
+  const trial = bm.acquire('scene', '20-daily-trial.js', 30000);
+  assert.equal(trial.ok, true);
+  assert.equal(bm.acquire('scene', '12-basic-outside.js', 30000).ok, false,
+    'stale renew must not steal back from trial');
+  assert.equal(bm.holder('scene').file, '20-daily-trial.js');
+  bm.release('scene', '20-daily-trial.js', trial.generation);
+});
+
+test('scenario: higher rank movement wins, lower cannot pull farm', () => {
+  bm.stop();
+  assert.equal(bm.acquire('movement', '12-basic-outside.js', 30000).ok, true);
+  assert.equal(bm.acquire('movement', '18-supervisors.js', 30000).ok, false,
+    'supervisor rank45 must not pull progressing farm');
+  const daily = bm.acquire('movement', '03-daily-core.js', 30000);
+  assert.equal(daily.ok, true);
+  assert.equal(daily.preempted, '12-basic-outside.js');
+  bm.release('movement', '03-daily-core.js', daily.generation);
+});
+
+test('scenario: planner keeps farm over supervisor weak signal', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [
+      {source:'supervisor',id:'eta',durationMs:1000,expectedValue:999},
+      {source:'farm',id:'spot',durationMs:600000,expectedValue:1}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.next, 'farm:spot');
+});
+
+test('scenario: daily before red-dot before farm in planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'farm',id:'f'},{source:'red_dot',id:'r'},
+      {source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d','red_dot:r','farm:f']);
+});
+
+test('scenario: smelt rank7 before cast rank20 planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'cast',id:'c'},{source:'smelt',id:'s'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['smelt:s','cast:c']);
+});
+
+test('scenario: trial roster maps all before daily', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'d'},{source:'trial',id:'map3'},
+      {source:'trial',id:'map1'},{source:'trial',id:'map2'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder[3], 'daily:d');
+  assert.equal(planned.plannedOrder.filter(id => id.startsWith('trial:')).length, 3);
+});
+
+test('canonical TQ module aggregates TQ112-119 aliases', () => {
+  const engine = read('esm/modules/04-engine.mjs');
+  assert.ok(engine.includes('W.KVPV_TQ=Object.freeze'));
+  for (const name of ['KVPV_TQ112','KVPV_TQ113','KVPV_TQ114','KVPV_TQ115',
+    'KVPV_TQ117','KVPV_TQ118','KVPV_TQ119'])
+    assert.ok(engine.includes(`'${name}'`), name);
+});
+
+test('canonical boss engine aggregates BOSS92/921', () => {
+  const engine = read('esm/modules/04-engine.mjs');
+  assert.ok(engine.includes('W.KVPV_BOSS_ENGINE=Object.freeze'));
+});

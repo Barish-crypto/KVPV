@@ -89,7 +89,7 @@ test('no WSAD movement binding anywhere; far ring is autonomous', () => {
     assert.doesNotMatch(src, /MOVE_KEYS|manualMoveStep|moveKeyHandler/);
   }
   assert.doesNotMatch(keeper, /__KVPV_MANUAL_MOVE_ACTIVE/);
-  assert.match(range, /HOTKEY_MAP=Object\.freeze\(\{Digit1:8001/);
+  assert.match(range, /HOTKEY_MAP=freezeObj\(\{Digit1:8001/);
   assert.match(live, /const codes=\['Digit1','Digit2','Digit3','Digit4','Digit5','KeyQ'\]/);
   // autonomous far-ring paths untouched
   assert.match(keeper, /ring_self_recovery_too_close/);
@@ -98,7 +98,7 @@ test('no WSAD movement binding anywhere; far ring is autonomous', () => {
 
 test('08 cast band never settles movement off 305', () => {
   // Exact goal is valid (old outside() rejected d=CFG.min when min=max=305).
-  assert.match(range, /function outside\(d\)\{return Number\.isFinite\(d\)&&d>=CFG\.min-TQ_GOAL_EPSILON/);
+  assert.match(range, /function outside\(d\)\{return isFiniteNum\(d\)&&d>=CFG\.min-TQ_GOAL_EPSILON/);
   assert.match(range, /if\(goal<CFG\.min\)/);
   assert.doesNotMatch(range, /if\(goal<=CFG\.min\)/);
   // atPosition/cast acceptance cannot short-circuit correction at 306..310.

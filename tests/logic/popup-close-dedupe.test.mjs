@@ -28,7 +28,7 @@ test('skip cache keys on full content and clears on config change', () => {
   assert.match(src, /skipHash=\(\(skipHash<<5\)\+skipHash\+rawContent\.charCodeAt\(i\)\)\|0/);
   // Enabling disconnectAuto/setAll must re-evaluate an already-open panel
   // instead of serving the cached skip for that showing.
-  assert.match(src, /S\.disconnectAuto=config\.disconnectAuto;S\.skipCache\.clear\(\);/);
+  assert.match(src, /S\.disconnectAuto=da;S\.skipCache\.clear\(\);/);
   assert.match(src, /S\.confirmAll=value===true;S\.skipCache\.clear\(\);/);
   // confirmAll survives hot reload via _handoff like disconnectAuto.
   assert.match(src, /confirmAll:carry\?\.actor===actor\?carry\.confirmAll!==false:true/);
@@ -142,4 +142,11 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /open_chain_cycle/);
   assert.match(src, /open_reentrancy_break/);
   assert.match(src, /maximum call stack\|call stack size exceeded/);
+  assert.match(src, /config unreadable/);
+  assert.match(src, /catch\(_\)\{return \{actor\};\}/);
+  assert.match(src, /try\{old\?\.stop\?\.\(\);\}catch/);
+  assert.match(src, /let actor='';try\{actor=String/);
+  assert.match(src, /const c=\{actor\}/);
+  assert.match(src, /Splice out/);
+  assert.match(src, /parent\.__KVPV_ORIGINAL=next/);
 });

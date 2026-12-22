@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 16);
+  assert.equal(r.checks.length, 17);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -634,7 +634,7 @@ test('metaShift boolean', () => {
 });
 
 test('feedHealth label', () => {
-  assert.ok(['ok','noisy','meta-shift','stale'].includes(L.plannerFeed([]).feedHealth));
+  assert.ok(['ok','noisy','meta-shift','stale','contradiction'].includes(L.plannerFeed([]).feedHealth));
 });
 
 test('network-caused fail not learned', () => {
@@ -705,4 +705,29 @@ test('level decrease anomaly', () => {
 
 test('contradiction flag', () => {
   assert.equal(L.plannerFeed([]).contradiction, true);
+});
+
+test('feedHealth contradiction', () => {
+  assert.equal(L.plannerFeed([]).feedHealth, 'contradiction');
+});
+
+test('trustScore in [0,1]', () => {
+  const t = L.plannerFeed([]).trustScore;
+  assert.ok(t >= 0 && t <= 1);
+});
+
+test('trustLabel', () => {
+  assert.ok(['high','medium','low'].includes(L.plannerFeed([]).trustLabel));
+});
+
+test('trustChanges count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).trustChanges));
+});
+
+test('trustFlapping bool', () => {
+  assert.equal(typeof L.plannerFeed([]).trustFlapping, 'boolean');
+});
+
+test('volatileArms count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).volatileArms));
 });

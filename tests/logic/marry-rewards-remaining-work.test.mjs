@@ -67,6 +67,12 @@ test('remainingWork reports season reward actionable', () => {
   assert.ok(rewards.status().remaining.evPerHour > 0, 'ev per hour');
   assert.ok(rewards.status().remaining.coverage > 0.5, 'coverage');
   assert.ok(rewards.status().remaining.deadlineCoverage > 0, 'deadline coverage');
+  assert.ok(rewards.status().remaining.nextAtCoverage >= 0, 'nextAt coverage');
+  assert.ok(rewards.status().remaining.rankCoverage > 0.5, 'rank coverage');
+  assert.ok(rewards.status().remaining.actionableCoverage >= 0, 'actionable coverage');
+  assert.ok(rewards.status().remaining.unknownCoverage >= 0, 'unknown coverage');
+  assert.ok(rewards.status().remaining.excludedCoverage >= 0, 'excluded coverage');
+  assert.ok(rewards.status().remaining.feasibleCoverage >= 0, 'feasible coverage');
   const rankItem = rw.items.find(x => x.id === 'marry-rank:3');
   assert.ok(rankItem);
   assert.equal(daily.deadlineMs, RealDate.UTC(2026, 11, 20, 17, 0, 0), 'scenario: planner knows VN day-end deadline');

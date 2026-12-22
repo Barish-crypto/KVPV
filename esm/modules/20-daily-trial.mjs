@@ -844,7 +844,7 @@ __esmLocal40=hasPriority;
 __esmLocal41=tick;
 
 
-  function status(){const planned=nextAction();return {enabled:C.enabled,paidSweep:C.paidSweep,priority:'first_below_big_timed_events',actorId:actor,phase:S.phase,reason:S.reason,
+  function status(){const planned=nextAction(),dungeons=candidates();return {enabled:C.enabled,paidSweep:C.paidSweep,priority:'first_below_big_timed_events',actorId:actor,phase:S.phase,reason:S.reason,
 
     inFlight:!!S.pending,pending:S.pending?JSON.parse(JSON.stringify(S.pending)):null,inspire:cheerData(),inspireEnabledMaps:[],knbInspireAllowed:false,entries:S.entries,returns:S.returns,
 
@@ -854,7 +854,7 @@ __esmLocal41=tick;
 
     lastScroll:S.lastScroll,pendingScroll:S.pendingScroll?{...S.pendingScroll}:null,
 
-    nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,firstExcluded:planned.firstExcluded,dungeons:candidates(),history:S.history.slice(),
+    nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,firstExcluded:planned.firstExcluded,dungeons,remainingMaps:dungeons.filter(d=>d.remaining>0).length,remainingTotal:dungeons.reduce((a,d)=>a+(Number.isFinite(d.remaining)&&d.remaining>0?d.remaining:0),0),history:S.history.slice(),
 
     allowedMaps:[...ALLOWED_MAPS],forbiddenMaps:[...FORBIDDEN_MAPS],
     note:'Paid sweep and KNB inspire are off. Daily trial enters every roster map with attempts left (Abigail 2026-12-22); appearance upgrade/breeding stays no-touch elsewhere. Copper inspire can still be used.'};}

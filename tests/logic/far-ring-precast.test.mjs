@@ -18,7 +18,7 @@ test('pre-cast centre sequence gates cast once per boss/wave in far rings', () =
 });
 
 test('centre tap polls fast only while active, governor-capped, no permanent polling', () => {
-  assert.match(src, /ST\?\.centerTap\?\.active===true\)return Math\.max\(4,minNum\(floor\|\|4,25\)\);/);
+  assert.match(src, /ST\?\.centerTap\?\.active===true\)return maxNum\(4,minNum\(floor\|\|4,25\)\);/);
 });
 
 test('gated/transforming scope cannot park cast (centreTapTick false falls through)', () => {

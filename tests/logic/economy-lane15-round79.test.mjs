@@ -57,3 +57,18 @@ test('scenario: stale balance cannot sway guard', () => {
   assert.equal(item.check(90140001, 'Nguyên Bảo').blocked, true);
   assert.equal(globalThis.KVPV_SPENDING_POLICY.allowKNB, false);
 });
+
+test('round131: choice containers li xi/the/ve blocked, normal pass', () => {
+  const item = globalThis.KVPV_ITEM_USE_GUARD;
+  for (const n of ['Lì Xì Chọn', 'Thẻ Chọn Đồ', 'Vé Chọn'])
+    assert.equal(item.check(30230002, n, 'u').blocked, true, n);
+  for (const n of ['Bình EXP', 'Đá Cường Hoá', 'Vé Săn Boss'])
+    assert.equal(item.check(30230002, n, 'u').blocked, false, n);
+});
+
+test('round133: more choice containers blocked', () => {
+  const item = globalThis.KVPV_ITEM_USE_GUARD;
+  for (const n of ['Bùa Chọn Đồ', 'Phù Chọn', 'Lệnh Chọn Đồ', 'Sách Chọn', 'Cẩm Nang Chọn'])
+    assert.equal(item.check(30230002, n, 'u').blocked, true, n);
+  assert.equal(item.check(30230002, 'Bùa Hộ Mệnh', 'u').blocked, false);
+});

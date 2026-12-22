@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
 test('comboReadyRows loop', () => {
-  assert.match(src, /function comboReadyRows\(ids,active,common,now\)\{\n    const seen=new Set\(\),unique=\[\];/);
+  assert.match(src, /function comboReadyRows\(ids,active,common,now\)\{\n    const seen=newSet\(\),unique=\[\];/);
 });

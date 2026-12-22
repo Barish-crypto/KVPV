@@ -305,7 +305,7 @@ export function initialize(){
       // Wave gaps read empty for a few seconds while casting/progressing:
       // only exit after 20s sustained empty, never right after a live wave
       // (live 2026-12-22: entered TQ, cast, self-exited shortly).
-      if(insideTQ&&Date.now()-Number(autoVuot.lastLiveAt||0)<20000){autoVuot.lastReason='tq_hold_recent_live_wave';return;}
+      if(insideTQ&&Date.now()-Number(autoVuot.lastLiveAt||0)<20000){autoVuot.lastReason='tq_hold_recent_live_wave';W.__KVPV_TQ_HOLD_UNTIL=Number(autoVuot.lastLiveAt||0)+20000;return;}
       if(insideTQ&&Date.now()-questFirstExitAt>=15000){
         questFirstExitAt=Date.now();
         const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('quest_first_defer');

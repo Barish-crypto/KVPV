@@ -140,9 +140,9 @@ function buildInfo(root) {
   // Host-written ops snapshot (lane 13): auto opt-in, extension stamp,
   // last git check. Absent on machines where the host has not run yet.
   let ops = null;
-  try { ops = JSON.parse(fs.readFileSync(path.join(root, '.kvpv-live', 'ops-status.json'), 'utf8')); } catch (_) {}
+  try { ops = JSON.parse(fs.readFileSync(path.join(root, '.kvpv-live', 'ops-status.json'), 'utf8').replace(/^\uFEFF/, '')); } catch (_) {}
   try {
-    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'MANIFEST.json'), 'utf8'));
+    const manifest = JSON.parse(fs.readFileSync(path.join(root, 'MANIFEST.json'), 'utf8').replace(/^\uFEFF/, ''));
     return {
       buildId: String(manifest.buildId || ''),
       extensionBuildId: String(manifest.extension?.buildId || ''),

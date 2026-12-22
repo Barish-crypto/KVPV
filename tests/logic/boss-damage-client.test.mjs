@@ -12,7 +12,7 @@ const src = f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8');
 
 test('thCooldownLeft treats row[1] as dueAt, not lastCastAt', () => {
   const s = src('08-range-evidence.mjs');
-  assert.match(s, /due>0&&dur>0\)last=Math\.max\(last,due-dur\)/);
+  assert.match(s, /due>0&&dur>0\)last=maxNum\(last,due-dur\)/);
   assert.doesNotMatch(s, /else if\(Number\.isFinite\(due\)&&due>0\)last=Math\.max\(last,due\)/);
 });
 test('companion: %HP finishers exempt from HP gate, defensive skills held at high HP', () => {

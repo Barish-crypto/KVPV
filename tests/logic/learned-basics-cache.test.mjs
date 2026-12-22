@@ -7,5 +7,5 @@ test('learnedBasics cached by row-id signature', () => {
 });
 test('basicRotation uses Set membership', () => {
   const s = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
-  assert.match(s, /const learned=new Set\(learnedBasics\(\)\)/);
+  assert.match(s, /const learned=newSet\(learnedBasics\(\)\)/);
 });

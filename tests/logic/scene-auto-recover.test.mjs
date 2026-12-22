@@ -71,6 +71,16 @@ test('movement lane incumbent not flapped by equal priority (shuttle 2026-12-22)
   assert.equal(d.claim('owner-b', 60, 'movement'), true);
 });
 
+test('scene labels verified only, 2616 type49 explicit unknown', () => {
+  assert.equal(guard.sceneLabel(2241, 15).label, 'Tiên Phủ #2241 type15');
+  assert.equal(guard.sceneLabel(2141, 22).kind, 'dao_nguyen');
+  const u = guard.sceneLabel(2616, 49);
+  assert.equal(u.label, 'unknown_scene_2616_type_49');
+  assert.equal(u.kind, 'unknown_mission_type49');
+  assert.equal(u.known, false);
+  assert.equal(guard.sceneLabel(9999, 77).kind, 'unknown_type77');
+});
+
 test('autoRecover self-exits a no-touch map', () => {
   exits = [];
   g._C._Mn._Cn.currentID = 2301;
@@ -90,10 +100,15 @@ test('autoRecover self-exits far ring when quest-first blocks', () => {
     ({ kind: 'THIEN_QUAN', effectiveKind: 'THIEN_QUAN', inside: true, current: 2999 }) };
   g.KVPV_CONTEXT_BRAIN = { farRingGate: () =>
     ({ allow: false, decision: 'blocked', reason: 'quest_first_unfinished_quest' }) };
-  assert.equal(guard.plan().action, 'exit_quest_first');
-  const r = guard.autoRecover();
-  assert.equal(r.ok, true);
-  assert.deepEqual(exits, [[0, 1]]);
+  assert.notEqual(guard.plan().action, 'exit_quest_first', '30s entry grace');
+  const realNow = Date.now;
+  Date.now = () => realNow() + 31000;
+  try {
+    assert.equal(guard.plan().action, 'exit_quest_first');
+    const r = guard.autoRecover();
+    assert.equal(r.ok, true);
+    assert.deepEqual(exits, [[0, 1]]);
+  } finally { Date.now = realNow; }
   delete g.KVPV_FAR_SCOPE; delete g.KVPV_CONTEXT_BRAIN;
 });
 

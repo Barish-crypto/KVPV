@@ -13,5 +13,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 
 test('summary has longFight', () => {
-  assert.match(farm, /longFight:!!\(S\.farm\.hasTarget&&S\.farm\.progressAt&&Date\.now\(\)-S\.farm\.progressAt>15000\),stallRisk:/);
+  assert.match(farm, /longFight:!!\(S\.farm\.hasTarget&&S\.farm\.progressAt&&Date\.now\(\)-S\.farm\.progressAt>15000\),tqEntryPending:/);
 });

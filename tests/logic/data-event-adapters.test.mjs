@@ -730,7 +730,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 8);
+  assert.equal(pack.version, 9);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -1109,12 +1109,12 @@ test('scenario session across reset: online hours split, not doubled', () => {
 
 test('integration pack v6 catalogs scenario confidence warnings', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 8);
+  assert.equal(pack.version, 9);
   assert.match(pack.api.scenarios, /confidence/);
 });
 
 test('integration pack v7 at round 100', () => {
-  assert.equal(buildIntegrationPack().version, 8);
+  assert.equal(buildIntegrationPack().version, 9);
 });
 
 test('scenario CSV future day warns clock skew', () => {
@@ -1201,11 +1201,95 @@ test('scenario forecast negative power days do not invert ETA range', () => {
 });
 
 test('integration pack v8 at round 110', () => {
-  assert.equal(buildIntegrationPack().version, 8);
+  assert.equal(buildIntegrationPack().version, 9);
 });
 
 test('scenario weekly brief empty CSV no undefined', () => {
   const brief = buildWeeklyBrief({ csv: '' });
   assert.doesNotMatch(brief.text, /undefined/);
   assert.match(brief.text, /Chưa có dữ liệu/);
+});
+
+test('scenario brief JSON empty CSV nulls no NaN', () => {
+  const json = buildBriefJson({ csv: '' });
+  assert.equal(json.health, null);
+  assert.equal(json.days, 0);
+  assert.doesNotMatch(JSON.stringify(json), /NaN|undefined/);
+});
+
+test('scenario brief JSON exposes live verification debt', () => {
+  const json = buildBriefJson({ csv: '', liveDebt: ['Thiên Quan 3/3 chưa vào live', 'map 2616 chưa verify'] });
+  assert.deepEqual(json.liveDebt, [
+    { label: 'Thiên Quan 3/3 chưa vào live', status: 'local', since: null },
+    { label: 'map 2616 chưa verify', status: 'local', since: null },
+  ]);
+});
+
+test('scenario liveDebt in brief text with status levels', () => {
+  const brief = buildWeeklyBrief({ csv: '', liveDebt: [
+    { label: 'Thiên Quan 3/3', status: 'pushed' },
+    { label: 'map 2616', status: 'bogus' },
+  ] });
+  assert.match(brief.text, /Nợ kiểm chứng live \(2\): Thiên Quan 3\/3 \[pushed\]; map 2616 \[local\]/);
+});
+
+test('scenario liveDebt summary counts by status', () => {
+  const json = buildBriefJson({ csv: '', liveDebt: [
+    { label: 'a', status: 'local' }, { label: 'b', status: 'pushed' },
+    { label: 'c', status: 'pushed' }, { label: 'd', status: 'live-verified' },
+  ] });
+  assert.deepEqual(json.liveDebtSummary, { local: 1, integrated: 0, pushed: 2, 'live-verified': 1, oldestOpenHours: null });
+});
+
+test('scenario verdict not stable while live debt open', () => {
+  const csv = 'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage\n2026-12-21,100,1000,0,100,95';
+  const brief = buildWeeklyBrief({ csv, liveDebt: [{ label: 'Thiên Quan 3/3', status: 'pushed' }] });
+  assert.match(brief.verdict, /chưa gọi là ổn/);
+});
+
+test('scenario liveDebt duplicate label keeps highest status', () => {
+  const json = buildBriefJson({ csv: '', liveDebt: [
+    { label: 'Thiên Quan 3/3', status: 'local' },
+    { label: 'Thiên Quan 3/3', status: 'pushed' },
+  ] });
+  assert.equal(json.liveDebt.length, 1);
+  assert.equal(json.liveDebt[0].status, 'pushed');
+});
+
+test('integration pack v9 at round 118', () => {
+  assert.equal(buildIntegrationPack().version, 9);
+});
+
+test('scenario liveDebt since preserved', () => {
+  const json = buildBriefJson({ csv: '', liveDebt: [{ label: 'Thiên Quan 3/3', status: 'pushed', since: '2026-12-22T09:42:00+07:00' }] });
+  assert.equal(json.liveDebt[0].since, '2026-12-22T02:42:00.000Z');
+});
+
+test('scenario liveDebt age in brief text', () => {
+  const brief = buildWeeklyBrief({ csv: '', now: Date.parse('2026-12-22T13:42:00+07:00'),
+    liveDebt: [{ label: 'Thiên Quan 3/3', status: 'pushed', since: '2026-12-22T09:42:00+07:00' }] });
+  assert.match(brief.text, /Thiên Quan 3\/3 \[pushed, 4h\]/);
+});
+
+test('scenario liveDebt oldest open hours', () => {
+  const json = buildBriefJson({ csv: '', now: Date.parse('2026-12-22T13:42:00+07:00'), liveDebt: [
+    { label: 'a', status: 'pushed', since: '2026-12-22T09:42:00+07:00' },
+    { label: 'b', status: 'local', since: '2026-12-21T13:42:00+07:00' },
+  ] });
+  assert.equal(json.liveDebtSummary.oldestOpenHours, 24);
+});
+
+test('scenario liveDebt future since age clamped zero', () => {
+  const brief = buildWeeklyBrief({ csv: '', now: Date.parse('2026-12-22T13:42:00+07:00'),
+    liveDebt: [{ label: 'a', status: 'local', since: '2026-12-23T13:42:00+07:00' }] });
+  assert.match(brief.text, /a \[local, 0h\]/);
+  assert.equal(brief.liveDebtSummary.oldestOpenHours, 0);
+});
+
+test('scenario liveDebt sorted oldest first', () => {
+  const json = buildBriefJson({ csv: '', liveDebt: [
+    { label: 'new', status: 'local', since: '2026-12-22T09:00:00+07:00' },
+    { label: 'old', status: 'local', since: '2026-12-21T09:00:00+07:00' },
+  ] });
+  assert.equal(json.liveDebt[0].label, 'old');
 });

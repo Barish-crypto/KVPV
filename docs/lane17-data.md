@@ -369,3 +369,14 @@ mốc lực đã đạt nói rõ đã đạt.
 Vòng 108–109 tình huống: forecast tốc độ 0/âm loại khỏi ETA,
 khoảng ETA không đảo ngược.
 Vòng 110–111: pack v8; brief sổ trống không còn undefined.
+Vòng 112–113 tình huống: brief JSON sổ trống null sạch;
+liveDebt phơi nợ kiểm chứng live, trần 20 mục.
+Vòng 114–115 tình huống: liveDebt vào brief text kèm trạng thái
+local/integrated/pushed/live-verified + đếm theo trạng thái.
+Vòng 116–117 tình huống: verdict không gọi ổn khi còn nợ live;
+liveDebt trùng label giữ trạng thái cao nhất.
+Vòng 118–119: pack v9; liveDebt giữ mốc since để đo tuổi nợ.
+Vòng 120–121 tình huống: tuổi nợ live trong brief text;
+oldestOpenHours trong summary.
+Vòng 122–123 tình huống: since tương lai tuổi kẹp 0;
+liveDebt sắp nợ cũ nhất trước.

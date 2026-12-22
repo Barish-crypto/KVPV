@@ -635,7 +635,7 @@ test('round39: update lock exclusive, stale reclaim, owner-only release', () => 
     release2();
     // Stale lock from a dead pid older than 30m is reclaimed.
     const dir = path.join(root, '.kvpv-live');
-    fs.writeFileSync(path.join(dir, 'update.lock'), '999999@' + (Date.now() - 31 * 60 * 1000));
+    fs.writeFileSync(path.join(dir, 'update.lock'), '1@' + (Date.now() - 31 * 60 * 1000));
     const release3 = acquireUpdateLock(root);
     assert.equal(typeof release3, 'function');
     release3();
@@ -1257,4 +1257,83 @@ test('round114 scenario: future maintenance lock removed', () => {
   const now = 10000000;
   assert.equal(maintenanceLockDecision({ mtimeMs: now + 3600000, now }).action, 'remove_stale');
   assert.equal(maintenanceLockDecision({ mtimeMs: now - 60000, now }).action, 'respect');
+});
+
+test('round115 scenario: future update lock reclaimed', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { acquireUpdateLock } = require('../../live/update-approval.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-lock-'));
+  fs.mkdirSync(path.join(root, '.kvpv-live'));
+  fs.writeFileSync(path.join(root, '.kvpv-live', 'update.lock'), '1@' + (Date.now() + 3600000));
+  const release = acquireUpdateLock(root);
+  assert.equal(typeof release, 'function');
+  release();
+});
+
+test('round116 scenario: BOM kill switch still blocks', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { readAutoOptIn } = require('../../live/update-approval.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-kill-'));
+  fs.mkdirSync(path.join(root, '.git'));
+  fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), '﻿0\r\n');
+  assert.equal(readAutoOptIn(root), false);
+});
+
+test('round117 scenario: BOM pending json still read', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { readSyncState } = require('../../live/update-approval.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-pending-'));
+  fs.mkdirSync(path.join(root, '.kvpv-live'));
+  fs.writeFileSync(path.join(root, '.kvpv-live', 'pending-update.json'),
+    '﻿' + JSON.stringify({ pending: 'a'.repeat(40), at: '2026-12-22T00:00:00Z' }));
+  assert.equal(readSyncState(root).pending.sha, 'a'.repeat(40));
+});
+
+test('round118 scenario: BOM failed json still quarantines', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const { readSyncState } = require('../../live/update-approval.cjs');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-failed-'));
+  fs.mkdirSync(path.join(root, '.kvpv-live'));
+  fs.writeFileSync(path.join(root, '.kvpv-live', 'failed-update.json'),
+    '﻿' + JSON.stringify({ sha: 'b'.repeat(40), failures: 2, at: '2026-12-22T00:00:00Z' }));
+  assert.equal(readSyncState(root).failed.sha, 'b'.repeat(40));
+});
+
+test('round119 scenario: ops-status BOM readers strip', () => {
+  for (const f of ['live/doctor.cjs', 'dashboard/server.cjs', 'edge-addon/native/host.cjs', 'git-sync/auto-pull.cjs']) {
+    assert.ok(read(f).includes("replace(/^\\uFEFF/, '')"), f);
+  }
+});
+
+test('round120 scenario: MANIFEST BOM readers strip', () => {
+  assert.ok(read('edge-addon/native/host.cjs').includes("MANIFEST.json'),'utf8').replace"));
+  assert.ok(read('dashboard/server.cjs').includes("MANIFEST.json'), 'utf8').replace"));
+  assert.ok(read('live/doctor.cjs').includes("MANIFEST.json'), 'utf8').replace"));
+});
+
+test('round121 scenario: host-status BOM reader strips', () => {
+  assert.ok(read('live/doctor.cjs').includes("'host-status.json'), 'utf8').replace"));
+});
+
+test('round122 scenario: extension manifest BOM readers strip', () => {
+  const doctor = read('live/doctor.cjs');
+  assert.ok(!doctor.includes("'edge-addon', 'manifest.json'), 'utf8'))"));
+  assert.ok(!read('edge-addon/native/host.cjs').includes("'edge-addon','manifest.json'),'utf8'))"));
+});
+
+test('round123 scenario: Secure Preferences BOM reader strips', () => {
+  assert.ok(read('live/doctor.cjs').includes("'Secure Preferences'), 'utf8').replace"));
+});
+
+test('round124 scenario: host-manifest BOM readers strip', () => {
+  assert.ok(read('live/doctor.cjs').includes("readFileSync(manifestFile, 'utf8').replace"));
+  assert.ok(read('edge-addon/native/host.cjs').includes("readFileSync(manifestPath,'utf8').replace"));
+});
+
+test('round125 scenario: Launcher strips BOM from node-path', () => {
+  assert.ok(read('edge-addon/native/Launcher.cs').includes("Trim('\\uFEFF'"));
+});
+
+test('round126 scenario: approve-update pending BOM reader strips', () => {
+  assert.ok(read('live/approve-update.cjs').includes("'pending-update.json'), 'utf8').replace"));
 });

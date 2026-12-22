@@ -588,7 +588,37 @@ test('tình huống quest mất target/kẹt map lạ: status jobDeadMs', () => 
 
 test('summary thêm reset', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /close=\$\{\(\(1020-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000\} reset=\$\{\(\(300-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000\}`/);
+  assert.match(fn, /close=\$\{\(\(1020-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000\} reset=\$\{\(\(300-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000\} done=/);
+});
+
+test('tình huống daily idle map lạ: status idleUntilMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /idleUntilMs:Math\.max\(0,idleUntil-now\(\)\),/);
+});
+
+test('summary thêm done', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /reset=\$\{\(\(300-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000\} done=\$\{Object\.values\(completed\)\.reduce\(\(a,b\)=>a\+b,0\)\} types=/);
+});
+
+test('tình huống thí luyện/daily chờ thưởng: status completedTypes', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /completedTypes:Object\.keys\(completed\)\.length,/);
+});
+
+test('summary thêm types', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /done=\$\{Object\.values\(completed\)\.reduce\(\(a,b\)=>a\+b,0\)\} types=\$\{Object\.keys\(completed\)\.length\} act=/);
+});
+
+test('tình huống daily idle còn việc: status actionableCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /actionableCount:rwItems\.length,/);
+});
+
+test('summary thêm act', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /types=\$\{Object\.keys\(completed\)\.length\} act=\$\{rwItems\.length\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

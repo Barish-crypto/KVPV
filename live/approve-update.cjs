@@ -18,7 +18,7 @@ const ROOT = path.resolve(__dirname, '..');
 
 function readPending(root) {
   try {
-    const data = JSON.parse(fs.readFileSync(path.join(root, '.kvpv-live', 'pending-update.json'), 'utf8'));
+    const data = JSON.parse(fs.readFileSync(path.join(root, '.kvpv-live', 'pending-update.json'), 'utf8').replace(/^\uFEFF/, ''));
     const pending = String(data.pending || '').trim().toLowerCase();
     if (!/^[0-9a-f]{40}$/.test(pending)) return null;
     return { from: String(data.from || ''), pending, at: String(data.at || '') };

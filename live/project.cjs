@@ -12,7 +12,7 @@ const vm = require('node:vm');
 
 function readArtifact(root) {
 
-  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'MANIFEST.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(root, 'MANIFEST.json'), 'utf8').replace(/^\uFEFF/, ''));
 
   if (manifest.file !== 'KVPV_V1_FULL.js') throw Error('Invalid FULL path');
 
@@ -32,7 +32,7 @@ function readArtifact(root) {
 
 function readExtensionArtifact(root) {
 
-  const manifest=JSON.parse(fs.readFileSync(path.join(root,'MANIFEST.json'),'utf8'));
+  const manifest=JSON.parse(fs.readFileSync(path.join(root,'MANIFEST.json'),'utf8').replace(/^\uFEFF/, ''));
   const artifact=manifest.extension;
   if(!artifact||artifact.file!=='KVPV_V1_ESM.js'||!/^[a-f0-9]{12}$/.test(artifact.buildId||''))throw Error('Invalid ESM extension manifest');
 

@@ -456,3 +456,51 @@ OpenEgg: không mở khi chưa tách vé/KNB.
 ## Tình huống 126
 
 Popup mua đá găng: đóng, không mua.
+
+## Tình huống 127
+
+Khảm đá: ép auto-buy false.
+
+## Tình huống 128
+
+Tách kỹ năng: không tự tách.
+
+## Tình huống 129
+
+Compose: row[5] ăn đồ mặc, không executor.
+
+## Tình huống 130
+
+Ấp thần thú: chờ, không finish KNB.
+
+## Vòng 131
+
+Vá container chọn: thêm li xi/the/ve.
+
+## Tình huống 132
+
+oneKeyUp: qua material guard.
+
+## Vòng 133
+
+Container chọn thêm bua/phu/lenh/sach/dan/cam nang.
+
+## Vòng 134
+
+costApis thêm getCostByIdStepAndStar.
+
+## Vòng 135
+
+materialApis đủ 6 API.
+
+## Vòng 136
+
+plannerHints thêm bagApis, 15 trường.
+
+## Vòng 137
+
+Hints vòng 134-136 chờ tích hợp.
+
+## Tình huống 138
+
+Không kho chung, không mở túi KNB.

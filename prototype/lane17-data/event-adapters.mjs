@@ -468,7 +468,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 8;
+export const INTEGRATION_VERSION = 9;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -553,7 +553,7 @@ export function buildIntegrationPack() {
       ranks: 'rankDeltas — leo/tụt hạng theo module bounded 16',
       attendance: 'attendanceRate(csv) — chuyên cần từ độ phủ sổ',
       planner: 'plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)',
-      scenarios: 'confidence + cảnh báo tình huống v68-109: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
+      scenarios: 'confidence + cảnh báo tình huống v68-117 + liveDebt: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
       principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [
@@ -1018,7 +1018,25 @@ export function forecastMilestones({ csv = '', snapshot = null, powerTarget = nu
 // Báo cáo tuần một trang (vòng 16): ghép xu hướng trung vị +
 // cảnh báo + dự báo + độ phủ thành bản ngắn gửi Abigail, một lời
 // gọi thay vì ghép 3 hàm. Đầu brief là verdict một dòng.
-export function buildWeeklyBrief({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds = false } = {}) {
+export function normalizeLiveDebt(liveDebt = []) {
+  const rank = { local: 0, integrated: 1, pushed: 2, 'live-verified': 3 };
+  const byLabel = new Map();
+  for (const item of (Array.isArray(liveDebt) ? liveDebt : []).slice(0, 100)) {
+    const label = String(item && typeof item === 'object' ? item.label ?? '' : item).slice(0, 200);
+    if (!label) continue;
+    const status = item && typeof item === 'object' && item.status in rank ? item.status : 'local';
+    const since = item && typeof item === 'object' && Number.isFinite(Date.parse(item.since))
+      ? new Date(Date.parse(item.since)).toISOString() : null;
+    const prev = byLabel.get(label);
+    if (!prev || rank[status] > rank[prev.status]) byLabel.set(label, { label, status, since });
+  }
+  return [...byLabel.values()]
+    .sort((a, b) => (Date.parse(a.since ?? '9999-01-01') - Date.parse(b.since ?? '9999-01-01')))
+    .slice(0, 20);
+}
+
+export function buildWeeklyBrief({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds = false, liveDebt = [] } = {}) {
+  const debt = normalizeLiveDebt(liveDebt);
   const effectiveThresholds = thresholds ?? (adaptiveThresholds ? suggestThresholds(csv, { delimiter }) : undefined);
   const trend = summarizeDailyCsv(csv, { windowDays: 7, delimiter, thresholds: effectiveThresholds });
   const forecast = forecastMilestones({ csv, snapshot, powerTarget, now, delimiter });
@@ -1027,11 +1045,14 @@ export function buildWeeklyBrief({ csv = '', snapshot = null, powerTarget = null
   const anomaly = findAnomalyDays(csv, { delimiter, threshold: anomalyThreshold });
   const streaks = detectStreaks(csv, { delimiter });
   const attendance = attendanceRate(csv, { delimiter });
+  const openDebt = debt.filter((d) => d.status !== 'live-verified').length;
   const verdict = trend.days === 0
     ? 'Chưa có dữ liệu sổ ngày — chưa báo cáo được.'
     : trend.warnings.length
       ? `Có ${trend.warnings.length} cảnh báo tụt trong ${trend.windowDays} ngày gần nhất.`
-      : `Ổn định ${trend.windowDays} ngày gần nhất, không tụt đáng kể.`;
+      : openDebt
+        ? `Số liệu ${trend.windowDays} ngày không tụt, nhưng còn ${openDebt} nợ chưa kiểm chứng live — chưa gọi là ổn.`
+        : `Ổn định ${trend.windowDays} ngày gần nhất, không tụt đáng kể.`;
   const text = [
     `📊 Báo cáo tuần KVPV (sổ ${trend.days} ngày, tới ${trend.latest?.day ?? 'chưa rõ'})`,
     `${health.text} ${verdict}`,
@@ -1043,8 +1064,20 @@ export function buildWeeklyBrief({ csv = '', snapshot = null, powerTarget = null
       ? `Chuyên cần: ${attendance.daysPresent}/${attendance.spanDays} ngày (${attendance.ratePct}%), chuỗi hiện tại ${attendance.currentStreak} ngày.`
       : '',
     forecast.text,
+    debt.length ? `Nợ kiểm chứng live (${debt.length}): ${debt.map((d) => {
+      const ageH = d.since ? Math.max(0, Math.round((now - Date.parse(d.since)) / 360000) / 10) : null;
+      return `${d.label} [${d.status}${ageH !== null ? `, ${ageH}h` : ''}]`;
+    }).join('; ')}` : '',
   ].filter(Boolean).join('\n');
-  return { verdict, health, healthDelta: delta, trend, anomaly, streaks, attendance, forecast, text };
+  const liveDebtSummary = { local: 0, integrated: 0, pushed: 0, 'live-verified': 0, oldestOpenHours: null };
+  for (const item of debt) {
+    liveDebtSummary[item.status] += 1;
+    if (item.status !== 'live-verified' && item.since) {
+      const ageH = Math.max(0, Math.round((now - Date.parse(item.since)) / 360000) / 10);
+      liveDebtSummary.oldestOpenHours = Math.max(liveDebtSummary.oldestOpenHours ?? 0, ageH);
+    }
+  }
+  return { verdict, health, healthDelta: delta, trend, anomaly, streaks, attendance, forecast, liveDebt: debt, liveDebtSummary, text };
 }
 
 
@@ -1179,8 +1212,8 @@ export function healthScore(csv, { delimiter = ',', weights = DEFAULT_HEALTH_WEI
 // Brief dạng máy đọc (vòng 21): cùng nội dung brief tuần nhưng
 // JSON phẳng cho dashboard/làn khác tiêu thụ, version hoá để đổi
 // schema không vỡ consumer. Chỉ số chưa rõ là null.
-export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds, plannerSamples = null } = {}) {
-  const brief = buildWeeklyBrief({ csv, snapshot, powerTarget, now, delimiter, weights, thresholds, anomalyThreshold, adaptiveThresholds });
+export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds, plannerSamples = null, liveDebt = [] } = {}) {
+  const brief = buildWeeklyBrief({ csv, snapshot, powerTarget, now, delimiter, weights, thresholds, anomalyThreshold, adaptiveThresholds, liveDebt });
   return {
     version: 1,
     generatedAt: new Date(now).toISOString(),
@@ -1202,6 +1235,8 @@ export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, 
     streaks: brief.streaks.streaks,
     attendance: brief.attendance,
     planner: plannerSamples ? plannerScorecard(plannerSamples) : null,
+    liveDebt: brief.liveDebt,
+    liveDebtSummary: brief.liveDebtSummary,
     forecast: {
       confidence: brief.forecast.confidence,
       nextLevel: brief.forecast.nextLevel,

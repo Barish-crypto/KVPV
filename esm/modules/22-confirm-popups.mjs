@@ -77,9 +77,9 @@ export function initialize(){
 
   'use strict';
 
-  const W=window,old=__getKVPV0(),carry=old?._handoff?.();old?.stop?.();
+  const W=window,old=__getKVPV0();let carry;try{carry=old?._handoff?.();}catch(_){}try{old?.stop?.();}catch(_){}
 
-  const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
+  let actor='';try{actor=String(W.__KVPV_OWN_ACTOR_ID||'');}catch(_){}try{if(carry&&carry.actor!==actor)carry=null;else if(carry){const c={actor};for(const k of ['confirmAll','disconnectAuto','generations','seen','closeSeen','skipSeen','skippedCloseMs','requests'])try{c[k]=carry[k];}catch(_){}carry=c;}}catch(_){carry=null;}
   // Cap carried maps at init: an older/corrupt bundle could hand over an
   // unbounded array; keep only the newest 200 entries (LRU tail).
   const carryMap=entries=>new Map(carry?.actor===actor&&Array.isArray(entries)?entries.slice(-200):[]);
@@ -231,6 +231,19 @@ __esmLocal6=schedule;
     }
 
     detach();if(typeof manager?.open!=='function')return;
+    // Re-inject root cause (live stack overflow 2026-12-22): a fresh module
+    // instance has S.hook=null, so it wrapped again while the previous
+    // instance's popup hook stayed buried in the chain. Every hot-reload
+    // added one more recursive layer (each with its own depth counter, so
+    // the depth guard never fired) until open() overflowed. Splice out
+    // every stale popup hook from the chain before wrapping exactly once.
+    {const seen=new Set();let parent=null,f=manager.open,guard=0;
+     while(f&&guard++<10000&&!seen.has(f)){seen.add(f);const next=f.__KVPV_ORIGINAL;
+       if(f.__KVPV_POPUP_HOOK){if(parent)parent.__KVPV_ORIGINAL=next;
+         else try{Object.defineProperty(manager,'open',{value:next,writable:true,configurable:true});}catch(_){}}
+       else parent=f;
+       f=next;}
+     if(typeof manager.open!=='function')return;}
 
     const descriptor=Object.getOwnPropertyDescriptor(manager,'open');if(descriptor&&!descriptor.configurable)return;
 
@@ -564,6 +577,16 @@ __esmLocal8=attach;
         /\blien ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bket ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bgiao ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bnhuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bchuyen ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bban ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bmua ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthue ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bcam ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bgui ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bnhan ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btra ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthu ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.
@@ -752,13 +775,13 @@ __esmLocal18=start;
 
 
   W.KVPV_CONFIRM_POPUPS=Object.freeze({start,stop,status,statusLite,summary,sync:schedule,beforeTask,
-    configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Confirm popups config must be an object');if(config.disconnectAuto!==undefined){if(typeof config.disconnectAuto!=='boolean')throw Error('Confirm popups disconnectAuto must be boolean');S.disconnectAuto=config.disconnectAuto;S.skipCache.clear();}if(config.skippedCloseMs!==undefined){const ms=Number(config.skippedCloseMs);if(!Number.isFinite(ms)||ms<0||ms>30000)throw Error('Confirm popups skippedCloseMs must be 0..30000');S.skippedCloseMs=ms;}schedule();return status();},
+    configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Confirm popups config must be an object');let da,ms;try{da=config.disconnectAuto;ms=config.skippedCloseMs;}catch(e){throw Error('Confirm popups config unreadable');}if(da!==undefined&&typeof da!=='boolean')throw Error('Confirm popups disconnectAuto must be boolean');if(ms!==undefined){ms=Number(ms);if(!Number.isFinite(ms)||ms<0||ms>30000)throw Error('Confirm popups skippedCloseMs must be 0..30000');}if(da!==undefined){S.disconnectAuto=da;S.skipCache.clear();}if(ms!==undefined)S.skippedCloseMs=ms;schedule();return status();},
 
     setAll(value){
 __esmLocal19=__captureESMMethod(this,"setAll","init");
 S.confirmAll=value===true;S.skipCache.clear();schedule();return status();},
 
-    _handoff:__captureESMFunction((__esmLocal20=(()=>({actor,confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,generations:[...S.generations],seen:[...S.seen],closeSeen:[...S.closeSeen],skipSeen:[...S.skipSeen],skippedCloseMs:S.skippedCloseMs,requests:S.requests}))),"_handoff")});start();
+    _handoff:__captureESMFunction((__esmLocal20=(()=>{try{return {actor,confirmAll:S.confirmAll,disconnectAuto:S.disconnectAuto,generations:[...S.generations],seen:[...S.seen],closeSeen:[...S.closeSeen],skipSeen:[...S.skipSeen],skippedCloseMs:S.skippedCloseMs,requests:S.requests};}catch(_){return {actor};}})),"_handoff")});start();
 
 })),""))();
 

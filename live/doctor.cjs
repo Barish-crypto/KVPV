@@ -13,8 +13,8 @@ if (process.argv.includes('--fix')) {
   const manifestFile = path.join(nativeDir, 'host-manifest.json');
   let manifestChanged = false, repairedManifest = null;
   try {
-    const ext = JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon', 'manifest.json'), 'utf8'));
-    const current = JSON.parse(fs.readFileSync(manifestFile, 'utf8'));
+    const ext = JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon', 'manifest.json'), 'utf8').replace(/^\uFEFF/, ''));
+    const current = JSON.parse(fs.readFileSync(manifestFile, 'utf8').replace(/^\uFEFF/, ''));
     const result = repairHostManifest(current, extensionIdFromKey(ext.key), path.join(nativeDir, 'KvpvNativeHost.exe'));
     manifestChanged = result.changed; repairedManifest = result.manifest;
   } catch (_) {}
@@ -70,7 +70,7 @@ const cargo = version(process.platform === 'win32'
 check('cargo (build Rust/WASM)', !!cargo, cargo || 'không thấy cargo', 'Cài Rust: https://rustup.rs rồi: rustup target add wasm32-unknown-unknown');
 
 try {
-  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'MANIFEST.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'MANIFEST.json'), 'utf8').replace(/^\uFEFF/, ''));
   const crypto = require('node:crypto');
   const sha = f => crypto.createHash('sha256').update(fs.readFileSync(path.join(ROOT, f))).digest('hex');
   const okFull = sha('KVPV_V1_FULL.js') === manifest.sha256;
@@ -86,7 +86,7 @@ try {
 
 try {
   const { manifestPermissionAudit } = require('./ops-state.cjs');
-  const extManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon', 'manifest.json'), 'utf8'));
+  const extManifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon', 'manifest.json'), 'utf8').replace(/^\uFEFF/, ''));
   const audit = manifestPermissionAudit(extManifest.permissions);
   check('Quyền extension tối thiểu', audit.ok,
     audit.ok ? extManifest.permissions.join(', ')
@@ -110,9 +110,9 @@ try {
   // silently refuses the native connection and auto-update never runs.
   const { extensionIdFromKey } = require('./ops-state.cjs');
   const expectedId = extensionIdFromKey(
-    JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon', 'manifest.json'), 'utf8')).key);
+    JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon', 'manifest.json'), 'utf8').replace(/^\uFEFF/, '')).key);
   const hostManifest = JSON.parse(
-    fs.readFileSync(path.join(ROOT, 'edge-addon', 'native', 'host-manifest.json'), 'utf8'));
+    fs.readFileSync(path.join(ROOT, 'edge-addon', 'native', 'host-manifest.json'), 'utf8').replace(/^\uFEFF/, ''));
   const origins = Array.isArray(hostManifest.allowed_origins) ? hostManifest.allowed_origins : [];
   check('Native host allowed_origins', !!expectedId && origins.includes('chrome-extension://' + expectedId + '/'),
     origins.join(', ') || 'rỗng',
@@ -146,7 +146,7 @@ if (process.platform === 'win32') {
     for (const name of fs.readdirSync(userData)) {
       if (name !== 'Default' && !/^Profile \d+$/.test(name)) continue;
       try {
-        const prefs = JSON.parse(fs.readFileSync(path.join(userData, name, 'Secure Preferences'), 'utf8'));
+        const prefs = JSON.parse(fs.readFileSync(path.join(userData, name, 'Secure Preferences'), 'utf8').replace(/^\uFEFF/, ''));
         const hit = findUnpackedExtension(prefs, expected);
         if (hit.found) loaded.push(name + (hit.enabled ? '' : ' (đang tắt)')
           + (expectedId && hit.id !== expectedId ? ' (ID lệch manifest key!)' : ''));
@@ -165,9 +165,9 @@ if (process.platform === 'win32') {
 try {
   const { opsStatusHealth, recoveryStats, recoveryTrend } = require('./ops-state.cjs');
   let ops = null;
-  try { ops = JSON.parse(fs.readFileSync(path.join(ROOT, '.kvpv-live', 'ops-status.json'), 'utf8')); } catch (_) {}
+  try { ops = JSON.parse(fs.readFileSync(path.join(ROOT, '.kvpv-live', 'ops-status.json'), 'utf8').replace(/^\uFEFF/, '')); } catch (_) {}
   if (!ops) {
-    try { ops = JSON.parse(fs.readFileSync(path.join(ROOT, '.kvpv-live', 'host-status.json'), 'utf8')); } catch (_) {}
+    try { ops = JSON.parse(fs.readFileSync(path.join(ROOT, '.kvpv-live', 'host-status.json'), 'utf8').replace(/^\uFEFF/, '')); } catch (_) {}
   }
   try {
     const tmpLeftover = fs.readdirSync(path.join(ROOT, '.kvpv-live')).filter(f => f.endsWith('.tmp'));

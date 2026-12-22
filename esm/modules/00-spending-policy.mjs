@@ -58,12 +58,13 @@ export function initialize(){
       out.plannerHints={allowKNB:false,freeClaimOnly:true,
         noChoiceBoxOpen:true,noFireworksUse:true,dayResetHour:5,
         smeltMaxStage:cfg?.maxStage??null,smeltMaxStar:cfg?.maxStar??null,
-        costApis:['getCostMoney','checkCostEnougth','getCostListByIdAndLv'],
+        costApis:['getCostMoney','checkCostEnougth','getCostListByIdAndLv','getCostByIdStepAndStar'],
         bagFullPolicy:'smelt_guard_only_never_loosen',
+        bagApis:['getBagLeftNumById','getItemsByBagType'],
         claimDeadlinePolicy:'free_claim_before_expiry_never_pay_to_extend',
         materialShortPolicy:'farm_or_wait_never_buy_missing',
         materialApis:['getUPNeedByIdAndLv','getAllUpNeedGoodsID',
-          'checkIsEnoughUp','getItemCountById']};
+          'checkIsEnoughUp','getItemCountById','checkSpirteEquipIsEnough','getNextNeedNum']};
       out.sources=['smelt','itemUse','quickUse','materialReserve','bagOpen']
         .filter(k=>out[k]!==null).length;
       return out;},
@@ -230,7 +231,7 @@ export function initialize(){
       if(/(que|hop) diem|diem le|phao (hoa|bong|tet|sang)/.test(label))
         return recordUse({blocked:true,itemId:n,reason:'fireworks_match_reserved'});
       if(label.includes('tu chon')||label.includes('chon 1')||label.includes('nguyen bao')||label.includes('tien ngoc')||label.includes('knb')||/(qua|goi|hop) nap|the (thang|quy|tuan)|nhan cuoi|ve quay|lenh quay/.test(label)||
-        /(hop|tui|ruong|qua|goi)[^a-z]*([a-z]+ )*chon|chon ([a-z]+ )*(hop|tui|ruong|qua|goi)/.test(label))
+        /(hop|tui|ruong|qua|goi|li xi|the|ve|bua|phu|lenh|sach|dan|cam nang)[^a-z]*([a-z]+ )*chon|chon ([a-z]+ )*(hop|tui|ruong|qua|goi|li xi|the|ve|bua|phu|lenh|sach|dan|cam nang)/.test(label))
         return recordUse({blocked:true,itemId:n,reason:'choice_or_ingot_item_needs_decision'});
       return recordUse({blocked:false,itemId:n,reason:'item_use_allowed'});
     },

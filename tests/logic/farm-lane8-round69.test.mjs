@@ -13,7 +13,7 @@ const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), '
 
 test('helper exists and both surfaces use it', () => {
   assert.equal((farm.match(/function plannerNextActionText\(\)/g) || []).length, 1);
-  assert.match(farm, /lane8:\{longFight:.*spotContested:.*selfDead:.*bossDuringRest:.*stallImminent:.*progressAgeMs:.*plannerNextAction:plannerNextActionText\(\),diagnosisOverBudgetHigh:/);
+  assert.match(farm, /lane8:\{tqHold:.*tqEntryPendingMs:.*tqEntryPending:.*longFight:.*spotContested:.*selfDead:.*bossDuringRest:.*stallImminent:.*progressAgeMs:.*plannerNextAction:plannerNextActionText\(\),diagnosisOverBudgetHigh:/);
   assert.match(farm, /plannerNextAction:plannerNextActionText\(\),plannerBossSoon:/);
   assert.doesNotMatch(farm, /function plannerNextActionText\(\)\{return plannerNextActionText\(\);\}/);
 });

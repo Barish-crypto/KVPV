@@ -87,4 +87,10 @@ test('remainingWork reports active boat session', () => {
   assert.ok(coord.status().remaining.evPerHour > 0, 'ev per hour');
   assert.ok(coord.status().remaining.coverage > 0.5, 'coverage');
   assert.ok(coord.status().remaining.deadlineCoverage >= 0, 'deadline coverage');
+  assert.ok(coord.status().remaining.nextAtCoverage >= 0, 'nextAt coverage');
+  assert.ok(coord.status().remaining.rankCoverage > 0.5, 'rank coverage');
+  assert.ok(coord.status().remaining.actionableCoverage >= 0, 'actionable coverage');
+  assert.ok(coord.status().remaining.unknownCoverage >= 0, 'unknown coverage');
+  assert.ok(coord.status().remaining.excludedCoverage >= 0, 'excluded coverage');
+  assert.ok(coord.status().remaining.feasibleCoverage >= 0, 'feasible coverage');
 });

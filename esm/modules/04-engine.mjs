@@ -30568,6 +30568,12 @@ __esmLocal1714=exportReport;
     buffTransitions:__captureESMFunction((__esmLocal1719=(()=>S.playerBuffChanges.slice())),"buffTransitions"),csv,exportReport});
 
   W.KVPV_BOSS921=boss;
+  /* Canonical boss-engine surface; BOSS92/921 stay as aliases. */
+  W.KVPV_BOSS_ENGINE=Object.freeze({version:'canonical-1',
+    aliases:Object.freeze(['KVPV_BOSS92','KVPV_BOSS921']),
+    status(){const out={};for(const n of this.aliases){
+      try{out[n]=W[n]?.status?.(false)??null;}catch(_){out[n]=null;}}
+      return {canonical:'KVPV_BOSS_ENGINE',parts:out};}});
 
   // Keep legacy public commands intact so V9.2 users can upgrade without F5.
 
@@ -38841,6 +38847,19 @@ __esmLocal2193=__captureESMMethod(this,"stop","init");
 return S._tq119.stop();},start(){
 __esmLocal2194=__captureESMMethod(this,"start","init");
 return S._tq119.start();}});
+/* Canonical TQ module (Abigail 2026-12-22: merge TQ112-119 family).
+ * One surface for panel/status; legacy KVPV_TQ11x globals stay as
+ * compatibility aliases until callers migrate. No new timer/RPC. */
+W.KVPV_TQ=Object.freeze({version:'canonical-1',
+  aliases:Object.freeze(['KVPV_TQ112','KVPV_TQ113','KVPV_TQ114',
+    'KVPV_TQ115','KVPV_TQ117','KVPV_TQ118','KVPV_TQ119']),
+  status(){const out={};for(const name of this.aliases){
+    try{out[name]=W[name]?.status?.(false)??null;}catch(_){out[name]=null;}}
+    return {canonical:'KVPV_TQ',parts:out};},
+  stop(){for(const name of this.aliases)try{W[name]?.stop?.();}catch(_){}
+    return this.status();},
+  start(){for(const name of this.aliases)try{W[name]?.start?.();}catch(_){}
+    return this.status();}});
 
 
 

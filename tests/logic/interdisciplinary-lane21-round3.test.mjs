@@ -934,6 +934,15 @@ test('scenario: travel counts into urgent slack', () => {
   assert.equal(r.plan[0].id, 'far');
 });
 
+test('scenario: future release counts into slack', () => {
+  const r = bm.planJobs([
+    {...job('soon', 5, 25, 1, {tier: 1, rank: 30}), releaseMs: 5 * MIN},
+    job('dense', 5, 1000, 1000, {tier: 1, rank: 30}),
+  ], {now: 0});
+  const soon = r.plan.find(j => j.id === 'soon');
+  assert.equal(soon.slackMs, 15 * MIN);
+});
+
 test('urgent: progressing Thien Quan not pulled by daily', () => {
   const tq = bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1000,currentRank:5});
   assert.equal(tq.action, 'hold');
@@ -941,4 +950,35 @@ test('urgent: progressing Thien Quan not pulled by daily', () => {
   assert.equal(farm.action, 'yield');
   const stall = bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:31000,currentRank:5});
   assert.equal(stall.action, 'yield');
+});
+
+test('audit: currentKind presets hold progressing work', () => {
+  for (const kind of ['thien_quan','event','boss'])
+    assert.equal(bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1000,currentKind:kind}).action,'hold');
+  assert.equal(bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1000,currentKind:'daily_trial'}).action,'hold');
+  assert.equal(bm.arbitrateWork({signal:'event',hasTarget:true,progressAgeMs:1000,currentKind:'daily_trial'}).action,'yield');
+});
+
+test('audit: pair progressing holds vs red-dot, yields event', () => {
+  assert.equal(bm.arbitrateWork({signal:'red_dot',hasTarget:true,progressAgeMs:1000,currentKind:'pair'}).action,'hold');
+  assert.equal(bm.arbitrateWork({signal:'event',hasTarget:true,progressAgeMs:1000,currentKind:'pair'}).action,'yield');
+});
+
+test('scenario: trial every roster map needs distinct ids', () => {
+  const jobs = Array.from({length:10},(_,i)=>job('trial_map'+i,2,1000,10,{tier:1,rank:6}));
+  jobs.push(job('farm',5,1000,1000,{tier:1,rank:40}));
+  const r = bm.planJobs(jobs,{now:0});
+  assert.equal(r.plan.filter(j=>j.id.startsWith('trial_map')).length,10);
+  assert.equal(r.plan[10].id,'farm');
+});
+
+test('scenario: unknown currentKind falls back farm rank', () => {
+  const r = bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1000,currentKind:'???'});
+  assert.equal(r.currentRank,40);
+  assert.equal(r.action,'yield');
+});
+
+test('scenario: currentRank clamps 0..50', () => {
+  assert.equal(bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1,currentRank:-9}).currentRank,0);
+  assert.equal(bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1,currentRank:999}).currentRank,50);
 });

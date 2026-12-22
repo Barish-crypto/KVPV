@@ -75,6 +75,12 @@ test('remainingWork reports warbond claimable', () => {
   assert.ok(boss.status().remaining.evPerHour > 0, 'ev per hour');
   assert.ok(boss.status().remaining.coverage > 0.5, 'coverage');
   assert.ok(boss.status().remaining.deadlineCoverage >= 0, 'deadline coverage');
+  assert.ok(boss.status().remaining.nextAtCoverage >= 0, 'nextAt coverage');
+  assert.ok(boss.status().remaining.rankCoverage > 0.5, 'rank coverage');
+  assert.ok(boss.status().remaining.actionableCoverage >= 0, 'actionable coverage');
+  assert.ok(boss.status().remaining.unknownCoverage >= 0, 'unknown coverage');
+  assert.ok(boss.status().remaining.excludedCoverage >= 0, 'excluded coverage');
+  assert.ok(boss.status().remaining.feasibleCoverage >= 0, 'feasible coverage');
   const savedA1 = globalThis._Ba._a1; delete globalThis._Ba._a1;
   assert.equal(boss.remainingWork().quality, 'unknown', 'scenario: model missing not ok');
   globalThis._Ba._a1 = savedA1;

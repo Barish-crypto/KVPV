@@ -2159,3 +2159,192 @@ test('qa round116: Thien Quan entering or big event hold is fine', () => {
     assert.ok(!kinds.includes('thienquan_3stack_not_entered'), kinds.join(','));
   }
 });
+
+test('qa round117: movement owner flap is caught', () => {
+  const kinds = plannerClassify({ __planner: { history: [
+    { signal: 'movement', owner: 'owner-a', action: 'hold' },
+    { signal: 'movement', owner: 'owner-b', action: 'hold' },
+    { signal: 'movement', owner: 'owner-a', action: 'hold' },
+    { signal: 'movement', owner: 'owner-b', action: 'hold' },
+    { signal: 'movement', owner: 'owner-a', action: 'hold' }
+  ]}});
+  assert.ok(kinds.includes('movement_owner_flap'), kinds.join(','));
+});
+
+test('qa round117: hysteresis incumbent or higher takeover is fine', () => {
+  const kinds = plannerClassify({ __planner: { history: [
+    { signal: 'movement', owner: 'owner-a', action: 'hold' },
+    { signal: 'movement', owner: 'owner-a', action: 'hold' },
+    { signal: 'movement', owner: 'owner-high', action: 'hold' }
+  ]}});
+  assert.ok(!kinds.includes('movement_owner_flap'), kinds.join(','));
+});
+
+test('qa round118: direct moveTo bypass is caught', () => {
+  for (const lastReason of ['direct_move_to_town', 'move_to_bypass', 'dispatcher_bypass']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('movement_dispatcher_bypass'), kinds.join(','));
+  }
+});
+
+test('qa round118: dispatcher movement is fine', () => {
+  for (const lastReason of ['movement_dispatcher_hold', 'casting', 'hold_position']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('movement_dispatcher_bypass'), kinds.join(','));
+  }
+});
+
+test('qa round119: entry cancelled by movement is caught', () => {
+  for (const lastReason of ['entry_cancelled', 'entry_retry_cancelled', 'retry_cancelled_by_movement']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('entry_cancelled_by_movement'), kinds.join(','));
+  }
+});
+
+test('qa round119: entry retry landing is fine', () => {
+  for (const lastReason of ['entry_retry_ok', 'entered_thienquan', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('entry_cancelled_by_movement'), kinds.join(','));
+  }
+});
+
+test('qa round120: scope OUTSIDE entry reject is caught', () => {
+  for (const lastReason of ['scope_outside', 'outside_scope_reject', 'entry_rejected_outside']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('entry_scope_outside_reject'), kinds.join(','));
+  }
+});
+
+test('qa round120: scope inside entry is fine', () => {
+  for (const lastReason of ['scope_inside_enter', 'entered_thienquan', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('entry_scope_outside_reject'), kinds.join(','));
+  }
+});
+
+test('qa round121: silent entry reject without reason is caught', () => {
+  for (const lastReason of ['entry_silent_reject', 'silent_entry_reject', 'entry_rejected_no_reason']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('entry_silent_reject_no_reason'), kinds.join(','));
+  }
+});
+
+test('qa round121: entry pending or backoff reason is fine', () => {
+  for (const lastReason of ['entry_pending', 'entry_backoff', 'entered_thienquan']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('entry_silent_reject_no_reason'), kinds.join(','));
+  }
+});
+
+test('qa round122: farm fighting entry-pending window is caught', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'thien_quan', state: 'actionable', rank: 40, reason: 'entry_pending', slackMs: 30000 },
+    { id: 'farm', state: 'actionable', rank: 40, reason: 'progressing', slackMs: 3600000 }
+  ]}});
+  assert.ok(kinds.includes('farm_fights_entry_pending'), kinds.join(','));
+});
+
+test('qa round122: farm yielding in entry window is fine', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'thien_quan', state: 'actionable', rank: 40, reason: 'entry_pending', slackMs: 30000 },
+    { id: 'farm', state: 'deferred', rank: 40, reason: 'yield_entry_pending', slackMs: 3600000 }
+  ]}});
+  assert.ok(!kinds.includes('farm_fights_entry_pending'), kinds.join(','));
+});
+
+test('qa round123: stage gate blocking entry is caught', () => {
+  for (const lastReason of ['native_auto_on', 'waiting_stage_spawn', 'stage_gate_block']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('stage_gate_blocks_entry'), kinds.join(','));
+  }
+});
+
+test('qa round123: entry pending or entered is fine', () => {
+  for (const lastReason of ['entry_pending', 'entered_thienquan', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('stage_gate_blocks_entry'), kinds.join(','));
+  }
+});
+
+test('qa round124: event reservation self-lock is caught', () => {
+  for (const reason of ['scene_owner_exists', 'reservation_lease_held', 'blessing_context_block']) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+      { id: 'chien_tuyen', state: 'deferred', rank: 5, reason, slackMs: 600000 }
+    ]}});
+    assert.ok(kinds.includes('event_reservation_self_lock'), kinds.join(','));
+  }
+});
+
+test('qa round124: event entering or reserved is fine', () => {
+  for (const item of [
+    { id: 'chien_tuyen', state: 'actionable', rank: 5, reason: 'enter_2151', slackMs: 600000 },
+    { id: 'chien_tuyen', state: 'deferred', rank: 5, reason: 'reserved_no_lease', slackMs: 600000 }
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [item] } });
+    assert.ok(!kinds.includes('event_reservation_self_lock'), kinds.join(','));
+  }
+});
+
+test('qa round125: trial roster incomplete is caught', () => {
+  for (const reason of ['roster_remaining_7', 'attempts_left', 'maps_remaining']) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+      { id: 'daily_trial', state: 'deferred', rank: 6, reason, slackMs: 3600000 }
+    ]}});
+    assert.ok(kinds.includes('trial_roster_incomplete'), kinds.join(','));
+  }
+});
+
+test('qa round125: trial actionable or roster done is fine', () => {
+  for (const item of [
+    { id: 'daily_trial', state: 'actionable', rank: 6, reason: 'roster_remaining_7', slackMs: 3600000 },
+    { id: 'daily_trial', state: 'deferred', rank: 6, reason: 'roster_done', slackMs: 3600000 }
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [item] } });
+    assert.ok(!kinds.includes('trial_roster_incomplete'), kinds.join(','));
+  }
+});
+
+test('qa round126: Thien Quan self-exit on wave gap is caught', () => {
+  for (const lastReason of ['thienquan_self_exit', 'wave_gap_exit', 'empty_map_exit_quest_first']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('thienquan_self_exit_wave_gap'), kinds.join(','));
+  }
+});
+
+test('qa round126: holding inside or true empty exit is fine', () => {
+  for (const lastReason of ['hold_inside_wave_gap', 'exit_truly_empty_20s', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('thienquan_self_exit_wave_gap'), kinds.join(','));
+  }
+});
+
+test('qa round127: trial entry flag expiring mid-map is caught', () => {
+  for (const lastReason of ['trial_entry_flag_expired', 'daily_trial_auto_exit', 'trial_flag_expired_exit']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('trial_entry_flag_expired_exit'), kinds.join(','));
+  }
+});
+
+test('qa round127: trial staying or returning next map is fine', () => {
+  for (const lastReason of ['trial_staying_roster', 'trial_return_next_map', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('trial_entry_flag_expired_exit'), kinds.join(','));
+  }
+});
+
+test('qa round128: Thien Quan currentRank default 40 yield is caught', () => {
+  const kinds = plannerClassify({ __planner: { decisions: [
+    { signal: 'thienquan', rank: 30, action: 'yield', progressing: true, currentRank: 40 }
+  ]}});
+  assert.ok(kinds.includes('thienquan_current_rank_default'), kinds.join(','));
+});
+
+test('qa round128: Thien Quan currentRank 5 hold is fine', () => {
+  for (const decision of [
+    { signal: 'thienquan', rank: 30, action: 'hold', progressing: true, currentRank: 5 },
+    { signal: 'thienquan', rank: 30, action: 'yield', progressing: false, currentRank: 40 }
+  ]) {
+    const kinds = plannerClassify({ __planner: { decisions: [decision] } });
+    assert.ok(!kinds.includes('thienquan_current_rank_default'), kinds.join(','));
+  }
+});

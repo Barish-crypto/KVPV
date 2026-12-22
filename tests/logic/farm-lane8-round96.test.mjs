@@ -16,5 +16,5 @@ const tq = readFileSync(path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs'), 'ut
 test('TQ casting/progressing does not self-exit in wave gap', () => {
   assert.match(tq, /if\(insideTQ&&liveMonsters\(\)>0\)autoVuot\.lastLiveAt=Date\.now\(\);/);
   assert.match(tq, /confirmedEnters\+\+;autoVuot\.lastLiveAt=Date\.now\(\);/);
-  assert.match(tq, /if\(insideTQ&&Date\.now\(\)-Number\(autoVuot\.lastLiveAt\|\|0\)<20000\)\{autoVuot\.lastReason='tq_hold_recent_live_wave';return;\}/);
+  assert.match(tq, /if\(insideTQ&&Date\.now\(\)-Number\(autoVuot\.lastLiveAt\|\|0\)<20000\)\{autoVuot\.lastReason='tq_hold_recent_live_wave';W\.__KVPV_TQ_HOLD_UNTIL=.*return;\}/);
 });

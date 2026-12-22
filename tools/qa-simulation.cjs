@@ -523,6 +523,95 @@ function classify(harness, snapshot) {
       failures.push({ kind: 'thienquan_3stack_not_entered',
         detail: `${item.id} reason=${item.reason}` });
   }
+  // Movement-flap invariant (live town shuttle): equal-priority
+  // movement owners alternating on 1.2s candidate expiry pull the
+  // character back and forth. Hysteresis keeps the incumbent.
+  const moveOwners = plannerDecisions
+    .filter(d => d.signal === 'movement' && d.owner)
+    .map(d => d.owner);
+  let moveFlips = 0;
+  for (let i = 1; i < moveOwners.length; i++)
+    if (moveOwners[i] !== moveOwners[i - 1]) moveFlips++;
+  if (moveFlips >= 4)
+    failures.push({ kind: 'movement_owner_flap', detail: `flips=${moveFlips}` });
+  // Direct-moveTo bypass invariant: shuttle owners bypassing the
+  // movement dispatcher with direct moveTo defeat hysteresis.
+  if (/direct_move_to|move_to_bypass|dispatcher_bypass/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'movement_dispatcher_bypass',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Entry-cancelled invariant: movement flap repeatedly cancelling
+  // entry retries means entry never lands even though gate is open.
+  if (/entry_cancelled|entry_retry_cancelled|retry_cancelled_by_movement/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'entry_cancelled_by_movement',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Scope-OUTSIDE invariant: entry rejected because scope reads
+  // OUTSIDE while standing in town at 3/3 stacks is a scope
+  // misread, not a real gate. Bounded retry must log the reason.
+  if (/scope_outside|outside_scope_reject|entry_rejected_outside/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'entry_scope_outside_reject',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Silent entry-reject invariant: bounded 30s pending-entry retry
+  // must surface entry_pending/entry_backoff. Silent rejection with
+  // no reason is the pre-fix Thien Quan failure.
+  if (/entry_silent_reject|silent_entry_reject|entry_rejected_no_reason/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'entry_silent_reject_no_reason',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Farm-vs-entry invariant: while Thien Quan entry-pending window
+  // (+30s) is live, farm yields before selectTar/move/cast so one
+  // movement owner remains. Farm actionable in that window is the
+  // shuttle.
+  const entryPending = dailyItems.some(item =>
+    /thien_?quan|tianquan/.test(String(item.id))
+    && /entry_pending/.test(String(item.reason || '')));
+  const farmNotEntry = dailyItems.some(item => item.state === 'actionable'
+    && item.rank >= 40 && !/thien_?quan|tianquan/.test(String(item.id)));
+  if (entryPending && farmNotEntry)
+    failures.push({ kind: 'farm_fights_entry_pending',
+      detail: 'farm actionable trong entry_pending window' });
+  // StageGate invariant: in-stage native_auto_on/waiting_stage_spawn
+  // must not block entry from common/mission maps at 3/3 stacks.
+  if (/native_auto_on|waiting_stage_spawn|stage_gate_block/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'stage_gate_blocks_entry',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Chien Tuyen self-lock invariant (live 12:00): reservation must
+  // not hold scene lease while blessingContext blocks entry on any
+  // scene owner. Event deferred by own reservation lease is self-lock.
+  for (const item of dailyItems) {
+    if (/chien_?tuyen|tientuyen/.test(String(item.id)) && item.state === 'deferred'
+        && /scene_owner|reservation_lease|blessing_context/.test(String(item.reason || '')))
+      failures.push({ kind: 'event_reservation_self_lock',
+        detail: `${item.id} reason=${item.reason}` });
+  }
+  // Trial-roster invariant: daily trial runs every roster map with
+  // attempts left (10 maps), not only 2-3 allowlisted. Trial done/
+  // deferred while roster maps remain is early-done.
+  for (const item of dailyItems) {
+    if (item.rank === 6 && /roster_remaining|attempts_left|maps_remaining/.test(String(item.reason || ''))
+        && item.state !== 'actionable')
+      failures.push({ kind: 'trial_roster_incomplete',
+        detail: `${item.id} state=${item.state} reason=${item.reason}` });
+  }
+  // Thien Quan self-exit invariant: entering consumes stack, quest-
+  // first closes, between-wave gap reads empty for seconds. Exit
+  // only after 20s continuously truly empty, never on wave gap.
+  if (/thienquan_self_exit|wave_gap_exit|empty_map_exit_quest_first/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'thienquan_self_exit_wave_gap',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Trial entry-flag invariant: 30s entry flag / pending on exact
+  // map allows entering and staying. Flag expiring mid-map and
+  // auto-exiting inside a roster dungeon breaks the roster run.
+  if (/trial_entry_flag_expired|daily_trial_auto_exit|trial_flag_expired_exit/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'trial_entry_flag_expired_exit',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Thien Quan currentRank invariant: inside and casting, caller
+  // passes currentRank 5, not farm default 40, else daily/red-dot/
+  // trial pull a progressing Thien Quan out.
+  for (const decision of plannerDecisions) {
+    if (decision.signal === 'thienquan' && decision.progressing
+        && decision.action === 'yield' && Number(decision.currentRank) === 40)
+      failures.push({ kind: 'thienquan_current_rank_default',
+        detail: 'currentRank=40 trong Thien Quan' });
+  }
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

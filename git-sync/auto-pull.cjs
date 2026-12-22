@@ -28,7 +28,7 @@ function writeStatus(status,detail=''){
  // preserving host-owned fields (extension stamp, disk build).
  try{
    const opsFile=path.join(stateDir,'ops-status.json');
-   let prev={};try{prev=JSON.parse(fs.readFileSync(opsFile,'utf8'));}catch(_){}
+   let prev={};try{prev=JSON.parse(fs.readFileSync(opsFile,'utf8').replace(/^\uFEFF/, ''));}catch(_){}
    const sync=readSyncState(root);
    const ops=buildOpsStatus({at:Date.now(),diskBuild:prev.diskBuild||'',commit:prev.commit||'',
      pending:sync.pending,failed:sync.failed,autoOptIn:readAutoOptIn(root),

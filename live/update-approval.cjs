@@ -94,7 +94,7 @@ function readAutoOptIn(root) {
   // TAT_TU_CAP_NHAT.bat writes 0/off; BAT_BAT writes 1. Missing file = ON.
   // It lives in .git/ so a merged commit cannot plant or flip it.
   try {
-    const first = fs.readFileSync(autoUpdateFile(root), 'utf8').trim().split(/\s+/)[0].toLowerCase();
+    const first = fs.readFileSync(autoUpdateFile(root), 'utf8').replace(/^\uFEFF/, '').trim().split(/\s+/)[0].toLowerCase();
     return !(first === '0' || first === 'off' || first === 'no' || first === 'false' || first === 'tat');
   } catch (_) { return true; }
 }
@@ -142,7 +142,7 @@ function failedFile(root) { return path.join(stateDir(root), 'failed-update.json
 
 function readFailedUpdate(root) {
   try {
-    const data = JSON.parse(fs.readFileSync(failedFile(root), 'utf8'));
+    const data = JSON.parse(fs.readFileSync(failedFile(root), 'utf8').replace(/^\uFEFF/, ''));
     const sha = String(data.sha || '').trim().toLowerCase();
     if (!/^[0-9a-f]{40}$/.test(sha)) return null;
     return {
@@ -209,7 +209,7 @@ function consumeApproval(root, sha) {
 function readSyncState(root) {
   let pending = null;
   try {
-    const data = JSON.parse(fs.readFileSync(path.join(stateDir(root), 'pending-update.json'), 'utf8'));
+    const data = JSON.parse(fs.readFileSync(path.join(stateDir(root), 'pending-update.json'), 'utf8').replace(/^\uFEFF/, ''));
     const sha = String(data.pending || '').trim().toLowerCase();
     if (/^[0-9a-f]{40}$/.test(sha)) pending = { sha, from: String(data.from || ''), at: String(data.at || '') };
   } catch (_) {}
@@ -246,7 +246,7 @@ function acquireUpdateLock(root) {
       if (old === process.pid) return () => {};
       // An update cycle is bounded to minutes; a lock older than 30 min is
       // orphaned (killed holder or reused PID) and must not block forever.
-      const stale = startedAt > 0 && Date.now() - startedAt > 30 * 60 * 1000;
+      const stale = startedAt > 0 && (Date.now() - startedAt > 30 * 60 * 1000 || startedAt - Date.now() > 30 * 60 * 1000);
       if (pidAlive(old) && !stale) return null;
       try { fs.unlinkSync(lock); } catch (_) { return null; }
     }

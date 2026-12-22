@@ -18,6 +18,6 @@ const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), '
 
 test('one movement owner while TQ entry pending', () => {
   assert.equal((tq.match(/__KVPV_TQ_ENTRY_PENDING_UNTIL=Date\.now\(\)\+30000/g) || []).length, 2);
-  assert.match(tq, /confirmedEnters\+\+;autoVuot\.loop\.pendingEntryAt=0;W\.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;/);
+  assert.match(tq, /confirmedEnters\+\+;autoVuot\.lastLiveAt=Date\.now\(\);autoVuot\.loop\.pendingEntryAt=0;W\.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;/);
   assert.match(farm, /if\(Date\.now\(\)<Number\(W\.__KVPV_TQ_ENTRY_PENDING_UNTIL\|\|0\)\)\{release\(\);S\.reason='tq_entry_pending_movement_owner';return;\}\n    const farmYield=farmGate/);
 });

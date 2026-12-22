@@ -11,5 +11,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 
 test('lane8 aggregate has spotContested', () => {
-  assert.match(farm, /lane8:\{longFight:.*spotContested:\(S\.farm\.expZeroSlices\|\|0\)>=1&&\(S\.area\.members\|\|0\)>0,selfDead:/);
+  assert.match(farm, /lane8:\{tqHold:.*tqEntryPendingMs:.*tqEntryPending:.*longFight:.*spotContested:\(S\.farm\.expZeroSlices\|\|0\)>=1&&\(S\.area\.members\|\|0\)>0,selfDead:/);
 });

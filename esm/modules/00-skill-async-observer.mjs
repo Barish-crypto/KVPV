@@ -185,6 +185,15 @@ function visualEnabled(){
 function visualGetActionTween(original,allowActorCombat=false){
   // Reload: the old wrapper survives on the avatar with a dead closure.
   // Unwrap to its original so the factor is not applied twice.
+  // Idempotent: our hook anywhere in the chain (foreign wrapper on top
+  // after re-inject) means do not wrap again — that grew the chain per tick.
+  let chain=original,prev=null;
+  for(let depth=0;depth<8&&chain;depth++){
+    if(chain.__KVPV_VISUAL_TWEEN_HOOK&&depth>0&&prev){
+      prev.__KVPV_ORIGINAL=chain.__KVPV_ORIGINAL;break;
+    }
+    prev=chain;chain=chain.__KVPV_ORIGINAL;
+  }
   const seen=new Set();
   while(original?.__KVPV_VISUAL_TWEEN_HOOK&&typeof original.__KVPV_ORIGINAL==='function'&&!seen.has(original)){
     seen.add(original);original=original.__KVPV_ORIGINAL;

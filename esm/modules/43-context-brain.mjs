@@ -2076,6 +2076,11 @@ __esmLocal2=plan;
       if(!on&&typeof mod?.stop==='function')mod.stop();
       const state=modulePanelState();state[name]=on===true;modulePanelSave(state);return true;}
     catch(_){return false;}}
+  function modulePanelGroupToggle(group,on){let n=0;
+    for(const m of modulePanelList()){if(group!=='Tất cả'&&m.group!==group)continue;
+      if(m.locked||m.manual||m.unsupported)continue;
+      if(modulePanelToggle(m.name,on))n++;}
+    return n;}
   function modulePanelMount(){try{
     if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
     const btn=W.document.createElement('button');btn.id='kvpv-module-panel-btn';
@@ -2101,20 +2106,33 @@ __esmLocal2=plan;
           (activeGroup===g?'background:#4a7;color:#fff':'background:#333;color:#eee');
         chip.addEventListener('click',()=>{activeGroup=g;render();});
         chips.append(chip);}
+      {const inGroup=all.filter(m=>activeGroup==='Tất cả'||m.group===activeGroup);
+       const onCount=inGroup.filter(m=>m.locked||state[m.name]!==false).length;
+       const bar=W.document.createElement('div');
+       bar.style.cssText='display:flex;gap:6px;align-items:center;margin-bottom:6px';
+       const info=W.document.createElement('span');
+       info.textContent=activeGroup+': '+onCount+'/'+inGroup.length+' đang bật';
+       const onBtn=W.document.createElement('button');onBtn.textContent='Bật hết';
+       const offBtn=W.document.createElement('button');offBtn.textContent='Tắt hết';
+       onBtn.addEventListener('click',()=>{modulePanelGroupToggle(activeGroup,true);render();});
+       offBtn.addEventListener('click',()=>{modulePanelGroupToggle(activeGroup,false);render();});
+       bar.append(info,onBtn,offBtn);list.append(bar);}
       for(const m of all){if(activeGroup!=='Tất cả'&&m.group!==activeGroup)continue;
         if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
         const box=W.document.createElement('input');box.type='checkbox';
         box.checked=m.locked?true:state[m.name]!==false;
-        box.disabled=m.locked||m.manual;
+        box.disabled=m.locked||m.manual||m.unsupported;
         box.addEventListener('change',()=>modulePanelToggle(m.name,box.checked));
         const label=W.document.createElement('span');
-        label.textContent=m.name.replace(/^KVPV_/,'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':'');
+        label.textContent=m.name.replace(/^KVPV_/,'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ)':'');
         row.append(box,label);list.append(row);}};
     search.addEventListener('input',render);
-    btn.addEventListener('click',()=>{panel.style.display=panel.style.display==='none'?'block':'none';
-      if(panel.style.display==='block')render();});
+    const togglePanel=()=>{panel.style.display=panel.style.display==='none'?'block':'none';
+      if(panel.style.display==='block')render();};
+    btn.addEventListener('click',togglePanel);
+    W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();togglePanel();}});
     W.document.body.append(btn,panel);
     // Apply persisted off-states once at mount.
     const state=modulePanelState();
@@ -2122,7 +2140,7 @@ __esmLocal2=plan;
       try{W[m.name]?.stop?.();}catch(_){}
   }catch(_){}}
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
-    mount:modulePanelMount,state:modulePanelState});
+    mount:modulePanelMount,state:modulePanelState,groupToggle:modulePanelGroupToggle});
   modulePanelMount();
   initializeAutoPve();startFarOverlay();
 

@@ -566,3 +566,33 @@ test('summary grade silent source pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
   assert.match(src, /grade:silent\?'weak'/);
 });
+
+test('ride family excludes than thu', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /3614/);
+  assert.match(src, /7701/);
+});
+
+test('huanhua source pin', () => {
+  assert.match(transformSrc, /huanhua|curShowId|transformed/);
+});
+
+test('warcraft diagnostic pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /warcraft/);
+});
+
+test('approach stats pin', async () => {
+  const { api } = await initCompanion({});
+  assert.ok(api.status().approachStats);
+});
+
+test('cooldown catalog pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /3614/);
+});
+
+test('selector notify pin', async () => {
+  const { api } = await initCompanion({});
+  assert.ok(api.contextDiag());
+});

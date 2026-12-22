@@ -280,7 +280,7 @@ function orderByTier(files, descending = false) {
 const waiters = new Map();
 const WAITER_CREDIT_MS = 120000;
 function waiterKey(resource, file) {
-  return String(resource ?? '').trim() + '|' + String(file ?? '').trim();
+  return String(resource ?? '').trim().slice(0, 64) + '|' + String(file ?? '').trim().slice(0, 80);
 }
 // Default EDF deadline (lane11 orchestration round 4): EDF shipped with
 // no production caller passing deadlineMs, so the boost never fired.
@@ -623,7 +623,8 @@ function arbitrateWork(input={}){
   const rank=FARM_SIGNAL_RANK[signal]??50;
   // Far-ring timed content (Thien Quan inside, casting, progressing)
   // passes its real rank (5) so daily30/red-dot35 cannot pull it out.
-  const currentRank=Number.isFinite(Number(input.currentRank))?clampInt(input.currentRank,0,50,40):40;
+  const KIND_RANK={thien_quan:5,event:5,boss:5,daily_trial:6,smelt_bag_full:7,pair:30,farm:40};
+  const currentRank=Number.isFinite(Number(input.currentRank))?clampInt(input.currentRank,0,50,40):(KIND_RANK[String(input.currentKind??'')]??40);
   let action,reason;
   if(!signal){action='hold';reason='no_candidate_work';}
   else if(signal==='panel'||signal==='user_ui'){action='yield';reason='user_owns_screen_pause_in_place';}
@@ -1144,7 +1145,7 @@ function attrRecord(entry={}){
   return ev;
 }
 function attrWith(module,reason,fn){
-  const prev=attrCurrent;attrCurrent={module:String(module||'unknown'),reason:String(reason||''),corr:++attrSeq};
+  const prev=attrCurrent;attrCurrent={module:String(module||'unknown').slice(0, 80),reason:String(reason||'').slice(0, 128),corr:++attrSeq};
   try{return fn();}finally{attrCurrent=prev;}
 }
 const attribution=Object.freeze({record:attrRecord,with:attrWith,snapshot:attrSnapshot,
@@ -1268,7 +1269,7 @@ function delegate(roleOrId, task) {
     counters.failed++;
     record({taskId, by: chosen.id, role: chosen.role, kind, ok: false, reason: 'handler-error'});
     return {ok: false, reason: 'handler-error', role: chosen.role, by: chosen.id,
-      error: String(error?.message ?? error)};
+      error: String(error?.message ?? error).slice(0, 256)};
   }
   counters.accepted++;
   if (result && typeof result === 'object' && result.deferred === true && inflight.has(taskId)) {
@@ -1598,10 +1599,16 @@ function rankOfJob(job) {
   const r = typeof job?.rank === 'number' ? job.rank : NaN;
   return Number.isFinite(r) ? Math.max(0, Math.min(50, r)) : rankOf(job?.file);
 }
+let planDepth = 0;
 function planNext(jobs, now = plannerNowMs()) {
+  if (planDepth > 0) return [];
+  planDepth++;
+  try { return planNextInner(jobs, now); } finally { planDepth--; }
+}
+function planNextInner(jobs, now) {
   const seenIds = new Set();
   const list = (Array.isArray(jobs) ? jobs.slice(0, 512) : []).filter(job => {
-    if (!job || job.id == null || Number(job.releaseMs) > now) return false;
+    if (!job || job.id == null || String(job.id).length > 128 || Number(job.releaseMs) > now) return false;
     if (seenIds.has(String(job.id))) return false;
     seenIds.add(String(job.id));
     return true;
@@ -1656,7 +1663,7 @@ function plannerOutcome(id, ok, durationMs) {
       : prevRate * 0.65 + (ok ? 1 : 0) * 0.35);
   const ms = Math.min(Number(durationMs), 7200000);
   if (Number.isFinite(ms) && ms > 0) {
-    const key = String(id);
+    const key = okKey;
     const prev = plannerDurations.get(key);
     if (prev !== undefined || plannerDurations.size < 128)
       plannerDurations.set(key, prev === undefined ? ms : prev * 0.65 + ms * 0.35);

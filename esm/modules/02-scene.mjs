@@ -1475,7 +1475,7 @@ export function initialize(){
       lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside,
       plannerJob:(()=>{try{return plannerJob();}catch(_){return null;}})(),
       summary:(()=>{try{return mapContext().summary;}catch(_){return '';}})(),
-      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
+      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
   }
   function entryDecision(map){
     installNoTouchGuard();
@@ -1728,6 +1728,10 @@ export function initialize(){
         const changed=noTouchState.lastLeaseKey!=null&&noTouchState.lastLeaseKey!==key;
         noTouchState.lastLeaseKey=key;return changed;})(),
       leaseMsLeft:heldLease?Math.max(0,heldLease.until-nowMs):null,
+      leaseAgeMs:(()=>{const key=(heldLease?.who??'')+'/'+(heldLease?.tag??'');
+        if(!heldLease){noTouchState.leaseKey=null;noTouchState.leaseSince=0;return null;}
+        if(noTouchState.leaseKey!==key){noTouchState.leaseKey=key;noTouchState.leaseSince=nowMs;}
+        return nowMs-noTouchState.leaseSince;})(),
       // Native curSceSwitchState: 1=setupNext/enter, 2=map file load,
       // 3=coordinates set (done). Exiting mid-load fights native.
       switchState:Number(entry?.curSceSwitchState)||null,
@@ -1768,10 +1772,16 @@ export function initialize(){
     noTouchState.transitionSince=0;noTouchState.transitionMap=null;
     noTouchState.transitionState=null;
     if(FAR_RING_KINDS.has(farKind)&&base.farInside){
+      // TQ self-exit grace (live 2026-12-22: entered, cast a bit, exited):
+      // quest gate flicker right after entry must not eject a fresh far
+      // session; 30s grace, then quest-first applies as before.
+      if(noTouchState.farKey!==farKind+'/'+base.map){
+        noTouchState.farKey=farKind+'/'+base.map;noTouchState.farSince=nowMs;}
+      const farAgeMs=nowMs-(noTouchState.farSince||nowMs);base.farAgeMs=farAgeMs;
       let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-      if(g&&g.allow!==true)
-        return {...base,action:'exit_quest_first',reason:String(g.reason||'quest_first_unfinished_quest')};
-    }
+      if(g&&g.allow!==true&&farAgeMs>=30000)
+        return {...base,action:'exit_quest_first',farAgeMs,reason:String(g.reason||'quest_first_unfinished_quest')};
+    }else{noTouchState.farKey=null;noTouchState.farSince=0;}
     // Strange/unknown mission map with no owner (live log 2026-12-20:
     // map 2412 type 64, OTHER_MAP, ReqEnterSceneReply 133082, bot sat
     // there): full-automation baseline says self-exit and move on.
@@ -1811,7 +1821,7 @@ export function initialize(){
           noTouchState.cfgTypeMap=base.map;noTouchState.cfgTypeValue=cfgType;}
       }
       if(cfgType!==null&&!Number.isNaN(cfgType)&&cfgType!==0&&cfgType!==35)
-        return {...base,action:'exit_unknown_mission',unknownAgeMs,
+        return {...base,action:'exit_unknown_mission',unknownAgeMs,unknownExitInMs:0,
           reason:combatLeaseStale?'unknown_mission_combat_lease_stale':'unknown_mission_no_owner',cfgType};
     }
     // Native pending gate self-expires at 20s; past 25s with no reply the
@@ -1830,14 +1840,14 @@ export function initialize(){
       return {...base,action:decision.allow?'enter':'blocked',
         reason:decision.reason,system:decision.system??null,target:Number(targetMap)};
     }
-    return {...base,unknownAgeMs,action:'stay',reason:'no_action_needed'};
+    return {...base,unknownAgeMs,unknownExitInMs:unknownAgeMs>0?Math.max(0,30000-unknownAgeMs):null,action:'stay',reason:'no_action_needed'};
   }
   const sceneOutcomes=stash.sceneOutcomes??(stash.sceneOutcomes=[]);
   function autoRecover(opts={}){
     const startedAt=Date.now();
     const plan=scenePlan(opts?.targetMap);
     const done=out=>{sceneOutcomes.push(Object.freeze({at:startedAt,
-      action:out.plan.action,ok:out.ok===true,waiting:out.waiting===true,map:out.plan.map,
+      action:out.plan.action,ok:out.ok===true,waiting:out.waiting===true,map:out.plan.map,unknownAgeMs:out.plan.unknownAgeMs??0,
       durationMs:Date.now()-startedAt}));
       if(sceneOutcomes.length>50)sceneOutcomes.splice(0,sceneOutcomes.length-50);
       return out;};
@@ -1891,8 +1901,8 @@ export function initialize(){
     const plan=scenePlan();
     return {map:plan.map,mapChanged:plan.mapChanged,dead:plan.dead,halted:plan.halted,common:plan.common,mission:plan.mission,missionChanged:plan.missionChanged,farChanged:plan.farChanged,
       farKind:plan.farKind,farInside:plan.farInside,
-      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,
-      action:plan.action,reason:plan.reason,unknownAgeMs:plan.unknownAgeMs??0,
+      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,
+      action:plan.action,reason:plan.reason,unknownAgeMs:plan.unknownAgeMs??0,unknownExitInMs:plan.unknownExitInMs??null,
       reasonChanged:(()=>{const v=plan.reason??'';
         const changed=noTouchState.lastReason!=null&&noTouchState.lastReason!==v;
         noTouchState.lastReason=v;return changed;})(),
@@ -1908,7 +1918,7 @@ export function initialize(){
       changedCount:[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length,
       summary:'map '+(plan.map??'?')+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
-        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)};
+        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s exitIn'+Math.ceil((plan.unknownExitInMs??0)/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)+(plan.farAgeMs!=null?' farAge'+Math.round(plan.farAgeMs/1000)+'s':'')};
   }
   function plannerJob(targetMap){
     const plan=scenePlan(targetMap);
@@ -1920,9 +1930,12 @@ export function initialize(){
       durationMs:(()=>{let ms=0,n=0;for(const o of sceneOutcomes)
         if(o.action===plan.action&&o.ok){ms+=o.durationMs;n++;}
         return n>=3?Math.max(1000,Math.round(ms/n)):(urgent?5000:15000);})(),
-      deadlineMs:urgent?30000:120000,
+      deadlineMs:plan.unknownExitInMs??(urgent?30000:120000),
       ev:urgent?100:40,plan};
   }
+  // Verified scene labels only (live/client/memory evidence). 2616 in
+  // client bundle is a skill/notification id, NOT a map label: type49
+  // stays explicit unknown, never guessed.
   const KNOWN_SCENE_LABELS=Object.freeze({2241:'Tiên Phủ #2241 type15',
     2141:'Đào Nguyên Dao Trì #2141 type22'});
   const SCENE_KIND_BY_TYPE=Object.freeze({0:'common',35:'common_cycle',

@@ -885,3 +885,44 @@ test('vòng 179: tình huống unknown_scene_2616 không phá verdict', () => {
   const { ANCHORS } = require('../../scripts/native-diff.cjs');
   assert.ok(ANCHORS.includes('curSceneId'));
 });
+
+test('vòng 181: anchor isInMission cho scene mission lạ', () => {
+  const { ANCHORS, ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.ok(ANCHORS.includes('isInMission'));
+  assert.ok(ANCHOR_GROUPS.scene.includes('isInMission'));
+});
+
+test('vòng 182: anchor intoSce nhóm scene', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.ok(ANCHOR_GROUPS.scene.includes('intoSce'));
+});
+
+test('vòng 183: scene anchor freq bundle chuẩn', () => {
+  const { ANCHOR_FREQ } = require('../../scripts/native-diff.cjs');
+  assert.ok(ANCHOR_FREQ);
+});
+
+test('vòng 184: anchor rqEtScene nhóm scene', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.ok(ANCHOR_GROUPS.scene.includes('rqEtScene'));
+});
+
+test('vòng 185: anchor swpCpy nhóm scene', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.ok(ANCHOR_GROUPS.scene.includes('swpCpy'));
+});
+
+test('vòng 186: anchor getStageById nhóm scene', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.ok(ANCHOR_GROUPS.scene.includes('getStageById'));
+});
+
+test('vòng 187: nhóm scene 6 anchor', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.equal(ANCHOR_GROUPS.scene.length, 6);
+});
+
+test('vòng 188: nhóm user 7 anchor lớn nhất', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.equal(ANCHOR_GROUPS.user.length, 7);
+});

@@ -190,6 +190,8 @@ test('trial: đi hết mọi map roster còn lượt, >2 map liên tiếp (Abiga
   const calls = trialSetup({ rows, returns: [] });
   await load('20-daily-trial.mjs');
   const api = globalThis.KVPV_DAILY_TRIAL;
+  assert.equal(api.status().remainingMaps, 10, 'all roster maps have attempts');
+  assert.equal(api.status().remainingTotal, 10);
   const scene = globalThis._Ba._$a;
   for (const id of ids) {
     // Entry request for this map was sent on load / after prior return.
