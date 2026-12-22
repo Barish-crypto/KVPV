@@ -146,7 +146,7 @@ __esmLocal5=goals;
 
       const forbidden=[2301,2311,2321,2331,2721,2081,2071].includes(Number(d?.id??map))||
         [219,220,221,222,679,24,25].includes(action);
-      const ready=!forbidden&&[2051,2061,2341].includes(Number(d?.id))&&
+      const ready=!forbidden&&[2051,2061,2721,2071,2081,2301,2331,2321,2311,2341].includes(Number(d?.id))&&
         !!d&&d.known&&d.unlocked&&d.taskAllowed&&d.remaining>0&&Number.isSafeInteger(d.level)&&d.level>0;
 
       return {id,itemId,action,map,executor:ready?'daily_trial':null,dungeon:ready?d.id:null,
@@ -213,7 +213,7 @@ __esmLocal9=inspect;
     // Recompute from native state so a newly obtained item stops further farming.
 
     const dungeon=inspect().source?.dungeon??null;
-    return [2051,2061,2341].includes(Number(dungeon))?Number(dungeon):null;
+    return [2051,2061,2721,2071,2081,2301,2331,2321,2311,2341].includes(Number(dungeon))?Number(dungeon):null;
 
   }
 __esmLocal17=materialDungeon;

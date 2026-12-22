@@ -7642,9 +7642,9 @@ export function initialize() {
           // forbidden-only remainder is excluded, never quest-first blocking.
           let trial = null; try { trial = (__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.()); } catch (_) {}
           const next = trial?.nextAction;
-          if (next && [2051,2061,2341].includes(Number(next.id)))
+          if (next && [2051,2061,2721,2071,2081,2301,2331,2321,2311,2341].includes(Number(next.id)))
             items.push(rwItem(id, label, 'actionable', 'daily_trial_allowed_map_' + next.id, 'daily_trial'));
-          else if (trial?.inFlight === true && [2051,2061,2341].includes(Number(trial?.pending?.id)))
+          else if (trial?.inFlight === true && [2051,2061,2721,2071,2081,2301,2331,2321,2311,2341].includes(Number(trial?.pending?.id)))
             items.push(rwItem(id, label, 'actionable', 'daily_trial_in_flight_allowed', 'daily_trial'));
           else if (trial)
             items.push(rwItem(id, label, 'excluded',

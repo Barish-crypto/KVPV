@@ -185,8 +185,11 @@ function visualEnabled(){
 function visualGetActionTween(original,allowActorCombat=false){
   // Reload: the old wrapper survives on the avatar with a dead closure.
   // Unwrap to its original so the factor is not applied twice.
-  while(original?.__KVPV_VISUAL_TWEEN_HOOK&&typeof original.__KVPV_ORIGINAL==='function')
-    original=original.__KVPV_ORIGINAL;
+  const seen=new Set();
+  while(original?.__KVPV_VISUAL_TWEEN_HOOK&&typeof original.__KVPV_ORIGINAL==='function'&&!seen.has(original)){
+    seen.add(original);original=original.__KVPV_ORIGINAL;
+  }
+  if(seen.has(original))return original;
   const wrapper=function kvpvCombatVisualTween(...args){
     if(visualEnabled()&&visualOwned()){
       const name=String(args[0]??'');

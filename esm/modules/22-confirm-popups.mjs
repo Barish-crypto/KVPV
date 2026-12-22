@@ -224,17 +224,23 @@ __esmLocal6=schedule;
       // Top of chain unchanged since last verified walk: skip re-walking
       // it every tick. A new wrapper on top changes identity and re-walks.
       if(manager?.open===S.hook.topSeen)return;
-      for(let f=manager?.open;f;f=f.__KVPV_ORIGINAL)
-        if(f===S.hook.fn){S.hook.topSeen=manager.open;return;}
+      const visited=new Set();let depth=0;
+      for(let f=manager?.open;f&&depth++<32&&!visited.has(f);f=f.__KVPV_ORIGINAL){visited.add(f);
+        if(f===S.hook.fn){S.hook.topSeen=manager.open;return;}}
+      if(depth>=32||visited.has(manager?.open?.__KVPV_ORIGINAL)){S.hook.topSeen=manager.open;S.lastError='open_chain_cycle';return;}
     }
 
     detach();if(typeof manager?.open!=='function')return;
 
     const descriptor=Object.getOwnPropertyDescriptor(manager,'open');if(descriptor&&!descriptor.configurable)return;
 
-    const native=manager.open,fn=__captureESMFunction((__esmLocal9=(function(id,...args){const result=native.call(this,id,...args),key=Number(id);
-
-      capSet(S.generations,key,(S.generations.get(key)||0)+1);if(!HUD_IDS.has(key))schedule();return result;})),"fn");
+    const native=manager.open,fn=__captureESMFunction((__esmLocal9=(function(id,...args){
+      S.openDepth=(S.openDepth||0)+1;
+      try{if(S.openDepth>16){S.lastError='open_reentrancy_break';return undefined;}
+        const result=native.call(this,id,...args),key=Number(id);
+        capSet(S.generations,key,(S.generations.get(key)||0)+1);if(!HUD_IDS.has(key))schedule();return result;
+      }finally{S.openDepth--;}
+    })),"fn");
 
     fn.__KVPV_ORIGINAL=native;fn.__KVPV_POPUP_HOOK=true;
     Object.defineProperty(manager,'open',{value:fn,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});S.hook={obj:manager,fn,descriptor,topSeen:fn};
@@ -364,7 +370,7 @@ __esmLocal8=attach;
       // Empty ok label (icon-only / locale change) on native generic 12:
       // still evaluate content; paid/no-touch checks below protect money.
       if(!agree(button)&&!(id===12&&typeof panel._aBn==='function'&&
-        (!String(button?.label??'').trim()||/\(\s*\d+(?:\.\d+)?\s*s?\s*\)\s*$/.test(String(button?.label??''))))&&
+        (!String(button?.label??'').trim()||/\(\s*\d+(?:\.\d+)?\s*s?\s*\)\s*$/.test(String(button?.label??''))||norm(button?.label)==='tao moi'))&&
         ![22,23,49,50,2013,1293].includes(id))continue;
 
       const generation=S.generations.get(id)||0,seen=S.seen.get(id);
@@ -579,7 +585,8 @@ __esmLocal8=attach;
       if(labelK&&!result){rememberSkip('potential_currency_cost');continue;}
 
       const nativeGeneric=id===12&&typeof panel._aBn==='function';
-      const information=id===12&&typeof panel._oBn?.run!=='function';
+      const stackError=id===12&&/maximum call stack|call stack size exceeded/.test(content)&&norm(button?.label)==='tao moi';
+      const information=id===12&&(typeof panel._oBn?.run!=='function'||stackError);
       // Lời mời tổ đội / liên minh là hành động miễn phí. Vẫn nằm sau bộ lọc
       // paidText ở trên, nên mọi hộp có chữ KNB/mua/phí vẫn để người chơi tự bấm.
       const freeInvite=id===12&&nativeGeneric&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&(W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.isInMission!==true&&

@@ -175,12 +175,38 @@ test('trial: candidates excludeReason per dungeon + no-action names first remain
   const byId = new Map(api.status().dungeons.map(d => [d.id, d.excludeReason]));
   assert.equal(byId.get(2051), 'feature_not_shown');
   assert.equal(byId.get(2061), 'feature_shown_not_open');
-  assert.equal(byId.get(2721), 'no_touch_scene');
-  assert.equal(byId.get(2071), 'no_touch_scene');
-  assert.equal(byId.get(2081), 'no_touch_scene');
-  assert.equal(byId.get(2301), 'no_touch_scene');
+  assert.equal(byId.get(2721), 'unknown_times_row');
+  assert.equal(byId.get(2071), 'task_locked');
+  assert.equal(byId.get(2081), 'invalid_level');
+  assert.equal(byId.get(2301), 'no_remaining');
   assert.equal(api.status().reason, 'no_available_challenge:2051:feature_not_shown');
   assert.equal(api.status().firstExcluded.id, 2051);
+  api.stop();
+});
+
+test('trial: đi hết mọi map roster còn lượt, >2 map liên tiếp (Abigail 2026-12-22)', async () => {
+  const ids = [2051, 2061, 2721, 2071, 2081, 2301, 2331, 2321, 2311, 2341];
+  const rows = Object.fromEntries(ids.map(id => [id, trialRow(5, 1)]));
+  const calls = trialSetup({ rows, returns: [] });
+  await load('20-daily-trial.mjs');
+  const api = globalThis.KVPV_DAILY_TRIAL;
+  const scene = globalThis._Ba._$a;
+  for (const id of ids) {
+    // Entry request for this map was sent on load / after prior return.
+    assert.equal(api.status().pending?.id, id, 'pending ' + id);
+    // Confirm entry, then return to common scene.
+    scene._yo.ins.intoSce = [id]; scene._yo.ins.isInMission = true;
+    scene.SceneUtil.isCommonScene = false;
+    advance(1000); api.sync();
+    assert.equal(api.status().phase, 'FIGHT', 'fight ' + id);
+    scene._yo.ins.intoSce = [1]; scene._yo.ins.isInMission = false;
+    scene.SceneUtil.isCommonScene = true;
+    advance(1000); api.sync(); // RETURN-CONFIRMED, nextAt +1500
+    advance(1600); api.sync(); // next map
+  }
+  assert.deepEqual(calls.map(c => c[0]), ids, 'all 10 roster maps entered in order');
+  assert.equal(api.status().entries, 10);
+  assert.equal(api.status().returns, 10);
   api.stop();
 });
 

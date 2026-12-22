@@ -139,4 +139,7 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /try\{\(__getKVPV1\(\)\?\.timers\?\.clearInterval/);
   assert.match(src, /try\{S\.timer=\(__getKVPV1/);
   assert.match(src, /try\{if\(h&&h\.obj\.open===h\.fn\)/);
+  assert.match(src, /open_chain_cycle/);
+  assert.match(src, /open_reentrancy_break/);
+  assert.match(src, /maximum call stack\|call stack size exceeded/);
 });

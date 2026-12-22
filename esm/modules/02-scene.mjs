@@ -1270,6 +1270,15 @@ export function initialize(){
     return owner[key]===wrapped;
   }
   let lastInstallAt=0,lastInstallKey=null;
+  // Abigail 2026-12-22: daily trial goes through EVERY roster map with
+  // attempts left. Narrow exception: only a live trial entry/pending for
+  // that exact map passes; appearance upgrade/breeding stays no-touch.
+  function dailyTrialEntryAllowed(map){
+    const id=Number(map),flag=W.__KVPV_DAILY_TRIAL_ENTRY;
+    if(flag&&Number(flag.id)===id&&Date.now()<Number(flag.until||0))return true;
+    try{const pending=W.KVPV_DAILY_TRIAL?.statusLite?.()?.pending;
+      return !!pending&&Number(pending.id)===id;}catch(_){return false;}
+  }
   function installNoTouchGuard(){
     const controller=W._Ba?._sst?._Cht?.inst;
     // entryDecision() installs on every call; memoize 250ms on the
@@ -1289,7 +1298,7 @@ export function initialize(){
       for(const target of targets){
         if(target==null)continue;
         const verdict=noTouchScene(target);
-        if(verdict.blocked||verdict.reason==='scene_cfg_name_unknown')return verdict;
+        if((verdict.blocked||verdict.reason==='scene_cfg_name_unknown')&&!dailyTrialEntryAllowed(target))return verdict;
       }
       return {blocked:false,reason:'scene_allowed'};
     },'rqEtScene');
@@ -1386,6 +1395,8 @@ export function initialize(){
     const map=liveMap>0?liveMap:Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
     const verdict=noTouchScene(map);
     if(!verdict.blocked){noTouchState.insideMap=null;return {inside:false,...verdict};}
+    if(dailyTrialEntryAllowed(map)){noTouchState.insideMap=null;
+      return {inside:false,dailyTrial:true,...verdict,blocked:false,reason:'daily_trial_roster_map'};}
     noTouchState.insideMap=verdict.map;
     const now=Date.now();
     cancelNoTouchWork(verdict);
@@ -1912,8 +1923,20 @@ export function initialize(){
       deadlineMs:urgent?30000:120000,
       ev:urgent?100:40,plan};
   }
+  const KNOWN_SCENE_LABELS=Object.freeze({2241:'Tiên Phủ #2241 type15',
+    2141:'Đào Nguyên Dao Trì #2141 type22'});
+  const SCENE_KIND_BY_TYPE=Object.freeze({0:'common',35:'common_cycle',
+    15:'tien_phu',22:'dao_nguyen',49:'unknown_mission_type49',
+    64:'unknown_mission_type64',50:'war_repeat_tile',74:'expedition'});
+  function sceneLabel(map,cfgType){
+    const id=Number(map),type=cfgType===undefined||cfgType===null?null:Number(cfgType);
+    return {map:id||null,cfgType:type,
+      label:KNOWN_SCENE_LABELS[id]??(id?'unknown_scene_'+id+'_type_'+(type??'unknown'):null),
+      kind:SCENE_KIND_BY_TYPE[type]??(type===null?'unknown':'unknown_type'+type),
+      known:Object.hasOwn(KNOWN_SCENE_LABELS,id)};
+  }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,autoRecover,plannerJob,plannerJobs,mapContext,version:160,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,mapContext,version:160,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

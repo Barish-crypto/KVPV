@@ -150,7 +150,7 @@ __esmLocal7=itemKnown;
 
       const forbidden=[2301,2311,2321,2331,2721,2081,2071].includes(Number(d?.id??map))||
         [219,220,221,222,679,24,25].includes(action);
-      if(!forbidden&&[2051,2061,2341].includes(Number(d?.id))&&d?.known&&d.unlocked&&d.taskAllowed&&d.remaining>0&&Number.isSafeInteger(d.level)&&d.level>0)sources.push({id,dungeon:d.id,key});
+      if(!forbidden&&[2051,2061,2721,2071,2081,2301,2331,2321,2311,2341].includes(Number(d?.id))&&d?.known&&d.unlocked&&d.taskAllowed&&d.remaining>0&&Number.isSafeInteger(d.level)&&d.level>0)sources.push({id,dungeon:d.id,key});
 
     }
 
@@ -161,7 +161,7 @@ __esmLocal8=materialPlan;
 
 
   function materialDungeon(){const dungeon=materialPlan()?.sources?.[0]?.dungeon??null;
-    return [2051,2061,2341].includes(Number(dungeon))?Number(dungeon):null;}
+    return [2051,2061,2721,2071,2081,2301,2331,2321,2311,2341].includes(Number(dungeon))?Number(dungeon):null;}
 __esmLocal11=materialDungeon;
 
 

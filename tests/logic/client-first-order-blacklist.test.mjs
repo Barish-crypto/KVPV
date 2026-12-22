@@ -99,13 +99,13 @@ test('blacklist: 02 central guard all seven maps/features, exit0 allowed', () =>
   assert.match(s, /__KVPV_NO_TOUCH_TIMER/);
 });
 
-test('blacklist: 20 allowlist only, 33/35 filter, confirm invite, red34', () => {
+test('blacklist: 20 trial mọi map roster (Abigail 2026-12-22), 33/35 filter, confirm invite, red34', () => {
   const t = mod('20-daily-trial.mjs');
-  assert.match(t, /ALLOWED_MAPS=new Set\(\[2051,2061,2341\]\)/);
+  assert.match(t, /ALLOWED_MAPS=new Set\(\[2051,2061,2721,2071,2081,2301,2331,2321,2311,2341\]\)/);
   assert.match(t, /no_touch_scene/); assert.match(t, /cancelNoTouch/);
   assert.match(t, /task_locked_no_touch_scene/);
   for (const f of ['33-progress-planner.mjs','35-equipment-treasure.mjs'])
-    assert.match(mod(f), /\[2051,2061,2341\]/, f);
+    assert.match(mod(f), /\[2051,2061,2721,2071,2081,2301,2331,2321,2311,2341\]/, f);
   assert.match(mod('33-progress-planner.mjs'), /no_touch_scene/);
   assert.match(mod('22-confirm-popups.mjs'), /no_touch_scene_invite/);
   const r = mod('01-red-dot-module.mjs');

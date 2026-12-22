@@ -1,9 +1,9 @@
 /* ===== KVPV SRC =====
  * Thí luyện hằng ngày. KVPV_DAILY_TRIAL.
- * Allowlist duy nhất: 2051/22, 2061/23, 2341/223. Bảy map cấm no-touch
- * 2301/219 Thần Binh, 2311/220 Linh Dực, 2321/221 Thời Trang, 2331/222
- * Linh Tí, 2721/679 Phi Phong, 2081/24 Linh Thú, 2071/25 Ngự Thú chỉ còn
- * trong roster để báo excluded no_touch_scene — không attempt/lease/cheer.
+ * Abigail 2026-12-22: thí luyện ngày đi HẾT mọi map trong roster còn lượt
+ * (2051,2061,2721,2071,2081,2301,2331,2321,2311,2341), không chỉ 2-3 map.
+ * Ngoại lệ này chỉ cho vào/đánh phó bản thí luyện; nâng cấp/bồi dưỡng/
+ * ảo hoá bảy hệ appearance vẫn no-touch ở các module khác.
  * Không quét trả phí và không cổ vũ bằng KNB. Cổ vũ tiền đồng vẫn được xét.
  * Nút tự cổ vũ KNB của client ở cảnh loại 4 và 10 bị tắt khi đang bật.
  * Poll 1 giây, làm mới sổ 30 giây, timeout vào 25 giây. Vào phó bản đi qua model _sst._ist và rpc _sst._Cht, có lease cảnh.
@@ -149,8 +149,8 @@ export function initialize(){
   const roster=[[2051,22],[2061,23],[2721,679],[2071,25],[2081,24],
 
     [2301,219],[2331,222],[2321,221],[2311,220],[2341,223]];
-  const ALLOWED_MAPS=new Set([2051,2061,2341]);
-  const FORBIDDEN_MAPS=new Set([2301,2311,2321,2331,2721,2081,2071]);
+  const ALLOWED_MAPS=new Set([2051,2061,2721,2071,2081,2301,2331,2321,2311,2341]);
+  const FORBIDDEN_MAPS=new Set();
   const isForbidden=id=>FORBIDDEN_MAPS.has(Number(id));
   let lastNoTouchExitAt=0;
   function cancelNoTouch(verdict){
@@ -804,9 +804,11 @@ __esmLocal40=hasPriority;
     let sentOk=false,sendError='';
 
     S.lastEntrySendAt=Date.now();
+    W.__KVPV_DAILY_TRIAL_ENTRY={id:d.id,until:Date.now()+30000};
     try{sentOk=(d.id===2051||d.id===2061)?native.rqEtScene(d.id):native.rqEtScene(d.id,d.level);}
 
     catch(e){sendError=String(e?.message||e);S.lastError=sendError;}
+    if(sentOk!==true)delete W.__KVPV_DAILY_TRIAL_ENTRY;
 
     if(sentOk!==true&&preflight.state!=='clear'){
       // Unknown classification: defer 21s (past the client 20s throttle),
@@ -855,7 +857,7 @@ __esmLocal41=tick;
     nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,firstExcluded:planned.firstExcluded,dungeons:candidates(),history:S.history.slice(),
 
     allowedMaps:[...ALLOWED_MAPS],forbiddenMaps:[...FORBIDDEN_MAPS],
-    note:'Paid sweep and KNB inspire are off. Only allowlisted 2051/2061/2341 enter; seven no-touch dungeons excluded. Copper inspire can still be used.'};}
+    note:'Paid sweep and KNB inspire are off. Daily trial enters every roster map with attempts left (Abigail 2026-12-22); appearance upgrade/breeding stays no-touch elsewhere. Copper inspire can still be used.'};}
 __esmLocal42=status;
 
 
