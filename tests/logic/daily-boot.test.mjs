@@ -77,9 +77,9 @@ test('red-dot holds + marry arena + events idle: no timer-alive requirement', ()
   assert.ok(ev.includes('autoEscortFree:true'));
 });
 
-test('lịch client: Đào Nguyên T2/T4/T5/T6/CN, Chiến Tuyến cắt 12:25 chừa đội Lãnh Địa, Hộ Tống slots', () => {
+test('lịch client: Đào Nguyên T2/T4/T6/CN, Chiến Tuyến cắt 12:25 chừa đội Lãnh Địa, Hộ Tống slots', () => {
   const core = read('esm/modules/03-daily-core.mjs');
-  assert.ok(core.includes("{key:'dao_nguyen'") && core.includes('days:[0,1,3,4,5]')); // CN,T2,T4,T5,T6
+  assert.ok(core.includes("{key:'dao_nguyen'") && core.includes('days:[0,1,3,5]')); // CN,T2,T4,T5,T6
   // Client window is 12:00-12:30 but bot deliberately exits at 12:25 (#47 gap).
   assert.ok(core.includes("slots:['12:00-12:25','21:30-22:00']"));
   assert.ok(core.includes("slots:['15:15-17:00','21:45-22:45']"));
