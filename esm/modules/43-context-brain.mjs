@@ -2052,11 +2052,24 @@ __esmLocal2=plan;
   const modulePanelManual=name=>/LINH_LUNG|PHU_VAN|PHUVAN/.test(name);
   function modulePanelState(){try{return JSON.parse(W.localStorage?.getItem(MODULE_PANEL_KEY)||'{}')||{};}catch(_){return {};}}
   function modulePanelSave(state){try{W.localStorage?.setItem(MODULE_PANEL_KEY,JSON.stringify(state));}catch(_){}}
+  const MODULE_GROUPS=[['Combat',/COMBAT|SKILL|CAST|FIGHT|BOSS_CAST/],
+    ['Companion',/COMPANION|PET|THAN_THU|NGU_THU|MOUNT/],
+    ['Daily/Quest',/DAILY|QUEST|TRIAL|THI_LUYEN/],
+    ['Red-dot',/RED_DOT|REDDOT|SMELT|FUSION/],
+    ['Scene',/SCENE|NAVIGATOR|FAR_SCOPE|MAP/],
+    ['Popup/UI',/POPUP|CONTEXT|UI|PANEL|OVERLAY/],
+    ['Event',/EVENT|QUIZ|ARENA_EVENT/],
+    ['Farm/Boss',/FARM|BOSS|TOWER|TRAIN|THIEN_QUAN|LINH_LUNG|PHU_VAN/],
+    ['Economy',/ECONOMY|SPENDING|ITEM_USE|BAG|AUCTION|SHOP/],
+    ['PvP',/PVP|ARENA|DUEL/],
+    ['Guild',/GUILD|TEAM|SOCIAL|CHAT/],
+    ['Safety',/SAFETY|GUARD|SECURITY|HALT/],
+    ['Infra',/INFRA|SCHEDULER|BOT_MANAGER|LEARNING|UPDATE|MONITOR|CORE/]];
+  const modulePanelGroup=name=>{for(const [g,re] of MODULE_GROUPS)if(re.test(name))return g;return 'Khác';};
   function modulePanelList(){const out=[];try{for(const name of Object.keys(W).sort()){
     if(!name.startsWith('KVPV_'))continue;const mod=W[name];
     if(!mod||typeof mod!=='object')continue;
-    if(typeof mod.start!=='function'&&typeof mod.stop!=='function')continue;
-    out.push({name,locked:modulePanelLocked(name),manual:modulePanelManual(name)});}}catch(_){}
+    out.push({name,group:modulePanelGroup(name),locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:typeof mod.start!=='function'&&typeof mod.stop!=='function'});}}catch(_){}
     return out;}
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
     try{const mod=W[name];if(on&&typeof mod?.start==='function')mod.start();
@@ -2072,10 +2085,24 @@ __esmLocal2=plan;
     panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(20,20,20,.92);color:#eee;font-size:12px;padding:8px;border-radius:8px;display:none';
     const search=W.document.createElement('input');search.placeholder='Tìm module…';
     search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
-    const list=W.document.createElement('div');panel.append(search,list);
-    const render=()=>{list.textContent='';const q=String(search.value||'').toLowerCase();
-      const state=modulePanelState();
-      for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
+    const chips=W.document.createElement('div');
+    chips.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';
+    const list=W.document.createElement('div');panel.append(search,chips,list);
+    let activeGroup='Tất cả';
+    const render=()=>{list.textContent='';chips.textContent='';
+      const q=String(search.value||'').toLowerCase();
+      const state=modulePanelState();const all=modulePanelList();
+      const counts={};for(const m of all)counts[m.group]=(counts[m.group]||0)+1;
+      for(const g of ['Tất cả',...MODULE_GROUPS.map(x=>x[0]),'Khác']){
+        const n=g==='Tất cả'?all.length:(counts[g]||0);if(!n)continue;
+        const chip=W.document.createElement('button');
+        chip.textContent=g+' ('+n+')';
+        chip.style.cssText='font-size:11px;padding:2px 6px;border-radius:10px;cursor:pointer;'+
+          (activeGroup===g?'background:#4a7;color:#fff':'background:#333;color:#eee');
+        chip.addEventListener('click',()=>{activeGroup=g;render();});
+        chips.append(chip);}
+      for(const m of all){if(activeGroup!=='Tất cả'&&m.group!==activeGroup)continue;
+        if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
         const box=W.document.createElement('input');box.type='checkbox';

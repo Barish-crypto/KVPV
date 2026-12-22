@@ -13,6 +13,10 @@ test('module toggle panel pins', () => {
   assert.match(src, /modulePanelLocked/);
   assert.match(src, /modulePanelManual/);
   assert.match(src, /kvpv_module_panel_v1/);
+  assert.match(src, /unsupported/);
+  assert.match(src, /MODULE_GROUPS/);
+  assert.match(src, /activeGroup/);
+  assert.match(src, /Tất cả/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {
