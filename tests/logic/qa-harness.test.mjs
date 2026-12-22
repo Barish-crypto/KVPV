@@ -2830,3 +2830,143 @@ test('qa round162: ready streak real is fine', () => {
     assert.ok(!kinds.includes('ready_streak_faked'), kinds.join(','));
   }
 });
+
+test('qa round163: killswitch ignored planner is caught', () => {
+  for (const lastReason of ['killswitch_planner_live', 'auto_live_despite_killswitch', 'manual_override_ignored']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('killswitch_ignored_planner'), kinds.join(','));
+  }
+});
+
+test('qa round163: killswitch blocks live is fine', () => {
+  for (const lastReason of ['killswitch_blocks_auto_live', 'manual_wins', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('killswitch_ignored_planner'), kinds.join(','));
+  }
+});
+
+test('qa round164: stale planner metrics used is caught', () => {
+  for (const lastReason of ['stale_metrics_live', 'actor_switch_streak_kept', 'metrics_no_timestamp']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('stale_planner_metrics_used'), kinds.join(','));
+  }
+});
+
+test('qa round164: stale metrics rejected is fine', () => {
+  for (const lastReason of ['stale_metrics_rejected', 'actor_switch_reset', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('stale_planner_metrics_used'), kinds.join(','));
+  }
+});
+
+test('qa round165: update interrupts high rank is caught', () => {
+  for (const lastReason of ['update_interrupts_event', 'reload_mid_trial', 'build_swap_high_rank']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('update_interrupts_high_rank'), kinds.join(','));
+  }
+});
+
+test('qa round165: update deferred is fine', () => {
+  for (const lastReason of ['update_deferred_high_rank', 'reload_after_event', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('update_interrupts_high_rank'), kinds.join(','));
+  }
+});
+
+test('qa round166: MAE high no fallback is caught', () => {
+  for (const lastReason of ['mae_high_no_fallback', 'bimodal_ewma_trusted', 'stale_estimate_coverage']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('mae_high_no_fallback'), kinds.join(','));
+  }
+});
+
+test('qa round166: MAE fallback is fine', () => {
+  for (const lastReason of ['mae_high_fallback', 'stale_estimate_excluded', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('mae_high_no_fallback'), kinds.join(','));
+  }
+});
+
+test('qa round167: sample decay ignored is caught', () => {
+  for (const lastReason of ['sample_decay_ignored', 'old_samples_full_weight', 'effective_samples_raw']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('sample_decay_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round167: sample decay applied is fine', () => {
+  for (const lastReason of ['effective_decay_14d', 'aged_samples_blocked', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('sample_decay_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round168: MAE EWMA ignored is caught', () => {
+  for (const lastReason of ['mae_average_hides_recent', 'ewma_mae_ignored', 'risk_margin_missing']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('mae_ewma_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round168: MAE EWMA blocks is fine', () => {
+  for (const lastReason of ['ewma_mae_blocks', 'risk_margin_applied', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('mae_ewma_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round169: planner verdict wrong is caught', () => {
+  for (const lastReason of ['verdict_ready_early', 'collecting_marked_ready', 'investigate_hidden']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_verdict_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round169: planner verdict right is fine', () => {
+  for (const lastReason of ['verdict_collecting', 'verdict_investigate_shown', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_verdict_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round170: domain MAE hidden is caught', () => {
+  for (const lastReason of ['domain_mae_hidden', 'aggregate_hides_weak', 'weakest_domain_unnamed']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('domain_mae_hidden'), kinds.join(','));
+  }
+});
+
+test('qa round170: weakest domain named is fine', () => {
+  for (const lastReason of ['weakest_domain_named', 'by_domain_split', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('domain_mae_hidden'), kinds.join(','));
+  }
+});
+
+test('qa round171: EV per hour wrong is caught', () => {
+  for (const lastReason of ['ev_per_hour_wrong', 'empty_ev_per_hour_zero', 'ev_hour_div_zero']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('ev_per_hour_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round171: EV per hour right is fine', () => {
+  for (const lastReason of ['ev_per_hour_50', 'empty_ev_null', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('ev_per_hour_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round172: integration pack stale is caught', () => {
+  for (const lastReason of ['integration_pack_stale', 'pack_catalog_drift', 'pack_file_mismatch']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('integration_pack_stale'), kinds.join(','));
+  }
+});
+
+test('qa round172: integration pack fresh is fine', () => {
+  for (const lastReason of ['pack_matches_code', 'catalog_regenerated', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('integration_pack_stale'), kinds.join(','));
+  }
+});

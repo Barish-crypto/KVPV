@@ -1553,3 +1553,68 @@ test('round162 scenario: future busy stamp does not block forever', () => {
   const now = 1000000;
   assert.equal(extensionReloadDecision({ stamp: 'b', storedStamp: 'a', busy: true, busySince: now + 3600000, now }).action, 'reload');
 });
+
+test('round163 scenario: future stall history ignored', () => {
+  const { stallReloadDecision } = require('../../live/ops-state.cjs');
+  const now = 1000000;
+  assert.equal(stallReloadDecision([now + 3600000, now + 3600000, now + 3600000], now).allowed, true);
+});
+
+test('round164 scenario: negative reconnect attempt clamped', () => {
+  const { reconnectBackoff } = require('../../live/ops-state.cjs');
+  assert.deepEqual(reconnectBackoff(-5), reconnectBackoff(0));
+});
+
+test('round165 scenario: future actor stamp reloads', () => {
+  const { actorWatchdogDecision } = require('../../live/ops-state.cjs');
+  const now = 1000000;
+  assert.equal(actorWatchdogDecision({ lastActorAt: now + 3600000, now, history: [] }).action, 'reload');
+});
+
+test('round166 scenario: recovery future stamps incomplete', () => {
+  const { recoveryTimeline } = require('../../live/ops-state.cjs');
+  const r = recoveryTimeline({ stampAt: 1000, reloadAt: 2000, restoredAt: 3000, actorAt: 999999999 });
+  assert.equal(r.complete, false);
+});
+
+test('round167 scenario: quarantine future stamp flagged', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const now = Date.now();
+  const r = opsHealthSummary({ failed: { sha: 'a'.repeat(40), at: new Date(now + 7200000).toISOString() }, now });
+  assert.ok(r.line.includes('tương lai'));
+});
+
+test('round168 scenario: negative hostBoot flagged', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(opsHealthSummary({ hostBootMs: -5000 }).line.includes('hostBoot'));
+});
+
+test('round169 scenario: negative updateCycle flagged', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(opsHealthSummary({ updateCycleMs: -1 }).line.includes('updateCycle'));
+});
+
+test('round170 scenario: negative opsWriteFailures flagged', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(opsHealthSummary({ opsWriteFailures: -2 }).line.includes('ops-status'));
+});
+
+test('round171 audit: recoveryStats drops negatives', () => {
+  const { recoveryStats } = require('../../live/ops-state.cjs');
+  assert.deepEqual(recoveryStats([{ recoveryMs: -5 }, { recoveryMs: 100 }]), { count: 1, p50Ms: 100, maxMs: 100 });
+});
+
+test('round172 scenario: appendMsHistory drops negative', () => {
+  const { appendMsHistory } = require('../../live/ops-state.cjs');
+  assert.deepEqual(appendMsHistory([], -5, 1000), []);
+});
+
+test('round173 scenario: negative MAE blocks planner', () => {
+  const { plannerLiveDecision } = require('../../live/ops-state.cjs');
+  assert.equal(plannerLiveDecision({ effectiveSamples: 30, maeSamples: 20, maeMinutes: -1, evDelta: 5 }).enable, false);
+});
+
+test('round174 audit: NaN EV blocks planner', () => {
+  const { plannerLiveDecision } = require('../../live/ops-state.cjs');
+  assert.equal(plannerLiveDecision({ effectiveSamples: 30, maeSamples: 20, maeMinutes: 2, evDelta: NaN }).enable, false);
+});

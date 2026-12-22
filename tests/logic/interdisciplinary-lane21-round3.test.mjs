@@ -1126,3 +1126,45 @@ test('context: summary line bounded', () => {
 test('context: summary none', () => {
   assert.ok(bm.contextSummary({}).summary.includes('next=none'));
 });
+
+test('context: throwing getter does not crash', () => {
+  const ctx={};Object.defineProperty(ctx,'character',{get(){throw new Error('x');}});
+  const r=bm.contextSummary(ctx);
+  assert.equal(r.trust,'low');
+  assert.equal(r.next,null);
+});
+
+test('context: null ctx safe', () => {
+  assert.equal(bm.contextSummary(null).next,null);
+});
+
+test('context: bad work item dropped, good kept', () => {
+  const bad={};Object.defineProperty(bad,'id',{get(){throw new Error('x');}});
+  const r=bm.contextSummary({remainingWork:[bad,{id:'daily',rank:30}]});
+  assert.equal(r.next.id,'daily');
+});
+
+test('context: null id dropped', () => {
+  const r=bm.contextSummary({remainingWork:[{id:null,rank:5},{id:'daily',rank:30}]});
+  assert.equal(r.next.id,'daily');
+});
+
+test('context: NaN rank treated 50', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'bad',rank:NaN},{id:'daily',rank:30}]});
+  assert.equal(r.next.id,'daily');
+});
+
+test('context: NaN ev does not win tie', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'bad',rank:30,ev:NaN},{id:'daily',rank:30,ev:1}]});
+  assert.equal(r.next.id,'daily');
+});
+
+test('context: rank clamped 0..50', () => {
+  assert.equal(bm.contextSummary({remainingWork:[{id:'x',rank:-9}]}).next.rank,0);
+  assert.equal(bm.contextSummary({remainingWork:[{id:'x',rank:999}]}).next.rank,50);
+});
+
+test('context: Infinity ev treated 0', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'bad',rank:30,ev:Infinity},{id:'daily',rank:30,ev:1}]});
+  assert.equal(r.next.id,'daily');
+});

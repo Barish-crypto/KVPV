@@ -148,9 +148,12 @@ W.KVPV_MARRY_REWARDS=Object.freeze({sync:tick,stop,remainingWork,status:__captur
     remaining.unknownReasonCoverage='unknownReason'in rw?1:0;
     remaining.itemsCoverage=Array.isArray(rw.items)?1:0;
     remaining.sliceCoverage=(remaining.sourceCoverage+remaining.actorCoverage+remaining.atCoverage+remaining.ttlCoverage+remaining.enabledCoverage+remaining.manualOffCoverage+remaining.qualityCoverage+remaining.unknownReasonCoverage+remaining.itemsCoverage)/9;
+    remaining.itemCoverage=(remaining.coverage+remaining.deadlineCoverage+remaining.nextAtCoverage+remaining.rankCoverage+remaining.reasonCoverage+remaining.idCoverage+remaining.stateCoverage+remaining.labelCoverage)/8;
+    remaining.coverageScore=Math.round((remaining.itemCoverage+remaining.sliceCoverage)/2*100);
+    remaining.coverageGrade=remaining.coverageScore>=80?'high':remaining.coverageScore>=50?'medium':'low';
     const health=remaining.infeasibleCount>0?'bad':(remaining.unknown>0||remaining.urgentCount>0)?'warn':'ok';
     const nextItem=rw.items.filter(x=>x.state!=='excluded').sort((a,b)=>(a.rank-b.rank)||((a.slackMs??1e15)-(b.slackMs??1e15)))[0]?.id??null;
-    const summaryLine=`marry ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem??'-'} ev=${remaining.evTotal}`;
+    const summaryLine=`marry ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem??'-'} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour??'-'}`;
  return {enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending,marry,remaining,health,summaryLine,nextItem,allowKNB:false};})),"status"),_handoff:__captureESMFunction((__esmLocal7=(()=>({actor,pending:S.pending,sent:[...S.sent].slice(-200),attempts:[...S.attempts].slice(-200),deferKey:S.deferKey,exhaustedAt:[...S.exhaustedAt],requests:S.requests,confirmed:S.confirmed,seasonAt:S.seasonAt,seasonTries:S.seasonTries}))),"_handoff")});
 
 S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,2000);tick();

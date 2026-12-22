@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 22);
+  assert.equal(r.checks.length, 24);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -806,4 +806,29 @@ test('journalStale bool', () => {
 
 test('armsTotal count', () => {
   assert.ok(Number.isInteger(L.plannerFeed([]).armsTotal));
+});
+
+test('armsCapRatio finite', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).armsCapRatio));
+});
+
+test('armsNearCap bool', () => {
+  assert.equal(typeof L.plannerFeed([]).armsNearCap, 'boolean');
+});
+
+test('armsFree count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).armsFree));
+});
+
+test('observed count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).observed));
+});
+
+test('rejected count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).rejected));
+});
+
+test('cleanRatio feed', () => {
+  const r=L.plannerFeed([]).cleanRatio;
+  assert.ok(r>=0&&r<=1);
 });

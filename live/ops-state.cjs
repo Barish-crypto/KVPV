@@ -69,7 +69,7 @@ function dialogDecision({ type, url }) {
  * same budget core.cjs uses for build reloads. Cooldown alone reloaded a
  * wedged tab forever. */
 function stallReloadDecision(history, now = Date.now()) {
-  const recent = (Array.isArray(history) ? history : []).filter(t => Number.isFinite(t) && now - t < 600000);
+  const recent = (Array.isArray(history) ? history : []).filter(t => Number.isFinite(t) && t <= now && now - t < 600000);
   const last = recent.length ? Math.max(...recent) : 0;
   if (last && now - last < 60000) return { allowed: false, reason: 'cooldown', retryAfterMs: 60000 - (now - last) };
   if (recent.length >= 3) return { allowed: false, reason: 'budget', retryAfterMs: 600000 - (now - Math.min(...recent)) };
@@ -159,7 +159,7 @@ function appendPlannerHistory(history, entry) {
  * and the budget stops the loop. Background mirrors this inline. */
 function actorWatchdogDecision({ lastActorAt, now = Date.now(), history }) {
   if (!Number.isFinite(lastActorAt) || lastActorAt <= 0) return { action: 'wait', reason: 'no_baseline' };
-  if (now - lastActorAt < 600000) return { action: 'wait', reason: 'within_grace' };
+  if (lastActorAt <= now && now - lastActorAt < 600000) return { action: 'wait', reason: 'within_grace' };
   const budget = stallReloadDecision(history, now);
   if (!budget.allowed) return { action: 'wait', reason: 'budget_' + budget.reason, retryAfterMs: budget.retryAfterMs };
   return { action: 'reload', reason: 'no_actor_10m' };
@@ -189,7 +189,7 @@ function maintenanceLockDecision({ mtimeMs, now = Date.now() }) {
 function recoveryTimeline({ stampAt, reloadAt, restoredAt, actorAt } = {}) {
   const stamps = [stampAt, reloadAt, restoredAt, actorAt];
   const complete = stamps.every(v => Number.isFinite(v) && v > 0)
-    && stampAt <= reloadAt && reloadAt <= restoredAt && restoredAt <= actorAt;
+    && stampAt <= reloadAt && reloadAt <= restoredAt && restoredAt <= actorAt && actorAt - stampAt <= 600000;
   if (!complete) return { complete: false, totalMs: null, stages: null, slowest: null };
   const stages = {
     reloadWaitMs: reloadAt - stampAt,
@@ -342,7 +342,7 @@ function opsHealthSummary(ops) {
   if (o.failed) {
     const failedAt = Date.parse(o.failed.at || '');
     const age = Number.isFinite(failedAt) && Number.isFinite(o.now)
-      ? ' ' + Math.max(0, Math.round((o.now - failedAt) / 3600000)) + ' giờ' : '';
+      ? (failedAt - o.now > 3600000 ? ' từ tương lai' : ' ' + Math.max(0, Math.round((o.now - failedAt) / 3600000)) + ' giờ') : '';
     const fails = o.failed.failures > 1 ? ' ' + o.failed.failures + ' lần' : '';
     issues.push('quarantine ' + String(o.failed.sha || '').slice(0, 12) + age + fails);
   }
@@ -350,7 +350,7 @@ function opsHealthSummary(ops) {
   if (o.spawnError) issues.push('spawn lỗi ' + o.spawnError);
   if (issues.length) return { level: 'bad', line: issues.join(' · ') };
   const warns = [];
-  if (o.opsWriteFailures > 0) warns.push('ghi ops-status fail ' + o.opsWriteFailures + ' lần');
+  if (o.opsWriteFailures !== 0 && Number.isFinite(o.opsWriteFailures)) warns.push('ghi ops-status fail ' + o.opsWriteFailures + ' lần');
   const pendingAt = o.pending ? Date.parse(o.pending.at || '') : NaN;
   if (Number.isFinite(pendingAt) && Number.isFinite(o.now) && pendingAt - o.now > 3600000) {
     warns.push('pending từ tương lai — đồng hồ máy lệch');
@@ -361,8 +361,8 @@ function opsHealthSummary(ops) {
   if (o.diskBuild && Array.isArray(o.tabBuilds) && o.tabBuilds.some(b => b && b !== o.diskBuild)) {
     warns.push('tab lệch build với đĩa');
   }
-  if (Number.isFinite(o.hostBootMs) && o.hostBootMs > 120000) warns.push('hostBoot ' + Math.round(o.hostBootMs / 1000) + 's');
-  if (Number.isFinite(o.updateCycleMs) && o.updateCycleMs > 300000) warns.push('updateCycle ' + Math.round(o.updateCycleMs / 1000) + 's');
+  if (Number.isFinite(o.hostBootMs) && (o.hostBootMs > 120000 || o.hostBootMs < 0)) warns.push('hostBoot ' + Math.round(o.hostBootMs / 1000) + 's');
+  if (Number.isFinite(o.updateCycleMs) && (o.updateCycleMs > 300000 || o.updateCycleMs < 0)) warns.push('updateCycle ' + Math.round(o.updateCycleMs / 1000) + 's');
   const stats = recoveryStats(o.recoveryHistory);
   if (stats.count && stats.maxMs > 120000) warns.push('recovery max ' + Math.round(stats.maxMs / 1000) + 's');
   if (o.planner && !plannerLiveDecision(o.planner).enable) {
@@ -417,7 +417,7 @@ function plannerLiveDecision(m) {
   const reasons = [];
   if (!(o.effectiveSamples >= 20)) reasons.push('chưa đủ mẫu server-confirmed (' + (o.effectiveSamples || 0) + '/20)');
   if (!(o.maeSamples >= 10)) reasons.push('chưa đủ mẫu MAE (' + (o.maeSamples || 0) + '/10)');
-  if (!(Number.isFinite(o.maeMinutes) && o.maeMinutes <= 5)) reasons.push('MAE chưa ≤5 phút');
+  if (!(Number.isFinite(o.maeMinutes) && o.maeMinutes >= 0 && o.maeMinutes <= 5)) reasons.push('MAE chưa ≤5 phút');
   if (!(o.evDelta > 0)) reasons.push('EV delta chưa dương');
   if (o.quarantined) reasons.push('build đang quarantine');
   if (o.autoUpdateOff) reasons.push('auto-update tắt bằng kill-switch (quyền tay thắng tự động)');

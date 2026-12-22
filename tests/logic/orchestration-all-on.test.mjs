@@ -646,7 +646,7 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 41, `notify ids ${[...ids]}`); // integrated tree 2026-12-22 23:12: 41 ids (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.size <= 49, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 02:12: 49 ids (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -794,11 +794,11 @@ test('panel arbiter windows pinned against native cfg semantics', () => {
 test('notify listener sites bounded against broadcast cap', () => {
   // Round 44: client notify.event 2663 refs, broadcast queue cap 5
   // drops oldest; bot notify.on sites 28 on lane11 tree, 41 on the
-  // integrated tree; 51 after lane4 smelt ACK 5107-5112 (+6 sites); 59 after lane4 ACK sweep 5113-5120 (+8 sites, 2026-12-22 23:12 integration). Listener work must
+  // integrated tree; 51 after lane4 smelt ACK 5107-5112 (+6 sites); 59 after lane4 ACK sweep 5113-5120 (+8 sites, 2026-12-22 23:12 integration); 67 after lane4 ACK sweep 5121-5128 (+8 sites, 2026-12-23 02:12 integration). Listener work must
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 59, `notify.on sites ${sites}`);
+  assert.ok(sites <= 67, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1433,4 +1433,71 @@ test('scenario: all bands reverse EV still rank order', () => {
   }, {now});
   assert.equal(planned.plannedOrder[0], 'safety:safety');
   assert.equal(planned.plannedOrder[10], 'misc:misc');
+});
+
+test('scenario: lease preempt chain ten bands', () => {
+  bm.stop();
+  const chain = ['unknown.js','18-supervisors.js','12-basic-outside.js',
+    '01-red-dot-module.js','03-daily-core.js','08-range-evidence.js',
+    '22-confirm-popups.js','20-daily-trial.js','62-event-priority.js',
+    '43-context-brain.js'];
+  for (const file of chain) {
+    assert.equal(bm.acquire('scene', file, 30000).ok, true, file);
+  }
+  assert.equal(bm.holder('scene').file, '43-context-brain.js');
+});
+
+test('scenario: safety holder resists all lower bands', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '43-context-brain.js', 30000).ok, true);
+  for (const file of ['62-event-priority.js','20-daily-trial.js',
+    '22-confirm-popups.js','08-range-evidence.js','03-daily-core.js',
+    '01-red-dot-module.js','12-basic-outside.js','18-supervisors.js']) {
+    assert.equal(bm.acquire('scene', file, 30000).ok, false, file);
+  }
+});
+
+test('scenario: event holder resists trial timed cast', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '62-event-priority.js', 30000).ok, true);
+  for (const file of ['20-daily-trial.js','22-confirm-popups.js',
+    '08-range-evidence.js','03-daily-core.js']) {
+    assert.equal(bm.acquire('scene', file, 30000).ok, false, file);
+  }
+});
+
+test('scenario: trial holder resists timed cast daily', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '20-daily-trial.js', 30000).ok, true);
+  for (const file of ['22-confirm-popups.js','08-range-evidence.js',
+    '03-daily-core.js','12-basic-outside.js']) {
+    assert.equal(bm.acquire('scene', file, 30000).ok, false, file);
+  }
+});
+
+test('scenario: timed holder resists cast daily red farm', () => {
+  bm.stop();
+  assert.equal(bm.acquire('ui', '22-confirm-popups.js', 30000).ok, true);
+  for (const file of ['08-range-evidence.js','03-daily-core.js',
+    '01-red-dot-module.js','12-basic-outside.js']) {
+    assert.equal(bm.acquire('ui', file, 30000).ok, false, file);
+  }
+});
+
+test('scenario: cast holder resists daily red farm supervisor', () => {
+  bm.stop();
+  assert.equal(bm.acquire('movement', '08-range-evidence.js', 30000).ok, true);
+  for (const file of ['03-daily-core.js','01-red-dot-module.js',
+    '12-basic-outside.js','18-supervisors.js']) {
+    assert.equal(bm.acquire('movement', file, 30000).ok, false, file);
+  }
+});
+
+test('scenario: daily holder resists red farm supervisor', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 30000).ok, true);
+  for (const file of ['01-red-dot-module.js','12-basic-outside.js',
+    '18-supervisors.js']) {
+    assert.equal(bm.acquire('scene', file, 30000).ok, false, file);
+  }
 });

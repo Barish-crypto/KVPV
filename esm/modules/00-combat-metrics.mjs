@@ -110,7 +110,7 @@ __esmLocal1=__captureESMMethod(this,"create","init");
     function finishAnimation(now,interrupted=false){if(!active?.animation)return;const wait=active.animation,r=row(wait.id),duration=Math.max(0,now-wait.startedAt);if(r){r.animationWaitMs = Math.min(r.animationWaitMs + Math.min(duration, 86400000), 1e12);r.animationWaitEpisodes = Math.min(r.animationWaitEpisodes + 1, 1e9);r.animationWaitMaxMs=Math.max(r.animationWaitMaxMs,duration);}if(interrupted)active.animationCensored = Math.min(active.animationCensored + 1, 1e9);active.animation=null;}
 __esmLocal5=finishAnimation;
 
-    function charge(now){if(active){const delta=Math.max(0,now-active.updatedAt);active.timeMs[active.state]=(active.timeMs[active.state]||0)+delta;if(active.eligible)active.attackWindowMs+=delta;active.updatedAt=now;}}
+    function charge(now){if(active){const delta=Math.min(Math.max(0,now-active.updatedAt),86400000);active.timeMs[active.state]=Math.min((active.timeMs[active.state]||0)+delta,1e12);if(active.eligible)active.attackWindowMs=Math.min(active.attackWindowMs+delta,1e12);active.updatedAt=now;}}
 __esmLocal6=charge;
 
     function row(id){if(!active)return null;if(!active.skills.has(id)&&active.skills.size<64)active.skills.set(id,{id,attempts:0,hits:0,matchedDamage:0,unconfirmed:0,interrupted:0,lastPaceMs:null,animationWaitMs:0,animationWaitEpisodes:0,animationWaitMaxMs:0});return active.skills.get(id);}
@@ -123,9 +123,9 @@ __esmLocal7=row;
       for(const id of s.pending.values())pending.set(id,(pending.get(id)||0)+1);
       for(const e of s.damageEvents){
         if(e.at<=end-10000||e.at>end)continue;
-        recentDamage+=e.damage;
+        recentDamage = Math.min(recentDamage + Math.min(e.damage, 1e12), 1e15);
         rolling.set(e.id,(rolling.get(e.id)||0)+e.damage);
-        rollingGroup[group(e.id)]+=e.damage;
+        rollingGroup[group(e.id)] = Math.min(rollingGroup[group(e.id)] + Math.min(e.damage, 1e12), 1e15);
       }
       const skills=[...s.skills.values()].map(__captureESMFunction((__esmLocal10=(r=>({...r,animationWaitMs:r.animationWaitMs+(s===active&&s.animation?.id===r.id?Math.max(0,now-s.animation.startedAt):0),animationWaitOngoingMs:s===active&&s.animation?.id===r.id?Math.max(0,now-s.animation.startedAt):0,animationWaitAverageMs:r.animationWaitEpisodes?r.animationWaitMs/r.animationWaitEpisodes:null,group:group(r.id),pending:pending.get(r.id)||0,matchedDps:rate(r.matchedDamage,elapsedMs),attackWindowContributionDps:rate(r.matchedDamage,attackWindowMs),rolling10sMatchedDps:rate(rolling.get(r.id)||0,windowMs),averageMatchedDamage:r.hits?r.matchedDamage/r.hits:null,confirmationRate:r.hits+r.unconfirmed>0?r.hits/(r.hits+r.unconfirmed):null}))),""));
       const groupTotals={basic:{matchedDamage:0,hits:0,attempts:0},tuyetHoc:{matchedDamage:0,hits:0,attempts:0},other:{matchedDamage:0,hits:0,attempts:0}};
@@ -186,7 +186,7 @@ const r=row(id);if(!r)return;finishAnimation(at(),true);active.lastCastId=id;r.a
         if(castAt<active.startedAt+30000){active.burst.casts = Math.min(active.burst.casts + 1, 1e9);
           const brow=active.burst.bySkill.get(id)??{id,casts:0,hits:0,matchedDamage:0};
           brow.casts = Math.min(brow.casts + 1, 1e9);active.burst.bySkill.set(id,brow);}
-        if(active.pending.size>=250){const [old,oldId]=active.pending.entries().next().value;row(oldId).interrupted++;active.pending.delete(old);}active.pending.set(serial,id);},
+        if(active.pending.size>=250){const [old,oldId]=active.pending.entries().next().value;{const orow=row(oldId);if(orow)orow.interrupted=Math.min(orow.interrupted+1,1e9);}active.pending.delete(old);}active.pending.set(serial,id);},
       result(serial,hit,damage=0,interrupted=false){
 __esmLocal25=__captureESMMethod(this,"result","init");
 if(!active?.pending.has(serial))return;const id=active.pending.get(serial),r=row(id);active.pending.delete(serial);

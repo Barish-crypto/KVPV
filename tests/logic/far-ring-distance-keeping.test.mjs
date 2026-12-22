@@ -64,7 +64,7 @@ test('armed recovery window cannot circular-wait the orbit forever', () => {
   // to hard standoff after a bounded grace instead of skipping forever.
   assert.match(pacing, /ringWaitSince/);
   assert.match(pacing, /now-orbit\.ringWaitSince<700/);
-  assert.match(pacing, /ringWaitRecoveries\+\+/);
+  assert.match(pacing, /ringWaitRecoveries = Math\.min\(orbit\.ringWaitRecoveries \+ 1, 1e9\)/);
   assert.doesNotMatch(pacing, /if\(maRingRecovery\(\)\)return maSkip\('still_scope','ring_recovery'\);/);
 });
 

@@ -370,7 +370,7 @@ test('status: summary một dòng job/done/unknown/urgent', () => {
 
 test('status: health ok/warn theo unknown/watchdog/urgent', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok',/);
+  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\|\|now\(\)-rw\.at>rw\.ttlMs\?'warn':'ok',/);
 });
 
 test('status: nextDueInMs sớm nhất', () => {
@@ -508,7 +508,7 @@ test('tình huống lease cướp-trả: status deferredAgeMs', () => {
 
 test('health warn khi jobStuck', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok',/);
+  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\|\|now\(\)-rw\.at>rw\.ttlMs\?'warn':'ok',/);
 });
 
 test('tình huống remainingWork lệch server: status serverDriftMs', () => {
@@ -518,7 +518,7 @@ test('tình huống remainingWork lệch server: status serverDriftMs', () => {
 
 test('summary thêm health', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /ghost=\$\{ghostReleases\} health=\$\{unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok'\} drift=/);
+  assert.match(fn, /ghost=\$\{ghostReleases\} health=\$\{unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\|\|now\(\)-rw\.at>rw\.ttlMs\?'warn':'ok'\} drift=/);
 });
 
 test('tình huống quest xong panel chưa cập nhật: status unknownOldestMs', () => {
@@ -528,7 +528,7 @@ test('tình huống quest xong panel chưa cập nhật: status unknownOldestMs'
 
 test('summary thêm drift', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /health=\$\{unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\?'warn':'ok'\} drift=\$\{serverMs\(\)-Date\.now\(\)\} unknown=/);
+  assert.match(fn, /health=\$\{unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\|\|now\(\)-rw\.at>rw\.ttlMs\?'warn':'ok'\} drift=\$\{serverMs\(\)-Date\.now\(\)\} unknown=/);
 });
 
 test('tình huống lượt hết nửa chừng: status blocksLongestMs', () => {
@@ -730,7 +730,47 @@ test('tình huống reset sát: status rwFresh', () => {
 
 test('summary thêm fresh', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /rwage=\$\{now\(\)-rw\.at\} fresh=\$\{now\(\)-rw\.at<=rw\.ttlMs\}`/);
+  assert.match(fn, /rwage=\$\{now\(\)-rw\.at\} fresh=\$\{now\(\)-rw\.at<=rw\.ttlMs\} trank=/);
+});
+
+test('tình huống quest kẹt: health warn khi rw stale', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /health:unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\|\|now\(\)-rw\.at>rw\.ttlMs\?'warn':'ok',/);
+});
+
+test('summary health đồng bộ stale', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /health=\$\{unknownSince\.size\|\|Object\.keys\(watchdogFails\)\.length\|\|\(job&&now\(\)-job\.started>300000\)\|\|rwItems\.some\(i=>i\.slackMs<900000\)\|\|now\(\)-rw\.at>rw\.ttlMs\?'warn':'ok'\} drift=/);
+});
+
+test('tình huống daily nhường event: status nextTimedRank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /nextTimedRank:rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.rank\?\?null,/);
+});
+
+test('summary thêm trank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /fresh=\$\{now\(\)-rw\.at<=rw\.ttlMs\} trank=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.rank\?\?'none'\} tcount=/);
+});
+
+test('tình huống thí luyện còn lượt: status timedCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /timedCount:rwItems\.filter\(i=>i\.rank===5\)\.length,/);
+});
+
+test('summary thêm tcount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /trank=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.rank\?\?'none'\} tcount=\$\{rwItems\.filter\(i=>i\.rank===5\)\.length\} dcount=/);
+});
+
+test('tình huống kẹt không target: status dailyCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /dailyCount:rwItems\.filter\(i=>i\.rank===30\)\.length,/);
+});
+
+test('summary thêm dcount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /tcount=\$\{rwItems\.filter\(i=>i\.rank===5\)\.length\} dcount=\$\{rwItems\.filter\(i=>i\.rank===30\)\.length\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

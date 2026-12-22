@@ -640,3 +640,51 @@ Pin 54/54.
 ## Tình huống 172
 
 Chuyển server: không tự làm.
+
+## Tình huống 173
+
+Gộp server: claim bồi thường.
+
+## Tình huống 174
+
+Thưởng liên server: claim free.
+
+## Tình huống 175
+
+Đấu giá liên server: không vào.
+
+## Tình huống 176
+
+Boss rớt hộp chọn: giữ.
+
+## Tình huống 177
+
+KNB khóa: không tiêu.
+
+## Tình huống 178
+
+Mở khóa đồ: không.
+
+## Tình huống 179
+
+Gia hạn đồ: không KNB.
+
+## Tình huống 180
+
+Sửa đồ: đồng thường.
+
+## Tổng kết 180 vòng
+
+Pin 54/54.
+
+## Tình huống 182
+
+Dịch chuyển: không KNB.
+
+## Tình huống 183
+
+Hồi sinh: miễn phí.
+
+## Tình huống 184
+
+Bảo hộ EXP: không KNB.

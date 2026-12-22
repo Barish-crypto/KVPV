@@ -1,0 +1,13 @@
+/* Lane 8 round 139: lane8DiagnosisRemaining into lane8 aggregate.
+ *   node --test tests/logic/farm-lane8-round139.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+test('lane8 aggregate has lane8DiagnosisRemaining', () => {
+  assert.match(farm, /lane8:\{lane8DiagnosisHigh:.*lane8DiagnosisUsedPct:.*lane8DiagnosisRemaining:40-.*lane8DiagnosisBudget:40,/);
+});

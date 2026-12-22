@@ -1045,3 +1045,40 @@ test('vòng 214: giao ANCHORS/AUX chỉ Laya', () => {
   const { ANCHORS, AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
   assert.deepEqual(AUX_ANCHORS.filter(x => ANCHORS.includes(x)), ['Laya']);
 });
+
+test('vòng 215: BARE và ANCHORS không giao', () => {
+  const { ANCHORS, BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(BARE_CONTRACTS.filter(x => ANCHORS.includes(x)), []);
+});
+
+test('vòng 216: BARE và AUX không giao', () => {
+  const { AUX_ANCHORS, BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(BARE_CONTRACTS.filter(x => AUX_ANCHORS.includes(x)), []);
+});
+
+test('vòng 217: BARE đều bắt đầu _', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  for (const x of BARE_CONTRACTS) assert.ok(x.startsWith('_'));
+});
+
+test('vòng 218: ANCHORS không bắt đầu _ trừ window', () => {
+  const { ANCHORS } = require('../../scripts/native-diff.cjs');
+  for (const x of ANCHORS) assert.ok(!x.startsWith('_'));
+});
+
+test('vòng 219: AUX không bắt đầu _', () => {
+  const { AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  for (const x of AUX_ANCHORS) assert.ok(!x.startsWith('_'));
+});
+
+test('vòng 221: COVERED keys bắt đầu _Ba/_ft/_C', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(COVERED))
+    assert.ok(k.startsWith('_Ba.') || k.startsWith('_ft.') || k.startsWith('_C.'));
+});
+
+test('vòng 222: TAIL keys bắt đầu _Ba/_ft', () => {
+  const { TAIL_RISK } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(TAIL_RISK))
+    assert.ok(k.startsWith('_Ba.') || k.startsWith('_ft.'));
+});

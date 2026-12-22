@@ -400,3 +400,9 @@ Vòng 152–153: work getter an toàn; noTouch chỉ chuỗi sạch.
 Vòng 154–155: pack v15; mapType/lease trim, trắng là thiếu.
 Vòng 156–157: reason/build trắng là chưa rõ.
 Vòng 158–159: pack v16; capturedAt trắng độ tươi chưa rõ.
+Vòng 160–161: capturedAt tương lai age 0; pack v17.
+Vòng 162–163: biên stale 60s; stale trust thấp kèm lý do.
+Vòng 164–165: pack v18; qua reset trust thấp kèm lý do.
+Vòng 166–167: build lệch/thiếu trường trust thấp kèm lý do.
+Vòng 168–169: pack v19; completeness một phần 28%.
+Vòng 170–171: completeness 0 khi trống; pack v20.

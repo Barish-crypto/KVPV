@@ -53,6 +53,12 @@ test('module toggle panel pins', () => {
   assert.match(src, /Không có module khớp/);
   assert.match(src, /e\.key==='Escape'/);
   assert.match(src, /F9 mở, Esc đóng/);
+  assert.match(src, /search\.focus\(\)/);
+  assert.match(src, /search\.type='search'/);
+  assert.match(src, /aria-label/);
+  assert.match(src, /autocomplete='off'/);
+  assert.match(src, /spellcheck=false/);
+  assert.match(src, /maxLength=60/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

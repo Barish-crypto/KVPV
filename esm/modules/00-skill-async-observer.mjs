@@ -512,7 +512,7 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
    const id=Number(skillId);
    if(!Number.isSafeInteger(id)||id<=0){verify.lastError='invalid_skill_id';return null;}
   const scene=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??W._C?._Mn?._Cn?.currentID??0);
-  const token={seq:++verify.seq,id,at:Date.now(),targetKey:verifyKey(target)||null,scene:Number.isFinite(scene)?scene:null,
+  verify.seq = verify.seq >= 1e9 ? 1 : verify.seq + 1;const token={seq:verify.seq,id,at:Date.now(),targetKey:verifyKey(target)||null,scene:Number.isFinite(scene)?scene:null,
     meta:String(meta??'').slice(0,80),confirmed:false,canceled:false,serverHandled:false,
     chain:false,bound:false,serverConfirmed:false,serverAmbiguous:false};
   // A basic cast repeats every ~160ms at the current ask gap while a server
@@ -701,7 +701,7 @@ function trackCast(skillId,target,call,meta){
    map.casts = Math.min(map.casts + 1, 1e9);map.lastAt=now;
    map.repeatStreak=map.lastSkill===id?map.repeatStreak+1:1;
    map.lastSkill=id;
-   if(map.skills[id]!==undefined)map.skills[id]++;
+   if(map.skills[id]!==undefined)map.skills[id] = Math.min(map.skills[id] + 1, 1e9);
    else if(map.skillCount<64){map.skills[id]=1;map.skillCount++;}
    rotation.total = Math.min(rotation.total + 1, 1e9);rotation.lastAt=now;
    rotation.repeatStreak=rotation.lastMap===mapId&&rotation.lastSkill===id?rotation.repeatStreak+1:1;

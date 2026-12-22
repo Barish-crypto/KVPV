@@ -718,15 +718,16 @@ function observeWorkItems(items, atMs = Date.now()) {
 // remainingWork, team/alt, spending risk, learning. Pure summary for
 // planner + panel: what is present, what is missing, next work.
 const CONTEXT_LAYERS=['character','map','time','remainingWork','team','risk','learning'];
-function contextSummary(ctx={}){
+function contextSummary(ctx={}){try{
   const present=CONTEXT_LAYERS.filter(k=>ctx[k]!=null&&ctx[k]!==false);
   const missing=CONTEXT_LAYERS.filter(k=>!present.includes(k));
-  const work=Array.isArray(ctx.remainingWork)?ctx.remainingWork:[];
+  const work=(Array.isArray(ctx.remainingWork)?ctx.remainingWork:[]).filter(w=>{try{return !!w&&w.id!=null;}catch(e){return false;}});
   const halt=!!(ctx.risk&&ctx.risk.spendHalt);const altOff=ctx.team&&(ctx.team.altOnline===false||ctx.team.mainOnline===false);const bagFull=ctx.character&&Number.isFinite(ctx.character.bagFree)&&ctx.character.bagFree<=5;const dead=ctx.character&&(ctx.character.dead||ctx.character.hp===0);const mapUnknown=ctx.map&&(ctx.map.known===false||ctx.map.unknown);const actionable=dead?[]:work.filter(w=>w&&w.actionable!==false&&w.policyAllowed!==false&&!(halt&&w.cost>0)&&!(altOff&&w.needsPair)&&!(mapUnknown&&w.id==='farm')&&!(Number.isFinite(w.attemptsLeft)&&w.attemptsLeft<=0)&&!(Number.isFinite(w.releaseMs)&&Number.isFinite(ctx.now)&&w.releaseMs>ctx.now)&&!(Number.isFinite(w.deadlineMs)&&Number.isFinite(ctx.now)&&w.deadlineMs<ctx.now)&&!w.manualOnly&&!w.noTouch);
-  const next=[...actionable].sort((a,b)=>(((bagFull&&a.id==='smelt')?7:(a.rank??50))-((bagFull&&b.id==='smelt')?7:(b.rank??50)))||(b.ev??0)-(a.ev??0))[0]||null;
+  const next=[...actionable].sort((a,b)=>(((bagFull&&a.id==='smelt')?7:(Number.isFinite(a.rank)?Math.max(0,Math.min(50,a.rank)):50))-((bagFull&&b.id==='smelt')?7:(Number.isFinite(b.rank)?Math.max(0,Math.min(50,b.rank)):50)))||(Number.isFinite(b.ev)?b.ev:0)-(Number.isFinite(a.ev)?a.ev:0))[0]||null;
   return {layers:CONTEXT_LAYERS,present,missing,coverage:present.length/CONTEXT_LAYERS.length,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt>60000:null,learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null,trust:(present.length===7&&!(Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>60000))?'high':'low',
-    next:next?{id:next.id??null,rank:next.rank??50,ev:next.ev??null}:null,
+    next:next?{id:next.id??null,rank:Number.isFinite(next.rank)?Math.max(0,Math.min(50,next.rank)):50,ev:next.ev??null}:null,
     summary:`ctx ${present.length}/7 next=${next?next.id:'none'} trust=${(present.length===7)?'high':'low'}`,waiting:work.filter(w=>w&&w.actionable===false).map(w=>({id:w.id??null,reason:w.reason??'waiting'})).slice(0,8)};
+}catch(e){return{layers:CONTEXT_LAYERS,present:[],missing:[...CONTEXT_LAYERS],coverage:0,workState:'unknown',stale:null,learningOk:null,trust:'low',next:null,summary:'ctx 0/7 next=none trust=low',waiting:[]};}
 }
 
 function liveRemainingWork(remaining, options = {}) {

@@ -6,5 +6,5 @@ const src = readFileSync(new URL('../../esm/modules/09-combat-engine.mjs', impor
 test('combat-engine error poll backs off and resets', () => {
   assert.match(src, /S\.errorStreak=\(numOf\(S\.errorStreak\)\|\|0\)\+1;/);
   assert.match(src, /else S\.errorStreak=0;/);
-  assert.match(src, /return Math\.min\(30000,1000\*2\*\*Math\.min\(Math\.max\(\(numOf\(S\.errorStreak\)\|\|1\)-1,0\),5\)\);/);
+  assert.match(src, /return minNum\(30000,1000\*2\*\*minNum\(maxNum\(\(numOf\(S\.errorStreak\)\|\|1\)-1,0\),5\)\);/);
 });

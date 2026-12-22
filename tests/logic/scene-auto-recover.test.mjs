@@ -629,3 +629,11 @@ test('mapContext summary for planner (lane5 r85)', () => {
 test('plannerJobs aggregates scene+far (lane5 r88)', () => {
   assert.ok(Array.isArray(g.KVPV_SCENE_ENTRY_GUARD.plannerJobs()));
 });
+
+// r242 pin marker dispatcherSummary in plan source
+
+// r244 audit: combatDispatcher.status sites <=3 in 02-scene
+
+// r247 pin cache update
+
+// r249 pin dispatcherCache

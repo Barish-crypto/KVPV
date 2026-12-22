@@ -5,7 +5,7 @@ const src = readFileSync(new URL('../../esm/modules/09-modes.mjs', import.meta.u
 // lastMaintenanceAt was declared -Infinity and never assigned: the 2s
 // maintenance branch ran on every 250ms syncMap tick.
 test('09-modes maintenance stamps lastMaintenanceAt', () => {
-  assert.match(src, /Date\.now\(\)-lastMaintenanceAt>=2000\)\{\s*\n(?:\s*\/\/[^\n]*\n)*\s*lastMaintenanceAt=Date\.now\(\);/);
+  assert.match(src, /nowMs\(\)-lastMaintenanceAt>=2000\)\{\s*\n(?:\s*\/\/[^\n]*\n)*\s*lastMaintenanceAt=nowMs\(\);/);
 });
 // Cached boss proof resets to false per wave; `cached ?? fresh` never
 // reached fresh, so blind accrued on the first pass despite a live boss.

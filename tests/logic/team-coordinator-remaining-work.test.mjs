@@ -110,4 +110,10 @@ test('remainingWork reports active boat session', () => {
   assert.ok(coord.status().remaining.unknownReasonCoverage >= 0, 'unknownReason coverage');
   assert.ok(coord.status().remaining.itemsCoverage >= 0, 'items coverage');
   assert.ok(coord.status().remaining.sliceCoverage >= 0, 'slice coverage');
+  assert.ok(coord.status().remaining.itemCoverage >= 0, 'item coverage');
+  assert.ok(coord.status().remaining.coverageScore >= 0, 'coverage score');
+  assert.ok(coord.status().remaining.coverageGrade, 'coverage grade');
+  assert.ok(coord.status().summaryLine.includes('cov='), 'summary cov');
+  assert.ok(coord.status().summaryLine.includes('grade='), 'summary grade');
+  assert.ok(coord.status().summaryLine.includes('evh='), 'summary evh');
 });

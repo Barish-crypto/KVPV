@@ -2130,7 +2130,7 @@ __esmLocal2=plan;
     btn.style.cssText='position:fixed;right:8px;top:8px;z-index:2147483646;padding:4px 8px;font-size:12px;opacity:.85;cursor:pointer';
     const panel=W.document.createElement('div');panel.id='kvpv-module-panel';
     panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:300px;max-height:70vh;overflow:auto;background:#f7f3e8;color:#1a1a1a;font-size:13px;padding:10px;border:2px solid #8a6d2f;box-shadow:0 4px 18px rgba(0,0,0,.45);border-radius:8px;display:none';
-    const search=W.document.createElement('input');search.placeholder='Tìm module…';
+    const search=W.document.createElement('input');search.placeholder='Tìm module…';search.type='search';search.setAttribute?.('aria-label','Tìm module');search.autocomplete='off';search.spellcheck=false;search.maxLength=60;
     search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
     const chips=W.document.createElement('div');
     chips.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';
@@ -2203,7 +2203,7 @@ __esmLocal2=plan;
       if(!shown){const e=W.document.createElement('div');e.textContent='Không có module khớp.';list.append(e);}};
     search.addEventListener('input',render);
     const togglePanel=()=>{panel.style.display=panel.style.display==='none'?'block':'none';
-      if(panel.style.display==='block')render();};
+      if(panel.style.display==='block'){render();try{search.focus();}catch(_){}}};
     btn.addEventListener('click',togglePanel);
     if(!W.__KVPV_MODULE_PANEL_F9){W.__KVPV_MODULE_PANEL_F9=true;
     W.addEventListener?.('keydown',e=>{if(e.key==='Escape'){const p=W.document?.getElementById('kvpv-module-panel');if(p)p.style.display='none';}else if(e.key==='F9'){e.preventDefault?.();W.document?.getElementById('kvpv-module-panel-btn')?.click?.();}});}

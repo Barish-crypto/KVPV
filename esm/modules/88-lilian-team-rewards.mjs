@@ -447,9 +447,12 @@ __esmLocal20=stop;
     remaining.unknownReasonCoverage='unknownReason'in rw?1:0;
     remaining.itemsCoverage=Array.isArray(rw.items)?1:0;
     remaining.sliceCoverage=(remaining.sourceCoverage+remaining.actorCoverage+remaining.atCoverage+remaining.ttlCoverage+remaining.enabledCoverage+remaining.manualOffCoverage+remaining.qualityCoverage+remaining.unknownReasonCoverage+remaining.itemsCoverage)/9;
+    remaining.itemCoverage=(remaining.coverage+remaining.deadlineCoverage+remaining.nextAtCoverage+remaining.rankCoverage+remaining.reasonCoverage+remaining.idCoverage+remaining.stateCoverage+remaining.labelCoverage)/8;
+    remaining.coverageScore=Math.round((remaining.itemCoverage+remaining.sliceCoverage)/2*100);
+    remaining.coverageGrade=remaining.coverageScore>=80?'high':remaining.coverageScore>=50?'medium':'low';
     const health=remaining.infeasibleCount>0?'bad':(remaining.unknown>0||remaining.urgentCount>0)?'warn':'ok';
     const nextItem=rw.items.filter(x=>x.state!=='excluded').sort((a,b)=>(a.rank-b.rank)||((a.slackMs??1e15)-(b.slackMs??1e15)))[0]?.id??null;
-    const summaryLine=`lilian ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem??'-'} ev=${remaining.evTotal}`;
+    const summaryLine=`lilian ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem??'-'} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour??'-'}`;
     return {enabled:S.enabled,actor,reason:S.reason,remaining,health,summaryLine,nextItem,lilian:lilianProgress(),guild:guildSummary(),lilianSummary:(()=>{try{const l=lian();return {
     taskClaimable:Array.isArray(l?.tasks)?l.tasks.filter(r=>Number(r?.[1])===1).length:0,
     dailyClaimable:Number(l?.getOtherValue?.(3))===1};}catch{return null;}})(),team:(()=>{try{const tm=team();return {

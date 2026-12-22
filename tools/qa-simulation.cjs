@@ -796,6 +796,55 @@ function classify(harness, snapshot) {
   if (/ready_streak_fake_sleep|streak_gap_ignored|quarantined_planner_ready/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'ready_streak_faked',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Kill-switch invariant: auto-update kill-switch blocks planner
+  // auto-live; manual authority beats automation.
+  if (/killswitch_planner_live|auto_live_despite_killswitch|manual_override_ignored/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'killswitch_ignored_planner',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Stale metrics invariant: planner metrics >10m rejected,
+  // actor switch resets streak, host timestamps freshness.
+  if (/stale_metrics_live|actor_switch_streak_kept|metrics_no_timestamp/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'stale_planner_metrics_used',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Mid-job update invariant: new build arriving mid high-rank
+  // job must defer reload, not interrupt event/trial.
+  if (/update_interrupts_event|reload_mid_trial|build_swap_high_rank/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'update_interrupts_high_rank',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // MAE fallback invariant: MAE >10m bimodal falls back mae_high,
+  // estimates >14d not coverage.
+  if (/mae_high_no_fallback|bimodal_ewma_trusted|stale_estimate_coverage/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'mae_high_no_fallback',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Sample decay invariant: effective = n*0.5^(age/14), 20 aged
+  // 14d =10 blocked; raw count gate is failure.
+  if (/sample_decay_ignored|old_samples_full_weight|effective_samples_raw/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'sample_decay_ignored',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // MAE EWMA invariant: recent 30m error not hidden by average,
+  // EWMA >5 blocks; risk margin 0.5*MAE cap 1.5 slot.
+  if (/mae_average_hides_recent|ewma_mae_ignored|risk_margin_missing/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'mae_ewma_ignored',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Verdict invariant: collecting eff<20/mae<10, investigate
+  // evDelta<0/MAE>10, ready only all gates; early ready fail.
+  if (/verdict_ready_early|collecting_marked_ready|investigate_hidden/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_verdict_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Domain MAE invariant: aggregate must not hide weak domain,
+  // weakest named in verdict.
+  if (/domain_mae_hidden|aggregate_hides_weak|weakest_domain_unnamed/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'domain_mae_hidden',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // EV/hour invariant: EV 100/120m=50, empty null not 0/inf.
+  if (/ev_per_hour_wrong|empty_ev_per_hour_zero|ev_hour_div_zero/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'ev_per_hour_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Integration pack invariant: pack file matches code catalog,
+  // stale pack misleads main lane.
+  if (/integration_pack_stale|pack_catalog_drift|pack_file_mismatch/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'integration_pack_stale',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 
