@@ -646,7 +646,7 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 26, `notify ids ${[...ids]}`); // integrated tree 2026-12-21 late: 26 ids (reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.size <= 27, `notify ids ${[...ids]}`); // integrated tree 2026-12-22: 27 ids (+5095 pet refine ACK sweep lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -794,11 +794,11 @@ test('panel arbiter windows pinned against native cfg semantics', () => {
 test('notify listener sites bounded against broadcast cap', () => {
   // Round 44: client notify.event 2663 refs, broadcast queue cap 5
   // drops oldest; bot notify.on sites 28 on lane11 tree, 41 on the
-  // integrated tree (other lanes' listeners). Listener work must
+  // integrated tree (+5095 lane4). Listener work must
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 41, `notify.on sites ${sites}`);
+  assert.ok(sites <= 42, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
