@@ -131,7 +131,7 @@ export function initialize(){
     const deny=reason=>{autoVuot.lastReason=reason;return null;};
     const qf=questFirstGate();
     if(!qf.allow){clearStageAuto(qf.reason);return deny(qf.reason);}
-    if(autoVuot.nativeAuto)return deny('native_auto_on');
+    if(autoVuot.nativeAuto&&!entry)return deny('native_auto_on');
     if((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.stageAuto===false)return deny('manual_stage_auto_off');
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false)return deny('daily_tu_vuot_disabled');
     if(W.KVPV_EVENT_PRIORITY?.hold?.())return deny('event_hold');
@@ -167,7 +167,7 @@ export function initialize(){
     const stage=W._Ba?._$a?._yo?.ins,monsters=stage?.monsters;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
     const stageComplete=Number.isFinite(needed)&&needed>0&&Number(wave)>=Number(needed);
-    if(stage?.isInMission===true&&alive===0)return deny(stageComplete?'stage_complete_empty':'waiting_stage_spawn');
+    if(!entry&&stage?.isInMission===true&&alive===0)return deny(stageComplete?'stage_complete_empty':'waiting_stage_spawn');
     // Live wave with no proven TQ boss: waiting for a spawn is the only safe
     // action. An auto press here cannot complete the stage and only locks the
     // exit path; 09-modes owns the stall if it persists.
@@ -279,7 +279,8 @@ export function initialize(){
   // Sharing the gate keeps daily/event/manual/lease policy identical on both
   // paths; only the lease owner and status counter differ.
   function enterFromCommon(scope){
-    if(String(scope?.kind??'')!=='OUTSIDE'||scope?.inside===true)return false;
+    if(scope?.inside===true||FAR_SCOPES.includes(String(scope?.kind??'')))return false;
+    if(autoVuot.loop.pendingEntryAt){autoVuot.lastReason='entry_pending';return false;}
     if(Date.now()<autoVuot.loop.entryBackoffUntil){autoVuot.lastReason='entry_backoff';return false;}
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;

@@ -86,7 +86,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
 
   function laneFor(name){
     let lane=lanes.get(name);
-    if(!lane){lane={candidates:new Map(),owner:null,ownerSince:0};lanes.set(name,lane);}
+    if(!lane){lane={name,candidates:new Map(),owner:null,ownerSince:0};lanes.set(name,lane);}
     return lane;
   }
 
@@ -105,10 +105,20 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     // Numeric scope priority decides first (a module holding its map must
     // beat the skill package there); P1 rank only breaks exact ties.
     const tierRank=sender=>globalThis.KVPV_BOT_MANAGER?.priorityOf?.(sender+'.js')??30;
-    const winner=[...lane.candidates.entries()].sort((a,b)=>
+    const ranked=[...lane.candidates.entries()].sort((a,b)=>
       b[1].priority-a[1].priority||tierRank(a[0])-tierRank(b[0])||
       a[1].firstSeen-b[1].firstSeen||
-      (a[0]<b[0]?-1:a[0]>b[0]?1:0))[0]?.[0]??null;
+      (a[0]<b[0]?-1:a[0]>b[0]?1:0));
+    // Shuttle guard (live 2026-12-22 city, TQ 3/3): two equal-priority
+    // movement owners alternating on candidate expiry drag the actor
+    // back and forth. Movement incumbent keeps the lane while live
+    // unless a challenger is strictly higher priority.
+    let winner=ranked[0]?.[0]??null;
+    if(lane.name==='movement'&&lane.owner&&lane.candidates.has(lane.owner)){
+      const incumbent=lane.candidates.get(lane.owner);
+      if(ranked[0]&&ranked[0][1].priority<=incumbent.priority)
+        winner=lane.owner;
+    }
     if(winner!==lane.owner){lane.owner=winner;lane.ownerSince=at;}
     return winner;
   }

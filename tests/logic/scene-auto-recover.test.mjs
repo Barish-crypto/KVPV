@@ -48,6 +48,19 @@ test('plan is dry-run: stay / enter / blocked without sending', () => {
   assert.deepEqual(exits, [], 'plan sends nothing');
 });
 
+test('movement lane incumbent not flapped by equal priority (shuttle 2026-12-22)', () => {
+  let t = 100000;
+  const d = scene.createCombatDispatcher({ now: () => t, context: () => 'city' });
+  d.claim('owner-a', 50, 'movement'); t += 300;
+  assert.equal(d.claim('owner-a', 50, 'movement'), true);
+  assert.equal(d.claim('owner-b', 50, 'movement'), false, 'equal challenger cannot steal movement');
+  t += 300;
+  assert.equal(d.claim('owner-a', 50, 'movement'), true, 'one movement owner, no shuttle');
+  assert.equal(d.claim('owner-b', 60, 'movement'), false, 'higher priority wins after settle');
+  t += 300;
+  assert.equal(d.claim('owner-b', 60, 'movement'), true);
+});
+
 test('autoRecover self-exits a no-touch map', () => {
   exits = [];
   g._C._Mn._Cn.currentID = 2301;
