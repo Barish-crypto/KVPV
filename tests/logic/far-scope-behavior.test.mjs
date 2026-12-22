@@ -173,6 +173,7 @@ test('scope transitions recorded bounded, cache hits do not duplicate (lane5 r2)
   assert.equal(tr[1].kind, 'THIEN_QUAN');
   assert.equal(tr[1].inside, true);
   assert.ok(Object.isFrozen(tr[1]), 'history records frozen (r42)');
+  assert.ok(tr[1].label.includes('THIEN_QUAN'));
   assert.equal(api.transitions()[1].kind, 'THIEN_QUAN');
 });
 
@@ -216,7 +217,7 @@ test('statusLite is the cheap gate shape (lane5 r7)', async () => {
   globalThis._C._Mn._Cn.currentID = 2999;
   const lite = api.statusLite();
   assert.deepEqual(Object.keys(lite).sort(),
-    ['anyMap', 'current', 'effectiveKind', 'floor', 'inside', 'kind', 'physical']);
+    ['anyMap', 'current', 'effectiveKind', 'floor', 'inside', 'kind', 'label', 'physical']);
   assert.equal(lite.kind, 'THIEN_QUAN');
   assert.equal(lite.inside, true);
 });

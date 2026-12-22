@@ -2097,7 +2097,7 @@ __esmLocal2=plan;
     let st=null;try{st=typeof mod.status==='function'?mod.status():null;}catch(e){st={error:String(e?.message||e)};}
     out.push({name,label,group,
       runState:st?.error?'lỗi':(st?.enabled===false||st?.running===false?'rảnh':'đang chạy'),
-      reason:String(st?.reason||st?.error||'').slice(0,60),locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:!toggleable});}}catch(_){}
+      reason:String(st?.reason||st?.error||'').replace(/undefined|null/g,'').slice(0,60),locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:!toggleable});}}catch(_){}
     return out;}
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
     try{const mod=W[name];
@@ -2169,7 +2169,7 @@ __esmLocal2=plan;
           ld.textContent='Nhật ký: '+log.map(e=>e.name.replace(/^KVPV_/,'')+' '+(e.on?'bật':'tắt')).join(' · ');
           list.append(ld);}}}
       {const inGroup=all.filter(m=>activeGroup==='Tất cả'||m.group===activeGroup);
-       const onCount=inGroup.filter(m=>m.locked||state[m.name]!==false).length;
+       const onCount=inGroup.filter(m=>m.locked||m.runState==='đang chạy').length;
        const bar=W.document.createElement('div');
        bar.style.cssText='display:flex;gap:6px;align-items:center;margin-bottom:6px';
        const info=W.document.createElement('span');
@@ -2185,7 +2185,7 @@ __esmLocal2=plan;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:3px 2px;color:#1a1a1a;opacity:1;border-bottom:1px solid #eee3c2';
         const box=W.document.createElement('input');box.type='checkbox';
-        box.checked=m.locked?true:state[m.name]!==false;
+        box.checked=m.locked?true:(m.runState==='đang chạy'||(state[m.name]!==false&&m.runState!=='rảnh'));
         box.disabled=m.locked||m.manual||m.unsupported;
         box.addEventListener('change',()=>{
           if(!box.checked&&/SCENE|NAVIGATOR|BOT_MANAGER|CONTEXT_BRAIN/.test(m.name)&&

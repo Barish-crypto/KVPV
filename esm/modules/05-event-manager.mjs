@@ -815,6 +815,8 @@ confidence:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&x.
 readinessScore:Math.round((Math.min(100,rows.filter(x=>x.executable).length/3*100)+(rows.length?rows.filter(x=>x.executable).length/rows.length*100:0))/2),
 plannerAction:rows.some(x=>x.executable&&x.active)?'run':rows.filter(x=>x.executable).length>=3?'wait_next':'build_entry',
 nextStep:rows.some(x=>x.executable&&x.active)?'enter_active':rows.filter(x=>x.executable).length>=3?'reserve_next':'verify_entry_path',
+blocker:rows.filter(x=>x.executable).length<3?'entry_paths_too_few':rows.some(x=>x.executable&&x.active)?null:'no_active_executable',
+plannerPriority:rows.some(x=>x.executable&&x.active)?5:rows.filter(x=>x.executable).length>=3?10:35,
 plannerTier:rows.filter(x=>x.executable).length>=3&&rows.filter(x=>x.executable).length/rows.length>=0.5?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
 plannerScore:rows.filter(x=>x.executable).length>=3?Math.round(rows.filter(x=>x.executable).length/rows.length*100):0,
 plannerReady:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&(x.active||(x.minutesUntilNext!=null&&x.minutesUntilNext<=30))),

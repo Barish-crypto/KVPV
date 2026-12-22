@@ -38,12 +38,15 @@ test('module toggle panel pins', () => {
   assert.match(src, /Về mặc định/);
   assert.match(src, /__log/);
   assert.match(src, /modulePanelKey/);
+  assert.match(src, /module nền/);
   assert.match(src, /MODULE_CATALOG/);
   assert.match(src, /Đánh quái/);
   assert.doesNotMatch(src, /Object\.keys\(W\)\.sort\(\)/);
   assert.match(src, /replace\(\/undefined\|null\/g,''\)/);
   assert.match(src, /SKILL_PACKAGE\|CONTEXT_BRAIN/);
   assert.match(src, /box\.checked=!box\.checked/);
+  assert.match(src, /m\.runState==='đang chạy'/);
+  assert.match(src, /onCount=inGroup\.filter\(m=>m\.locked\|\|m\.runState/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

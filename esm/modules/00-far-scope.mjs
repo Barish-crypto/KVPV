@@ -255,7 +255,7 @@ __esmLocal5=truTien;
   // the TQ scope status shallowly, so a caller mutating s.detail used to
   // poison every cached status() for the rest of the 50ms window.
   function copyStatus(value){
-    const out={...value};
+    const out={...value,label:(value.effectiveKind||value.kind||'OUTSIDE')+' #'+(value.current??'?')};
     for(const key of Object.keys(out)){
       const v=out[key];
       if(Array.isArray(v))out[key]=[...v];
@@ -277,7 +277,7 @@ __esmLocal5=truTien;
     scopeTransitions.push(Object.freeze({at,kind:value.kind??null,
       effectiveKind:value.effectiveKind??null,inside:value.inside===true,
       current:value.current??null,floor:value.floor??null,
-      physical:value.physical??null,reason:value.reason??null}));
+      physical:value.physical??null,reason:value.reason??null,label:(value.effectiveKind||value.kind||'OUTSIDE')+' #'+(value.current??'?')}));
     if(scopeTransitions.length>20)scopeTransitions.splice(0,scopeTransitions.length-20);
   }
   function statusRaw(){
@@ -303,7 +303,7 @@ __esmLocal5=truTien;
     const s=statusRaw();
     return {kind:s.kind??null,effectiveKind:s.effectiveKind??null,
       inside:s.inside===true,current:s.current??null,
-      floor:s.floor??null,physical:s.physical??null,
+      floor:s.floor??null,physical:s.physical??null,label:(s.effectiveKind||s.kind||'OUTSIDE')+' #'+(s.current??'?'),
       anyMap:s.anyMap===true};
   }
   function resolveStatus(){
@@ -608,14 +608,14 @@ __esmLocal11=expeditionFinalBoss;
   function isFarRing(kind=statusLite().effectiveKind){return FAR_RING_KINDS_FAR.has(kind);}
   function summary(){
     const s=statusLite();
-    return 'far '+(s.effectiveKind||s.kind||'OUTSIDE')+' #'+(s.current??'?')+
+    return 'far '+(s.label||'OUTSIDE')+
       (s.floor?' floor '+s.floor:'')+(s.inside?' inside':' outside');
   }
   function plannerJob(){
     const s=statusLite();
     if(!s.inside)return null;
     return {key:'far:'+String(s.effectiveKind||s.kind),module:'00-far-scope',
-      action:'far_ring_hold',kind:s.effectiveKind||s.kind,map:s.current,label:(s.effectiveKind||s.kind)+' #'+s.current,
+      action:'far_ring_hold',kind:s.effectiveKind||s.kind,map:s.current,label:s.label,
       manualOnly:(s.effectiveKind||s.kind)==='LINH_LUNG'||(s.effectiveKind||s.kind)==='PHU_VAN',
       floor:s.floor,summary:summary(),priority:20,durationMs:60000,deadlineMs:300000,ev:60};
   }

@@ -2522,3 +2522,171 @@ test('qa round140: planner aging clamped is fine', () => {
     assert.ok(!kinds.includes('planner_aging_out_of_range'), kinds.join(','));
   }
 });
+
+test('qa round141: planner cap dropped safety is caught', () => {
+  for (const lastReason of ['cap_dropped_safety', 'safety_trailing_dropped', 'rank0_falsy_dropped']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_cap_dropped_safety'), kinds.join(','));
+  }
+});
+
+test('qa round141: planner cap after sort is fine', () => {
+  for (const lastReason of ['cap_after_rank_sort', 'safety_kept', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_cap_dropped_safety'), kinds.join(','));
+  }
+});
+
+test('qa round142: forbidden jobs crowd cap is caught', () => {
+  for (const lastReason of ['forbidden_crowd_daily', 'forbidden_occupy_cap', 'excluded_uncapped']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('forbidden_jobs_crowd_cap'), kinds.join(','));
+  }
+});
+
+test('qa round142: forbidden filtered before cap is fine', () => {
+  for (const lastReason of ['forbidden_filtered_before_cap', 'daily_kept', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('forbidden_jobs_crowd_cap'), kinds.join(','));
+  }
+});
+
+test('qa round143: gap fill overruns event is caught', () => {
+  for (const lastReason of ['gap_fill_overrun_event', 'idle_wait_future_release', 'filler_delays_event']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('gap_fill_overruns_event'), kinds.join(','));
+  }
+});
+
+test('qa round143: gap fill on release is fine', () => {
+  for (const lastReason of ['gap_fill_event_on_release', 'filler_fits_gap', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('gap_fill_overruns_event'), kinds.join(','));
+  }
+});
+
+test('qa round144: filler choice wrong is caught', () => {
+  for (const lastReason of ['filler_exceeds_gap_travel', 'filler_farm_ev_beats_reddot', 'forbidden_fills_gap']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('filler_choice_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round144: filler rank-strict is fine', () => {
+  for (const lastReason of ['filler_reddot35_wins', 'filler_fits_travel', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('filler_choice_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round145: filler midgap release missed is caught', () => {
+  for (const lastReason of ['filler_midgap_not_filled', 'filler_start_before_release', 'midgap_idle']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('filler_midgap_release_missed'), kinds.join(','));
+  }
+});
+
+test('qa round145: filler midgap filled is fine', () => {
+  for (const lastReason of ['filler_midgap_filled', 'max_cursor_release', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('filler_midgap_release_missed'), kinds.join(','));
+  }
+});
+
+test('qa round146: EV density ignored is caught', () => {
+  for (const lastReason of ['ev_total_beats_density', 'slow_high_ev_wins', 'aging_cap_exceeded']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('ev_density_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round146: EV density decides is fine', () => {
+  for (const lastReason of ['ev_per_minute_wins', 'fast_job_wins', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('ev_density_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round147: EDF slack ignored is caught', () => {
+  for (const lastReason of ['edf_slack_ignored', 'slack15_not_urgent', 'ev1000_beats_slack5']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('edf_slack_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round147: EDF slack urgent is fine', () => {
+  for (const lastReason of ['slack5_wins_on_time', 'slack15_urgent', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('edf_slack_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round148: slack travel release ignored is caught', () => {
+  for (const lastReason of ['travel_not_in_slack', 'release_not_in_slack', 'distant_job_not_urgent']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('slack_travel_release_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round148: slack travel release counted is fine', () => {
+  for (const lastReason of ['travel_in_slack_urgent', 'release_in_slack', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('slack_travel_release_ignored'), kinds.join(','));
+  }
+});
+
+test('qa round149: serverNow nonmonotonic is caught', () => {
+  for (const lastReason of ['server_now_backwards', 'svrtime_jump_past_plan', 'server_now_nonmonotonic']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('server_now_nonmonotonic'), kinds.join(','));
+  }
+});
+
+test('qa round149: serverNow monotonic is fine', () => {
+  for (const lastReason of ['server_now_monotonic', 'svrtime_fallback_local', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('server_now_nonmonotonic'), kinds.join(','));
+  }
+});
+
+test('qa round150: lease preempt wrong rank is caught', () => {
+  for (const lastReason of ['daily_steals_event_lease', 'event_beats_safety_lease', 'popup_preempts_trial']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('lease_preempt_wrong_rank'), kinds.join(','));
+  }
+});
+
+test('qa round150: lease preempt right rank is fine', () => {
+  for (const lastReason of ['event_preempts_daily', 'safety_preempts_event', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('lease_preempt_wrong_rank'), kinds.join(','));
+  }
+});
+
+test('qa round151: dedupe wrong copy is caught', () => {
+  for (const lastReason of ['dedupe_loose_rank', 'duplicate_counted_twice', 'dedupe_drops_later']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('dedupe_wrong_copy'), kinds.join(','));
+  }
+});
+
+test('qa round151: dedupe tighter copy is fine', () => {
+  for (const lastReason of ['dedupe_tighter_rank', 'duplicate_merged', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('dedupe_wrong_copy'), kinds.join(','));
+  }
+});
+
+test('qa round152: impossible job blocks is caught', () => {
+  for (const lastReason of ['impossible_blocks_daily', 'closed_window_high_rank', 'safety_demoted_impossible']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('impossible_job_blocks'), kinds.join(','));
+  }
+});
+
+test('qa round152: impossible demoted is fine', () => {
+  for (const lastReason of ['impossible_demoted_50', 'safety_kept_rank0', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('impossible_job_blocks'), kinds.join(','));
+  }
+});

@@ -388,3 +388,9 @@ Vòng 130–131: remainingWork rỗng=hết việc, thiếu=chưa rõ;
 context capturedAt/age/stale.
 Vòng 132–133: context buildMismatch; beforeReset qua reset 05:00.
 Vòng 134–135: pack v11; context trust/trustReasons.
+Vòng 136–137: trust cao khi đủ+tươi; quizBankReport nợ auto-save.
+Vòng 138–139: file quiz ít hơn bank vẫn nợ; gap đếm thiếu.
+Vòng 140–141: remainingWork dedupe + sắp rank.
+Vòng 142–143: attemptsLeft 0 loại; pack v12.
+Vòng 144–145: attempts âm loại; rank thiếu xếp cuối.
+Vòng 146–147: label trim/loại khoảng trắng + dedupe sau trim.

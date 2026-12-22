@@ -97,6 +97,12 @@ test('remainingWork reports eligible boss maps', () => {
   assert.ok(team.status().remaining.infeasibleCoverage >= 0, 'infeasible coverage');
   assert.ok(team.status().remaining.reasonCoverage >= 0, 'reason coverage');
   assert.ok(team.status().remaining.idCoverage >= 0, 'id coverage');
+  assert.ok(team.status().remaining.stateCoverage >= 0, 'state coverage');
+  assert.ok(team.status().remaining.labelCoverage >= 0, 'label coverage');
+  assert.ok(team.status().remaining.sourceCoverage >= 0, 'source coverage');
+  assert.ok(team.status().remaining.actorCoverage >= 0, 'actor coverage');
+  assert.ok(team.status().remaining.atCoverage >= 0, 'at coverage');
+  assert.ok(team.status().remaining.ttlCoverage >= 0, 'ttl coverage');
   assert.equal(pend.deadlineMs, now + 120000, 'planner knows invite TTL deadline');
   assert.equal(team.status().pending.leader, '11111', 'scenario: stranger invite ignored, only main accepted');
   assert.equal(team.status().pending.team, 'team9');

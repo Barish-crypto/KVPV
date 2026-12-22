@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 18);
+  assert.equal(r.checks.length, 20);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -634,7 +634,7 @@ test('metaShift boolean', () => {
 });
 
 test('feedHealth label', () => {
-  assert.ok(['ok','noisy','meta-shift','stale','contradiction'].includes(L.plannerFeed([]).feedHealth));
+  assert.ok(['ok','noisy','meta-shift','stale','contradiction','skewed'].includes(L.plannerFeed([]).feedHealth));
 });
 
 test('network-caused fail not learned', () => {
@@ -762,4 +762,20 @@ test('evSkew number', () => {
 
 test('evSkewHigh bool', () => {
   assert.equal(typeof L.plannerFeed([]).evSkewHigh, 'boolean');
+});
+
+test('evQuality label', () => {
+  assert.ok(['few','skewed','ok'].includes(L.plannerFeed([]).evQuality));
+});
+
+test('evQualityChanges count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).evQualityChanges));
+});
+
+test('evQualityFlapping bool', () => {
+  assert.equal(typeof L.plannerFeed([]).evQualityFlapping, 'boolean');
+});
+
+test('journalKinds count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).journalKinds));
 });

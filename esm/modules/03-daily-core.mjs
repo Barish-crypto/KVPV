@@ -2169,8 +2169,9 @@ __esmLocal84=followDaoTri;
     // (complementary to thien_the Sun/Mon/Wed/Fri 21:00); newer servers (day <30)
     // run daily. The schedule/reservation uses the mature days; startDinhCao still
     // enters any day the server itself reports open (dcData().open), so a young
-    // server is not locked out. Restored 2026-12-20: days had been dropped, making
-    // a phantom 21:00 hold every Thien The night (incl. Sunday).
+    // server is not locked out; native eventTimeMatch remains the final gate.
+    // Restored 2026-12-20: days had been dropped, making a phantom 21:00 hold
+    // every Thien The night (incl. Sunday).
     {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], days:[2,4,6], action:'auto', entry:'tranh_ba_dinh_cao', priority:3},
     {key:'tien_ma', name:'Tiên Ma Quyết Chiến', slots:['20:30-20:45'], days:[5], action:'notice', entry:'tien_ma', priority:8},
     {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3], action:'auto', priority:4},
@@ -5459,7 +5460,7 @@ __esmLocal271=reset;
     releaseStaleJob();
     for(const k of Object.keys(blocks))if(blocks[k]<=now())delete blocks[k];
     const hong=job?.type==='honghoang'?hongData():null;
-    const rwAll=remainingWork().items,rwItems=rwAll.filter(i=>i.state==='actionable');
+    const rw=remainingWork(),rwAll=rw.items,rwItems=rwAll.filter(i=>i.state==='actionable');
     const out={running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',
       hongHoangJob:hong?{
         step:job.step,count:hong.count,max:hong.max,
@@ -5509,7 +5510,7 @@ __esmLocal271=reset;
       unknownBlockingTimed:unknownSince.size>0&&rwItems.some(i=>i.rank===5&&i.slackMs<900000),
       timedCrossReset:rwItems.some(i=>i.rank===5&&i.deadlineAt>now()+((300-(vnClock().h*60+vnClock().min)+1440)%1440)*60000),
       redDotCooldownCount:Object.values(redDotNextAt).filter(v=>v>now()).length,
-      summary:`job=${job?.type||'none'} done=${Object.values(completed).reduce((a,b)=>a+b,0)} unknown=${unknownSince.size} urgent=${rwItems.filter(i=>i.slackMs<900000).length} timed=${rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||'none'} ghost=${ghostReleases} health=${unknownSince.size||Object.keys(watchdogFails).length||(job&&now()-job.started>300000)||rwItems.some(i=>i.slackMs<900000)?'warn':'ok'} drift=${serverMs()-Date.now()} unknown=${unknownSince.size} next=${rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||'none'} job=${job?.type||'none'} deferred=${deferredRedDotJob?.type||'none'} close=${((1020-(vnClock().h*60+vnClock().min)+1440)%1440)*60000} reset=${((300-(vnClock().h*60+vnClock().min)+1440)%1440)*60000} done=${Object.values(completed).reduce((a,b)=>a+b,0)} types=${Object.keys(completed).length} act=${rwItems.length} def=${rwAll.filter(i=>i.state==='deferred').length} rw=${rwAll.length} exc=${rwAll.filter(i=>i.state==='excluded').length}`,
+      summary:`job=${job?.type||'none'} done=${Object.values(completed).reduce((a,b)=>a+b,0)} unknown=${unknownSince.size} urgent=${rwItems.filter(i=>i.slackMs<900000).length} timed=${rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||'none'} ghost=${ghostReleases} health=${unknownSince.size||Object.keys(watchdogFails).length||(job&&now()-job.started>300000)||rwItems.some(i=>i.slackMs<900000)?'warn':'ok'} drift=${serverMs()-Date.now()} unknown=${unknownSince.size} next=${rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||'none'} job=${job?.type||'none'} deferred=${deferredRedDotJob?.type||'none'} close=${((1020-(vnClock().h*60+vnClock().min)+1440)%1440)*60000} reset=${((300-(vnClock().h*60+vnClock().min)+1440)%1440)*60000} done=${Object.values(completed).reduce((a,b)=>a+b,0)} types=${Object.keys(completed).length} act=${rwItems.length} def=${rwAll.filter(i=>i.state==='deferred').length} rw=${rwAll.length} exc=${rwAll.filter(i=>i.state==='excluded').length} unk=${rwAll.filter(i=>i.state==='unknown').length} qual=${rw.quality} why=${rw.unknownReason??'none'} ttl=${rw.ttlMs}`,
       health:unknownSince.size||Object.keys(watchdogFails).length||(job&&now()-job.started>300000)||rwItems.some(i=>i.slackMs<900000)?'warn':'ok',
       nextDueInMs:Math.min(...Object.values(due).filter(v=>v>now()),Infinity)===Infinity?null:Math.min(...Object.values(due).filter(v=>v>now()))-now(),
       learnedJobs:learnedDuration.size,
@@ -5520,6 +5521,10 @@ __esmLocal271=reset;
       deferredCount:rwAll.filter(i=>i.state==='deferred').length,
       doneCount:rwAll.filter(i=>i.state==='done').length,
       excludedCount:rwAll.filter(i=>i.state==='excluded').length,
+      unknownRwCount:rwAll.filter(i=>i.state==='unknown').length,
+      rwQuality:rw.quality,
+      rwUnknownReason:rw.unknownReason??null,
+      rwTtlMs:rw.ttlMs,
       urgentCount:rwItems.filter(i=>i.slackMs<900000).length,
       infeasibleCount:rwItems.filter(i=>!i.feasible).length,
       timedOverlap:rwItems.filter(i=>i.rank===5).length,

@@ -623,7 +623,7 @@ test('summary thêm act', () => {
 
 test('tình huống quest kẹt remainingWork: status deferredCount', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /const rwAll=remainingWork\(\)\.items,rwItems=rwAll\.filter\(i=>i\.state==='actionable'\);/);
+  assert.match(fn, /rwItems=rwAll\.filter\(i=>i\.state==='actionable'\)/);
   assert.match(fn, /deferredCount:rwAll\.filter\(i=>i\.state==='deferred'\)\.length,/);
 });
 
@@ -649,7 +649,48 @@ test('tình huống reset sát: status excludedCount', () => {
 
 test('summary thêm exc', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /rw=\$\{rwAll\.length\} exc=\$\{rwAll\.filter\(i=>i\.state==='excluded'\)\.length\}`/);
+  assert.match(fn, /rw=\$\{rwAll\.length\} exc=\$\{rwAll\.filter\(i=>i\.state==='excluded'\)\.length\} unk=/);
+});
+
+test('tình huống quest unknown map: status unknownRwCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /unknownRwCount:rwAll\.filter\(i=>i\.state==='unknown'\)\.length,/);
+});
+
+test('summary thêm unk', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /exc=\$\{rwAll\.filter\(i=>i\.state==='excluded'\)\.length\} unk=\$\{rwAll\.filter\(i=>i\.state==='unknown'\)\.length\} qual=/);
+});
+
+test('tình huống daily nhường big event: status rwQuality', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /const rw=remainingWork\(\),rwAll=rw\.items,/);
+  assert.match(fn, /rwQuality:rw\.quality,/);
+});
+
+test('summary thêm qual', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /unk=\$\{rwAll\.filter\(i=>i\.state==='unknown'\)\.length\} qual=\$\{rw\.quality\} why=/);
+});
+
+test('tình huống panel thí luyện: status rwUnknownReason', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rwUnknownReason:rw\.unknownReason\?\?null,/);
+});
+
+test('summary thêm why', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /qual=\$\{rw\.quality\} why=\$\{rw\.unknownReason\?\?'none'\} ttl=/);
+});
+
+test('tình huống reset giữa chừng: status rwTtlMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rwTtlMs:rw\.ttlMs,/);
+});
+
+test('summary thêm ttl', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /why=\$\{rw\.unknownReason\?\?'none'\} ttl=\$\{rw\.ttlMs\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

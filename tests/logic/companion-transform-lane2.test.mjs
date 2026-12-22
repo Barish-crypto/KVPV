@@ -625,3 +625,32 @@ test('warcraft basic pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
   assert.match(src, /warcraft/);
 });
+
+test('ride basic pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /3614/);
+});
+
+test('thanthu basic pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /7701/);
+});
+
+test('transform basic pin', () => {
+  assert.match(transformSrc, /transform|huanhua/);
+});
+
+test('pet event pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /pet/);
+});
+
+test('fuwa event pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /fuwa/);
+});
+
+test('ride event pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /ride/);
+});

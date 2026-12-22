@@ -202,7 +202,7 @@ __esmLocal12=stop;
 W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,beatableCount:(()=>{const l=model()?.getFightInfo?.(),tp=Number(model()?.getTotalFightVal?.());
  if(!Array.isArray(l)||!(tp>0))return 0;
  return l.filter(x=>Array.isArray(x)&&Number(x[3])===0&&Number(x[1])<tp).length;})(),
-teamPower:model()?.getTotalFightVal?.()??null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,
+remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,
 freeRefreshInSec:(()=>{const t=Number(model()?.getRefFightCtDown?.()),svr=Number(W._Sa?.svrTime);
  return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,t-svr):null;})(),
 turnRestoreInSec:(()=>{const t=Number(model()?.getFightFlushTime?.()),svr=Number(W._Sa?.svrTime);
@@ -253,6 +253,9 @@ confidence:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'high':S.outco
 readinessScore:Math.round((Math.min(100,S.outcomes.wins/3*100)+((S.outcomes.wins+S.outcomes.losses)?S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*100:0))/2),
 plannerAction:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'run':S.outcomes.wins>=3?'learn_losses':'collect_wins',
 nextStep:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'fight_weaker':S.outcomes.wins>=3?'skip_bad_tiers':'fight_weakest',
+blocker:S.outcomes.wins<3?'wins_too_few':S.outcomes.wins<S.outcomes.losses?'losses_exceed_wins':null,
+plannerPriority:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?10:35,
+urgency:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'mid':'low',
 plannerTier:S.outcomes.wins>=3&&S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)>=0.75?'high':S.outcomes.wins>=3?'mid':'low',
 plannerScore:S.outcomes.wins>=3?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*100):0,
 plannerReady:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses,

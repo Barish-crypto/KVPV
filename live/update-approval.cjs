@@ -51,7 +51,7 @@ function approvalDecision({ remoteHead, env = {}, approvedFileContent = '', now 
   if (autoOptIn === true && String(env.KVPV_UPDATE_AUTO || '') !== '0') return { approved: true, via: 'auto_opt_in_file' };
   if (shaMatches(env.KVPV_APPROVED_UPDATE, remoteHead)) return { approved: true, via: 'env_approved_sha' };
   for (const raw of String(approvedFileContent || '').replace(/[\0\uFFFD]/g, '').split(/\r?\n/)) {
-    const line = raw.trim();
+    const line = raw.trim().replace(/^["'“”‘’]|["'“”‘’.;,]$/g, '');
     const at = line.indexOf('@');
     const sha = at >= 0 ? line.slice(0, at) : line;
     if (!shaMatches(sha, remoteHead)) continue;
@@ -94,7 +94,7 @@ function readAutoOptIn(root) {
   // TAT_TU_CAP_NHAT.bat writes 0/off; BAT_BAT writes 1. Missing file = ON.
   // It lives in .git/ so a merged commit cannot plant or flip it.
   try {
-    const first = fs.readFileSync(autoUpdateFile(root), 'utf8').replace(/^\uFEFF/, '').replace(/[\0\uFFFD]/g, '').trim().split(/\s+/)[0].toLowerCase();
+    const first = fs.readFileSync(autoUpdateFile(root), 'utf8').replace(/^\uFEFF/, '').replace(/[\0\uFFFD]/g, '').trim().split(/\s+/)[0].replace(/^["'“”‘’]|["'“”‘’.;,]$/g, '').toLowerCase();
     return !(first === '0' || first === 'off' || first === 'no' || first === 'false' || first === 'tat');
   } catch (_) { return true; }
 }

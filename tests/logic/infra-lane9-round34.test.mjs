@@ -13,5 +13,5 @@ test('observeCast counts matches without allocating', () => {
   const src = fs.readFileSync(path.join(ROOT, 'esm/modules/00-skill-async-observer.mjs'), 'utf8');
   assert.equal((src.match(/const matches=verify\.pending\.filter/g) ?? []).length, 0);
   assert.match(src, /let matchCount=0;/);
-  assert.match(src, /if\(matchCount>1\)verify\.ambiguous\+\+;/);
+  assert.match(src, /if\(matchCount>1\)verify\.ambiguous = Math\.min\(verify\.ambiguous \+ 1, 1e9\);/);
 });

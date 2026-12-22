@@ -962,3 +962,51 @@ test('vòng 196: aux không trùng', () => {
   const { AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
   assert.equal(new Set(AUX_ANCHORS).size, AUX_ANCHORS.length);
 });
+
+test('vòng 197: COVERED keys unique', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  const k = Object.keys(COVERED);
+  assert.equal(new Set(k).size, k.length);
+});
+
+test('vòng 198: TAIL_RISK keys unique', () => {
+  const { TAIL_RISK } = require('../../scripts/native-diff.cjs');
+  const k = Object.keys(TAIL_RISK);
+  assert.equal(new Set(k).size, k.length);
+});
+
+test('vòng 199: COVERED + TAIL = 335 đường (census 2026-12-22 lane16)', () => {
+  const { COVERED, TAIL_RISK } = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.keys(COVERED).length + Object.keys(TAIL_RISK).length, 335);
+});
+
+test('vòng 201: COVERED và TAIL không giao nhau', () => {
+  const { COVERED, TAIL_RISK } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(TAIL_RISK)) assert.ok(!(k in COVERED));
+});
+
+test('vòng 202: TAIL_REASONS không giao COVERED', () => {
+  const { COVERED, TAIL_REASONS } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(TAIL_REASONS)) assert.ok(!(k in COVERED));
+});
+
+test('vòng 203: TAIL_EVIDENCE subset TAIL', () => {
+  const { TAIL_EVIDENCE, TAIL_RISK } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(TAIL_EVIDENCE)) assert.ok(k in TAIL_RISK);
+});
+
+test('vòng 204: ANCHOR_FREQ keys subset ANCHORS', () => {
+  const { ANCHOR_FREQ, ANCHORS } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(ANCHOR_FREQ)) assert.ok(ANCHORS.includes(k));
+});
+
+test('vòng 205: BARE_FREQ keys subset BARE', () => {
+  const { BARE_FREQ, BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(BARE_FREQ)) assert.ok(BARE_CONTRACTS.includes(k));
+});
+
+test('vòng 206: ANCHOR_GROUPS values subset ANCHORS', () => {
+  const { ANCHOR_GROUPS, ANCHORS } = require('../../scripts/native-diff.cjs');
+  for (const v of Object.values(ANCHOR_GROUPS))
+    for (const k of v) assert.ok(ANCHORS.includes(k));
+});

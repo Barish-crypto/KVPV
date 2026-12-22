@@ -468,7 +468,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 11;
+export const INTEGRATION_VERSION = 12;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -553,7 +553,7 @@ export function buildIntegrationPack() {
       ranks: 'rankDeltas — leo/tụt hạng theo module bounded 16',
       attendance: 'attendanceRate(csv) — chuyên cần từ độ phủ sổ',
       planner: 'plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)',
-      scenarios: 'confidence + cảnh báo tình huống v68-133 + liveDebt + context 7 lớp: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
+      scenarios: 'confidence + cảnh báo tình huống v68-142 + liveDebt + context 7 lớp + quiz: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
       principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [
@@ -1590,10 +1590,10 @@ export function contextSnapshot(input = {}, { now = Date.now(), staleMs = 60000,
     map: { mapId: ctxNum(map.mapId ?? map.curSceneId), mapType: typeof map.mapType === 'string' ? map.mapType.slice(0, 64) : null,
       lease: typeof map.lease === 'string' ? map.lease.slice(0, 64) : null },
     time: { serverTime: ctxNum(time.serverTime), nextResetAt: ctxNum(time.nextResetAt), nextEventAt: ctxNum(time.nextEventAt) },
-    remainingWork: work === null ? null : work.map((w) => ({
-      label: String(w?.label ?? '').slice(0, 120), rank: ctxNum(w?.rank),
+    remainingWork: work === null ? null : [...new Map(work.map((w) => ({
+      label: String(w?.label ?? '').trim().slice(0, 120), rank: ctxNum(w?.rank),
       attemptsLeft: ctxNum(w?.attemptsLeft), reason: typeof w?.reason === 'string' ? w.reason.slice(0, 120) : null,
-    })).filter((w) => w.label),
+    })).filter((w) => w.label && !(w.attemptsLeft !== null && w.attemptsLeft <= 0)).map((w) => [w.label, w])).values()].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)),
     party: { mainOnline: typeof party.mainOnline === 'boolean' ? party.mainOnline : null,
       altOnline: typeof party.altOnline === 'boolean' ? party.altOnline : null },
     risk: { spendHalt: typeof risk.spendHalt === 'boolean' ? risk.spendHalt : null,
@@ -1634,6 +1634,17 @@ export function contextReport(input = {}) {
     stale === null ? 'Độ tươi: chưa rõ (thiếu capturedAt)' : stale ? `Độ tươi: CŨ ${Math.round(ageMs / 1000)}s` : 'Độ tươi: mới',
   ];
   return lines.join('\n');
+}
+
+// Quiz bank: chỉ đáp án server-confirmed mới tính; chưa nối file
+// auto-save là nợ live, không coi là đã sao lưu.
+export function quizBankReport({ confirmed = null, fileConnected = null, fileCount = null } = {}) {
+  const c = ctxNum(confirmed);
+  const fc = ctxNum(fileCount);
+  const debt = fileConnected === true && fc !== null && c !== null && fc >= c ? null
+    : { label: 'quiz bank auto-save file', status: 'local' };
+  return { confirmed: c, fileConnected: typeof fileConnected === 'boolean' ? fileConnected : null,
+    fileCount: fc, gap: c !== null && fc !== null ? Math.max(0, c - fc) : null, backedUp: debt === null, liveDebt: debt };
 }
 
 // CLI: node prototype/lane17-data/event-adapters.mjs <file.json>

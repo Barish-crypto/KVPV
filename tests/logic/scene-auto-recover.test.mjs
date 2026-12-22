@@ -81,6 +81,7 @@ test('scene labels verified only, 2616 type49 explicit unknown', () => {
   assert.equal(guard.sceneLabel(9999, 77).kind, 'unknown_type77');
   assert.equal(guard.sceneLabel(2998, 35).label, 'Map mặc định #2998 type35');
   assert.equal(guard.sceneLabel(2990, 35).label, 'Map mặc định #2990 type35');
+  assert.equal(typeof guard.plannerJobsSummary(), 'string');
 });
 
 test('autoRecover self-exits a no-touch map', () => {

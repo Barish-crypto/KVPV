@@ -683,6 +683,69 @@ function classify(harness, snapshot) {
   if (/aging_out_of_range|waiting_since_future_aging|negative_ev_beats_positive/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'planner_aging_out_of_range',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Planner cap-safety invariant: 1000-job flood, 256 cap after
+  // rank sort, rank0 finite not falsy. Trailing safety dropped
+  // by cap-before-sort is failure.
+  if (/cap_dropped_safety|safety_trailing_dropped|rank0_falsy_dropped/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_cap_dropped_safety',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Forbidden-cap invariant: 300 policy-forbidden rank0 jobs
+  // filtered before cap, excluded capped 256, daily not crowded.
+  if (/forbidden_crowd_daily|forbidden_occupy_cap|excluded_uncapped/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'forbidden_jobs_crowd_cap',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Gap-fill invariant: lower-rank filler finishing before rank5
+  // release fills idle, event starts exactly at release. Filler
+  // overrunning event or idle waiting is failure.
+  if (/gap_fill_overrun_event|idle_wait_future_release|filler_delays_event/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'gap_fill_overruns_event',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Filler choice invariant: duration+travel exceeding gap not
+  // used; tighter rank wins (red-dot35 over farm40 EV1000);
+  // forbidden never fills.
+  if (/filler_exceeds_gap_travel|filler_farm_ev_beats_reddot|forbidden_fills_gap/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'filler_choice_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Filler mid-gap release invariant: release 1m duration 2m
+  // event 5m fills from max(cursor,release) finishing before event.
+  if (/filler_midgap_not_filled|filler_start_before_release|midgap_idle/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'filler_midgap_release_missed',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // EV density invariant: same rank, EV-per-minute decides;
+  // fast job beats slower higher total EV. Aging cap 1.5x.
+  if (/ev_total_beats_density|slow_high_ev_wins|aging_cap_exceeded/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'ev_density_ignored',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // EDF slack invariant: 5m slack beats 20 EV1000 jobs, slack
+  // exactly 15m urgent inclusive, 16m not urgent EV density wins.
+  if (/edf_slack_ignored|slack15_not_urgent|ev1000_beats_slack5/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'edf_slack_ignored',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Slack travel/release invariant: travel 1m slack16->15 urgent,
+  // future release counts into slack (5+5 vs deadline25 =15).
+  if (/travel_not_in_slack|release_not_in_slack|distant_job_not_urgent/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'slack_travel_release_ignored',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // ServerNow monotonic invariant: svrTime jumping backwards on
+  // reconnect must not schedule into past; diverge >30d fallback.
+  if (/server_now_backwards|svrtime_jump_past_plan|server_now_nonmonotonic/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'server_now_nonmonotonic',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Lease preempt invariant: event5 preempts daily ui, safety0
+  // preempts event5 scene, popup10 cannot preempt trial6.
+  if (/daily_steals_event_lease|event_beats_safety_lease|popup_preempts_trial/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'lease_preempt_wrong_rank',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Dedupe invariant: duplicate job two tabs keeps tighter rank/
+  // higher EV/deadline, not drop later report or count twice.
+  if (/dedupe_loose_rank|duplicate_counted_twice|dedupe_drops_later/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'dedupe_wrong_copy',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Impossible job invariant: closed window demoted rank50 except
+  // safety0, cannot block salvageable daily despite high EV.
+  if (/impossible_blocks_daily|closed_window_high_rank|safety_demoted_impossible/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'impossible_job_blocks',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

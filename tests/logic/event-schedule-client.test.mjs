@@ -33,7 +33,7 @@ function scheduleRows(src) {
 
 // key -> [slots/instants, days|null=daily]; JS days 0=Sun..6=Sat.
 const EXPECTED = {
-  dao_nguyen: [['19:00-19:30'], [0, 1, 3, 4, 5]],
+  dao_nguyen: [['19:00-19:30'], [0, 1, 3, 5]],
   tien_phuc: [['15:00', '15:30', '18:00', '18:30', '23:00'], null],
   tien_ton: [['19:30-19:45'], null],
   diet_tho_hao: [['20:00-20:30'], [4, 5, 6]],

@@ -9,5 +9,5 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 test('lane8 aggregate has plannerTqBusy', () => {
-  assert.match(farm, /lane8:\{plannerTqBusy:plannerNextActionText\(\)==='tq_busy',tqBusy:/);
+  assert.match(farm, /lane8:\{farmStateLabel:.*farmState:.*farmYielding:.*farmYieldReason:.*tqDiagnosis:.*plannerTqBusy:plannerNextActionText\(\)==='tq_busy',tqBusy:/);
 });

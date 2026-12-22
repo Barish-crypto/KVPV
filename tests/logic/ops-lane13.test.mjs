@@ -1409,3 +1409,75 @@ test('round137 scenario: UTF-16 node-path still valid', () => {
 test('round138 scenario: Launcher strips NUL from node-path', () => {
   assert.ok(read('edge-addon/native/Launcher.cs').includes("Replace(\"\\0\",\"\")"));
 });
+
+test('round139 scenario: quoted node-path still valid', () => {
+  const { nodePathDecision } = require('../../live/ops-state.cjs');
+  assert.equal(nodePathDecision('"C:\\node\\node.exe"', true).ok, true);
+});
+
+test('round140 scenario: Launcher trims quotes from node-path', () => {
+  assert.ok(read('edge-addon/native/Launcher.cs').includes("Trim('\"',"));
+});
+
+test('round141 scenario: quoted kill switch still blocks', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-ks-'));
+  fs.mkdirSync(path.join(root, '.git'));
+  fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), '"off"');
+  assert.equal(require('../../live/update-approval.cjs').readAutoOptIn(root), false);
+});
+
+test('round142 scenario: quoted approval line still matches', () => {
+  const { approvalDecision } = require('../../live/update-approval.cjs');
+  const sha = 'b'.repeat(40);
+  assert.equal(approvalDecision({ remoteHead: sha, approvedFileContent: '"' + sha + '"' }).approved, true);
+});
+
+test('round143 scenario: single-quoted approval matches', () => {
+  const { approvalDecision } = require('../../live/update-approval.cjs');
+  const sha = 'c'.repeat(40);
+  assert.equal(approvalDecision({ remoteHead: sha, approvedFileContent: "'" + sha + "'" }).approved, true);
+});
+
+test('round144 scenario: single-quoted kill switch and node-path', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-ks-'));
+  fs.mkdirSync(path.join(root, '.git'));
+  fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), "'off'");
+  assert.equal(require('../../live/update-approval.cjs').readAutoOptIn(root), false);
+  assert.equal(require('../../live/ops-state.cjs').nodePathDecision("'C:\\node\\node.exe'", true).ok, true);
+});
+
+test('round145 scenario: Launcher trims single quotes', () => {
+  assert.ok(read('edge-addon/native/Launcher.cs').includes("','"));
+});
+
+test('round146 scenario: smart-quoted kill switch blocks', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-ks-'));
+  fs.mkdirSync(path.join(root, '.git'));
+  fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), '“off”');
+  assert.equal(require('../../live/update-approval.cjs').readAutoOptIn(root), false);
+});
+
+test('round147 scenario: smart-quoted node-path valid', () => {
+  assert.equal(require('../../live/ops-state.cjs').nodePathDecision('“C:\\node\\node.exe”', true).ok, true);
+});
+
+test('round148 scenario: Launcher trims smart quotes', () => {
+  assert.ok(read('edge-addon/native/Launcher.cs').includes('“'));
+});
+
+test('round149 scenario: kill switch trailing punctuation blocks', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-ks-'));
+  fs.mkdirSync(path.join(root, '.git'));
+  fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), 'off.');
+  assert.equal(require('../../live/update-approval.cjs').readAutoOptIn(root), false);
+});
+
+test('round150 scenario: approval trailing punctuation matches', () => {
+  const { approvalDecision } = require('../../live/update-approval.cjs');
+  const sha = 'd'.repeat(40);
+  assert.equal(approvalDecision({ remoteHead: sha, approvedFileContent: sha + '.' }).approved, true);
+});

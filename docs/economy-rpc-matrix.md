@@ -544,3 +544,51 @@ Bảo đảm cường hoá KNB: không.
 ## Tình huống 148
 
 Chuyển cường hoá: không tự làm.
+
+## Tình huống 149
+
+Tẩy luyện: không tự làm.
+
+## Tổng kết 150 vòng
+
+Pin 54/54.
+
+## Tình huống 151
+
+Thức tỉnh: không tự làm.
+
+## Tình huống 152
+
+Refine ngoại trang no-touch.
+
+## Tình huống 153
+
+Nuôi pet đan hiếm: giữ.
+
+## Tình huống 154
+
+Sinh sản: no-touch.
+
+## Tình huống 155
+
+Hợp thể pet: không tự làm.
+
+## Tình huống 156
+
+Nâng ngự thú thiếu đan: chờ.
+
+## Tình huống 157
+
+Nâng cánh: không mua lông.
+
+## Tình huống 158
+
+Danh hiệu: không tự nâng.
+
+## Tình huống 159
+
+Pháp bảo: sender cũ tắt.
+
+## Tình huống 160
+
+Phệ hồn: không tự ăn đồ.

@@ -1038,3 +1038,47 @@ test('context: stale after 60s', () => {
   assert.equal(bm.contextSummary({capturedAt:0,now:1000}).stale,false);
   assert.equal(bm.contextSummary({}).stale,null);
 });
+
+test('context: spendHalt blocks costly next', () => {
+  const r=bm.contextSummary({risk:{spendHalt:true},remainingWork:[{id:'buy',rank:5,cost:10},{id:'daily',rank:30,cost:0}]});
+  assert.equal(r.next.id,'daily');
+});
+
+test('context: trust high only complete fresh', () => {
+  const full={character:{},map:{},time:{},remainingWork:[],team:{},risk:{},learning:{},capturedAt:0,now:1000};
+  assert.equal(bm.contextSummary(full).trust,'high');
+  assert.equal(bm.contextSummary({...full,now:999999}).trust,'low');
+  assert.equal(bm.contextSummary({character:{}}).trust,'low');
+});
+
+test('context: alt offline blocks pair next', () => {
+  const work=[{id:'exp_pair',rank:5,needsPair:true},{id:'daily',rank:30}];
+  assert.equal(bm.contextSummary({team:{altOnline:false},remainingWork:work}).next.id,'daily');
+  assert.equal(bm.contextSummary({team:{altOnline:true},remainingWork:work}).next.id,'exp_pair');
+});
+
+test('context: main offline blocks pair next', () => {
+  const work=[{id:'pair',rank:5,needsPair:true},{id:'daily',rank:30}];
+  assert.equal(bm.contextSummary({team:{mainOnline:false,altOnline:true},remainingWork:work}).next.id,'daily');
+});
+
+test('context: bag full promotes smelt rank7', () => {
+  const work=[{id:'smelt',rank:35},{id:'daily',rank:30}];
+  assert.equal(bm.contextSummary({character:{bagFree:3},remainingWork:work}).next.id,'smelt');
+  assert.equal(bm.contextSummary({character:{bagFree:20},remainingWork:work}).next.id,'daily');
+});
+
+test('context: dead character no next', () => {
+  assert.equal(bm.contextSummary({character:{hp:0},remainingWork:[{id:'daily',rank:30}]}).next,null);
+});
+
+test('context: unknown map blocks farm next', () => {
+  const work=[{id:'farm',rank:40},{id:'daily',rank:30}];
+  assert.equal(bm.contextSummary({map:{known:false},remainingWork:work}).next.id,'daily');
+  assert.equal(bm.contextSummary({map:{known:false},remainingWork:[{id:'farm',rank:40}]}).next,null);
+});
+
+test('context: attempts exhausted not next', () => {
+  const work=[{id:'trial',rank:6,attemptsLeft:0},{id:'daily',rank:30,attemptsLeft:1}];
+  assert.equal(bm.contextSummary({remainingWork:work}).next.id,'daily');
+});

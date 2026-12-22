@@ -5,7 +5,7 @@ import {
   dedupeEvents, eventsFromFreezeHeal, eventsFromOpsState,
   eventsFromSpendHalt, regressionByBuild, shadowLearningFeed,
 } from '../../prototype/lane17-data/event-adapters.mjs';
-import { contextSnapshot, contextReport } from '../../prototype/lane17-data/event-adapters.mjs';
+import { contextSnapshot, contextReport, quizBankReport } from '../../prototype/lane17-data/event-adapters.mjs';
 import { demoInput, summarizeProgress } from '../../prototype/lane17-data/progress-ledger.mjs';
 
 const NOW = Date.parse('2026-12-20T12:00:00+07:00');
@@ -731,7 +731,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 11);
+  assert.equal(pack.version, 12);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -1110,12 +1110,12 @@ test('scenario session across reset: online hours split, not doubled', () => {
 
 test('integration pack v6 catalogs scenario confidence warnings', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 11);
+  assert.equal(pack.version, 12);
   assert.match(pack.api.scenarios, /confidence/);
 });
 
 test('integration pack v7 at round 100', () => {
-  assert.equal(buildIntegrationPack().version, 11);
+  assert.equal(buildIntegrationPack().version, 12);
 });
 
 test('scenario CSV future day warns clock skew', () => {
@@ -1202,7 +1202,7 @@ test('scenario forecast negative power days do not invert ETA range', () => {
 });
 
 test('integration pack v8 at round 110', () => {
-  assert.equal(buildIntegrationPack().version, 11);
+  assert.equal(buildIntegrationPack().version, 12);
 });
 
 test('scenario weekly brief empty CSV no undefined', () => {
@@ -1258,7 +1258,7 @@ test('scenario liveDebt duplicate label keeps highest status', () => {
 });
 
 test('integration pack v9 at round 118', () => {
-  assert.equal(buildIntegrationPack().version, 11);
+  assert.equal(buildIntegrationPack().version, 12);
 });
 
 test('scenario liveDebt since preserved', () => {
@@ -1317,7 +1317,7 @@ test('scenario verdict states overdue debt count', () => {
 });
 
 test('integration pack v10 at round 127', () => {
-  assert.equal(buildIntegrationPack().version, 11);
+  assert.equal(buildIntegrationPack().version, 12);
 });
 
 test('context snapshot 7 layers + missing report', () => {
@@ -1368,7 +1368,7 @@ test('context captured before 05:00 reset flagged', () => {
 });
 
 test('integration pack v11 at round 134', () => {
-  assert.equal(buildIntegrationPack().version, 11);
+  assert.equal(buildIntegrationPack().version, 12);
 });
 
 test('context trust low when stale/missing', () => {
@@ -1377,4 +1377,81 @@ test('context trust low when stale/missing', () => {
   assert.equal(out.trust, 'thấp');
   assert.ok(out.trustReasons.includes('stale'));
   assert.ok(out.trustReasons.includes('missing'));
+});
+
+test('context trust high when complete and fresh', () => {
+  const now = Date.parse('2026-12-22T17:20:00+07:00');
+  const out = contextSnapshot({
+    capturedAt: now - 5000, build: 'b1',
+    character: { level: 90, power: 1, hpPct: 100, bagFree: 1, knb: 0 },
+    map: { mapId: 1, mapType: 'world', lease: 'farm' },
+    time: { serverTime: now, nextResetAt: now + 1, nextEventAt: now + 2 },
+    remainingWork: [], party: { mainOnline: true, altOnline: false },
+    risk: { spendHalt: false, noTouch: [] }, learning: { confirmed: 1, failed: 0 },
+  }, { now, expectedBuild: 'b1' });
+  assert.equal(out.trust, 'cao');
+  assert.deepEqual(out.trustReasons, []);
+  assert.equal(out.completenessPct, 100);
+});
+
+test('quiz bank unconnected file is live debt', () => {
+  const out = quizBankReport({ confirmed: 321, fileConnected: false });
+  assert.equal(out.backedUp, false);
+  assert.equal(out.liveDebt.status, 'local');
+  assert.equal(quizBankReport({ confirmed: 321, fileConnected: true, fileCount: 321 }).backedUp, true);
+});
+
+test('quiz bank file fewer than bank still debt', () => {
+  const out = quizBankReport({ confirmed: 321, fileConnected: true, fileCount: 300 });
+  assert.equal(out.backedUp, false);
+});
+
+test('quiz bank gap count', () => {
+  assert.equal(quizBankReport({ confirmed: 321, fileConnected: true, fileCount: 300 }).gap, 21);
+  assert.equal(quizBankReport({ confirmed: 321 }).gap, null);
+});
+
+test('context remainingWork dedupe by label', () => {
+  const out = contextSnapshot({ remainingWork: [
+    { label: 'daily', rank: 30 }, { label: 'daily', rank: 30 }, { label: 'farm', rank: 40 },
+  ] });
+  assert.equal(out.snapshot.remainingWork.length, 2);
+});
+
+test('context remainingWork sorted by rank', () => {
+  const out = contextSnapshot({ remainingWork: [
+    { label: 'farm', rank: 40 }, { label: 'thí luyện', rank: 6 }, { label: 'daily', rank: 30 },
+  ] });
+  assert.equal(out.snapshot.remainingWork[0].label, 'thí luyện');
+});
+
+test('context remainingWork attemptsLeft zero removed', () => {
+  const out = contextSnapshot({ remainingWork: [
+    { label: 'thí luyện', rank: 6, attemptsLeft: 0 }, { label: 'daily', rank: 30, attemptsLeft: 2 },
+  ] });
+  assert.deepEqual(out.snapshot.remainingWork.map((w) => w.label), ['daily']);
+});
+
+test('integration pack v12 at round 143', () => {
+  assert.equal(buildIntegrationPack().version, 12);
+});
+
+test('context remainingWork negative attempts removed', () => {
+  const out = contextSnapshot({ remainingWork: [{ label: 'a', attemptsLeft: -1 }, { label: 'b' }] });
+  assert.deepEqual(out.snapshot.remainingWork.map((w) => w.label), ['b']);
+});
+
+test('context remainingWork missing rank sorts last', () => {
+  const out = contextSnapshot({ remainingWork: [{ label: 'unknown' }, { label: 'daily', rank: 30 }] });
+  assert.equal(out.snapshot.remainingWork[1].label, 'unknown');
+});
+
+test('context remainingWork whitespace label removed', () => {
+  const out = contextSnapshot({ remainingWork: [{ label: '   ' }, { label: ' daily ' }] });
+  assert.deepEqual(out.snapshot.remainingWork.map((w) => w.label), ['daily']);
+});
+
+test('context remainingWork trim dedupe', () => {
+  const out = contextSnapshot({ remainingWork: [{ label: 'daily' }, { label: ' daily ' }] });
+  assert.equal(out.snapshot.remainingWork.length, 1);
 });

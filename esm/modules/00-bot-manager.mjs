@@ -722,9 +722,9 @@ function contextSummary(ctx={}){
   const present=CONTEXT_LAYERS.filter(k=>ctx[k]!=null&&ctx[k]!==false);
   const missing=CONTEXT_LAYERS.filter(k=>!present.includes(k));
   const work=Array.isArray(ctx.remainingWork)?ctx.remainingWork:[];
-  const actionable=work.filter(w=>w&&w.actionable!==false&&w.policyAllowed!==false);
-  const next=[...actionable].sort((a,b)=>(a.rank??50)-(b.rank??50)||(b.ev??0)-(a.ev??0))[0]||null;
-  return {layers:CONTEXT_LAYERS,present,missing,coverage:present.length/CONTEXT_LAYERS.length,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt>60000:null,
+  const halt=!!(ctx.risk&&ctx.risk.spendHalt);const altOff=ctx.team&&(ctx.team.altOnline===false||ctx.team.mainOnline===false);const bagFull=ctx.character&&Number.isFinite(ctx.character.bagFree)&&ctx.character.bagFree<=5;const dead=ctx.character&&(ctx.character.dead||ctx.character.hp===0);const mapUnknown=ctx.map&&(ctx.map.known===false||ctx.map.unknown);const actionable=dead?[]:work.filter(w=>w&&w.actionable!==false&&w.policyAllowed!==false&&!(halt&&w.cost>0)&&!(altOff&&w.needsPair)&&!(mapUnknown&&w.id==='farm')&&!(Number.isFinite(w.attemptsLeft)&&w.attemptsLeft<=0));
+  const next=[...actionable].sort((a,b)=>(((bagFull&&a.id==='smelt')?7:(a.rank??50))-((bagFull&&b.id==='smelt')?7:(b.rank??50)))||(b.ev??0)-(a.ev??0))[0]||null;
+  return {layers:CONTEXT_LAYERS,present,missing,coverage:present.length/CONTEXT_LAYERS.length,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt>60000:null,trust:(present.length===7&&!(Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>60000))?'high':'low',
     next:next?{id:next.id??null,rank:next.rank??50,ev:next.ev??null}:null,
     waiting:work.filter(w=>w&&w.actionable===false).map(w=>({id:w.id??null,reason:w.reason??'waiting'})).slice(0,8)};
 }
@@ -1262,16 +1262,16 @@ function delegate(roleOrId, task) {
     break;
   }
   if (!chosen) {
-    for (const spec of eligible) spec.rejected++;
+    for (const spec of eligible) spec.rejected = Math.min(spec.rejected + 1, 1e9);
     counters.rejected = Math.min(counters.rejected + 1, 1e9);
     record({by: null, role, kind, ok: false, reason: 'specialist-busy'});
     return {ok: false, reason: 'specialist-busy', role};
   }
-  const taskId = ++seq;
+  const taskId = (seq = seq >= 1e9 ? 1 : seq + 1);
   chosen.lastStartAt = now;
   // Reserve capacity before running the handler: a handler that delegates
   // re-entrantly must see this task as active, not slip past capacity.
-  chosen.active++;
+  chosen.active = Math.min(chosen.active + 1, 1e9);
   inflight.set(taskId, {id: chosen.id, role: chosen.role, kind, startedAt: now});
   let result;
   try {
@@ -1282,7 +1282,7 @@ function delegate(roleOrId, task) {
     result = attrWith(chosen.id, kind, () => chosen.handle(task));
   } catch (error) {
     if (inflight.delete(taskId)) chosen.active = Math.max(0, chosen.active - 1);
-    chosen.failed++;
+    chosen.failed = Math.min(chosen.failed + 1, 1e9);
     counters.failed = Math.min(counters.failed + 1, 1e9);
     record({taskId, by: chosen.id, role: chosen.role, kind, ok: false, reason: 'handler-error'});
     return {ok: false, reason: 'handler-error', role: chosen.role, by: chosen.id,
@@ -1294,7 +1294,7 @@ function delegate(roleOrId, task) {
     return {ok: true, accepted: true, deferred: true, by: chosen.id, role: chosen.role, kind, taskId};
   }
   if (inflight.delete(taskId)) chosen.active = Math.max(0, chosen.active - 1);
-  chosen.done++;
+  chosen.done = Math.min(chosen.done + 1, 1e9);
   counters.completed = Math.min(counters.completed + 1, 1e9);
   record({taskId, by: chosen.id, role: chosen.role, kind, deferred: false, ok: result?.ok !== false});
   return {ok: true, accepted: true, deferred: false, by: chosen.id, role: chosen.role,
@@ -1309,7 +1309,7 @@ function finish(taskId, result) {
   inflight.delete(taskId);
   const ok = result?.ok !== false;
   if (spec) {
-    if (ok) spec.done++; else spec.failed++;
+    if (ok) spec.done = Math.min(spec.done + 1, 1e9); else spec.failed = Math.min(spec.failed + 1, 1e9);
   }
   if (ok) counters.completed = Math.min(counters.completed + 1, 1e9); else counters.failed = Math.min(counters.failed + 1, 1e9);
   record({taskId, by: item.id, role: item.role, kind: item.kind, deferred: false, ok});
@@ -1419,7 +1419,7 @@ function sweepNet(now) {
   if (now - netWatch.lastReconnectAt < Math.min(600000, 60000 * 2 ** Math.max(0, netWatch.attempts - 1))) return;
   if (W.__KVPV_UNIVERSAL_HALTED === true || W.KVPV_ENTRY_POLICY?.manual === true) return;
   netWatch.lastReconnectAt = now;
-  netWatch.attempts++;
+  netWatch.attempts = Math.min(netWatch.attempts + 1, 1e9);
   let ok = true;
   try { ins.reconnect(); netWatch.lastError = ''; }
   catch (error) { ok = false; netWatch.lastError = String(error?.message ?? error).slice(0, 160); }
@@ -1526,8 +1526,8 @@ function healthSweep(now = Date.now()) {
     if (entry.backoffUntil - now > 600000) entry.backoffUntil = now;
     if (!desired) { entry.lastBeatAt = now; continue; }
     if (now - entry.lastBeatAt <= entry.staleMs || now < entry.backoffUntil) continue;
-    entry.failures++;
-    entry.restarts++;
+    entry.failures = Math.min(entry.failures + 1, 1e9);
+    entry.restarts = Math.min(entry.restarts + 1, 1e9);
     entry.lastRestartAt = now;
     entry.lastBeatAt = now;
     entry.backoffUntil = now + Math.min(600000, 90000 * 2 ** (entry.failures - 1));

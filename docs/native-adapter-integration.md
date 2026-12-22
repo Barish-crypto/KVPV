@@ -188,3 +188,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Anchor scene/user/panel pin test.
 - Trạng thái: test 744/744, chưa live-verified, khoan push.
+
+## Cập nhật vòng 190–199
+
+- Anchor/bare/aux/covered/tail unique pin test.
+- Trạng thái: test 753/753, chưa live-verified, khoan push.

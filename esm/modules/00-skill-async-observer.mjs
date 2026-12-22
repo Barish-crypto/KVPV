@@ -221,8 +221,8 @@ function visualGetActionTween(original,allowActorCombat=false){
           const before=Number(args[2]??1);
           if(Number.isFinite(before)&&before>0){
             args[2]=Math.min(factor,before*factor);
-            visual.applied++;visual.lastAction=name;visual.lastSkill=Number(visual.currentSkill)||null;
-            if(actorCombat)visual.actorApplied++;
+            visual.applied = Math.min(visual.applied + 1, 1e9);visual.lastAction=name;visual.lastSkill=Number(visual.currentSkill)||null;
+            if(actorCombat)visual.actorApplied = Math.min(visual.actorApplied + 1, 1e9);
             if(visual.observed.length<24&&!visual.observed.includes(name))visual.observed.push(name);
           }
         }
@@ -269,7 +269,7 @@ function syncCompanionHooks(role){
   for(const [avatar,key] of wanted){
     if(avatar===visual.hook?.avatar||visual.mateHooks.has(avatar))continue;
     const descriptor=Object.getOwnPropertyDescriptor(avatar,'getActionTween');
-    if(descriptor&&descriptor.configurable===false){visual.unavailable++;continue;}
+    if(descriptor&&descriptor.configurable===false){visual.unavailable = Math.min(visual.unavailable + 1, 1e9);continue;}
     // Companion attack/skill poses are their actual attacks, so unlike the player
     // model they are allowed to use the same finite 1e9 timeScale cap.
     const wrapper=visualGetActionTween(avatar.getActionTween,true);
@@ -277,7 +277,7 @@ function syncCompanionHooks(role){
       Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,
         enumerable:descriptor?.enumerable??false,value:wrapper});
       visual.mateHooks.set(avatar,{descriptor,wrapper,key});
-    }catch(error){visual.error=String(error?.message??error).slice(0,160);visual.unavailable++;}
+    }catch(error){visual.error=String(error?.message??error).slice(0,160);visual.unavailable = Math.min(visual.unavailable + 1, 1e9);}
   }
 }
 function syncVisualHook(){
@@ -297,7 +297,7 @@ function syncVisualHook(){
     else{
       releasePlayerVisualHook();
       const descriptor=Object.getOwnPropertyDescriptor(avatar,'getActionTween');
-      if(descriptor&&descriptor.configurable===false){blocker='native_visual_nonconfigurable';visual.unavailable++;}
+      if(descriptor&&descriptor.configurable===false){blocker='native_visual_nonconfigurable';visual.unavailable = Math.min(visual.unavailable + 1, 1e9);}
       else{
         const wrapper=visualGetActionTween(avatar.getActionTween);
         Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,
@@ -415,7 +415,7 @@ function validChainConfig(config){
 }
 function chainFail(token,reason){
   if(!token||chain.pending!==token)return;
-  chain.pending=null;chain.misses++;chain.lastReason=reason;
+  chain.pending=null;chain.misses = Math.min(chain.misses + 1, 1e9);chain.lastReason=reason;
   if(chain.misses>=chain.maxMisses){
     chain.fallbackUntil=Date.now()+chain.backoffMs;
     chain.lastReason='fallback_'+reason;
@@ -430,7 +430,7 @@ function chainGate(){
   const token=chain.pending;
   if(!token)return false;
   if(token.serverConfirmed){
-    chain.pending=null;chain.misses=0;chain.confirmed++;chain.lastReason='confirmed';return false;
+    chain.pending=null;chain.misses=0;chain.confirmed = Math.min(chain.confirmed + 1, 1e9);chain.lastReason='confirmed';return false;
   }
   if(token.serverAmbiguous){chainFail(token,'server_ambiguous');return true;}
   if(token.canceled){chainFail(token,'cast_canceled');return true;}
@@ -443,7 +443,7 @@ function chainBegin(skillId){
   const token=expectCast(skillId,null,'strict-chain');
   if(!token)return false;
   token.chain=true;token.bound=false;
-  chain.pending=token;chain.armed++;chain.lastReason='armed';
+  chain.pending=token;chain.armed = Math.min(chain.armed + 1, 1e9);chain.lastReason='armed';
   return true;
 }
 // Direct PvP callers do not go through KVPV_MAP_SKILL_SWEEP_COMMIT, so they
@@ -524,7 +524,7 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
   for(const prev of verify.pending){
     if(prev===token||prev.canceled||prev.serverHandled||!prev.confirmed||prev.id!==id||
        prev.targetKey!==token.targetKey||token.at-prev.at<=100)continue;
-    prev.canceled=true;prev.superseded=true;verify.superseded++;
+    prev.canceled=true;prev.superseded=true;verify.superseded = Math.min(verify.superseded + 1, 1e9);
   }
   verify.pending.push(token);
   while(verify.pending.length>verify.maxPending){
@@ -534,7 +534,7 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
      if(idx<0)idx=verify.pending.findIndex(t=>t!==chain.pending);
      if(idx<0)idx=0;
      const dropped=verify.pending.splice(idx,1)[0];
-     if(dropped&&!dropped.confirmed&&!dropped.canceled)verify.expired++;
+     if(dropped&&!dropped.confirmed&&!dropped.canceled)verify.expired = Math.min(verify.expired + 1, 1e9);
    }
    // This is the authoritative cast emission (1039 path). The movement
    // controller's own maCast() is only called on some maps, so feeding dodge
@@ -569,13 +569,13 @@ function trackCast(skillId,target,call,meta){
      token.confirmed=true;token.emissionConfirmed=true;matchCount++;
    }
   if(matchCount){
-     if(matchCount>1)verify.ambiguous++;
-     verify.confirmed++;verify.byId[id]=(verify.byId[id]||0)+1;verify.lastAt=now;verify.lastError='';
+     if(matchCount>1)verify.ambiguous = Math.min(verify.ambiguous + 1, 1e9);
+     verify.confirmed = Math.min(verify.confirmed + 1, 1e9);verify.byId[id]=(verify.byId[id]||0)+1;verify.lastAt=now;verify.lastError='';
     // 1039 emission is the cast ACK: confirm the provisional TH anim hold.
     try{W.KVPV_MAP_SKILL_SWEEP_CASTED?.(id);}catch(_){}
    }else if(verify.pending.some(token=>!token.confirmed&&!token.canceled&&now-token.at<=verify.ttlMs)){
-     verify.mismatch++;
-   }else verify.unexpected++;
+     verify.mismatch = Math.min(verify.mismatch + 1, 1e9);
+   }else verify.unexpected = Math.min(verify.unexpected + 1, 1e9);
    verify.recent.push({at:now,id,targetId:String(targetId??''),matched:matchCount>0,ambiguous:matchCount>1});
    if(verify.recent.length>32)verify.recent.splice(0,16);
  }
@@ -610,7 +610,7 @@ function trackCast(skillId,target,call,meta){
    if(!verify.pending.length||now-verify.pending[0].at<=verify.ttlMs)return;
    verify.pending=verify.pending.filter(token=>{
      if(now-token.at<=verify.ttlMs)return true;
-     if(!token.confirmed&&!token.canceled)verify.expired++;
+     if(!token.confirmed&&!token.canceled)verify.expired = Math.min(verify.expired + 1, 1e9);
      return false;
    });
  }
@@ -624,17 +624,17 @@ function trackCast(skillId,target,call,meta){
   // A dodge is still a server verdict for our cast, so feed it to the
   // movement controller as pressure, but never as damage.
   if((Number(flags)||0)&8){
-    verify.server.dodges++;
+    verify.server.dodges = Math.min(verify.server.dodges + 1, 1e9);
     try{window.KVPV_MOVE_ATTACK?.recordDodge?.();}catch(_){}
   }
   const amount=Number(damage);
    if(!Number.isFinite(amount)||amount<=0){
-     verify.server.filtered++;return;
+     verify.server.filtered = Math.min(verify.server.filtered + 1, 1e9);return;
    }
-   if((Number(flags)||0)&SERVER_DAMAGE_FLAGS){verify.server.filtered++;return;}
+   if((Number(flags)||0)&SERVER_DAMAGE_FLAGS){verify.server.filtered = Math.min(verify.server.filtered + 1, 1e9);return;}
    const raw=Number(marker),id=raw/10000;
    if(!Number.isSafeInteger(raw)||raw%10000!==0||!Number.isSafeInteger(id)||id<=0){
-     verify.server.filtered++;return;
+     verify.server.filtered = Math.min(verify.server.filtered + 1, 1e9);return;
    }
    const receiverKey=verifyKey(receiver);
    let first=null,matchCount=0;
@@ -646,7 +646,7 @@ function trackCast(skillId,target,call,meta){
      token.serverHandled=true;if(!first)first=token;matchCount++;
      if(matchCount>1)token.serverAmbiguous=true;
    }
-  if(!matchCount){verify.server.unexpected++;return;}
+  if(!matchCount){verify.server.unexpected = Math.min(verify.server.unexpected + 1, 1e9);return;}
   verify.server.recent.push({at:now,id,seq:first?.seq??null,targetId:receiverKey||String(receiver??''),damage:amount,matches:matchCount});
   if(verify.server.recent.length>32)verify.server.recent.splice(0,16);
   // Several same-id pending casts can share one server hit marker. Dropping
@@ -656,11 +656,11 @@ function trackCast(skillId,target,call,meta){
   // map. This changes telemetry/attribution only, never the cast or the hit.
   if(matchCount!==1){
     first.serverAmbiguous=true;
-    verify.server.ambiguous++;verify.server.attributedAmbiguous++;
+    verify.server.ambiguous = Math.min(verify.server.ambiguous + 1, 1e9);verify.server.attributedAmbiguous = Math.min(verify.server.attributedAmbiguous + 1, 1e9);
     first.attributedAmbiguous=true;
   }
   first.serverConfirmed=true;first.serverAt=now;
-  verify.server.confirmed++;
+  verify.server.confirmed = Math.min(verify.server.confirmed + 1, 1e9);
    verify.server.byServerId[id]=(verify.server.byServerId[id]||0)+1;
   // Feed the spatial damage map: this is the only authoritative per-cast damage
   // number, so the move-and-attack controller can learn which spot actually
@@ -703,7 +703,7 @@ function trackCast(skillId,target,call,meta){
    map.lastSkill=id;
    if(map.skills[id]!==undefined)map.skills[id]++;
    else if(map.skillCount<64){map.skills[id]=1;map.skillCount++;}
-   rotation.total++;rotation.lastAt=now;
+   rotation.total = Math.min(rotation.total + 1, 1e9);rotation.lastAt=now;
    rotation.repeatStreak=rotation.lastMap===mapId&&rotation.lastSkill===id?rotation.repeatStreak+1:1;
    rotation.lastMap=mapId;rotation.lastSkill=id;
    rotation.recent.push({at:now,mapId,skillId:id});
@@ -746,7 +746,7 @@ function trackCast(skillId,target,call,meta){
      })),""));
      scanSignature=signature;
      }
-     S.checks++;S.updatedAt=Date.now();S.reason='observed_native_skill_inventory';S.error='';
+     S.checks = Math.min(S.checks + 1, 1e9);S.updatedAt=Date.now();S.reason='observed_native_skill_inventory';S.error='';
    }catch(e){S.error=String(e?.message??e);S.reason='observer_error';}
    finally{S.busy=false;}
  }

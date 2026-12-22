@@ -9070,7 +9070,7 @@ __esmLocal145=followDaoTri;
   const EVENT_SCHEDULE = Array.isArray(inheritedSchedule) && inheritedSchedule.length
     ? Object.freeze(inheritedSchedule.map(x => ({ ...x })))
     : [
-    {key:'dao_nguyen', name:'Đảo Nguyên Dao Trì', slots:['19:00-19:30'], days:[0,1,3,4,5], action:'auto', priority:6},
+    {key:'dao_nguyen', name:'Đảo Nguyên Dao Trì', slots:['19:00-19:30'], days:[0,1,3,5], action:'auto', priority:6},
     {key:'tien_phuc', name:'Sự Kiện Tiên Phúc', instants:['15:00','15:30','18:00','18:30','23:00'], priority:20},
     {key:'tien_ton', name:'Tiên Tôn Đấu Kỹ', slots:['19:30-19:45'], action:'auto', priority:5},
     {key:'diet_tho_hao', name:'Diệt Thổ Hào', slots:['20:00-20:30'], days:[4,5,6], action:'auto', entry:'diet_tho_hao', priority:7},

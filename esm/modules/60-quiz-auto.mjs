@@ -458,6 +458,8 @@ readinessScore:Math.round((Math.min(100,verified.size/10*100)+((verified.size+S.
 plannerAction:verified.size>=10&&verified.size>=(S.unknown.size||0)?'run':verified.size>=10?'learn_unknown':'collect_bank',
 nextStep:verified.size>=10&&verified.size>=(S.unknown.size||0)?'enter_next_window':verified.size>=10?'wait_server_answers':'import_or_learn_bank',
 blocker:verified.size<10?'bank_too_small':verified.size<(S.unknown.size||0)?'unknown_exceeds_verified':null,
+plannerPriority:verified.size>=10&&verified.size>=(S.unknown.size||0)?5:30,
+urgency:verified.size>=10&&verified.size>=(S.unknown.size||0)?'high':'low',
 plannerTier:verified.size>=10&&verified.size/(verified.size+S.unknown.size)>=0.9?'high':verified.size>=10?'mid':'low',
 plannerScore:verified.size>=10?Math.round(verified.size/(verified.size+S.unknown.size)*100):0,
 plannerReady:verified.size>=10&&verified.size>=(S.unknown.size||0),

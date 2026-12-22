@@ -1475,7 +1475,7 @@ export function initialize(){
       lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside,
       plannerJob:(()=>{try{return plannerJob();}catch(_){return null;}})(),
       summary:(()=>{try{return mapContext().summary;}catch(_){return '';}})(),
-      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,farAgeMs:noTouchState._ctx?.farAgeMs??null,sceneLabel:noTouchState._ctx?.sceneLabel??null,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
+      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,farAgeMs:noTouchState._ctx?.farAgeMs??null,sceneLabel:noTouchState._ctx?.sceneLabel??null,farLabel:noTouchState._ctx?.farLabel??null,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobsSummary:(()=>{try{return plannerJobsSummary();}catch(_){return 'none';}})(),outcomeStats:(()=>{try{return W.KVPV_SCENE_ENTRY_GUARD.outcomeStats();}catch(_){return {};}})(),plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
   }
   function entryDecision(map){
     installNoTouchGuard();
@@ -1716,7 +1716,7 @@ export function initialize(){
       missionChanged:(()=>{const v=entry?.isInMission===true;
         const changed=noTouchState.lastMission!=null&&noTouchState.lastMission!==v;
         noTouchState.lastMission=v;return changed;})(),
-      farKind:farKind||null,farInside:far?.inside===true,farFloor:far?.floor??null,
+      farKind:farKind||null,farLabel:far?.label??null,farInside:far?.inside===true,farFloor:far?.floor??null,
       floorChanged:(()=>{const v=far?.floor??null;
         const changed=noTouchState.lastFloor!==undefined&&noTouchState.lastFloor!==v;
         noTouchState.lastFloor=v;return changed;})(),
@@ -1898,11 +1898,15 @@ export function initialize(){
     try{const far=__getKVPV4()?.plannerJob?.();if(far)jobs.push(far);}catch(_){}
     return jobs;
   }
+  function plannerJobsSummary(targetMap){
+    const jobs=plannerJobs(targetMap);
+    return jobs.length?jobs.map(j=>j.key+' '+(j.summary||j.label||'')).join(' | '):'none';
+  }
   function mapContext(){
     const plan=scenePlan();
     return {map:plan.map,mapChanged:plan.mapChanged,dead:plan.dead,halted:plan.halted,common:plan.common,mission:plan.mission,missionChanged:plan.missionChanged,farChanged:plan.farChanged,
       farKind:plan.farKind,farInside:plan.farInside,
-      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,sceneLabel:plan.sceneLabel??null,
+      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,sceneLabel:plan.sceneLabel??null,farLabel:plan.farLabel??null,
       action:plan.action,reason:plan.reason,unknownAgeMs:plan.unknownAgeMs??0,unknownExitInMs:plan.unknownExitInMs??null,
       reasonChanged:(()=>{const v=plan.reason??'';
         const changed=noTouchState.lastReason!=null&&noTouchState.lastReason!==v;
@@ -1919,7 +1923,7 @@ export function initialize(){
       changedCount:[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length,
       summary:(plan.sceneLabel?.label||'map '+(plan.map??'?'))+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
-        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s exitIn'+Math.ceil((plan.unknownExitInMs??0)/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)+(plan.farAgeMs!=null?' farAge'+Math.round(plan.farAgeMs/1000)+'s':'')};
+        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s exitIn'+Math.ceil((plan.unknownExitInMs??0)/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)+(plan.farLabel?' '+plan.farLabel:'')+(plan.farAgeMs!=null?' farAge'+Math.round(plan.farAgeMs/1000)+'s':'')};
   }
   function plannerJob(targetMap){
     const plan=scenePlan(targetMap);
@@ -1950,9 +1954,9 @@ export function initialize(){
       known:Object.hasOwn(KNOWN_SCENE_LABELS,id)};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,mapContext,version:190,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:210,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
-      const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0});
+      const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0,label:o.label??null});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}
       for(const k in by)by[k].avgMs=Math.round(by[k].ms/by[k].n);
       return by;},

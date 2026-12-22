@@ -463,7 +463,7 @@ test('bare setInterval bypass sites are allowlisted with reasons', () => {
   // 00-learning 60s unref brain tick, and 04-engine tower/monitor
   // (lane-owned file, bare set+clear pair). New bare sites turn red.
   const allowed = {
-    '00-learning.mjs': 1, '04-engine.mjs': 2, '19-account-features.mjs': 5,
+    '00-learning.mjs': 1, '04-engine.mjs': 2, '08-range-evidence.mjs': 1, '19-account-features.mjs': 5, // 08: lane1 setTimer helper wraps the pre-existing timers?.setInterval||setInterval fallback
   };
   const found = {};
   for (const f of moduleFiles) {
@@ -646,7 +646,7 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 30, `notify ids ${[...ids]}`); // integrated tree 2026-12-22: 27 ids (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.size <= 33, `notify ids ${[...ids]}`); // integrated tree 2026-12-22 20:12: 33 ids (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -794,11 +794,11 @@ test('panel arbiter windows pinned against native cfg semantics', () => {
 test('notify listener sites bounded against broadcast cap', () => {
   // Round 44: client notify.event 2663 refs, broadcast queue cap 5
   // drops oldest; bot notify.on sites 28 on lane11 tree, 41 on the
-  // integrated tree (+5095 lane4). Listener work must
+  // integrated tree; 51 after lane4 smelt ACK 5107-5112 (+6 sites). Listener work must
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 45, `notify.on sites ${sites}`);
+  assert.ok(sites <= 51, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1288,4 +1288,75 @@ test('scenario: low EV high rank beats high EV low rank', () => {
     deferred: [], excluded: [],
   }, {now});
   assert.equal(planned.next, 'trial:t');
+});
+
+test('scenario: equal rank movement challenger 10 tries no flap', () => {
+  bm.stop();
+  const held = bm.acquire('movement', '03-daily-core.js', 30000);
+  assert.equal(held.ok, true);
+  for (let i = 0; i < 10; i++)
+    assert.equal(bm.acquire('movement', '01-quest-priority.js', 30000).ok, false);
+  bm.release('movement', '03-daily-core.js', held.generation);
+});
+
+test('scenario: trial smelt timed order planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'timed',id:'p'},{source:'smelt',id:'s'},
+      {source:'trial',id:'t'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['trial:t','smelt:s','timed:p']);
+});
+
+test('scenario: safety preempts event then event retakes scene', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '62-event-priority.js', 30000).ok, true);
+  const safety = bm.acquire('scene', '43-context-brain.js', 30000);
+  assert.equal(safety.ok, true);
+  assert.equal(safety.preempted, '62-event-priority.js');
+  bm.release('scene', '43-context-brain.js', safety.generation);
+  assert.equal(bm.acquire('scene', '62-event-priority.js', 30000).ok, true);
+});
+
+test('scenario: manual-only excluded while event runs', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'event',id:'e'}],
+    deferred: [],
+    excluded: [{source:'linhlung',id:'ll',expectedValue:9999},
+      {source:'phuvan',id:'pv',expectedValue:9999}],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['event:e']);
+});
+
+test('scenario: supervisor cannot pull farm, red-dot can', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '12-basic-outside.js', 30000).ok, true);
+  assert.equal(bm.acquire('scene', '18-supervisors.js', 30000).ok, false);
+  const red = bm.acquire('scene', '01-red-dot-module.js', 30000);
+  assert.equal(red.ok, true);
+  assert.equal(red.preempted, '12-basic-outside.js');
+});
+
+test('scenario: cast holds movement against farm', () => {
+  bm.stop();
+  assert.equal(bm.acquire('movement', '08-range-evidence.js', 30000).ok, true);
+  assert.equal(bm.acquire('movement', '12-basic-outside.js', 30000).ok, false);
+});
+
+test('scenario: timed popup preempts daily ui lease', () => {
+  bm.stop();
+  assert.equal(bm.acquire('ui', '03-daily-core.js', 30000).ok, true);
+  const popup = bm.acquire('ui', '22-confirm-popups.js', 30000);
+  assert.equal(popup.ok, true);
+  assert.equal(popup.preempted, '03-daily-core.js');
+});
+
+test('scenario: tianquan entry owner keeps movement vs daily', () => {
+  bm.stop();
+  assert.equal(bm.acquire('movement', '11-auto-tianquan.js', 30000).ok, true);
+  const daily = bm.acquire('movement', '03-daily-core.js', 30000);
+  assert.equal(daily.ok, true);
+  assert.equal(daily.preempted, '11-auto-tianquan.js');
 });

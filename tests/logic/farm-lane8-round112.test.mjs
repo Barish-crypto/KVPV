@@ -1,0 +1,13 @@
+/* Lane 8 round 112: tqDiagnosis into lane8 aggregate.
+ *   node --test tests/logic/farm-lane8-round112.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+test('lane8 aggregate has tqDiagnosis', () => {
+  assert.match(farm, /lane8:\{farmStateLabel:.*farmState:.*farmYielding:.*farmYieldReason:.*tqDiagnosis:plannerNextActionText\(\)==='tq_busy'\?'nhường Thiên Quan':null,plannerTqBusy:/);
+});

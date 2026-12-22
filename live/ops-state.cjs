@@ -315,7 +315,7 @@ function registryRepairDecision({ currentValue, expectedPath }) {
 /* node-path.txt validation mirroring Launcher.cs: absolute local path,
  * file name exactly node.exe, must exist. UNC/relative/other exe fail. */
 function nodePathDecision(content, exists) {
-  const value = String(content || '').replace(/[\0\uFFFD]/g, '').trim();
+  const value = String(content || '').replace(/[\0\uFFFD]/g, '').trim().replace(/^["'“”‘’]|["'“”‘’]$/g, '');
   if (!value) return { ok: false, reason: 'empty' };
   if (value.startsWith('\\\\') || value.startsWith('//')) return { ok: false, reason: 'unc_path' };
   if (!/^[A-Za-z]:[\\/]/.test(value)) return { ok: false, reason: 'not_absolute' };

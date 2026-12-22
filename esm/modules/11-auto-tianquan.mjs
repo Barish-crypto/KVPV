@@ -94,7 +94,7 @@ export function initialize(){
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
     loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},
-    autoLatch:{key:'',since:0,at:0,clears:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
+    autoLatch:{key:'',since:0,at:0,clears:0},tqStall:{key:'',bestHp:null,progressAt:0,at:0,recovers:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
     if(!m)return {m:null,wave:NaN,needed:NaN};
@@ -217,11 +217,40 @@ export function initialize(){
   // monsters are alive: arm it below the final wave, rewrite it exactly once
   // per level|wave at equality after the settle, direct-challenge if the
   // counter somehow overshot needed (setter equality can never fire then).
+  // Live 2026-12-22 18:37 VN: inside TQ, boss 100%, overlay ring 305, do.
+  // maintainStageAuto returns true while monsters alive, so the no-target
+  // latch clear below it in the tick was unreachable and farm-stall 30s in
+  // far ring is soft-heal only. Watch real progress here: target HP drop,
+  // target/wave/level change. 30s none => clear native auto latch (unblocks
+  // frozen exit/re-press) + native re-select target, repeat per 30s window.
+  // Boss HP really dropping resets the clock and is never interrupted.
+  function tqStallWatch(scope,m,alive,user){
+    if(alive<=0){autoVuot.tqStall.key='';autoVuot.tqStall.progressAt=0;return false;}
+    const now=Date.now(),target=user?.target;
+    const hpArr=target?.property?.get?.('hp');
+    const hp=Array.isArray(hpArr)?Number(hpArr[0]):NaN;
+    const tid=target?String(target?.property?.get?.('id')??target?.id??'no-id'):'no-target';
+    const key=[String(scope?.current??''),String(m?.curLv??''),String(m?.curWare??''),tid].join('/');
+    const S=autoVuot.tqStall;
+    if(S.key!==key){S.key=key;S.bestHp=Number.isFinite(hp)?hp:null;S.progressAt=now;return false;}
+    if(Number.isFinite(hp)&&(S.bestHp===null||hp<S.bestHp)){S.bestHp=hp;S.progressAt=now;return false;}
+    if(!S.progressAt){S.progressAt=now;return false;}
+    if(now-S.progressAt<30000||now-S.at<30000)return false;
+    S.at=now;S.progressAt=now;S.recovers++;
+    if(m?.auto===true){try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}catch(_){}}
+    autoVuot.nativeAuto=false;autoVuot.maintain.key='';
+    try{user?.selectTar?.(1,-1);}catch(_){}
+    autoVuot.lastReason='tq_stall_recover';
+    __getKVPV9()?.diagnostics?.record?.({type:'tq_stall_recover',lv:Number(m?.curLv??0),wave:Number(m?.curWare??0),alive,hp:Number.isFinite(hp)?hp:null,at:now});
+    return true;
+  }
   function maintainStageAuto(scope){
     if(String(scope?.kind??'')!==STAGE_KIND||scope?.inside!==true)return false;
     const {m,wave,needed}=stageWave();if(!m)return false;
     const monsters=W._Ba?._$a?._yo?.ins?.monsters;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    const stallUser=W._Ba?._rJ?._O$?.ins;
+    if(tqStallWatch(scope,m,alive,stallUser))return true;
     const qf=questFirstGate();
     if(!qf.allow){
       // Finish the current live wave with combat only: native auto is the
@@ -234,7 +263,7 @@ export function initialize(){
     if(alive===0)return false;
     if((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.stageAuto===false){autoVuot.lastReason='manual_stage_auto_off';return true;}
     if(W.KVPV_EVENT_PRIORITY?.hold?.()||W.KVPV_ENTRY_POLICY?.manual===true)return false;
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+    if(stallUser?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){
       // Module 11 ON is the user's intent to auto-clear; a stale tuVuot lock
       // (62 stop / sessionStorage guard) must not veto it forever.
@@ -598,6 +627,7 @@ export function initialize(){
         autoLatch:{clears:autoVuot.autoLatch.clears,ms:autoLatchMs(),
           heldMs:autoVuot.autoLatch.since>0?Date.now()-autoVuot.autoLatch.since:null,
           key:autoVuot.autoLatch.key||null},
+        tqStall:{recovers:autoVuot.tqStall.recovers,progressAgeMs:autoVuot.tqStall.progressAt?Date.now()-autoVuot.tqStall.progressAt:null,key:autoVuot.tqStall.key||null},
         questFirstDeferred,questFirstReason:questFirstReason||null,
         lastReason:autoVuot.lastReason,reason:autoVuot.lastReason,
         diagnosis:autoVuot.loop.entryBackoffUntil>Date.now()?'đang chờ hết backoff vào ải sau lần vào không xác nhận':

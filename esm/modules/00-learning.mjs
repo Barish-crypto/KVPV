@@ -519,7 +519,9 @@ export function initialize(){
    try{const ready=!!S.perception&&Object.values(S.arms).some(a=>a.domain==='daily-order');
      if(ready!==S.plannerReadySeen){S.plannerReadySeen=ready;journal('planner_ready',{ready});}
      const tl=plannerFeed([]).trustLabel;
-     if(tl!==S.trustSeen){if(S.trustSeen!==undefined)journal('trust_changed',{from:S.trustSeen,to:tl});S.trustSeen=tl;}}catch(_){}
+     if(tl!==S.trustSeen){if(S.trustSeen!==undefined)journal('trust_changed',{from:S.trustSeen,to:tl});S.trustSeen=tl;}
+     const eq=plannerFeed([]).evQuality;
+     if(eq!==S.evQualitySeen){if(S.evQualitySeen!==undefined)journal('ev_quality_changed',{from:S.evQualitySeen,to:eq});S.evQualitySeen=eq;}}catch(_){}
    const tickMs=Date.now()-tickT0;
    S.brainTickLastMs=tickMs;S.brainTickMaxMs=Math.max(S.brainTickMaxMs||0,tickMs);
    S.brainTickTotalMs=(S.brainTickTotalMs||0)+tickMs;
@@ -564,7 +566,9 @@ export function initialize(){
      (Object.values(S.arms).some(a=>(a.vol||0)>=1)?` · drift ${Object.values(S.arms).filter(a=>(a.vol||0)>=1).length}`:'')+
      (plannerFeed([]).alerts.length?` · alerts ${plannerFeed([]).alerts.join(',')}`:'')+
      (plannerFeed([]).feedHealth!=='ok'?` · feed ${plannerFeed([]).feedHealth}`:'')+
-     (plannerFeed([]).trustLabel!=='high'?` · trust ${plannerFeed([]).trustLabel}`:'');
+     (plannerFeed([]).trustLabel!=='high'?` · trust ${plannerFeed([]).trustLabel}`:'')+
+     (plannerFeed([]).evSkewHigh?' · ev-skew':'')+
+     (plannerFeed([]).evQualityFlapping?' · ev-flap':'');
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -643,6 +647,7 @@ export function initialize(){
        if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))return null;
        // Trust gộp thấp (vòng 107): nhiều tín hiệu xấu cùng lúc.
        if(S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
+       if(S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
        {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
         if(vs.length>=3){const m=vs.reduce((a,b)=>a+b,0)/vs.length;
          const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
@@ -682,6 +687,9 @@ export function initialize(){
      anomalies:S.perception?.anomalies||[],
      contradiction:(S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'),
      trustChanges:S.journal.filter(j=>j.kind==='trust_changed').length,
+     evQualityChanges:S.journal.filter(j=>j.kind==='ev_quality_changed').length,
+     evQualityFlapping:S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
+     journalKinds:Object.keys(S.journal.reduce((m,j)=>{m[j.kind]=(m[j.kind]||0)+1;return m;},{})).length,
      trustFlapping:S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      volatileArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
      evSpread:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
@@ -705,6 +713,10 @@ export function initialize(){
        if(vs.length<3)return false;const m=vs.reduce((a,b)=>a+b,0)/vs.length;
        const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
        return med>0&&m/med>3;})(),
+     evQuality:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+       if(vs.length<3)return 'few';const m=vs.reduce((a,b)=>a+b,0)/vs.length;
+       const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
+       return med>0&&m/med>3?'skewed':'ok';})(),
      trustLabel:(()=>{const t=(()=>{let x=1;if(status().signalHealth==='noisy')x-=0.4;
        if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))x-=0.4;
        if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)x-=0.2;
@@ -721,7 +733,10 @@ export function initialize(){
      expiredArms:Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>30*86400000).length,
      freshArms:Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)<=86400000).length,
      armAgeDays:(()=>{const as=Object.values(S.arms);return as.length?as.reduce((s,a)=>s+Math.max(0,(serverNow()-(a.lastAt||0))/86400000),0)/as.length:0;})(),
-     feedHealth:(S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved')?'contradiction':status().signalHealth==='noisy'?'noisy':(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)?'meta-shift':(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)?'stale':'ok',
+     feedHealth:(S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved')?'contradiction':status().signalHealth==='noisy'?'noisy':(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)?'meta-shift':(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)?'stale':(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+       if(vs.length>=3){const m=vs.reduce((a,b)=>a+b,0)/vs.length;
+        const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
+        if(med>0&&m/med>3)return 'skewed';}return 'ok';})(),
      // Alert gộp (vòng 72): planner đọc một mảng thay vì nhiều cờ.
      alerts:[...(S.perception?.bagFree!==undefined&&S.perception.bagFree<=5?['bag']:[]),
        ...(S.perception?.hpMax>0&&S.perception.hp/S.perception.hpMax<0.2?['hp']:[]),
@@ -732,7 +747,8 @@ export function initialize(){
        ...(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
          if(vs.length<3)return [];const m=vs.reduce((a,b)=>a+b,0)/vs.length;
          const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
-         return med>0&&m/med>3?['skew']:[];})()],
+         return med>0&&m/med>3?['skew']:[];})(),
+       ...(S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3?['flap']:[])],
      goalPressure:(()=>{const gs=goalReport();if(!gs.length)return 0;
        return Math.min(1,gs.filter(g=>g.stale).length/gs.length);})(),
      // Tình huống túi đầy + daily chưa xong (vòng 61): bagAlert để
@@ -762,12 +778,14 @@ export function initialize(){
    add('events_capped',Object.values(S.events).every(e=>e.starts.length<=50));
    add('planner_feed_v1',plannerFeed([]).v===1);
    add('planner_alerts_bool',typeof plannerFeed([]).bagAlert==='boolean'&&typeof plannerFeed([]).hpAlert==='boolean');
-   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction','skew'].includes(a)));
-   add('feed_health_label',['ok','noisy','meta-shift','stale','contradiction'].includes(plannerFeed([]).feedHealth));
+   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction','skew','flap'].includes(a)));
+   add('feed_health_label',['ok','noisy','meta-shift','stale','contradiction','skewed'].includes(plannerFeed([]).feedHealth));
    add('network_skips_counted',Number.isFinite(S.networkSkips||0));
    add('arm_age_finite',Number.isFinite(plannerFeed([]).armAgeDays));
    add('trust_valid',['high','medium','low'].includes(plannerFeed([]).trustLabel));
    add('ev_finite',Number.isFinite(plannerFeed([]).evSkew)&&Number.isFinite(plannerFeed([]).evMedian));
+   add('ev_quality_valid',['few','skewed','ok'].includes(plannerFeed([]).evQuality));
+   add('flap_bool',typeof plannerFeed([]).evQualityFlapping==='boolean');
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({
