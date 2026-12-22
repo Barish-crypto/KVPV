@@ -621,10 +621,13 @@ function arbitrateWork(input={}){
   const hasTarget=input.hasTarget===true;
   const progressing=hasTarget&&Number.isFinite(progressAgeMs)&&progressAgeMs<stallMs;
   const rank=FARM_SIGNAL_RANK[signal]??50;
+  // Far-ring timed content (Thien Quan inside, casting, progressing)
+  // passes its real rank (5) so daily30/red-dot35 cannot pull it out.
+  const currentRank=Number.isFinite(Number(input.currentRank))?clampInt(input.currentRank,0,50,40):40;
   let action,reason;
   if(!signal){action='hold';reason='no_candidate_work';}
   else if(signal==='panel'||signal==='user_ui'){action='yield';reason='user_owns_screen_pause_in_place';}
-  else if(progressing&&rank<40){action='yield';reason='higher_rank_real_work';}
+  else if(progressing&&rank<currentRank){action='yield';reason='higher_rank_real_work';}
   else if(progressing){action='hold';reason='progressing_target_hold_bai';}
   else if(hasTarget){action='yield';reason='stall_30s_no_progress';}
   else{action='yield';reason='no_target';}
@@ -632,7 +635,7 @@ function arbitrateWork(input={}){
   if(action==='hold'){plannerLive.holds++;
     plannerLive.holdBySignal[signal]=(plannerLive.holdBySignal[signal]||0)+1;}
   else plannerLive.yields++;
-  plannerLive.last={signal,rank,currentRank:40,hasTarget,progressing,
+  plannerLive.last={signal,rank,currentRank,hasTarget,progressing,
     progressAgeMs:Number.isFinite(progressAgeMs)?Math.round(progressAgeMs):null,
     stallMs,action,reason,at:Date.now()};
   return {...plannerLive.last,planner:'live'};

@@ -933,3 +933,12 @@ test('scenario: travel counts into urgent slack', () => {
   const r = bm.planJobs(jobs, {now: 0});
   assert.equal(r.plan[0].id, 'far');
 });
+
+test('urgent: progressing Thien Quan not pulled by daily', () => {
+  const tq = bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1000,currentRank:5});
+  assert.equal(tq.action, 'hold');
+  const farm = bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1000});
+  assert.equal(farm.action, 'yield');
+  const stall = bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:31000,currentRank:5});
+  assert.equal(stall.action, 'yield');
+});

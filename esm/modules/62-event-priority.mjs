@@ -331,7 +331,7 @@ function hold(){
     mode:reservation.requiresManualEntry===true?'manual':'auto',
     requiresManualEntry:reservation.requiresManualEntry===true}:null;
   try{const bm=globalThis.KVPV_BOT_MANAGER;
-   if(S.hold)bm?.acquire?.('scene','62-event-priority.js',5000);
+   if(S.hold&&S.hold.key!=='tientuyen')bm?.acquire?.('scene','62-event-priority.js',5000);else if(S.hold?.key==='tientuyen')bm?.release?.('scene','62-event-priority.js');
    else bm?.release?.('scene','62-event-priority.js');}catch(_){}
   const key=S.hold?.key+'/'+S.hold?.phase+'/'+S.hold?.mode;
   if(key!==S.lastHoldKey){S.lastHoldKey=key;
@@ -475,6 +475,9 @@ function entryPlan(event){
  // Sa Thành entry is owned by the ACK-guarded e25_siege_guard plugin; this
  // layer only reserves/yields the stage so that plugin can run from a common
  // scene. Adding a second sender here would double-send rqEtScene.
+ // tientuyen entry is owned by red-dot 110/daily fallback (2151/2152);
+ // this module only reserves/yields and must not hold the scene lease,
+ // because blessingContext() refuses entry while any scene owner exists.
  // tam_tien entry is owned by 60-quiz-auto (6901); this module only
  // reserves the stage. tranh_ba_tu_phuong/chien_doi remain reservation-only.
  return null;
