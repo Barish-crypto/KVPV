@@ -646,7 +646,7 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 49, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 02:12: 49 ids (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.size <= 57, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 05:12: 57 ids (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -794,11 +794,11 @@ test('panel arbiter windows pinned against native cfg semantics', () => {
 test('notify listener sites bounded against broadcast cap', () => {
   // Round 44: client notify.event 2663 refs, broadcast queue cap 5
   // drops oldest; bot notify.on sites 28 on lane11 tree, 41 on the
-  // integrated tree; 51 after lane4 smelt ACK 5107-5112 (+6 sites); 59 after lane4 ACK sweep 5113-5120 (+8 sites, 2026-12-22 23:12 integration); 67 after lane4 ACK sweep 5121-5128 (+8 sites, 2026-12-23 02:12 integration). Listener work must
+  // integrated tree; 51 after lane4 smelt ACK 5107-5112 (+6 sites); 59 after lane4 ACK sweep 5113-5120 (+8 sites, 2026-12-22 23:12 integration); 67 after lane4 ACK sweep 5121-5128 (+8 sites, 2026-12-23 02:12 integration); 75 after lane4 ACK sweep 5129-5136 (+8 sites, 2026-12-23 05:12 integration). Listener work must
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 67, `notify.on sites ${sites}`);
+  assert.ok(sites <= 75, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1500,4 +1500,69 @@ test('scenario: daily holder resists red farm supervisor', () => {
     '18-supervisors.js']) {
     assert.equal(bm.acquire('scene', file, 30000).ok, false, file);
   }
+});
+
+test('scenario: red holder resists farm supervisor misc', () => {
+  bm.stop();
+  assert.equal(bm.acquire('ui', '01-red-dot-module.js', 30000).ok, true);
+  for (const file of ['12-basic-outside.js','18-supervisors.js','unknown.js']) {
+    assert.equal(bm.acquire('ui', file, 30000).ok, false, file);
+  }
+});
+
+test('scenario: farm holder resists supervisor misc', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '12-basic-outside.js', 30000).ok, true);
+  for (const file of ['18-supervisors.js','unknown.js']) {
+    assert.equal(bm.acquire('scene', file, 30000).ok, false, file);
+  }
+});
+
+test('scenario: supervisor holds, misc yields to farm', () => {
+  bm.stop();
+  assert.equal(bm.acquire('cast', '18-supervisors.js', 30000).ok, true);
+  assert.equal(bm.acquire('cast', 'unknown.js', 30000).ok, false);
+  bm.stop();
+  assert.equal(bm.acquire('cast', 'unknown.js', 30000).ok, true);
+  const farm = bm.acquire('cast', '12-basic-outside.js', 30000);
+  assert.equal(farm.ok, true);
+  assert.equal(farm.preempted, 'unknown.js');
+});
+
+test('scenario: stale combat lease does not block safety exit', () => {
+  bm.stop();
+  assert.equal(bm.acquire('scene', '12-basic-outside.js', 30000).ok, true);
+  const safety = bm.acquire('scene', '43-context-brain.js', 30000);
+  assert.equal(safety.ok, true);
+  assert.equal(safety.preempted, '12-basic-outside.js');
+});
+
+test('scenario: movement challenger twenty attempts no flap', () => {
+  bm.stop();
+  assert.equal(bm.acquire('movement', '03-daily-core.js', 30000).ok, true);
+  for (let i = 0; i < 20; i++) {
+    assert.equal(bm.acquire('movement', '01-quest-priority.js', 30000).ok, false);
+  }
+  assert.equal(bm.holder('movement').file, '03-daily-core.js');
+});
+
+test('scenario: manual-only and policy event both excluded', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'event',id:'paid',policyAllowed:false},
+      {source:'daily',id:'d'}],
+    deferred: [],
+    excluded: [{source:'manual',id:'linhlung',expectedValue:9999}],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d']);
+});
+
+test('scenario: duplicate policy-blocked report kills kept job', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'event',id:'paid'},{source:'daily',id:'d'}],
+    deferred: [{source:'event',id:'paid',policyAllowed:false}],
+    excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d']);
 });

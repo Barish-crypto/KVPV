@@ -100,7 +100,7 @@ function recordCompanionDamage(source,marker,damage,flags){
   const skill=Math.floor(Number(marker)/10000);
   if(Number.isSafeInteger(skill)&&skill>0){
     const row=companionSkillRow(lane,skill);
-    row.damage = Math.min(row.damage + Math.min(amount, 1e12), 1e15);row.events++;row.lastAt=now;
+    row.damage = Math.min(row.damage + Math.min(amount, 1e12), 1e15);row.events = Math.min(row.events + 1, 1e9);row.lastAt=now;
   }
   companionLanes.lastLane=lane;
   companionLanes.recent.push({at:now,lane,skill,damage:amount});
@@ -570,7 +570,7 @@ function trackCast(skillId,target,call,meta){
    }
   if(matchCount){
      if(matchCount>1)verify.ambiguous = Math.min(verify.ambiguous + 1, 1e9);
-     verify.confirmed = Math.min(verify.confirmed + 1, 1e9);verify.byId[id]=(verify.byId[id]||0)+1;verify.lastAt=now;verify.lastError='';
+     verify.confirmed = Math.min(verify.confirmed + 1, 1e9);verify.byId[id] = Math.min((verify.byId[id] || 0) + 1, 1e9);verify.lastAt=now;verify.lastError='';
     // 1039 emission is the cast ACK: confirm the provisional TH anim hold.
     try{W.KVPV_MAP_SKILL_SWEEP_CASTED?.(id);}catch(_){}
    }else if(verify.pending.some(token=>!token.confirmed&&!token.canceled&&now-token.at<=verify.ttlMs)){
@@ -661,7 +661,7 @@ function trackCast(skillId,target,call,meta){
   }
   first.serverConfirmed=true;first.serverAt=now;
   verify.server.confirmed = Math.min(verify.server.confirmed + 1, 1e9);
-   verify.server.byServerId[id]=(verify.server.byServerId[id]||0)+1;
+   verify.server.byServerId[id] = Math.min((verify.server.byServerId[id] || 0) + 1, 1e9);
   // Feed the spatial damage map: this is the only authoritative per-cast damage
   // number, so the move-and-attack controller can learn which spot actually
   // produces more damage (and fewer misses) instead of orbiting blindly.

@@ -637,3 +637,15 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r247 pin cache update
 
 // r249 pin dispatcherCache
+
+// r252 pin unknown_mission_lease_stale 120000
+
+// r254 pin nativePendingMs>=60000 recover
+
+// r257 pin poll exit_no_touch exit_quest_first
+
+// r259 audit actions covered
+
+// r264 pin ownerChanges ch
+
+// r267 pin flapping FLAP

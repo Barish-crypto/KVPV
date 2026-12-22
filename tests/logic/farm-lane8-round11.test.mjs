@@ -23,6 +23,6 @@ test('strongest-team exposes re-entry ETA from server time', () => {
 });
 
 test('lane8 diagnosis aggregates farm, tower and team', () => {
-  assert.match(farm, /lane8:\{lane8DiagnosisHigh:.*lane8DiagnosisUsedPct:.*lane8DiagnosisRemaining:40-.*lane8DiagnosisBudget:40,lane8DiagnosisWithinBudget:.*lane8DiagnosisChars:.*lane8Diagnosis:.*lane8AlertLabel:.*lane8Alert:.*lane8Ok:.*lane8State:.*farmStateLabel:.*farmState:.*farmYielding:.*farmYieldReason:.*tqDiagnosis:.*plannerTqBusy:.*tqBusy:.*farRingInside:.*tqHoldMs:.*tqHold:.*tqEntryPendingMs:.*tqEntryPending:.*longFight:.*spotContested:.*selfDead:.*bossDuringRest:.*stallImminent:.*progressAgeMs:/);
+  assert.match(farm, /lane8:\{lane8HealthLabel:.*lane8NextActionLabel:.*lane8NextAction:.*lane8DiagnosisHigh:.*lane8DiagnosisUsedPct:.*lane8DiagnosisRemaining:40-.*lane8DiagnosisBudget:40,lane8DiagnosisWithinBudget:.*lane8DiagnosisChars:.*lane8Diagnosis:.*lane8AlertLabel:.*lane8Alert:.*lane8Ok:.*lane8State:.*farmStateLabel:.*farmState:.*farmYielding:.*farmYieldReason:.*tqDiagnosis:.*plannerTqBusy:.*tqBusy:.*farRingInside:.*tqHoldMs:.*tqHold:.*tqEntryPendingMs:.*tqEntryPending:.*longFight:.*spotContested:.*selfDead:.*bossDuringRest:.*stallImminent:.*progressAgeMs:/);
   assert.match(farm, /beastSignal:S\.farm\.beastSignal\|\|null,beast:S\.farm\.beastDiagnosis\|\|null,phuvan:/);
 });

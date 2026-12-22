@@ -20,7 +20,7 @@ test('stall recover clears auto latch and reselects after 30s no progress', () =
   assert.match(tq, /user\?\.selectTar\?\.\(1,-1\)/);
 });
 test('HP dropping resets stall clock, never interrupted', () => {
-  assert.match(tq, /if\(Number\.isFinite\(hp\)&&\(S\.bestHp===null\|\|hp<S\.bestHp\)\)\{S\.bestHp=hp;S\.progressAt=now;return false;\}/);
+  assert.match(tq, /if\(Number\.isFinite\(hp\)&&\(S\.bestHp===null\|\|hp<S\.bestHp\)\)\{S\.bestHp=hp;S\.progressAt=now;S\.softAt=0;return false;\}/);
 });
 test('status exposes tqStall', () => {
   assert.match(tq, /tqStall:\{recovers:autoVuot\.tqStall\.recovers/);

@@ -525,7 +525,7 @@ __esmLocal49=attach;
   // unavailable — the normal case for two accounts in two browser profiles.
   if(lanhdiaTick(live)){S.reason='lanh_dia_'+S.lanhdiaReason;return;}
 
-  if(!transport&&!cloneInviteSession&&!mainExpSession){S.reason='account_channel_unavailable';return;}
+  if(!transport&&!cloneInviteSession&&!mainExpSession&&!S.session){S.reason='account_channel_unavailable';return;} // existing session must reach invite-timeout even when alt/channel offline
 
   if(__getKVPV0()?.priority?.()){S.reason='private_boss_invitation_priority';return;}
 
@@ -602,13 +602,13 @@ __esmLocal49=attach;
 
    if(!sessionSafe()){S.reason='waiting_safe_scene_'+idleReason();return;}
 
-   if(actor===s.leader){if(!quota(d)){if(s.type===2)closeExpExhausted();else S.reason='no_daily_attempts';return;}if(s.type===2){s.createdAt=s.createdAt||Date.now();if(Date.now()-s.createdAt>12000){S.expFailUntil=Date.now()+30000;s.abortSent=true;if(typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([2]);S.reason='exp_room_create_timeout';return;}if(sendRetry(s.key+'/create','creSerAreRoom',[s.type,'EXP MAIN CLONE',s.map,s.tier,0,0,0,1,false,false],2000,4)){S.reason='waiting_exp_room_create_ack';return;}S.reason=(S.actionAttempts[s.key+'/create']||0)>=4?'exp_room_create_ack_timeout_no_retry':'waiting_exp_room_create_ack';return;}send(s.key+'/create','creSerAreRoom',[s.type,'KVPV',s.map,s.tier,0,0,0,1,false,false]);S.reason='waiting_create_ack';}
+   if(actor===s.leader){if(!quota(d)){if(s.type===2)closeExpExhausted();else S.reason='no_daily_attempts';return;}if(s.type===2){s.createdAt=s.createdAt||Date.now();if(Date.now()-s.createdAt>12000){S.expFailUntil=Date.now()+30000;s.abortSent=true;if(typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([2]);S.reason='exp_room_create_timeout';return;}if(sendRetry(s.key+'/create','creSerAreRoom',[s.type,'EXP MAIN CLONE',s.map,s.tier,0,0,0,1,false,false],2000,4)){S.reason='waiting_exp_room_create_ack';return;}S.reason=(S.actionAttempts[s.key+'/create']||0)>=4?'exp_room_create_ack_timeout_no_retry':'waiting_exp_room_create_ack';return;}sendRetry(s.key+'/create','creSerAreRoom',[s.type,'KVPV',s.map,s.tier,0,0,0,1,false,false],2000,4);S.reason='waiting_create_ack';}
 
    else {
 
     const inbox=p?.getAskLs?.(W._Ba?._cm?.TeamTypeToFuncId?.[s.type]);const invite=Array.isArray(inbox)?inbox.find(__captureESMFunction((__esmLocal68=(r=>Number(r?.[1])===s.type&&String(r?.[5])===s.leader&&Number(r?.[4])===s.tier)),"")):null;
 
-    if(invite){const joinKey=s.key+'/join/'+invite[2];if(s.type===2)sendRetry(joinKey,'agrInviUSARoom',[s.type,invite[2],invite[4]],1000,10);else send(joinKey,'agrInviUSARoom',[s.type,invite[2],invite[4]]);S.reason='waiting_join_ack';}
+    if(invite){const joinKey=s.key+'/join/'+invite[2];if(s.type===2)sendRetry(joinKey,'agrInviUSARoom',[s.type,invite[2],invite[4]],1000,10);else sendRetry(joinKey,'agrInviUSARoom',[s.type,invite[2],invite[4]],1000,10);S.reason='waiting_join_ack';}
     else if(s.type===2){
      // Abigail EXP flow is strictly main creates room -> main invites ->
      // clone accepts that invitation. Never let the clone discover/apply
@@ -642,14 +642,15 @@ __esmLocal49=attach;
 
     // Start the clone-join deadline only after the room is confirmed open.
     // Room creation latency must not consume the invitation window.
-    if(s.type===2){s.inviteStartedAt=Number(s.inviteStartedAt)||Date.now();if(Date.now()-s.inviteStartedAt>12000){
-     // Bounded abort exit: one refused exit used to hold the dead room forever.
-     if(!s.abortAt){S.expFailUntil=Date.now()+30000;s.abortSent=true;s.abortAt=Date.now();s.abortTries=1;rpc()?.exitSerAreRoom?.([2]);}
+    {const inviteWindowMs=s.type===2?12000:60000;s.inviteStartedAt=Number(s.inviteStartedAt)||Date.now();if(Date.now()-s.inviteStartedAt>inviteWindowMs){
+     // Bounded abort exit: alt late/offline must not hold main in a dead
+     // room forever (type 6 had no invite timeout at all).
+     if(!s.abortAt){if(s.type===2)S.expFailUntil=Date.now()+30000;s.abortSent=true;s.abortAt=Date.now();s.abortTries=1;rpc()?.exitSerAreRoom?.([s.type]);}
      else if(Date.now()-s.abortAt>=15000){
-      if(s.abortTries>=6){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.reason='exp_abort_exit_timeout_cleared';announce();return;}
-      s.abortAt=Date.now();s.abortTries++;rpc()?.exitSerAreRoom?.([2]);}
-     S.reason='exp_clone_invitation_timeout_exit';return;}}
-    if(s.type!==2&&Date.now()-S.applyListAt>=2500&&typeof rpc()?.getApplyList==='function'){S.applyListAt=Date.now();rpc().getApplyList([2]);}
+      if(s.abortTries>=6){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.reason=s.type===2?'exp_abort_exit_timeout_cleared':'team_abort_exit_timeout_cleared';announce();return;}
+      s.abortAt=Date.now();s.abortTries++;rpc()?.exitSerAreRoom?.([s.type]);}
+     S.reason=s.type===2?'exp_clone_invitation_timeout_exit':'team_invitation_timeout_exit';return;}}
+    if(s.type===2&&Date.now()-S.applyListAt>=2500&&typeof rpc()?.getApplyList==='function'){S.applyListAt=Date.now();rpc().getApplyList([2]);}
     const missing=s.ids.filter(__captureESMFunction((__esmLocal71=(id=>id!==actor&&!ids.includes(id))),""));let inviteSent=false;
     if(missing.length&&typeof rpc()?.inviUserSARoom!=='function'){S.reason='missing_invite_rpc';return;}
     for(const id of missing)if(s.type===2){
@@ -657,9 +658,9 @@ __esmLocal49=attach;
      // teammate route; it can return a generic success toast without adding
      // this arbitrary clone actor to the recipient inbox.
      if(sendRetry(s.key+'/invite/'+rid+'/'+id,'inviUserSARoom',[s.type,0,[Number(id)]],1000,10))inviteSent=true;
-    }else inviteSent=send(s.key+'/invite/'+rid+'/'+id,'inviUserSARoom',[s.type,1,[Number(id)]])||inviteSent;
+    }else inviteSent=sendRetry(s.key+'/invite/'+rid+'/'+id,'inviUserSARoom',[s.type,1,[Number(id)]],1000,10)||inviteSent;
 
-   for(const row of s.type===2?[]:p.applyList||[])if(s.ids.includes(String(row?.[0])))send(s.key+'/approve/'+rid+'/'+row[0],'agreAplySARoom',[s.type,Number(row[0])]);
+   for(const row of s.type===2?[]:p.applyList||[])if(s.ids.includes(String(row?.[0])))sendRetry(s.key+'/approve/'+rid+'/'+row[0],'agreAplySARoom',[s.type,Number(row[0])],1000,10);
 
    S.reason=inviteSent?'waiting_clone_invitation_ack':missing.length?'waiting_clone_invitation_retry':'waiting_exact_tool_roster';return;
 
@@ -724,7 +725,7 @@ __esmLocal78=receive;
 
 
  function remainingWork(){const items=[];let quality='ok',unknownReason=null;try{
-  if(S.session)items.push({id:'team-session:'+S.session.type,label:'Đội type '+S.session.type,state:'actionable',reason:S.reason,nextAt:null,deadlineMs:S.session.type===2&&S.session.inviteStartedAt?Number(S.session.inviteStartedAt)+12000:null,durationMs:120000,expectedValue:30,rank:30,owner:'team-coordinator'});
+  if(S.session)items.push({id:'team-session:'+S.session.type,label:'Đội type '+S.session.type,state:'actionable',reason:S.reason,nextAt:null,deadlineMs:S.session.inviteStartedAt?Number(S.session.inviteStartedAt)+(S.session.type===2?12000:60000):null,durationMs:120000,expectedValue:30,rank:30,owner:'team-coordinator'});
   if(S.boatSession)items.push({id:'team-boat',label:'Thuyền rồng',state:'actionable',reason:S.boatReason,nextAt:Number(boat()?.getEnterCD?.())>0?Date.now()+Number(boat().getEnterCD())*1000:null,deadlineMs:null,durationMs:180000,expectedValue:30,rank:30,owner:'team-coordinator'});
   if(S.lanhdiaSession)items.push({id:'team-lanhdia',label:'Lãnh Địa đội',state:'actionable',reason:S.lanhdiaReason,nextAt:null,deadlineMs:null,durationMs:120000,expectedValue:30,rank:30,owner:'team-coordinator'});
  }catch{quality='unknown';unknownReason='team-coordinator_remaining_error';}for(const it of items){it.actionable=it.state==='actionable'&&!(it.nextAt>Date.now());it.slackMs=it.deadlineMs?it.deadlineMs-Date.now()-it.durationMs:null;it.feasible=!it.deadlineMs||it.deadlineMs-Date.now()>=it.durationMs;}return{source:'team-coordinator',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items};}
@@ -769,7 +770,7 @@ __esmLocal78=receive;
     remaining.coverageGrade=remaining.coverageScore>=80?'high':remaining.coverageScore>=50?'medium':'low';
     const health=remaining.infeasibleCount>0?'bad':(remaining.unknown>0||remaining.urgentCount>0)?'warn':'ok';
     const nextItem=rw.items.filter(x=>x.state!=='excluded').sort((a,b)=>(a.rank-b.rank)||((a.slackMs??1e15)-(b.slackMs??1e15)))[0]?.id??null;
-    const summaryLine=`team ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem??'-'} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour??'-'}`;
+    const summaryLine=`team ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem??'-'} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour??'-'} dur=${remaining.durationTotalMs} slack=${remaining.minSlackMs??'-'} inf=${remaining.infeasibleCount} exc=${remaining.excluded} q=${rw.quality??'-'} ur=${rw.unknownReason??'-'}`;
  return {remaining,health,summaryLine,nextItem,enabled:S.enabled,reason:S.reason,lastError:S.error,team,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession,isopen:boat()?.isopen===true,enterCD:boat()?.getEnterCD?.()??null,coin:boat()?.dragonBoatCoin??null,dayAssistCount:boat()?.dayAssistCount??null},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'};})),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],actionAt:S.actionAt,actionAttempts:S.actionAttempts,actionGen:S.actionGen,seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,leaveAt:S.leaveAt,leaveTries:S.leaveTries,startKey:S.startKey,startAt:S.startAt,startTries:S.startTries,boatEnterKey:S.boatEnterKey,boatEnterAt:S.boatEnterAt,boatEnterTries:S.boatEnterTries,expFailUntil:S.expFailUntil}))),"_handoff")});
 
  S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(tick,1000);tick();

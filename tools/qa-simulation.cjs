@@ -845,6 +845,45 @@ function classify(harness, snapshot) {
   if (/integration_pack_stale|pack_catalog_drift|pack_file_mismatch/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'integration_pack_stale',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Empty work invariant: empty remainingWork not-ready, no
+  // invented samples; empty != unknown.
+  if (/empty_work_ready|invented_samples|empty_unknown_confused/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'empty_work_invented',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Context invariant: 7-layer missing[] completeness, null
+  // context not invented.
+  if (/context_invented|missing_layers_hidden|completeness_faked/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'context_invented',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Waiting cap invariant: waiting list cap 8 panel, overflow
+  // counted not rendered unbounded.
+  if (/waiting_list_uncapped|panel_waiting_overflow|waiting_render_flood/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'waiting_list_uncapped',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Next tie invariant: same rank next tie broken by EV density,
+  // not insertion order.
+  if (/next_tie_insertion|tie_ev_ignored|next_wrong_tie/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'next_tie_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Summary warning invariant: investigate/stale warnings before
+  // truncation in summaryLine.
+  if (/summary_truncates_warning|investigate_warning_buried|stale_warning_cut/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'summary_warning_truncated',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Why panel invariant: planner reason codes translated, not raw.
+  if (/why_panel_raw_code|planner_code_untranslated|reason_code_raw_shown/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'why_panel_raw_code',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Quiz backup invariant: write/permission fail = reconnect_file
+  // one touch; larger backup imports, never overwrites.
+  if (/quiz_backup_overwrite|backup_permission_ignored|quiz_bank_lost_silent/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'quiz_backup_unsafe',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Trial preset invariant: attempts remain but preset farm is
+  // wrong; trial rank6 before farm.
+  if (/trial_attempts_farm_preset|preset_farm_trial_left|trial_skipped_preset/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'trial_preset_farm',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

@@ -58,18 +58,29 @@ export function initialize(){
 /* Keep far-ring scopes at exactly 305 and regular maps at the native 310 ring. */
 (__captureESMFunction((__esmLocal0=(()=>{
 'use strict';
-const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
+const strRaw=v=>String(v);
+const W=window,actor=strRaw(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
+const numOf=v=>Number(v);
+const nowMs=()=>Date.now();
+const absNum=v=>Math.abs(v);
+const hypotNum=(x,y)=>Math.hypot(x,y);
+const isFiniteNum=v=>Number.isFinite(v);
+const isFn=v=>typeof v==='function';
+const isArr=v=>Array.isArray(v);
+const freezeObj=v=>Object.freeze(v);
+const newSet=v=>new Set(v);
+const hasIn=(set,v)=>set.has(v);
 prev?.stop?.();
 const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
-const FAR_KINDS=new Set(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
-function isFarKind(kind){return FAR_KINDS.has(kind);}
+const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
 function isKeeperKind(kind){return isFarKind(kind)||kind==='EXPEDITION'||kind==='ALL_BOSS';}
-const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
-const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&Number.isFinite(Number(p.x))&&Number.isFinite(Number(p.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"pos");
-function crystalMap(){const into=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
- const id=Number(W._C?._Mn?._Cn?.currentID??into);
- return id===2992&&Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&into===id;}
+const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&isFiniteNum(numOf(p.x))&&isFiniteNum(numOf(p.y))?{x:numOf(p.x),y:numOf(p.y)}:null;})),"pos");
+function crystalMap(){const into=numOf(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+ const id=numOf(W._C?._Mn?._Cn?.currentID??into);
+ return id===2992&&numOf(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&into===id;}
 function keeperScope(scope){
  // Bossless type-35 TQ wave still stands at 305 (Abigail live 2026-12-20
  // 20:02, TQ #2998 distance 0): returning false here let native chase pin
@@ -77,16 +88,16 @@ function keeperScope(scope){
  // keeperScope is local to this module; cast/target choice untouched.
  if(scope?.inside===true||scope?.physical)return isKeeperKind(scope.effectiveKind??scope.kind);
  if(crystalMap())return false;
- const live=Number(W._C?._Mn?._Cn?.currentID),entry=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+ const live=numOf(W._C?._Mn?._Cn?.currentID),entry=numOf(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
  return scope?.kind==='OUTSIDE'&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&
   Number.isSafeInteger(live)&&live>0&&live===entry&&W._Ba?._$a?._yo?.ins?.isInMission!==true;
 }
 function targetEligible(scope,target){
  if(!target||target.isValid===false)return false;
  const hp=target.property?.get?.('hp');
- if(Array.isArray(hp)&&hp[0]!==null&&hp[0]!==''&&Number(hp[0])<=0)return false;
+ if(isArr(hp)&&hp[0]!==null&&hp[0]!==''&&numOf(hp[0])<=0)return false;
  if((scope?.effectiveKind??scope?.kind)==='EXPEDITION')return __getKVPV3()?.expeditionFinalBoss?.(target)===true;
- if(Number(target.property?.get?.('type'))!==1)return false;
+ if(numOf(target.property?.get?.('type'))!==1)return false;
  return scope?.inside===true?__getKVPV3()?.eligible?.(target)===true:keeperScope(scope);
 }
 function farStandStill(scope){
@@ -96,17 +107,17 @@ function farStandStill(scope){
 function holdDistance(scope,target,currentDistance){
  // Far-ring goal has one source (00-far-scope): exactly 305, or 240 in the
  // explicit melee trial. Pass kind so scope flicker cannot change the goal.
- if(FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind)))
-  return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind??scope.kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:C.farDistance));
+ if(hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind)))
+  return numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind??scope.kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:C.farDistance));
  // Ordinary maps only: the opt-in Holy Relic proc tag borrows the keeper for
  // one short approach and is cleared by the first real cast.
- const tagged=Number(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
- if(Number.isFinite(tagged)&&tagged>0)return tagged;
+ const tagged=numOf(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
+ if(isFiniteNum(tagged)&&tagged>0)return tagged;
  if((scope?.effectiveKind??scope?.kind)!=='EXPEDITION')return C.distance;
- const distance=Number(__getKVPV3()?.expeditionCastDistance?.(target));
- return Number.isFinite(distance)&&distance>0?distance:null;
+ const distance=numOf(__getKVPV3()?.expeditionCastDistance?.(target));
+ return isFiniteNum(distance)&&distance>0?distance:null;
 }
-function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=String(e?.message??e);}ownPath=null;S.ownMovePending=false;}
+function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}ownPath=null;S.ownMovePending=false;}
 // Intercept only native auto-approach toward the selected PvE target at the ring.
 // Preserve manual input and recovery movement; never fake movement or skill reach.
 let hook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecoveryHolds=0;
@@ -137,7 +148,7 @@ function guardApproach(mover,role,target){
  if(hook?.m===mover&&hook.role===role&&hook.target===target)return;
  releaseHook();
  const own=Object.getOwnPropertyDescriptor(mover,'moveTo'),native=mover.moveTo;
- if(typeof native!=='function'||own?.configurable===false||(Object.isExtensible(mover)===false&&!own))return;
+ if(!isFn(native)||own?.configurable===false||(Object.isExtensible(mover)===false&&!own))return;
  const fn=__captureESMFunction((__esmLocal5=(function(next,x,y,...rest){
   const scope=__getKVPV3()?.status?.(),a=pos(role),b=pos(target);
   const boss=role?.getComponent?.(W._d?._Yct?._Het)?.target;
@@ -147,21 +158,21 @@ function guardApproach(mover,role,target){
    __getKVPV1()?.manual!==true&&!__getKVPV2()?.hold?.()&&
    W._Ba?._rJ?._O$?.ins?.isDead!==true&&
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
-   a&&b&&Number.isFinite(Number(x))&&Number.isFinite(Number(y));
+   a&&b&&isFiniteNum(numOf(x))&&isFiniteNum(numOf(y));
   // A bounded radial correction is the one inward moveTo allowed on all three
   // far rings. Let it through this guard unchanged; Skill Package still blocks every
   // other native chase with ST.ownMove/lease checks.
   const centreTap=W.KVPV_MOVE_ATTACK?.centerTap?.();
   if(safe&&farStandStill(scope)&&centreTap&&
-     Math.hypot(Number(x)-centreTap.x,Number(y)-centreTap.y)<=0.001){
+     hypotNum(numOf(x)-centreTap.x,numOf(y)-centreTap.y)<=0.001){
    ringRecoveryPasses++;return next(x,y,...rest);
   }
   if(safe&&farStandStill(scope)&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true){
    // Ring recovery is a single radial waypoint, not a blanket pass for native
    // chase. On Linh Lung / Phù Văn the loose target gate let a late native
    // approach ride this window and pull the actor back to the boss centre.
-   const recGoal=holdDistance(scope,target),dWay=Math.hypot(Number(x)-b.x,Number(y)-b.y);
-   if(Number.isFinite(recGoal)&&Math.abs(dWay-recGoal)<=0.001){
+   const recGoal=holdDistance(scope,target),dWay=hypotNum(numOf(x)-b.x,numOf(y)-b.y);
+   if(isFiniteNum(recGoal)&&absNum(dWay-recGoal)<=0.001){
     ringRecoveryPasses++;return next(x,y,...rest);
    }
    noteBlocked('ring_recovery_waypoint_only');return;
@@ -170,13 +181,13 @@ function guardApproach(mover,role,target){
      W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){
    noteBlocked('stand_still_scope');return;
   }
-  if(safe){const d=Math.hypot(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d),dNext=Math.hypot(Number(x)-b.x,Number(y)-b.y);
+  if(safe){const d=hypotNum(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d),dNext=hypotNum(numOf(x)-b.x,numOf(y)-b.y);
    // Orbit-owned waypoints are a deliberate standoff path; never block them.
    // (dNext, not next: `next` is the chain callback, shadowing it threw
    // "next is not a function" and the orbit waypoint never reached native.)
    if(W.KVPV_MOVE_ATTACK?.owning?.()===true)return next(x,y,...rest);
-   const tol=FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance;
-   if(hold!=null&&Math.abs(d-hold)<=tol&&dNext<hold-tol){noteBlocked('blocked_native_approach_for_close_skill');return;}
+   const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance;
+   if(hold!=null&&absNum(d-hold)<=tol&&dNext<hold-tol){noteBlocked('blocked_native_approach_for_close_skill');return;}
   }
   return next(x,y,...rest);
  })),"fn");
@@ -200,12 +211,12 @@ __esmLocal4=guardApproach;
 //    actor has to walk back into the client's sync radius. That is the freeze.
 function nativeBoss(role,occ){
  const manager=W._C?._Ba?.instance,a=pos(role);
- if(!manager||!a||typeof manager.findNearMonster!=='function')return null;
+ if(!manager||!a||!isFn(manager.findNearMonster))return null;
  // findNearMonster(x,y,radius,occ,excludeId,actorStateMask): radius is squared
  // internally, occ 0 means any, excludeId 0 means none, 64 is the native
  // default state mask.
  const hits=[];
- for(const want of [Number(occ)>0?Number(occ):0,0]){
+ for(const want of [numOf(occ)>0?numOf(occ):0,0]){
   if(hits.length)break;
   let hit=null;
   try{hit=manager.findNearMonster(a.x,a.y,2000,want,0,64);}catch(_){hit=null;}
@@ -213,9 +224,9 @@ function nativeBoss(role,occ){
  }
  for(const r of hits){
   if(!r||r.isValid===false)continue;
-  if(Number(r.property?.get?.('type'))!==1)continue;
+  if(numOf(r.property?.get?.('type'))!==1)continue;
   const hp=r.property?.get?.('hp');
-  if(Array.isArray(hp)&&!(Number(hp[0])>0))continue;
+  if(isArr(hp)&&!(numOf(hp[0])>0))continue;
   return r;
  }
  return null;
@@ -226,7 +237,7 @@ function nativeBoss(role,occ){
 function resyncAnchor(now){
  // Ring recovery already owns a radial waypoint; never issue a second one.
  if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true)return null;
- if(now-Number(S.anchorAt||0)<1000)return S.anchorCache||null;
+ if(now-numOf(S.anchorAt||0)<1000)return S.anchorCache||null;
  S.anchorAt=now;
  let out=null;
  try{
@@ -235,8 +246,8 @@ function resyncAnchor(now){
    // 08 owns lastBossPos, but its tick returns early while the Singularity
    // cast path (92) runs, so that anchor can be stale or null exactly when the
    // walk-in is needed. Fall back to the core position this keeper recorded.
-   const p=st?.lastBossPos||S.lastBossPos,x=Number(p?.x),y=Number(p?.y);
-   if(Number.isFinite(x)&&Number.isFinite(y))out={x,y};
+   const p=st?.lastBossPos||S.lastBossPos,x=numOf(p?.x),y=numOf(p?.y);
+   if(isFiniteNum(x)&&isFiniteNum(y))out={x,y};
   }
  }catch(_){out=null;}
  S.anchorCache=out;
@@ -271,15 +282,15 @@ function resyncWalk(mover,role,now){
   // cooldown must not delay re-syncing the wave that just spawned there.
   S.resyncCooldownUntil=0;
  }
- if(now<Number(S.resyncCooldownUntil||0)){S.reason='resync_cooldown';return true;}
- if(now-Number(S.resyncStartAt||0)>C.resyncMs){
+ if(now<numOf(S.resyncCooldownUntil||0)){S.reason='resync_cooldown';return true;}
+ if(now-numOf(S.resyncStartAt||0)>C.resyncMs){
   // One bounded attempt, then a cooldown: the boss may simply be gone (wave
   // over, run lost), and an endless walk would drag the actor off the ring.
-  stopOwnPath();endResyncTap();S.resyncMisses=(Number(S.resyncMisses)||0)+1;
+  stopOwnPath();endResyncTap();S.resyncMisses=(numOf(S.resyncMisses)||0)+1;
   S.resyncStartAt=0;S.resyncAnchorKey='';S.resyncCooldownUntil=now+C.resyncCooldownMs;
   S.reason='resync_anchor_exhausted';return true;
  }
- const d=Math.hypot(a.x-anchor.x,a.y-anchor.y);
+ const d=hypotNum(a.x-anchor.x,a.y-anchor.y);
  // Walk to the anchor itself, not to the ring around it: standing 305 away from
  // an empty spot never brings the boss back into the client's table, which is
  // the only way the target can be re-selected. The walk ends on its own as soon
@@ -295,30 +306,30 @@ function resyncWalk(mover,role,now){
  if(mover.running?.()===true){
   if(!stall.at){stall.at=now;stall.x=a.x;stall.y=a.y;}
   else if(now-stall.at>=C.stallMs){
-   if(Math.hypot(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
-    try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}
-    S.stallStops=(Number(S.stallStops)||0)+1;
+   if(hypotNum(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
+    try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}
+    S.stallStops=(numOf(S.stallStops)||0)+1;
    }
    stall.at=now;stall.x=a.x;stall.y=a.y;
   }
   S.reason='resync_native_move_in_flight';return true;
  }
  stall.at=0;stall.x=null;stall.y=null;
- if(now-Number(S.lastMoveAt||0)<C.minMoveMs){S.reason='resync_throttled';return true;}
+ if(now-numOf(S.lastMoveAt||0)<C.minMoveMs){S.reason='resync_throttled';return true;}
  const x=anchor.x,y=anchor.y;
- if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='resync_invalid_waypoint';return true;}
+ if(!isFiniteNum(x)||!isFiniteNum(y)){S.reason='resync_invalid_waypoint';return true;}
  // Register the core waypoint as the centre tap for this attempt's window;
  // without it 09-modes' entry guard swallows the inward path.
  registerResyncTap(x,y);
  S.lastWaypoint={x,y,at:now,from:a?{x:a.x,y:a.y}:null,why:'resync_walk'};mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
- S.resyncs=(Number(S.resyncs)||0)+1;S.reason='resync_walk_to_last_boss';
+ S.resyncs=(numOf(S.resyncs)||0)+1;S.reason='resync_walk_to_last_boss';
  return true;
 }
 // Second half of the order: after the core is touched, run back out to the ring.
 // The standstill scope parks every other keeper waypoint, so this is the only
 // module that can bring the actor back to 305 after a core touch.
 function resyncExit(mover,role,target,now){
- const touched=Number(S.resyncTouchedAt||0);
+ const touched=numOf(S.resyncTouchedAt||0);
  if(!touched)return false;
  if(now-touched>C.resyncExitMs){
   S.resyncTouchedAt=0;endResyncTap();S.reason='resync_exit_expired';return false;
@@ -329,13 +340,13 @@ function resyncExit(mover,role,target,now){
  // only whitelists a waypoint at exactly the goal distance from the current
  // target, so a stale anchor would make the exit block itself.
  const centre=pos(target)||S.resyncAnchorPos;
- if(!centre||!a||!mover||typeof mover.moveTo!=='function'){
+ if(!centre||!a||!mover||!isFn(mover.moveTo)){
   S.resyncTouchedAt=0;endResyncTap();return false;
  }
- const hold=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(__getKVPV3()?.status?.()?.kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:C.farDistance));
- if(!Number.isFinite(hold)||hold<=0){S.resyncTouchedAt=0;endResyncTap();return false;}
- const d=Math.hypot(a.x-centre.x,a.y-centre.y);
- if(Math.abs(d-hold)<=C.farTolerance){
+ const hold=numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(__getKVPV3()?.status?.()?.kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:C.farDistance));
+ if(!isFiniteNum(hold)||hold<=0){S.resyncTouchedAt=0;endResyncTap();return false;}
+ const d=hypotNum(a.x-centre.x,a.y-centre.y);
+ if(absNum(d-hold)<=C.farTolerance){
   // Back at 305: the cycle is complete. Hold a cooldown so the next
   // missing-boss attempt cannot turn this into a 305<->core shuttle.
   S.resyncTouchedAt=0;S.resyncCooldownUntil=now+C.resyncExitCooldownMs;
@@ -344,29 +355,29 @@ function resyncExit(mover,role,target,now){
  if(mover.running?.()===true){
   if(!stall.at){stall.at=now;stall.x=a.x;stall.y=a.y;}
   else if(now-stall.at>=C.stallMs){
-   if(Math.hypot(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
-    try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}
-    S.stallStops=(Number(S.stallStops)||0)+1;
+   if(hypotNum(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
+    try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}
+    S.stallStops=(numOf(S.stallStops)||0)+1;
    }
    stall.at=now;stall.x=a.x;stall.y=a.y;
   }
   S.reason='resync_exit_in_flight';return true;
  }
  stall.at=0;stall.x=null;stall.y=null;
- if(now-Number(S.lastMoveAt||0)<C.minMoveMs){S.reason='resync_exit_throttled';return true;}
+ if(now-numOf(S.lastMoveAt||0)<C.minMoveMs){S.reason='resync_exit_throttled';return true;}
  let ux=(a.x-centre.x)/(d>1e-6?d:1),uy=(a.y-centre.y)/(d>1e-6?d:1);
- if(!(Math.abs(ux)+Math.abs(uy)>1e-6)){
-  const fallback=[[1,0],[0,1],[-1,0],[0,-1]][(Number(S.moves)||0)%4];
+ if(!(absNum(ux)+absNum(uy)>1e-6)){
+  const fallback=[[1,0],[0,1],[-1,0],[0,-1]][(numOf(S.moves)||0)%4];
   ux=fallback[0];uy=fallback[1];
  }
  const x=centre.x+ux*hold,y=centre.y+uy*hold;
- if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='resync_exit_invalid_waypoint';return true;}
+ if(!isFiniteNum(x)||!isFiniteNum(y)){S.reason='resync_exit_invalid_waypoint';return true;}
  // Arm ring recovery so the exact goal waypoint passes 09-modes' guard; the
  // centre-tap window ends with it (both owners are the same movement lane).
  W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
  S.resyncTap=false;
  S.lastWaypoint={x,y,at:now,from:a?{x:a.x,y:a.y}:null,why:'resync_exit'};mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
- S.resyncExits=(Number(S.resyncExits)||0)+1;S.reason='resync_exit_to_ring';
+ S.resyncExits=(numOf(S.resyncExits)||0)+1;S.reason='resync_exit_to_ring';
  return true;
 }
 
@@ -379,76 +390,76 @@ function tryRingSelfMove(mover,target,a,b,d,hold){
  // never pulled out and cast stayed locked. Track off-band age through the
  // tap; past 5s it is a positioning deadlock: end the tap and force the
  // exact-goal radial waypoint. Normal taps finish well inside 5s.
- if(Math.abs(d-hold)<=C.farTolerance){S.offBandSince=0;return false;}
- if(!S.offBandSince)S.offBandSince=Date.now();
- const offBandAge=Date.now()-S.offBandSince;
+ if(absNum(d-hold)<=C.farTolerance){S.offBandSince=0;return false;}
+ if(!S.offBandSince)S.offBandSince=nowMs();
+ const offBandAge=nowMs()-S.offBandSince;
  if(centreTapActive&&offBandAge<5000)return false;
- if(offBandAge<700||Date.now()-Number(S.lastMoveAt||0)<C.minMoveMs)return false;
+ if(offBandAge<700||nowMs()-numOf(S.lastMoveAt||0)<C.minMoveMs)return false;
  if(centreTapActive){try{W.KVPV_MOVE_ATTACK?.endCenterTap?.();}catch(e){}
-  S.positioningBreaks=(Number(S.positioningBreaks)||0)+1;}
- const now=Date.now();
+  S.positioningBreaks=(numOf(S.positioningBreaks)||0)+1;}
+ const now=nowMs();
  // Normalize by d itself, not max(d,1): for 0<d<1 the old divisor shrank the
  // unit vector, so the waypoint sat at hold*d instead of hold, the ring-
  // recovery whitelist (exact goal distance) blocked it, and the actor stayed
  // parked on the boss core retrying forever. d~0 keeps the axis fallback.
  let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
- if(!(Math.abs(ux)+Math.abs(uy)>1e-6)){const fb=[[1,0],[0,1],[-1,0],[0,-1]][(Number(S.moves)||0)%4];ux=fb[0];uy=fb[1];}
+ if(!(absNum(ux)+absNum(uy)>1e-6)){const fb=[[1,0],[0,1],[-1,0],[0,-1]][(numOf(S.moves)||0)%4];ux=fb[0];uy=fb[1];}
  const x=b.x+ux*hold,y=b.y+uy*hold;
- if(!Number.isFinite(x)||!Number.isFinite(y))return false;
+ if(!isFiniteNum(x)||!isFiniteNum(y))return false;
  const lane=W.KVPV?.core?.scene?.combat;
  if(lane?.forceClaim&&lane.forceClaim('09-range-keeper310',65,'movement')!==true){S.reason='movement_lane_wait';return false;}
  try{
  W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
- if(mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}}
+ if(mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}}
  S.lastWaypoint={x,y,at:now,from:{x:a.x,y:a.y},why:'ring_self_recovery'};
  mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
  }finally{lane?.withdraw?.('09-range-keeper310','movement');}
- S.ringSelfMoves=(Number(S.ringSelfMoves)||0)+1;S.offBandSince=now;
+ S.ringSelfMoves=(numOf(S.ringSelfMoves)||0)+1;S.offBandSince=now;
  S.reason=d<hold?'ring_self_recovery_too_close':'ring_self_recovery_too_far';
  return true;
 }
 
 // Ring evidence log (throttled): far-scope enter + settle at exactly 305.
 function noteRing(scope,d,goal,reason){
- const kind=String(scope?.effectiveKind??scope?.kind??'');
- if(scope?.inside!==true||!FAR_KINDS.has(kind))return;
- const now=Date.now(),key=kind+'/'+String(scope?.current??'')+'/'+String(scope?.floor??'');
- const settled=Number.isFinite(d)&&Math.abs(d-goal)<=C.farTolerance;
+ const kind=strRaw(scope?.effectiveKind??scope?.kind??'');
+ if(scope?.inside!==true||!hasIn(FAR_KINDS,kind))return;
+ const now=nowMs(),key=kind+'/'+strRaw(scope?.current??'')+'/'+strRaw(scope?.floor??'');
+ const settled=isFiniteNum(d)&&absNum(d-goal)<=C.farTolerance;
  const isEnter=S.ringScopeKey!==key,isSettle=settled&&S.ringSettledKey!==key;
  if(isEnter)S.ringScopeKey=key;
  if(isSettle)S.ringSettledKey=key;
  if(!settled&&S.ringSettledKey===key)S.ringSettledKey='';
- if((!isEnter&&!isSettle)||now-Number(S.ringLogAt||0)<5000)return;
+ if((!isEnter&&!isSettle)||now-numOf(S.ringLogAt||0)<5000)return;
  S.ringLogAt=now;
- S.lastRingLog={at:now,scope:kind,d:Number.isFinite(d)?Math.round(d*100)/100:null,goal,reason:isSettle?'ring_settled_305':reason};
+ S.lastRingLog={at:now,scope:kind,d:isFiniteNum(d)?Math.round(d*100)/100:null,goal,reason:isSettle?'ring_settled_305':reason};
  console.log('[KVPV RING] scope='+kind+' d='+S.lastRingLog.d+' goal='+goal+' reason='+S.lastRingLog.reason);
 }
 function tick(){
  if(!S.enabled){releaseHook();stopOwnPath();return;}
  // Bounded error backoff: a persistently throwing tick must not rethrow
  // every 250ms poll forever; escalate 1s->30s cap, reset on a clean tick.
- if(S.errorRetryAt&&Date.now()<S.errorRetryAt)return;
+ if(S.errorRetryAt&&nowMs()<S.errorRetryAt)return;
  // Actor mismatch pauses in place: keep the poll timer, move nobody,
  // resume on the owned actor without a reload. A genuinely different
  // actor latches __KVPV_UNIVERSAL_HALTED, so owned() stays false.
  if(!owned()){releaseHook();stopOwnPath();S.offBandSince=0;S.reason='waiting_actor';return;}
  try{
  const scope=__getKVPV3()?.status?.(),kind=scope?.effectiveKind??scope?.kind;
- if(S.errorRetryAt&&Date.now()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
- S.scope=kind||'OUTSIDE';S.lastScopeAt=Date.now();
- noteRing(scope,Date.now()-Number(S.distanceAt||0)<2000?S.distance:null,Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??C.farDistance),'far_scope_enter');
- if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
+ if(S.errorRetryAt&&nowMs()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
+ S.scope=kind||'OUTSIDE';S.lastScopeAt=nowMs();
+ noteRing(scope,nowMs()-numOf(S.distanceAt||0)<2000?S.distance:null,numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??C.farDistance),'far_scope_enter');
+ if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||nowMs()<numOf(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const recovery=(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false));
  if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';S.offBandSince=0;releaseHook();stopOwnPath();return;}
- const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),types=W._d?._Yct;
+ const role=W._C?._Ba?.instance?.getRole?.(numOf(actor)),types=W._d?._Yct;
  const mover=role?.getComponent?.(types?._zet),combat=role?.getComponent?.(types?._Het);
  let target=combat?.target;
  // The core-touch exit has to survive a scope flip: a Tian Quan wave that turns
  // bossless disables keeperScope while the actor is still standing on the core,
  // so the "run out to 305" half must be reachable before that gate.
- if(scope?.inside===true&&FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))&&resyncExit(mover,role,targetEligible(scope,target)?target:null,Date.now()))return;
+ if(scope?.inside===true&&hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&resyncExit(mover,role,targetEligible(scope,target)?target:null,nowMs()))return;
  if(!keeperScope(scope)){releaseHook();stopOwnPath();S.reason=crystalMap()?'crystal_no_standoff':'outside_scope';return;}
- if((scope?.effectiveKind??scope?.kind)==='EXPEDITION'&&!targetEligible(scope,target)&&typeof combat?.setTarget==='function'){
+ if((scope?.effectiveKind??scope?.kind)==='EXPEDITION'&&!targetEligible(scope,target)&&isFn(combat?.setTarget)){
   const boss=__getKVPV3()?.expeditionFinalTarget?.();
   if(boss&&boss!==target){combat.setTarget(boss);target=combat.target;}
  }
@@ -460,29 +471,29 @@ function tick(){
  // freeze the user reported as "chua target duoc boss nen bi do".
  // Step 1: select the Boss straight from the client's role table. Bounded to one
  // attempt per second; native testTarget/target validity stay authoritative.
- if(scope?.inside===true&&FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))&&!targetEligible(scope,target)&&
-    typeof combat?.setTarget==='function'){
-  const now=Date.now();
-  if(now-Number(S.lastRetargetAt||0)>=1000){
+ if(scope?.inside===true&&hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!targetEligible(scope,target)&&
+    isFn(combat?.setTarget)){
+  const now=nowMs();
+  if(now-numOf(S.lastRetargetAt||0)>=1000){
    S.lastRetargetAt=now;
-   const occ=Number(scope?.expectedOcc);
+   const occ=numOf(scope?.expectedOcc);
    let boss=nativeBoss(role,occ);
    if(!boss){
     const rolesObj=W._C?._Ba?.instance?.getRoles?.()||{};
     const alive=[];
     for(const k in rolesObj){const r=rolesObj[k];
-     if(r&&r.property&&Number(r.property.get('type'))===1&&r.isDead!==true)alive.push(r);}
+     if(r&&r.property&&numOf(r.property.get('type'))===1&&r.isDead!==true)alive.push(r);}
     const a=pos(role);
     const pick=function(list){
      let best=null,bd=Infinity;
-     for(const r of list){const p=pos(r);if(!a||!p)continue;const dd=Math.hypot(a.x-p.x,a.y-p.y);if(dd<bd){bd=dd;best=r;}}
+     for(const r of list){const p=pos(r);if(!a||!p)continue;const dd=hypotNum(a.x-p.x,a.y-p.y);if(dd<bd){bd=dd;best=r;}}
      return best||list[0]||null;
     };
     // Prefer the occ the stage config advertises; fall back to the nearest live
     // type-1 entity, because a Thiên Quan wave can hand off to a boss whose occ
     // the config never advertised.
     const byOcc=[];
-    if(occ>0)for(const r of alive)if(Number(r.property.get('occ'))===occ)byOcc.push(r);
+    if(occ>0)for(const r of alive)if(numOf(r.property.get('occ'))===occ)byOcc.push(r);
     boss=pick(byOcc)||pick(alive);
    }
    if(boss){
@@ -490,22 +501,22 @@ function tick(){
     const got=combat.target;
     // setTarget() silently keeps the old target when testTarget() rejects, so
     // only a read-back counts as a real selection.
-    if(got&&got!==target&&targetEligible(scope,got)){target=got;S.retargets=(Number(S.retargets)||0)+1;}
-    else S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
-   }else if(typeof W._Ba?._rJ?._O$?.ins?.selectTar==='function'){
+    if(got&&got!==target&&targetEligible(scope,got)){target=got;S.retargets=(numOf(S.retargets)||0)+1;}
+    else S.reacquireMisses=(numOf(S.reacquireMisses)||0)+1;
+   }else if(isFn(W._Ba?._rJ?._O$?.ins?.selectTar)){
     // Last resort: re-arm the client's own scan. It cannot invent a boss the
     // client dropped, so this only helps when the table lookup missed a spawn.
     W._Ba._rJ._O$.ins.selectTar(1,-1);
     const got=combat.target;
-    if(got&&targetEligible(scope,got)){target=got;S.retargets=(Number(S.retargets)||0)+1;}
-    else S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
-   }else S.reacquireMisses=(Number(S.reacquireMisses)||0)+1;
+    if(got&&targetEligible(scope,got)){target=got;S.retargets=(numOf(S.retargets)||0)+1;}
+    else S.reacquireMisses=(numOf(S.reacquireMisses)||0)+1;
+   }else S.reacquireMisses=(numOf(S.reacquireMisses)||0)+1;
   }
  }
  const targetOk=targetEligible(scope,target);
  // Remember the live boss core here as well: the walk-in anchor must exist even
  // when 08's tick is skipped by the Singularity cast path (92).
- if(targetOk&&scope?.inside===true&&FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))){
+ if(targetOk&&scope?.inside===true&&hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))){
   const b=pos(target);
   if(b)S.lastBossPos={x:b.x,y:b.y};
  }
@@ -515,11 +526,11 @@ function tick(){
   // ineligible target is a Tian Quan wave mob: the actor must keep sweeping it
   // from where it stands, so never walk back to the boss core for that.
   const hpNow=target?.property?.get?.('hp'),
-   absent=!target||target.isValid===false||(Array.isArray(hpNow)&&!(Number(hpNow[0])>0));
-  if(absent&&mover&&typeof mover.moveTo==='function'&&scope?.inside===true&&
-     FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))&&resyncWalk(mover,role,Date.now()))return;
+   absent=!target||target.isValid===false||(isArr(hpNow)&&!(numOf(hpNow[0])>0));
+  if(absent&&mover&&isFn(mover.moveTo)&&scope?.inside===true&&
+     hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&resyncWalk(mover,role,nowMs()))return;
  }
- if(!mover||typeof mover.moveTo!=='function'||!targetOk){
+ if(!mover||!isFn(mover.moveTo)||!targetOk){
   // Radial-only fallback: a live type-1 wave mob whose occ is not the
   // eligible boss still must not pin the actor inside boss range. Back off
   // from it exactly like the eligible path; casting/target choice untouched.
@@ -529,12 +540,12 @@ function tick(){
   // timer reset every poll (Abigail live 2026-12-20 20:02, TQ #2998).
   // tryRingSelfMove's 700 ms gate still gives orbit/08 first move.
   const hpFb=target?.property?.get?.('hp');
-  if(mover&&typeof mover.moveTo==='function'&&target&&target.isValid!==false&&
-     Number(target.property?.get?.('type'))===1&&!(Array.isArray(hpFb)&&hpFb[0]!==null&&hpFb[0]!==''&&Number(hpFb[0])<=0)&&
-     scope?.inside===true&&FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))){
+  if(mover&&isFn(mover.moveTo)&&target&&target.isValid!==false&&
+     numOf(target.property?.get?.('type'))===1&&!(isArr(hpFb)&&hpFb[0]!==null&&hpFb[0]!==''&&numOf(hpFb[0])<=0)&&
+     scope?.inside===true&&hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))){
    const aFb=pos(role),bFb=pos(target);
    if(aFb&&bFb){
-    const dFb=Math.hypot(aFb.x-bFb.x,aFb.y-bFb.y);S.distance=Math.round(dFb*100)/100;S.distanceAt=Date.now();
+    const dFb=hypotNum(aFb.x-bFb.x,aFb.y-bFb.y);S.distance=Math.round(dFb*100)/100;S.distanceAt=nowMs();
     noteRing(scope,dFb,holdDistance(scope,target,dFb)??C.farDistance,'far_scope_wave_mob');
     S.lastPos={x:aFb.x,y:aFb.y};S.moverRunning=mover.running?.()===true;S.moverState=mover._fut??null;
     const holdFb=holdDistance(scope,target,dFb);
@@ -555,9 +566,9 @@ function tick(){
  }
  const a=pos(role),b=pos(target);
  if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();return;}
- const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;S.distanceAt=Date.now();
+ const d=hypotNum(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;S.distanceAt=nowMs();
  S.lastPos={x:a.x,y:a.y};S.moverRunning=mover.running?.()===true;S.moverState=mover._fut??null;
- if(S.lastWaypoint?.from){S.movedSinceWaypoint=Math.round(Math.hypot(a.x-S.lastWaypoint.from.x,a.y-S.lastWaypoint.from.y)*100)/100;S.waypointDistance=Math.round(Math.hypot(a.x-S.lastWaypoint.x,a.y-S.lastWaypoint.y)*100)/100;}
+ if(S.lastWaypoint?.from){S.movedSinceWaypoint=Math.round(hypotNum(a.x-S.lastWaypoint.from.x,a.y-S.lastWaypoint.from.y)*100)/100;S.waypointDistance=Math.round(hypotNum(a.x-S.lastWaypoint.x,a.y-S.lastWaypoint.y)*100)/100;}
  const hold=holdDistance(scope,target,d);
  if(hold==null){S.reason='waiting_expedition_cast_distance';releaseHook();stopOwnPath();return;}
  S.holdDistance=hold;
@@ -599,11 +610,11 @@ function tick(){
   // issue the exact radial waypoint under that window, and tryRingSelfMove
   // above is the bounded fallback if they are gated. Stop only an inward
   // path when too close; an overshoot correction may already be moving in.
-  if(Math.abs(d-hold)>C.farTolerance){
-   const now=Date.now();
-   if(now-Number(S.ringRecoveryFixAt||0)>700){
-    S.ringRecoveryFixAt=now;S.ringRecoveryFixes=(Number(S.ringRecoveryFixes)||0)+1;
-    if(d<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}}
+  if(absNum(d-hold)>C.farTolerance){
+   const now=nowMs();
+   if(now-numOf(S.ringRecoveryFixAt||0)>700){
+    S.ringRecoveryFixAt=now;S.ringRecoveryFixes=(numOf(S.ringRecoveryFixes)||0)+1;
+    if(d<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}}
     W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
     S.reason=d<hold?'ring_recovery_requested_too_close':'ring_recovery_requested_too_far';return;
    }
@@ -615,12 +626,12 @@ function tick(){
  // A new target invalidates both the stall sample and the wall detour.
  if(stall.target!==target){stall.target=target;stall.bestDistance=null;stall.at=0;S.stallRetries=0;S.stallAngle=0;}
  const hp=role?.property?.get?.('hp');
- if(Array.isArray(hp)&&Number(hp[1])>0)S.hpPct=Number(hp[0])*100/Number(hp[1]);
- const tol=FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance;
- if(Math.abs(d-hold)<=tol){
+ if(isArr(hp)&&numOf(hp[1])>0)S.hpPct=numOf(hp[0])*100/numOf(hp[1]);
+ const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance;
+ if(absNum(d-hold)<=tol){
   // Old Hit & Run handoff: stop only the remaining path started by our keeper.
   if(ownPath&&ownPath.mover===mover&&ownPath.target===target){
-   if(typeof mover.stop==='function'){mover.stop();S.arrivalStops++;}
+   if(isFn(mover.stop)){mover.stop();S.arrivalStops++;}
    ownPath=null;S.ownMovePending=false;
   }
   // Arrival is progress: a wall detour kept for the previous approach must not
@@ -628,20 +639,20 @@ function tick(){
   S.stallRetries=0;S.stallAngle=0;stall.bestDistance=null;stall.at=0;
   S.reason='holding_far';return;
  }
- if(d+tol<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}}
- if(Date.now()-S.lastMoveAt<C.minMoveMs&&!(d+tol<hold)){S.reason='moving_or_throttled';return;}
+ if(d+tol<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}}
+ if(nowMs()-S.lastMoveAt<C.minMoveMs&&!(d+tol<hold)){S.reason='moving_or_throttled';return;}
  // Detect a frozen native path before trusting it. Without this the keeper
  // returns 'moving_or_throttled' forever while the actor stands still, and so
  // does every other module that checks running().
  let stalled=false;
  if(mover.running?.()===true){
-  const now=Date.now();
+  const now=nowMs();
   if(!stall.at){stall.at=now;stall.x=a.x;stall.y=a.y;}
   else if(now-stall.at>=C.stallMs){
-   if(Math.hypot(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
-    try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}
-    S.stallStops=(Number(S.stallStops)||0)+1;
-    S.stallRetries=(Number(S.stallRetries)||0)+1;
+   if(hypotNum(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
+    try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}
+    S.stallStops=(numOf(S.stallStops)||0)+1;
+    S.stallRetries=(numOf(S.stallRetries)||0)+1;
     // A path that dies twice at the same spot is usually blocked by geometry,
     // not by a stale state: alternate a 30-degree detour around the obstacle
     // until the distance actually improves.
@@ -663,25 +674,25 @@ function tick(){
   stall.bestDistance=d;
   if(S.stallRetries>0){S.stallRetries=0;S.stallAngle=0;}
  }
- const goal=hold,angle=Number(S.stallAngle)||0;
+ const goal=hold,angle=numOf(S.stallAngle)||0;
  let ux,uy;
  if(d>1e-6){ux=(a.x-b.x)/d;uy=(a.y-b.y)/d;}
- else{const fb=[[1,0],[0,1],[-1,0],[0,-1]][(Number(S.moves)||0)%4];ux=fb[0];uy=fb[1];}
+ else{const fb=[[1,0],[0,1],[-1,0],[0,-1]][(numOf(S.moves)||0)%4];ux=fb[0];uy=fb[1];}
  const ca=Math.cos(angle),sa=Math.sin(angle);
  const x=b.x+(ux*ca-uy*sa)*goal,y=b.y+(ux*sa+uy*ca)*goal;
- if(!Number.isFinite(x)||!Number.isFinite(y)){S.reason='invalid_waypoint';return;}
+ if(!isFiniteNum(x)||!isFiniteNum(y)){S.reason='invalid_waypoint';return;}
  const lane=W.KVPV?.core?.scene?.combat;
  if(lane?.forceClaim&&lane.forceClaim('09-range-keeper310',65,'movement')!==true){S.reason='movement_lane_wait';return;}
- S.lastWaypoint={x,y,at:Date.now(),from:{x:a.x,y:a.y},why:'ring_goal'};
+ S.lastWaypoint={x,y,at:nowMs(),from:{x:a.x,y:a.y},why:'ring_goal'};
  try{mover.moveTo(x,y);}finally{lane?.withdraw?.('09-range-keeper310','movement');}
- ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=Date.now();S.moves++;S.reason=(scope?.effectiveKind??scope?.kind)==='EXPEDITION'?'moving_to_expedition_cast_distance':(FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind))?'moving_to_305':'moving_to_310');
- }catch(e){S.error=String(e?.message??e);S.reason='error';releaseHook();stopOwnPath();
-  S.errorStreak=(Number(S.errorStreak)||0)+1;
-  S.errorRetryAt=Date.now()+Math.min(30000,1000*2**Math.min(S.errorStreak-1,5));}
+ ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=nowMs();S.moves++;S.reason=(scope?.effectiveKind??scope?.kind)==='EXPEDITION'?'moving_to_expedition_cast_distance':(hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))?'moving_to_305':'moving_to_310');
+ }catch(e){S.error=strRaw(e?.message??e);S.reason='error';releaseHook();stopOwnPath();
+  S.errorStreak=(numOf(S.errorStreak)||0)+1;
+  S.errorRetryAt=nowMs()+Math.min(30000,1000*2**Math.min(S.errorStreak-1,5));}
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();const far=FAR_KINDS.has(String(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?Number(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind??scope.kind)??C.farDistance):(Number.isFinite(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?Date.now()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?Date.now()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((Number(S.stallAngle)||0)*180/Math.PI),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?Date.now()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?Date.now()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
+function status(){const scope=__getKVPV3()?.status?.();const far=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind??scope.kind)??C.farDistance):(isFiniteNum(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?nowMs()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?nowMs()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((numOf(S.stallAngle)||0)*180/Math.PI),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?nowMs()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?nowMs()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
 __esmLocal7=status;
 
 function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
@@ -689,12 +700,12 @@ __esmLocal8=stop;
 
 // Arm the poll timer even before the actor reads back; tick() pauses on
 // waiting_actor and self-resumes instead of staying dead until reload.
-function start(){S.enabled=true;if(!owned())S.reason='waiting_actor';if(S.timer===null&&typeof W.setInterval==='function'){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}return status();}
+function start(){S.enabled=true;if(!owned())S.reason='waiting_actor';if(S.timer===null&&isFn(W.setInterval)){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}return status();}
 __esmLocal9=start;
 
 function statusLite(){return {enabled:S.enabled,reason:S.reason,scope:S.scope,
  distance:S.distance,timer:S.timer!==null,blockedApproaches,error:S.error};}
-W.KVPV_RANGE_KEEP310=Object.freeze({tick,start,stop,status,statusLite});
+W.KVPV_RANGE_KEEP310=freezeObj({tick,start,stop,status,statusLite});
 start();
 })),""))();
 

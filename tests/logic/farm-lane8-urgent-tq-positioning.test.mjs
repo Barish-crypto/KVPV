@@ -13,10 +13,10 @@ const keeper = readFileSync(path.join(ROOT, 'esm/modules/09-range-keeper310.mjs'
 test('centre tap cannot lock positioning past 5s off-band', () => {
   assert.match(keeper, /if\(centreTapActive&&offBandAge<5000\)return false;/);
   assert.match(keeper, /W\.KVPV_MOVE_ATTACK\?\.endCenterTap\?\.\(\)/);
-  assert.match(keeper, /S\.positioningBreaks=\(Number\(S\.positioningBreaks\)\|\|0\)\+1;/);
+  assert.match(keeper, /S\.positioningBreaks=\(numOf\(S\.positioningBreaks\)\|\|0\)\+1;/);
 });
 test('off-band age tracked through centre tap, reset on band', () => {
-  assert.match(keeper, /if\(Math\.abs\(d-hold\)<=C\.farTolerance\)\{S\.offBandSince=0;return false;\}/);
+  assert.match(keeper, /if\(absNum\(d-hold\)<=C\.farTolerance\)\{S\.offBandSince=0;return false;\}/);
   assert.doesNotMatch(keeper, /const offBand=!centreTapActive/);
 });
 test('orbit lease yields to keeper radial move after 5s off-band', () => {

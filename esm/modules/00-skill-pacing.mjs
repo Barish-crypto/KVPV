@@ -827,7 +827,7 @@ function maConfigure(config={}){
 }
 function maHold(){ma.holds = Math.min(ma.holds + 1, 1e9);return maLite();}
 function maCast(){
-  ma.castsWhileMoving++;
+  ma.castsWhileMoving = Math.min(ma.castsWhileMoving + 1, 1e9);
   const now=Date.now();
   orbit.castTimes.push(now);
   const cut=now-MA_RATE_WINDOW_MS;
@@ -838,7 +838,7 @@ function maCast(){
   if(spots.key&&spots.sector>=0){
     spots.lastCastSector=spots.sector;spots.lastCastAt=now;
     const bucket=maSpotBucket(spots.key,spots.sectorCount),entry=bucket.sectors[spots.sector];
-    if(entry){entry.casts++;entry.lastAt=now;}
+    if(entry){entry.casts = Math.min(entry.casts + 1, 1e9);entry.lastAt=now;}
   }
   return maLite();
 }
@@ -973,7 +973,7 @@ if(key!==context){context=key;pace=1;batch=[];accepted=0;ignored=0;lastAction='n
 
       observe(hit,qualified){
 __esmLocal3=__captureESMMethod(this,"observe","init");
-if(!qualified){ignored++;return;}accepted++;batch.push(hit===true);
+if(!qualified){ignored = Math.min(ignored + 1, 1e9);return;}accepted = Math.min(accepted + 1, 1e9);batch.push(hit===true);
 
         if(batch.length<8)return;
 
@@ -981,9 +981,9 @@ if(!qualified){ignored++;return;}accepted++;batch.push(hit===true);
 
         
 
-        if(hits>=6&&index>0){pace=steps[index-1];changes++;lastAction='faster_after_observed_hits';}
+        if(hits>=6&&index>0){pace=steps[index-1];changes = Math.min(changes + 1, 1e9);lastAction='faster_after_observed_hits';}
 
-        else if(hits<=2&&index<ceiling){pace=steps[index+1];changes++;lastAction='slower_after_missing_confirmations';}
+        else if(hits<=2&&index<ceiling){pace=steps[index+1];changes = Math.min(changes + 1, 1e9);lastAction='slower_after_missing_confirmations';}
 
         else lastAction='hold_inconclusive';
 

@@ -39,8 +39,8 @@ test('ops-state: stall reload budget caps at 3 per 10 minutes with 60s cooldown'
 
 test('ops-state: ops status is bounded and carries sync visibility', () => {
   const { buildOpsStatus } = require('../../live/ops-state.cjs');
-  const s = buildOpsStatus({ at: 123, diskBuild: 'abc', commit: 'def', pending: { sha: 'a'.repeat(40) }, failed: null, autoOptIn: false, extensionStamp: 's1', lastGitCheck: { status: 'current' } });
-  assert.equal(s.diskBuild, 'abc');
+  const s = buildOpsStatus({ at: 123, diskBuild: 'abcabcabcabc', commit: 'def', pending: { sha: 'a'.repeat(40) }, failed: null, autoOptIn: false, extensionStamp: 's1', lastGitCheck: { status: 'current' } });
+  assert.equal(s.diskBuild, 'abcabcabcabc');
   assert.equal(s.pending.sha.length, 12);
   assert.equal(s.autoOptIn, false);
   assert.equal(s.lastGitCheck.status, 'current');
@@ -1617,4 +1617,69 @@ test('round173 scenario: negative MAE blocks planner', () => {
 test('round174 audit: NaN EV blocks planner', () => {
   const { plannerLiveDecision } = require('../../live/ops-state.cjs');
   assert.equal(plannerLiveDecision({ effectiveSamples: 30, maeSamples: 20, maeMinutes: 2, evDelta: NaN }).enable, false);
+});
+
+test('round175 scenario: infinite planner metrics blocked', () => {
+  const { plannerLiveDecision } = require('../../live/ops-state.cjs');
+  assert.equal(plannerLiveDecision({ effectiveSamples: Infinity, maeSamples: Infinity, maeMinutes: 2, evDelta: Infinity }).enable, false);
+});
+
+test('round176 audit: string planner metrics blocked', () => {
+  const { plannerLiveDecision } = require('../../live/ops-state.cjs');
+  assert.equal(plannerLiveDecision({ effectiveSamples: '30', maeSamples: '20', maeMinutes: '2', evDelta: '5' }).enable, false);
+});
+
+test('round177 audit: fractional planner samples sanitized', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const s = buildOpsStatus({ at: 1000000, planner: { effectiveSamples: 20.5, maeSamples: 10.5, maeMinutes: 2, evDelta: 5 } });
+  assert.equal(s.planner.effectiveSamples, 0);
+  assert.equal(s.planner.maeSamples, 0);
+});
+
+test('round178 audit: fractional hostPid sanitized', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, hostPid: 123.5 }).hostPid, null);
+});
+
+test('round179 scenario: pending timestamp bounded', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const s = buildOpsStatus({ at: 1000000, pending: { sha: 'a'.repeat(40), at: 'x'.repeat(500) } });
+  assert.ok(s.pending.at.length <= 40);
+});
+
+test('round180 audit: string autoOptIn not true', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, autoOptIn: 'true' }).autoOptIn, false);
+});
+
+test('round181 scenario: non-hex extension stamp dropped', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, extensionStamp: 'not-a-stamp!!' }).extensionStamp, '');
+});
+
+test('round182 scenario: non-hex diskBuild dropped', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, diskBuild: 'hello-world!' }).diskBuild, '');
+});
+
+test('round183 scenario: non-hex commit dropped', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, commit: 'not-a-commit!!' }).commit, '');
+});
+
+test('round184 scenario: unknown git check status dropped', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, lastGitCheck: { status: 'weird!!', at: 1000000 } }).lastGitCheck.status, '');
+});
+
+test('round185 scenario: failed reason single line', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const s = buildOpsStatus({ at: 1000000, failed: { sha: 'a'.repeat(40), reason: 'line1\nline2\rline3' } });
+  assert.ok(!/[\r\n]/.test(s.failed.reason));
+});
+
+test('round186 scenario: unknown spawnError bounded', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const r = opsHealthSummary({ spawnError: 'x'.repeat(500) });
+  assert.ok(r.line.length <= 80);
 });

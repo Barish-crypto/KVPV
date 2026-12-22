@@ -203,3 +203,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Aux/bare/anchor naming pin test.
 - Trạng thái: test 771/771, chưa live-verified, khoan push.
+
+## Cập nhật vòng 220–229
+
+- Values/roots pin test.
+- Trạng thái: test 780/780, chưa live-verified, khoan push.

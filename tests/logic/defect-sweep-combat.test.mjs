@@ -39,7 +39,7 @@ test('cast budget spent only on actual ask', () => {
 test('keeper lane claim/withdraw + far tolerance lock, orbit withdraw', () => {
   assert.match(keeper, /forceClaim\('09-range-keeper310',65,'movement'\)/);
   assert.match(keeper, /withdraw\?\.\('09-range-keeper310','movement'\)/);
-  assert.match(keeper, /const tol=FAR_KINDS\.has[\s\S]*?C\.farTolerance:C\.tolerance/);
+  assert.match(keeper, /const tol=hasIn\(FAR_KINDS,[\s\S]*?C\.farTolerance:C\.tolerance/);
   assert.match(pacing, /withdraw\?\.\('00-skill-pacing-orbit','movement'\)/);
 });
 test('companion approach state resets on target change', () => {

@@ -129,7 +129,7 @@ __esmLocal7=row;
       }
       const skills=[...s.skills.values()].map(__captureESMFunction((__esmLocal10=(r=>({...r,animationWaitMs:r.animationWaitMs+(s===active&&s.animation?.id===r.id?Math.max(0,now-s.animation.startedAt):0),animationWaitOngoingMs:s===active&&s.animation?.id===r.id?Math.max(0,now-s.animation.startedAt):0,animationWaitAverageMs:r.animationWaitEpisodes?r.animationWaitMs/r.animationWaitEpisodes:null,group:group(r.id),pending:pending.get(r.id)||0,matchedDps:rate(r.matchedDamage,elapsedMs),attackWindowContributionDps:rate(r.matchedDamage,attackWindowMs),rolling10sMatchedDps:rate(rolling.get(r.id)||0,windowMs),averageMatchedDamage:r.hits?r.matchedDamage/r.hits:null,confirmationRate:r.hits+r.unconfirmed>0?r.hits/(r.hits+r.unconfirmed):null}))),""));
       const groupTotals={basic:{matchedDamage:0,hits:0,attempts:0},tuyetHoc:{matchedDamage:0,hits:0,attempts:0},other:{matchedDamage:0,hits:0,attempts:0}};
-      for(const r of skills){const t=groupTotals[r.group];t.matchedDamage+=r.matchedDamage;t.hits+=r.hits;t.attempts+=r.attempts;}
+      for(const r of skills){const t=groupTotals[r.group];t.matchedDamage=Math.min(t.matchedDamage+r.matchedDamage,1e15);t.hits=Math.min(t.hits+r.hits,1e9);t.attempts=Math.min(t.attempts+r.attempts,1e9);}
       const groups={};
       for(const key of ['basic','tuyetHoc','other']){
         const t=groupTotals[key];
@@ -137,7 +137,7 @@ __esmLocal7=row;
           matchedDps:rate(t.matchedDamage,elapsedMs),attackWindowContributionDps:rate(t.matchedDamage,attackWindowMs),
           rolling10sMatchedDps:rate(rollingGroup[key],windowMs)};
       }
-      const matchedDamage=skills.reduce(__captureESMFunction((__esmLocal18=((n,r)=>n+r.matchedDamage)),""),0);
+      const matchedDamage=skills.reduce(__captureESMFunction((__esmLocal18=((n,r)=>Math.min(n+r.matchedDamage,1e15))),""),0);
       return {key:s.key,bossId:s.bossId,occ:s.occ,scene:s.scene,startedAt:s.startedAt,endedAt:s.endedAt,reason:s.reason,
         bossName:s.bossName??'',actor:s.actor??null,elapsedMs,attackWindowMs,state:s.state,timeMs,recoveryResumes:s.resumes,
         summary:{matchedDamage,matchedDps:rate(matchedDamage,elapsedMs),attackWindowContributionDps:rate(matchedDamage,attackWindowMs),rolling10sMatchedDps:rate(recentDamage,windowMs),rollingWindowMs:windowMs,rollingBufferTruncated:s.rollingTruncated},groups,burst30s:s.burst?{windowMs:30000,elapsedMs:Math.max(0,Math.min(elapsedMs,30000)),
@@ -193,7 +193,7 @@ if(!active?.pending.has(serial))return;const id=active.pending.get(serial),r=row
         if(hit){const amount=Number.isFinite(Number(damage))&&Number(damage)>0?Number(damage):0;r.hits = Math.min(r.hits + 1, 1e9);r.matchedDamage+=amount;const now=at();active.damageEvents.push({id,damage:amount,at:now});
         if(amount>0&&now<active.startedAt+30000){active.burst.matchedDamage = Math.min(active.burst.matchedDamage + Math.min(amount, 1e12), 1e15);
           const brow=active.burst.bySkill.get(id)??{id,casts:0,hits:0,matchedDamage:0};
-          brow.hits = Math.min(brow.hits + 1, 1e9);brow.matchedDamage+=amount;active.burst.bySkill.set(id,brow);}{const ev=active.damageEvents;let drop=0;while(drop<ev.length&&ev[drop].at<=now-30000)drop++;if(ev.length-drop>1024){drop=ev.length-1024;active.rollingTruncated=true;}if(drop)ev.splice(0,drop);}}else if(interrupted)r.interrupted = Math.min(r.interrupted + 1, 1e9);else r.unconfirmed = Math.min(r.unconfirmed + 1, 1e9);},
+          brow.hits = Math.min(brow.hits + 1, 1e9);brow.matchedDamage = Math.min(brow.matchedDamage + Math.min(amount, 1e12), 1e15);active.burst.bySkill.set(id,brow);}{const ev=active.damageEvents;let drop=0;while(drop<ev.length&&ev[drop].at<=now-30000)drop++;if(ev.length-drop>1024){drop=ev.length-1024;active.rollingTruncated=true;}if(drop)ev.splice(0,drop);}}else if(interrupted)r.interrupted = Math.min(r.interrupted + 1, 1e9);else r.unconfirmed = Math.min(r.unconfirmed + 1, 1e9);},
       resume(){
 __esmLocal26=__captureESMMethod(this,"resume","init");
 if(active)active.resumes = Math.min(active.resumes + 1, 1e9);},

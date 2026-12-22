@@ -688,3 +688,51 @@ Hồi sinh: miễn phí.
 ## Tình huống 184
 
 Bảo hộ EXP: không KNB.
+
+## Tình huống 185
+
+Chuộc đồ rơi: không KNB.
+
+## Tình huống 186
+
+Tẩy PK: không KNB.
+
+## Tình huống 187
+
+Truy nã: không.
+
+## Tình huống 188
+
+Áp tiêu: không làm mới KNB.
+
+## Tình huống 189
+
+Cướp tiêu: không.
+
+## Tình huống 190
+
+Đào khoáng: không tăng tốc KNB.
+
+## Tổng kết 190 vòng
+
+Pin 54/54.
+
+## Tình huống 192
+
+Câu cá: mồi thường.
+
+## Tình huống 193
+
+Gia viên: hạt thường.
+
+## Tình huống 194
+
+Nấu ăn: nguyên liệu thường.
+
+## Tình huống 195
+
+Chế thuốc: nguyên liệu thường.
+
+## Tình huống 196
+
+Rèn đồ: nguyên liệu thường.

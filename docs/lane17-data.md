@@ -406,3 +406,9 @@ Vòng 164–165: pack v18; qua reset trust thấp kèm lý do.
 Vòng 166–167: build lệch/thiếu trường trust thấp kèm lý do.
 Vòng 168–169: pack v19; completeness một phần 28%.
 Vòng 170–171: completeness 0 khi trống; pack v20.
+Vòng 172–173: contextReport nêu completeness + danh sách thiếu.
+Vòng 174–175: pack v21; report stale nêu tuổi giây.
+Vòng 176–177: report hết việc đã biết; pack v22.
+Vòng 178–179: report tươi; pack v23.
+Vòng 180–181: pack v24; report đủ 100% không thiếu.
+Vòng 182–183: report số việc; pack v25.

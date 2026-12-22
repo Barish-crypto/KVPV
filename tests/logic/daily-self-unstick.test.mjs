@@ -770,7 +770,47 @@ test('tình huống kẹt không target: status dailyCount', () => {
 
 test('summary thêm dcount', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /tcount=\$\{rwItems\.filter\(i=>i\.rank===5\)\.length\} dcount=\$\{rwItems\.filter\(i=>i\.rank===30\)\.length\}`/);
+  assert.match(fn, /tcount=\$\{rwItems\.filter\(i=>i\.rank===5\)\.length\} dcount=\$\{rwItems\.filter\(i=>i\.rank===30\)\.length\} minrank=/);
+});
+
+test('tình huống reset 05:00: status minRank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /minRank:rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.rank\)\):null,/);
+});
+
+test('summary thêm minrank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /dcount=\$\{rwItems\.filter\(i=>i\.rank===30\)\.length\} minrank=\$\{rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.rank\)\):'none'\} maxrank=/);
+});
+
+test('tình huống lease hết hạn: status maxRank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxRank:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.rank\)\):null,/);
+});
+
+test('summary thêm maxrank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /minrank=\$\{rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.rank\)\):'none'\} maxrank=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.rank\)\):'none'\} rspread=/);
+});
+
+test('tình huống quest-first: status rankSpread', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rankSpread:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.rank\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.rank\)\):null,/);
+});
+
+test('summary thêm rspread', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxrank=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.rank\)\):'none'\} rspread=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.rank\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.rank\)\):'none'\} avgrank=/);
+});
+
+test('tình huống thí luyện mọi map: status avgRank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgRank:rwItems\.length\?rwItems\.reduce\(\(a,i\)=>a\+i\.rank,0\)\/rwItems\.length:null,/);
+});
+
+test('summary thêm avgrank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rspread=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.rank\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.rank\)\):'none'\} avgrank=\$\{rwItems\.length\?\(rwItems\.reduce\(\(a,i\)=>a\+i\.rank,0\)\/rwItems\.length\)\.toFixed\(1\):'none'\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

@@ -99,19 +99,19 @@ function sanitizeMsHistory(rows, now = Date.now()) {
 function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory, updateCycleMs, updateCycleHistory, hostBootMs, hostBootHistory, planner, plannerHistory }) {
   return {
     at: Number.isFinite(at) ? at : Date.now(),
-    diskBuild: String(diskBuild || '').slice(0, 32),
-    commit: String(commit || '').slice(0, 40),
-    pending: pending ? { sha: shortSha(pending), at: String(pending.at || '') } : null,
+    diskBuild: /^[0-9a-f]{12}$/.test(String(diskBuild || '')) ? String(diskBuild) : '',
+    commit: /^[0-9a-f]{7,40}$/.test(String(commit || '')) ? String(commit) : '',
+    pending: pending ? { sha: shortSha(pending), at: String(pending.at || '').slice(0, 40) } : null,
     failed: failed ? {
       sha: shortSha(failed),
-      reason: String(failed.reason || '').slice(0, 300),
+      reason: String(failed.reason || '').replace(/[\r\n]+/g, ' ').slice(0, 300),
       failures: Number.isSafeInteger(failed.failures) && failed.failures > 0 ? failed.failures : 1,
-      at: String(failed.at || '')
+      at: String(failed.at || '').slice(0, 40)
     } : null,
     autoOptIn: autoOptIn === true,
-    extensionStamp: String(extensionStamp || '').slice(0, 32),
+    extensionStamp: /^[0-9a-f]{16}$/.test(String(extensionStamp || '')) ? String(extensionStamp) : '',
     lastGitCheck: lastGitCheck && typeof lastGitCheck === 'object'
-      ? { status: String(lastGitCheck.status || '').slice(0, 40), at: Number.isFinite(lastGitCheck.at) && lastGitCheck.at - (Number.isFinite(at) ? at : Date.now()) <= 300000 ? lastGitCheck.at : null }
+      ? { status: /^[a-z_]{2,40}$/.test(String(lastGitCheck.status || '')) ? String(lastGitCheck.status) : '', at: Number.isFinite(lastGitCheck.at) && lastGitCheck.at - (Number.isFinite(at) ? at : Date.now()) <= 300000 ? lastGitCheck.at : null }
       : null,
     hostPid: Number.isSafeInteger(hostPid) && hostPid > 0 ? hostPid : null,
     recoveryHistory: sanitizeMsHistory(recoveryHistory, Number.isFinite(at) ? at : Date.now()),
@@ -347,7 +347,7 @@ function opsHealthSummary(ops) {
     issues.push('quarantine ' + String(o.failed.sha || '').slice(0, 12) + age + fails);
   }
   if (o.autoOptIn === false) issues.push('auto-update tắt (kill-switch)');
-  if (o.spawnError) issues.push('spawn lỗi ' + o.spawnError);
+  if (o.spawnError) issues.push('spawn lỗi ' + String(o.spawnError).slice(0, 40));
   if (issues.length) return { level: 'bad', line: issues.join(' · ') };
   const warns = [];
   if (o.opsWriteFailures !== 0 && Number.isFinite(o.opsWriteFailures)) warns.push('ghi ops-status fail ' + o.opsWriteFailures + ' lần');
@@ -415,10 +415,10 @@ function fileStampFromStat(stat) {
 function plannerLiveDecision(m) {
   const o = m || {};
   const reasons = [];
-  if (!(o.effectiveSamples >= 20)) reasons.push('chưa đủ mẫu server-confirmed (' + (o.effectiveSamples || 0) + '/20)');
-  if (!(o.maeSamples >= 10)) reasons.push('chưa đủ mẫu MAE (' + (o.maeSamples || 0) + '/10)');
+  if (!(Number.isFinite(o.effectiveSamples) && o.effectiveSamples >= 20)) reasons.push('chưa đủ mẫu server-confirmed (' + (o.effectiveSamples || 0) + '/20)');
+  if (!(Number.isFinite(o.maeSamples) && o.maeSamples >= 10)) reasons.push('chưa đủ mẫu MAE (' + (o.maeSamples || 0) + '/10)');
   if (!(Number.isFinite(o.maeMinutes) && o.maeMinutes >= 0 && o.maeMinutes <= 5)) reasons.push('MAE chưa ≤5 phút');
-  if (!(o.evDelta > 0)) reasons.push('EV delta chưa dương');
+  if (!(Number.isFinite(o.evDelta) && o.evDelta > 0)) reasons.push('EV delta chưa dương');
   if (o.quarantined) reasons.push('build đang quarantine');
   if (o.autoUpdateOff) reasons.push('auto-update tắt bằng kill-switch (quyền tay thắng tự động)');
   if (Number.isFinite(o.at) && Number.isFinite(o.now) && o.now - o.at > 600000) reasons.push('metrics planner cũ >10 phút');

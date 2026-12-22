@@ -112,7 +112,7 @@ test('keeper throttled [KVPV RING] enter/settle log + distanceAt status', () => 
   assert.match(keeper, /\[KVPV RING\] scope='\+kind\+' d='\+S\.lastRingLog\.d\+' goal='\+goal/);
   assert.match(keeper, /ring_settled_305/);
   assert.match(keeper, /far_scope_enter/);
-  assert.match(keeper, /S\.distanceAt=Date\.now\(\);/);
+  assert.match(keeper, /S\.distanceAt=nowMs\(\);/);
   assert.match(keeper, /distanceAt:S\.distanceAt\|\|null,distanceAgeMs:/);
 });
 

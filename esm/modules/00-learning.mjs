@@ -574,7 +574,13 @@ export function initialize(){
      ` · arms ${Object.keys(S.arms).length}`+
      (plannerFeed([]).armsNearCap?' · arms-near-cap':'')+
      ` · free ${plannerFeed([]).armsFree}`+
-     ` · obs ${S.observed}`;
+     ` · obs ${S.observed}`+
+     ` · rej ${S.rejected}`+
+     ` · ticks ${S.brainTicks}`+
+     ` · goals ${Object.keys(S.goals).length}`+
+     ` · disc ${Object.keys(S.discoveries).length}`+
+     ` · shadow ${Object.keys(S.shadow).length}`+
+     ` · reasons ${Object.keys(S.reasons).length}`;
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -709,6 +715,11 @@ export function initialize(){
      observed:S.observed,
      rejected:S.rejected,
      cleanRatio:S.observed+S.rejected?S.observed/(S.observed+S.rejected):1,
+     brainTicks:S.brainTicks,
+     goalsCount:Object.keys(S.goals).length,
+     discoveriesCount:Object.keys(S.discoveries).length,
+     shadowKeys:Object.keys(S.shadow).length,
+     reasonsCount:Object.keys(S.reasons).length,
      trustFlapping:S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      volatileArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
      evSpread:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
@@ -810,6 +821,7 @@ export function initialize(){
    add('journal_stale_bool',typeof plannerFeed([]).journalStale==='boolean');
    add('arms_cap_valid',plannerFeed([]).armsCapRatio>=0&&plannerFeed([]).armsCapRatio<=1);
    add('arms_free_valid',plannerFeed([]).armsFree+plannerFeed([]).armsTotal===4000);
+   add('clean_ratio_valid',plannerFeed([]).cleanRatio>=0&&plannerFeed([]).cleanRatio<=1);
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({

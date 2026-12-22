@@ -41,13 +41,13 @@ test('orbit standstill falls through to hard standoff when off goal', () => {
 
 test('keeper corrects both sides of 305 with no dead zone', () => {
   assert.match(keeper, /farDistance:305,farTolerance:0\.5/);
-  assert.match(keeper, /if\(Math\.abs\(d-hold\)>C\.farTolerance\)\{/);
+  assert.match(keeper, /if\(absNum\(d-hold\)>C\.farTolerance\)\{/);
   assert.doesNotMatch(keeper, /d<hold-5|d<hold-2|d>hold\+5/);
   assert.match(keeper, /ringRecoveryFixAt\|\|0\)>700/);
   assert.match(keeper, /too_close_waiting_recovery/);
   assert.match(keeper, /too_far_waiting_recovery/);
   // Recovery guard whitelists only the exact 305-radius waypoint.
-  assert.match(keeper, /Math\.abs\(dWay-recGoal\)<=0\.001/);
+  assert.match(keeper, /absNum\(dWay-recGoal\)<=0\.001/);
   assert.doesNotMatch(keeper, /dWay>=recGoal-5/);
 });
 
@@ -69,8 +69,9 @@ test('armed recovery window cannot circular-wait the orbit forever', () => {
 });
 
 test('keeper self-moves radially when off 305 and nobody else did', () => {
-  assert.match(keeper, /offBand=!centreTapActive&&Math\.abs\(d-hold\)>C\.farTolerance/);
-  assert.match(keeper, /Date\.now\(\)-S\.offBandSince<700/);
+  assert.match(keeper, /if\(absNum\(d-hold\)<=C\.farTolerance\)\{S\.offBandSince=0;return false;\}/);
+  assert.match(keeper, /if\(centreTapActive&&offBandAge<5000\)return false;/);
+  assert.match(keeper, /if\(offBandAge<700\|\|nowMs\(\)-numOf\(S\.lastMoveAt\|\|0\)<C\.minMoveMs\)return false;/);
   assert.match(keeper, /ring_self_recovery_too_close/);
   assert.match(keeper, /why:'ring_self_recovery'/);
 });
@@ -113,7 +114,7 @@ test('08 cast band never settles movement off 305', () => {
 
 test('entry guard, combat gate and basic-outside use scoped 305', () => {
   assert.match(modes, /goalFor\?\.\(scope\?\.kind\)\?\?305/);
-  assert.match(modes, /const onBand=Math\.abs\(dNow-goal\)<=0\.5;/);
+  assert.match(modes, /const onBand=absNum\(dNow-goal\)<=0\.5;/);
   assert.match(combat, /const ringGoal=305,ringTolerance=5/);
   assert.match(combat, /waiting_distance_305/);
   assert.doesNotMatch(combat, /waiting_distance_310/);

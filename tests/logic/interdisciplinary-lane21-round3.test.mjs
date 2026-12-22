@@ -1168,3 +1168,48 @@ test('context: Infinity ev treated 0', () => {
   const r=bm.contextSummary({remainingWork:[{id:'bad',rank:30,ev:Infinity},{id:'daily',rank:30,ev:1}]});
   assert.equal(r.next.id,'daily');
 });
+
+test('context: evTotal actionable only', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'a',rank:30,ev:5},{id:'b',rank:30,ev:7,actionable:false}]});
+  assert.equal(r.evTotal,5);
+});
+
+test('context: actionableCount', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'a',rank:30},{id:'b',rank:30,actionable:false}]});
+  assert.equal(r.actionableCount,1);
+});
+
+test('context: waitingCount uncapped', () => {
+  const work=Array.from({length:12},(_,i)=>({id:'w'+i,actionable:false}));
+  const r=bm.contextSummary({remainingWork:work});
+  assert.equal(r.waitingCount,12);
+  assert.equal(r.waiting.length,8);
+});
+
+test('context: summary counts', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'a',rank:30},{id:'b',actionable:false}]});
+  assert.ok(r.summary.includes('act=1'));
+  assert.ok(r.summary.includes('wait=1'));
+});
+
+test('context: summary ev', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'a',rank:30,ev:5}]});
+  assert.ok(r.summary.includes('ev=5'));
+});
+
+test('context: summary bounded long id', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'x'.repeat(200),rank:30,ev:5}]});
+  assert.ok(r.summary.length<=120);
+});
+
+test('context: summary next id truncated, next full', () => {
+  const id='x'.repeat(100);
+  const r=bm.contextSummary({remainingWork:[{id,rank:30}]});
+  assert.equal(r.next.id,id);
+  assert.ok(!r.summary.includes(id));
+});
+
+test('context: waiting reason truncated', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'a',actionable:false,reason:'x'.repeat(200)}]});
+  assert.equal(r.waiting[0].reason.length,64);
+});

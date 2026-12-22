@@ -31,16 +31,17 @@ export function initialize(){
  * Default remains passive until validated, preserving active game instances. */
 (__captureESMFunction((__esmLocal0=(() => {
  'use strict';
+ const strRaw=v=>String(v);
  const W=window,previous=__getKVPV0();previous?.stop?.();
- const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
+ const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false,modeRestarts:0,lastRestartAt:0};
- const valid=__captureESMFunction((__esmLocal1=(()=>!!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
+ const valid=__captureESMFunction((__esmLocal1=(()=>!!actor&&strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
  const modes=Object.freeze({BOSS:'BOSS'});
  const pvpOwners=['KVPV_LE_HOI_KHU_THU','KVPV_STRONGEST_TEAM','KVPV_HONOR_TARGET'];
  function activePvpOwner(){
    try{
      const owner=W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.player?.owner;
-     if(owner)return 'combat-dispatch:'+String(owner);
+     if(owner)return 'combat-dispatch:'+strRaw(owner);
    }catch(_){__getKVPV4()?.diagnostics?.record?.(_);return 'combat-dispatch-unavailable';}
    for(const name of pvpOwners){
      const owner=W[name];if(typeof owner?.status!=='function')continue;
@@ -67,7 +68,7 @@ __esmLocal2=status;
    // calls previous.stop(), and a bare stop() must not kill a KVPV_MODE
    // that daily/map-sync started independently.
    if(S.modeOwned){S.modeOwned=false;
-     try{__getKVPV2()?.stop?.();}catch(e){S.lastError=String(e?.message??e);}}
+     try{__getKVPV2()?.stop?.();}catch(e){S.lastError=strRaw(e?.message??e);}}
    S.reason='stopped';return status();
  }
 __esmLocal3=stop;
@@ -78,7 +79,7 @@ __esmLocal3=stop;
    // 250ms poll; escalate 1s->30s cap, reset after 60s clean.
    if(S.errorRetryAt&&Date.now()<S.errorRetryAt)return;
    try{ tickInner(); }
-   catch(e){ S.lastError=String(e?.message??e); S.reason='error';
+   catch(e){ S.lastError=strRaw(e?.message??e); S.reason='error';
      S.errorStreak=(Number(S.errorStreak)||0)+1;
      S.errorRetryAt=Date.now()+Math.min(30000,1000*2**Math.min(S.errorStreak-1,5)); }
  }
@@ -100,12 +101,12 @@ __esmLocal3=stop;
        try{
          const started=__getKVPV2()?.start?.(modes[S.mode]??'BOSS');
          if(started?.mode===(modes[S.mode]??'BOSS')){S.modeRestarts++;S.reason='native_mode_restarted';return;}
-         S.lastError=String(started?.reason??started?.lastError??'restart_failed');
-       }catch(e){S.lastError=String(e?.message??e);}
+         S.lastError=strRaw(started?.reason??started?.lastError??'restart_failed');
+       }catch(e){S.lastError=strRaw(e?.message??e);}
      }
      S.reason='waiting_native_mode';
    }
-   else S.reason='native_single_owner_'+String(mode?.mode??'unknown');
+   else S.reason='native_single_owner_'+strRaw(mode?.mode??'unknown');
  }
 __esmLocal4=tick;
 
@@ -131,7 +132,7 @@ __esmLocal4=tick;
    const before=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.mode;
    const started=__getKVPV2().start(modes[mode]);
    const after=started?.mode??(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.mode;
-   if(after!==modes[mode])throw Error('Native combat mode did not start: '+String(started?.reason??started?.lastError??after??'unknown'));
+   if(after!==modes[mode])throw Error('Native combat mode did not start: '+strRaw(started?.reason??started?.lastError??after??'unknown'));
    S.modeOwned=before!==modes[mode];
    S.mode=mode;S.enabled=true;S.reason='native_single_owner_'+mode;
    if(S.timer===null){const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;

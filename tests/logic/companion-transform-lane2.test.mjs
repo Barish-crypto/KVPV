@@ -714,3 +714,32 @@ test('thanthu notify pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
   assert.match(src, /than_thu|7701/);
 });
+
+test('silentCount pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /silentCount:lanes\.filter/);
+});
+
+test('contextDiag silentCount pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /silentCount:\['pet'/);
+});
+
+test('transform summary rate pin', () => {
+  assert.match(transformSrc, /rate:nativeRequests\?/);
+});
+
+test('contextDiag summary silentCount pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /worstLane:.*silentCount/);
+});
+
+test('laneHealth silentCount pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /worstScore:worst\[1\],silentCount/);
+});
+
+test('remainingWork silent pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /silent:silentLane\(k\),owner:'companion'/);
+});

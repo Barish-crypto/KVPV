@@ -1082,3 +1082,40 @@ test('vòng 222: TAIL keys bắt đầu _Ba/_ft', () => {
   for (const k of Object.keys(TAIL_RISK))
     assert.ok(k.startsWith('_Ba.') || k.startsWith('_ft.'));
 });
+
+test('vòng 223: COVERED values không rỗng', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  for (const v of Object.values(COVERED)) assert.ok(typeof v === 'string' && v.length > 0);
+});
+
+test('vòng 224: TAIL_REASONS values không rỗng', () => {
+  const { TAIL_REASONS } = require('../../scripts/native-diff.cjs');
+  for (const v of Object.values(TAIL_REASONS)) assert.ok(typeof v === 'string' && v.length > 0);
+});
+
+test('vòng 225: TAIL_RISK values dương', () => {
+  const { TAIL_RISK } = require('../../scripts/native-diff.cjs');
+  for (const v of Object.values(TAIL_RISK)) assert.ok(Number.isInteger(v) && v > 0);
+});
+
+test('vòng 226: ANCHOR_FREQ values dương', () => {
+  const { ANCHOR_FREQ } = require('../../scripts/native-diff.cjs');
+  for (const v of Object.values(ANCHOR_FREQ)) assert.ok(Number.isInteger(v) && v > 0);
+});
+
+test('vòng 227: BARE_FREQ values dương', () => {
+  const { BARE_FREQ } = require('../../scripts/native-diff.cjs');
+  for (const v of Object.values(BARE_FREQ)) assert.ok(Number.isInteger(v) && v > 0);
+});
+
+test('vòng 228: TAIL_EVIDENCE values là mảng không rỗng', () => {
+  const { TAIL_EVIDENCE } = require('../../scripts/native-diff.cjs');
+  for (const v of Object.values(TAIL_EVIDENCE))
+    assert.ok(Array.isArray(v) && v.length > 0);
+});
+
+test('vòng 229: ANCHOR_GROUPS values mảng không rỗng', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  for (const v of Object.values(ANCHOR_GROUPS))
+    assert.ok(Array.isArray(v) && v.length > 0);
+});

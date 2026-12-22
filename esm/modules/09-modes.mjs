@@ -112,9 +112,14 @@ export function initialize(){
   const lenOf=v=>v?.length??0;
   const minNum=(a,b)=>Math.min(a,b);
   const maxNum=(a,b)=>Math.max(a,b);
+  const pushTo=(list,v)=>list.push(v);
+  const isFiniteNum=v=>Number.isFinite(v);
+  const absNum=v=>Math.abs(v);
+  const hypotNum=(x,y)=>Math.hypot(x,y);
+  const freezeObj=v=>Object.freeze(v);
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
-  const MODE=Object.freeze({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
+  const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
 
   let initialActor=strRaw(W.__KVPV_OWN_ACTOR_ID || W._Ba?._rJ?._O$?.ins?.actorId || '');
 
@@ -126,14 +131,14 @@ export function initialize(){
   // A lost/dead native target used to freeze all three far rings: Skill Package waits
   // on `not_tianquan_boss`, HitRun yields to Skill Package, and the only native target
   // search lived in the Tru Tien branch. Keep one bounded re-acquire path.
-  const FAR_RING_KINDS=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+  const FAR_RING_KINDS=freezeObj(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   function isFarRingKind(kind){return kind==='THIEN'+'_QUAN'||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN';}
   function isSkillMode(mode){return mode===MODE.BOSS_SKILL||mode===MODE.BOSS_SKILL_SCAN;}
   function isTowerKind(kind){return kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN'||kind==='TRU_TIEN';}
   function isBossMode(mode){return mode===MODE.BOSS||mode===MODE.BOSS_TH||isSkillMode(mode);}
   function tailHistory(n){const out=[],h=S.history;
-    for(let i=maxNum(0,lenOf(h)-n);i<lenOf(h);i++)out.push(h[i]);return out;}
-  function copyHistory(){const out=[];for(const v of S.history)out.push(v);return out;}
+    for(let i=maxNum(0,lenOf(h)-n);i<lenOf(h);i++)pushTo(out,h[i]);return out;}
+  function copyHistory(){const out=[];for(const v of S.history)pushTo(out,v);return out;}
   let lastFarTargetSearchAt=-Infinity,farTargetSearches=0,lastFarForcedKey='';
   // A target that never becomes eligible used to get a fresh re-select key on
   // every watchdog pass (`/farWatchdogRecoveries`) and spun forever. Bound the
@@ -155,7 +160,7 @@ export function initialize(){
   // override: ??= would pin a stale value across rebuilds.
   const TQ_NO_BOSS_EXIT_MS=30000;
   const tqNoBossExitMs=()=>{const n=numOf(W.KVPV_TQ_NO_BOSS_EXIT_MS);
-    return Number.isFinite(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:TQ_NO_BOSS_EXIT_MS;};
+    return isFiniteNum(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:TQ_NO_BOSS_EXIT_MS;};
   // The 30s no-boss window exists to absorb a slow SERVER SPAWN: a wave that is
   // still coming must not be mistaken for a frozen instance. That reasoning does
   // not apply once every wave of the stage is already done (curWare >= needed),
@@ -166,11 +171,11 @@ export function initialize(){
   // or a death animation still cannot trigger an exit.
   const TQ_STAGE_COMPLETE_EXIT_MS=5000;
   const tqStageCompleteExitMs=()=>{const n=numOf(W.KVPV_TQ_STAGE_COMPLETE_EXIT_MS);
-    return Number.isFinite(n)&&n>=1500?n:TQ_STAGE_COMPLETE_EXIT_MS;};
+    return isFiniteNum(n)&&n>=1500?n:TQ_STAGE_COMPLETE_EXIT_MS;};
   if(W.KVPV_FAR_FROZEN_EXIT_MS===60000)W.KVPV_FAR_FROZEN_EXIT_MS=FAR_FROZEN_EXIT_MS; // migrate old 60s default pinned in-tab
   W.KVPV_FAR_FROZEN_EXIT_MS ??= FAR_FROZEN_EXIT_MS;
   const farFrozenExitMs=()=>{const n=numOf(W.KVPV_FAR_FROZEN_EXIT_MS);
-    return Number.isFinite(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};
+    return isFiniteNum(n)&&n>=FAR_NO_CAST_WATCHDOG_MS?n:FAR_FROZEN_EXIT_MS;};
   let lastFarCastCount=0,lastFarCastAt=-Infinity,lastFarWatchdogAt=-Infinity,farWatchdogRecoveries=0,lastFarWatchdogReason='';
   let lastTqBlindAt=0,tqBlindKey='',tqBlindAccumMs=0,tqBlindMarkAt=0;
   let farEntryRecoveries=0,farExitSentKey='',farExitSentAt=-Infinity,farExitCount=0,lastFarExitReason='';  // A Thiên Quan instance can sit at the last wave with an empty scene. The
@@ -203,9 +208,9 @@ export function initialize(){
   // Same short window for the post-exit cooldown and the cap-release budget.
   // Read-only override so tuning never needs a bundle rebuild.
   const farStageExitCooldownMs=()=>{const n=numOf(W.KVPV_FAR_STAGE_EXIT_COOLDOWN_MS);
-    return Number.isFinite(n)&&n>=1000?n:FAR_STAGE_EXIT_COOLDOWN_MS;};
+    return isFiniteNum(n)&&n>=1000?n:FAR_STAGE_EXIT_COOLDOWN_MS;};
   const farStageExitSlowMs=()=>{const n=numOf(W.KVPV_FAR_STAGE_EXIT_SLOW_MS);
-    return Number.isFinite(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:FAR_STAGE_EXIT_SLOW_MS;};
+    return isFiniteNum(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:FAR_STAGE_EXIT_SLOW_MS;};
   let lastFarStageExitAt=-Infinity,farStageExitLv='',farStageExitLvExits=0,farStageUnverifiedExits=0,stageLevelUpAt=0,stageLevelUpMap='',lastFrozenCheckAt=0,lastStagePopulatedAt=0,stageExitCheckAt=0,stageExitMap='';
   // Clock for "this stage has been observed complete AND empty". lastStagePopulatedAt
   // answers a different question (when a monster was last seen) and can be stale by
@@ -302,8 +307,8 @@ __esmLocal4=releaseEntryMove;
       const centreTap=W.KVPV_MOVE_ATTACK?.centerTap?.();
       if(centreTap&&scopedMode&&valid()&&scope?.inside&&a&&
          isArr(hp)&&numOf(hp[1])>0&&numOf(hp[0])>0&&
-         Number.isFinite(x)&&Number.isFinite(y)&&
-         Math.hypot(x-centreTap.x,y-centreTap.y)<=0.001){
+         isFiniteNum(x)&&isFiniteNum(y)&&
+         hypotNum(x-centreTap.x,y-centreTap.y)<=0.001){
         log('TQ-STAND','centre tap waypoint');return next(x,y,...args);
       }
       if(farStandStill&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true&&scopedMode&&valid()&&scope?.inside&&
@@ -318,19 +323,19 @@ __esmLocal4=releaseEntryMove;
       // a too-close actor may only correct outward.
       if(farStandStill&&scopedMode&&valid()&&scope?.inside&&a&&b&&
          isArr(hp)&&numOf(hp[1])>0&&numOf(hp[0])>0&&
-         (stageHold||__getKVPV2()?.eligible?.(target))&&Number.isFinite(x)&&Number.isFinite(y)){
+         (stageHold||__getKVPV2()?.eligible?.(target))&&isFiniteNum(x)&&isFiniteNum(y)){
         const goal=numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??305);
-        const dNow=Math.hypot(a.x-b.x,a.y-b.y),dWay=Math.hypot(x-b.x,y-b.y);
-        const onBand=Math.abs(dNow-goal)<=0.5;
+        const dNow=hypotNum(a.x-b.x,a.y-b.y),dWay=hypotNum(x-b.x,y-b.y);
+        const onBand=absNum(dNow-goal)<=0.5;
         // Skill Package radial recovery targets 305 on all three far rings.
         // A recovery waypoint already at exact 305 must pass untouched.
         if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true&&
-           Number.isFinite(goal)&&Math.abs(dWay-goal)<=0.001){
+           isFiniteNum(goal)&&absNum(dWay-goal)<=0.001){
           farRingRecoveryPasses++;log('TQ-STAND','radial recovery waypoint');
           return next(x,y,...args);
         }
-        if(Number.isFinite(goal)&&Number.isFinite(dNow)&&Number.isFinite(dWay)&&
-           dWay<dNow-0.5&&(onBand||Math.abs(dWay-goal)>0.5)){
+        if(isFiniteNum(goal)&&isFiniteNum(dNow)&&isFiniteNum(dWay)&&
+           dWay<dNow-0.5&&(onBand||absNum(dWay-goal)>0.5)){
           log('TQ-STAND','blocked inward waypoint');return;
         }
       }
@@ -339,14 +344,14 @@ __esmLocal4=releaseEntryMove;
 
         isArr(hp)&&numOf(hp[1])>0&&numOf(hp[0])>0&&
 
-        (expeditionBoss||stageHold||__getKVPV2()?.eligible?.(target))&&Number.isFinite(entryGoal)&&entryGoal>0&&a&&b&&Number.isFinite(x)&&Number.isFinite(y)&&Math.hypot(x-b.x,y-b.y)<closeLimit){
+        (expeditionBoss||stageHold||__getKVPV2()?.eligible?.(target))&&isFiniteNum(entryGoal)&&entryGoal>0&&a&&b&&isFiniteNum(x)&&isFiniteNum(y)&&hypotNum(x-b.x,y-b.y)<closeLimit){
 
-        const d=Math.hypot(a.x-b.x,a.y-b.y);
+        const d=hypotNum(a.x-b.x,a.y-b.y);
 
         if(d>0){
           // At the established 305 ring, an attempted basic melee approach
           // must not start a path. Keep the already-working position.
-          if(Math.abs(d-entryGoal)<=0.5){log('ENTRY-305','blocked native close-range approach');return;}
+          if(absNum(d-entryGoal)<=0.5){log('ENTRY-305','blocked native close-range approach');return;}
           x=b.x+(a.x-b.x)/d*entryGoal;
           y=b.y+(a.y-b.y)/d*entryGoal;
           log('ENTRY-305','redirect native inward path');
@@ -420,7 +425,7 @@ __esmLocal5=guardEntryMove;
     // numOf(null)===''==0 would pass as a fake (0,y) position.
     let positionsOk=!!playerPosition&&!!targetPosition;
     if(positionsOk)for(const value of [playerPosition.x,playerPosition.y,targetPosition.x,targetPosition.y])
-      if(value===null||value===''||!Number.isFinite(numOf(value))){positionsOk=false;break;}
+      if(value===null||value===''||!isFiniteNum(numOf(value))){positionsOk=false;break;}
     if(!positionsOk){
       towerAttempt=null;S.reason='HitRun: chờ tọa độ nhân vật và Boss';return;
     }
@@ -673,7 +678,7 @@ __esmLocal10=watchMap;
 
   const valid=__captureESMFunction((__esmLocal12=(()=>!!initialActor && actorNow()===initialActor && !W.__KVPV_UNIVERSAL_HALTED)),"valid");
 
-  const log=__captureESMFunction((__esmLocal13=((event,detail='')=>{S.history.push({at:new Date().toISOString(),event,detail});
+  const log=__captureESMFunction((__esmLocal13=((event,detail='')=>{pushTo(S.history,{at:new Date().toISOString(),event,detail});
 
     if(lenOf(S.history)>40)S.history.shift();})),"log");
 
@@ -757,9 +762,9 @@ __esmLocal10=watchMap;
     try{
       const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(strRaw(scope.kind),goal);
       if(applied?.applied===false)throw Error('skill package: '+applied.reason);
-      if(isArr(actions))actions.push('skill_package_rearm');
+      if(isArr(actions))pushTo(actions,'skill_package_rearm');
       return true;
-    }catch(error){S.lastError=strRaw(error?.message||error);if(isArr(actions))actions.push('skill_profile_error');return false;}
+    }catch(error){S.lastError=strRaw(error?.message||error);if(isArr(actions))pushTo(actions,'skill_profile_error');return false;}
   }
 
   // One bounded scene recovery per frozen stage identity. The exit ladder can
@@ -817,7 +822,7 @@ __esmLocal10=watchMap;
     else if(monsters){for(const k in monsters){alive=1;break;}}
     const needed=numOf(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
     const ware=numOf(model?.curWare);
-    const stageComplete=alive===0&&Number.isFinite(needed)&&needed>0&&Number.isFinite(ware)&&ware>=needed;
+    const stageComplete=alive===0&&isFiniteNum(needed)&&needed>0&&isFiniteNum(ware)&&ware>=needed;
     // Start the complete-and-empty clock only when both hold at the same read,
     // and drop it as soon as either does not. A finished stage can never spawn
     // again, so the short dwell is enough; a wave that has not spawned yet is
@@ -856,7 +861,7 @@ __esmLocal10=watchMap;
       else if(now-(S._bossProofAt??0)>2000){S._cachedBossProof=false;}
     }
     const blind=obs.targetOk!==true||(isTq&&!bossProof&&alive===0);
-    const castChanged=Number.isFinite(numOf(obs.casts))&&numOf(obs.casts)!==lastFarCastCount;
+    const castChanged=isFiniteNum(numOf(obs.casts))&&numOf(obs.casts)!==lastFarCastCount;
     const noCastStuck=!castChanged&&lastFarCastAt>0&&farEntryRecoveries>=2&&now-lastFarCastAt>=exitWaitMs;
     const stuck=stageComplete||blind||noCastStuck;
     // Blind accumulation BEFORE the policy/auto gates below: it used to sit
@@ -1037,8 +1042,8 @@ __esmLocal10=watchMap;
     const st=(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
     const thCasts=numOf(st?.fastCasts??0);
     const attempts=numOf(st?.castAttempts??0);
-    farThCastCount=Number.isFinite(thCasts)?thCasts:0;
-    farCastAttempts=Number.isFinite(attempts)?attempts:0;
+    farThCastCount=isFiniteNum(thCasts)?thCasts:0;
+    farCastAttempts=isFiniteNum(attempts)?attempts:0;
     // fastCasts counts only REAL dispatches (native 1039 signal in 08);
     // castAttempts also bumps for combat() calls the HitRun phase guard
     // silently swallows, so max() let a wedged phase look like continuous
@@ -1092,9 +1097,9 @@ __esmLocal10=watchMap;
       if(!liveHigherOwner){
         for(const row of rows){
           if(strRaw(row?.sender??'')==='08-range-evidence'||!isFn(dispatcher?.withdraw))continue;
-          try{dispatcher.withdraw(row.sender,'player');actions.push('lane_clear:'+row.sender);}catch(_){ }
+          try{dispatcher.withdraw(row.sender,'player');pushTo(actions,'lane_clear:'+row.sender);}catch(_){ }
         }
-        try{dispatcher?.forceClaim?.('08-range-evidence',80,'player');actions.push('lane_claim');}catch(_){ }
+        try{dispatcher?.forceClaim?.('08-range-evidence',80,'player');pushTo(actions,'lane_claim');}catch(_){ }
       }
     }
     if(!targetOk){
@@ -1119,10 +1124,10 @@ __esmLocal10=watchMap;
       if(farSelectCount<FAR_SELECT_MAX_PER_STAGE){
         farSelectCount++;
         const key=selKey+'/'+farSelectCount;
-        if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true,forceKey:key}))actions.push('target_select');
+        if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true,forceKey:key}))pushTo(actions,'target_select');
       }else{
         lastFarExitReason='target_select_cap';
-        actions.push('target_select_cap');
+        pushTo(actions,'target_select_cap');
       }
       // selectTar() is native and synchronous; re-read once so the same
       // recovery pass can cast/move instead of waiting another 5s cycle.
@@ -1138,19 +1143,19 @@ __esmLocal10=watchMap;
         const recovery=__getKVPV7()?.recoverFarRing?.('no_cast_target_recovery');
         if(recovery){
           S.lastFarRecovery=recovery;
-          actions.push(recovery.active
+          pushTo(actions,recovery.active
             ? 'far_recover:'+(recovery.actions.join('+')||'noop')
             : 'far_recover_blocked:'+recovery.reason);
         }
-      }catch(error){actions.push('far_recover_error');S.lastError=strRaw(error?.message||error);}
+      }catch(error){pushTo(actions,'far_recover_error');S.lastError=strRaw(error?.message||error);}
     }
 
     if(st?.running!==true){
-      try{__getKVPV7()?.start?.('SCAN');actions.push('skillPackage_start');}
-      catch(error){actions.push('skillPackage_start_error');S.lastError=strRaw(error?.message||error);}
-    }else if(st?.timerActive===false||(Number.isFinite(st?.tickAgeMs)&&st.tickAgeMs>2500)){
-      try{if(__getKVPV7()?.repairPolling?.()===true)actions.push('skillPackage_poll_repair');}
-      catch(error){actions.push('skillPackage_repair_error');S.lastError=strRaw(error?.message||error);}
+      try{__getKVPV7()?.start?.('SCAN');pushTo(actions,'skillPackage_start');}
+      catch(error){pushTo(actions,'skillPackage_start_error');S.lastError=strRaw(error?.message||error);}
+    }else if(st?.timerActive===false||(isFiniteNum(st?.tickAgeMs)&&st.tickAgeMs>2500)){
+      try{if(__getKVPV7()?.repairPolling?.()===true)pushTo(actions,'skillPackage_poll_repair');}
+      catch(error){pushTo(actions,'skillPackage_repair_error');S.lastError=strRaw(error?.message||error);}
     }
 
     if(targetOk){
@@ -1160,25 +1165,25 @@ __esmLocal10=watchMap;
         // clearing that latch immediately safety-stops on "Boss target lost".
         const targetId=strRaw(target.property?.get?.('id')??target.id??'');
         if(strRaw(hr?.bossId??'')!==''&&strRaw(hr.bossId)!==targetId){
-          try{__callKVPV2('watchdog stale boss');actions.push('hitrun_stop_stale');}
-          catch(error){actions.push('hitrun_stop_error');S.lastError=strRaw(error?.message||error);}
+          try{__callKVPV2('watchdog stale boss');pushTo(actions,'hitrun_stop_stale');}
+          catch(error){pushTo(actions,'hitrun_stop_error');S.lastError=strRaw(error?.message||error);}
         }
-        try{__callKVPV3();actions.push('hitrun_start');}catch(error){actions.push('hitrun_start_error');S.lastError=strRaw(error?.message||error);}
-        try{__callKVPV5();actions.push('auto_rearm');}catch(error){actions.push('auto_rearm_error');S.lastError=strRaw(error?.message||error);}
+        try{__callKVPV3();pushTo(actions,'hitrun_start');}catch(error){pushTo(actions,'hitrun_start_error');S.lastError=strRaw(error?.message||error);}
+        try{__callKVPV5();pushTo(actions,'auto_rearm');}catch(error){pushTo(actions,'auto_rearm_error');S.lastError=strRaw(error?.message||error);}
       }
       if(scope.kind==='THIEN'+'_QUAN')syncTianQuanBoss();else syncTowerBoss();
-      try{__getKVPV7()?.sync?.();actions.push('skillPackage_sync');}catch(error){actions.push('skillPackage_sync_error');S.lastError=strRaw(error?.message||error);}
+      try{__getKVPV7()?.sync?.();pushTo(actions,'skillPackage_sync');}catch(error){pushTo(actions,'skillPackage_sync_error');S.lastError=strRaw(error?.message||error);}
       // Force the ring state machine itself to recover. Controller re-arms
       // alone cannot clear a sticky positioning/moveGoal state inside Skill Package.
       try{
         const recovery=__getKVPV7()?.recoverFarRing?.(reason);
         if(recovery){
           S.lastFarRecovery=recovery;
-          actions.push(recovery.active
+          pushTo(actions,recovery.active
             ? 'far_recover:'+(recovery.actions.join('+')||'noop')
             : 'far_recover_blocked:'+recovery.reason);
         }
-      }catch(error){actions.push('far_recover_error');S.lastError=strRaw(error?.message||error);}
+      }catch(error){pushTo(actions,'far_recover_error');S.lastError=strRaw(error?.message||error);}
     }
 
     lastFarWatchdogReason=reason+'/'+(actions.join('+')||'no_action');
@@ -1609,7 +1614,7 @@ __esmLocal21=start;
 __esmLocal22=armTianQuan;
 
 
-  const api=Object.freeze({version:'1.0.0',start,stop,status,
+  const api=freezeObj({version:'1.0.0',start,stop,status,
     // Gate checks only need mode/history/combatRunning; full status()
     // inspect()s seven sub-controllers' full status trees.
     statusLite:()=>({mode:S.mode,pendingTianQuanMode:scopedMode,autoMaintain:!!scopedMode,

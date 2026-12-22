@@ -1,6 +1,6 @@
 /* KVPV V1 / generated from esm/; edit esm/modules/, not this file. */
 (()=>{
-const __KVPV_V1_BUILD=Object.freeze({"id":"82ebcee1a527","sourceBuild":"82ebcee1a527","release":"1.0.0","recovery":"35-100-observed-ring","rustCore":{"abi":1,"sha256":"119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"},"modules":[{"file":"00-account-policy.js","apis":["KVPV_ACCOUNT_POLICY"]},{"file":"00-boss-recovery.js","apis":["KVPV_BOSS_RECOVERY"]},{"file":"00-boss-session.js","apis":["KVPV_BOSS_LOG"]},{"file":"00-bot-manager.js","apis":["KVPV_BOT_MANAGER"]},{"file":"00-combat-metrics.js","apis":["KVPV_COMBAT_METRICS"]},{"file":"00-daily-clock.js","apis":["KVPV_DAILY_CLOCK"]},{"file":"00-far-scope.js","apis":["KVPV_FAR_SCOPE"]},{"file":"00-manual-entry-policy.js","apis":["KVPV_ENTRY_POLICY"]},{"file":"00-material-reserve.js","apis":["KVPV_MATERIAL_RESERVE"]},{"file":"00-preflight.js","apis":["KVPV_CHECK"]},{"file":"00-skill-async-observer.js","apis":["KVPV_SKILL_ASYNC_OBSERVER"]},{"file":"00-skill-pacing.js","apis":["KVPV_SKILL_PACING"]},{"file":"00-spending-policy.js","apis":["KVPV_SPENDING_POLICY"]},{"file":"00-territory-loot.js","apis":["KVPV_TERRITORY_LOOT"]},{"file":"00-thienquan-scope.js","apis":["KVPV_TQ_SCOPE"]},{"file":"00-tq-basic-profile.js","apis":["KVPV_TQ_BASIC_PROFILE"]},{"file":"01-parallel-actions.js","apis":["KVPV_PARALLEL_ACTIONS"]},{"file":"01-quest-priority.js","apis":["KVPV_QUEST_PRIORITY"]},{"file":"01-red-dot-module.js","apis":["KVPV_ADVENTURE","KVPV_RED_DOT","KVPV_RED_DOT_MODULE"]},{"file":"02-scene.js","apis":[]},{"file":"03-daily-core.js","apis":["KVPV_DAILY","KVPV_RED_DOT_TASKS","KVPV_TD925","KVPV_TULA27"]},{"file":"03-timeline.js","apis":[]},{"file":"04-engine.js","apis":["KVPV_ALWAYS923","KVPV_ASYNC_V35","KVPV_AUDIT28","KVPV_BG_RESOURCES","KVPV_BIENTHAN33","KVPV_BOSS92","KVPV_BOSS921","KVPV_BOSS_POSITION","KVPV_BUILD_CLEAN","KVPV_CUONG_HOA","KVPV_DAILY","KVPV_DUC_HON","KVPV_EVENTS9","KVPV_FAST926","KVPV_GEAR36","KVPV_HEALTH34","KVPV_HITRUN1","KVPV_HITRUN_AUTO","KVPV_HITRUN_FIX","KVPV_KHAM_DA_HON","KVPV_LINHLUNG922","KVPV_MAIL_AUTO","KVPV_MAIN_SOLO","KVPV_MATHAN32","KVPV_MATHAN_READY","KVPV_QUEST_ATLAS","KVPV_QUEST_GUARD","KVPV_SMELT25","KVPV_SOLO_EXP30","KVPV_TD925","KVPV_TIANKIEP45","KVPV_TIENVI_AUTO","KVPV_TIEN_PHU","KVPV_TOWER_MANUAL925","KVPV_TQ112","KVPV_TQ113","KVPV_TQ114","KVPV_TQ115","KVPV_TQ117","KVPV_TQ118","KVPV_TQ119","KVPV_TULA26","KVPV_TULA27","KVPV_TU_VUOT","KVPV_TU_VUOT_ASYNC","KVPV_UNIFIED29","KVPV_UNIVERSAL35","KVPV_UNIVERSAL36","KVPV_UPGRADES","KVPV_V121_PERF","KVPV_V123_SURVIVAL","KVPV_V124_EFFICIENCY","KVPV_V125_ORBIT","KVPV_V126_SIGNAL","KVPV_V127_BASIC","KVPV_V129_RANGE","KVPV_V12_COMBAT","KVPV_V8","KVPV_V81","KVPV_V82","KVPV_V83","KVPV_V84","KVPV_V85","KVPV_V86","KVPV_V863","KVPV_V864","KVPV_V865","KVPV_V866","KVPV_V868","KVPV_V870","KVPV_V871","KVPV_V873","KVPV_V874","KVPV_V875","KVPV_V876","KVPV_V877","KVPV_V878","KVPV_V878_STRENGTH","KVPV_V879_FAST","KVPV_V879_STONE","KVPV_V880","KVPV_V881","KVPV_V9","KVPV_V92","KVPV_V921","KVPV_V922","KVPV_V923","KVPV_V924_STAR"]},{"file":"05-event-manager.js","apis":["KVPV_EVENTS13","KVPV_EVENTS24","KVPV_EVENTS25"]},{"file":"06-range.js","apis":[]},{"file":"07-hitrun-compat.js","apis":["KVPV_HITRUN1","KVPV_HITRUN_AUTO"]},{"file":"07-tuyet-hoc.js","apis":[]},{"file":"08-range-evidence.js","apis":["KVPV_SKILL_PACKAGE_PLAYER","KVPV_TQ_BASIC_PROFILE","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"09-boss-unified.js","apis":["KVPV_BOSS_UNIFIED"]},{"file":"09-combat-engine.js","apis":["KVPV_COMBAT_ENGINE"]},{"file":"09-modes.js","apis":["KVPV_MODE"]},{"file":"09-range-keeper310.js","apis":["KVPV_RANGE_KEEP310"]},{"file":"09-tq-ma-than.js","apis":["KVPV_TQ_MA_THAN"]},{"file":"10-experimental-boost.js","apis":["KVPV_EXPERIMENTAL_BOOST"]},{"file":"11-auto-tianquan.js","apis":["KVPV_TQ_AUTO_CONTROL","KVPV_TQ_POSITION_ONLY","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"12-basic-outside.js","apis":["KVPV_BASIC10"]},{"file":"13-transform-skills.js","apis":["KVPV_TRANSFORM10"]},{"file":"14-eight-floor.js","apis":["KVPV_EIGHT_FLOOR"]},{"file":"15-honor-targets.js","apis":["KVPV_HONOR_TARGET"]},{"file":"16-phu-van-th.js","apis":[]},{"file":"16-strongest-team.js","apis":["KVPV_STRONGEST_TEAM"]},{"file":"17-linh-lung-th.js","apis":["KVPV_LINHLUNG_TH"]},{"file":"18-supervisors.js","apis":["KVPV_V111_COMBAT","KVPV_V11_STABLE"]},{"file":"19-account-features.js","apis":["KVPV_ACCOUNT_FEATURES","KVPV_ASYNC928","KVPV_FAST927","KVPV_QUEST929","KVPV_RUNES930","KVPV_RUNE_INLAY931","KVPV_STAR_REWARD932","KVPV_TD925"]},{"file":"20-daily-trial.js","apis":["KVPV_DAILY_TRIAL"]},{"file":"21-quick-use.js","apis":["KVPV_QUICK_USE"]},{"file":"22-confirm-popups.js","apis":["KVPV_CONFIRM_POPUPS"]},{"file":"23-beast-island.js","apis":["KVPV_BEAST_ISLAND"]},{"file":"24-summon-boss.js","apis":["KVPV_SUMMON_BOSS"]},{"file":"25-rune-boss.js","apis":["KVPV_RUNE_BOSS"]},{"file":"26-fabao-fast.js","apis":["KVPV_FABAO_FAST"]},{"file":"27-craft-low.js","apis":["KVPV_CRAFT_LOW"]},{"file":"28-appearance-auto.js","apis":["KVPV_APPEARANCE_AUTO"]},{"file":"29-quest-goals.js","apis":["KVPV_QUEST_GOALS"]},{"file":"30-tienvi-goals.js","apis":["KVPV_TIENVI_GOALS"]},{"file":"31-cuu-tieu-lenh.js","apis":["KVPV_CUU_TIEU_LENH"]},{"file":"31-four-async-scans.js","apis":["KVPV_FOUR_SCANS"]},{"file":"31-map-task-radar.js","apis":["KVPV_MAP_TASK_RADAR"]},{"file":"31-skill-rewards.js","apis":["KVPV_SKILL_REWARDS"]},{"file":"32-combat-stall.js","apis":[]},{"file":"32-xa-menh-lv2-cd0.js","apis":[]},{"file":"33-progress-planner.js","apis":["KVPV_PROGRESS_PLANNER"]},{"file":"34-co-bao-native.js","apis":["KVPV_CO_BAO_NATIVE"]},{"file":"34-fabao-treasure.js","apis":["KVPV_FABAO_TREASURE","KVPV_TREASURE_AUTO"]},{"file":"35-equipment-treasure.js","apis":["KVPV_EQUIPMENT_TREASURE"]},{"file":"37-reborn-goals.js","apis":["KVPV_REBORN_GOALS"]},{"file":"38-reborn-executors.js","apis":["KVPV_REBORN_EXECUTORS"]},{"file":"40-soul-stone-fast.js","apis":["KVPV_SOUL_STONE_FAST"]},{"file":"41-season-rewards.js","apis":["KVPV_SEASON_REWARDS"]},{"file":"42-world-eye.js","apis":["KVPV_WORLD_EYE"]},{"file":"43-context-brain.js","apis":["KVPV_CONTEXT_BRAIN"]},{"file":"44-red-navigator.js","apis":["KVPV_RED_NAVIGATOR"]},{"file":"45-monster-plate.js","apis":["KVPV_MONSTER_PLATE"]},{"file":"46-team-coordinator.js","apis":["KVPV_TEAM_COORDINATOR"]},{"file":"47-boss-team.js","apis":["KVPV_BOSS_TEAM"]},{"file":"48-guild-boss.js","apis":["KVPV_GUILD_BOSS"]},{"file":"49-adventure.js","apis":["KVPV_ADVENTURE"]},{"file":"50-companion-combat.js","apis":["KVPV_COMPANION_COMBAT"]},{"file":"51-demon-king-recovery.js","apis":["KVPV_DEMON_KING_RECOVERY"]},{"file":"52-item-trace.js","apis":["KVPV_ITEM_TRACE"]},{"file":"55-crystal-capture.js","apis":["KVPV_CRYSTAL_CAPTURE"]},{"file":"56-free-treasure.js","apis":["KVPV_FREE_TREASURE"]},{"file":"57-free-daily-bag.js","apis":["KVPV_FREE_DAILY_BAG"]},{"file":"58-idle-daily.js","apis":["KVPV_IDLE_DAILY"]},{"file":"59-road-cadence.js","apis":["KVPV_ROAD_CADENCE"]},{"file":"60-quiz-auto.js","apis":["KVPV_QUIZ_AUTO"]},{"file":"61-peak-chest.js","apis":["KVPV_PEAK_CHEST"]},{"file":"62-event-priority.js","apis":["KVPV_EVENT_PRIORITY"]},{"file":"62-resume-stage.js","apis":[]},{"file":"63-peak-completion.js","apis":["KVPV_PEAK_COMPLETION"]},{"file":"64-eight-chest.js","apis":["KVPV_EIGHT_CHEST"]},{"file":"65-marry-arena.js","apis":["KVPV_MARRY_ARENA"]},{"file":"66-pet-travel.js","apis":["KVPV_PET_TRAVEL"]},{"file":"67-login-streak.js","apis":["KVPV_LOGIN_STREAK"]},{"file":"68-festival-free.js","apis":["KVPV_FESTIVAL_FREE"]},{"file":"69-marry-rewards.js","apis":["KVPV_MARRY_REWARDS"]},{"file":"70-four-worship.js","apis":["KVPV_FOUR_WORSHIP"]},{"file":"71-kiem-khieu-basic.js","apis":["KVPV_KIEM_KHIEU_BASIC"]},{"file":"71-kiem-khieu.js","apis":["KVPV_KIEM_KHIEU"]},{"file":"72-bag-open-session.js","apis":["KVPV_BAG_OPEN_SESSION"]},{"file":"72-desktop-control.js","apis":["KVPV_DESKTOP_CONTROL"]},{"file":"73-frame-click.js","apis":[]},{"file":"74-tien-ton-native-auto.js","apis":["KVPV_TIEN_TON_AUTO"]},{"file":"75-dragon-boat-auto.js","apis":["KVPV_DRAGON_BOAT_AUTO"]},{"file":"79-honghoang-map-ready.js","apis":["KVPV_HONG_MAP_READY"]},{"file":"79-mathan-rage.js","apis":["KVPV_MATHAN_RAGE"]},{"file":"80-diet-tho-hao-auto.js","apis":["KVPV_DIET_THO_HAO_AUTO"]},{"file":"82-move-visual99.js","apis":["KVPV_MOVE_VISUAL99"]},{"file":"83-movement-observer.js","apis":["KVPV_MOVEMENT_OBSERVER"]},{"file":"84-basic310-universal.js","apis":["KVPV_BASIC310_UNIVERSAL"]},{"file":"85-le-hoi-khu-thu-boss.js","apis":[]},{"file":"86-dinh-cao-basic-combo.js","apis":[]},{"file":"86-tien-duyen-dai-chien.js","apis":["KVPV_TIEN_DUYEN_DAI_CHIEN"]},{"file":"86-xianfu-tasks.js","apis":["KVPV_XIANFU_TASKS"]},{"file":"87-crossserver-achievements.js","apis":["KVPV_CROSSSERVER_ACHIEVEMENTS"]},{"file":"88-lilian-team-rewards.js","apis":["KVPV_LILIAN_TEAM_REWARDS"]},{"file":"89-free-daily-sign.js","apis":["KVPV_FREE_DAILY_SIGN"]},{"file":"99-manual-entry.js","apis":["KVPV_MANUAL_ENTRY"]},{"file":"99-z-pb-boss-daily.js","apis":["KVPV_PB_BOSS_DAILY"]},{"file":"90-self-invincibility.js","apis":["KVPV_SELF_INVINCIBILITY"]},{"file":"00-module-scenarios.js","apis":["KVPV_MODULE_SCENARIOS"]},{"file":"91-free-tq-rewards.js","apis":["KVPV_FREE_TQ_REWARDS"]},{"file":"93-freeze-heal.js","apis":["KVPV_FREEZE_HEAL"]},{"file":"00-native-adapter.js","apis":["KVPV_NATIVE"]},{"file":"00-learning.js","apis":["KVPV_LEARNING"]}],"embeddedModules":["00-bot-manager.js","00-native-adapter.js","00-learning.js","00-boss-recovery.js","00-preflight.js","00-daily-clock.js","00-manual-entry-policy.js","00-spending-policy.js","00-account-policy.js","00-far-scope.js","00-thienquan-scope.js","00-combat-metrics.js","00-skill-pacing.js","00-tq-basic-profile.js","00-territory-loot.js","02-scene.js","03-daily-core.js","03-timeline.js","06-range.js","08-range-evidence.js","32-xa-menh-lv2-cd0.js","32-combat-stall.js","43-context-brain.js","49-adventure.js","99-z-pb-boss-daily.js","07-tuyet-hoc.js","09-modes.js","16-phu-van-th.js","72-desktop-control.js","73-frame-click.js","99-manual-entry.js","90-self-invincibility.js","00-module-scenarios.js"]});window.__KVPV_BUNDLE_BUILD="82ebcee1a527";
+const __KVPV_V1_BUILD=Object.freeze({"id":"7fd316de4014","sourceBuild":"7fd316de4014","release":"1.0.0","recovery":"35-100-observed-ring","rustCore":{"abi":1,"sha256":"119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"},"modules":[{"file":"00-account-policy.js","apis":["KVPV_ACCOUNT_POLICY"]},{"file":"00-boss-recovery.js","apis":["KVPV_BOSS_RECOVERY"]},{"file":"00-boss-session.js","apis":["KVPV_BOSS_LOG"]},{"file":"00-bot-manager.js","apis":["KVPV_BOT_MANAGER"]},{"file":"00-combat-metrics.js","apis":["KVPV_COMBAT_METRICS"]},{"file":"00-daily-clock.js","apis":["KVPV_DAILY_CLOCK"]},{"file":"00-far-scope.js","apis":["KVPV_FAR_SCOPE"]},{"file":"00-manual-entry-policy.js","apis":["KVPV_ENTRY_POLICY"]},{"file":"00-material-reserve.js","apis":["KVPV_MATERIAL_RESERVE"]},{"file":"00-preflight.js","apis":["KVPV_CHECK"]},{"file":"00-skill-async-observer.js","apis":["KVPV_SKILL_ASYNC_OBSERVER"]},{"file":"00-skill-pacing.js","apis":["KVPV_SKILL_PACING"]},{"file":"00-spending-policy.js","apis":["KVPV_SPENDING_POLICY"]},{"file":"00-territory-loot.js","apis":["KVPV_TERRITORY_LOOT"]},{"file":"00-thienquan-scope.js","apis":["KVPV_TQ_SCOPE"]},{"file":"00-tq-basic-profile.js","apis":["KVPV_TQ_BASIC_PROFILE"]},{"file":"01-parallel-actions.js","apis":["KVPV_PARALLEL_ACTIONS"]},{"file":"01-quest-priority.js","apis":["KVPV_QUEST_PRIORITY"]},{"file":"01-red-dot-module.js","apis":["KVPV_ADVENTURE","KVPV_RED_DOT","KVPV_RED_DOT_MODULE"]},{"file":"02-scene.js","apis":[]},{"file":"03-daily-core.js","apis":["KVPV_DAILY","KVPV_RED_DOT_TASKS","KVPV_TD925","KVPV_TULA27"]},{"file":"03-timeline.js","apis":[]},{"file":"04-engine.js","apis":["KVPV_ALWAYS923","KVPV_ASYNC_V35","KVPV_AUDIT28","KVPV_BG_RESOURCES","KVPV_BIENTHAN33","KVPV_BOSS92","KVPV_BOSS921","KVPV_BOSS_POSITION","KVPV_BUILD_CLEAN","KVPV_CUONG_HOA","KVPV_DAILY","KVPV_DUC_HON","KVPV_EVENTS9","KVPV_FAST926","KVPV_GEAR36","KVPV_HEALTH34","KVPV_HITRUN1","KVPV_HITRUN_AUTO","KVPV_HITRUN_FIX","KVPV_KHAM_DA_HON","KVPV_LINHLUNG922","KVPV_MAIL_AUTO","KVPV_MAIN_SOLO","KVPV_MATHAN32","KVPV_MATHAN_READY","KVPV_QUEST_ATLAS","KVPV_QUEST_GUARD","KVPV_SMELT25","KVPV_SOLO_EXP30","KVPV_TD925","KVPV_TIANKIEP45","KVPV_TIENVI_AUTO","KVPV_TIEN_PHU","KVPV_TOWER_MANUAL925","KVPV_TQ112","KVPV_TQ113","KVPV_TQ114","KVPV_TQ115","KVPV_TQ117","KVPV_TQ118","KVPV_TQ119","KVPV_TULA26","KVPV_TULA27","KVPV_TU_VUOT","KVPV_TU_VUOT_ASYNC","KVPV_UNIFIED29","KVPV_UNIVERSAL35","KVPV_UNIVERSAL36","KVPV_UPGRADES","KVPV_V121_PERF","KVPV_V123_SURVIVAL","KVPV_V124_EFFICIENCY","KVPV_V125_ORBIT","KVPV_V126_SIGNAL","KVPV_V127_BASIC","KVPV_V129_RANGE","KVPV_V12_COMBAT","KVPV_V8","KVPV_V81","KVPV_V82","KVPV_V83","KVPV_V84","KVPV_V85","KVPV_V86","KVPV_V863","KVPV_V864","KVPV_V865","KVPV_V866","KVPV_V868","KVPV_V870","KVPV_V871","KVPV_V873","KVPV_V874","KVPV_V875","KVPV_V876","KVPV_V877","KVPV_V878","KVPV_V878_STRENGTH","KVPV_V879_FAST","KVPV_V879_STONE","KVPV_V880","KVPV_V881","KVPV_V9","KVPV_V92","KVPV_V921","KVPV_V922","KVPV_V923","KVPV_V924_STAR"]},{"file":"05-event-manager.js","apis":["KVPV_EVENTS13","KVPV_EVENTS24","KVPV_EVENTS25"]},{"file":"06-range.js","apis":[]},{"file":"07-hitrun-compat.js","apis":["KVPV_HITRUN1","KVPV_HITRUN_AUTO"]},{"file":"07-tuyet-hoc.js","apis":[]},{"file":"08-range-evidence.js","apis":["KVPV_SKILL_PACKAGE_PLAYER","KVPV_TQ_BASIC_PROFILE","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"09-boss-unified.js","apis":["KVPV_BOSS_UNIFIED"]},{"file":"09-combat-engine.js","apis":["KVPV_COMBAT_ENGINE"]},{"file":"09-modes.js","apis":["KVPV_MODE"]},{"file":"09-range-keeper310.js","apis":["KVPV_RANGE_KEEP310"]},{"file":"09-tq-ma-than.js","apis":["KVPV_TQ_MA_THAN"]},{"file":"10-experimental-boost.js","apis":["KVPV_EXPERIMENTAL_BOOST"]},{"file":"11-auto-tianquan.js","apis":["KVPV_TQ_AUTO_CONTROL","KVPV_TQ_POSITION_ONLY","KVPV_TQ_SINGLE_STRONGEST_TH"]},{"file":"12-basic-outside.js","apis":["KVPV_BASIC10"]},{"file":"13-transform-skills.js","apis":["KVPV_TRANSFORM10"]},{"file":"14-eight-floor.js","apis":["KVPV_EIGHT_FLOOR"]},{"file":"15-honor-targets.js","apis":["KVPV_HONOR_TARGET"]},{"file":"16-phu-van-th.js","apis":[]},{"file":"16-strongest-team.js","apis":["KVPV_STRONGEST_TEAM"]},{"file":"17-linh-lung-th.js","apis":["KVPV_LINHLUNG_TH"]},{"file":"18-supervisors.js","apis":["KVPV_V111_COMBAT","KVPV_V11_STABLE"]},{"file":"19-account-features.js","apis":["KVPV_ACCOUNT_FEATURES","KVPV_ASYNC928","KVPV_FAST927","KVPV_QUEST929","KVPV_RUNES930","KVPV_RUNE_INLAY931","KVPV_STAR_REWARD932","KVPV_TD925"]},{"file":"20-daily-trial.js","apis":["KVPV_DAILY_TRIAL"]},{"file":"21-quick-use.js","apis":["KVPV_QUICK_USE"]},{"file":"22-confirm-popups.js","apis":["KVPV_CONFIRM_POPUPS"]},{"file":"23-beast-island.js","apis":["KVPV_BEAST_ISLAND"]},{"file":"24-summon-boss.js","apis":["KVPV_SUMMON_BOSS"]},{"file":"25-rune-boss.js","apis":["KVPV_RUNE_BOSS"]},{"file":"26-fabao-fast.js","apis":["KVPV_FABAO_FAST"]},{"file":"27-craft-low.js","apis":["KVPV_CRAFT_LOW"]},{"file":"28-appearance-auto.js","apis":["KVPV_APPEARANCE_AUTO"]},{"file":"29-quest-goals.js","apis":["KVPV_QUEST_GOALS"]},{"file":"30-tienvi-goals.js","apis":["KVPV_TIENVI_GOALS"]},{"file":"31-cuu-tieu-lenh.js","apis":["KVPV_CUU_TIEU_LENH"]},{"file":"31-four-async-scans.js","apis":["KVPV_FOUR_SCANS"]},{"file":"31-map-task-radar.js","apis":["KVPV_MAP_TASK_RADAR"]},{"file":"31-skill-rewards.js","apis":["KVPV_SKILL_REWARDS"]},{"file":"32-combat-stall.js","apis":[]},{"file":"32-xa-menh-lv2-cd0.js","apis":[]},{"file":"33-progress-planner.js","apis":["KVPV_PROGRESS_PLANNER"]},{"file":"34-co-bao-native.js","apis":["KVPV_CO_BAO_NATIVE"]},{"file":"34-fabao-treasure.js","apis":["KVPV_FABAO_TREASURE","KVPV_TREASURE_AUTO"]},{"file":"35-equipment-treasure.js","apis":["KVPV_EQUIPMENT_TREASURE"]},{"file":"37-reborn-goals.js","apis":["KVPV_REBORN_GOALS"]},{"file":"38-reborn-executors.js","apis":["KVPV_REBORN_EXECUTORS"]},{"file":"40-soul-stone-fast.js","apis":["KVPV_SOUL_STONE_FAST"]},{"file":"41-season-rewards.js","apis":["KVPV_SEASON_REWARDS"]},{"file":"42-world-eye.js","apis":["KVPV_WORLD_EYE"]},{"file":"43-context-brain.js","apis":["KVPV_CONTEXT_BRAIN"]},{"file":"44-red-navigator.js","apis":["KVPV_RED_NAVIGATOR"]},{"file":"45-monster-plate.js","apis":["KVPV_MONSTER_PLATE"]},{"file":"46-team-coordinator.js","apis":["KVPV_TEAM_COORDINATOR"]},{"file":"47-boss-team.js","apis":["KVPV_BOSS_TEAM"]},{"file":"48-guild-boss.js","apis":["KVPV_GUILD_BOSS"]},{"file":"49-adventure.js","apis":["KVPV_ADVENTURE"]},{"file":"50-companion-combat.js","apis":["KVPV_COMPANION_COMBAT"]},{"file":"51-demon-king-recovery.js","apis":["KVPV_DEMON_KING_RECOVERY"]},{"file":"52-item-trace.js","apis":["KVPV_ITEM_TRACE"]},{"file":"55-crystal-capture.js","apis":["KVPV_CRYSTAL_CAPTURE"]},{"file":"56-free-treasure.js","apis":["KVPV_FREE_TREASURE"]},{"file":"57-free-daily-bag.js","apis":["KVPV_FREE_DAILY_BAG"]},{"file":"58-idle-daily.js","apis":["KVPV_IDLE_DAILY"]},{"file":"59-road-cadence.js","apis":["KVPV_ROAD_CADENCE"]},{"file":"60-quiz-auto.js","apis":["KVPV_QUIZ_AUTO"]},{"file":"61-peak-chest.js","apis":["KVPV_PEAK_CHEST"]},{"file":"62-event-priority.js","apis":["KVPV_EVENT_PRIORITY"]},{"file":"62-resume-stage.js","apis":[]},{"file":"63-peak-completion.js","apis":["KVPV_PEAK_COMPLETION"]},{"file":"64-eight-chest.js","apis":["KVPV_EIGHT_CHEST"]},{"file":"65-marry-arena.js","apis":["KVPV_MARRY_ARENA"]},{"file":"66-pet-travel.js","apis":["KVPV_PET_TRAVEL"]},{"file":"67-login-streak.js","apis":["KVPV_LOGIN_STREAK"]},{"file":"68-festival-free.js","apis":["KVPV_FESTIVAL_FREE"]},{"file":"69-marry-rewards.js","apis":["KVPV_MARRY_REWARDS"]},{"file":"70-four-worship.js","apis":["KVPV_FOUR_WORSHIP"]},{"file":"71-kiem-khieu-basic.js","apis":["KVPV_KIEM_KHIEU_BASIC"]},{"file":"71-kiem-khieu.js","apis":["KVPV_KIEM_KHIEU"]},{"file":"72-bag-open-session.js","apis":["KVPV_BAG_OPEN_SESSION"]},{"file":"72-desktop-control.js","apis":["KVPV_DESKTOP_CONTROL"]},{"file":"73-frame-click.js","apis":[]},{"file":"74-tien-ton-native-auto.js","apis":["KVPV_TIEN_TON_AUTO"]},{"file":"75-dragon-boat-auto.js","apis":["KVPV_DRAGON_BOAT_AUTO"]},{"file":"79-honghoang-map-ready.js","apis":["KVPV_HONG_MAP_READY"]},{"file":"79-mathan-rage.js","apis":["KVPV_MATHAN_RAGE"]},{"file":"80-diet-tho-hao-auto.js","apis":["KVPV_DIET_THO_HAO_AUTO"]},{"file":"82-move-visual99.js","apis":["KVPV_MOVE_VISUAL99"]},{"file":"83-movement-observer.js","apis":["KVPV_MOVEMENT_OBSERVER"]},{"file":"84-basic310-universal.js","apis":["KVPV_BASIC310_UNIVERSAL"]},{"file":"85-le-hoi-khu-thu-boss.js","apis":[]},{"file":"86-dinh-cao-basic-combo.js","apis":[]},{"file":"86-tien-duyen-dai-chien.js","apis":["KVPV_TIEN_DUYEN_DAI_CHIEN"]},{"file":"86-xianfu-tasks.js","apis":["KVPV_XIANFU_TASKS"]},{"file":"87-crossserver-achievements.js","apis":["KVPV_CROSSSERVER_ACHIEVEMENTS"]},{"file":"88-lilian-team-rewards.js","apis":["KVPV_LILIAN_TEAM_REWARDS"]},{"file":"89-free-daily-sign.js","apis":["KVPV_FREE_DAILY_SIGN"]},{"file":"99-manual-entry.js","apis":["KVPV_MANUAL_ENTRY"]},{"file":"99-z-pb-boss-daily.js","apis":["KVPV_PB_BOSS_DAILY"]},{"file":"90-self-invincibility.js","apis":["KVPV_SELF_INVINCIBILITY"]},{"file":"00-module-scenarios.js","apis":["KVPV_MODULE_SCENARIOS"]},{"file":"91-free-tq-rewards.js","apis":["KVPV_FREE_TQ_REWARDS"]},{"file":"93-freeze-heal.js","apis":["KVPV_FREEZE_HEAL"]},{"file":"00-native-adapter.js","apis":["KVPV_NATIVE"]},{"file":"00-learning.js","apis":["KVPV_LEARNING"]}],"embeddedModules":["00-bot-manager.js","00-native-adapter.js","00-learning.js","00-boss-recovery.js","00-preflight.js","00-daily-clock.js","00-manual-entry-policy.js","00-spending-policy.js","00-account-policy.js","00-far-scope.js","00-thienquan-scope.js","00-combat-metrics.js","00-skill-pacing.js","00-tq-basic-profile.js","00-territory-loot.js","02-scene.js","03-daily-core.js","03-timeline.js","06-range.js","08-range-evidence.js","32-xa-menh-lv2-cd0.js","32-combat-stall.js","43-context-brain.js","49-adventure.js","99-z-pb-boss-daily.js","07-tuyet-hoc.js","09-modes.js","16-phu-van-th.js","72-desktop-control.js","73-frame-click.js","99-manual-entry.js","90-self-invincibility.js","00-module-scenarios.js"]});window.__KVPV_BUNDLE_BUILD="7fd316de4014";
 if(window.KVPV_V1){
 if(window.__KVPV_RUST_CORE_BUILD!=="119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"){const encoded=atob("AGFzbQEAAAABGgRgAn9/AX9gAnx8AXxgAXwBf2AEfHx8fAF8AwYFAAECAwAEBQFwAQEBBQMBABAHkwEGBm1lbW9yeQIAGWt2cHZfYWNjb3VudF9wb2xsaW5nX21vZGUAABhrdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2UAAR5rdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2Vfa25vd24AAhdrdnB2X2Jvc3NfcmVjb3ZlcnlfcmluZwADFGt2cHZfcHJlZmxpZ2h0X3JlYWR5AAQKlAIFDgBBAUEAQQIgARsgABsLSgEBfiAAIAEgACAAvSICQgBTGyABIAJC////////////AINCgICAgICAgHh8QoCAgICAgIDw/wBUGyACQn98Qv////////8HVBsLQQEBfiAAvSIBQn98Qv////////8HVCABQv///////////wCDQoCAgICAgIB4fEKAgICAgICA8P8AVCABQn9VcXILawEBfiAAIAEgACAAvSIEQgBTGyABIARC////////////AINCgICAgICAgHh8QoCAgICAgIDw/wBUGyAEQn98Qv////////8HVBsgAqAiACADIAMgA2IbIgMgAyAAIAAgAGIbIgAgAyAAZBsLCgAgASAAcSABRgsAowEEbmFtZQAUE2t2cHZfcnVzdF9jb3JlLndhc20BhQEFABlrdnB2X2FjY291bnRfcG9sbGluZ19tb2RlARhrdnB2X2Jvc3NfcmVjb3ZlcnlfcmFuZ2UCHmt2cHZfYm9zc19yZWNvdmVyeV9yYW5nZV9rbm93bgMXa3Zwdl9ib3NzX3JlY292ZXJ5X3JpbmcEFGt2cHZfcHJlZmxpZ2h0X3JlYWR5AE0JcHJvZHVjZXJzAghsYW5ndWFnZQEEUnVzdAAMcHJvY2Vzc2VkLWJ5AQVydXN0Yx0xLjk5LjEgKDU4Y2Y4ZjljMyAyMDI2LTEwLTEzKQCUAQ90YXJnZXRfZmVhdHVyZXMIKwtidWxrLW1lbW9yeSsPYnVsay1tZW1vcnktb3B0KxZjYWxsLWluZGlyZWN0LW92ZXJsb25nKwptdWx0aXZhbHVlKw9tdXRhYmxlLWdsb2JhbHMrE25vbnRyYXBwaW5nLWZwdG9pbnQrD3JlZmVyZW5jZS10eXBlcysIc2lnbi1leHQ=");const bytes=Uint8Array.from(encoded,c=>c.charCodeAt(0));const exports=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;if(typeof exports.kvpv_preflight_ready!=='function'||typeof exports.kvpv_account_polling_mode!=='function'||typeof exports.kvpv_boss_recovery_range!=='function'||typeof exports.kvpv_boss_recovery_range_known!=='function'||typeof exports.kvpv_boss_recovery_ring!=='function')throw Error('Rust/WASM export missing');window.__KVPV_RUST_CORE=Object.freeze({preflightReady:exports.kvpv_preflight_ready,accountPollingMode:exports.kvpv_account_polling_mode,bossRecoveryRange:exports.kvpv_boss_recovery_range,bossRecoveryRangeKnown:exports.kvpv_boss_recovery_range_known,bossRecoveryRing:exports.kvpv_boss_recovery_ring});window.__KVPV_RUST_CORE_BUILD="119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb";}
 const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??'');
@@ -868,7 +868,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           deadlineMs: item.deadlineMs, travelMs: item.travelMs
         } : null); if (seenJobIds.has(`${source}:${id}`)) {
           const kept = jobs.find((job) => job.id === `${source}:${id}`);
-          if (kept && state2 === "excluded" && kept.releaseMs !== null) kept.policyAllowed = false;
+          if (kept && (state2 === "excluded" && kept.releaseMs !== null || item?.policyAllowed === false)) kept.policyAllowed = false;
           if (kept && estimate) {
             if (Number(estimate.deadlineMs) > 0 && (kept.deadlineMs === null || estimate.deadlineMs < kept.deadlineMs))
               kept.deadlineMs = Number(estimate.deadlineMs);
@@ -886,7 +886,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           // 05:00 VN reset deadline so EDF urgency is real, not null.
           deadlineMs: Number(estimate?.deadlineMs) || ((rankBySource[source] ?? 50) === 30 ? (Math.floor((now + 72e5) / 864e5) + 1) * 864e5 - 72e5 : null),
           releaseMs: state2 === "deferred" ? Number(item?.nextAt) || null : null,
-          policyAllowed: state2 !== "excluded"
+          policyAllowed: state2 !== "excluded" && item?.policyAllowed !== false
         }); } }; addItems(remaining?.blocking, "blocking");
     addItems(remaining?.deferred, "deferred"); addItems(remaining?.excluded, "excluded");
     const result = planJobs(jobs, { now });
@@ -985,11 +985,14 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         coverage: present.length / CONTEXT_LAYERS.length,
         workState: Array.isArray(ctx.remainingWork) ? ctx.remainingWork.length ? "known" : "empty" : "unknown",
         stale: Number.isFinite(ctx.capturedAt) && Number.isFinite(ctx.now) ? ctx.now - ctx.capturedAt > 6e4 : null,
+        actionableCount: actionable.length,
+        waitingCount: work.filter((w) => w.actionable === false).length,
+        evTotal: actionable.reduce((t, w) => t + (Number.isFinite(w.ev) ? w.ev : 0), 0),
         learningOk: ctx.learning ? (ctx.learning.confirmed || 0) > 0 : null,
         trust: present.length === 7 && !(Number.isFinite(ctx.capturedAt) && Number.isFinite(ctx.now) && ctx.now - ctx.capturedAt > 6e4) ? "high" : "low",
         next: next ? { id: next.id ?? null, rank: Number.isFinite(next.rank) ? Math.max(0, Math.min(50, next.rank)) : 50, ev: next.ev ?? null } : null,
-        summary: `ctx ${present.length}/7 next=${next ? next.id : "none"} trust=${present.length === 7 ? "high" : "low"}`,
-        waiting: work.filter((w) => w && w.actionable === false).map((w) => ({ id: w.id ?? null, reason: w.reason ?? "waiting" })).slice(0, 8)
+        summary: `ctx ${present.length}/7 next=${next ? String(next.id).slice(0, 32) : "none"} act=${actionable.length} wait=${work.filter((w) => w.actionable === false).length} ev=${actionable.reduce((t, w) => t + (Number.isFinite(w.ev) ? w.ev : 0), 0)} trust=${present.length === 7 ? "high" : "low"}`.slice(0, 120),
+        waiting: work.filter((w) => w && w.actionable === false).map((w) => ({ id: w.id ?? null, reason: String(w.reason ?? "waiting").slice(0, 64) })).slice(0, 8)
       }; } catch (e) {
       return { layers: CONTEXT_LAYERS, present: [], missing: [...CONTEXT_LAYERS], coverage: 0, workState: "unknown", stale: null, learningOk: null, trust: "low", next: null, summary: "ctx 0/7 next=none trust=low", waiting: [] };
     } } function liveRemainingWork(remaining, options = {}) { const learned = {};
@@ -4656,7 +4659,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const goals = goalReport().map((g) => `${g.metric} ${g.progress === null ? "?" : Math.round(g.progress * 100) + "%"}${g.etaDays === null ? "" : ` ETA ${g.etaDays.toFixed(1)}d`}`);
         return `learning arms ${Object.keys(S.arms).length} \xB7 clean ${(S.observed + S.rejected ? S.observed / (S.observed + S.rejected) : 1).toFixed(3)} (${status4().signalHealth}/${status4().brainHealth}) \xB7 brainTicks ${S.brainTicks}` + (parts.length ? ` \xB7 shadow: ${parts.join("; ")}` : " \xB7 shadow: ch\u01B0a c\xF3 d\u1EEF li\u1EC7u") + (goals.length ? ` \xB7 goals: ${goals.join("; ")}` : "") + // Popup lạ thường xuyên (vòng 67): hiện trong summary để
         // tích hợp thấy cần phân loại, vẫn observe-only.
-        (status4().frequentUnknown ? ` \xB7 frequentUnknown ${status4().frequentUnknown}` : "") + (Object.values(S.arms).some((a) => (a.vol || 0) >= 1) ? ` \xB7 drift ${Object.values(S.arms).filter((a) => (a.vol || 0) >= 1).length}` : "") + (plannerFeed([]).alerts.length ? ` \xB7 alerts ${plannerFeed([]).alerts.join(",")}` : "") + (plannerFeed([]).feedHealth !== "ok" ? ` \xB7 feed ${plannerFeed([]).feedHealth}` : "") + (plannerFeed([]).trustLabel !== "high" ? ` \xB7 trust ${plannerFeed([]).trustLabel}` : "") + (plannerFeed([]).evSkewHigh ? " \xB7 ev-skew" : "") + (plannerFeed([]).evQualityFlapping ? " \xB7 ev-flap" : "") + (plannerFeed([]).journalFull ? " \xB7 journal-full" : "") + (plannerFeed([]).journalStale ? " \xB7 journal-stale" : "") + ` \xB7 arms ${Object.keys(S.arms).length}` + (plannerFeed([]).armsNearCap ? " \xB7 arms-near-cap" : "") + ` \xB7 free ${plannerFeed([]).armsFree} \xB7 obs ${S.observed}`;
+        (status4().frequentUnknown ? ` \xB7 frequentUnknown ${status4().frequentUnknown}` : "") + (Object.values(S.arms).some((a) => (a.vol || 0) >= 1) ? ` \xB7 drift ${Object.values(S.arms).filter((a) => (a.vol || 0) >= 1).length}` : "") + (plannerFeed([]).alerts.length ? ` \xB7 alerts ${plannerFeed([]).alerts.join(",")}` : "") + (plannerFeed([]).feedHealth !== "ok" ? ` \xB7 feed ${plannerFeed([]).feedHealth}` : "") + (plannerFeed([]).trustLabel !== "high" ? ` \xB7 trust ${plannerFeed([]).trustLabel}` : "") + (plannerFeed([]).evSkewHigh ? " \xB7 ev-skew" : "") + (plannerFeed([]).evQualityFlapping ? " \xB7 ev-flap" : "") + (plannerFeed([]).journalFull ? " \xB7 journal-full" : "") + (plannerFeed([]).journalStale ? " \xB7 journal-stale" : "") + ` \xB7 arms ${Object.keys(S.arms).length}` + (plannerFeed([]).armsNearCap ? " \xB7 arms-near-cap" : "") + ` \xB7 free ${plannerFeed([]).armsFree} \xB7 obs ${S.observed} \xB7 rej ${S.rejected} \xB7 ticks ${S.brainTicks} \xB7 goals ${Object.keys(S.goals).length} \xB7 disc ${Object.keys(S.discoveries).length} \xB7 shadow ${Object.keys(S.shadow).length} \xB7 reasons ${Object.keys(S.reasons).length}`;
       }; let exporting = false; const exportJournal = () => {
         if (exporting) return { v: 2, recursive: true }; exporting = true; try {
           return exportJournalInner(); } finally { exporting = false; } };
@@ -4759,6 +4762,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           armsFree: 4e3 - Object.keys(S.arms).length, observed: S.observed,
           rejected: S.rejected,
           cleanRatio: S.observed + S.rejected ? S.observed / (S.observed + S.rejected) : 1,
+          brainTicks: S.brainTicks, goalsCount: Object.keys(S.goals).length,
+          discoveriesCount: Object.keys(S.discoveries).length,
+          shadowKeys: Object.keys(S.shadow).length,
+          reasonsCount: Object.keys(S.reasons).length,
           trustFlapping: S.journal.filter((j) => j.kind === "trust_changed" && serverNow() - (j.at || 0) < 36e5).length >= 3,
           volatileArms: Object.values(S.arms).filter((a) => (a.vol || 0) >= 1).length,
           evSpread: (() => {
@@ -4876,6 +4883,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         add("journal_stale_bool", typeof plannerFeed([]).journalStale === "boolean");
         add("arms_cap_valid", plannerFeed([]).armsCapRatio >= 0 && plannerFeed([]).armsCapRatio <= 1);
         add("arms_free_valid", plannerFeed([]).armsFree + plannerFeed([]).armsTotal === 4e3);
+        add("clean_ratio_valid", plannerFeed([]).cleanRatio >= 0 && plannerFeed([]).cleanRatio <= 1);
         return { ok: checks.every((c) => c.ok), checks, failed: checks.filter((c) => !c.ok).map((c) => c.name) };
       }; const status4 = __captureESMFunction2(__esmLocal9 = (() => ({ enabled: S.enabled,
         arms: Object.keys(S.arms).length,
@@ -6003,14 +6011,16 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const skills = [...s.skills.values()].map(__captureESMFunction11(__esmLocal102 = ((r) => ({ ...r, animationWaitMs: r.animationWaitMs + (s === active && s.animation?.id === r.id ? Math.max(0, now - s.animation.startedAt) : 0), animationWaitOngoingMs: s === active && s.animation?.id === r.id ? Math.max(0, now - s.animation.startedAt) : 0, animationWaitAverageMs: r.animationWaitEpisodes ? r.animationWaitMs / r.animationWaitEpisodes : null, group: group(r.id), pending: pending.get(r.id) || 0, matchedDps: rate(r.matchedDamage, elapsedMs), attackWindowContributionDps: rate(r.matchedDamage, attackWindowMs), rolling10sMatchedDps: rate(rolling.get(r.id) || 0, windowMs), averageMatchedDamage: r.hits ? r.matchedDamage / r.hits : null, confirmationRate: r.hits + r.unconfirmed > 0 ? r.hits / (r.hits + r.unconfirmed) : null })), ""));
           const groupTotals = { basic: { matchedDamage: 0, hits: 0, attempts: 0 }, tuyetHoc: { matchedDamage: 0, hits: 0, attempts: 0 }, other: { matchedDamage: 0, hits: 0, attempts: 0 } };
           for (const r of skills) { const t = groupTotals[r.group];
-            t.matchedDamage += r.matchedDamage; t.hits += r.hits; t.attempts += r.attempts; }
-          const groups = {}; for (const key of ["basic", "tuyetHoc", "other"]) {
-            const t = groupTotals[key]; groups[key] = { matchedDamage: t.matchedDamage,
-              hits: t.hits, attempts: t.attempts, matchedDps: rate(t.matchedDamage, elapsedMs),
+            t.matchedDamage = Math.min(t.matchedDamage + r.matchedDamage, 1e15);
+            t.hits = Math.min(t.hits + r.hits, 1e9);
+            t.attempts = Math.min(t.attempts + r.attempts, 1e9); } const groups = {};
+          for (const key of ["basic", "tuyetHoc", "other"]) { const t = groupTotals[key];
+            groups[key] = { matchedDamage: t.matchedDamage, hits: t.hits, attempts: t.attempts,
+              matchedDps: rate(t.matchedDamage, elapsedMs),
               attackWindowContributionDps: rate(t.matchedDamage, attackWindowMs),
               rolling10sMatchedDps: rate(rollingGroup[key], windowMs)
             }; }
-          const matchedDamage = skills.reduce(__captureESMFunction11(__esmLocal183 = ((n, r) => n + r.matchedDamage), ""), 0);
+          const matchedDamage = skills.reduce(__captureESMFunction11(__esmLocal183 = ((n, r) => Math.min(n + r.matchedDamage, 1e15)), ""), 0);
           return { key: s.key, bossId: s.bossId, occ: s.occ, scene: s.scene,
             startedAt: s.startedAt, endedAt: s.endedAt, reason: s.reason,
             bossName: s.bossName ?? "", actor: s.actor ?? null, elapsedMs, attackWindowMs,
@@ -6088,7 +6098,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
               if (amount > 0 && now < active.startedAt + 3e4) {
                 active.burst.matchedDamage = Math.min(active.burst.matchedDamage + Math.min(amount, 1e12), 1e15);
                 const brow = active.burst.bySkill.get(id) ?? { id, casts: 0, hits: 0, matchedDamage: 0 };
-                brow.hits = Math.min(brow.hits + 1, 1e9); brow.matchedDamage += amount;
+                brow.hits = Math.min(brow.hits + 1, 1e9);
+                brow.matchedDamage = Math.min(brow.matchedDamage + Math.min(amount, 1e12), 1e15);
                 active.burst.bySkill.set(id, brow); } { const ev = active.damageEvents;
                 let drop = 0; while (drop < ev.length && ev[drop].at <= now - 3e4) drop++;
                 if (ev.length - drop > 1024) { drop = ev.length - 1024;
@@ -6568,14 +6579,15 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       if (wasActive) maStopOrbit("reconfigured"); if (ma.enabled) maStartOrbit();
       else maStopOrbit("disabled"); return maLite(); } function maHold() {
       ma.holds = Math.min(ma.holds + 1, 1e9); return maLite(); } function maCast() {
-      ma.castsWhileMoving++; const now = Date.now(); orbit.castTimes.push(now);
-      const cut = now - MA_RATE_WINDOW_MS; trimTimes(orbit.castTimes, cut);
+      ma.castsWhileMoving = Math.min(ma.castsWhileMoving + 1, 1e9); const now = Date.now();
+      orbit.castTimes.push(now); const cut = now - MA_RATE_WINDOW_MS;
+      trimTimes(orbit.castTimes, cut);
       if (orbit.castTimes.length > 4e3) orbit.castTimes.splice(0, orbit.castTimes.length - 4e3);
       if (spots.key && spots.sector >= 0) { spots.lastCastSector = spots.sector;
         spots.lastCastAt = now;
         const bucket = maSpotBucket(spots.key, spots.sectorCount), entry = bucket.sectors[spots.sector];
-        if (entry) { entry.casts++; entry.lastAt = now; } } return maLite(); }
-    function maRecordDamage(amount) { const value = Number(amount);
+        if (entry) { entry.casts = Math.min(entry.casts + 1, 1e9); entry.lastAt = now; } }
+      return maLite(); } function maRecordDamage(amount) { const value = Number(amount);
       if (!smart.enabled || !Number.isFinite(value) || value <= 0 || !spots.key) return maLite();
       const now = Date.now();
       const sector = now - spots.lastCastAt <= 2e3 && spots.lastCastSector >= 0 ? spots.lastCastSector : spots.sector;
@@ -6682,12 +6694,14 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             if (key !== context) { context = key; pace = 1; batch = []; accepted = 0;
               ignored = 0; lastAction = "new_boss_baseline"; } }, observe(hit, qualified) {
             __esmLocal39 = __captureESMMethod4(this, "observe", "init"); if (!qualified) {
-              ignored++; return; } accepted++; batch.push(hit === true);
+              ignored = Math.min(ignored + 1, 1e9); return; }
+            accepted = Math.min(accepted + 1, 1e9); batch.push(hit === true);
             if (batch.length < 8) return;
             const hits = batch.filter(Boolean).length, index = steps.indexOf(pace); batch = [];
-            if (hits >= 6 && index > 0) { pace = steps[index - 1]; changes++;
-              lastAction = "faster_after_observed_hits";
-            } else if (hits <= 2 && index < ceiling) { pace = steps[index + 1]; changes++;
+            if (hits >= 6 && index > 0) { pace = steps[index - 1];
+              changes = Math.min(changes + 1, 1e9); lastAction = "faster_after_observed_hits";
+            } else if (hits <= 2 && index < ceiling) { pace = steps[index + 1];
+              changes = Math.min(changes + 1, 1e9);
               lastAction = "slower_after_missing_confirmations";
             } else lastAction = "hold_inconclusive"; }, configure(config = {}) {
             if (config && typeof config === "object" && config.maxMs !== void 0) {
@@ -6829,8 +6843,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const incumbent = lane.candidates.get(lane.owner);
         if (ranked[0] && ranked[0][1].priority <= incumbent.priority)
           winner = lane.owner; } if (winner !== lane.owner) { lane.owner = winner;
-        lane.ownerSince = at; } return winner; }
-    function claim(sender, priority, channel = "player") {
+        lane.ownerSince = at; lane.ownerChanges = (lane.ownerChanges || 0) + 1; }
+      return winner; } function claim(sender, priority, channel = "player") {
       if (typeof sender !== "string" || !/^[a-z0-9._-]{1,64}$/i.test(sender) || !Number.isSafeInteger(priority) || priority < 0 || priority > 100 || !["player", "companion", "movement", "manual", "speed"].includes(channel))
         return false; if (!refreshContext()) return false;
       const at = now(), lane = laneFor(channel); select(lane, at);
@@ -6855,14 +6869,15 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       select(lane, now()); return removed; } function status4() { refreshContext();
       const at = now(), result = { context: contextKey, lanes: {}, summary: "" };
       for (const [name, lane] of lanes) { select(lane, at); result.lanes[name] = {
-          owner: lane.owner,
+          owner: lane.owner, ownerChanges: lane.ownerChanges || 0,
+          flapping: (lane.ownerChanges || 0) >= 10 && lane.owner !== null && at - lane.ownerSince < 5e3,
           ownerAgeMs: lane.owner === null ? 0 : Math.max(0, at - lane.ownerSince),
           settlingMs: lane.owner === null ? 0 : Math.max(0, settleMs - (at - lane.ownerSince)),
           candidates: [...lane.candidates.entries()].map(([sender, value]) => ({ sender,
             priority: value.priority, expiresInMs: Math.max(0, value.expiresAt - at)
           }))
         }; }
-      result.summary = Object.entries(result.lanes).map(([n, l]) => n + ":" + (l.owner ?? "none") + " " + Math.round((l.ownerAgeMs || 0) / 1e3) + "s").join(" | ") || "none";
+      result.summary = Object.entries(result.lanes).map(([n, l]) => n + ":" + (l.owner ?? "none") + " " + Math.round((l.ownerAgeMs || 0) / 1e3) + "s ch" + (l.ownerChanges || 0) + (l.flapping ? " FLAP" : "")).join(" | ") || "none";
       return result; } function reset() { contextKey = null; lanes.clear(); }
     return Object.freeze({ claim, forceClaim, withdraw, status: status4, reset }); }
   function createStageOwnership({ now = Date.now, ttlMs = 15e3 } = {}) {
@@ -7639,7 +7654,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const schedule = W2.KVPV_V1?.timers?.setInterval ?? W2.setInterval ?? setInterval;
         if (typeof schedule === "function") { let attrPrev = null;
           W2.__KVPV_NO_TOUCH_TIMER = schedule(() => { try { checkNoTouchInside(); try {
-                const p = scenePlan(); if (p.action === "exit_unknown_mission") autoRecover();
+                const p = scenePlan(); if (AUTO_RECOVER_ACTIONS.has(p.action)) autoRecover();
               } catch (_) { } const attr = W2.KVPV_ATTRIBUTION, snap = attr?.snapshot?.();
               if (attr && snap && attrPrev) {
                 if (snap.map && attrPrev.map && snap.map !== attrPrev.map) {
@@ -7735,6 +7750,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           }; } catch (error) {
           return { ok: false, reason: "error:" + String(error?.message ?? error) }; } }
       const REENTER_KEY = "kvpv.scene.reenter", REENTER_MS = 18e4;
+      const AUTO_RECOVER_ACTIONS = /* @__PURE__ */ new Set(["exit_unknown_mission", "recover_pending", "recover_transition", "exit_no_touch", "exit_quest_first"]);
       const FAR_RING_KINDS = /* @__PURE__ */ new Set(["THIEN_QUAN", "LINH_LUNG", "PHU_VAN"]);
       function reenterScene(reason, opts2 = {}) { try {
           if (W2.__KVPV_UNIVERSAL_HALTED === true) return { ok: false, reason: "halted" };
@@ -7888,7 +7904,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             return { ...base, action: "exit_quest_first", farAgeMs, reason: String(g.reason || "quest_first_unfinished_quest") };
         } else { noTouchState.farKey = null; noTouchState.farSince = 0; }
         const unknownBase = base.mission && !base.common && base.map && !base.nativePending && (!farKind || farKind === "OUTSIDE") && !(Number(W2.__KVPV_EVENT_HOLD_UNTIL || 0) > nowMs) && !(Number(W2.__KVPV_USER_UI_UNTIL || 0) > nowMs);
-        if (unknownBase && (!base.leaseOwner || base.leaseOwner === "combat")) {
+        if (unknownBase) {
           if (noTouchState.unknownMap !== base.map || !(noTouchState.unknownSince > 0)) {
             noTouchState.unknownMap = base.map; noTouchState.unknownSince = nowMs; } } else {
           noTouchState.unknownMap = null; noTouchState.unknownSince = 0; }
@@ -7898,7 +7914,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           hasTargetEvidence = !!(snap && (snap.hasTarget === true || snap.targetId > 0 || snap.target?.id > 0 || snap.target?.hp > 0));
         } catch (_) { }
         const combatLeaseStale = base.leaseOwner === "combat" && unknownAgeMs >= 3e4 && !hasTargetEvidence;
-        if (unknownBase && (!base.leaseOwner || combatLeaseStale)) { let cfgType = null;
+        const leaseStale = !!base.leaseOwner && base.leaseOwner !== "combat" && unknownAgeMs >= 12e4 && !hasTargetEvidence;
+        if (unknownBase && (!base.leaseOwner || combatLeaseStale || leaseStale)) {
+          let cfgType = null;
           if (noTouchState.cfgTypeMap === base.map) cfgType = noTouchState.cfgTypeValue; else {
             try { const cfg = W2._ft?._po?.ins?.getCfgById?.(base.map);
               cfgType = cfg ? Number(cfg[7]) : null; } catch (_) { cfgType = null; }
@@ -7907,10 +7925,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (cfgType !== null && !Number.isNaN(cfgType) && cfgType !== 0 && cfgType !== 35)
             return {
               ...base, action: "exit_unknown_mission", unknownAgeMs, unknownExitInMs: 0,
-              reason: combatLeaseStale ? "unknown_mission_combat_lease_stale" : "unknown_mission_no_owner",
+              reason: combatLeaseStale ? "unknown_mission_combat_lease_stale" : leaseStale ? "unknown_mission_lease_stale" : "unknown_mission_no_owner",
               cfgType
             }; }
-        if (base.nativePendingMs !== null && base.nativePendingMs >= 25e3 && !base.leaseOwner)
+        if (base.nativePendingMs !== null && (base.nativePendingMs >= 25e3 && !base.leaseOwner || base.nativePendingMs >= 6e4))
           return { ...base, action: "recover_pending", reason: "native_pending_stuck" };
         if (targetMap !== void 0 && Number(targetMap) === base.map)
           return { ...base, action: "stay", reason: "already_on_map", target: base.map };
@@ -7924,7 +7942,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             ...base, action: decision2.allow ? "enter" : "blocked", reason: decision2.reason,
             system: decision2.system ?? null, target: Number(targetMap)
           }; }
-        return { ...base, unknownAgeMs, unknownExitInMs: unknownAgeMs > 0 ? Math.max(0, 3e4 - unknownAgeMs) : null, action: "stay", reason: "no_action_needed" };
+        return { ...base, unknownAgeMs, unknownExitInMs: unknownAgeMs > 0 ? Math.max(0, (base.leaseOwner && base.leaseOwner !== "combat" ? 12e4 : 3e4) - unknownAgeMs) : null, action: "stay", reason: "no_action_needed" };
       } const sceneOutcomes = stash.sceneOutcomes ?? (stash.sceneOutcomes = []);
       function autoRecover(opts2 = {}) { const startedAt = Date.now();
         const plan = scenePlan(opts2?.targetMap); const done = (out) => {
@@ -8019,7 +8037,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         }; } W2.KVPV_SCENE_ENTRY_GUARD = Object.freeze({ status: sceneEntryStatus,
         decision: entryDecision, plan: scenePlan, sceneLabel,
         knownSceneLabels: KNOWN_SCENE_LABELS, autoRecover, plannerJob, plannerJobs,
-        plannerJobsSummary, mapContext, version: 240, outcomes: () => sceneOutcomes.slice(),
+        plannerJobsSummary, mapContext, version: 260, outcomes: () => sceneOutcomes.slice(),
         outcomeStats() { const by = {}; for (const o of sceneOutcomes) {
             const b = by[o.action] ?? (by[o.action] = { n: 0, ok: 0, waiting: 0, ms: 0, label: o.label ?? null, farLabel: o.farLabel ?? null, dispatcherSummary: o.dispatcherSummary ?? null });
             b.n++; if (o.ok) b.ok++; if (o.waiting) b.waiting++; b.ms += o.durationMs; }
@@ -10985,7 +11003,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             unknownBlockingTimed: unknownSince.size > 0 && rwItems.some((i) => i.rank === 5 && i.slackMs < 9e5),
             timedCrossReset: rwItems.some((i) => i.rank === 5 && i.deadlineAt > now() + (300 - (vnClock().h * 60 + vnClock().min) + 1440) % 1440 * 6e4),
             redDotCooldownCount: Object.values(redDotNextAt).filter((v) => v > now()).length,
-            summary: `job=${job?.type || "none"} done=${Object.values(completed).reduce((a, b) => a + b, 0)} unknown=${unknownSince.size} urgent=${rwItems.filter((i) => i.slackMs < 9e5).length} timed=${rwItems.filter((i) => i.rank === 5).sort((a, b) => a.deadlineAt - b.deadlineAt)[0]?.id || "none"} ghost=${ghostReleases} health=${unknownSince.size || Object.keys(watchdogFails).length || job && now() - job.started > 3e5 || rwItems.some((i) => i.slackMs < 9e5) || now() - rw.at > rw.ttlMs ? "warn" : "ok"} drift=${serverMs() - Date.now()} unknown=${unknownSince.size} next=${rwItems.filter((i) => i.rank === 5).sort((a, b) => a.deadlineAt - b.deadlineAt)[0]?.id || "none"} job=${job?.type || "none"} deferred=${deferredRedDotJob?.type || "none"} close=${(1020 - (vnClock().h * 60 + vnClock().min) + 1440) % 1440 * 6e4} reset=${(300 - (vnClock().h * 60 + vnClock().min) + 1440) % 1440 * 6e4} done=${Object.values(completed).reduce((a, b) => a + b, 0)} types=${Object.keys(completed).length} act=${rwItems.length} def=${rwAll.filter((i) => i.state === "deferred").length} rw=${rwAll.length} exc=${rwAll.filter((i) => i.state === "excluded").length} unk=${rwAll.filter((i) => i.state === "unknown").length} qual=${rw.quality} why=${rw.unknownReason ?? "none"} ttl=${rw.ttlMs} src=${rw.source} actor=${rw.actor ?? "none"} rwage=${now() - rw.at} fresh=${now() - rw.at <= rw.ttlMs} trank=${rwItems.filter((i) => i.rank === 5).sort((a, b) => a.deadlineAt - b.deadlineAt)[0]?.rank ?? "none"} tcount=${rwItems.filter((i) => i.rank === 5).length} dcount=${rwItems.filter((i) => i.rank === 30).length}`,
+            summary: `job=${job?.type || "none"} done=${Object.values(completed).reduce((a, b) => a + b, 0)} unknown=${unknownSince.size} urgent=${rwItems.filter((i) => i.slackMs < 9e5).length} timed=${rwItems.filter((i) => i.rank === 5).sort((a, b) => a.deadlineAt - b.deadlineAt)[0]?.id || "none"} ghost=${ghostReleases} health=${unknownSince.size || Object.keys(watchdogFails).length || job && now() - job.started > 3e5 || rwItems.some((i) => i.slackMs < 9e5) || now() - rw.at > rw.ttlMs ? "warn" : "ok"} drift=${serverMs() - Date.now()} unknown=${unknownSince.size} next=${rwItems.filter((i) => i.rank === 5).sort((a, b) => a.deadlineAt - b.deadlineAt)[0]?.id || "none"} job=${job?.type || "none"} deferred=${deferredRedDotJob?.type || "none"} close=${(1020 - (vnClock().h * 60 + vnClock().min) + 1440) % 1440 * 6e4} reset=${(300 - (vnClock().h * 60 + vnClock().min) + 1440) % 1440 * 6e4} done=${Object.values(completed).reduce((a, b) => a + b, 0)} types=${Object.keys(completed).length} act=${rwItems.length} def=${rwAll.filter((i) => i.state === "deferred").length} rw=${rwAll.length} exc=${rwAll.filter((i) => i.state === "excluded").length} unk=${rwAll.filter((i) => i.state === "unknown").length} qual=${rw.quality} why=${rw.unknownReason ?? "none"} ttl=${rw.ttlMs} src=${rw.source} actor=${rw.actor ?? "none"} rwage=${now() - rw.at} fresh=${now() - rw.at <= rw.ttlMs} trank=${rwItems.filter((i) => i.rank === 5).sort((a, b) => a.deadlineAt - b.deadlineAt)[0]?.rank ?? "none"} tcount=${rwItems.filter((i) => i.rank === 5).length} dcount=${rwItems.filter((i) => i.rank === 30).length} minrank=${rwItems.length ? Math.min(...rwItems.map((i) => i.rank)) : "none"} maxrank=${rwItems.length ? Math.max(...rwItems.map((i) => i.rank)) : "none"} rspread=${rwItems.length ? Math.max(...rwItems.map((i) => i.rank)) - Math.min(...rwItems.map((i) => i.rank)) : "none"} avgrank=${rwItems.length ? (rwItems.reduce((a, i) => a + i.rank, 0) / rwItems.length).toFixed(1) : "none"}`,
             health: unknownSince.size || Object.keys(watchdogFails).length || job && now() - job.started > 3e5 || rwItems.some((i) => i.slackMs < 9e5) || now() - rw.at > rw.ttlMs ? "warn" : "ok",
             nextDueInMs: Math.min(...Object.values(due).filter((v) => v > now()), Infinity) === Infinity ? null : Math.min(...Object.values(due).filter((v) => v > now())) - now(),
             learnedJobs: learnedDuration.size,
@@ -11007,6 +11025,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             nextTimedRank: rwItems.filter((i) => i.rank === 5).sort((a, b) => a.deadlineAt - b.deadlineAt)[0]?.rank ?? null,
             timedCount: rwItems.filter((i) => i.rank === 5).length,
             dailyCount: rwItems.filter((i) => i.rank === 30).length,
+            minRank: rwItems.length ? Math.min(...rwItems.map((i) => i.rank)) : null,
+            maxRank: rwItems.length ? Math.max(...rwItems.map((i) => i.rank)) : null,
+            rankSpread: rwItems.length ? Math.max(...rwItems.map((i) => i.rank)) - Math.min(...rwItems.map((i) => i.rank)) : null,
+            avgRank: rwItems.length ? rwItems.reduce((a, i) => a + i.rank, 0) / rwItems.length : null,
             nextTimedInMs: rwItems.filter((i) => i.rank === 5).length ? Math.min(...rwItems.filter((i) => i.rank === 5).map((i) => i.releaseAt)) - now() : null,
             minSlackMs: rwItems.length ? Math.min(...rwItems.map((i) => i.slackMs)) : null,
             cpSceneStates: Object.fromEntries([21, 68, 44, 22].map((t) => [t, boss()?.getCpSceneStateByType?.(t) ?? null])),
@@ -11690,7 +11712,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             enabled, activation, actor: refreshActor(), activationReason, chargedConsumed,
             nativeRequests, ackTimeouts,
             activationStats: { requests: nativeRequests, confirmed: activationConfirmed, ackTimeouts, rate: nativeRequests ? Math.round(activationConfirmed / nativeRequests * 1e3) / 1e3 : null },
-            summary: { healthy: !(nativeRequests >= 3 && activationConfirmed / nativeRequests < 0.3), silent: nativeRequests >= 10 && activationConfirmed === 0, requests: nativeRequests, confirmed: activationConfirmed },
+            summary: { healthy: !(nativeRequests >= 3 && activationConfirmed / nativeRequests < 0.3), silent: nativeRequests >= 10 && activationConfirmed === 0, requests: nativeRequests, confirmed: activationConfirmed, rate: nativeRequests ? Math.round(activationConfirmed / nativeRequests * 1e3) / 1e3 : null },
             remainingWork: [{ key: "transform", rank: 20, state: transformed() ? "active" : nativeRequests >= 10 && activationConfirmed === 0 ? "degraded" : "ready", ev: Math.round(10 * (nativeRequests ? activationConfirmed / nativeRequests : 1)), durationMs: 1e3, nextAt: Date.now() + (nativeRequests >= 3 && activationConfirmed / nativeRequests < 0.3 ? 6e4 : 0), actionable: !(nativeRequests >= 3 && activationConfirmed / nativeRequests < 0.3), owner: "transform" }],
             lastRequestAt, nativeKitOnly: true, transformed: transformed(),
             clientCooldownMs: null, selections, skillSource: "current_native_model",
@@ -17282,12 +17304,14 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const render = () => { list.textContent = ""; chips.textContent = "";
             const normQ = (v) => String(v || "").normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase();
             const q = normQ(search.value); const state3 = modulePanelState();
-            const all = modulePanelList(); const counts = {};
+            const all = modulePanelList();
+            const groupLabel = (g) => ({ "Combat": "\u0110\xE1nh qu\xE1i", "Companion": "Th\u1EA7n th\xFA", "Daily/Quest": "Nhi\u1EC7m v\u1EE5", "Red-dot": "Ch\u1EA5m \u0111\u1ECF", "Scene": "B\u1EA3n \u0111\u1ED3", "Popup/UI": "Popup", "Event": "S\u1EF1 ki\u1EC7n", "Farm/Boss": "Boss", "Economy": "T\xE0i nguy\xEAn", "PvP": "\u0110\u1EA5u tr\u01B0\u1EDDng", "Guild": "Bang h\u1ED9i", "Safety": "An to\xE0n", "Infra": "H\u1EC7 th\u1ED1ng" })[g] || g;
+            const counts = {};
             for (const m of all) counts[m.group] = (counts[m.group] || 0) + 1;
             for (const g of ["T\u1EA5t c\u1EA3", ...MODULE_GROUPS.map((x) => x[0]), "Kh\xE1c"]) {
               const n = g === "T\u1EA5t c\u1EA3" ? all.length : counts[g] || 0;
               if (!n) continue; const chip = W2.document.createElement("button");
-              chip.textContent = ({ "Combat": "\u0110\xE1nh qu\xE1i", "Companion": "Th\u1EA7n th\xFA", "Daily/Quest": "Nhi\u1EC7m v\u1EE5", "Red-dot": "Ch\u1EA5m \u0111\u1ECF", "Scene": "B\u1EA3n \u0111\u1ED3", "Popup/UI": "Popup", "Event": "S\u1EF1 ki\u1EC7n", "Farm/Boss": "Boss", "Economy": "T\xE0i nguy\xEAn", "PvP": "\u0110\u1EA5u tr\u01B0\u1EDDng", "Guild": "Bang h\u1ED9i", "Safety": "An to\xE0n", "Infra": "H\u1EC7 th\u1ED1ng" }[g] || g) + " (" + n + ")";
+              chip.textContent = groupLabel(g) + " (" + n + ")";
               chip.style.cssText = "font-size:11px;padding:2px 6px;border-radius:10px;cursor:pointer;" + (activeGroup === g ? "background:#2e7d32;color:#fff" : "background:#e8dfc8;color:#1a1a1a");
               chip.addEventListener("click", () => { activeGroup = g; render(); });
               chips.append(chip); } { const pbar = W2.document.createElement("div");
@@ -17316,11 +17340,14 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
               const bar = W2.document.createElement("div");
               bar.style.cssText = "display:flex;gap:6px;align-items:center;margin-bottom:6px";
               const info = W2.document.createElement("span");
-              info.textContent = activeGroup + ": " + onCount + "/" + inGroup.length + " \u0111ang b\u1EADt";
+              info.textContent = groupLabel(activeGroup) + ": " + onCount + "/" + inGroup.length + " \u0111ang b\u1EADt";
               const onBtn = W2.document.createElement("button");
               onBtn.textContent = "B\u1EADt h\u1EBFt";
+              onBtn.title = "B\u1EADt h\u1EBFt nh\xF3m " + groupLabel(activeGroup) + " (tr\u1EEB kh\xF3a/b\u1EA5m overlay)";
               const offBtn = W2.document.createElement("button");
-              offBtn.textContent = "T\u1EAFt h\u1EBFt"; onBtn.addEventListener("click", () => {
+              offBtn.textContent = "T\u1EAFt h\u1EBFt";
+              offBtn.title = "T\u1EAFt h\u1EBFt nh\xF3m " + groupLabel(activeGroup) + " (tr\u1EEB kh\xF3a/b\u1EA5m overlay)";
+              onBtn.addEventListener("click", () => {
                 modulePanelGroupToggle(activeGroup, true); render(); });
               offBtn.addEventListener("click", () => {
                 modulePanelGroupToggle(activeGroup, false); render(); });
@@ -17349,15 +17376,21 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
                 modulePanelSave(st); render(); }); row.append(box, label, pin);
               list.append(row); shown++; } if (!shown) {
               const e = W2.document.createElement("div");
-              e.textContent = "Kh\xF4ng c\xF3 module kh\u1EDBp."; list.append(e); } };
-          search.addEventListener("input", render); const togglePanel = () => {
+              e.textContent = "Kh\xF4ng c\xF3 module kh\u1EDBp" + (search.value ? " \u201C" + search.value + "\u201D" : "") + " trong nh\xF3m " + groupLabel(activeGroup) + ". Xo\xE1 t\xECm ho\u1EB7c ch\u1ECDn T\u1EA5t c\u1EA3.";
+              list.append(e); } }; search.addEventListener("input", render);
+          search.addEventListener("keydown", (e) => { if (e.key === "Enter") {
+              e.preventDefault();
+              list.querySelector?.("input[type=checkbox]:not(:disabled)")?.focus?.(); } });
+          const togglePanel = () => {
             panel.style.display = panel.style.display === "none" ? "block" : "none";
             if (panel.style.display === "block") { render(); try { search.focus();
               } catch (_) { } } }; btn.addEventListener("click", togglePanel);
           if (!W2.__KVPV_MODULE_PANEL_F9) { W2.__KVPV_MODULE_PANEL_F9 = true;
             W2.addEventListener?.("keydown", (e) => { if (e.key === "Escape") {
                 const p = W2.document?.getElementById("kvpv-module-panel");
-                if (p) p.style.display = "none"; } else if (e.key === "F9") {
+                const q = p?.querySelector?.("input"); if (q?.value) { q.value = "";
+                  q.dispatchEvent?.(new W2.Event("input"));
+                } else if (p) p.style.display = "none"; } else if (e.key === "F9") {
                 e.preventDefault?.();
                 W2.document?.getElementById("kvpv-module-panel-btn")?.click?.(); } }); }
           W2.document.body.append(btn, panel); const state2 = modulePanelState();
@@ -17615,14 +17648,16 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       const strRaw2 = (v) => String(v); const isArr2 = (v) => Array.isArray(v);
       const isFn = (v) => typeof v === "function"; const nowMs = () => Date.now();
       const lenOf2 = (v) => v?.length ?? 0; const minNum = (a, b) => Math.min(a, b);
-      const maxNum = (a, b) => Math.max(a, b);
+      const maxNum = (a, b) => Math.max(a, b); const pushTo2 = (list, v) => list.push(v);
+      const isFiniteNum2 = (v) => Number.isFinite(v); const absNum = (v) => Math.abs(v);
+      const hypotNum = (x, y) => Math.hypot(x, y); const freezeObj2 = (v) => Object.freeze(v);
       const tqNoHeal = __captureESMFunction27(__esmLocal2107 = (() => getKVPV_TQ_POSITION_ONLY()?.enabled === true && getKVPV_FAR_SCOPE()?.status?.()?.kind === "THIEN_QUAN"), "tqNoHeal");
-      const MODE = Object.freeze({ OFF: "OFF", BOSS: "BOSS", BOSS_TH: "BOSS_TH", BOSS_SKILL: "BOSS_SKILL", BOSS_SKILL_SCAN: "BOSS_SKILL_SCAN" });
+      const MODE = freezeObj2({ OFF: "OFF", BOSS: "BOSS", BOSS_TH: "BOSS_TH", BOSS_SKILL: "BOSS_SKILL", BOSS_SKILL_SCAN: "BOSS_SKILL_SCAN" });
       let initialActor = strRaw2(W2.__KVPV_OWN_ACTOR_ID || W2._Ba?._rJ?._O$?.ins?.actorId || "");
       const S = { mode: "OFF", reason: "Ch\u01B0a ch\u1ECDn mode", switches: 0, errors: 0,
         lastError: "", lastChangedAt: null, history: [], statusErrors: {} };
       let scopedMode = null, mapTimer = null, towerAttempt = null, lastScopeKey = null, lastMaintenanceAt = -Infinity, lastTianQuanKey = null, lastTruAcquire = -Infinity, lastTowerRetryAt = -Infinity, lastTqRetryAt = -Infinity;
-      const FAR_RING_KINDS = Object.freeze(["THIEN_QUAN", "LINH_LUNG", "PHU_VAN"]);
+      const FAR_RING_KINDS = freezeObj2(["THIEN_QUAN", "LINH_LUNG", "PHU_VAN"]);
       function isFarRingKind(kind) {
         return kind === "THIEN_QUAN" || kind === "LINH_LUNG" || kind === "PHU_VAN"; }
       function isSkillMode(mode) {
@@ -17632,22 +17667,22 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       function isBossMode(mode) {
         return mode === MODE.BOSS || mode === MODE.BOSS_TH || isSkillMode(mode); }
       function tailHistory(n) { const out = [], h = S.history;
-        for (let i = maxNum(0, lenOf2(h) - n); i < lenOf2(h); i++) out.push(h[i]); return out;
-      } function copyHistory() { const out = []; for (const v of S.history) out.push(v);
-        return out; }
+        for (let i = maxNum(0, lenOf2(h) - n); i < lenOf2(h); i++) pushTo2(out, h[i]);
+        return out; } function copyHistory() { const out = [];
+        for (const v of S.history) pushTo2(out, v); return out; }
       let lastFarTargetSearchAt = -Infinity, farTargetSearches = 0, lastFarForcedKey = "";
       const FAR_SELECT_MAX_PER_STAGE = 3; let farSelectKey = "", farSelectCount = 0;
       const FAR_NO_CAST_WATCHDOG_MS = 4e3, FAR_WATCHDOG_COOLDOWN_MS = 5e3;
       const FAR_FROZEN_EXIT_MS = 3e4; const TQ_NO_BOSS_EXIT_MS = 3e4;
       const tqNoBossExitMs = () => { const n = numOf2(W2.KVPV_TQ_NO_BOSS_EXIT_MS);
-        return Number.isFinite(n) && n >= FAR_STAGE_EXIT_FAST_MS ? n : TQ_NO_BOSS_EXIT_MS; };
+        return isFiniteNum2(n) && n >= FAR_STAGE_EXIT_FAST_MS ? n : TQ_NO_BOSS_EXIT_MS; };
       const TQ_STAGE_COMPLETE_EXIT_MS = 5e3; const tqStageCompleteExitMs = () => {
         const n = numOf2(W2.KVPV_TQ_STAGE_COMPLETE_EXIT_MS);
-        return Number.isFinite(n) && n >= 1500 ? n : TQ_STAGE_COMPLETE_EXIT_MS; };
+        return isFiniteNum2(n) && n >= 1500 ? n : TQ_STAGE_COMPLETE_EXIT_MS; };
       if (W2.KVPV_FAR_FROZEN_EXIT_MS === 6e4) W2.KVPV_FAR_FROZEN_EXIT_MS = FAR_FROZEN_EXIT_MS;
       W2.KVPV_FAR_FROZEN_EXIT_MS ??= FAR_FROZEN_EXIT_MS; const farFrozenExitMs = () => {
         const n = numOf2(W2.KVPV_FAR_FROZEN_EXIT_MS);
-        return Number.isFinite(n) && n >= FAR_NO_CAST_WATCHDOG_MS ? n : FAR_FROZEN_EXIT_MS; };
+        return isFiniteNum2(n) && n >= FAR_NO_CAST_WATCHDOG_MS ? n : FAR_FROZEN_EXIT_MS; };
       let lastFarCastCount = 0, lastFarCastAt = -Infinity, lastFarWatchdogAt = -Infinity, farWatchdogRecoveries = 0, lastFarWatchdogReason = "";
       let lastTqBlindAt = 0, tqBlindKey = "", tqBlindAccumMs = 0, tqBlindMarkAt = 0;
       let farEntryRecoveries = 0, farExitSentKey = "", farExitSentAt = -Infinity, farExitCount = 0, lastFarExitReason = "";
@@ -17656,10 +17691,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       const FAR_STAGE_EXIT_SLOW_MS = FAR_STAGE_EXIT_COOLDOWN_MS;
       const farStageExitCooldownMs = () => {
         const n = numOf2(W2.KVPV_FAR_STAGE_EXIT_COOLDOWN_MS);
-        return Number.isFinite(n) && n >= 1e3 ? n : FAR_STAGE_EXIT_COOLDOWN_MS; };
+        return isFiniteNum2(n) && n >= 1e3 ? n : FAR_STAGE_EXIT_COOLDOWN_MS; };
       const farStageExitSlowMs = () => { const n = numOf2(W2.KVPV_FAR_STAGE_EXIT_SLOW_MS);
-        return Number.isFinite(n) && n >= FAR_STAGE_EXIT_FAST_MS ? n : FAR_STAGE_EXIT_SLOW_MS;
-      };
+        return isFiniteNum2(n) && n >= FAR_STAGE_EXIT_FAST_MS ? n : FAR_STAGE_EXIT_SLOW_MS; };
       let lastFarStageExitAt = -Infinity, farStageExitLv = "", farStageExitLvExits = 0, farStageUnverifiedExits = 0, stageLevelUpAt = 0, stageLevelUpMap = "", lastFrozenCheckAt = 0, lastStagePopulatedAt = 0, stageExitCheckAt = 0, stageExitMap = "";
       let tqEmptyCompleteSince = 0; let farStageCapAt = 0, farStageUnverifiedCapAt = 0;
       let farStageIgnoredKey = "", farStageIgnored = 0, farStageStalledKey = "", farStageStalledAt = 0;
@@ -17705,23 +17739,23 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const farStandStill = isFarRingKind(scope?.kind) && W2.KVPV_MOVE_ATTACK?.standStill?.() === true;
           const stageHold = farStandStill && scope?.inside === true;
           const centreTap = W2.KVPV_MOVE_ATTACK?.centerTap?.();
-          if (centreTap && scopedMode && valid() && scope?.inside && a && isArr2(hp) && numOf2(hp[1]) > 0 && numOf2(hp[0]) > 0 && Number.isFinite(x) && Number.isFinite(y) && Math.hypot(x - centreTap.x, y - centreTap.y) <= 1e-3) {
+          if (centreTap && scopedMode && valid() && scope?.inside && a && isArr2(hp) && numOf2(hp[1]) > 0 && numOf2(hp[0]) > 0 && isFiniteNum2(x) && isFiniteNum2(y) && hypotNum(x - centreTap.x, y - centreTap.y) <= 1e-3) {
             log("TQ-STAND", "centre tap waypoint"); return next(x, y, ...args); }
           if (farStandStill && W2.KVPV_MOVE_ATTACK?.ringRecovery?.() !== true && scopedMode && valid() && scope?.inside && isArr2(hp) && numOf2(hp[1]) > 0 && numOf2(hp[0]) > 0 && (stageHold || getKVPV_FAR_SCOPE()?.eligible?.(target))) {
             log("TQ-STAND", "blocked native movement"); return; }
-          if (farStandStill && scopedMode && valid() && scope?.inside && a && b && isArr2(hp) && numOf2(hp[1]) > 0 && numOf2(hp[0]) > 0 && (stageHold || getKVPV_FAR_SCOPE()?.eligible?.(target)) && Number.isFinite(x) && Number.isFinite(y)) {
+          if (farStandStill && scopedMode && valid() && scope?.inside && a && b && isArr2(hp) && numOf2(hp[1]) > 0 && numOf2(hp[0]) > 0 && (stageHold || getKVPV_FAR_SCOPE()?.eligible?.(target)) && isFiniteNum2(x) && isFiniteNum2(y)) {
             const goal = numOf2(W2.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind) ?? 305);
-            const dNow = Math.hypot(a.x - b.x, a.y - b.y), dWay = Math.hypot(x - b.x, y - b.y);
-            const onBand = Math.abs(dNow - goal) <= 0.5;
-            if (W2.KVPV_MOVE_ATTACK?.ringRecovery?.() === true && Number.isFinite(goal) && Math.abs(dWay - goal) <= 1e-3) {
+            const dNow = hypotNum(a.x - b.x, a.y - b.y), dWay = hypotNum(x - b.x, y - b.y);
+            const onBand = absNum(dNow - goal) <= 0.5;
+            if (W2.KVPV_MOVE_ATTACK?.ringRecovery?.() === true && isFiniteNum2(goal) && absNum(dWay - goal) <= 1e-3) {
               farRingRecoveryPasses++; log("TQ-STAND", "radial recovery waypoint");
               return next(x, y, ...args); }
-            if (Number.isFinite(goal) && Number.isFinite(dNow) && Number.isFinite(dWay) && dWay < dNow - 0.5 && (onBand || Math.abs(dWay - goal) > 0.5)) {
+            if (isFiniteNum2(goal) && isFiniteNum2(dNow) && isFiniteNum2(dWay) && dWay < dNow - 0.5 && (onBand || absNum(dWay - goal) > 0.5)) {
               log("TQ-STAND", "blocked inward waypoint"); return; } }
           const closeLimit = expeditionBoss ? entryGoal - 2 : entryGoal - 0.5;
-          if (scopedMode && valid() && scope?.inside && (tianQuanRing || expeditionBoss) && isArr2(hp) && numOf2(hp[1]) > 0 && numOf2(hp[0]) > 0 && (expeditionBoss || stageHold || getKVPV_FAR_SCOPE()?.eligible?.(target)) && Number.isFinite(entryGoal) && entryGoal > 0 && a && b && Number.isFinite(x) && Number.isFinite(y) && Math.hypot(x - b.x, y - b.y) < closeLimit) {
-            const d = Math.hypot(a.x - b.x, a.y - b.y); if (d > 0) {
-              if (Math.abs(d - entryGoal) <= 0.5) {
+          if (scopedMode && valid() && scope?.inside && (tianQuanRing || expeditionBoss) && isArr2(hp) && numOf2(hp[1]) > 0 && numOf2(hp[0]) > 0 && (expeditionBoss || stageHold || getKVPV_FAR_SCOPE()?.eligible?.(target)) && isFiniteNum2(entryGoal) && entryGoal > 0 && a && b && isFiniteNum2(x) && isFiniteNum2(y) && hypotNum(x - b.x, y - b.y) < closeLimit) {
+            const d = hypotNum(a.x - b.x, a.y - b.y); if (d > 0) {
+              if (absNum(d - entryGoal) <= 0.5) {
                 log("ENTRY-305", "blocked native close-range approach"); return; }
               x = b.x + (a.x - b.x) / d * entryGoal; y = b.y + (a.y - b.y) / d * entryGoal;
               log("ENTRY-305", "redirect native inward path"); } } return next(x, y, ...args);
@@ -17756,7 +17790,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const playerPosition = me?.property?.get?.("position"), targetPosition = target?.property?.get?.("position");
         let positionsOk = !!playerPosition && !!targetPosition; if (positionsOk) {
           for (const value of [playerPosition.x, playerPosition.y, targetPosition.x, targetPosition.y])
-            if (value === null || value === "" || !Number.isFinite(numOf2(value))) {
+            if (value === null || value === "" || !isFiniteNum2(numOf2(value))) {
               positionsOk = false; break; } } if (!positionsOk) { towerAttempt = null;
           S.reason = "HitRun: ch\u1EDD t\u1ECDa \u0111\u1ED9 nh\xE2n v\u1EADt v\xE0 Boss";
           return; } const targetType = numOf2(target.property?.get?.("type"));
@@ -17861,7 +17895,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       const actorNow = __captureESMFunction27(__esmLocal1120 = (() => strRaw2(W2._Ba?._rJ?._O$?.ins?.actorId ?? "")), "actorNow");
       const valid = __captureESMFunction27(__esmLocal1214 = (() => !!initialActor && actorNow() === initialActor && !W2.__KVPV_UNIVERSAL_HALTED), "valid");
       const log = __captureESMFunction27(__esmLocal1314 = ((event, detail = "") => {
-        S.history.push({ at: (/* @__PURE__ */ new Date()).toISOString(), event, detail });
+        pushTo2(S.history, { at: (/* @__PURE__ */ new Date()).toISOString(), event, detail });
         if (lenOf2(S.history) > 40) S.history.shift(); }), "log");
       function reacquireFarTarget(scope, target, reason, options = {}) {
         if (!scope || scope.inside !== true || !isFarRingKind(strRaw2(scope.kind ?? ""))) return false;
@@ -17904,9 +17938,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const goal = numOf2(W2.KVPV_FAR_STANDOFF?.goalFor?.(scope.kind) ?? 305); try {
           const applied = W2.KVPV_SKILL_PACKAGE?.applyToScope?.(strRaw2(scope.kind), goal);
           if (applied?.applied === false) throw Error("skill package: " + applied.reason);
-          if (isArr2(actions)) actions.push("skill_package_rearm"); return true;
+          if (isArr2(actions)) pushTo2(actions, "skill_package_rearm"); return true;
         } catch (error) { S.lastError = strRaw2(error?.message || error);
-          if (isArr2(actions)) actions.push("skill_profile_error"); return false; } }
+          if (isArr2(actions)) pushTo2(actions, "skill_profile_error"); return false; } }
       function recoverFrozenStage(stageKey, reason, now) {
         if (farStageStalledKey === stageKey) return false; farStageStalledKey = stageKey;
         farStageStalledAt = now; farStageIgnored = 0; saveTqEvidence(); let recovery = null;
@@ -17928,7 +17962,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           for (const k in monsters) { alive = 1; break; } }
         const needed = numOf2(W2._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
         const ware = numOf2(model?.curWare);
-        const stageComplete = alive === 0 && Number.isFinite(needed) && needed > 0 && Number.isFinite(ware) && ware >= needed;
+        const stageComplete = alive === 0 && isFiniteNum2(needed) && needed > 0 && isFiniteNum2(ware) && ware >= needed;
         if (stageComplete) { if (!tqEmptyCompleteSince) tqEmptyCompleteSince = now;
         } else tqEmptyCompleteSince = 0;
         const isTq = strRaw2(scope?.kind ?? "") === "THIEN_QUAN";
@@ -17941,7 +17975,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (freshProof) { S._cachedBossProof = true; S._bossProofAt = now;
           } else if (now - (S._bossProofAt ?? 0) > 2e3) { S._cachedBossProof = false; } }
         const blind = obs.targetOk !== true || isTq && !bossProof && alive === 0;
-        const castChanged = Number.isFinite(numOf2(obs.casts)) && numOf2(obs.casts) !== lastFarCastCount;
+        const castChanged = isFiniteNum2(numOf2(obs.casts)) && numOf2(obs.casts) !== lastFarCastCount;
         const noCastStuck = !castChanged && lastFarCastAt > 0 && farEntryRecoveries >= 2 && now - lastFarCastAt >= exitWaitMs;
         const stuck = stageComplete || blind || noCastStuck;
         const blindKeyNow = tqStageKey(scope, model, ware); if (blindKeyNow !== tqBlindKey) {
@@ -18034,10 +18068,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const st = getKVPV_SKILL_PACKAGE_PLAYER()?.statusLite?.() ?? getKVPV_SKILL_PACKAGE_PLAYER()?.status?.(false);
         const thCasts = numOf2(st?.fastCasts ?? 0);
         const attempts = numOf2(st?.castAttempts ?? 0);
-        farThCastCount = Number.isFinite(thCasts) ? thCasts : 0;
-        farCastAttempts = Number.isFinite(attempts) ? attempts : 0;
-        const casts = farThCastCount; const now = nowMs();
-        const me = W2._C?._Ba?.instance?.getRole?.(numOf2(initialActor));
+        farThCastCount = isFiniteNum2(thCasts) ? thCasts : 0;
+        farCastAttempts = isFiniteNum2(attempts) ? attempts : 0; const casts = farThCastCount;
+        const now = nowMs(); const me = W2._C?._Ba?.instance?.getRole?.(numOf2(initialActor));
         const combat = me?.getComponent?.(W2._d?._Yct?._Het);
         let target = combat?.target, targetOk = false; try {
           targetOk = call_KVPV_FAR_SCOPE_eligible(target) === true; } catch (_) {
@@ -18065,9 +18098,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (!liveHigherOwner) { for (const row of rows) {
               if (strRaw2(row?.sender ?? "") === "08-range-evidence" || !isFn(dispatcher?.withdraw)) continue;
               try { dispatcher.withdraw(row.sender, "player");
-                actions.push("lane_clear:" + row.sender); } catch (_) { } } try {
+                pushTo2(actions, "lane_clear:" + row.sender); } catch (_) { } } try {
               dispatcher?.forceClaim?.("08-range-evidence", 80, "player");
-              actions.push("lane_claim"); } catch (_) { } } } if (!targetOk) {
+              pushTo2(actions, "lane_claim"); } catch (_) { } } } if (!targetOk) {
           const selTarget = target ? strRaw2(target?.property?.get?.("occ") ?? "") + "/" + strRaw2(target?.property?.get?.("id") ?? target?.id ?? "") : "";
           const selKey = [
             strRaw2(scope.kind), strRaw2(scope.current ?? ""), strRaw2(scope.floor ?? ""),
@@ -18075,46 +18108,47 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           ].join("/"); if (!target || selKey !== farSelectKey) { farSelectKey = selKey;
             farSelectCount = 0; } if (farSelectCount < FAR_SELECT_MAX_PER_STAGE) {
             farSelectCount++; const key = selKey + "/" + farSelectCount;
-            if (reacquireFarTarget(scope, target, "watchdog_" + reason, { force: true, forceKey: key })) actions.push("target_select");
-          } else { lastFarExitReason = "target_select_cap"; actions.push("target_select_cap");
-          } target = combat?.target; try {
+            if (reacquireFarTarget(scope, target, "watchdog_" + reason, { force: true, forceKey: key })) pushTo2(actions, "target_select");
+          } else { lastFarExitReason = "target_select_cap";
+            pushTo2(actions, "target_select_cap"); } target = combat?.target; try {
             targetOk = call_KVPV_FAR_SCOPE_eligible(target) === true; } catch (_) {
             targetOk = false; } rearmFarSkillPackage(scope, actions); try {
             const recovery = getKVPV_SKILL_PACKAGE_PLAYER()?.recoverFarRing?.("no_cast_target_recovery");
             if (recovery) { S.lastFarRecovery = recovery;
-              actions.push(recovery.active ? "far_recover:" + (recovery.actions.join("+") || "noop") : "far_recover_blocked:" + recovery.reason);
-            } } catch (error) { actions.push("far_recover_error");
+              pushTo2(actions, recovery.active ? "far_recover:" + (recovery.actions.join("+") || "noop") : "far_recover_blocked:" + recovery.reason);
+            } } catch (error) { pushTo2(actions, "far_recover_error");
             S.lastError = strRaw2(error?.message || error); } } if (st?.running !== true) {
           try { getKVPV_SKILL_PACKAGE_PLAYER()?.start?.("SCAN");
-            actions.push("skillPackage_start"); } catch (error) {
-            actions.push("skillPackage_start_error");
+            pushTo2(actions, "skillPackage_start"); } catch (error) {
+            pushTo2(actions, "skillPackage_start_error");
             S.lastError = strRaw2(error?.message || error); }
-        } else if (st?.timerActive === false || Number.isFinite(st?.tickAgeMs) && st.tickAgeMs > 2500) {
+        } else if (st?.timerActive === false || isFiniteNum2(st?.tickAgeMs) && st.tickAgeMs > 2500) {
           try {
-            if (getKVPV_SKILL_PACKAGE_PLAYER()?.repairPolling?.() === true) actions.push("skillPackage_poll_repair");
-          } catch (error) { actions.push("skillPackage_repair_error");
+            if (getKVPV_SKILL_PACKAGE_PLAYER()?.repairPolling?.() === true) pushTo2(actions, "skillPackage_poll_repair");
+          } catch (error) { pushTo2(actions, "skillPackage_repair_error");
             S.lastError = strRaw2(error?.message || error); } } if (targetOk) {
           const hr = getKVPV_HITRUN1()?.statusLite?.() ?? getKVPV_HITRUN1()?.status?.(false);
           if (!tqNoHeal() && !(hr?.running === true && hr.phase === "FIGHT")) {
             const targetId = strRaw2(target.property?.get?.("id") ?? target.id ?? "");
             if (strRaw2(hr?.bossId ?? "") !== "" && strRaw2(hr.bossId) !== targetId) { try {
                 call_KVPV_HITRUN1_stop("watchdog stale boss");
-                actions.push("hitrun_stop_stale"); } catch (error) {
-                actions.push("hitrun_stop_error");
+                pushTo2(actions, "hitrun_stop_stale"); } catch (error) {
+                pushTo2(actions, "hitrun_stop_error");
                 S.lastError = strRaw2(error?.message || error); } } try {
-              call_KVPV_HITRUN1_start(); actions.push("hitrun_start"); } catch (error) {
-              actions.push("hitrun_start_error");
+              call_KVPV_HITRUN1_start(); pushTo2(actions, "hitrun_start"); } catch (error) {
+              pushTo2(actions, "hitrun_start_error");
               S.lastError = strRaw2(error?.message || error); } try {
-              call_KVPV_HITRUN_AUTO_rearm(); actions.push("auto_rearm"); } catch (error) {
-              actions.push("auto_rearm_error"); S.lastError = strRaw2(error?.message || error);
-            } } if (scope.kind === "THIEN_QUAN") syncTianQuanBoss(); else syncTowerBoss();
-          try { getKVPV_SKILL_PACKAGE_PLAYER()?.sync?.(); actions.push("skillPackage_sync");
-          } catch (error) { actions.push("skillPackage_sync_error");
+              call_KVPV_HITRUN_AUTO_rearm(); pushTo2(actions, "auto_rearm"); } catch (error) {
+              pushTo2(actions, "auto_rearm_error");
+              S.lastError = strRaw2(error?.message || error); } }
+          if (scope.kind === "THIEN_QUAN") syncTianQuanBoss(); else syncTowerBoss(); try {
+            getKVPV_SKILL_PACKAGE_PLAYER()?.sync?.(); pushTo2(actions, "skillPackage_sync");
+          } catch (error) { pushTo2(actions, "skillPackage_sync_error");
             S.lastError = strRaw2(error?.message || error); } try {
             const recovery = getKVPV_SKILL_PACKAGE_PLAYER()?.recoverFarRing?.(reason);
             if (recovery) { S.lastFarRecovery = recovery;
-              actions.push(recovery.active ? "far_recover:" + (recovery.actions.join("+") || "noop") : "far_recover_blocked:" + recovery.reason);
-            } } catch (error) { actions.push("far_recover_error");
+              pushTo2(actions, recovery.active ? "far_recover:" + (recovery.actions.join("+") || "noop") : "far_recover_blocked:" + recovery.reason);
+            } } catch (error) { pushTo2(actions, "far_recover_error");
             S.lastError = strRaw2(error?.message || error); } }
         lastFarWatchdogReason = reason + "/" + (actions.join("+") || "no_action");
         log("FAR-WATCHDOG", strRaw2(scope.kind) + "/" + lastFarWatchdogReason); }
@@ -18324,7 +18358,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
       __esmLocal2115 = start3; function armTianQuan() { lastTianQuanKey = null;
         lastTqRetryAt = -Infinity; resetFarWatchdog("arm"); watchMap(MODE.BOSS_SKILL_SCAN);
         syncMap(); return status4(false); } __esmLocal2214 = armTianQuan;
-      const api126 = Object.freeze({ version: "1.0.0", start: start3, stop: stop4,
+      const api126 = freezeObj2({ version: "1.0.0", start: start3, stop: stop4,
         status: status4,
         // Gate checks only need mode/history/combatRunning; full status()
         // inspect()s seven sub-controllers' full status trees.
@@ -19475,7 +19509,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         updRecordEvents: 0, joinAwardEvents: 0, ranksEvents: 0, synTimeEvents: 0,
         bsTimesEvents: 0, bsPromptEvents: 0, bsDeathEvents: 0, cpSceneEvents: 0,
         sceneOpEvents: 0, preActEvents: 0, impActEvents: 0, namActEvents: 0,
-        namedInfoEvents: 0, smeltBlockedCleared: 0, smeltChains: 0, smeltCooldownProbes: 0
+        namedInfoEvents: 0, dtInitEvents: 0, dtUpdEvents: 0, soulReplyEvents: 0,
+        signInfoEvents: 0, signResultEvents: 0, bsDicEvents: 0, bsDic2Events: 0,
+        actOpenEvents: 0, smeltBlockedCleared: 0, smeltChains: 0, smeltCooldownProbes: 0
       }; const handlerHealth = /* @__PURE__ */ new Map();
       const handlerFailureLimit = 3, handlerQuarantineMs = 3e4, handlerMaxQuarantines = 3, watchdogTimeoutMs = 15e3;
       const handlerDisableRetryMs = 3e5;
@@ -22925,7 +22961,39 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             if (!smeltAckCallbacks.namedInfo) smeltAckCallbacks.namedInfo = __captureESMFunction31(__esmLocal3372 = (() => {
               runtimeHealth.namedInfoEvents++; scheduleSmeltAckSweep(); }), "callback");
             notify.on(5128, smeltAckOwner, smeltAckCallbacks.namedInfo);
-            smeltAckRegistered.add("namedInfo"); } smeltAckEventsReady = true; return true;
+            smeltAckRegistered.add("namedInfo"); } if (!smeltAckRegistered.has("dtInit")) {
+            if (!smeltAckCallbacks.dtInit) smeltAckCallbacks.dtInit = __captureESMFunction31(__esmLocal3372 = (() => {
+              runtimeHealth.dtInitEvents++; scheduleSmeltAckSweep(); }), "callback");
+            notify.on(5129, smeltAckOwner, smeltAckCallbacks.dtInit);
+            smeltAckRegistered.add("dtInit"); } if (!smeltAckRegistered.has("dtUpd")) {
+            if (!smeltAckCallbacks.dtUpd) smeltAckCallbacks.dtUpd = __captureESMFunction31(__esmLocal3372 = (() => {
+              runtimeHealth.dtUpdEvents++; scheduleSmeltAckSweep(); }), "callback");
+            notify.on(5130, smeltAckOwner, smeltAckCallbacks.dtUpd);
+            smeltAckRegistered.add("dtUpd"); } if (!smeltAckRegistered.has("soulReply")) {
+            if (!smeltAckCallbacks.soulReply) smeltAckCallbacks.soulReply = __captureESMFunction31(__esmLocal3372 = (() => {
+              runtimeHealth.soulReplyEvents++; scheduleSmeltAckSweep(); }), "callback");
+            notify.on(5131, smeltAckOwner, smeltAckCallbacks.soulReply);
+            smeltAckRegistered.add("soulReply"); } if (!smeltAckRegistered.has("signInfo")) {
+            if (!smeltAckCallbacks.signInfo) smeltAckCallbacks.signInfo = __captureESMFunction31(__esmLocal3372 = (() => {
+              runtimeHealth.signInfoEvents++; scheduleSmeltAckSweep(); }), "callback");
+            notify.on(5132, smeltAckOwner, smeltAckCallbacks.signInfo);
+            smeltAckRegistered.add("signInfo"); } if (!smeltAckRegistered.has("signResult")) {
+            if (!smeltAckCallbacks.signResult) smeltAckCallbacks.signResult = __captureESMFunction31(__esmLocal3372 = (() => {
+              runtimeHealth.signResultEvents++; scheduleSmeltAckSweep(); }), "callback");
+            notify.on(5133, smeltAckOwner, smeltAckCallbacks.signResult);
+            smeltAckRegistered.add("signResult"); } if (!smeltAckRegistered.has("bsDic")) {
+            if (!smeltAckCallbacks.bsDic) smeltAckCallbacks.bsDic = __captureESMFunction31(__esmLocal3372 = (() => {
+              runtimeHealth.bsDicEvents++; scheduleSmeltAckSweep(); }), "callback");
+            notify.on(5134, smeltAckOwner, smeltAckCallbacks.bsDic);
+            smeltAckRegistered.add("bsDic"); } if (!smeltAckRegistered.has("bsDic2")) {
+            if (!smeltAckCallbacks.bsDic2) smeltAckCallbacks.bsDic2 = __captureESMFunction31(__esmLocal3372 = (() => {
+              runtimeHealth.bsDic2Events++; scheduleSmeltAckSweep(); }), "callback");
+            notify.on(5135, smeltAckOwner, smeltAckCallbacks.bsDic2);
+            smeltAckRegistered.add("bsDic2"); } if (!smeltAckRegistered.has("actOpen")) {
+            if (!smeltAckCallbacks.actOpen) smeltAckCallbacks.actOpen = __captureESMFunction31(__esmLocal3372 = (() => {
+              runtimeHealth.actOpenEvents++; scheduleSmeltAckSweep(); }), "callback");
+            notify.on(5136, smeltAckOwner, smeltAckCallbacks.actOpen);
+            smeltAckRegistered.add("actOpen"); } smeltAckEventsReady = true; return true;
         } catch (e) { S.lastError = String(e); return false; } }
       __esmLocal3362 = installSmeltAckEvents; function smeltState(key) {
         const spec = smeltSpecs[key];
@@ -23793,6 +23861,14 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
               else if (key === "impAct") W2._Sa?.notify?.off?.(5126, smeltAckOwner, smeltAckCallbacks.impAct);
               else if (key === "namAct") W2._Sa?.notify?.off?.(5127, smeltAckOwner, smeltAckCallbacks.namAct);
               else if (key === "namedInfo") W2._Sa?.notify?.off?.(5128, smeltAckOwner, smeltAckCallbacks.namedInfo);
+              else if (key === "dtInit") W2._Sa?.notify?.off?.(5129, smeltAckOwner, smeltAckCallbacks.dtInit);
+              else if (key === "dtUpd") W2._Sa?.notify?.off?.(5130, smeltAckOwner, smeltAckCallbacks.dtUpd);
+              else if (key === "soulReply") W2._Sa?.notify?.off?.(5131, smeltAckOwner, smeltAckCallbacks.soulReply);
+              else if (key === "signInfo") W2._Sa?.notify?.off?.(5132, smeltAckOwner, smeltAckCallbacks.signInfo);
+              else if (key === "signResult") W2._Sa?.notify?.off?.(5133, smeltAckOwner, smeltAckCallbacks.signResult);
+              else if (key === "bsDic") W2._Sa?.notify?.off?.(5134, smeltAckOwner, smeltAckCallbacks.bsDic);
+              else if (key === "bsDic2") W2._Sa?.notify?.off?.(5135, smeltAckOwner, smeltAckCallbacks.bsDic2);
+              else if (key === "actOpen") W2._Sa?.notify?.off?.(5136, smeltAckOwner, smeltAckCallbacks.actOpen);
               else if (key === "mail") W2._Sa?.notify?.off?.(5088, smeltAckOwner, smeltAckCallbacks.mail);
               else if (key === "coBao") W2._Sa?.notify?.off?.(5601, smeltAckOwner, smeltAckCallbacks.coBao);
               else W2._Sa?.notify?.off?.(smeltSpecs[key].event, smeltAckOwner, smeltAckCallbacks[key]);
@@ -24508,6 +24584,12 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             preActEvents: runtimeHealth.preActEvents, impActEvents: runtimeHealth.impActEvents,
             namActEvents: runtimeHealth.namActEvents,
             namedInfoEvents: runtimeHealth.namedInfoEvents,
+            dtInitEvents: runtimeHealth.dtInitEvents, dtUpdEvents: runtimeHealth.dtUpdEvents,
+            soulReplyEvents: runtimeHealth.soulReplyEvents,
+            signInfoEvents: runtimeHealth.signInfoEvents,
+            signResultEvents: runtimeHealth.signResultEvents,
+            bsDicEvents: runtimeHealth.bsDicEvents, bsDic2Events: runtimeHealth.bsDic2Events,
+            actOpenEvents: runtimeHealth.actOpenEvents,
             smeltBlockedCleared: runtimeHealth.smeltBlockedCleared,
             smeltChains: runtimeHealth.smeltChains,
             smeltCooldownProbes: runtimeHealth.smeltCooldownProbes,
@@ -25295,8 +25377,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const skill = Math.floor(Number(marker) / 1e4);
         if (Number.isSafeInteger(skill) && skill > 0) {
           const row = companionSkillRow(lane, skill);
-          row.damage = Math.min(row.damage + Math.min(amount, 1e12), 1e15); row.events++;
-          row.lastAt = now; } companionLanes.lastLane = lane;
+          row.damage = Math.min(row.damage + Math.min(amount, 1e12), 1e15);
+          row.events = Math.min(row.events + 1, 1e9); row.lastAt = now; }
+        companionLanes.lastLane = lane;
         companionLanes.recent.push({ at: now, lane, skill, damage: amount });
         if (companionLanes.recent.length > 32) companionLanes.recent.splice(0, 16); }
       function companionSkillStatus(elapsed) { const out = {};
@@ -25622,7 +25705,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (matchCount) {
           if (matchCount > 1) verify.ambiguous = Math.min(verify.ambiguous + 1, 1e9);
           verify.confirmed = Math.min(verify.confirmed + 1, 1e9);
-          verify.byId[id] = (verify.byId[id] || 0) + 1; verify.lastAt = now;
+          verify.byId[id] = Math.min((verify.byId[id] || 0) + 1, 1e9); verify.lastAt = now;
           verify.lastError = ""; try { W2.KVPV_MAP_SKILL_SWEEP_CASTED?.(id); } catch (_) { }
         } else if (verify.pending.some((token) => !token.confirmed && !token.canceled && now - token.at <= verify.ttlMs)) {
           verify.mismatch = Math.min(verify.mismatch + 1, 1e9);
@@ -25687,8 +25770,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           first.attributedAmbiguous = true; } first.serverConfirmed = true;
         first.serverAt = now;
         verify.server.confirmed = Math.min(verify.server.confirmed + 1, 1e9);
-        verify.server.byServerId[id] = (verify.server.byServerId[id] || 0) + 1; try {
-          window.KVPV_MOVE_ATTACK?.recordDamage?.(amount, id); } catch (_) { } }
+        verify.server.byServerId[id] = Math.min((verify.server.byServerId[id] || 0) + 1, 1e9);
+        try { window.KVPV_MOVE_ATTACK?.recordDamage?.(amount, id); } catch (_) { } }
       function detachHit() { const bound = verify.hitWatch.target;
         verify.hitWatch.target = null; verify.hitWatch.attached = false; if (bound) { try {
             bound.off?.(1012, verify.hitWatch.owner, onServerDamage); } catch (e) {
@@ -26440,6 +26523,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           plannerRank: rows.some((x) => x.executable && x.active) ? 1 : rows.filter((x) => x.executable).length >= 3 ? 2 : 3,
           decision: rows.some((x) => x.executable && x.active) ? "go" : rows.filter((x) => x.executable).length >= 3 ? "hold" : "skip",
           go: rows.some((x) => x.executable && x.active),
+          hold: !rows.some((x) => x.executable && x.active) && rows.filter((x) => x.executable).length >= 3,
+          skip: rows.filter((x) => x.executable).length < 3,
           plannerTier: rows.filter((x) => x.executable).length >= 3 && rows.filter((x) => x.executable).length / rows.length >= 0.5 ? "high" : rows.filter((x) => x.executable).length >= 3 ? "mid" : "low",
           plannerScore: rows.filter((x) => x.executable).length >= 3 ? Math.round(rows.filter((x) => x.executable).length / rows.length * 100) : 0,
           plannerReady: rows.filter((x) => x.executable).length >= 3 && rows.some((x) => x.executable && (x.active || x.minutesUntilNext != null && x.minutesUntilNext <= 30)),
@@ -27356,7 +27441,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const mainExpSession = actor2 === expMain() && S.session?.type === 2 && S.session?.leader === actor2;
           if (dragonBoatTick(live)) { S.reason = "dragon_boat_" + S.boatReason; return; }
           if (lanhdiaTick(live)) { S.reason = "lanh_dia_" + S.lanhdiaReason; return; }
-          if (!transport && !cloneInviteSession && !mainExpSession) {
+          if (!transport && !cloneInviteSession && !mainExpSession && !S.session) {
             S.reason = "account_channel_unavailable"; return; }
           if (getKVPV_BOSS_TEAM()?.priority?.()) {
             S.reason = "private_boss_invitation_priority"; return; }
@@ -27419,13 +27504,13 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
                   S.reason = "waiting_exp_room_create_ack"; return; }
                 S.reason = (S.actionAttempts[s.key + "/create"] || 0) >= 4 ? "exp_room_create_ack_timeout_no_retry" : "waiting_exp_room_create_ack";
                 return; }
-              send(s.key + "/create", "creSerAreRoom", [s.type, "KVPV", s.map, s.tier, 0, 0, 0, 1, false, false]);
+              sendRetry(s.key + "/create", "creSerAreRoom", [s.type, "KVPV", s.map, s.tier, 0, 0, 0, 1, false, false], 2e3, 4);
               S.reason = "waiting_create_ack"; } else {
               const inbox = p?.getAskLs?.(W2._Ba?._cm?.TeamTypeToFuncId?.[s.type]);
               const invite = Array.isArray(inbox) ? inbox.find(__captureESMFunction40(__esmLocal686 = ((r) => Number(r?.[1]) === s.type && String(r?.[5]) === s.leader && Number(r?.[4]) === s.tier), "")) : null;
               if (invite) { const joinKey = s.key + "/join/" + invite[2];
                 if (s.type === 2) sendRetry(joinKey, "agrInviUSARoom", [s.type, invite[2], invite[4]], 1e3, 10);
-                else send(joinKey, "agrInviUSARoom", [s.type, invite[2], invite[4]]);
+                else sendRetry(joinKey, "agrInviUSARoom", [s.type, invite[2], invite[4]], 1e3, 10);
                 S.reason = "waiting_join_ack"; } else if (s.type === 2) {
                 S.reason = "clone_waiting_main_invitation";
               } else S.reason = "waiting_leader_invitation"; } return; }
@@ -27438,17 +27523,20 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             S.reason = "room_scope_mismatch"; return; }
           const ids2 = members(), rid = String(p.roomId);
           if (s.matching !== true && ids2.some(__captureESMFunction40(__esmLocal705 = ((id) => !s.ids.includes(id)), "")) || ids2.length > 4) {
-            S.reason = "unexpected_member_no_start"; return; } if (!exact()) {
-            if (s.type === 2) { s.inviteStartedAt = Number(s.inviteStartedAt) || Date.now();
-              if (Date.now() - s.inviteStartedAt > 12e3) { if (!s.abortAt) {
-                  S.expFailUntil = Date.now() + 3e4; s.abortSent = true;
-                  s.abortAt = Date.now(); s.abortTries = 1; rpc()?.exitSerAreRoom?.([2]);
+            S.reason = "unexpected_member_no_start"; return; } if (!exact()) { {
+              const inviteWindowMs = s.type === 2 ? 12e3 : 6e4;
+              s.inviteStartedAt = Number(s.inviteStartedAt) || Date.now();
+              if (Date.now() - s.inviteStartedAt > inviteWindowMs) { if (!s.abortAt) {
+                  if (s.type === 2) S.expFailUntil = Date.now() + 3e4; s.abortSent = true;
+                  s.abortAt = Date.now(); s.abortTries = 1; rpc()?.exitSerAreRoom?.([s.type]);
                 } else if (Date.now() - s.abortAt >= 15e3) { if (s.abortTries >= 6) {
                     S.session = null; S.seenBattle = false; S.joinedRoom = null;
-                    S.reason = "exp_abort_exit_timeout_cleared"; announce(); return; }
-                  s.abortAt = Date.now(); s.abortTries++; rpc()?.exitSerAreRoom?.([2]); }
-                S.reason = "exp_clone_invitation_timeout_exit"; return; } }
-            if (s.type !== 2 && Date.now() - S.applyListAt >= 2500 && typeof rpc()?.getApplyList === "function") {
+                    S.reason = s.type === 2 ? "exp_abort_exit_timeout_cleared" : "team_abort_exit_timeout_cleared";
+                    announce(); return; } s.abortAt = Date.now(); s.abortTries++;
+                  rpc()?.exitSerAreRoom?.([s.type]); }
+                S.reason = s.type === 2 ? "exp_clone_invitation_timeout_exit" : "team_invitation_timeout_exit";
+                return; } }
+            if (s.type === 2 && Date.now() - S.applyListAt >= 2500 && typeof rpc()?.getApplyList === "function") {
               S.applyListAt = Date.now(); rpc().getApplyList([2]); }
             const missing = s.ids.filter(__captureESMFunction40(__esmLocal7110 = ((id) => id !== actor2 && !ids2.includes(id)), ""));
             let inviteSent = false;
@@ -27456,8 +27544,8 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
               S.reason = "missing_invite_rpc"; return; }
             for (const id of missing) if (s.type === 2) {
               if (sendRetry(s.key + "/invite/" + rid + "/" + id, "inviUserSARoom", [s.type, 0, [Number(id)]], 1e3, 10)) inviteSent = true;
-            } else inviteSent = send(s.key + "/invite/" + rid + "/" + id, "inviUserSARoom", [s.type, 1, [Number(id)]]) || inviteSent;
-            for (const row of s.type === 2 ? [] : p.applyList || []) if (s.ids.includes(String(row?.[0]))) send(s.key + "/approve/" + rid + "/" + row[0], "agreAplySARoom", [s.type, Number(row[0])]);
+            } else inviteSent = sendRetry(s.key + "/invite/" + rid + "/" + id, "inviUserSARoom", [s.type, 1, [Number(id)]], 1e3, 10) || inviteSent;
+            for (const row of s.type === 2 ? [] : p.applyList || []) if (s.ids.includes(String(row?.[0]))) sendRetry(s.key + "/approve/" + rid + "/" + row[0], "agreAplySARoom", [s.type, Number(row[0])], 1e3, 10);
             S.reason = inviteSent ? "waiting_clone_invitation_ack" : missing.length ? "waiting_clone_invitation_retry" : "waiting_exact_tool_roster";
             return; } if (!quota(d)) { if (s.type === 2) closeExpExhausted();
             else S.reason = "no_daily_attempts"; return; }
@@ -27508,7 +27596,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             observe(p); } } catch (e) { S.error = String(e); } } __esmLocal786 = receive;
       function remainingWork() { const items = []; let quality = "ok", unknownReason = null;
         try {
-          if (S.session) items.push({ id: "team-session:" + S.session.type, label: "\u0110\u1ED9i type " + S.session.type, state: "actionable", reason: S.reason, nextAt: null, deadlineMs: S.session.type === 2 && S.session.inviteStartedAt ? Number(S.session.inviteStartedAt) + 12e3 : null, durationMs: 12e4, expectedValue: 30, rank: 30, owner: "team-coordinator" });
+          if (S.session) items.push({ id: "team-session:" + S.session.type, label: "\u0110\u1ED9i type " + S.session.type, state: "actionable", reason: S.reason, nextAt: null, deadlineMs: S.session.inviteStartedAt ? Number(S.session.inviteStartedAt) + (S.session.type === 2 ? 12e3 : 6e4) : null, durationMs: 12e4, expectedValue: 30, rank: 30, owner: "team-coordinator" });
           if (S.boatSession) items.push({ id: "team-boat", label: "Thuy\u1EC1n r\u1ED3ng", state: "actionable", reason: S.boatReason, nextAt: Number(boat()?.getEnterCD?.()) > 0 ? Date.now() + Number(boat().getEnterCD()) * 1e3 : null, deadlineMs: null, durationMs: 18e4, expectedValue: 30, rank: 30, owner: "team-coordinator" });
           if (S.lanhdiaSession) items.push({ id: "team-lanhdia", label: "L\xE3nh \u0110\u1ECBa \u0111\u1ED9i", state: "actionable", reason: S.lanhdiaReason, nextAt: null, deadlineMs: null, durationMs: 12e4, expectedValue: 30, rank: 30, owner: "team-coordinator" });
         } catch { quality = "unknown"; unknownReason = "team-coordinator_remaining_error"; }
@@ -27564,7 +27652,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         remaining.coverageGrade = remaining.coverageScore >= 80 ? "high" : remaining.coverageScore >= 50 ? "medium" : "low";
         const health2 = remaining.infeasibleCount > 0 ? "bad" : remaining.unknown > 0 || remaining.urgentCount > 0 ? "warn" : "ok";
         const nextItem = rw.items.filter((x) => x.state !== "excluded").sort((a, b) => a.rank - b.rank || (a.slackMs ?? 1e15) - (b.slackMs ?? 1e15))[0]?.id ?? null;
-        const summaryLine = `team ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"}`;
+        const summaryLine = `team ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"} dur=${remaining.durationTotalMs} slack=${remaining.minSlackMs ?? "-"} inf=${remaining.infeasibleCount} exc=${remaining.excluded} q=${rw.quality ?? "-"} ur=${rw.unknownReason ?? "-"}`;
         return { remaining, health: health2, summaryLine, nextItem, enabled: S.enabled, reason: S.reason, lastError: S.error, team, session: S.session, dragonBoat: { reason: S.boatReason, session: S.boatSession, isopen: boat()?.isopen === true, enterCD: boat()?.getEnterCD?.() ?? null, coin: boat()?.dragonBoatCoin ?? null, dayAssistCount: boat()?.dayAssistCount ?? null }, lanhDia: { reason: S.lanhdiaReason, session: S.lanhdiaSession }, self: S.peers.get(actor2) ?? null, accounts: peers().map(__captureESMFunction40(__esmLocal804 = ((p) => ({ actor: p.actor, power: p.power, role: p.role ?? "", idle: p.idle, idleReason: p.idleReason })), "")), startHandlerVerified: !!S.hook, bossTeamReady: !!getKVPV_BOSS_TEAM(), expFailUntil: S.expFailUntil, expCooldownMs: Math.max(0, S.expFailUntil - Date.now()), allowKNB: false, scope: Date.now() - S.relayAt < 15e3 ? "local_machine_profiles" : "same_origin_browser_profile" };
       }), "status"), _handoff: __captureESMFunction40(__esmLocal8111 = (() => ({ actor: actor2, session: S.session, boatSession: S.boatSession, locks: [...S.locks], actionAt: S.actionAt, actionAttempts: S.actionAttempts, actionGen: S.actionGen, seenBattle: S.seenBattle, joinedRoom: S.joinedRoom, leaveAt: S.leaveAt, leaveTries: S.leaveTries, startKey: S.startKey, startAt: S.startAt, startTries: S.startTries, boatEnterKey: S.boatEnterKey, boatEnterAt: S.boatEnterAt, boatEnterTries: S.boatEnterTries, expFailUntil: S.expFailUntil })), "_handoff") });
       S.timer = (getKVPV_V1()?.timers?.setInterval ?? W2.setInterval)(tick2, 1e3); tick2();
@@ -27826,7 +27914,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           remaining.coverageGrade = remaining.coverageScore >= 80 ? "high" : remaining.coverageScore >= 50 ? "medium" : "low";
           const health2 = remaining.infeasibleCount > 0 ? "bad" : remaining.unknown > 0 || remaining.urgentCount > 0 ? "warn" : "ok";
           const nextItem = rw.items.filter((x) => x.state !== "excluded").sort((a, b) => a.rank - b.rank || (a.slackMs ?? 1e15) - (b.slackMs ?? 1e15))[0]?.id ?? null;
-          const summaryLine = `boss-team ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"}`;
+          const summaryLine = `boss-team ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"} dur=${remaining.durationTotalMs} slack=${remaining.minSlackMs ?? "-"} inf=${remaining.infeasibleCount} exc=${remaining.excluded} q=${rw.quality ?? "-"} ur=${rw.unknownReason ?? "-"}`;
           return { remaining, health: health2, summaryLine, nextItem, enabled: S.enabled, role: localRole(), leader: S.leader, roster: S.roster, pending: S.pending, createAttempts: S.createAttempts, reason: S.reason, bossTeam, lastError: S.error, allowKNB: false };
         }), "status"),
         _handoff: __captureESMFunction41(__esmLocal2516 = (() => ({ actor: actor2, locks: [...S.locks], pending: S.pending, leader: S.leader, roster: S.roster, saved: S.saved, inviteAt: S.inviteAt, inviteCounts: S.inviteCounts, inviteCooldownUntil: S.inviteCooldownUntil, createKey: S.createKey, createAttempts: S.createAttempts, createAt: S.createAt, createGen: S.createGen, privateKey: S.privateKey, privateAt: S.privateAt, privateTries: S.privateTries })), "_handoff")
@@ -47379,7 +47467,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         remaining.coverageGrade = remaining.coverageScore >= 80 ? "high" : remaining.coverageScore >= 50 ? "medium" : "low";
         const health2 = remaining.infeasibleCount > 0 ? "bad" : remaining.unknown > 0 || remaining.urgentCount > 0 ? "warn" : "ok";
         const nextItem = rw.items.filter((x) => x.state !== "excluded").sort((a, b) => a.rank - b.rank || (a.slackMs ?? 1e15) - (b.slackMs ?? 1e15))[0]?.id ?? null;
-        const summaryLine = `lilian ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"}`;
+        const summaryLine = `lilian ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"} dur=${remaining.durationTotalMs} slack=${remaining.minSlackMs ?? "-"} inf=${remaining.infeasibleCount} exc=${remaining.excluded} q=${rw.quality ?? "-"} ur=${rw.unknownReason ?? "-"}`;
         return { enabled: S.enabled, actor: actor2, reason: S.reason, remaining,
           health: health2, summaryLine, nextItem, lilian: lilianProgress(),
           guild: guildSummary(), lilianSummary: (() => { try { const l = lian(); return {
@@ -47519,46 +47607,53 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
   var __esmLocal3148; var __esmLocal4148; var __esmLocal5128; var __esmLocal6123;
   var __esmLocal7121; var __esmLocal8121; var __esmLocal9120; function initialize72() {
     __captureESMFunction67(__esmLocal066 = (() => { "use strict";
-      const W2 = window, actor2 = String(W2.__KVPV_OWN_ACTOR_ID || ""), prev = getKVPV_RANGE_KEEP310();
-      prev?.stop?.();
+      const strRaw2 = (v) => String(v);
+      const W2 = window, actor2 = strRaw2(W2.__KVPV_OWN_ACTOR_ID || ""), prev = getKVPV_RANGE_KEEP310();
+      const numOf2 = (v) => Number(v); const nowMs = () => Date.now();
+      const absNum = (v) => Math.abs(v); const hypotNum = (x, y) => Math.hypot(x, y);
+      const isFiniteNum2 = (v) => Number.isFinite(v);
+      const isFn = (v) => typeof v === "function"; const isArr2 = (v) => Array.isArray(v);
+      const freezeObj2 = (v) => Object.freeze(v); const newSet2 = (v) => new Set(v);
+      const hasIn2 = (set, v) => set.has(v); prev?.stop?.();
       const C = { distance: 310, tolerance: 2, farDistance: 305, farTolerance: 0.5, pollMs: 250, minMoveMs: 800, stallMs: 1200, stallEpsilon: 0.5, stallDetourRad: Math.PI / 6, resyncMs: 15e3, resyncCooldownMs: 3e4, resyncStopRadius: 20, resyncExitMs: 2e4, resyncExitCooldownMs: 15e3 };
       const S = { enabled: false, timer: null, lastMoveAt: 0, moves: 0, distance: null, distanceAt: 0, ringScopeKey: "", ringSettledKey: "", ringLogAt: 0, lastRingLog: null, scope: "OUTSIDE", reason: "off", error: "", lastScopeAt: 0, hpPct: null, retreats: 0, ownMovePending: false, arrivalStops: 0, stallStops: 0, stallRetries: 0, stallAngle: 0, stallLast: null, resyncs: 0, resyncMisses: 0, resyncStartAt: 0, resyncAnchorKey: "", resyncCooldownUntil: 0, anchorAt: 0, anchorCache: null, resyncTap: false, resyncTouchedAt: 0, resyncAnchorPos: null, resyncExits: 0, lastBossPos: null, ringRecoveryFixAt: 0, ringRecoveryFixes: 0, offBandSince: 0, ringSelfMoves: 0, lastWaypoint: null, lastPos: null, movedSinceWaypoint: null, waypointDistance: null, moverRunning: null };
-      const FAR_KINDS = /* @__PURE__ */ new Set(["THIEN_QUAN", "LINH_LUNG", "PHU_VAN"]);
-      function isFarKind(kind) { return FAR_KINDS.has(kind); } function isKeeperKind(kind) {
+      const FAR_KINDS = newSet2(["THIEN_QUAN", "LINH_LUNG", "PHU_VAN"]);
+      function isFarKind(kind) { return hasIn2(FAR_KINDS, kind); }
+      function isKeeperKind(kind) {
         return isFarKind(kind) || kind === "EXPEDITION" || kind === "ALL_BOSS"; }
-      const owned = __captureESMFunction67(__esmLocal11009 = (() => actor2 && actor2 === String(W2._Ba?._rJ?._O$?.ins?.actorId ?? "") && !W2.__KVPV_UNIVERSAL_HALTED), "owned");
+      const owned = __captureESMFunction67(__esmLocal11009 = (() => actor2 && actor2 === strRaw2(W2._Ba?._rJ?._O$?.ins?.actorId ?? "") && !W2.__KVPV_UNIVERSAL_HALTED), "owned");
       const pos = __captureESMFunction67(__esmLocal2698 = ((o) => {
         const p = o?.property?.get?.("position");
-        return p && p.x != null && p.y != null && p.x !== "" && p.y !== "" && Number.isFinite(Number(p.x)) && Number.isFinite(Number(p.y)) ? { x: Number(p.x), y: Number(p.y) } : null;
+        return p && p.x != null && p.y != null && p.x !== "" && p.y !== "" && isFiniteNum2(numOf2(p.x)) && isFiniteNum2(numOf2(p.y)) ? { x: numOf2(p.x), y: numOf2(p.y) } : null;
       }), "pos"); function crystalMap() {
-        const into = Number(W2._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-        const id = Number(W2._C?._Mn?._Cn?.currentID ?? into);
-        return id === 2992 && Number(W2._ft?._po?.ins?.getCfgById?.(id)?.[7]) === 35 && into === id;
+        const into = numOf2(W2._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+        const id = numOf2(W2._C?._Mn?._Cn?.currentID ?? into);
+        return id === 2992 && numOf2(W2._ft?._po?.ins?.getCfgById?.(id)?.[7]) === 35 && into === id;
       } function keeperScope(scope) {
         if (scope?.inside === true || scope?.physical) return isKeeperKind(scope.effectiveKind ?? scope.kind);
         if (crystalMap()) return false;
-        const live = Number(W2._C?._Mn?._Cn?.currentID), entry = Number(W2._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+        const live = numOf2(W2._C?._Mn?._Cn?.currentID), entry = numOf2(W2._Ba?._$a?._yo?.ins?.intoSce?.[0]);
         return scope?.kind === "OUTSIDE" && W2._Ba?._$a?.SceneUtil?.isCommonScene === true && Number.isSafeInteger(live) && live > 0 && live === entry && W2._Ba?._$a?._yo?.ins?.isInMission !== true;
       } function targetEligible(scope, target) {
         if (!target || target.isValid === false) return false;
         const hp = target.property?.get?.("hp");
-        if (Array.isArray(hp) && hp[0] !== null && hp[0] !== "" && Number(hp[0]) <= 0) return false;
+        if (isArr2(hp) && hp[0] !== null && hp[0] !== "" && numOf2(hp[0]) <= 0) return false;
         if ((scope?.effectiveKind ?? scope?.kind) === "EXPEDITION") return getKVPV_FAR_SCOPE()?.expeditionFinalBoss?.(target) === true;
-        if (Number(target.property?.get?.("type")) !== 1) return false;
+        if (numOf2(target.property?.get?.("type")) !== 1) return false;
         return scope?.inside === true ? getKVPV_FAR_SCOPE()?.eligible?.(target) === true : keeperScope(scope);
       } function farStandStill(scope) {
         return isFarKind(scope?.effectiveKind ?? scope?.kind) && W2.KVPV_MOVE_ATTACK?.standStill?.() === true;
       } function holdDistance(scope, target, currentDistance) {
-        if (FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind)))
-          return Number(W2.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind ?? scope.kind) ?? (W2.__KVPV_FAR_STANDOFF_OFF === true ? 240 : C.farDistance));
-        const tagged = Number(W2.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
-        if (Number.isFinite(tagged) && tagged > 0) return tagged;
+        if (hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind)))
+          return numOf2(W2.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind ?? scope.kind) ?? (W2.__KVPV_FAR_STANDOFF_OFF === true ? 240 : C.farDistance));
+        const tagged = numOf2(W2.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
+        if (isFiniteNum2(tagged) && tagged > 0) return tagged;
         if ((scope?.effectiveKind ?? scope?.kind) !== "EXPEDITION") return C.distance;
-        const distance = Number(getKVPV_FAR_SCOPE()?.expeditionCastDistance?.(target));
-        return Number.isFinite(distance) && distance > 0 ? distance : null; }
+        const distance = numOf2(getKVPV_FAR_SCOPE()?.expeditionCastDistance?.(target));
+        return isFiniteNum2(distance) && distance > 0 ? distance : null; }
       function stopOwnPath() { if (!ownPath) return; try {
           if (ownPath.mover.running?.() === true) ownPath.mover.stop?.(); } catch (e) {
-          S.error = String(e?.message ?? e); } ownPath = null; S.ownMovePending = false; }
+          S.error = strRaw2(e?.message ?? e); } ownPath = null; S.ownMovePending = false; }
       let hook = null, blockedApproaches = 0, ownPath = null, ringRecoveryPasses = 0, ringRecoveryHolds = 0;
       const blockedByReason = { ring_recovery_waypoint_only: 0, stand_still_scope: 0, blocked_native_approach_for_close_skill: 0 };
       function noteBlocked(reason) { blockedApproaches++;
@@ -47573,26 +47668,26 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (hook?.m === mover && hook.role === role && hook.target === target) return;
         releaseHook();
         const own = Object.getOwnPropertyDescriptor(mover, "moveTo"), native = mover.moveTo;
-        if (typeof native !== "function" || own?.configurable === false || Object.isExtensible(mover) === false && !own) return;
+        if (!isFn(native) || own?.configurable === false || Object.isExtensible(mover) === false && !own) return;
         const fn = __captureESMFunction67(__esmLocal5128 = (function(next, x, y, ...rest) {
           const scope = getKVPV_FAR_SCOPE()?.status?.(), a = pos(role), b = pos(target);
           const boss = role?.getComponent?.(W2._d?._Yct?._Het)?.target;
           const rec = getKVPV_HITRUN1()?.statusLite?.() ?? getKVPV_HITRUN1()?.status?.(false);
-          const safe = S.enabled && owned() && keeperScope(scope) && boss === target && targetEligible(scope, target) && getKVPV_ENTRY_POLICY()?.manual !== true && !getKVPV_EVENT_PRIORITY()?.hold?.() && W2._Ba?._rJ?._O$?.ins?.isDead !== true && !(rec?.running === true && rec.phase !== "FIGHT") && a && b && Number.isFinite(Number(x)) && Number.isFinite(Number(y));
+          const safe = S.enabled && owned() && keeperScope(scope) && boss === target && targetEligible(scope, target) && getKVPV_ENTRY_POLICY()?.manual !== true && !getKVPV_EVENT_PRIORITY()?.hold?.() && W2._Ba?._rJ?._O$?.ins?.isDead !== true && !(rec?.running === true && rec.phase !== "FIGHT") && a && b && isFiniteNum2(numOf2(x)) && isFiniteNum2(numOf2(y));
           const centreTap = W2.KVPV_MOVE_ATTACK?.centerTap?.();
-          if (safe && farStandStill(scope) && centreTap && Math.hypot(Number(x) - centreTap.x, Number(y) - centreTap.y) <= 1e-3) {
+          if (safe && farStandStill(scope) && centreTap && hypotNum(numOf2(x) - centreTap.x, numOf2(y) - centreTap.y) <= 1e-3) {
             ringRecoveryPasses++; return next(x, y, ...rest); }
           if (safe && farStandStill(scope) && W2.KVPV_MOVE_ATTACK?.ringRecovery?.() === true) {
-            const recGoal = holdDistance(scope, target), dWay = Math.hypot(Number(x) - b.x, Number(y) - b.y);
-            if (Number.isFinite(recGoal) && Math.abs(dWay - recGoal) <= 1e-3) {
+            const recGoal = holdDistance(scope, target), dWay = hypotNum(numOf2(x) - b.x, numOf2(y) - b.y);
+            if (isFiniteNum2(recGoal) && absNum(dWay - recGoal) <= 1e-3) {
               ringRecoveryPasses++; return next(x, y, ...rest); }
             noteBlocked("ring_recovery_waypoint_only"); return; }
           if (safe && farStandStill(scope) && W2.KVPV_MOVE_ATTACK?.ringRecovery?.() !== true) {
             noteBlocked("stand_still_scope"); return; } if (safe) {
-            const d = Math.hypot(a.x - b.x, a.y - b.y), hold = holdDistance(scope, target, d), dNext = Math.hypot(Number(x) - b.x, Number(y) - b.y);
+            const d = hypotNum(a.x - b.x, a.y - b.y), hold = holdDistance(scope, target, d), dNext = hypotNum(numOf2(x) - b.x, numOf2(y) - b.y);
             if (W2.KVPV_MOVE_ATTACK?.owning?.() === true) return next(x, y, ...rest);
-            const tol = FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind)) && W2.__KVPV_FAR_STANDOFF_OFF !== true ? C.farTolerance : C.tolerance;
-            if (hold != null && Math.abs(d - hold) <= tol && dNext < hold - tol) {
+            const tol = hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind)) && W2.__KVPV_FAR_STANDOFF_OFF !== true ? C.farTolerance : C.tolerance;
+            if (hold != null && absNum(d - hold) <= tol && dNext < hold - tol) {
               noteBlocked("blocked_native_approach_for_close_skill"); return; } }
           return next(x, y, ...rest); }), "fn"); const token = W2.KVPV_HOOK_CHAIN?.install?.(
           mover, "moveTo", "KVPV_RANGE_KEEP310",
@@ -47605,24 +47700,22 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           hook = { m: mover, own, fn: legacy, role, target }; } catch (_) { } }
       __esmLocal4148 = guardApproach; function nativeBoss(role, occ) {
         const manager = W2._C?._Ba?.instance, a = pos(role);
-        if (!manager || !a || typeof manager.findNearMonster !== "function") return null;
-        const hits = []; for (const want of [Number(occ) > 0 ? Number(occ) : 0, 0]) {
-          if (hits.length) break; let hit = null; try {
-            hit = manager.findNearMonster(a.x, a.y, 2e3, want, 0, 64); } catch (_) {
-            hit = null; } if (hit) hits.push(hit); } for (const r of hits) {
+        if (!manager || !a || !isFn(manager.findNearMonster)) return null; const hits = [];
+        for (const want of [numOf2(occ) > 0 ? numOf2(occ) : 0, 0]) { if (hits.length) break;
+          let hit = null; try { hit = manager.findNearMonster(a.x, a.y, 2e3, want, 0, 64);
+          } catch (_) { hit = null; } if (hit) hits.push(hit); } for (const r of hits) {
           if (!r || r.isValid === false) continue;
-          if (Number(r.property?.get?.("type")) !== 1) continue;
-          const hp = r.property?.get?.("hp");
-          if (Array.isArray(hp) && !(Number(hp[0]) > 0)) continue; return r; } return null; }
-      function resyncAnchor(now) {
+          if (numOf2(r.property?.get?.("type")) !== 1) continue;
+          const hp = r.property?.get?.("hp"); if (isArr2(hp) && !(numOf2(hp[0]) > 0)) continue;
+          return r; } return null; } function resyncAnchor(now) {
         if (W2.KVPV_MOVE_ATTACK?.ringRecovery?.() === true) return null;
-        if (now - Number(S.anchorAt || 0) < 1e3) return S.anchorCache || null;
+        if (now - numOf2(S.anchorAt || 0) < 1e3) return S.anchorCache || null;
         S.anchorAt = now; let out = null; try {
           const st = W2.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.() ?? W2.KVPV_SKILL_PACKAGE_PLAYER?.status?.();
           if (st?.centreTap?.active !== true) {
-            const p = st?.lastBossPos || S.lastBossPos, x = Number(p?.x), y = Number(p?.y);
-            if (Number.isFinite(x) && Number.isFinite(y)) out = { x, y }; } } catch (_) {
-          out = null; } S.anchorCache = out; return out; } function endResyncTap() {
+            const p = st?.lastBossPos || S.lastBossPos, x = numOf2(p?.x), y = numOf2(p?.y);
+            if (isFiniteNum2(x) && isFiniteNum2(y)) out = { x, y }; } } catch (_) { out = null;
+        } S.anchorCache = out; return out; } function endResyncTap() {
         if (S.resyncTap !== true) return; S.resyncTap = false; try {
           W2.KVPV_MOVE_ATTACK?.endCenterTap?.(); } catch (_) { } }
       function registerResyncTap(x, y) { try {
@@ -47632,162 +47725,159 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (!a || !anchor) { S.reason = "resync_no_anchor"; return false; }
         const key = Math.round(anchor.x) + "," + Math.round(anchor.y);
         if (S.resyncAnchorKey !== key) { S.resyncAnchorKey = key; S.resyncStartAt = now;
-          S.resyncCooldownUntil = 0; } if (now < Number(S.resyncCooldownUntil || 0)) {
+          S.resyncCooldownUntil = 0; } if (now < numOf2(S.resyncCooldownUntil || 0)) {
           S.reason = "resync_cooldown"; return true; }
-        if (now - Number(S.resyncStartAt || 0) > C.resyncMs) { stopOwnPath(); endResyncTap();
-          S.resyncMisses = (Number(S.resyncMisses) || 0) + 1; S.resyncStartAt = 0;
+        if (now - numOf2(S.resyncStartAt || 0) > C.resyncMs) { stopOwnPath(); endResyncTap();
+          S.resyncMisses = (numOf2(S.resyncMisses) || 0) + 1; S.resyncStartAt = 0;
           S.resyncAnchorKey = ""; S.resyncCooldownUntil = now + C.resyncCooldownMs;
           S.reason = "resync_anchor_exhausted"; return true; }
-        const d = Math.hypot(a.x - anchor.x, a.y - anchor.y); if (d <= C.resyncStopRadius) {
+        const d = hypotNum(a.x - anchor.x, a.y - anchor.y); if (d <= C.resyncStopRadius) {
           stopOwnPath(); endResyncTap(); S.resyncAnchorPos = { x: anchor.x, y: anchor.y };
           S.resyncTouchedAt = now; S.reason = "resync_anchor_reached_no_boss"; return true; }
         if (mover.running?.() === true) { if (!stall.at) { stall.at = now; stall.x = a.x;
             stall.y = a.y; } else if (now - stall.at >= C.stallMs) {
-            if (Math.hypot(a.x - stall.x, a.y - stall.y) < C.stallEpsilon) { try {
-                mover.stop?.(); } catch (e) { S.error = String(e?.message ?? e); }
-              S.stallStops = (Number(S.stallStops) || 0) + 1; } stall.at = now; stall.x = a.x;
+            if (hypotNum(a.x - stall.x, a.y - stall.y) < C.stallEpsilon) { try {
+                mover.stop?.(); } catch (e) { S.error = strRaw2(e?.message ?? e); }
+              S.stallStops = (numOf2(S.stallStops) || 0) + 1; } stall.at = now; stall.x = a.x;
             stall.y = a.y; } S.reason = "resync_native_move_in_flight"; return true; }
         stall.at = 0; stall.x = null; stall.y = null;
-        if (now - Number(S.lastMoveAt || 0) < C.minMoveMs) { S.reason = "resync_throttled";
+        if (now - numOf2(S.lastMoveAt || 0) < C.minMoveMs) { S.reason = "resync_throttled";
           return true; } const x = anchor.x, y = anchor.y;
-        if (!Number.isFinite(x) || !Number.isFinite(y)) { S.reason = "resync_invalid_waypoint";
+        if (!isFiniteNum2(x) || !isFiniteNum2(y)) { S.reason = "resync_invalid_waypoint";
           return true; } registerResyncTap(x, y);
         S.lastWaypoint = { x, y, at: now, from: a ? { x: a.x, y: a.y } : null, why: "resync_walk" };
         mover.moveTo(x, y); ownPath = { mover, target: null }; S.ownMovePending = true;
-        S.lastMoveAt = now; S.moves++; S.resyncs = (Number(S.resyncs) || 0) + 1;
+        S.lastMoveAt = now; S.moves++; S.resyncs = (numOf2(S.resyncs) || 0) + 1;
         S.reason = "resync_walk_to_last_boss"; return true; }
       function resyncExit(mover, role, target, now) {
-        const touched = Number(S.resyncTouchedAt || 0); if (!touched) return false;
+        const touched = numOf2(S.resyncTouchedAt || 0); if (!touched) return false;
         if (now - touched > C.resyncExitMs) { S.resyncTouchedAt = 0; endResyncTap();
           S.reason = "resync_exit_expired"; return false; } const a = pos(role);
         const centre = pos(target) || S.resyncAnchorPos;
-        if (!centre || !a || !mover || typeof mover.moveTo !== "function") {
-          S.resyncTouchedAt = 0; endResyncTap(); return false; }
-        const hold = Number(W2.KVPV_FAR_STANDOFF?.goalFor?.(getKVPV_FAR_SCOPE()?.status?.()?.kind) ?? (W2.__KVPV_FAR_STANDOFF_OFF === true ? 240 : C.farDistance));
-        if (!Number.isFinite(hold) || hold <= 0) { S.resyncTouchedAt = 0; endResyncTap();
-          return false; } const d = Math.hypot(a.x - centre.x, a.y - centre.y);
-        if (Math.abs(d - hold) <= C.farTolerance) { S.resyncTouchedAt = 0;
+        if (!centre || !a || !mover || !isFn(mover.moveTo)) { S.resyncTouchedAt = 0;
+          endResyncTap(); return false; }
+        const hold = numOf2(W2.KVPV_FAR_STANDOFF?.goalFor?.(getKVPV_FAR_SCOPE()?.status?.()?.kind) ?? (W2.__KVPV_FAR_STANDOFF_OFF === true ? 240 : C.farDistance));
+        if (!isFiniteNum2(hold) || hold <= 0) { S.resyncTouchedAt = 0; endResyncTap();
+          return false; } const d = hypotNum(a.x - centre.x, a.y - centre.y);
+        if (absNum(d - hold) <= C.farTolerance) { S.resyncTouchedAt = 0;
           S.resyncCooldownUntil = now + C.resyncExitCooldownMs; endResyncTap();
           S.reason = "resync_exit_on_band"; return false; } if (mover.running?.() === true) {
           if (!stall.at) { stall.at = now; stall.x = a.x; stall.y = a.y;
           } else if (now - stall.at >= C.stallMs) {
-            if (Math.hypot(a.x - stall.x, a.y - stall.y) < C.stallEpsilon) { try {
-                mover.stop?.(); } catch (e) { S.error = String(e?.message ?? e); }
-              S.stallStops = (Number(S.stallStops) || 0) + 1; } stall.at = now; stall.x = a.x;
+            if (hypotNum(a.x - stall.x, a.y - stall.y) < C.stallEpsilon) { try {
+                mover.stop?.(); } catch (e) { S.error = strRaw2(e?.message ?? e); }
+              S.stallStops = (numOf2(S.stallStops) || 0) + 1; } stall.at = now; stall.x = a.x;
             stall.y = a.y; } S.reason = "resync_exit_in_flight"; return true; } stall.at = 0;
-        stall.x = null; stall.y = null; if (now - Number(S.lastMoveAt || 0) < C.minMoveMs) {
+        stall.x = null; stall.y = null; if (now - numOf2(S.lastMoveAt || 0) < C.minMoveMs) {
           S.reason = "resync_exit_throttled"; return true; }
         let ux = (a.x - centre.x) / (d > 1e-6 ? d : 1), uy = (a.y - centre.y) / (d > 1e-6 ? d : 1);
-        if (!(Math.abs(ux) + Math.abs(uy) > 1e-6)) {
-          const fallback = [[1, 0], [0, 1], [-1, 0], [0, -1]][(Number(S.moves) || 0) % 4];
+        if (!(absNum(ux) + absNum(uy) > 1e-6)) {
+          const fallback = [[1, 0], [0, 1], [-1, 0], [0, -1]][(numOf2(S.moves) || 0) % 4];
           ux = fallback[0]; uy = fallback[1]; }
         const x = centre.x + ux * hold, y = centre.y + uy * hold;
-        if (!Number.isFinite(x) || !Number.isFinite(y)) {
-          S.reason = "resync_exit_invalid_waypoint"; return true; }
-        W2.KVPV_MOVE_ATTACK?.beginRingRecovery?.(); S.resyncTap = false;
+        if (!isFiniteNum2(x) || !isFiniteNum2(y)) { S.reason = "resync_exit_invalid_waypoint";
+          return true; } W2.KVPV_MOVE_ATTACK?.beginRingRecovery?.(); S.resyncTap = false;
         S.lastWaypoint = { x, y, at: now, from: a ? { x: a.x, y: a.y } : null, why: "resync_exit" };
         mover.moveTo(x, y); ownPath = { mover, target: null }; S.ownMovePending = true;
-        S.lastMoveAt = now; S.moves++; S.resyncExits = (Number(S.resyncExits) || 0) + 1;
+        S.lastMoveAt = now; S.moves++; S.resyncExits = (numOf2(S.resyncExits) || 0) + 1;
         S.reason = "resync_exit_to_ring"; return true; }
       function tryRingSelfMove(mover, target, a, b, d, hold) {
         const centreTapActive = !!W2.KVPV_MOVE_ATTACK?.centerTap?.();
-        if (Math.abs(d - hold) <= C.farTolerance) { S.offBandSince = 0; return false; }
-        if (!S.offBandSince) S.offBandSince = Date.now();
-        const offBandAge = Date.now() - S.offBandSince;
+        if (absNum(d - hold) <= C.farTolerance) { S.offBandSince = 0; return false; }
+        if (!S.offBandSince) S.offBandSince = nowMs();
+        const offBandAge = nowMs() - S.offBandSince;
         if (centreTapActive && offBandAge < 5e3) return false;
-        if (offBandAge < 700 || Date.now() - Number(S.lastMoveAt || 0) < C.minMoveMs) return false;
+        if (offBandAge < 700 || nowMs() - numOf2(S.lastMoveAt || 0) < C.minMoveMs) return false;
         if (centreTapActive) { try { W2.KVPV_MOVE_ATTACK?.endCenterTap?.(); } catch (e) { }
-          S.positioningBreaks = (Number(S.positioningBreaks) || 0) + 1; }
-        const now = Date.now();
+          S.positioningBreaks = (numOf2(S.positioningBreaks) || 0) + 1; } const now = nowMs();
         let ux = (a.x - b.x) / (d > 1e-6 ? d : 1), uy = (a.y - b.y) / (d > 1e-6 ? d : 1);
-        if (!(Math.abs(ux) + Math.abs(uy) > 1e-6)) {
-          const fb = [[1, 0], [0, 1], [-1, 0], [0, -1]][(Number(S.moves) || 0) % 4];
+        if (!(absNum(ux) + absNum(uy) > 1e-6)) {
+          const fb = [[1, 0], [0, 1], [-1, 0], [0, -1]][(numOf2(S.moves) || 0) % 4];
           ux = fb[0]; uy = fb[1]; } const x = b.x + ux * hold, y = b.y + uy * hold;
-        if (!Number.isFinite(x) || !Number.isFinite(y)) return false;
+        if (!isFiniteNum2(x) || !isFiniteNum2(y)) return false;
         const lane = W2.KVPV?.core?.scene?.combat;
         if (lane?.forceClaim && lane.forceClaim("09-range-keeper310", 65, "movement") !== true) {
           S.reason = "movement_lane_wait"; return false; } try {
           W2.KVPV_MOVE_ATTACK?.beginRingRecovery?.(); if (mover.running?.() === true) { try {
-              mover.stop?.(); } catch (e) { S.error = String(e?.message ?? e); } }
+              mover.stop?.(); } catch (e) { S.error = strRaw2(e?.message ?? e); } }
           S.lastWaypoint = { x, y, at: now, from: { x: a.x, y: a.y }, why: "ring_self_recovery" };
           mover.moveTo(x, y); ownPath = { mover, target }; S.ownMovePending = true;
           S.lastMoveAt = now; S.moves++; } finally {
           lane?.withdraw?.("09-range-keeper310", "movement"); }
-        S.ringSelfMoves = (Number(S.ringSelfMoves) || 0) + 1; S.offBandSince = now;
+        S.ringSelfMoves = (numOf2(S.ringSelfMoves) || 0) + 1; S.offBandSince = now;
         S.reason = d < hold ? "ring_self_recovery_too_close" : "ring_self_recovery_too_far";
         return true; } function noteRing(scope, d, goal, reason) {
-        const kind = String(scope?.effectiveKind ?? scope?.kind ?? "");
-        if (scope?.inside !== true || !FAR_KINDS.has(kind)) return;
-        const now = Date.now(), key = kind + "/" + String(scope?.current ?? "") + "/" + String(scope?.floor ?? "");
-        const settled = Number.isFinite(d) && Math.abs(d - goal) <= C.farTolerance;
+        const kind = strRaw2(scope?.effectiveKind ?? scope?.kind ?? "");
+        if (scope?.inside !== true || !hasIn2(FAR_KINDS, kind)) return;
+        const now = nowMs(), key = kind + "/" + strRaw2(scope?.current ?? "") + "/" + strRaw2(scope?.floor ?? "");
+        const settled = isFiniteNum2(d) && absNum(d - goal) <= C.farTolerance;
         const isEnter = S.ringScopeKey !== key, isSettle = settled && S.ringSettledKey !== key;
         if (isEnter) S.ringScopeKey = key; if (isSettle) S.ringSettledKey = key;
         if (!settled && S.ringSettledKey === key) S.ringSettledKey = "";
-        if (!isEnter && !isSettle || now - Number(S.ringLogAt || 0) < 5e3) return;
+        if (!isEnter && !isSettle || now - numOf2(S.ringLogAt || 0) < 5e3) return;
         S.ringLogAt = now;
-        S.lastRingLog = { at: now, scope: kind, d: Number.isFinite(d) ? Math.round(d * 100) / 100 : null, goal, reason: isSettle ? "ring_settled_305" : reason };
+        S.lastRingLog = { at: now, scope: kind, d: isFiniteNum2(d) ? Math.round(d * 100) / 100 : null, goal, reason: isSettle ? "ring_settled_305" : reason };
         console.log("[KVPV RING] scope=" + kind + " d=" + S.lastRingLog.d + " goal=" + goal + " reason=" + S.lastRingLog.reason);
       } function tick2() { if (!S.enabled) { releaseHook(); stopOwnPath(); return; }
-        if (S.errorRetryAt && Date.now() < S.errorRetryAt) return; if (!owned()) {
-          releaseHook(); stopOwnPath(); S.offBandSince = 0; S.reason = "waiting_actor"; return;
-        } try {
+        if (S.errorRetryAt && nowMs() < S.errorRetryAt) return; if (!owned()) { releaseHook();
+          stopOwnPath(); S.offBandSince = 0; S.reason = "waiting_actor"; return; } try {
           const scope = getKVPV_FAR_SCOPE()?.status?.(), kind = scope?.effectiveKind ?? scope?.kind;
-          if (S.errorRetryAt && Date.now() - S.errorRetryAt > 6e4) { S.errorStreak = 0;
-            S.errorRetryAt = 0; } S.scope = kind || "OUTSIDE"; S.lastScopeAt = Date.now();
-          noteRing(scope, Date.now() - Number(S.distanceAt || 0) < 2e3 ? S.distance : null, Number(W2.KVPV_FAR_STANDOFF?.goalFor?.(kind) ?? C.farDistance), "far_scope_enter");
-          if (W2._Ba?._rJ?._O$?.ins?.isDead === true || getKVPV_ENTRY_POLICY()?.manual === true || getKVPV_EVENT_PRIORITY()?.hold?.() || getKVPV_BOSS_TEAM()?.priority?.() === true || Date.now() < Number(W2.__KVPV_USER_UI_UNTIL || 0)) {
+          if (S.errorRetryAt && nowMs() - S.errorRetryAt > 6e4) { S.errorStreak = 0;
+            S.errorRetryAt = 0; } S.scope = kind || "OUTSIDE"; S.lastScopeAt = nowMs();
+          noteRing(scope, nowMs() - numOf2(S.distanceAt || 0) < 2e3 ? S.distance : null, numOf2(W2.KVPV_FAR_STANDOFF?.goalFor?.(kind) ?? C.farDistance), "far_scope_enter");
+          if (W2._Ba?._rJ?._O$?.ins?.isDead === true || getKVPV_ENTRY_POLICY()?.manual === true || getKVPV_EVENT_PRIORITY()?.hold?.() || getKVPV_BOSS_TEAM()?.priority?.() === true || nowMs() < numOf2(W2.__KVPV_USER_UI_UNTIL || 0)) {
             S.reason = "yield_priority"; S.offBandSince = 0; releaseHook(); stopOwnPath();
             return; }
           const recovery = getKVPV_HITRUN1()?.statusLite?.() ?? getKVPV_HITRUN1()?.status?.(false);
           if (recovery?.running === true && recovery.phase !== "FIGHT") {
             S.reason = "yield_recovery"; S.offBandSince = 0; releaseHook(); stopOwnPath();
             return; }
-          const role = W2._C?._Ba?.instance?.getRole?.(Number(actor2)), types = W2._d?._Yct;
+          const role = W2._C?._Ba?.instance?.getRole?.(numOf2(actor2)), types = W2._d?._Yct;
           const mover = role?.getComponent?.(types?._zet), combat = role?.getComponent?.(types?._Het);
           let target = combat?.target;
-          if (scope?.inside === true && FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind)) && resyncExit(mover, role, targetEligible(scope, target) ? target : null, Date.now())) return;
+          if (scope?.inside === true && hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind)) && resyncExit(mover, role, targetEligible(scope, target) ? target : null, nowMs())) return;
           if (!keeperScope(scope)) { releaseHook(); stopOwnPath();
             S.reason = crystalMap() ? "crystal_no_standoff" : "outside_scope"; return; }
-          if ((scope?.effectiveKind ?? scope?.kind) === "EXPEDITION" && !targetEligible(scope, target) && typeof combat?.setTarget === "function") {
+          if ((scope?.effectiveKind ?? scope?.kind) === "EXPEDITION" && !targetEligible(scope, target) && isFn(combat?.setTarget)) {
             const boss = getKVPV_FAR_SCOPE()?.expeditionFinalTarget?.();
             if (boss && boss !== target) { combat.setTarget(boss); target = combat.target; } }
-          if (scope?.inside === true && FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind)) && !targetEligible(scope, target) && typeof combat?.setTarget === "function") {
-            const now = Date.now(); if (now - Number(S.lastRetargetAt || 0) >= 1e3) {
-              S.lastRetargetAt = now; const occ = Number(scope?.expectedOcc);
+          if (scope?.inside === true && hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind)) && !targetEligible(scope, target) && isFn(combat?.setTarget)) {
+            const now = nowMs(); if (now - numOf2(S.lastRetargetAt || 0) >= 1e3) {
+              S.lastRetargetAt = now; const occ = numOf2(scope?.expectedOcc);
               let boss = nativeBoss(role, occ); if (!boss) {
                 const rolesObj = W2._C?._Ba?.instance?.getRoles?.() || {}; const alive = [];
                 for (const k in rolesObj) { const r = rolesObj[k];
-                  if (r && r.property && Number(r.property.get("type")) === 1 && r.isDead !== true) alive.push(r);
+                  if (r && r.property && numOf2(r.property.get("type")) === 1 && r.isDead !== true) alive.push(r);
                 } const a2 = pos(role); const pick = function(list) {
                   let best = null, bd = Infinity; for (const r of list) { const p = pos(r);
-                    if (!a2 || !p) continue; const dd = Math.hypot(a2.x - p.x, a2.y - p.y);
+                    if (!a2 || !p) continue; const dd = hypotNum(a2.x - p.x, a2.y - p.y);
                     if (dd < bd) { bd = dd; best = r; } } return best || list[0] || null; };
                 const byOcc = []; if (occ > 0) {
-                  for (const r of alive) if (Number(r.property.get("occ")) === occ) byOcc.push(r);
+                  for (const r of alive) if (numOf2(r.property.get("occ")) === occ) byOcc.push(r);
                 } boss = pick(byOcc) || pick(alive); } if (boss) {
                 if (boss !== target) combat.setTarget(boss); const got = combat.target;
                 if (got && got !== target && targetEligible(scope, got)) { target = got;
-                  S.retargets = (Number(S.retargets) || 0) + 1;
-                } else S.reacquireMisses = (Number(S.reacquireMisses) || 0) + 1;
-              } else if (typeof W2._Ba?._rJ?._O$?.ins?.selectTar === "function") {
+                  S.retargets = (numOf2(S.retargets) || 0) + 1;
+                } else S.reacquireMisses = (numOf2(S.reacquireMisses) || 0) + 1;
+              } else if (isFn(W2._Ba?._rJ?._O$?.ins?.selectTar)) {
                 W2._Ba._rJ._O$.ins.selectTar(1, -1); const got = combat.target;
                 if (got && targetEligible(scope, got)) { target = got;
-                  S.retargets = (Number(S.retargets) || 0) + 1;
-                } else S.reacquireMisses = (Number(S.reacquireMisses) || 0) + 1;
-              } else S.reacquireMisses = (Number(S.reacquireMisses) || 0) + 1; } }
+                  S.retargets = (numOf2(S.retargets) || 0) + 1;
+                } else S.reacquireMisses = (numOf2(S.reacquireMisses) || 0) + 1;
+              } else S.reacquireMisses = (numOf2(S.reacquireMisses) || 0) + 1; } }
           const targetOk = targetEligible(scope, target);
-          if (targetOk && scope?.inside === true && FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind))) {
+          if (targetOk && scope?.inside === true && hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind))) {
             const b2 = pos(target); if (b2) S.lastBossPos = { x: b2.x, y: b2.y }; }
           if (targetOk) { S.resyncStartAt = 0; S.resyncAnchorKey = ""; S.resyncTouchedAt = 0;
             endResyncTap(); } else {
-            const hpNow = target?.property?.get?.("hp"), absent = !target || target.isValid === false || Array.isArray(hpNow) && !(Number(hpNow[0]) > 0);
-            if (absent && mover && typeof mover.moveTo === "function" && scope?.inside === true && FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind)) && resyncWalk(mover, role, Date.now())) return;
-          } if (!mover || typeof mover.moveTo !== "function" || !targetOk) {
+            const hpNow = target?.property?.get?.("hp"), absent = !target || target.isValid === false || isArr2(hpNow) && !(numOf2(hpNow[0]) > 0);
+            if (absent && mover && isFn(mover.moveTo) && scope?.inside === true && hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind)) && resyncWalk(mover, role, nowMs())) return;
+          } if (!mover || !isFn(mover.moveTo) || !targetOk) {
             const hpFb = target?.property?.get?.("hp");
-            if (mover && typeof mover.moveTo === "function" && target && target.isValid !== false && Number(target.property?.get?.("type")) === 1 && !(Array.isArray(hpFb) && hpFb[0] !== null && hpFb[0] !== "" && Number(hpFb[0]) <= 0) && scope?.inside === true && FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind))) {
+            if (mover && isFn(mover.moveTo) && target && target.isValid !== false && numOf2(target.property?.get?.("type")) === 1 && !(isArr2(hpFb) && hpFb[0] !== null && hpFb[0] !== "" && numOf2(hpFb[0]) <= 0) && scope?.inside === true && hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind))) {
               const aFb = pos(role), bFb = pos(target); if (aFb && bFb) {
-                const dFb = Math.hypot(aFb.x - bFb.x, aFb.y - bFb.y);
-                S.distance = Math.round(dFb * 100) / 100; S.distanceAt = Date.now();
+                const dFb = hypotNum(aFb.x - bFb.x, aFb.y - bFb.y);
+                S.distance = Math.round(dFb * 100) / 100; S.distanceAt = nowMs();
                 noteRing(scope, dFb, holdDistance(scope, target, dFb) ?? C.farDistance, "far_scope_wave_mob");
                 S.lastPos = { x: aFb.x, y: aFb.y };
                 S.moverRunning = mover.running?.() === true; S.moverState = mover._fut ?? null;
@@ -47799,12 +47889,12 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             S.reason = "waiting_native_target_or_mover"; releaseHook(); stopOwnPath(); return;
           } const a = pos(role), b = pos(target); if (!a || !b) {
             S.reason = "waiting_positions"; releaseHook(); stopOwnPath(); return; }
-          const d = Math.hypot(a.x - b.x, a.y - b.y); S.distance = Math.round(d * 100) / 100;
-          S.distanceAt = Date.now(); S.lastPos = { x: a.x, y: a.y };
+          const d = hypotNum(a.x - b.x, a.y - b.y); S.distance = Math.round(d * 100) / 100;
+          S.distanceAt = nowMs(); S.lastPos = { x: a.x, y: a.y };
           S.moverRunning = mover.running?.() === true; S.moverState = mover._fut ?? null;
           if (S.lastWaypoint?.from) {
-            S.movedSinceWaypoint = Math.round(Math.hypot(a.x - S.lastWaypoint.from.x, a.y - S.lastWaypoint.from.y) * 100) / 100;
-            S.waypointDistance = Math.round(Math.hypot(a.x - S.lastWaypoint.x, a.y - S.lastWaypoint.y) * 100) / 100;
+            S.movedSinceWaypoint = Math.round(hypotNum(a.x - S.lastWaypoint.from.x, a.y - S.lastWaypoint.from.y) * 100) / 100;
+            S.waypointDistance = Math.round(hypotNum(a.x - S.lastWaypoint.x, a.y - S.lastWaypoint.y) * 100) / 100;
           } const hold = holdDistance(scope, target, d); if (hold == null) {
             S.reason = "waiting_expedition_cast_distance"; releaseHook(); stopOwnPath();
             return; } S.holdDistance = hold; noteRing(scope, d, hold, "far_scope_tick");
@@ -47821,11 +47911,11 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             if (W2.KVPV_MOVE_ATTACK?.ringRecovery?.() === true) { if (ownPath) {
                 ownPath = null; S.ownMovePending = false; } ringRecoveryHolds++;
               S.reason = "ring_recovery_owner"; return; }
-            if (Math.abs(d - hold) > C.farTolerance) { const now = Date.now();
-              if (now - Number(S.ringRecoveryFixAt || 0) > 700) { S.ringRecoveryFixAt = now;
-                S.ringRecoveryFixes = (Number(S.ringRecoveryFixes) || 0) + 1;
+            if (absNum(d - hold) > C.farTolerance) { const now = nowMs();
+              if (now - numOf2(S.ringRecoveryFixAt || 0) > 700) { S.ringRecoveryFixAt = now;
+                S.ringRecoveryFixes = (numOf2(S.ringRecoveryFixes) || 0) + 1;
                 if (d < hold && mover.running?.() === true) { try { mover.stop?.();
-                  } catch (e) { S.error = String(e?.message ?? e); } }
+                  } catch (e) { S.error = strRaw2(e?.message ?? e); } }
                 W2.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
                 S.reason = d < hold ? "ring_recovery_requested_too_close" : "ring_recovery_requested_too_far";
                 return; }
@@ -47835,24 +47925,24 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           if (stall.target !== target) { stall.target = target; stall.bestDistance = null;
             stall.at = 0; S.stallRetries = 0; S.stallAngle = 0; }
           const hp = role?.property?.get?.("hp");
-          if (Array.isArray(hp) && Number(hp[1]) > 0) S.hpPct = Number(hp[0]) * 100 / Number(hp[1]);
-          const tol = FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind)) && W2.__KVPV_FAR_STANDOFF_OFF !== true ? C.farTolerance : C.tolerance;
-          if (Math.abs(d - hold) <= tol) {
+          if (isArr2(hp) && numOf2(hp[1]) > 0) S.hpPct = numOf2(hp[0]) * 100 / numOf2(hp[1]);
+          const tol = hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind)) && W2.__KVPV_FAR_STANDOFF_OFF !== true ? C.farTolerance : C.tolerance;
+          if (absNum(d - hold) <= tol) {
             if (ownPath && ownPath.mover === mover && ownPath.target === target) {
-              if (typeof mover.stop === "function") { mover.stop(); S.arrivalStops++; }
-              ownPath = null; S.ownMovePending = false; } S.stallRetries = 0; S.stallAngle = 0;
+              if (isFn(mover.stop)) { mover.stop(); S.arrivalStops++; } ownPath = null;
+              S.ownMovePending = false; } S.stallRetries = 0; S.stallAngle = 0;
             stall.bestDistance = null; stall.at = 0; S.reason = "holding_far"; return; }
           if (d + tol < hold && mover.running?.() === true) { try { mover.stop?.();
-            } catch (e) { S.error = String(e?.message ?? e); } }
-          if (Date.now() - S.lastMoveAt < C.minMoveMs && !(d + tol < hold)) {
+            } catch (e) { S.error = strRaw2(e?.message ?? e); } }
+          if (nowMs() - S.lastMoveAt < C.minMoveMs && !(d + tol < hold)) {
             S.reason = "moving_or_throttled"; return; } let stalled = false;
-          if (mover.running?.() === true) { const now = Date.now(); if (!stall.at) {
+          if (mover.running?.() === true) { const now = nowMs(); if (!stall.at) {
               stall.at = now; stall.x = a.x; stall.y = a.y;
             } else if (now - stall.at >= C.stallMs) {
-              if (Math.hypot(a.x - stall.x, a.y - stall.y) < C.stallEpsilon) { try {
-                  mover.stop?.(); } catch (e) { S.error = String(e?.message ?? e); }
-                S.stallStops = (Number(S.stallStops) || 0) + 1;
-                S.stallRetries = (Number(S.stallRetries) || 0) + 1;
+              if (hypotNum(a.x - stall.x, a.y - stall.y) < C.stallEpsilon) { try {
+                  mover.stop?.(); } catch (e) { S.error = strRaw2(e?.message ?? e); }
+                S.stallStops = (numOf2(S.stallStops) || 0) + 1;
+                S.stallRetries = (numOf2(S.stallRetries) || 0) + 1;
                 if (S.stallRetries >= 2) S.stallAngle = (S.stallRetries % 2 ? 1 : -1) * C.stallDetourRad;
                 S.stallLast = { at: now, moved: 0, distance: S.distance, hold, retries: S.stallRetries, angleDeg: Math.round((S.stallAngle || 0) * 180 / Math.PI) };
                 ownPath = null; S.ownMovePending = false; stall.at = 0; stall.x = null;
@@ -47862,39 +47952,39 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             S.reason = "moving_or_throttled"; return; }
           if (stall.bestDistance == null || d < stall.bestDistance - 5) {
             stall.bestDistance = d; if (S.stallRetries > 0) { S.stallRetries = 0;
-              S.stallAngle = 0; } } const goal = hold, angle = Number(S.stallAngle) || 0;
+              S.stallAngle = 0; } } const goal = hold, angle = numOf2(S.stallAngle) || 0;
           let ux, uy; if (d > 1e-6) { ux = (a.x - b.x) / d; uy = (a.y - b.y) / d; } else {
-            const fb = [[1, 0], [0, 1], [-1, 0], [0, -1]][(Number(S.moves) || 0) % 4];
+            const fb = [[1, 0], [0, 1], [-1, 0], [0, -1]][(numOf2(S.moves) || 0) % 4];
             ux = fb[0]; uy = fb[1]; } const ca = Math.cos(angle), sa = Math.sin(angle);
           const x = b.x + (ux * ca - uy * sa) * goal, y = b.y + (ux * sa + uy * ca) * goal;
-          if (!Number.isFinite(x) || !Number.isFinite(y)) { S.reason = "invalid_waypoint";
-            return; } const lane = W2.KVPV?.core?.scene?.combat;
+          if (!isFiniteNum2(x) || !isFiniteNum2(y)) { S.reason = "invalid_waypoint"; return; }
+          const lane = W2.KVPV?.core?.scene?.combat;
           if (lane?.forceClaim && lane.forceClaim("09-range-keeper310", 65, "movement") !== true) {
             S.reason = "movement_lane_wait"; return; }
-          S.lastWaypoint = { x, y, at: Date.now(), from: { x: a.x, y: a.y }, why: "ring_goal" };
+          S.lastWaypoint = { x, y, at: nowMs(), from: { x: a.x, y: a.y }, why: "ring_goal" };
           try { mover.moveTo(x, y); } finally {
             lane?.withdraw?.("09-range-keeper310", "movement"); } ownPath = { mover, target };
-          S.ownMovePending = true; S.lastMoveAt = Date.now(); S.moves++;
-          S.reason = (scope?.effectiveKind ?? scope?.kind) === "EXPEDITION" ? "moving_to_expedition_cast_distance" : FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind)) ? "moving_to_305" : "moving_to_310";
-        } catch (e) { S.error = String(e?.message ?? e); S.reason = "error"; releaseHook();
-          stopOwnPath(); S.errorStreak = (Number(S.errorStreak) || 0) + 1;
-          S.errorRetryAt = Date.now() + Math.min(3e4, 1e3 * 2 ** Math.min(S.errorStreak - 1, 5));
+          S.ownMovePending = true; S.lastMoveAt = nowMs(); S.moves++;
+          S.reason = (scope?.effectiveKind ?? scope?.kind) === "EXPEDITION" ? "moving_to_expedition_cast_distance" : hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind)) ? "moving_to_305" : "moving_to_310";
+        } catch (e) { S.error = strRaw2(e?.message ?? e); S.reason = "error"; releaseHook();
+          stopOwnPath(); S.errorStreak = (numOf2(S.errorStreak) || 0) + 1;
+          S.errorRetryAt = nowMs() + Math.min(3e4, 1e3 * 2 ** Math.min(S.errorStreak - 1, 5));
         } } __esmLocal6123 = tick2; function status4() {
         const scope = getKVPV_FAR_SCOPE()?.status?.();
-        const far = FAR_KINDS.has(String(scope?.effectiveKind ?? scope?.kind));
-        return { ...S, actor: actor2, goal: far ? Number(W2.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind ?? scope.kind) ?? C.farDistance) : Number.isFinite(S.holdDistance) ? S.holdDistance : C.distance, tolerance: far && W2.__KVPV_FAR_STANDOFF_OFF !== true ? C.farTolerance : C.tolerance, timer: S.timer !== null, liveScope: scope?.kind ?? "UNKNOWN", liveInside: scope?.inside === true, liveMap: scope?.current ?? null, scopeSampleAgeMs: S.lastScopeAt ? Date.now() - S.lastScopeAt : null, distanceAt: S.distanceAt || null, distanceAgeMs: S.distanceAt ? Date.now() - S.distanceAt : null, lastRingLog: S.lastRingLog || null, blockedApproaches, blockedByReason: { ...blockedByReason }, ringRecoveryPasses, ringRecoveryHolds, moveGuard: !!hook, stallMs: C.stallMs, stallAngleDeg: Math.round((Number(S.stallAngle) || 0) * 180 / Math.PI), resyncTapActive: S.resyncTap === true, resyncTouchedAgeMs: S.resyncTouchedAt ? Date.now() - S.resyncTouchedAt : null, moveDiag: { waypoint: S.lastWaypoint, offBandMs: S.offBandSince ? Date.now() - S.offBandSince : 0, ringSelfMoves: S.ringSelfMoves, moverState: S.moverState ?? null, pos: S.lastPos, movedSinceWaypoint: S.movedSinceWaypoint, waypointDistance: S.waypointDistance, moverRunning: S.moverRunning, blockedApproaches, stallStops: S.stallStops } };
+        const far = hasIn2(FAR_KINDS, strRaw2(scope?.effectiveKind ?? scope?.kind));
+        return { ...S, actor: actor2, goal: far ? numOf2(W2.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind ?? scope.kind) ?? C.farDistance) : isFiniteNum2(S.holdDistance) ? S.holdDistance : C.distance, tolerance: far && W2.__KVPV_FAR_STANDOFF_OFF !== true ? C.farTolerance : C.tolerance, timer: S.timer !== null, liveScope: scope?.kind ?? "UNKNOWN", liveInside: scope?.inside === true, liveMap: scope?.current ?? null, scopeSampleAgeMs: S.lastScopeAt ? nowMs() - S.lastScopeAt : null, distanceAt: S.distanceAt || null, distanceAgeMs: S.distanceAt ? nowMs() - S.distanceAt : null, lastRingLog: S.lastRingLog || null, blockedApproaches, blockedByReason: { ...blockedByReason }, ringRecoveryPasses, ringRecoveryHolds, moveGuard: !!hook, stallMs: C.stallMs, stallAngleDeg: Math.round((numOf2(S.stallAngle) || 0) * 180 / Math.PI), resyncTapActive: S.resyncTap === true, resyncTouchedAgeMs: S.resyncTouchedAt ? nowMs() - S.resyncTouchedAt : null, moveDiag: { waypoint: S.lastWaypoint, offBandMs: S.offBandSince ? nowMs() - S.offBandSince : 0, ringSelfMoves: S.ringSelfMoves, moverState: S.moverState ?? null, pos: S.lastPos, movedSinceWaypoint: S.movedSinceWaypoint, waypointDistance: S.waypointDistance, moverRunning: S.moverRunning, blockedApproaches, stallStops: S.stallStops } };
       } __esmLocal7121 = status4; function stop4() { releaseHook(); stopOwnPath();
         endResyncTap(); S.resyncTouchedAt = 0; S.enabled = false; if (S.timer !== null) {
           (getKVPV_V1()?.timers ?? W2).clearInterval?.(S.timer); S.timer = null; }
         S.reason = "stopped"; return status4(); } __esmLocal8121 = stop4; function start3() {
         S.enabled = true; if (!owned()) S.reason = "waiting_actor";
-        if (S.timer === null && typeof W2.setInterval === "function") {
+        if (S.timer === null && isFn(W2.setInterval)) {
           S.timer = (getKVPV_V1()?.timers ?? W2).setInterval(tick2, C.pollMs); }
         return status4(); } __esmLocal9120 = start3; function statusLite() { return {
           enabled: S.enabled, reason: S.reason, scope: S.scope, distance: S.distance,
           timer: S.timer !== null, blockedApproaches, error: S.error
         }; }
-      W2.KVPV_RANGE_KEEP310 = Object.freeze({ tick: tick2, start: start3, stop: stop4, status: status4, statusLite });
+      W2.KVPV_RANGE_KEEP310 = freezeObj2({ tick: tick2, start: start3, stop: stop4, status: status4, statusLite });
       start3(); }), "")(); } var api72 = Object.freeze({ get KVPV_RANGE_KEEP310() {
       return globalThis.KVPV_RANGE_KEEP310; } });
   // esm/modules/09-tq-ma-than.mjs
@@ -49082,9 +49172,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const noRows = Object.entries(lanes).map(([k, v]) => [k, Number(v?.noRowsMs) || 0]).sort((a, b) => b[1] - a[1]);
         return { enabled: S.enabled === true, reason: S.reason || null,
           lastError: S.lastError || "", continuous: S.continuous === true,
-          summary: { worstLane: Object.entries(lanes).map(([k, v]) => [k, Number(v?.healthScore ?? 100)]).reduce((a, b) => b[1] < a[1] ? b : a)[0] },
+          summary: { worstLane: Object.entries(lanes).map(([k, v]) => [k, Number(v?.healthScore ?? 100)]).reduce((a, b) => b[1] < a[1] ? b : a)[0], silentCount: ["pet", "fuwa", "ride", "than_thu", "mansion"].filter((k) => silentLane(k)).length },
           worstNoRows: noRows[0] && noRows[0][1] > 0 ? { lane: noRows[0][0], ms: noRows[0][1] } : null,
           silentLanes: ["pet", "fuwa", "ride", "than_thu", "mansion"].filter((k) => silentLane(k)),
+          silentCount: ["pet", "fuwa", "ride", "than_thu", "mansion"].filter((k) => silentLane(k)).length,
           lanes
         }; } function sync2(withStatus = true) { try { sampleStackDepth(); if (!S.enabled) {
             stampSyncReason(S.reason === "starting" ? "companion_combat_disabled" : S.reason);
@@ -49379,17 +49470,18 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
                 const t = lanes.reduce((a, k) => a + Object.values(S.attemptsBySkillByCompanion?.[k] || {}).reduce((x, y) => x + (Number(y) || 0), 0), 0);
                 return c; })(),
               attempts: lanes.reduce((a, k) => a + Object.values(S.attemptsBySkillByCompanion?.[k] || {}).reduce((x, y) => x + (Number(y) || 0), 0), 0),
-              silentLanes: lanes.filter((k) => silentLane(k)), confirmRate: (() => {
+              silentLanes: lanes.filter((k) => silentLane(k)),
+              silentCount: lanes.filter((k) => silentLane(k)).length, confirmRate: (() => {
                 const c = lanes.reduce((a, k) => a + Object.values(S.skillCastsByCompanion?.[k] || {}).reduce((x, y) => x + (Number(y) || 0), 0), 0);
                 const t = lanes.reduce((a, k) => a + Object.values(S.attemptsBySkillByCompanion?.[k] || {}).reduce((x, y) => x + (Number(y) || 0), 0), 0);
                 return t ? Math.round(c / t * 1e3) / 1e3 : null; })()
             }; })(), remainingWork: (() => {
             const lanes = ["pet", "fuwa", "ride", "than_thu", "mansion"];
-            return lanes.map((k) => ({ key: "companion:" + k, rank: 20, state: laneHealthScore(k) >= 60 && !silentLane(k) ? "ready" : "degraded", health: laneHealthScore(k), ev: silentLane(k) ? Math.min(2, Math.round(laneHealthScore(k) / 10)) : Math.round(laneHealthScore(k) / 10), durationMs: 1e3, nextAt: Date.now() + (laneHealthScore(k) >= 30 && !silentLane(k) ? 0 : 6e4), actionable: laneHealthScore(k) >= 30 && !silentLane(k), owner: "companion" }));
+            return lanes.map((k) => ({ key: "companion:" + k, rank: 20, state: laneHealthScore(k) >= 60 && !silentLane(k) ? "ready" : "degraded", health: laneHealthScore(k), ev: silentLane(k) ? Math.min(2, Math.round(laneHealthScore(k) / 10)) : Math.round(laneHealthScore(k) / 10), durationMs: 1e3, nextAt: Date.now() + (laneHealthScore(k) >= 30 && !silentLane(k) ? 0 : 6e4), actionable: laneHealthScore(k) >= 30 && !silentLane(k), silent: silentLane(k), owner: "companion" }));
           })(), laneHealth: (() => {
             const lanes = ["pet", "fuwa", "ride", "than_thu", "mansion"].map((k) => [k, laneHealthScore(k)]);
             const worst = lanes.reduce((a, b) => b[1] < a[1] ? b : a);
-            return { worst: worst[0], worstScore: worst[1], avg: Math.round(lanes.reduce((a, b) => a + b[1], 0) / lanes.length) };
+            return { worst: worst[0], worstScore: worst[1], silentCount: lanes.filter(([k]) => silentLane(k)).length, avg: Math.round(lanes.reduce((a, b) => a + b[1], 0) / lanes.length) };
           })(),
           companions: Object.fromEntries([["pet", 2, "petContext"], ["fuwa", 9, "fuwaContext"], ["ride", 7, "rideContext"], ["than_thu", 7, "rideContext"], ["mansion", 12, "mansionContext"]].map(([key, type, ctxKey]) => {
             const ctx = prop(S.role, ctxKey), sel = component(ctx, "_Eet");
@@ -50821,6 +50913,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         if (plannerNextActionText() === "tq_busy") return "\u0111ang nh\u01B0\u1EDDng Thi\xEAn Quan v\xE0o/gi\u1EEF \u1EA3i, farm kh\xF4ng k\xE9o di chuy\u1EC3n";
         if (lane8Health() < 50) return "s\u1EE9c kho\u1EBB l\xE0n nguy c\u1EA5p " + lane8Health() + "/100, \u0111ang ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i";
         if (lane8Health() < 70) return "s\u1EE9c kho\u1EBB l\xE0n y\u1EBFu " + lane8Health() + "/100, gi\u1EA3m tr\u1EA7n l\xE1t train";
+        if (lane8Health() >= 90) return "s\u1EE9c kho\u1EBB l\xE0n xu\u1EA5t s\u1EAFc " + lane8Health() + "/100, train b\xECnh th\u01B0\u1EDDng";
         if (F.expReason === "farm_exp_zero_move_spot") return "b\xE3i kh\xF4ng cho EXP, \u0111ang chuy\u1EC3n b\xE3i";
         if (F.expReason === "farm_spot_thin_move") return "b\xE3i \xEDt qu\xE1i, \u0111ang chuy\u1EC3n b\xE3i \u0111\xF4ng h\u01A1n";
         const eta = Math.min(F.beastEtaMs > 0 ? F.beastEtaMs : Infinity, F.teamEtaMs > 0 ? F.teamEtaMs : Infinity);
@@ -51397,10 +51490,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           farm: { sliceMs: FARM_SLICE_MS, scene: S.farm.scene || null, sliceAgeMs: S.farm.startedAt ? Date.now() - S.farm.startedAt : null, sliceRemainingMs: S.farm.startedAt ? Math.max(0, FARM_SLICE_MS - (Date.now() - S.farm.startedAt)) : null, signal: S.farm.signal || null, yieldSrc: S.farm.yieldSrc || null, yieldedMs: S.farm.yieldSrc && S.farm.yieldSince ? Date.now() - S.farm.yieldSince : null, graceRemainingMs: S.farm.yieldSrc && S.farm.clearSince ? Math.max(0, FARM_GRACE_MS - (Date.now() - S.farm.clearSince)) : null, renewals: S.farm.renewals, yields: S.farm.yields, leaseLess: true, expPerMin: S.farm.expPerMin, expZeroSlices: S.farm.expZeroSlices, expReason: S.farm.expReason, expMoves: S.area.expMoves || 0, moveSuccessPct: (S.area.expMoves || 0) + (S.area.moveFails || 0) > 0 ? Math.round((S.area.expMoves || 0) / ((S.area.expMoves || 0) + (S.area.moveFails || 0)) * 100) : null, thinSlices: S.farm.thinSlices, restKind: S.farm.restKind || null, restRemainingMs: S.farm.restUntil ? Math.max(0, S.farm.restUntil - Date.now()) : 0, maxSlices: ((S.farm.watchdogRests || 0) >= 3 || (S.farm.downStreak || 0) >= 3 || (S.farm.gradeTransitions || 0) >= 5 || (S.farm.rests || 0) >= 4 && ((S.farm.watchdogRests || 0) + (S.farm.ratioRests || 0)) / S.farm.rests > 0.5 || (S.farm.verdictChanges || 0) >= 5) && (S.farm.upStreak || 0) < 3 && (S.farm.stableRuns || 0) < 3 ? 1 : FARM_MAX_SLICES, restMs: FARM_REST_MS, longRestMs: FARM_LONG_REST_MS, trainMs: S.farm.trainMs, restedMs: S.farm.restMs, trainRatioPct: S.farm.trainMs + S.farm.restMs > 0 ? Math.round(S.farm.trainMs / (S.farm.trainMs + S.farm.restMs) * 100) : null, bestSpot: S.area.bestSpot || null, ratioRests: S.farm.ratioRests, watchdogRests: S.farm.watchdogRests || 0, yieldCounts: S.farm.yieldCounts || {}, planner: { mode: "live", decision: S.farm.plannerDecision, heldSignal: S.farm.heldSignal || null, holdRenewals: S.farm.holdRenewals, hasTarget: S.farm.hasTarget, progressAgeMs: S.farm.progressAt ? Date.now() - S.farm.progressAt : null }, topYieldSource: (() => {
             const e = Object.entries(S.farm.yieldCounts || {}).sort((a, b) => b[1] - a[1]);
             return e.length ? { source: e[0][0], count: e[0][1] } : null;
-          })(), bossAlignedRests: S.farm.bossAlignedRests || 0, yieldLatencyMs: S.farm.yieldLatencyMs, yieldLatencyMaxMs: S.farm.yieldLatencyMaxMs, checkMs: S.farm.yieldLatencyMaxMs > 2e3 ? 250 : FARM_CHECK_MS, diagnosis: farmDiagnosis(), lane8: { lane8DiagnosisHigh: Math.round(100 * (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length / 40) >= 80, lane8DiagnosisUsedPct: Math.round(100 * (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length / 40), lane8DiagnosisRemaining: 40 - (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length, lane8DiagnosisBudget: 40, lane8DiagnosisWithinBudget: (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length <= 40, lane8DiagnosisChars: (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length, lane8Diagnosis: lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh", lane8AlertLabel: lane8Health() < 50 ? "nguy c\u1EA5p" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu" : "\u1ED5n", lane8Alert: lane8Health() < 50 ? "critical" : plannerNextActionText() === "tq_busy" ? "tq_busy" : lane8Health() < 70 ? "weak" : null, lane8Ok: lane8Health() >= 70 && plannerNextActionText() !== "tq_busy", lane8State: (S.farm.signal || plannerNextActionText() === "tq_busy" ? "yielding" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "resting" : "train") + "/" + (lane8Health() >= 90 ? "excellent" : lane8Health() >= 70 ? "ok" : lane8Health() >= 50 ? "weak" : "critical"), farmStateLabel: S.farm.signal || plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng vi\u1EC7c" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "\u0111ang ngh\u1EC9" : "\u0111ang train", farmState: S.farm.signal || plannerNextActionText() === "tq_busy" ? "yielding" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "resting" : "train", farmYielding: !!(S.farm.signal || plannerNextActionText() === "tq_busy"), farmYieldReason: S.farm.signal || (plannerNextActionText() === "tq_busy" ? "tq_busy" : null), tqDiagnosis: plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : null, plannerTqBusy: plannerNextActionText() === "tq_busy", tqBusy: Date.now() < Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0) || Date.now() < Number(W2.__KVPV_TQ_HOLD_UNTIL || 0) || W2.KVPV_FAR_SCOPE?.status?.()?.inside === true, farRingInside: W2.KVPV_FAR_SCOPE?.status?.()?.inside === true, tqHoldMs: Math.max(0, Number(W2.__KVPV_TQ_HOLD_UNTIL || 0) - Date.now()), tqHold: Date.now() < Number(W2.__KVPV_TQ_HOLD_UNTIL || 0), tqEntryPendingMs: Math.max(0, Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0) - Date.now()), tqEntryPending: Date.now() < Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0), longFight: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 15e3), spotContested: (S.farm.expZeroSlices || 0) >= 1 && (S.area.members || 0) > 0, selfDead: S.reason === "dead", bossDuringRest: !!(S.farm.restUntil && Date.now() < S.farm.restUntil && plannerNextActionText() === "boss_soon"), stallImminent: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 28e3), progressAgeMs: S.farm.progressAt ? Date.now() - S.farm.progressAt : null, stallRisk: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 25e3), plannerNextAction: plannerNextActionText(), diagnosisOverBudgetHigh: (S.farm.diagnosisOverBudget || 0) >= 3, farm: diagnosisPreferredText(), tower: S.farm.towerDiagnosis || null, team: S.farm.teamDiagnosis || null, beastSignal: S.farm.beastSignal || null, beast: S.farm.beastDiagnosis || null, phuvan: W2.KVPV_PHUVAN_DIAGNOSIS || null, bossAlignedRests: S.farm.bossAlignedRests || 0, moveFails: S.area.moveFails || 0, moveSuccessPct: (S.area.expMoves || 0) + (S.area.moveFails || 0) > 0 ? Math.round((S.area.expMoves || 0) / ((S.area.expMoves || 0) + (S.area.moveFails || 0)) * 100) : null, topYield: (() => {
+          })(), bossAlignedRests: S.farm.bossAlignedRests || 0, yieldLatencyMs: S.farm.yieldLatencyMs, yieldLatencyMaxMs: S.farm.yieldLatencyMaxMs, checkMs: S.farm.yieldLatencyMaxMs > 2e3 ? 250 : FARM_CHECK_MS, diagnosis: farmDiagnosis(), lane8: { lane8HealthLabel: lane8Health() >= 90 ? "xu\u1EA5t s\u1EAFc" : lane8Health() >= 70 ? "\u1ED5n" : lane8Health() >= 50 ? "y\u1EBFu" : "nguy c\u1EA5p", lane8NextActionLabel: lane8Health() < 50 ? "ngh\u1EC9 d\xE0i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "train gi\u1EA3m tr\u1EA7n" : "train", lane8NextAction: lane8Health() < 50 ? "rest_long" : plannerNextActionText() === "tq_busy" ? "yield_tq" : lane8Health() < 70 ? "train_capped" : "train", lane8DiagnosisHigh: Math.round(100 * (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length / 40) >= 80, lane8DiagnosisUsedPct: Math.round(100 * (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length / 40), lane8DiagnosisRemaining: 40 - (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length, lane8DiagnosisBudget: 40, lane8DiagnosisWithinBudget: (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length <= 40, lane8DiagnosisChars: (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length, lane8Diagnosis: lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh", lane8AlertLabel: lane8Health() < 50 ? "nguy c\u1EA5p" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu" : "\u1ED5n", lane8Alert: lane8Health() < 50 ? "critical" : plannerNextActionText() === "tq_busy" ? "tq_busy" : lane8Health() < 70 ? "weak" : null, lane8Ok: lane8Health() >= 70 && plannerNextActionText() !== "tq_busy", lane8State: (S.farm.signal || plannerNextActionText() === "tq_busy" ? "yielding" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "resting" : "train") + "/" + (lane8Health() >= 90 ? "excellent" : lane8Health() >= 70 ? "ok" : lane8Health() >= 50 ? "weak" : "critical"), farmStateLabel: S.farm.signal || plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng vi\u1EC7c" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "\u0111ang ngh\u1EC9" : "\u0111ang train", farmState: S.farm.signal || plannerNextActionText() === "tq_busy" ? "yielding" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "resting" : "train", farmYielding: !!(S.farm.signal || plannerNextActionText() === "tq_busy"), farmYieldReason: S.farm.signal || (plannerNextActionText() === "tq_busy" ? "tq_busy" : null), tqDiagnosis: plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : null, plannerTqBusy: plannerNextActionText() === "tq_busy", tqBusy: Date.now() < Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0) || Date.now() < Number(W2.__KVPV_TQ_HOLD_UNTIL || 0) || W2.KVPV_FAR_SCOPE?.status?.()?.inside === true, farRingInside: W2.KVPV_FAR_SCOPE?.status?.()?.inside === true, tqHoldMs: Math.max(0, Number(W2.__KVPV_TQ_HOLD_UNTIL || 0) - Date.now()), tqHold: Date.now() < Number(W2.__KVPV_TQ_HOLD_UNTIL || 0), tqEntryPendingMs: Math.max(0, Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0) - Date.now()), tqEntryPending: Date.now() < Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0), longFight: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 15e3), spotContested: (S.farm.expZeroSlices || 0) >= 1 && (S.area.members || 0) > 0, selfDead: S.reason === "dead", bossDuringRest: !!(S.farm.restUntil && Date.now() < S.farm.restUntil && plannerNextActionText() === "boss_soon"), stallImminent: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 28e3), progressAgeMs: S.farm.progressAt ? Date.now() - S.farm.progressAt : null, stallRisk: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 25e3), plannerNextAction: plannerNextActionText(), diagnosisOverBudgetHigh: (S.farm.diagnosisOverBudget || 0) >= 3, farm: diagnosisPreferredText(), tower: S.farm.towerDiagnosis || null, team: S.farm.teamDiagnosis || null, beastSignal: S.farm.beastSignal || null, beast: S.farm.beastDiagnosis || null, phuvan: W2.KVPV_PHUVAN_DIAGNOSIS || null, bossAlignedRests: S.farm.bossAlignedRests || 0, moveFails: S.area.moveFails || 0, moveSuccessPct: (S.area.expMoves || 0) + (S.area.moveFails || 0) > 0 ? Math.round((S.area.expMoves || 0) / ((S.area.expMoves || 0) + (S.area.moveFails || 0)) * 100) : null, topYield: (() => {
             const e = Object.entries(S.farm.yieldCounts || {}).sort((a, b) => b[1] - a[1]);
             return e.length ? e[0][0] : null;
-          })(), healthScore: lane8Health(), lowHealthEpisodes: S.farm.lowHealthEpisodes || 0, healthTrend: S.farm.healthTrend || "flat", downStreak: S.farm.downStreak || 0, upStreak: S.farm.upStreak || 0, healthRecoveries: S.farm.healthRecoveries || 0, healthMin: S.farm.healthMin ?? null, healthMax: S.farm.healthMax ?? null, healthAvg: S.farm.healthSamples ? Math.round(S.farm.healthSum / S.farm.healthSamples) : null, healthSamples: S.farm.healthSamples || 0, avgLowRests: S.farm.avgLowRests || 0, healthGrade: lane8Health() >= 90 ? "excellent" : lane8Health() >= 70 ? "ok" : lane8Health() >= 50 ? "weak" : "critical", criticalRests: S.farm.criticalRests || 0, gradeTransitions: S.farm.gradeTransitions || 0, gradePrev: S.farm.gradePrev || null, excellentEntries: S.farm.excellentEntries || 0, healthVolatile: (S.farm.gradeTransitions || 0) >= 5, stableRuns: S.farm.stableRuns || 0, volatileEpisodes: S.farm.volatileEpisodes || 0, stableMax: S.farm.stableMax || 0, volatileRecoveries: S.farm.volatileRecoveries || 0, volatileRests: S.farm.volatileRests || 0, totalRests: S.farm.rests || 0, longRestPct: (S.farm.rests || 0) > 0 ? Math.round(((S.farm.watchdogRests || 0) + (S.farm.ratioRests || 0)) / S.farm.rests * 100) : null, longRestHighRests: S.farm.longRestHighRests || 0, longRestHigh: (S.farm.rests || 0) >= 4 && ((S.farm.watchdogRests || 0) + (S.farm.ratioRests || 0)) / S.farm.rests > 0.5, summary: { health: lane8Health(), grade: lane8Health() >= 90 ? "excellent" : lane8Health() >= 70 ? "ok" : lane8Health() >= 50 ? "weak" : "critical", gradeLabel: gradeLabel(lane8Health()), trainRatioPct: S.farm.trainMs + S.farm.restMs > 0 ? Math.round(S.farm.trainMs / (S.farm.trainMs + S.farm.restMs) * 100) : null, volatileEpisodes: S.farm.volatileEpisodes || 0, stableMax: S.farm.stableMax || 0, longRestHigh: (S.farm.rests || 0) >= 4 && ((S.farm.watchdogRests || 0) + (S.farm.ratioRests || 0)) / S.farm.rests > 0.5, totalRests: S.farm.rests || 0, verdictChanges: S.farm.verdictChanges || 0, verdictPrev: S.farm.verdictPrev || null, verdict: lane8Health() < 50 ? "critical" : (S.farm.volatileEpisodes || 0) >= 3 ? "volatile" : (S.farm.rests || 0) >= 4 && ((S.farm.watchdogRests || 0) + (S.farm.ratioRests || 0)) / S.farm.rests > 0.5 ? "resting" : lane8Health() >= 90 ? "excellent" : "ok", verdictUnstable: (S.farm.verdictChanges || 0) >= 5, diagnosisShort: diagnosisShortText(), diagnosisLongChars: farmDiagnosis().length, diagnosisLongTooLong: farmDiagnosis().length > 240, longDiagnosisRests: S.farm.longDiagnosisRests || 0, diagnosisPreferred: (S.farm.longDiagnosisRests || 0) >= 3 ? "short" : "long", diagnosis: diagnosisPreferredText(), diagnosisChars: diagnosisPreferredText().length, diagnosisWithinBudget: diagnosisPreferredText().length <= 240, diagnosisOverBudget: S.farm.diagnosisOverBudget || 0, diagnosisOverBudgetHigh: (S.farm.diagnosisOverBudget || 0) >= 3, plannerHint: S.farm.restUntil && Date.now() < S.farm.restUntil ? "rest" : S.farm.signal ? "yield" : "train", plannerRestMs: S.farm.restUntil ? Math.max(0, S.farm.restUntil - Date.now()) : 0, plannerBossEtaMs: Math.min(S.farm.beastEtaMs || Infinity, S.farm.teamEtaMs || Infinity) === Infinity ? null : Math.min(S.farm.beastEtaMs || Infinity, S.farm.teamEtaMs || Infinity), plannerNextAction: plannerNextActionText(), plannerBossSoon: plannerNextActionText() === "boss_soon", plannerTqBusy: plannerNextActionText() === "tq_busy", tqDiagnosis: plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : null, farmYieldReason: S.farm.signal || (plannerNextActionText() === "tq_busy" ? "tq_busy" : null), farmYielding: !!(S.farm.signal || plannerNextActionText() === "tq_busy"), farmState: S.farm.signal || plannerNextActionText() === "tq_busy" ? "yielding" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "resting" : "train", farmStateLabel: S.farm.signal || plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng vi\u1EC7c" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "\u0111ang ngh\u1EC9" : "\u0111ang train", lane8State: (S.farm.signal || plannerNextActionText() === "tq_busy" ? "yielding" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "resting" : "train") + "/" + (lane8Health() >= 90 ? "excellent" : lane8Health() >= 70 ? "ok" : lane8Health() >= 50 ? "weak" : "critical"), lane8Ok: lane8Health() >= 70 && plannerNextActionText() !== "tq_busy", lane8Alert: lane8Health() < 50 ? "critical" : plannerNextActionText() === "tq_busy" ? "tq_busy" : lane8Health() < 70 ? "weak" : null, lane8AlertLabel: lane8Health() < 50 ? "nguy c\u1EA5p" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu" : "\u1ED5n", lane8Diagnosis: lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh", lane8DiagnosisChars: (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length, lane8DiagnosisWithinBudget: (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length <= 40, lane8DiagnosisBudget: 40, lane8DiagnosisRemaining: 40 - (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length, lane8DiagnosisUsedPct: Math.round(100 * (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length / 40), lane8DiagnosisHigh: Math.round(100 * (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length / 40) >= 80, bossDuringRest: !!(S.farm.restUntil && Date.now() < S.farm.restUntil && plannerNextActionText() === "boss_soon"), selfDead: S.reason === "dead", spotContested: (S.farm.expZeroSlices || 0) >= 1 && (S.area.members || 0) > 0, longFight: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 15e3), tqEntryPending: Date.now() < Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0), tqEntryPendingMs: Math.max(0, Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0) - Date.now()), tqHold: Date.now() < Number(W2.__KVPV_TQ_HOLD_UNTIL || 0), tqHoldMs: Math.max(0, Number(W2.__KVPV_TQ_HOLD_UNTIL || 0) - Date.now()), farRingInside: W2.KVPV_FAR_SCOPE?.status?.()?.inside === true, tqBusy: Date.now() < Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0) || Date.now() < Number(W2.__KVPV_TQ_HOLD_UNTIL || 0) || W2.KVPV_FAR_SCOPE?.status?.()?.inside === true, stallRisk: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 25e3), stallImminent: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 28e3), progressAgeMs: S.farm.progressAt ? Date.now() - S.farm.progressAt : null, diagnosisShortChars: diagnosisShortText().length }, nextBoss: (() => {
+          })(), healthScore: lane8Health(), lowHealthEpisodes: S.farm.lowHealthEpisodes || 0, healthTrend: S.farm.healthTrend || "flat", downStreak: S.farm.downStreak || 0, upStreak: S.farm.upStreak || 0, healthRecoveries: S.farm.healthRecoveries || 0, healthMin: S.farm.healthMin ?? null, healthMax: S.farm.healthMax ?? null, healthAvg: S.farm.healthSamples ? Math.round(S.farm.healthSum / S.farm.healthSamples) : null, healthSamples: S.farm.healthSamples || 0, avgLowRests: S.farm.avgLowRests || 0, healthGrade: lane8Health() >= 90 ? "excellent" : lane8Health() >= 70 ? "ok" : lane8Health() >= 50 ? "weak" : "critical", criticalRests: S.farm.criticalRests || 0, gradeTransitions: S.farm.gradeTransitions || 0, gradePrev: S.farm.gradePrev || null, excellentEntries: S.farm.excellentEntries || 0, healthVolatile: (S.farm.gradeTransitions || 0) >= 5, stableRuns: S.farm.stableRuns || 0, volatileEpisodes: S.farm.volatileEpisodes || 0, stableMax: S.farm.stableMax || 0, volatileRecoveries: S.farm.volatileRecoveries || 0, volatileRests: S.farm.volatileRests || 0, totalRests: S.farm.rests || 0, longRestPct: (S.farm.rests || 0) > 0 ? Math.round(((S.farm.watchdogRests || 0) + (S.farm.ratioRests || 0)) / S.farm.rests * 100) : null, longRestHighRests: S.farm.longRestHighRests || 0, longRestHigh: (S.farm.rests || 0) >= 4 && ((S.farm.watchdogRests || 0) + (S.farm.ratioRests || 0)) / S.farm.rests > 0.5, summary: { health: lane8Health(), grade: lane8Health() >= 90 ? "excellent" : lane8Health() >= 70 ? "ok" : lane8Health() >= 50 ? "weak" : "critical", gradeLabel: gradeLabel(lane8Health()), trainRatioPct: S.farm.trainMs + S.farm.restMs > 0 ? Math.round(S.farm.trainMs / (S.farm.trainMs + S.farm.restMs) * 100) : null, volatileEpisodes: S.farm.volatileEpisodes || 0, stableMax: S.farm.stableMax || 0, longRestHigh: (S.farm.rests || 0) >= 4 && ((S.farm.watchdogRests || 0) + (S.farm.ratioRests || 0)) / S.farm.rests > 0.5, totalRests: S.farm.rests || 0, verdictChanges: S.farm.verdictChanges || 0, verdictPrev: S.farm.verdictPrev || null, verdict: lane8Health() < 50 ? "critical" : (S.farm.volatileEpisodes || 0) >= 3 ? "volatile" : (S.farm.rests || 0) >= 4 && ((S.farm.watchdogRests || 0) + (S.farm.ratioRests || 0)) / S.farm.rests > 0.5 ? "resting" : lane8Health() >= 90 ? "excellent" : "ok", verdictUnstable: (S.farm.verdictChanges || 0) >= 5, diagnosisShort: diagnosisShortText(), diagnosisLongChars: farmDiagnosis().length, diagnosisLongTooLong: farmDiagnosis().length > 240, longDiagnosisRests: S.farm.longDiagnosisRests || 0, diagnosisPreferred: (S.farm.longDiagnosisRests || 0) >= 3 ? "short" : "long", diagnosis: diagnosisPreferredText(), diagnosisChars: diagnosisPreferredText().length, diagnosisWithinBudget: diagnosisPreferredText().length <= 240, diagnosisOverBudget: S.farm.diagnosisOverBudget || 0, diagnosisOverBudgetHigh: (S.farm.diagnosisOverBudget || 0) >= 3, plannerHint: S.farm.restUntil && Date.now() < S.farm.restUntil ? "rest" : S.farm.signal ? "yield" : "train", plannerRestMs: S.farm.restUntil ? Math.max(0, S.farm.restUntil - Date.now()) : 0, plannerBossEtaMs: Math.min(S.farm.beastEtaMs || Infinity, S.farm.teamEtaMs || Infinity) === Infinity ? null : Math.min(S.farm.beastEtaMs || Infinity, S.farm.teamEtaMs || Infinity), plannerNextAction: plannerNextActionText(), plannerBossSoon: plannerNextActionText() === "boss_soon", plannerTqBusy: plannerNextActionText() === "tq_busy", tqDiagnosis: plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : null, farmYieldReason: S.farm.signal || (plannerNextActionText() === "tq_busy" ? "tq_busy" : null), farmYielding: !!(S.farm.signal || plannerNextActionText() === "tq_busy"), farmState: S.farm.signal || plannerNextActionText() === "tq_busy" ? "yielding" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "resting" : "train", farmStateLabel: S.farm.signal || plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng vi\u1EC7c" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "\u0111ang ngh\u1EC9" : "\u0111ang train", lane8State: (S.farm.signal || plannerNextActionText() === "tq_busy" ? "yielding" : S.farm.restUntil && Date.now() < S.farm.restUntil ? "resting" : "train") + "/" + (lane8Health() >= 90 ? "excellent" : lane8Health() >= 70 ? "ok" : lane8Health() >= 50 ? "weak" : "critical"), lane8Ok: lane8Health() >= 70 && plannerNextActionText() !== "tq_busy", lane8Alert: lane8Health() < 50 ? "critical" : plannerNextActionText() === "tq_busy" ? "tq_busy" : lane8Health() < 70 ? "weak" : null, lane8AlertLabel: lane8Health() < 50 ? "nguy c\u1EA5p" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu" : "\u1ED5n", lane8Diagnosis: lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh", lane8DiagnosisChars: (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length, lane8DiagnosisWithinBudget: (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length <= 40, lane8DiagnosisBudget: 40, lane8DiagnosisRemaining: 40 - (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length, lane8DiagnosisUsedPct: Math.round(100 * (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length / 40), lane8DiagnosisHigh: Math.round(100 * (lane8Health() < 50 ? "nguy c\u1EA5p, ngh\u1EC9 d\xE0i t\u1EF1 h\u1ED3i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "y\u1EBFu, gi\u1EA3m tr\u1EA7n l\xE1t" : "\u1ED5n \u0111\u1ECBnh").length / 40) >= 80, lane8NextAction: lane8Health() < 50 ? "rest_long" : plannerNextActionText() === "tq_busy" ? "yield_tq" : lane8Health() < 70 ? "train_capped" : "train", lane8NextActionLabel: lane8Health() < 50 ? "ngh\u1EC9 d\xE0i" : plannerNextActionText() === "tq_busy" ? "nh\u01B0\u1EDDng Thi\xEAn Quan" : lane8Health() < 70 ? "train gi\u1EA3m tr\u1EA7n" : "train", lane8HealthLabel: lane8Health() >= 90 ? "xu\u1EA5t s\u1EAFc" : lane8Health() >= 70 ? "\u1ED5n" : lane8Health() >= 50 ? "y\u1EBFu" : "nguy c\u1EA5p", lane8HealthScore: lane8Health(), bossDuringRest: !!(S.farm.restUntil && Date.now() < S.farm.restUntil && plannerNextActionText() === "boss_soon"), selfDead: S.reason === "dead", spotContested: (S.farm.expZeroSlices || 0) >= 1 && (S.area.members || 0) > 0, longFight: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 15e3), tqEntryPending: Date.now() < Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0), tqEntryPendingMs: Math.max(0, Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0) - Date.now()), tqHold: Date.now() < Number(W2.__KVPV_TQ_HOLD_UNTIL || 0), tqHoldMs: Math.max(0, Number(W2.__KVPV_TQ_HOLD_UNTIL || 0) - Date.now()), farRingInside: W2.KVPV_FAR_SCOPE?.status?.()?.inside === true, tqBusy: Date.now() < Number(W2.__KVPV_TQ_ENTRY_PENDING_UNTIL || 0) || Date.now() < Number(W2.__KVPV_TQ_HOLD_UNTIL || 0) || W2.KVPV_FAR_SCOPE?.status?.()?.inside === true, stallRisk: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 25e3), stallImminent: !!(S.farm.hasTarget && S.farm.progressAt && Date.now() - S.farm.progressAt > 28e3), progressAgeMs: S.farm.progressAt ? Date.now() - S.farm.progressAt : null, diagnosisShortChars: diagnosisShortText().length }, nextBoss: (() => {
             const c = [["beast", S.farm.beastEtaMs || 0], ["team", S.farm.teamEtaMs || 0]].filter((x) => x[1] > 0).sort((a, b) => a[1] - b[1]);
             return c.length ? { source: c[0][0], etaMs: c[0][1] } : null;
           })() }, watchdog: { verdict: S.farm.expZeroSlices >= 2 ? "no_exp_progress" : (S.area.members || 0) === 0 ? "empty_spot" : "progressing", expZeroSlices: S.farm.expZeroSlices, members: S.area.members || 0 }, spotScore: Math.round(((S.area.members || 0) * 10 + Math.max(0, Number(S.farm.expPerMin) || 0)) * 10) / 10, spotGrade: (S.area.members || 0) >= 8 ? "dense" : (S.area.members || 0) >= 3 ? "ok" : (S.area.members || 0) > 0 ? "thin" : "empty", levelGoalOwner: "farm_common_scene" },
@@ -53079,7 +53172,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           remaining.coverageGrade = remaining.coverageScore >= 80 ? "high" : remaining.coverageScore >= 50 ? "medium" : "low";
           const health2 = remaining.infeasibleCount > 0 ? "bad" : remaining.unknown > 0 || remaining.urgentCount > 0 ? "warn" : "ok";
           const nextItem = rw.items.filter((x) => x.state !== "excluded").sort((a, b) => a.rank - b.rank || (a.slackMs ?? 1e15) - (b.slackMs ?? 1e15))[0]?.id ?? null;
-          const summaryLine = `guild-boss ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"}`;
+          const summaryLine = `guild-boss ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"} dur=${remaining.durationTotalMs} slack=${remaining.minSlackMs ?? "-"} inf=${remaining.infeasibleCount} exc=${remaining.excluded} q=${rw.quality ?? "-"} ur=${rw.unknownReason ?? "-"}`;
           return { remaining, health: health2, summaryLine, nextItem, enabled: S.enabled, reason: S.reason, pending: S.pending ? { ...S.pending } : null, boss, lastError: S.error, allowKNB: false };
         }), "status"),
         _handoff: __captureESMFunction81(__esmLocal19113 = (() => ({ actor: actor2, pending: S.pending, saved: S.saved, seen: [...S.seen], entryFails: [...S.entryFails], nativeAutoFailed: [...S.nativeAutoFailed], rewardSends: [...S.rewardSends] })), "_handoff")
@@ -54723,7 +54816,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
             const nativeResult = ResultClasses.some((c) => panel instanceof c && panel.close === c.prototype.close);
             const result = id === 1293 || nativeResult;
             const paidScan = content.replace(/\bmien phi\b/g, "");
-            const paidText = /\b(knb|nguyen bao|tien ngoc|kim cuong|yuanbao|ingot|nap tien|thanh toan|mua|tieu hao|tieu ton|chi phi|phi|so tien|tong tien|gia mua|gia ban)\b/.test(paidScan) || /\d+\s*(dong|vang|xu)\b/.test(paidScan) || /\d+\s*k\b/.test(paidScan) || /\bgia\s*[:]?\s*\d/.test(paidScan) || /\bton\s*[:]?\s*\d/.test(paidScan) || /\bcan\s*[:]?\s*\d/.test(paidScan) || /\bnop\s*[:]?\s*\d/.test(paidScan) || /\bban\s*[:]?\s*\d/.test(paidScan) || /\bgui\s*[:]?\s*\d/.test(paidScan) || /\btru\s*[:]?\s*\d/.test(paidScan) || /\bdat\s*[:]?\s*\d/.test(paidScan) || /\bcuoc\s*[:]?\s*\d/.test(paidScan) || /\bvay\s*[:]?\s*\d/.test(paidScan) || /\bthue\s*[:]?\s*\d/.test(paidScan) || /\bgop\s*[:]?\s*\d/.test(paidScan) || /\btra\s*[:]?\s*\d/.test(paidScan) || /\bchuoc\s*[:]?\s*\d/.test(paidScan) || /\bcam\s*[:]?\s*\d/.test(paidScan) || /\blai\s*[:]?\s*\d/.test(paidScan) || /\bno\s*[:]?\s*\d/.test(paidScan) || /\bphat\s*[:]?\s*\d/.test(paidScan) || /\bkhoa\s*[:]?\s*\d/.test(paidScan) || /\bmo\s*[:]?\s*\d/.test(paidScan) || /\bgia han\s*[:]?\s*\d/.test(paidScan) || /\bnang cap\s*[:]?\s*\d/.test(paidScan) || /\bkich hoat\s*[:]?\s*\d/.test(paidScan) || /\bdang ky\s*[:]?\s*\d/.test(paidScan) || /\bbao danh\s*[:]?\s*\d/.test(paidScan) || /\bthach dau\s*[:]?\s*\d/.test(paidScan) || /\bquyet toan\s*[:]?\s*\d/.test(paidScan) || /\bcam ket\s*[:]?\s*\d/.test(paidScan) || /\bbo sung\s*[:]?\s*\d/.test(paidScan) || /\bduy tri\s*[:]?\s*\d/.test(paidScan) || /\bvan hanh\s*[:]?\s*\d/.test(paidScan) || /\bphuc hoi\s*[:]?\s*\d/.test(paidScan) || /\bsua chua\s*[:]?\s*\d/.test(paidScan) || /\bbao tri\s*[:]?\s*\d/.test(paidScan) || /\bcap nhat\s*[:]?\s*\d/.test(paidScan) || /\bcai dat\s*[:]?\s*\d/.test(paidScan) || /\bthiet lap\s*[:]?\s*\d/.test(paidScan) || /\bkhoi tao\s*[:]?\s*\d/.test(paidScan) || /\bthanh lap\s*[:]?\s*\d/.test(paidScan) || /\bgiai the\s*[:]?\s*\d/.test(paidScan) || /\broi bang\s*[:]?\s*\d/.test(paidScan) || /\broi doi\s*[:]?\s*\d/.test(paidScan) || /\btruc xuat\s*[:]?\s*\d/.test(paidScan) || /\bcam doan\s*[:]?\s*\d/.test(paidScan) || /\bthe chap\s*[:]?\s*\d/.test(paidScan) || /\bbao lanh\s*[:]?\s*\d/.test(paidScan) || /\bky quy\s*[:]?\s*\d/.test(paidScan) || /\bdat coc\s*[:]?\s*\d/.test(paidScan) || /\btien coc\s*[:]?\s*\d/.test(paidScan) || /\btra coc\s*[:]?\s*\d/.test(paidScan) || /\bmat coc\s*[:]?\s*\d/.test(paidScan) || /\bhoan coc\s*[:]?\s*\d/.test(paidScan) || /\bthu coc\s*[:]?\s*\d/.test(paidScan) || /\bdong coc\s*[:]?\s*\d/.test(paidScan) || /\bky coc\s*[:]?\s*\d/.test(paidScan) || /\bnop coc\s*[:]?\s*\d/.test(paidScan) || /\bgui coc\s*[:]?\s*\d/.test(paidScan) || /\btra truoc\s*[:]?\s*\d/.test(paidScan) || /\bung truoc\s*[:]?\s*\d/.test(paidScan) || /\btam ung\s*[:]?\s*\d/.test(paidScan) || /\bhoan ung\s*[:]?\s*\d/.test(paidScan) || /\brut ung\s*[:]?\s*\d/.test(paidScan) || /\bnop ung\s*[:]?\s*\d/.test(paidScan) || /\btra ung\s*[:]?\s*\d/.test(paidScan) || /\bthu ung\s*[:]?\s*\d/.test(paidScan) || /\bdong ung\s*[:]?\s*\d/.test(paidScan) || /\bky ung\s*[:]?\s*\d/.test(paidScan) || /\bgui ung\s*[:]?\s*\d/.test(paidScan) || /\bnhan ung\s*[:]?\s*\d/.test(paidScan) || /\bmat ung\s*[:]?\s*\d/.test(paidScan) || /\bhoan tra ung\s*[:]?\s*\d/.test(paidScan) || /\btra het ung\s*[:]?\s*\d/.test(paidScan) || /\btat ung\s*[:]?\s*\d/.test(paidScan) || /\bthanh ly ung\s*[:]?\s*\d/.test(paidScan) || /\bxoa ung\s*[:]?\s*\d/.test(paidScan) || /\bhuy ung\s*[:]?\s*\d/.test(paidScan) || /\bduyet ung\s*[:]?\s*\d/.test(paidScan) || /\btu choi ung\s*[:]?\s*\d/.test(paidScan) || /\bchap nhan ung\s*[:]?\s*\d/.test(paidScan) || /\bxac nhan ung\s*[:]?\s*\d/.test(paidScan) || /\bdong y ung\s*[:]?\s*\d/.test(paidScan) || /\bthong qua ung\s*[:]?\s*\d/.test(paidScan) || /\bphe duyet ung\s*[:]?\s*\d/.test(paidScan) || /\bchap thuan ung\s*[:]?\s*\d/.test(paidScan) || /\bung thuan ung\s*[:]?\s*\d/.test(paidScan) || /\bthuan ung\s*[:]?\s*\d/.test(paidScan) || /\bnhat tri ung\s*[:]?\s*\d/.test(paidScan) || /\btan thanh ung\s*[:]?\s*\d/.test(paidScan) || /\bung ho ung\s*[:]?\s*\d/.test(paidScan) || /\bphu hoa ung\s*[:]?\s*\d/.test(paidScan) || /\bhuong ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdap ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthich ung ung\s*[:]?\s*\d/.test(paidScan) || /\btien ung ung\s*[:]?\s*\d/.test(paidScan) || /\btuong ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdoi ung ung\s*[:]?\s*\d/.test(paidScan) || /\bsong ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphoi ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhop ung ung\s*[:]?\s*\d/.test(paidScan) || /\blien ung ung\s*[:]?\s*\d/.test(paidScan) || /\bket ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgiao ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnhuong ung ung\s*[:]?\s*\d/.test(paidScan) || /\bchuyen ung ung\s*[:]?\s*\d/.test(paidScan) || /\bban ung ung\s*[:]?\s*\d/.test(paidScan) || /\bmua ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthue ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcam ung ung\s*[:]?\s*\d/.test(paidScan) || /\bky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bluu ky ung ung\s*[:]?\s*\d/.test(paidScan) || /\brut ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhuy ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bduyet ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bchap nhan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btu choi ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bxac nhan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdong y ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthong qua ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphe duyet ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bchap thuan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bung thuan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthuan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnhat tri ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btan thanh ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bung ho ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphu hoa ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdap ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthich ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btien ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdoi ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bsong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphoi ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhop ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\blien ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bket ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgiao ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnhuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bchuyen ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bban ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bmua ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthue ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcam ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgui ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnhan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btra ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthu ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdong ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bmo ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bkhoa ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgia han ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnang cap ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bkich hoat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdang ky ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bbao danh ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthach dau ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bquyet toan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcam ket ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bbo sung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bduy tri ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bvan hanh ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphuc hoi ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bsua chua ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bbao tri ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcap nhat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcai dat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthiet lap ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bkhoi tao ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthanh lap ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgiai the ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\broi bang ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\broi doi ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btruc xuat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcam doan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthe chap ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bbao lanh ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bky quy ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdat coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btien coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btra coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bmat coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhoan coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthu coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdong coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
+            const paidText = /\b(knb|nguyen bao|tien ngoc|kim cuong|yuanbao|ingot|nap tien|thanh toan|mua|tieu hao|tieu ton|chi phi|phi|so tien|tong tien|gia mua|gia ban)\b/.test(paidScan) || /\d+\s*(dong|vang|xu)\b/.test(paidScan) || /\d+\s*k\b/.test(paidScan) || /\bgia\s*[:]?\s*\d/.test(paidScan) || /\bton\s*[:]?\s*\d/.test(paidScan) || /\bcan\s*[:]?\s*\d/.test(paidScan) || /\bnop\s*[:]?\s*\d/.test(paidScan) || /\bban\s*[:]?\s*\d/.test(paidScan) || /\bgui\s*[:]?\s*\d/.test(paidScan) || /\btru\s*[:]?\s*\d/.test(paidScan) || /\bdat\s*[:]?\s*\d/.test(paidScan) || /\bcuoc\s*[:]?\s*\d/.test(paidScan) || /\bvay\s*[:]?\s*\d/.test(paidScan) || /\bthue\s*[:]?\s*\d/.test(paidScan) || /\bgop\s*[:]?\s*\d/.test(paidScan) || /\btra\s*[:]?\s*\d/.test(paidScan) || /\bchuoc\s*[:]?\s*\d/.test(paidScan) || /\bcam\s*[:]?\s*\d/.test(paidScan) || /\blai\s*[:]?\s*\d/.test(paidScan) || /\bno\s*[:]?\s*\d/.test(paidScan) || /\bphat\s*[:]?\s*\d/.test(paidScan) || /\bkhoa\s*[:]?\s*\d/.test(paidScan) || /\bmo\s*[:]?\s*\d/.test(paidScan) || /\bgia han\s*[:]?\s*\d/.test(paidScan) || /\bnang cap\s*[:]?\s*\d/.test(paidScan) || /\bkich hoat\s*[:]?\s*\d/.test(paidScan) || /\bdang ky\s*[:]?\s*\d/.test(paidScan) || /\bbao danh\s*[:]?\s*\d/.test(paidScan) || /\bthach dau\s*[:]?\s*\d/.test(paidScan) || /\bquyet toan\s*[:]?\s*\d/.test(paidScan) || /\bcam ket\s*[:]?\s*\d/.test(paidScan) || /\bbo sung\s*[:]?\s*\d/.test(paidScan) || /\bduy tri\s*[:]?\s*\d/.test(paidScan) || /\bvan hanh\s*[:]?\s*\d/.test(paidScan) || /\bphuc hoi\s*[:]?\s*\d/.test(paidScan) || /\bsua chua\s*[:]?\s*\d/.test(paidScan) || /\bbao tri\s*[:]?\s*\d/.test(paidScan) || /\bcap nhat\s*[:]?\s*\d/.test(paidScan) || /\bcai dat\s*[:]?\s*\d/.test(paidScan) || /\bthiet lap\s*[:]?\s*\d/.test(paidScan) || /\bkhoi tao\s*[:]?\s*\d/.test(paidScan) || /\bthanh lap\s*[:]?\s*\d/.test(paidScan) || /\bgiai the\s*[:]?\s*\d/.test(paidScan) || /\broi bang\s*[:]?\s*\d/.test(paidScan) || /\broi doi\s*[:]?\s*\d/.test(paidScan) || /\btruc xuat\s*[:]?\s*\d/.test(paidScan) || /\bcam doan\s*[:]?\s*\d/.test(paidScan) || /\bthe chap\s*[:]?\s*\d/.test(paidScan) || /\bbao lanh\s*[:]?\s*\d/.test(paidScan) || /\bky quy\s*[:]?\s*\d/.test(paidScan) || /\bdat coc\s*[:]?\s*\d/.test(paidScan) || /\btien coc\s*[:]?\s*\d/.test(paidScan) || /\btra coc\s*[:]?\s*\d/.test(paidScan) || /\bmat coc\s*[:]?\s*\d/.test(paidScan) || /\bhoan coc\s*[:]?\s*\d/.test(paidScan) || /\bthu coc\s*[:]?\s*\d/.test(paidScan) || /\bdong coc\s*[:]?\s*\d/.test(paidScan) || /\bky coc\s*[:]?\s*\d/.test(paidScan) || /\bnop coc\s*[:]?\s*\d/.test(paidScan) || /\bgui coc\s*[:]?\s*\d/.test(paidScan) || /\btra truoc\s*[:]?\s*\d/.test(paidScan) || /\bung truoc\s*[:]?\s*\d/.test(paidScan) || /\btam ung\s*[:]?\s*\d/.test(paidScan) || /\bhoan ung\s*[:]?\s*\d/.test(paidScan) || /\brut ung\s*[:]?\s*\d/.test(paidScan) || /\bnop ung\s*[:]?\s*\d/.test(paidScan) || /\btra ung\s*[:]?\s*\d/.test(paidScan) || /\bthu ung\s*[:]?\s*\d/.test(paidScan) || /\bdong ung\s*[:]?\s*\d/.test(paidScan) || /\bky ung\s*[:]?\s*\d/.test(paidScan) || /\bgui ung\s*[:]?\s*\d/.test(paidScan) || /\bnhan ung\s*[:]?\s*\d/.test(paidScan) || /\bmat ung\s*[:]?\s*\d/.test(paidScan) || /\bhoan tra ung\s*[:]?\s*\d/.test(paidScan) || /\btra het ung\s*[:]?\s*\d/.test(paidScan) || /\btat ung\s*[:]?\s*\d/.test(paidScan) || /\bthanh ly ung\s*[:]?\s*\d/.test(paidScan) || /\bxoa ung\s*[:]?\s*\d/.test(paidScan) || /\bhuy ung\s*[:]?\s*\d/.test(paidScan) || /\bduyet ung\s*[:]?\s*\d/.test(paidScan) || /\btu choi ung\s*[:]?\s*\d/.test(paidScan) || /\bchap nhan ung\s*[:]?\s*\d/.test(paidScan) || /\bxac nhan ung\s*[:]?\s*\d/.test(paidScan) || /\bdong y ung\s*[:]?\s*\d/.test(paidScan) || /\bthong qua ung\s*[:]?\s*\d/.test(paidScan) || /\bphe duyet ung\s*[:]?\s*\d/.test(paidScan) || /\bchap thuan ung\s*[:]?\s*\d/.test(paidScan) || /\bung thuan ung\s*[:]?\s*\d/.test(paidScan) || /\bthuan ung\s*[:]?\s*\d/.test(paidScan) || /\bnhat tri ung\s*[:]?\s*\d/.test(paidScan) || /\btan thanh ung\s*[:]?\s*\d/.test(paidScan) || /\bung ho ung\s*[:]?\s*\d/.test(paidScan) || /\bphu hoa ung\s*[:]?\s*\d/.test(paidScan) || /\bhuong ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdap ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthich ung ung\s*[:]?\s*\d/.test(paidScan) || /\btien ung ung\s*[:]?\s*\d/.test(paidScan) || /\btuong ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdoi ung ung\s*[:]?\s*\d/.test(paidScan) || /\bsong ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphoi ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhop ung ung\s*[:]?\s*\d/.test(paidScan) || /\blien ung ung\s*[:]?\s*\d/.test(paidScan) || /\bket ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgiao ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnhuong ung ung\s*[:]?\s*\d/.test(paidScan) || /\bchuyen ung ung\s*[:]?\s*\d/.test(paidScan) || /\bban ung ung\s*[:]?\s*\d/.test(paidScan) || /\bmua ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthue ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcam ung ung\s*[:]?\s*\d/.test(paidScan) || /\bky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bluu ky ung ung\s*[:]?\s*\d/.test(paidScan) || /\brut ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhuy ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bduyet ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bchap nhan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btu choi ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bxac nhan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdong y ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthong qua ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphe duyet ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bchap thuan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bung thuan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthuan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnhat tri ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btan thanh ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bung ho ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphu hoa ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdap ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthich ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btien ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdoi ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bsong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphoi ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhop ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\blien ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bket ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgiao ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnhuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bchuyen ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bban ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bmua ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthue ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcam ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgui ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnhan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btra ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthu ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdong ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bmo ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bkhoa ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgia han ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnang cap ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bkich hoat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdang ky ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bbao danh ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthach dau ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bquyet toan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcam ket ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bbo sung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bduy tri ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bvan hanh ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bphuc hoi ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bsua chua ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bbao tri ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcap nhat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcai dat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthiet lap ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bkhoi tao ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthanh lap ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgiai the ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\broi bang ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\broi doi ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btruc xuat ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bcam doan ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthe chap ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bbao lanh ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bky quy ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdat coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btien coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btra coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bmat coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhoan coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bthu coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bdong coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bky coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bnop coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bgui coc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btra truoc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bung truoc ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\btam ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bhoan ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\brut ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan) || /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
             const spendMatch = content.match(/chi tieu\s*[:]?\s*([0-9][0-9.,]*)/);
             const spendAmount = spendMatch ? Number(spendMatch[1].replace(/[.,]/g, "")) : null;
             const explicitFree = spendAmount === 0;
@@ -56230,6 +56323,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           plannerRank: verified.size >= 10 && verified.size >= (S.unknown.size || 0) ? 1 : verified.size >= 10 ? 2 : 3,
           decision: verified.size >= 10 && verified.size >= (S.unknown.size || 0) ? "go" : verified.size >= 10 ? "hold" : "skip",
           go: verified.size >= 10 && verified.size >= (S.unknown.size || 0),
+          hold: verified.size >= 10 && verified.size < (S.unknown.size || 0),
+          skip: verified.size < 10,
+          active: verified.size >= 10 && verified.size >= (S.unknown.size || 0),
           plannerTier: verified.size >= 10 && verified.size / (verified.size + S.unknown.size) >= 0.9 ? "high" : verified.size >= 10 ? "mid" : "low",
           plannerScore: verified.size >= 10 ? Math.round(verified.size / (verified.size + S.unknown.size) * 100) : 0,
           plannerReady: verified.size >= 10 && verified.size >= (S.unknown.size || 0),
@@ -56905,7 +57001,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         remaining.coverageGrade = remaining.coverageScore >= 80 ? "high" : remaining.coverageScore >= 50 ? "medium" : "low";
         const health2 = remaining.infeasibleCount > 0 ? "bad" : remaining.unknown > 0 || remaining.urgentCount > 0 ? "warn" : "ok";
         const nextItem = rw.items.filter((x) => x.state !== "excluded").sort((a, b) => a.rank - b.rank || (a.slackMs ?? 1e15) - (b.slackMs ?? 1e15))[0]?.id ?? null;
-        const summaryLine = `marry ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"}`;
+        const summaryLine = `marry ${health2} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem ?? "-"} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour ?? "-"} dur=${remaining.durationTotalMs} slack=${remaining.minSlackMs ?? "-"} inf=${remaining.infeasibleCount} exc=${remaining.excluded} q=${rw.quality ?? "-"} ur=${rw.unknownReason ?? "-"}`;
         return { enabled: true, reason: S.reason, lastError: S.error, requests: S.requests, confirmed: S.confirmed, pending: S.pending, marry, remaining, health: health2, summaryLine, nextItem, allowKNB: false };
       }), "status"), _handoff: __captureESMFunction110(__esmLocal7165 = (() => ({ actor: actor2, pending: S.pending, sent: [...S.sent].slice(-200), attempts: [...S.attempts].slice(-200), deferKey: S.deferKey, exhaustedAt: [...S.exhaustedAt], requests: S.requests, confirmed: S.confirmed, seasonAt: S.seasonAt, seasonTries: S.seasonTries })), "_handoff") });
       S.timer = (getKVPV_V1()?.timers?.setInterval ?? W2.setInterval)(tick2, 2e3); tick2();
@@ -57327,6 +57423,9 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           plannerRank: S.outcomes.wins >= 3 && S.outcomes.wins >= S.outcomes.losses ? 1 : S.outcomes.wins >= 3 ? 2 : 3,
           decision: S.outcomes.wins >= 3 && S.outcomes.wins >= S.outcomes.losses ? "go" : S.outcomes.wins >= 3 ? "hold" : "skip",
           go: S.outcomes.wins >= 3 && S.outcomes.wins >= S.outcomes.losses,
+          hold: S.outcomes.wins >= 3 && S.outcomes.wins < S.outcomes.losses,
+          skip: S.outcomes.wins < 3,
+          active: S.outcomes.wins >= 3 && S.outcomes.wins >= S.outcomes.losses,
           plannerTier: S.outcomes.wins >= 3 && S.outcomes.wins / (S.outcomes.wins + S.outcomes.losses) >= 0.75 ? "high" : S.outcomes.wins >= 3 ? "mid" : "low",
           plannerScore: S.outcomes.wins >= 3 ? Math.round(S.outcomes.wins / (S.outcomes.wins + S.outcomes.losses) * 100) : 0,
           plannerReady: S.outcomes.wins >= 3 && S.outcomes.wins >= S.outcomes.losses,
@@ -57712,15 +57811,15 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
     return fn; } var __esmLocal0115; var __esmLocal11068; var __esmLocal2868;
   var __esmLocal3236; var __esmLocal4228; var __esmLocal5189; var __esmLocal6176;
   function initialize125() { __captureESMFunction116(__esmLocal0115 = (() => { "use strict";
-      const W2 = window, previous = getKVPV_BOSS_UNIFIED(); previous?.stop?.();
-      const actor2 = String(W2.__KVPV_OWN_ACTOR_ID ?? "");
+      const strRaw2 = (v) => String(v); const W2 = window, previous = getKVPV_BOSS_UNIFIED();
+      previous?.stop?.(); const actor2 = strRaw2(W2.__KVPV_OWN_ACTOR_ID ?? "");
       const S = { enabled: false, mode: "OFF", reason: "awaiting_explicit_activation", timer: null, cycles: 0, lastError: "", modeOwned: false, modeRestarts: 0, lastRestartAt: 0 };
-      const valid = __captureESMFunction116(__esmLocal11068 = (() => !!actor2 && String(W2._Ba?._rJ?._O$?.ins?.actorId ?? "") === actor2 && W2.__KVPV_UNIVERSAL_HALTED !== true), "valid");
+      const valid = __captureESMFunction116(__esmLocal11068 = (() => !!actor2 && strRaw2(W2._Ba?._rJ?._O$?.ins?.actorId ?? "") === actor2 && W2.__KVPV_UNIVERSAL_HALTED !== true), "valid");
       const modes = Object.freeze({ BOSS: "BOSS" });
       const pvpOwners = ["KVPV_LE_HOI_KHU_THU", "KVPV_STRONGEST_TEAM", "KVPV_HONOR_TARGET"];
       function activePvpOwner() { try {
           const owner = W2.KVPV?.core?.scene?.combat?.status?.()?.lanes?.player?.owner;
-          if (owner) return "combat-dispatch:" + String(owner); } catch (_) {
+          if (owner) return "combat-dispatch:" + strRaw2(owner); } catch (_) {
           getKVPV_V1()?.diagnostics?.record?.(_); return "combat-dispatch-unavailable"; }
         for (const name of pvpOwners) { const owner = W2[name];
           if (typeof owner?.status !== "function") continue; try {
@@ -57737,10 +57836,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
           const owner = getKVPV_V1()?.timers?.clearInterval ? getKVPV_V1().timers : W2;
           owner?.clearInterval?.(S.timer); S.timer = null; } if (S.modeOwned) {
           S.modeOwned = false; try { getKVPV_MODE()?.stop?.(); } catch (e) {
-            S.lastError = String(e?.message ?? e); } } S.reason = "stopped"; return status4();
+            S.lastError = strRaw2(e?.message ?? e); } } S.reason = "stopped"; return status4();
       } __esmLocal3236 = stop4; function tick2() { if (!S.enabled) return;
         if (S.errorRetryAt && Date.now() < S.errorRetryAt) return; try { tickInner();
-        } catch (e) { S.lastError = String(e?.message ?? e); S.reason = "error";
+        } catch (e) { S.lastError = strRaw2(e?.message ?? e); S.reason = "error";
           S.errorStreak = (Number(S.errorStreak) || 0) + 1;
           S.errorRetryAt = Date.now() + Math.min(3e4, 1e3 * 2 ** Math.min(S.errorStreak - 1, 5));
         } } function tickInner() { if (S.errorRetryAt && Date.now() - S.errorRetryAt > 6e4) {
@@ -57753,10 +57852,10 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
               const started = getKVPV_MODE()?.start?.(modes[S.mode] ?? "BOSS");
               if (started?.mode === (modes[S.mode] ?? "BOSS")) { S.modeRestarts++;
                 S.reason = "native_mode_restarted"; return; }
-              S.lastError = String(started?.reason ?? started?.lastError ?? "restart_failed");
-            } catch (e) { S.lastError = String(e?.message ?? e); } }
+              S.lastError = strRaw2(started?.reason ?? started?.lastError ?? "restart_failed");
+            } catch (e) { S.lastError = strRaw2(e?.message ?? e); } }
           S.reason = "waiting_native_mode";
-        } else S.reason = "native_single_owner_" + String(mode?.mode ?? "unknown"); }
+        } else S.reason = "native_single_owner_" + strRaw2(mode?.mode ?? "unknown"); }
       __esmLocal4228 = tick2; function start3(mode = "BOSS") {
         if (!Object.hasOwn(modes, mode)) throw Error("Unknown unified boss combat mode");
         if (!valid()) throw Error("Actor not ready");
@@ -57772,7 +57871,7 @@ var __KVPV_RUNTIME_ENTRY = (() => { var __defProp = Object.defineProperty;
         const before = (getKVPV_MODE()?.statusLite?.() ?? getKVPV_MODE()?.status?.(false))?.mode;
         const started = getKVPV_MODE().start(modes[mode]);
         const after = started?.mode ?? (getKVPV_MODE()?.statusLite?.() ?? getKVPV_MODE()?.status?.(false))?.mode;
-        if (after !== modes[mode]) throw Error("Native combat mode did not start: " + String(started?.reason ?? started?.lastError ?? after ?? "unknown"));
+        if (after !== modes[mode]) throw Error("Native combat mode did not start: " + strRaw2(started?.reason ?? started?.lastError ?? after ?? "unknown"));
         S.modeOwned = before !== modes[mode]; S.mode = mode; S.enabled = true;
         S.reason = "native_single_owner_" + mode; if (S.timer === null) {
           const owner = getKVPV_V1()?.timers?.setInterval ? getKVPV_V1().timers : W2;

@@ -2970,3 +2970,115 @@ test('qa round172: integration pack fresh is fine', () => {
     assert.ok(!kinds.includes('integration_pack_stale'), kinds.join(','));
   }
 });
+
+test('qa round173: empty work invented is caught', () => {
+  for (const lastReason of ['empty_work_ready', 'invented_samples', 'empty_unknown_confused']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('empty_work_invented'), kinds.join(','));
+  }
+});
+
+test('qa round173: empty work not ready is fine', () => {
+  for (const lastReason of ['empty_work_not_ready', 'unknown_work_pending', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('empty_work_invented'), kinds.join(','));
+  }
+});
+
+test('qa round174: context invented is caught', () => {
+  for (const lastReason of ['context_invented', 'missing_layers_hidden', 'completeness_faked']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('context_invented'), kinds.join(','));
+  }
+});
+
+test('qa round174: context missing shown is fine', () => {
+  for (const lastReason of ['context_missing_listed', 'null_context', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('context_invented'), kinds.join(','));
+  }
+});
+
+test('qa round175: waiting list uncapped is caught', () => {
+  for (const lastReason of ['waiting_list_uncapped', 'panel_waiting_overflow', 'waiting_render_flood']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('waiting_list_uncapped'), kinds.join(','));
+  }
+});
+
+test('qa round175: waiting list capped is fine', () => {
+  for (const lastReason of ['waiting_cap_8', 'waiting_overflow_counted', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('waiting_list_uncapped'), kinds.join(','));
+  }
+});
+
+test('qa round176: next tie wrong is caught', () => {
+  for (const lastReason of ['next_tie_insertion', 'tie_ev_ignored', 'next_wrong_tie']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('next_tie_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round176: next tie EV is fine', () => {
+  for (const lastReason of ['next_tie_ev_density', 'tie_broken_ev', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('next_tie_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round177: summary warning truncated is caught', () => {
+  for (const lastReason of ['summary_truncates_warning', 'investigate_warning_buried', 'stale_warning_cut']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('summary_warning_truncated'), kinds.join(','));
+  }
+});
+
+test('qa round177: summary warning first is fine', () => {
+  for (const lastReason of ['warning_before_truncation', 'investigate_first', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('summary_warning_truncated'), kinds.join(','));
+  }
+});
+
+test('qa round178: why panel raw code is caught', () => {
+  for (const lastReason of ['why_panel_raw_code', 'planner_code_untranslated', 'reason_code_raw_shown']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('why_panel_raw_code'), kinds.join(','));
+  }
+});
+
+test('qa round178: why panel translated is fine', () => {
+  for (const lastReason of ['why_panel_translated', 'planner_vocab_known', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('why_panel_raw_code'), kinds.join(','));
+  }
+});
+
+test('qa round179: quiz backup unsafe is caught', () => {
+  for (const lastReason of ['quiz_backup_overwrite', 'backup_permission_ignored', 'quiz_bank_lost_silent']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('quiz_backup_unsafe'), kinds.join(','));
+  }
+});
+
+test('qa round179: quiz backup reconnect is fine', () => {
+  for (const lastReason of ['reconnect_file_one_touch', 'backup_import_missing', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('quiz_backup_unsafe'), kinds.join(','));
+  }
+});
+
+test('qa round180: trial preset farm is caught', () => {
+  for (const lastReason of ['trial_attempts_farm_preset', 'preset_farm_trial_left', 'trial_skipped_preset']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('trial_preset_farm'), kinds.join(','));
+  }
+});
+
+test('qa round180: trial preset first is fine', () => {
+  for (const lastReason of ['trial_preset_rank6', 'farm_after_trial_done', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('trial_preset_farm'), kinds.join(','));
+  }
+});

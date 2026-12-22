@@ -59,6 +59,12 @@ test('module toggle panel pins', () => {
   assert.match(src, /autocomplete='off'/);
   assert.match(src, /spellcheck=false/);
   assert.match(src, /maxLength=60/);
+  assert.match(src, /q\.value=''/);
+  assert.match(src, /e\.key==='Enter'/);
+  assert.match(src, /Xoá tìm hoặc chọn Tất cả/);
+  assert.match(src, /groupLabel\(activeGroup\)/);
+  assert.match(src, /info\.textContent=groupLabel/);
+  assert.match(src, /onBtn\.title=/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

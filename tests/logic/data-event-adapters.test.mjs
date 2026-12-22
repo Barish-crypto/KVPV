@@ -731,7 +731,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 20);
+  assert.equal(pack.version, 25);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -1110,12 +1110,12 @@ test('scenario session across reset: online hours split, not doubled', () => {
 
 test('integration pack v6 catalogs scenario confidence warnings', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 20);
+  assert.equal(pack.version, 25);
   assert.match(pack.api.scenarios, /confidence/);
 });
 
 test('integration pack v7 at round 100', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('scenario CSV future day warns clock skew', () => {
@@ -1202,7 +1202,7 @@ test('scenario forecast negative power days do not invert ETA range', () => {
 });
 
 test('integration pack v8 at round 110', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('scenario weekly brief empty CSV no undefined', () => {
@@ -1258,7 +1258,7 @@ test('scenario liveDebt duplicate label keeps highest status', () => {
 });
 
 test('integration pack v9 at round 118', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('scenario liveDebt since preserved', () => {
@@ -1317,7 +1317,7 @@ test('scenario verdict states overdue debt count', () => {
 });
 
 test('integration pack v10 at round 127', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context snapshot 7 layers + missing report', () => {
@@ -1368,7 +1368,7 @@ test('context captured before 05:00 reset flagged', () => {
 });
 
 test('integration pack v11 at round 134', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context trust low when stale/missing', () => {
@@ -1433,7 +1433,7 @@ test('context remainingWork attemptsLeft zero removed', () => {
 });
 
 test('integration pack v12 at round 143', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context remainingWork negative attempts removed', () => {
@@ -1457,7 +1457,7 @@ test('context remainingWork trim dedupe', () => {
 });
 
 test('integration pack v13 at round 148', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context throwing getter does not crash report', () => {
@@ -1468,7 +1468,7 @@ test('context throwing getter does not crash report', () => {
 });
 
 test('integration pack v14 at round 150', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context nested throwing getter does not crash', () => {
@@ -1491,7 +1491,7 @@ test('context noTouch keeps only clean strings', () => {
 });
 
 test('integration pack v15 at round 154', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context map strings trimmed, blank is missing', () => {
@@ -1513,7 +1513,7 @@ test('context blank build is unknown not mismatch', () => {
 });
 
 test('integration pack v16 at round 158', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context blank capturedAt freshness unknown', () => {
@@ -1530,7 +1530,7 @@ test('context future capturedAt age clamped zero', () => {
 });
 
 test('integration pack v17 at round 161', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context stale boundary exactly 60s not stale, 60s+1 stale', () => {
@@ -1547,7 +1547,7 @@ test('context stale trust low with stale reason', () => {
 });
 
 test('integration pack v18 at round 164', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context before reset trust low with reason', () => {
@@ -1573,7 +1573,7 @@ test('context missing fields trust low with reason', () => {
 });
 
 test('integration pack v19 at round 168', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
 });
 
 test('context completeness partial character only', () => {
@@ -1589,5 +1589,58 @@ test('context completeness zero when empty', () => {
 });
 
 test('integration pack v20 at round 171', () => {
-  assert.equal(buildIntegrationPack().version, 20);
+  assert.equal(buildIntegrationPack().version, 25);
+});
+
+test('contextReport states completeness pct', () => {
+  assert.match(contextReport({}), /Context 0% đủ/);
+});
+
+test('contextReport lists missing fields', () => {
+  const text = contextReport({});
+  assert.match(text, /Thiếu: character\.level/);
+  assert.match(text, /Việc còn lại: chưa rõ/);
+});
+
+test('integration pack v21 at round 174', () => {
+  assert.equal(buildIntegrationPack().version, 25);
+});
+
+test('contextReport stale shows age seconds', () => {
+  const text = contextReport({ capturedAt: Date.now() - 120000 });
+  assert.match(text, /Độ tươi: CŨ 120s/);
+});
+
+test('contextReport known empty work', () => {
+  assert.match(contextReport({ remainingWork: [] }), /Việc còn lại: hết việc \(rỗng, đã biết\)/);
+});
+
+test('integration pack v22 at round 177', () => {
+  assert.equal(buildIntegrationPack().version, 25);
+});
+
+test('contextReport fresh age', () => {
+  assert.match(contextReport({ capturedAt: Date.now() - 1000 }), /Độ tươi: mới/);
+});
+
+test('integration pack v23 at round 179', () => {
+  assert.equal(buildIntegrationPack().version, 25);
+});
+
+test('integration pack v24 at round 180 milestone', () => {
+  assert.equal(buildIntegrationPack().version, 25);
+});
+
+test('contextReport complete says no missing', () => {
+  const text = contextReport({ character: { level: 1, power: 2, hpPct: 3, bagFree: 4, knb: 5 }, map: { mapId: 1, mapType: 'town', lease: 'x' }, time: { serverTime: 1, nextResetAt: 2, nextEventAt: 3 }, remainingWork: [], party: { mainOnline: true, altOnline: false }, risk: { spendHalt: false, noTouch: ['knb'] }, learning: { confirmed: 1, failed: 0 } });
+  assert.match(text, /Context 100% đủ \(0 thiếu\)/);
+  assert.match(text, /Không thiếu context\./);
+});
+
+test('contextReport work count', () => {
+  assert.match(contextReport({ remainingWork: [{ label: 'daily', rank: 30 }, { label: 'farm', rank: 40 }] }), /Việc còn lại: 2/);
+});
+
+test('integration pack v25 at round 183', () => {
+  assert.equal(buildIntegrationPack().version, 25);
 });
