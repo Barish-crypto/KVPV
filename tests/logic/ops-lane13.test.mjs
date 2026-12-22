@@ -1337,3 +1337,75 @@ test('round125 scenario: Launcher strips BOM from node-path', () => {
 test('round126 scenario: approve-update pending BOM reader strips', () => {
   assert.ok(read('live/approve-update.cjs').includes("'pending-update.json'), 'utf8').replace"));
 });
+
+test('round127 scenario: verified cache BOM reader strips', () => {
+  assert.ok(read('live/verified.cjs').includes("'verified.json'),'utf8').replace"));
+});
+
+test('round128 scenario: dashboard history BOM reader strips', () => {
+  assert.ok(read('live/dashboard-history.cjs').includes("readFileSync(file, 'utf8').replace"));
+});
+
+test('round129 scenario: control document BOM reader strips', () => {
+  assert.ok(read('live/desktop-controls.cjs').includes("readFileSync(file,'utf8').replace"));
+});
+
+test('round130 scenario: esm manifest BOM readers strip', () => {
+  assert.ok(read('live/desktop-controls.cjs').includes("'../esm/manifest.json'),'utf8').replace"));
+  assert.ok(read('live/runtime-bundles.cjs').includes("'manifest.json'), 'utf8').replace"));
+});
+
+test('round131 scenario: remaining JSON readers strip BOM', () => {
+  assert.ok(read('live/doctor.cjs').includes("path.join(expected, 'manifest.json'), 'utf8').replace"));
+  assert.ok(read('live/scenario-dashboard.cjs').includes("configPath(root), 'utf8').replace"));
+  assert.ok(read('live/verify.cjs').includes("readFileSync(lock,'utf8').replace"));
+});
+
+test('round132 audit: every JSON file reader strips BOM', () => {
+  const fs = require('node:fs'); const path = require('node:path');
+  const bad = [];
+  for (const dir of ['live', 'dashboard', 'git-sync', 'edge-addon']) {
+    for (const name of fs.readdirSync(dir, { recursive: true })) {
+      if (!String(name).endsWith('.cjs')) continue;
+      const file = path.join(dir, String(name));
+      for (const line of fs.readFileSync(file, 'utf8').split('\n')) {
+        if (line.includes('JSON.parse(fs.readFileSync') && !line.includes('replace')) bad.push(file);
+      }
+    }
+  }
+  assert.deepEqual(bad, []);
+});
+
+test('round133 scenario: scenario config BOM parse strips', () => {
+  assert.ok(read('live/scenario-dashboard.cjs').includes("JSON.parse(originalConfig.replace"));
+});
+
+test('round134 scenario: dashboard body BOM parse strips', () => {
+  assert.ok(read('dashboard/server.cjs').includes("toString('utf8').replace"));
+});
+
+test('round135 scenario: UTF-16 kill switch still blocks', () => {
+  const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-ks-'));
+  fs.mkdirSync(path.join(root, '.git'));
+  fs.writeFileSync(path.join(root, '.git', 'kvpv-auto-update.txt'), Buffer.from('off', 'utf16le'));
+  const { readAutoOptIn } = require('../../live/update-approval.cjs');
+  assert.equal(readAutoOptIn(root), false);
+});
+
+test('round136 scenario: UTF-16 approval line still matches', () => {
+  const { approvalDecision } = require('../../live/update-approval.cjs');
+  const sha = 'a'.repeat(40);
+  const content = Buffer.from(sha, 'utf16le').toString('utf8');
+  assert.equal(approvalDecision({ remoteHead: sha, approvedFileContent: content }).approved, true);
+});
+
+test('round137 scenario: UTF-16 node-path still valid', () => {
+  const { nodePathDecision } = require('../../live/ops-state.cjs');
+  const content = Buffer.from('C:\\node\\node.exe', 'utf16le').toString('utf8');
+  assert.equal(nodePathDecision(content, true).ok, true);
+});
+
+test('round138 scenario: Launcher strips NUL from node-path', () => {
+  assert.ok(read('edge-addon/native/Launcher.cs').includes("Replace(\"\\0\",\"\")"));
+});

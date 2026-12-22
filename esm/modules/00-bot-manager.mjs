@@ -57,7 +57,7 @@ function expireStale(now) {
     const spec = registry.get(item.id);
     if (spec) spec.active = Math.max(0, spec.active - 1);
     inflight.delete(taskId);
-    counters.stale++;
+    counters.stale = Math.min(counters.stale + 1, 1e9);
     record({taskId, by: item.id, role: item.role, kind: item.kind, ok: false, reason: 'stale'});
   }
 }
@@ -714,6 +714,21 @@ function observeWorkItems(items, atMs = Date.now()) {
       workPending.delete(key);
   return learned;
 }
+// Global context 7 layers (Abigail 2026-12-22): character, map, time,
+// remainingWork, team/alt, spending risk, learning. Pure summary for
+// planner + panel: what is present, what is missing, next work.
+const CONTEXT_LAYERS=['character','map','time','remainingWork','team','risk','learning'];
+function contextSummary(ctx={}){
+  const present=CONTEXT_LAYERS.filter(k=>ctx[k]!=null&&ctx[k]!==false);
+  const missing=CONTEXT_LAYERS.filter(k=>!present.includes(k));
+  const work=Array.isArray(ctx.remainingWork)?ctx.remainingWork:[];
+  const actionable=work.filter(w=>w&&w.actionable!==false&&w.policyAllowed!==false);
+  const next=[...actionable].sort((a,b)=>(a.rank??50)-(b.rank??50)||(b.ev??0)-(a.ev??0))[0]||null;
+  return {layers:CONTEXT_LAYERS,present,missing,coverage:present.length/CONTEXT_LAYERS.length,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt>60000:null,
+    next:next?{id:next.id??null,rank:next.rank??50,ev:next.ev??null}:null,
+    waiting:work.filter(w=>w&&w.actionable===false).map(w=>({id:w.id??null,reason:w.reason??'waiting'})).slice(0,8)};
+}
+
 function liveRemainingWork(remaining, options = {}) {
   const learned = {};
   const nowMs = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
@@ -1011,7 +1026,7 @@ function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   clearWaiting(name, owner);
   const preempted = current && current.file !== owner ? current.file : null;
   const renewing = current && current.file === owner;
-  const generation = renewing ? current.generation : ++leaseGeneration;
+  const generation = renewing ? current.generation : (leaseGeneration = leaseGeneration >= 1e9 ? 1 : leaseGeneration + 1);
   // Boost window (lane11 orchestration): an aging/EDF boost is a queue
   // turn, not a permanent rank. Keeping min(old,eff) on every renew froze
   // the boosted priority forever, so a peer aging to the same cap could
@@ -1022,6 +1037,8 @@ function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   const priority = renewing && now < boostUntil
     ? Math.min(current.priority ?? eff, eff) : eff;
   leases.set(name, {file: owner, tier: tierOf(owner), priority, until: now + ttl, generation, boostUntil, lastAcquireAt: now});
+  // Renewals are the hot path (bench x100k = 1.18s, mostly attribution
+  // ring writes); only first acquire / preempt are events worth recording.
   if(!renewing){try{attrRecord({kind:'lease.acquire',module:owner,reason:preempted?'preempt_'+preempted:'acquire',target:name,result:'ok'});}catch(_){}}
   return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted, generation};
 }
@@ -1122,7 +1139,7 @@ function attrRecord(entry={}){
       :kind==='panel.open'||kind==='panel.close'?'ui':null;
     if(resource)inferredModule=liveLease(resource,Date.now())?.file??null;
   }
-  const ev={seq:++attrSeq,at:Date.now(),build:attrTrunc(W.KVPV_V1?.build??W.KVPV_V1?.id,40),
+  const ev={seq:(attrSeq = attrSeq >= 1e9 ? 1 : attrSeq + 1),at:Date.now(),build:attrTrunc(W.KVPV_V1?.build??W.KVPV_V1?.id,40),
     actor:attrTrunc(W._Ba?._rJ?._O$?.ins?.actorId,40),kind:attrTrunc(entry.kind,60)||'event',
     module:attrTrunc(entry.module??attrCurrent?.module??inferredModule,80),reason:attrTrunc(entry.reason??attrCurrent?.reason,120),
     corr:entry.corr??attrCurrent?.corr??null,
@@ -1145,7 +1162,7 @@ function attrRecord(entry={}){
   return ev;
 }
 function attrWith(module,reason,fn){
-  const prev=attrCurrent;attrCurrent={module:String(module||'unknown').slice(0, 80),reason:String(reason||'').slice(0, 128),corr:++attrSeq};
+  const prev=attrCurrent;attrCurrent={module:String(module||'unknown').slice(0, 80),reason:String(reason||'').slice(0, 128),corr:(attrSeq = attrSeq >= 1e9 ? 1 : attrSeq + 1)};
   try{return fn();}finally{attrCurrent=prev;}
 }
 const attribution=Object.freeze({record:attrRecord,with:attrWith,snapshot:attrSnapshot,
@@ -1191,7 +1208,7 @@ function register(spec) {
   // routed work to the wrong handler with no trace. Same id + same role
   // stays a hot-reload update; a role change is rejected and counted.
   if (existing && existing.role !== role) {
-    counters.rejected++;
+    counters.rejected=Math.min(1e9,(counters.rejected||0)+1);
     try{attrRecord({kind:'register.conflict',module:id,reason:existing.role+'->'+role,result:'rejected'});}catch(_){}
     return {ok: false, reason: 'id-role-conflict', id, role: existing.role};
   }
@@ -1215,7 +1232,7 @@ function delegate(roleOrId, task) {
   expireStale(now);
   const kind = kindOf(task);
   if (!kind) {
-    counters.rejected++;
+    counters.rejected = Math.min(counters.rejected + 1, 1e9);
     return {ok: false, reason: 'missing-kind'};
   }
   const role = String(roleOrId ?? '').trim();
@@ -1226,12 +1243,12 @@ function delegate(roleOrId, task) {
     if (!spec.owns.length || spec.owns.includes(kind)) eligible.push(spec);
   }
   if (!candidateCount) {
-    counters.rejected++;
+    counters.rejected = Math.min(counters.rejected + 1, 1e9);
     record({by: null, role, kind, ok: false, reason: 'no-specialist'});
     return {ok: false, reason: 'no-specialist', role};
   }
   if (!eligible.length) {
-    counters.rejected++;
+    counters.rejected = Math.min(counters.rejected + 1, 1e9);
     record({by: null, role, kind, ok: false, reason: 'out-of-role'});
     return {ok: false, reason: 'out-of-role', role};
   }
@@ -1246,7 +1263,7 @@ function delegate(roleOrId, task) {
   }
   if (!chosen) {
     for (const spec of eligible) spec.rejected++;
-    counters.rejected++;
+    counters.rejected = Math.min(counters.rejected + 1, 1e9);
     record({by: null, role, kind, ok: false, reason: 'specialist-busy'});
     return {ok: false, reason: 'specialist-busy', role};
   }
@@ -1266,19 +1283,19 @@ function delegate(roleOrId, task) {
   } catch (error) {
     if (inflight.delete(taskId)) chosen.active = Math.max(0, chosen.active - 1);
     chosen.failed++;
-    counters.failed++;
+    counters.failed = Math.min(counters.failed + 1, 1e9);
     record({taskId, by: chosen.id, role: chosen.role, kind, ok: false, reason: 'handler-error'});
     return {ok: false, reason: 'handler-error', role: chosen.role, by: chosen.id,
       error: String(error?.message ?? error).slice(0, 256)};
   }
-  counters.accepted++;
+  counters.accepted = Math.min(counters.accepted + 1, 1e9);
   if (result && typeof result === 'object' && result.deferred === true && inflight.has(taskId)) {
     record({taskId, by: chosen.id, role: chosen.role, kind, deferred: true, ok: true});
     return {ok: true, accepted: true, deferred: true, by: chosen.id, role: chosen.role, kind, taskId};
   }
   if (inflight.delete(taskId)) chosen.active = Math.max(0, chosen.active - 1);
   chosen.done++;
-  counters.completed++;
+  counters.completed = Math.min(counters.completed + 1, 1e9);
   record({taskId, by: chosen.id, role: chosen.role, kind, deferred: false, ok: result?.ok !== false});
   return {ok: true, accepted: true, deferred: false, by: chosen.id, role: chosen.role,
     kind, taskId, result};
@@ -1294,7 +1311,7 @@ function finish(taskId, result) {
   if (spec) {
     if (ok) spec.done++; else spec.failed++;
   }
-  if (ok) counters.completed++; else counters.failed++;
+  if (ok) counters.completed = Math.min(counters.completed + 1, 1e9); else counters.failed = Math.min(counters.failed + 1, 1e9);
   record({taskId, by: item.id, role: item.role, kind: item.kind, deferred: false, ok});
   return {ok: true, by: item.id, role: item.role, kind: item.kind, result};
 }
@@ -1304,7 +1321,7 @@ function revoke(id) {
   for (const [taskId, item] of inflight) {
     if (item.id !== spec.id) continue;
     inflight.delete(taskId);
-    counters.stale++;
+    counters.stale = Math.min(counters.stale + 1, 1e9);
   }
   registry.delete(spec.id);
   return {ok: true, id: spec.id};
@@ -1555,7 +1572,7 @@ function stop() {
     const item = inflight.get(taskId);
     const spec = registry.get(item.id);
     if (spec) spec.active = Math.max(0, spec.active - 1);
-    counters.stale++;
+    counters.stale = Math.min(counters.stale + 1, 1e9);
   }
   inflight.clear();
   leases.clear();
@@ -1613,7 +1630,7 @@ function planNextInner(jobs, now) {
     seenIds.add(String(job.id));
     return true;
   });
-  plannerStats.calls++;
+  plannerStats.calls = Math.min(plannerStats.calls + 1, 1e9);
   const safety = list.filter(job => rankOfJob(job) === 0);
   const rest = list.filter(job => rankOfJob(job) !== 0);
   let ordered = null;
@@ -1636,12 +1653,12 @@ function planNextInner(jobs, now) {
         for (const job of rest) if (!seen.has(String(job.id))) ordered.push(job);
         if (!seen.size) ordered = null;
         else ordered.sort((a, b) => rankOfJob(a) - rankOfJob(b));
-        if (ordered) { plannerStats.plannerUsed++; plannerErrors = 0; }
+        if (ordered) { plannerStats.plannerUsed = Math.min(plannerStats.plannerUsed + 1, 1e9); plannerErrors = 0; }
       }
     } catch (_) { ordered = null; if (++plannerErrors >= 3) plannerReady = false; }
   }
   if (!ordered) {
-    plannerStats.fallbacks++;
+    plannerStats.fallbacks = Math.min(plannerStats.fallbacks + 1, 1e9);
     const expired = job => Number(job.deadlineMs) > 0 && Number(job.deadlineMs) < now;
     ordered = [...rest].sort((a, b) =>
       (expired(a) ? 1 : 0) - (expired(b) ? 1 : 0) ||
@@ -1654,8 +1671,8 @@ function planNextInner(jobs, now) {
 }
 function plannerOutcome(id, ok, durationMs) {
   if (id == null) return;
-  plannerStats.outcomes++;
-  if (ok) plannerStats.ok++;
+  plannerStats.outcomes = Math.min(plannerStats.outcomes + 1, 1e9);
+  if (ok) plannerStats.ok = Math.min(plannerStats.ok + 1, 1e9);
   const okKey = String(id).slice(0, 128);
   const prevRate = plannerOkRates.get(okKey);
   if (prevRate !== undefined || plannerOkRates.size < 128)
@@ -1687,7 +1704,7 @@ export function initialize() {
   W.__KVPV_BOT_MANAGER_STAMP=stamp;
   W.KVPV_ATTRIBUTION=attribution;W.KVPV_REWARD_GUARD=rewardGuard;
   W.KVPV_BOT_MANAGER = Object.freeze({register, delegate, finish, revoke, status, stop, attribution, rewardGuard,
-    tierOf, rankOf, priorityOf, effectivePriority, planJobs, shadowRemainingWork, livePlanRemainingWork, planRemainingWork, liveRemainingWork, observeWorkCompletion, observeWorkItems, confirmPlannerDecision, plannerDecisionLog, arbitrateWork, plannerLiveStatus, decision, tiers, orderByTier, acquire, release, holder, canRun,
+    tierOf, rankOf, priorityOf, effectivePriority, planJobs, shadowRemainingWork, livePlanRemainingWork, planRemainingWork, liveRemainingWork, observeWorkCompletion, observeWorkItems, confirmPlannerDecision, plannerDecisionLog, arbitrateWork, plannerLiveStatus, contextSummary, decision, tiers, orderByTier, acquire, release, holder, canRun,
     registerHealth, unregisterHealth, heartbeat, healthSweep, healthStatus, netStatus,
     registerPlanner, planNext, plannerOutcome, plannerStatus,
     buildStamp:stamp});

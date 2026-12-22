@@ -27,7 +27,7 @@ function readHistory(root) {
     const file = historyPath(root);
     const stat = fs.lstatSync(file);
     if (!stat.isFile() || stat.isSymbolicLink() || stat.size > MAX_BYTES) return emptyHistory();
-    const doc = JSON.parse(fs.readFileSync(file, 'utf8'));
+    const doc = JSON.parse(fs.readFileSync(file, 'utf8').replace(/^\uFEFF/, ''));
     if (doc?.version !== 1 || !Array.isArray(doc.entries)) return emptyHistory();
     return {
       version: 1,

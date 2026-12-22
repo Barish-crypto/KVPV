@@ -192,6 +192,9 @@ test('trial: đi hết mọi map roster còn lượt, >2 map liên tiếp (Abiga
   const api = globalThis.KVPV_DAILY_TRIAL;
   assert.equal(api.status().remainingMaps, 10, 'all roster maps have attempts');
   assert.equal(api.status().remainingTotal, 10);
+  assert.equal(api.statusLite().remainingMaps, 10);
+  assert.equal(api.statusLite().nextActionId, 2061, 'next map after first sent');
+  assert.match(api.statusLite().summary, /^trial remaining=10 next=2061 phase=/);
   const scene = globalThis._Ba._$a;
   for (const id of ids) {
     // Entry request for this map was sent on load / after prior return.

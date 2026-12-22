@@ -11,7 +11,7 @@ const bundleCache = new Map();
 
 function moduleCatalog(root) {
   const esmDir = path.join(root, 'esm');
-  const manifest = JSON.parse(fs.readFileSync(path.join(esmDir, 'manifest.json'), 'utf8'));
+  const manifest = JSON.parse(fs.readFileSync(path.join(esmDir, 'manifest.json'), 'utf8').replace(/^\uFEFF/, ''));
   // The native host is a long-running process and require() pins this module
   // forever. Its schema comes from dashboard JSON files that can change while
   // the host stays alive, so a cached copy made the payload advertise 98 old

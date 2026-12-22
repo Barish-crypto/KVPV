@@ -1475,7 +1475,7 @@ export function initialize(){
       lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside,
       plannerJob:(()=>{try{return plannerJob();}catch(_){return null;}})(),
       summary:(()=>{try{return mapContext().summary;}catch(_){return '';}})(),
-      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
+      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,farAgeMs:noTouchState._ctx?.farAgeMs??null,sceneLabel:noTouchState._ctx?.sceneLabel??null,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
   }
   function entryDecision(map){
     installNoTouchGuard();
@@ -1738,6 +1738,7 @@ export function initialize(){
       switchChanged:(()=>{const v=Number(entry?.curSceSwitchState)||null;
         const changed=noTouchState.lastSwitch!=null&&noTouchState.lastSwitch!==v;
         noTouchState.lastSwitch=v;return changed;})()};
+    base.sceneLabel=sceneLabel(base.map,noTouchState.cfgTypeMap===base.map?noTouchState.cfgTypeValue:null);
     if(halted)return {...base,action:'wait',reason:'halted'};
     if(!base.map&&!dead)return {...base,action:'wait',reason:'no_map'};
     if(dead){
@@ -1847,7 +1848,7 @@ export function initialize(){
     const startedAt=Date.now();
     const plan=scenePlan(opts?.targetMap);
     const done=out=>{sceneOutcomes.push(Object.freeze({at:startedAt,
-      action:out.plan.action,ok:out.ok===true,waiting:out.waiting===true,map:out.plan.map,unknownAgeMs:out.plan.unknownAgeMs??0,
+      action:out.plan.action,ok:out.ok===true,waiting:out.waiting===true,map:out.plan.map,label:out.plan.sceneLabel?.label??null,unknownAgeMs:out.plan.unknownAgeMs??0,
       durationMs:Date.now()-startedAt}));
       if(sceneOutcomes.length>50)sceneOutcomes.splice(0,sceneOutcomes.length-50);
       return out;};
@@ -1901,7 +1902,7 @@ export function initialize(){
     const plan=scenePlan();
     return {map:plan.map,mapChanged:plan.mapChanged,dead:plan.dead,halted:plan.halted,common:plan.common,mission:plan.mission,missionChanged:plan.missionChanged,farChanged:plan.farChanged,
       farKind:plan.farKind,farInside:plan.farInside,
-      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,
+      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,sceneLabel:plan.sceneLabel??null,
       action:plan.action,reason:plan.reason,unknownAgeMs:plan.unknownAgeMs??0,unknownExitInMs:plan.unknownExitInMs??null,
       reasonChanged:(()=>{const v=plan.reason??'';
         const changed=noTouchState.lastReason!=null&&noTouchState.lastReason!==v;
@@ -1916,7 +1917,7 @@ export function initialize(){
         noTouchState.stablePolls=n===0?(noTouchState.stablePolls||0)+1:0;
         return noTouchState.stablePolls;})(),
       changedCount:[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length,
-      summary:'map '+(plan.map??'?')+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
+      summary:(plan.sceneLabel?.label||'map '+(plan.map??'?'))+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
         ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s exitIn'+Math.ceil((plan.unknownExitInMs??0)/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)+(plan.farAgeMs!=null?' farAge'+Math.round(plan.farAgeMs/1000)+'s':'')};
   }
@@ -1926,7 +1927,7 @@ export function initialize(){
     const urgent=plan.action==='exit_no_touch'||plan.action==='recover_pending'||
       plan.action==='recover_transition';
     return {key:'scene:'+plan.action,module:'02-scene',action:plan.action,
-      reason:plan.reason,map:plan.map,priority:urgent?0:10,
+      reason:plan.reason,map:plan.map,label:plan.sceneLabel?.label??null,summary:plan.sceneLabel?.label??null,priority:urgent?0:10,
       durationMs:(()=>{let ms=0,n=0;for(const o of sceneOutcomes)
         if(o.action===plan.action&&o.ok){ms+=o.durationMs;n++;}
         return n>=3?Math.max(1000,Math.round(ms/n)):(urgent?5000:15000);})(),
@@ -1937,19 +1938,19 @@ export function initialize(){
   // client bundle is a skill/notification id, NOT a map label: type49
   // stays explicit unknown, never guessed.
   const KNOWN_SCENE_LABELS=Object.freeze({2241:'Tiên Phủ #2241 type15',
-    2141:'Đào Nguyên Dao Trì #2141 type22'});
+    2141:'Đào Nguyên Dao Trì #2141 type22',2998:'Map mặc định #2998 type35'});
   const SCENE_KIND_BY_TYPE=Object.freeze({0:'common',35:'common_cycle',
     15:'tien_phu',22:'dao_nguyen',49:'unknown_mission_type49',
     64:'unknown_mission_type64',50:'war_repeat_tile',74:'expedition'});
   function sceneLabel(map,cfgType){
     const id=Number(map),type=cfgType===undefined||cfgType===null?null:Number(cfgType);
     return {map:id||null,cfgType:type,
-      label:KNOWN_SCENE_LABELS[id]??(id?'unknown_scene_'+id+'_type_'+(type??'unknown'):null),
+      label:id>=2990&&id<=2998&&type===35?'Map mặc định #'+id+' type35':KNOWN_SCENE_LABELS[id]??(id?'unknown_scene_'+id+'_type_'+(type??'unknown'):null),
       kind:SCENE_KIND_BY_TYPE[type]??(type===null?'unknown':'unknown_type'+type),
       known:Object.hasOwn(KNOWN_SCENE_LABELS,id)};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,mapContext,version:160,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,mapContext,version:190,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

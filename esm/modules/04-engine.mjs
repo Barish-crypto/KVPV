@@ -30569,6 +30569,16 @@ __esmLocal1714=exportReport;
 
   W.KVPV_BOSS921=boss;
   /* Canonical boss-engine surface; BOSS92/921 stay as aliases. */
+  W.KVPV_V8_FAMILY=Object.freeze({version:'canonical-1',
+    aliases:Object.freeze(['KVPV_V8', 'KVPV_V81', 'KVPV_V82', 'KVPV_V83', 'KVPV_V84', 'KVPV_V85', 'KVPV_V86', 'KVPV_V861', 'KVPV_V862', 'KVPV_V863', 'KVPV_V864', 'KVPV_V865', 'KVPV_V866', 'KVPV_V868', 'KVPV_V870', 'KVPV_V871', 'KVPV_V873', 'KVPV_V874', 'KVPV_V875', 'KVPV_V876', 'KVPV_V877', 'KVPV_V878', 'KVPV_V879', 'KVPV_V880', 'KVPV_V881']),
+    status(){const out={};for(const n of this.aliases){
+      try{out[n]=W[n]?.status?.(false)??null;}catch(_){out[n]=null;}}
+      return {canonical:'KVPV_V8_FAMILY',parts:out};}});
+  W.KVPV_V9_FAMILY=Object.freeze({version:'canonical-1',
+    aliases:Object.freeze(['KVPV_V9','KVPV_V92','KVPV_V921','KVPV_V922','KVPV_V923','KVPV_V924_STAR']),
+    status(){const out={};for(const n of this.aliases){
+      try{out[n]=W[n]?.status?.(false)??null;}catch(_){out[n]=null;}}
+      return {canonical:'KVPV_V9_FAMILY',parts:out};}});
   W.KVPV_BOSS_ENGINE=Object.freeze({version:'canonical-1',
     aliases:Object.freeze(['KVPV_BOSS92','KVPV_BOSS921']),
     status(){const out={};for(const n of this.aliases){

@@ -2047,11 +2047,12 @@ __esmLocal2=plan;
   // a searchable list of KVPV_* modules with start/stop; state persists in
   // localStorage and applies immediately. Safety modules stay locked on;
   // Linh Lung/Phu Van stay manual-overlay-only (toggle disabled).
-  const MODULE_PANEL_KEY='kvpv_module_panel_v1';
+  const modulePanelKey=()=>{try{const a=String(W.__KVPV_OWN_ACTOR_ID||'').trim();
+    return a?'kvpv_module_panel_v1_'+a:'kvpv_module_panel_v1';}catch(_){return 'kvpv_module_panel_v1';}};
   const modulePanelLocked=name=>/SPENDING|SMELT_GUARD|SAFETY|CONFIRM_POPUPS|ITEM_USE_GUARD/.test(name);
   const modulePanelManual=name=>/LINH_LUNG|PHU_VAN|PHUVAN/.test(name);
-  function modulePanelState(){try{return JSON.parse(W.localStorage?.getItem(MODULE_PANEL_KEY)||'{}')||{};}catch(_){return {};}}
-  function modulePanelSave(state){try{W.localStorage?.setItem(MODULE_PANEL_KEY,JSON.stringify(state));}catch(_){}}
+  function modulePanelState(){try{return JSON.parse(W.localStorage?.getItem(modulePanelKey())||'{}')||{};}catch(_){return {};}}
+  function modulePanelSave(state){try{W.localStorage?.setItem(modulePanelKey(),JSON.stringify(state));}catch(_){}}
   const MODULE_GROUPS=[['Combat',/COMBAT|SKILL|CAST|FIGHT|BOSS_CAST/],
     ['Companion',/COMPANION|PET|THAN_THU|NGU_THU|MOUNT/],
     ['Daily/Quest',/DAILY|QUEST|TRIAL|THI_LUYEN/],
@@ -2066,20 +2067,61 @@ __esmLocal2=plan;
     ['Safety',/SAFETY|GUARD|SECURITY|HALT/],
     ['Infra',/INFRA|SCHEDULER|BOT_MANAGER|LEARNING|UPDATE|MONITOR|CORE/]];
   const modulePanelGroup=name=>{for(const [g,re] of MODULE_GROUPS)if(re.test(name))return g;return 'Khác';};
-  function modulePanelList(){const out=[];try{for(const name of Object.keys(W).sort()){
-    if(!name.startsWith('KVPV_'))continue;const mod=W[name];
+  const MODULE_CATALOG=[
+    ['KVPV_SKILL_PACKAGE_PLAYER','Đánh quái (skill)','Combat'],
+    ['KVPV_COMPANION_COMBAT','Thần thú đánh','Companion'],
+    ['KVPV_DAILY','Nhiệm vụ ngày','Daily/Quest'],
+    ['KVPV_QUEST_PRIORITY','Ưu tiên nhiệm vụ','Daily/Quest'],
+    ['KVPV_DAILY_TRIAL','Thí luyện ngày','Daily/Quest'],
+    ['KVPV_RED_DOT_MODULE','Chấm đỏ / nhận thưởng','Red-dot'],
+    ['KVPV_CONFIRM_POPUPS','Popup xác nhận','Popup/UI'],
+    ['KVPV_CONTEXT_BRAIN','Não ngữ cảnh','Popup/UI'],
+    ['KVPV_EVENT_PRIORITY','Ưu tiên sự kiện','Event'],
+    ['KVPV_BOSS_TEAM','Boss tổ đội','Farm/Boss'],
+    ['KVPV_TQ_AUTO_CONTROL','Thiên Quan tự vượt','Farm/Boss'],
+    ['KVPV_LINHLUNG_TH','Linh Lung (bấm overlay)','Farm/Boss'],
+    ['KVPV_PHUVAN_TH','Phù Văn (bấm overlay)','Farm/Boss'],
+    ['KVPV_MAIL_AUTO','Thư tự động','Economy'],
+    ['KVPV_QUICK_USE','Dùng nhanh vật phẩm','Economy'],
+    ['KVPV_GUILD_BOSS','Boss bang','Guild'],
+    ['KVPV_SPENDING_POLICY','Chặn tiêu KNB 🔒','Safety'],
+    ['KVPV_SMELT_GUARD','Bảo vệ dung luyện 🔒','Safety'],
+    ['KVPV_ITEM_USE_GUARD','Bảo vệ dùng đồ 🔒','Safety']];
+  function modulePanelList(){const out=[];try{for(const [name,label,group] of MODULE_CATALOG){
+    if(!name.startsWith('KVPV_'))continue;
+    if(/(?:TQ|V)\d{2,}$|_V\d+$/.test(name))continue; // legacy versioned sub-modules hidden
+    const mod=W[name];
     if(!mod||typeof mod!=='object')continue;
-    out.push({name,group:modulePanelGroup(name),locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:typeof mod.start!=='function'&&typeof mod.stop!=='function'});}}catch(_){}
+    const toggleable=['start','stop','setEnabled','enable','disable'].some(k=>typeof mod[k]==='function');
+    if(!toggleable&&!modulePanelLocked(name)&&!modulePanelManual(name))continue; // only real toggles shown
+    let st=null;try{st=typeof mod.status==='function'?mod.status():null;}catch(e){st={error:String(e?.message||e)};}
+    out.push({name,label,group,
+      runState:st?.error?'lỗi':(st?.enabled===false||st?.running===false?'rảnh':'đang chạy'),
+      reason:String(st?.reason||st?.error||'').slice(0,60),locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:!toggleable});}}catch(_){}
     return out;}
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
-    try{const mod=W[name];if(on&&typeof mod?.start==='function')mod.start();
-      if(!on&&typeof mod?.stop==='function')mod.stop();
-      const state=modulePanelState();state[name]=on===true;modulePanelSave(state);return true;}
+    try{const mod=W[name];
+      if(typeof mod?.setEnabled==='function')mod.setEnabled(on);
+      else if(on&&typeof mod?.start==='function')mod.start();
+      else if(on&&typeof mod?.enable==='function')mod.enable();
+      else if(!on&&typeof mod?.stop==='function')mod.stop();
+      else if(!on&&typeof mod?.disable==='function')mod.disable();
+      const state=modulePanelState();state[name]=on===true;
+      state.__log=[...(state.__log||[]),{name,on:on===true,at:Date.now()}].slice(-30);
+      modulePanelSave(state);return true;}
     catch(_){return false;}}
   function modulePanelGroupToggle(group,on){let n=0;
     for(const m of modulePanelList()){if(group!=='Tất cả'&&m.group!==group)continue;
       if(m.locked||m.manual||m.unsupported)continue;
       if(modulePanelToggle(m.name,on))n++;}
+    return n;}
+  const MODULE_PRESETS={'Train':['Combat','Companion','Farm/Boss','Scene','Popup/UI','Safety','Infra'],
+    'Boss':['Combat','Companion','Farm/Boss','Event','Scene','Popup/UI','Safety','Infra'],
+    'Daily':['Daily/Quest','Red-dot','Event','Economy','Scene','Popup/UI','Safety','Infra'],
+    'Treo đêm':['Combat','Companion','Farm/Boss','Daily/Quest','Scene','Popup/UI','Safety','Infra']};
+  function modulePanelPreset(name){const groups=MODULE_PRESETS[name];if(!groups)return 0;let n=0;
+    for(const m of modulePanelList()){if(m.locked||m.manual||m.unsupported)continue;
+      if(modulePanelToggle(m.name,groups.includes(m.group)))n++;}
     return n;}
   function modulePanelMount(){try{
     if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
@@ -2095,7 +2137,8 @@ __esmLocal2=plan;
     const list=W.document.createElement('div');list.style.cssText='max-height:42vh;overflow:auto;background:#fffdf4;border:1px solid #cbbf9a;border-radius:6px;padding:4px';panel.append(search,chips,list);
     let activeGroup='Tất cả';
     const render=()=>{list.textContent='';chips.textContent='';
-      const q=String(search.value||'').toLowerCase();
+      const normQ=v=>String(v||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/g,'d').replace(/Đ/g,'D').toLowerCase();
+      const q=normQ(search.value);
       const state=modulePanelState();const all=modulePanelList();
       const counts={};for(const m of all)counts[m.group]=(counts[m.group]||0)+1;
       for(const g of ['Tất cả',...MODULE_GROUPS.map(x=>x[0]),'Khác']){
@@ -2106,6 +2149,25 @@ __esmLocal2=plan;
           (activeGroup===g?'background:#2e7d32;color:#fff':'background:#e8dfc8;color:#1a1a1a');
         chip.addEventListener('click',()=>{activeGroup=g;render();});
         chips.append(chip);}
+      {const pbar=W.document.createElement('div');
+       pbar.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';
+       for(const pn of Object.keys(MODULE_PRESETS)){const pb=W.document.createElement('button');
+         pb.textContent='Preset '+pn;pb.style.cssText='font-size:11px;padding:2px 6px;cursor:pointer';
+         pb.addEventListener('click',()=>{modulePanelPreset(pn);render();});pbar.append(pb);}
+       const rb=W.document.createElement('button');rb.textContent='Về mặc định';
+       rb.style.cssText='font-size:11px;padding:2px 6px;cursor:pointer';
+       rb.addEventListener('click',()=>{const st=modulePanelState();
+         for(const k of Object.keys(st))if(!k.startsWith('__'))delete st[k];
+         st.__log=[...(st.__log||[]),{name:'__reset',on:true,at:Date.now()}].slice(-30);
+         modulePanelSave(st);
+         for(const m of modulePanelList())if(!m.locked&&!m.manual&&!m.unsupported)modulePanelToggle(m.name,true);
+         render();});
+       pbar.append(rb);list.append(pbar);
+       {const log=(state.__log||[]).slice(-3);
+        if(log.length){const ld=W.document.createElement('div');
+          ld.style.cssText='font-size:11px;color:#555;margin-bottom:6px';
+          ld.textContent='Nhật ký: '+log.map(e=>e.name.replace(/^KVPV_/,'')+' '+(e.on?'bật':'tắt')).join(' · ');
+          list.append(ld);}}}
       {const inGroup=all.filter(m=>activeGroup==='Tất cả'||m.group===activeGroup);
        const onCount=inGroup.filter(m=>m.locked||state[m.name]!==false).length;
        const bar=W.document.createElement('div');
@@ -2117,8 +2179,9 @@ __esmLocal2=plan;
        onBtn.addEventListener('click',()=>{modulePanelGroupToggle(activeGroup,true);render();});
        offBtn.addEventListener('click',()=>{modulePanelGroupToggle(activeGroup,false);render();});
        bar.append(info,onBtn,offBtn);list.append(bar);}
-      for(const m of all){if(activeGroup!=='Tất cả'&&m.group!==activeGroup)continue;
-        if(q&&!m.name.toLowerCase().includes(q))continue;
+      const pinned=new Set(state.__pin||[]);
+      for(const m of [...all].sort((a,b)=>(pinned.has(b.name)?1:0)-(pinned.has(a.name)?1:0))){if(activeGroup!=='Tất cả'&&m.group!==activeGroup)continue;
+        if(q&&!normQ(m.name+' '+m.group).includes(q))continue;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:3px 2px;color:#1a1a1a;opacity:1;border-bottom:1px solid #eee3c2';
         const box=W.document.createElement('input');box.type='checkbox';
@@ -2126,13 +2189,19 @@ __esmLocal2=plan;
         box.disabled=m.locked||m.manual||m.unsupported;
         box.addEventListener('change',()=>modulePanelToggle(m.name,box.checked));
         const label=W.document.createElement('span');
-        label.textContent=m.name.replace(/^KVPV_/,'')+' · '+m.runState+(m.reason?' ('+m.reason+')':'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ: không có start/stop)':'');
-        row.append(box,label);list.append(row);}};
+        label.textContent=(m.label||m.name.replace(/^KVPV_/,'').replace(/_/g,' '))+' · '+m.runState+(m.reason?' ('+m.reason+')':'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ: không có start/stop)':'');
+        const pin=W.document.createElement('button');pin.textContent=pinned.has(m.name)?'★':'☆';
+        pin.title='Ghim';pin.style.cssText='border:none;background:none;cursor:pointer;font-size:14px';
+        pin.addEventListener('click',ev=>{ev.preventDefault();const st=modulePanelState();
+          const arr=new Set(st.__pin||[]);arr.has(m.name)?arr.delete(m.name):arr.add(m.name);
+          st.__pin=[...arr];modulePanelSave(st);render();});
+        row.append(box,label,pin);list.append(row);}};
     search.addEventListener('input',render);
     const togglePanel=()=>{panel.style.display=panel.style.display==='none'?'block':'none';
       if(panel.style.display==='block')render();};
     btn.addEventListener('click',togglePanel);
-    W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();togglePanel();}});
+    if(!W.__KVPV_MODULE_PANEL_F9){W.__KVPV_MODULE_PANEL_F9=true;
+    W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();W.document?.getElementById('kvpv-module-panel-btn')?.click?.();}});}
     W.document.body.append(btn,panel);
     // Apply persisted off-states once at mount.
     const state=modulePanelState();
@@ -2140,7 +2209,7 @@ __esmLocal2=plan;
       try{W[m.name]?.stop?.();}catch(_){}
   }catch(_){}}
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
-    mount:modulePanelMount,state:modulePanelState,groupToggle:modulePanelGroupToggle});
+    mount:modulePanelMount,state:modulePanelState,groupToggle:modulePanelGroupToggle,preset:modulePanelPreset});
   modulePanelMount();
   initializeAutoPve();startFarOverlay();
 

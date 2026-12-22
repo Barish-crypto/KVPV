@@ -643,6 +643,10 @@ export function initialize(){
        if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))return null;
        // Trust gộp thấp (vòng 107): nhiều tín hiệu xấu cùng lúc.
        if(S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
+       {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+        if(vs.length>=3){const m=vs.reduce((a,b)=>a+b,0)/vs.length;
+         const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
+         if(med>0&&m/med>3)return null;}}
        {let t=1;if(status().signalHealth==='noisy')t-=0.4;
         if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)t-=0.2;
         if(t<0.5)return null;}
@@ -680,13 +684,36 @@ export function initialize(){
      trustChanges:S.journal.filter(j=>j.kind==='trust_changed').length,
      trustFlapping:S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      volatileArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
+     evSpread:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+       return vs.length>1?Math.max(...vs)-Math.min(...vs):0;})(),
+     evMean:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+       return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:0;})(),
+     evOutlier:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+       if(vs.length<3)return false;const m=vs.reduce((a,b)=>a+b,0)/vs.length;
+       return Math.max(...vs)>m*5;})(),
+     evJobs:jobs.filter(j=>j.learnedValue!==undefined).length,
+     evMedian:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined).sort((a,b)=>a-b);
+       return vs.length?vs[Math.floor(vs.length/2)]:0;})(),
+     evMedianOutlier:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined).sort((a,b)=>a-b);
+       if(vs.length<3)return false;const med=vs[Math.floor(vs.length/2)];
+       return med>0&&Math.max(...vs)>med*10;})(),
+     evSkew:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+       if(!vs.length)return 0;const m=vs.reduce((a,b)=>a+b,0)/vs.length;
+       const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
+       return med>0?m/med:0;})(),
+     evSkewHigh:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+       if(vs.length<3)return false;const m=vs.reduce((a,b)=>a+b,0)/vs.length;
+       const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
+       return med>0&&m/med>3;})(),
      trustLabel:(()=>{const t=(()=>{let x=1;if(status().signalHealth==='noisy')x-=0.4;
        if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))x-=0.4;
        if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)x-=0.2;
+       {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);if(vs.length>=3&&Math.max(...vs)>vs.reduce((a,b)=>a+b,0)/vs.length*5)x-=0.2;}
        return Math.max(0,x);})();return t>=0.8?'high':t>=0.5?'medium':'low';})(),
      trustScore:(()=>{let t=1;if(status().signalHealth==='noisy')t-=0.4;
        if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))t-=0.4;
        if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)t-=0.2;
+       {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);if(vs.length>=3&&Math.max(...vs)>vs.reduce((a,b)=>a+b,0)/vs.length*5)t-=0.2;}
        return Math.max(0,t);})(),
      // Anomaly lặp (vòng 96): đếm trong history, lặp nhiều = bình thường mới.
      anomalyCounts:(()=>{const c={};for(const h of S.perceptionHistory)for(const a of h.anomalies||[])c[a]=(c[a]||0)+1;return c;})(),
@@ -701,7 +728,11 @@ export function initialize(){
        ...(Object.values(S.arms).some(a=>(a.vol||0)>=1)?['drift']:[]),
        ...(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3?['meta']:[]),
        ...((S.perception?.anomalies||[]).includes('currency_decrease')?['currency']:[]),
-       ...((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved')?['contradiction']:[])],
+       ...((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved')?['contradiction']:[]),
+       ...(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+         if(vs.length<3)return [];const m=vs.reduce((a,b)=>a+b,0)/vs.length;
+         const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
+         return med>0&&m/med>3?['skew']:[];})()],
      goalPressure:(()=>{const gs=goalReport();if(!gs.length)return 0;
        return Math.min(1,gs.filter(g=>g.stale).length/gs.length);})(),
      // Tình huống túi đầy + daily chưa xong (vòng 61): bagAlert để
@@ -731,11 +762,12 @@ export function initialize(){
    add('events_capped',Object.values(S.events).every(e=>e.starts.length<=50));
    add('planner_feed_v1',plannerFeed([]).v===1);
    add('planner_alerts_bool',typeof plannerFeed([]).bagAlert==='boolean'&&typeof plannerFeed([]).hpAlert==='boolean');
-   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction'].includes(a)));
+   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction','skew'].includes(a)));
    add('feed_health_label',['ok','noisy','meta-shift','stale','contradiction'].includes(plannerFeed([]).feedHealth));
    add('network_skips_counted',Number.isFinite(S.networkSkips||0));
    add('arm_age_finite',Number.isFinite(plannerFeed([]).armAgeDays));
    add('trust_valid',['high','medium','low'].includes(plannerFeed([]).trustLabel));
+   add('ev_finite',Number.isFinite(plannerFeed([]).evSkew)&&Number.isFinite(plannerFeed([]).evMedian));
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({

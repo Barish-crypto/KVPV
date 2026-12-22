@@ -18,6 +18,7 @@ test('module toggle panel pins', () => {
   assert.match(src, /MODULE_GROUPS/);
   assert.match(src, /activeGroup/);
   assert.match(src, /Tất cả/);
+  assert.match(src, /legacy versioned/);
   assert.match(src, /Bật hết/);
   assert.match(src, /Tắt hết/);
   assert.match(src, /modulePanelGroupToggle/);
@@ -26,6 +27,20 @@ test('module toggle panel pins', () => {
   assert.match(src, /#f7f3e8/);
   assert.doesNotMatch(src, /rgba\(20,20,20/);
   assert.match(src, /không có start\/stop/);
+  assert.match(src, /__KVPV_MODULE_PANEL_F9/);
+  assert.match(src, /MODULE_PRESETS/);
+  assert.match(src, /Treo đêm/);
+  assert.match(src, /đang chạy/);
+  assert.match(src, /only real toggles shown/);
+  assert.match(src, /setEnabled/);
+  assert.match(src, /normQ/);
+  assert.match(src, /__pin/);
+  assert.match(src, /Về mặc định/);
+  assert.match(src, /__log/);
+  assert.match(src, /modulePanelKey/);
+  assert.match(src, /MODULE_CATALOG/);
+  assert.match(src, /Đánh quái/);
+  assert.doesNotMatch(src, /Object\.keys\(W\)\.sort\(\)/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

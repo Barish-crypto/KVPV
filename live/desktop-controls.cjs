@@ -16,7 +16,7 @@ const baseSchema={
  ...require('../windows-app/control-schema.json'),
  ...require('./dashboard-module-schema.json')
 };
-const esmManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../esm/manifest.json'),'utf8'));
+const esmManifest=JSON.parse(fs.readFileSync(path.join(__dirname,'../esm/manifest.json'),'utf8').replace(/^\uFEFF/, ''));
 const lifecycleSchema=Object.fromEntries(esmManifest.modules.flatMap(module=>{
  const functions=new Set(module.functions||[]);
  const apis=(module.apis||[]).filter(api=>
@@ -146,7 +146,7 @@ function readControlDocument(root,preserveInvalid=false){
  catch(error){if(error.code==='ENOENT')return {schema:1,actors:{}};throw error;}
  let stat;try{stat=fs.lstatSync(file);}catch(error){if(error.code==='ENOENT')return {schema:1,actors:{}};throw error;}
  if(!stat.isFile()||stat.isSymbolicLink()||stat.size>32768)throw Error('Desktop controls file is not a regular file or exceeds 32 KB');
- const doc=JSON.parse(fs.readFileSync(file,'utf8'));
+ const doc=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/, ''));
  if(doc?.schema!==1||!doc.actors||typeof doc.actors!=='object'||Array.isArray(doc.actors)||Object.keys(doc.actors).length>8)throw Error('Desktop controls file has an invalid schema');
  for(const [actor,profile]of Object.entries(doc.actors)){
   if(preserveInvalid)continue; // write path must not silently drop profiles it cannot validate

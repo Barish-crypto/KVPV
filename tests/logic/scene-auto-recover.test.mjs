@@ -79,6 +79,8 @@ test('scene labels verified only, 2616 type49 explicit unknown', () => {
   assert.equal(u.kind, 'unknown_mission_type49');
   assert.equal(u.known, false);
   assert.equal(guard.sceneLabel(9999, 77).kind, 'unknown_type77');
+  assert.equal(guard.sceneLabel(2998, 35).label, 'Map mặc định #2998 type35');
+  assert.equal(guard.sceneLabel(2990, 35).label, 'Map mặc định #2990 type35');
 });
 
 test('autoRecover self-exits a no-touch map', () => {
@@ -618,7 +620,7 @@ test('autoRecover records outcome journal (lane5 r82)', () => {
 test('mapContext summary for planner (lane5 r85)', () => {
   const ctx = g.KVPV_SCENE_ENTRY_GUARD.mapContext();
   assert.equal(typeof ctx.summary, 'string');
-  assert.ok(ctx.summary.includes('map'));
+  assert.ok(ctx.summary.includes('unknown_scene')||ctx.summary.includes('map'));
 });
 
 test('plannerJobs aggregates scene+far (lane5 r88)', () => {

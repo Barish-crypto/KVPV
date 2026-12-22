@@ -5,6 +5,7 @@ import {
   dedupeEvents, eventsFromFreezeHeal, eventsFromOpsState,
   eventsFromSpendHalt, regressionByBuild, shadowLearningFeed,
 } from '../../prototype/lane17-data/event-adapters.mjs';
+import { contextSnapshot, contextReport } from '../../prototype/lane17-data/event-adapters.mjs';
 import { demoInput, summarizeProgress } from '../../prototype/lane17-data/progress-ledger.mjs';
 
 const NOW = Date.parse('2026-12-20T12:00:00+07:00');
@@ -730,7 +731,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 9);
+  assert.equal(pack.version, 11);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -1109,12 +1110,12 @@ test('scenario session across reset: online hours split, not doubled', () => {
 
 test('integration pack v6 catalogs scenario confidence warnings', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 9);
+  assert.equal(pack.version, 11);
   assert.match(pack.api.scenarios, /confidence/);
 });
 
 test('integration pack v7 at round 100', () => {
-  assert.equal(buildIntegrationPack().version, 9);
+  assert.equal(buildIntegrationPack().version, 11);
 });
 
 test('scenario CSV future day warns clock skew', () => {
@@ -1201,7 +1202,7 @@ test('scenario forecast negative power days do not invert ETA range', () => {
 });
 
 test('integration pack v8 at round 110', () => {
-  assert.equal(buildIntegrationPack().version, 9);
+  assert.equal(buildIntegrationPack().version, 11);
 });
 
 test('scenario weekly brief empty CSV no undefined', () => {
@@ -1238,7 +1239,7 @@ test('scenario liveDebt summary counts by status', () => {
     { label: 'a', status: 'local' }, { label: 'b', status: 'pushed' },
     { label: 'c', status: 'pushed' }, { label: 'd', status: 'live-verified' },
   ] });
-  assert.deepEqual(json.liveDebtSummary, { local: 1, integrated: 0, pushed: 2, 'live-verified': 1, oldestOpenHours: null });
+  assert.deepEqual(json.liveDebtSummary, { local: 1, integrated: 0, pushed: 2, 'live-verified': 1, oldestOpenHours: null, overdue: 0 });
 });
 
 test('scenario verdict not stable while live debt open', () => {
@@ -1257,7 +1258,7 @@ test('scenario liveDebt duplicate label keeps highest status', () => {
 });
 
 test('integration pack v9 at round 118', () => {
-  assert.equal(buildIntegrationPack().version, 9);
+  assert.equal(buildIntegrationPack().version, 11);
 });
 
 test('scenario liveDebt since preserved', () => {
@@ -1292,4 +1293,88 @@ test('scenario liveDebt sorted oldest first', () => {
     { label: 'old', status: 'local', since: '2026-12-21T09:00:00+07:00' },
   ] });
   assert.equal(json.liveDebt[0].label, 'old');
+});
+
+test('scenario liveDebt over 24h flagged overdue', () => {
+  const brief = buildWeeklyBrief({ csv: '', now: Date.parse('2026-12-23T14:00:00+07:00'),
+    liveDebt: [{ label: 'a', status: 'pushed', since: '2026-12-22T09:00:00+07:00' }] });
+  assert.match(brief.text, /QUÁ HẠN/);
+});
+
+test('scenario liveDebt overdue count', () => {
+  const json = buildBriefJson({ csv: '', now: Date.parse('2026-12-23T14:00:00+07:00'), liveDebt: [
+    { label: 'a', status: 'pushed', since: '2026-12-22T09:00:00+07:00' },
+    { label: 'b', status: 'local', since: '2026-12-23T13:00:00+07:00' },
+  ] });
+  assert.equal(json.liveDebtSummary.overdue, 1);
+});
+
+test('scenario verdict states overdue debt count', () => {
+  const csv = 'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage\n2026-12-21,100,1000,0,100,95';
+  const brief = buildWeeklyBrief({ csv, now: Date.parse('2026-12-23T14:00:00+07:00'),
+    liveDebt: [{ label: 'a', status: 'pushed', since: '2026-12-22T09:00:00+07:00' }] });
+  assert.match(brief.verdict, /1 quá hạn/);
+});
+
+test('integration pack v10 at round 127', () => {
+  assert.equal(buildIntegrationPack().version, 11);
+});
+
+test('context snapshot 7 layers + missing report', () => {
+  const { snapshot, missing, completenessPct } = contextSnapshot({
+    character: { level: 90, power: 500000, hpPct: 100, bagFree: 12, knb: 0 },
+    map: { curSceneId: 2616, mapType: 'mission', lease: 'combat' },
+    remainingWork: [{ label: 'thí luyện', rank: 6, attemptsLeft: 3 }],
+  });
+  assert.equal(snapshot.map.mapId, 2616);
+  assert.equal(snapshot.remainingWork[0].label, 'thí luyện');
+  assert.ok(missing.includes('time.serverTime'));
+  assert.ok(missing.includes('party.altOnline'));
+  assert.ok(completenessPct < 100);
+  assert.match(contextReport({}), /Thiếu:/);
+  assert.match(contextReport({}), /chưa rõ/);
+});
+
+test('brief json carries context snapshot + missing', () => {
+  const json = buildBriefJson({ csv: '', context: { map: { mapId: 2998 } } });
+  assert.equal(json.context.snapshot.map.mapId, 2998);
+  assert.ok(json.context.missing.includes('character.level'));
+  assert.equal(buildBriefJson({ csv: '' }).context, null);
+});
+
+test('context empty remainingWork is known-done, missing is unknown', () => {
+  assert.match(contextReport({ remainingWork: [] }), /hết việc/);
+  assert.equal(contextSnapshot({ remainingWork: [] }).missing.includes('remainingWork.items'), false);
+  assert.equal(contextSnapshot({}).missing.includes('remainingWork.items'), true);
+});
+
+test('context stale flag from capturedAt', () => {
+  const now = Date.parse('2026-12-22T15:50:00+07:00');
+  assert.equal(contextSnapshot({ capturedAt: now - 300000 }, { now }).stale, true);
+  assert.equal(contextSnapshot({ capturedAt: now - 5000 }, { now }).stale, false);
+  assert.equal(contextSnapshot({}, { now }).stale, null);
+});
+
+test('context build mismatch flagged', () => {
+  assert.equal(contextSnapshot({ build: 'aaa' }, { expectedBuild: 'bbb' }).buildMismatch, true);
+  assert.equal(contextSnapshot({ build: 'bbb' }, { expectedBuild: 'bbb' }).buildMismatch, false);
+  assert.equal(contextSnapshot({}, { expectedBuild: 'bbb' }).buildMismatch, null);
+});
+
+test('context captured before 05:00 reset flagged', () => {
+  const now = Date.parse('2026-12-22T05:30:00+07:00');
+  assert.equal(contextSnapshot({ capturedAt: Date.parse('2026-12-22T04:30:00+07:00') }, { now }).beforeReset, true);
+  assert.equal(contextSnapshot({ capturedAt: Date.parse('2026-12-22T05:10:00+07:00') }, { now }).beforeReset, false);
+});
+
+test('integration pack v11 at round 134', () => {
+  assert.equal(buildIntegrationPack().version, 11);
+});
+
+test('context trust low when stale/missing', () => {
+  const now = Date.parse('2026-12-22T16:50:00+07:00');
+  const out = contextSnapshot({ capturedAt: now - 300000 }, { now });
+  assert.equal(out.trust, 'thấp');
+  assert.ok(out.trustReasons.includes('stale'));
+  assert.ok(out.trustReasons.includes('missing'));
 });

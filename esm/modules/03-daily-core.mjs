@@ -5459,7 +5459,7 @@ __esmLocal271=reset;
     releaseStaleJob();
     for(const k of Object.keys(blocks))if(blocks[k]<=now())delete blocks[k];
     const hong=job?.type==='honghoang'?hongData():null;
-    const rwItems=remainingWork().items.filter(i=>i.state==='actionable');
+    const rwAll=remainingWork().items,rwItems=rwAll.filter(i=>i.state==='actionable');
     const out={running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',
       hongHoangJob:hong?{
         step:job.step,count:hong.count,max:hong.max,
@@ -5509,7 +5509,7 @@ __esmLocal271=reset;
       unknownBlockingTimed:unknownSince.size>0&&rwItems.some(i=>i.rank===5&&i.slackMs<900000),
       timedCrossReset:rwItems.some(i=>i.rank===5&&i.deadlineAt>now()+((300-(vnClock().h*60+vnClock().min)+1440)%1440)*60000),
       redDotCooldownCount:Object.values(redDotNextAt).filter(v=>v>now()).length,
-      summary:`job=${job?.type||'none'} done=${Object.values(completed).reduce((a,b)=>a+b,0)} unknown=${unknownSince.size} urgent=${rwItems.filter(i=>i.slackMs<900000).length} timed=${rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||'none'} ghost=${ghostReleases} health=${unknownSince.size||Object.keys(watchdogFails).length||(job&&now()-job.started>300000)||rwItems.some(i=>i.slackMs<900000)?'warn':'ok'} drift=${serverMs()-Date.now()} unknown=${unknownSince.size} next=${rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||'none'} job=${job?.type||'none'} deferred=${deferredRedDotJob?.type||'none'} close=${((1020-(vnClock().h*60+vnClock().min)+1440)%1440)*60000} reset=${((300-(vnClock().h*60+vnClock().min)+1440)%1440)*60000} done=${Object.values(completed).reduce((a,b)=>a+b,0)} types=${Object.keys(completed).length} act=${rwItems.length}`,
+      summary:`job=${job?.type||'none'} done=${Object.values(completed).reduce((a,b)=>a+b,0)} unknown=${unknownSince.size} urgent=${rwItems.filter(i=>i.slackMs<900000).length} timed=${rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||'none'} ghost=${ghostReleases} health=${unknownSince.size||Object.keys(watchdogFails).length||(job&&now()-job.started>300000)||rwItems.some(i=>i.slackMs<900000)?'warn':'ok'} drift=${serverMs()-Date.now()} unknown=${unknownSince.size} next=${rwItems.filter(i=>i.rank===5).sort((a,b)=>a.deadlineAt-b.deadlineAt)[0]?.id||'none'} job=${job?.type||'none'} deferred=${deferredRedDotJob?.type||'none'} close=${((1020-(vnClock().h*60+vnClock().min)+1440)%1440)*60000} reset=${((300-(vnClock().h*60+vnClock().min)+1440)%1440)*60000} done=${Object.values(completed).reduce((a,b)=>a+b,0)} types=${Object.keys(completed).length} act=${rwItems.length} def=${rwAll.filter(i=>i.state==='deferred').length} rw=${rwAll.length} exc=${rwAll.filter(i=>i.state==='excluded').length}`,
       health:unknownSince.size||Object.keys(watchdogFails).length||(job&&now()-job.started>300000)||rwItems.some(i=>i.slackMs<900000)?'warn':'ok',
       nextDueInMs:Math.min(...Object.values(due).filter(v=>v>now()),Infinity)===Infinity?null:Math.min(...Object.values(due).filter(v=>v>now()))-now(),
       learnedJobs:learnedDuration.size,
@@ -5517,6 +5517,9 @@ __esmLocal271=reset;
       avgSuccessRate:successRate.size?Math.round([...successRate.values()].reduce((a,v)=>a+v.rate,0)/successRate.size*100)/100:null,
       successSamples:[...successRate.values()].reduce((a,v)=>a+v.n,0),
       actionableCount:rwItems.length,
+      deferredCount:rwAll.filter(i=>i.state==='deferred').length,
+      doneCount:rwAll.filter(i=>i.state==='done').length,
+      excludedCount:rwAll.filter(i=>i.state==='excluded').length,
       urgentCount:rwItems.filter(i=>i.slackMs<900000).length,
       infeasibleCount:rwItems.filter(i=>!i.feasible).length,
       timedOverlap:rwItems.filter(i=>i.rank===5).length,

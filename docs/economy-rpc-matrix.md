@@ -504,3 +504,43 @@ Hints vòng 134-136 chờ tích hợp.
 ## Tình huống 138
 
 Không kho chung, không mở túi KNB.
+
+## Tình huống 139
+
+Mở rộng túi KNB: không.
+
+## Tình huống 140
+
+oneKeyDelete: không xoá thư chưa nhận.
+
+## Tổng kết 140 vòng
+
+Pin 54/54, hints 15 trường.
+
+## Tình huống 142
+
+Claim thư theo hạn hết hạn trước.
+
+## Tình huống 143
+
+Thư bồi thường: claim, không mở hộp chọn.
+
+## Tình huống 144
+
+Lợi đấu giá qua thư: claim, không vào panel.
+
+## Tình huống 145
+
+Không sell NPC, dung luyện guard.
+
+## Tình huống 146
+
+Phân giải: không tự làm.
+
+## Tình huống 147
+
+Bảo đảm cường hoá KNB: không.
+
+## Tình huống 148
+
+Chuyển cường hoá: không tự làm.

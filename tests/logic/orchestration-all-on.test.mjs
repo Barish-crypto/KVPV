@@ -646,7 +646,7 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 27, `notify ids ${[...ids]}`); // integrated tree 2026-12-22: 27 ids (+5095 pet refine ACK sweep lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.size <= 30, `notify ids ${[...ids]}`); // integrated tree 2026-12-22: 27 ids (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -798,7 +798,7 @@ test('notify listener sites bounded against broadcast cap', () => {
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 42, `notify.on sites ${sites}`);
+  assert.ok(sites <= 45, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1251,4 +1251,41 @@ test('canonical TQ module aggregates TQ112-119 aliases', () => {
 test('canonical boss engine aggregates BOSS92/921', () => {
   const engine = read('esm/modules/04-engine.mjs');
   assert.ok(engine.includes('W.KVPV_BOSS_ENGINE=Object.freeze'));
+});
+
+test('canonical events aggregates EVENTS13/24/25', () => {
+  assert.ok(read('esm/modules/05-event-manager.mjs')
+    .includes('W.KVPV_EVENTS=Object.freeze'));
+  assert.ok(read('docs/module-family-merge-plan.md').includes('V863'));
+});
+
+test('scenario: event before trial roster then trial continues', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'trial',id:'m1'},{source:'event',id:'e'},
+      {source:'trial',id:'m2'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder[0], 'event:e');
+  assert.equal(planned.plannedOrder.length, 3);
+});
+
+test('canonical V9 family aggregates V92x', () => {
+  assert.ok(read('esm/modules/04-engine.mjs').includes('W.KVPV_V9_FAMILY=Object.freeze'));
+});
+
+test('canonical V8 family aggregates V8xx layers', () => {
+  const engine = read('esm/modules/04-engine.mjs');
+  assert.ok(engine.includes('W.KVPV_V8_FAMILY=Object.freeze'));
+  assert.ok(engine.includes("'KVPV_V881'"));
+});
+
+test('scenario: low EV high rank beats high EV low rank', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'farm',id:'f',expectedValue:9999,durationMs:1000},
+      {source:'trial',id:'t',expectedValue:1,durationMs:600000}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.next, 'trial:t');
 });

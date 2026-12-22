@@ -423,7 +423,7 @@ test('item planner: slackMs + feasible từ deadline/release/duration', () => {
 
 test('status: urgentCount/minSlackMs từ remainingWork actionable', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /const rwItems=remainingWork\(\)\.items\.filter\(i=>i\.state==='actionable'\);/);
+  assert.match(fn, /rwItems=rwAll\.filter\(i=>i\.state==='actionable'\)/);
   assert.match(fn, /urgentCount:rwItems\.filter\(i=>i\.slackMs<900000\)\.length,/);
   assert.match(fn, /minSlackMs:rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.slackMs\)\):null,/);
 });
@@ -618,7 +618,38 @@ test('tình huống daily idle còn việc: status actionableCount', () => {
 
 test('summary thêm act', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /types=\$\{Object\.keys\(completed\)\.length\} act=\$\{rwItems\.length\}`/);
+  assert.match(fn, /types=\$\{Object\.keys\(completed\)\.length\} act=\$\{rwItems\.length\} def=/);
+});
+
+test('tình huống quest kẹt remainingWork: status deferredCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /const rwAll=remainingWork\(\)\.items,rwItems=rwAll\.filter\(i=>i\.state==='actionable'\);/);
+  assert.match(fn, /deferredCount:rwAll\.filter\(i=>i\.state==='deferred'\)\.length,/);
+});
+
+test('summary thêm def', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /act=\$\{rwItems\.length\} def=\$\{rwAll\.filter\(i=>i\.state==='deferred'\)\.length\} rw=/);
+});
+
+test('tình huống lease daily bị cướp: status doneCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /doneCount:rwAll\.filter\(i=>i\.state==='done'\)\.length,/);
+});
+
+test('summary thêm rw', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /def=\$\{rwAll\.filter\(i=>i\.state==='deferred'\)\.length\} rw=\$\{rwAll\.length\} exc=/);
+});
+
+test('tình huống reset sát: status excludedCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /excludedCount:rwAll\.filter\(i=>i\.state==='excluded'\)\.length,/);
+});
+
+test('summary thêm exc', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rw=\$\{rwAll\.length\} exc=\$\{rwAll\.filter\(i=>i\.state==='excluded'\)\.length\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

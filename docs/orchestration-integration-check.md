@@ -66,3 +66,7 @@ Live verify still owed.
 ## Round 90 summary
 
 90 rounds, harness 85 tests. Live verify still owed.
+
+## Round 100 summary
+
+100 rounds, harness 94 tests, 5 canonical families. Live verify owed.

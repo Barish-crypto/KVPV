@@ -380,3 +380,11 @@ Vòng 120–121 tình huống: tuổi nợ live trong brief text;
 oldestOpenHours trong summary.
 Vòng 122–123 tình huống: since tương lai tuổi kẹp 0;
 liveDebt sắp nợ cũ nhất trước.
+Vòng 124–125 tình huống: nợ live >=24h gắn QUÁ HẠN + đếm overdue.
+Vòng 126–127: verdict nêu nợ quá hạn; pack v10.
+Vòng 128–129 context 7 lớp (Abigail 15:16 VN): contextSnapshot/
+contextReport + brief JSON context, báo thiếu từng trường.
+Vòng 130–131: remainingWork rỗng=hết việc, thiếu=chưa rõ;
+context capturedAt/age/stale.
+Vòng 132–133: context buildMismatch; beforeReset qua reset 05:00.
+Vòng 134–135: pack v11; context trust/trustReasons.

@@ -596,3 +596,32 @@ test('selector notify pin', async () => {
   const { api } = await initCompanion({});
   assert.ok(api.contextDiag());
 });
+
+test('transform energy pin', () => {
+  assert.match(transformSrc, /strength|energy/);
+});
+
+test('pet basic pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /8012/);
+});
+
+test('fuwa basic pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /5611/);
+});
+
+test('mansion basic pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /mansion/);
+});
+
+test('cloak basic pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /cloak/);
+});
+
+test('warcraft basic pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /warcraft/);
+});

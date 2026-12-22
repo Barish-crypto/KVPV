@@ -891,10 +891,10 @@ __esmLocal46=start;
   W.KVPV_DAILY_TRIAL=Object.freeze({start,stop,status,hasPriority,sync,cancelNoTouch,
     // Full status also builds candidates() + cheerData(); probes only need
     // inFlight/phase/nextAction.
-    statusLite(){const planned=nextAction();return {enabled:C.enabled,phase:S.phase,
+    statusLite(){const planned=nextAction(),remainingMaps=candidates().filter(d=>d.remaining>0).length;return {enabled:C.enabled,phase:S.phase,remainingMaps,summary:`trial remaining=${remainingMaps} next=${planned.d?.id??'none'} phase=${S.phase} reason=${S.reason}`,
       reason:S.reason,inFlight:!!S.pending,pending:S.pending?{id:S.pending.id,kind:S.pending.kind}:null,
       knbInspireAllowed:false,
-      nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,
+      nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,nextActionId:planned.d?.id??null,
       firstExcluded:planned.firstExcluded};},
 
     _handoff:__captureESMFunction((__esmLocal47=(()=>({day:S.day,sent:[...S.sent],entries:S.entries,returns:S.returns,sweepRequests:S.sweepRequests,sweepConfirmed:S.sweepConfirmed,confirmedSweepCost:S.confirmedSweepCost,entryAttempts:{...S.entryAttempts},entryNextAt:{...S.entryNextAt},entryTimeouts:{...S.entryTimeouts},lastFailure:S.lastFailure,lastScroll:S.lastScroll,scrollDone:[...S.scrollDone].slice(-50)}))),"_handoff")});start();

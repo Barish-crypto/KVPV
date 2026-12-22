@@ -926,3 +926,39 @@ test('vòng 188: nhóm user 7 anchor lớn nhất', () => {
   const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
   assert.equal(ANCHOR_GROUPS.user.length, 7);
 });
+
+test('vòng 189: nhóm panel 4 anchor', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.equal(ANCHOR_GROUPS.panel.length, 4);
+});
+
+test('vòng 191: nhóm bag 4 anchor', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.equal(ANCHOR_GROUPS.bag.length, 4);
+});
+
+test('vòng 192: nhóm role 5 anchor', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.equal(ANCHOR_GROUPS.role.length, 5);
+});
+
+test('vòng 193: tổng anchor nhóm = 26', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  const total = Object.values(ANCHOR_GROUPS).reduce((a,v)=>a+v.length,0);
+  assert.equal(total, 26);
+});
+
+test('vòng 194: anchor không trùng', () => {
+  const { ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.equal(new Set(ANCHORS).size, ANCHORS.length);
+});
+
+test('vòng 195: bare không trùng', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  assert.equal(new Set(BARE_CONTRACTS).size, BARE_CONTRACTS.length);
+});
+
+test('vòng 196: aux không trùng', () => {
+  const { AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.equal(new Set(AUX_ANCHORS).size, AUX_ANCHORS.length);
+});

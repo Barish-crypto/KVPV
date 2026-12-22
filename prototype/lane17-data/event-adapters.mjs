@@ -468,7 +468,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 9;
+export const INTEGRATION_VERSION = 11;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -553,7 +553,7 @@ export function buildIntegrationPack() {
       ranks: 'rankDeltas — leo/tụt hạng theo module bounded 16',
       attendance: 'attendanceRate(csv) — chuyên cần từ độ phủ sổ',
       planner: 'plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)',
-      scenarios: 'confidence + cảnh báo tình huống v68-117 + liveDebt: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
+      scenarios: 'confidence + cảnh báo tình huống v68-133 + liveDebt + context 7 lớp: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
       principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [
@@ -1046,12 +1046,14 @@ export function buildWeeklyBrief({ csv = '', snapshot = null, powerTarget = null
   const streaks = detectStreaks(csv, { delimiter });
   const attendance = attendanceRate(csv, { delimiter });
   const openDebt = debt.filter((d) => d.status !== 'live-verified').length;
+  const overdueDebt = debt.filter((d) => d.status !== 'live-verified' && d.since
+    && now - Date.parse(d.since) >= 24 * 3600000).length;
   const verdict = trend.days === 0
     ? 'Chưa có dữ liệu sổ ngày — chưa báo cáo được.'
     : trend.warnings.length
       ? `Có ${trend.warnings.length} cảnh báo tụt trong ${trend.windowDays} ngày gần nhất.`
       : openDebt
-        ? `Số liệu ${trend.windowDays} ngày không tụt, nhưng còn ${openDebt} nợ chưa kiểm chứng live — chưa gọi là ổn.`
+        ? `Số liệu ${trend.windowDays} ngày không tụt, nhưng còn ${openDebt} nợ chưa kiểm chứng live${overdueDebt ? ` (${overdueDebt} quá hạn)` : ''} — chưa gọi là ổn.`
         : `Ổn định ${trend.windowDays} ngày gần nhất, không tụt đáng kể.`;
   const text = [
     `📊 Báo cáo tuần KVPV (sổ ${trend.days} ngày, tới ${trend.latest?.day ?? 'chưa rõ'})`,
@@ -1066,15 +1068,16 @@ export function buildWeeklyBrief({ csv = '', snapshot = null, powerTarget = null
     forecast.text,
     debt.length ? `Nợ kiểm chứng live (${debt.length}): ${debt.map((d) => {
       const ageH = d.since ? Math.max(0, Math.round((now - Date.parse(d.since)) / 360000) / 10) : null;
-      return `${d.label} [${d.status}${ageH !== null ? `, ${ageH}h` : ''}]`;
+      return `${d.label} [${d.status}${ageH !== null ? `, ${ageH}h${ageH >= 24 && d.status !== 'live-verified' ? ' QUÁ HẠN' : ''}` : ''}]`;
     }).join('; ')}` : '',
   ].filter(Boolean).join('\n');
-  const liveDebtSummary = { local: 0, integrated: 0, pushed: 0, 'live-verified': 0, oldestOpenHours: null };
+  const liveDebtSummary = { local: 0, integrated: 0, pushed: 0, 'live-verified': 0, oldestOpenHours: null, overdue: 0 };
   for (const item of debt) {
     liveDebtSummary[item.status] += 1;
     if (item.status !== 'live-verified' && item.since) {
       const ageH = Math.max(0, Math.round((now - Date.parse(item.since)) / 360000) / 10);
       liveDebtSummary.oldestOpenHours = Math.max(liveDebtSummary.oldestOpenHours ?? 0, ageH);
+      if (ageH >= 24) liveDebtSummary.overdue += 1;
     }
   }
   return { verdict, health, healthDelta: delta, trend, anomaly, streaks, attendance, forecast, liveDebt: debt, liveDebtSummary, text };
@@ -1212,7 +1215,7 @@ export function healthScore(csv, { delimiter = ',', weights = DEFAULT_HEALTH_WEI
 // Brief dạng máy đọc (vòng 21): cùng nội dung brief tuần nhưng
 // JSON phẳng cho dashboard/làn khác tiêu thụ, version hoá để đổi
 // schema không vỡ consumer. Chỉ số chưa rõ là null.
-export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds, plannerSamples = null, liveDebt = [] } = {}) {
+export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, now = Date.now(), delimiter = ',', weights, thresholds, anomalyThreshold, adaptiveThresholds, plannerSamples = null, liveDebt = [], context = null } = {}) {
   const brief = buildWeeklyBrief({ csv, snapshot, powerTarget, now, delimiter, weights, thresholds, anomalyThreshold, adaptiveThresholds, liveDebt });
   return {
     version: 1,
@@ -1237,6 +1240,7 @@ export function buildBriefJson({ csv = '', snapshot = null, powerTarget = null, 
     planner: plannerSamples ? plannerScorecard(plannerSamples) : null,
     liveDebt: brief.liveDebt,
     liveDebtSummary: brief.liveDebtSummary,
+    context: context ? contextSnapshot(context) : null,
     forecast: {
       confidence: brief.forecast.confidence,
       nextLevel: brief.forecast.nextLevel,
@@ -1555,6 +1559,81 @@ export function unknownSnapshotFields(snapshots = []) {
   }
   return Object.entries(counts).map(([field, count]) => ({ field, count }))
     .sort((a, b) => b.count - a.count || a.field.localeCompare(b.field)).slice(0, 32);
+}
+
+// Context 7 lớp dùng chung planner+panel (Abigail 2026-12-22 15:16 VN):
+// nhân vật/map/thời gian/việc còn lại/acc phụ/rủi ro/học. Chỉ chuẩn hoá+đo
+// thiếu, không ra lệnh xếp việc (làn 21 xếp), không bịa giá trị thiếu.
+export const CONTEXT_LAYERS = ['character', 'map', 'time', 'remainingWork', 'party', 'risk', 'learning'];
+const CONTEXT_FIELDS = {
+  character: ['level', 'power', 'hpPct', 'bagFree', 'knb'],
+  map: ['mapId', 'mapType', 'lease'],
+  time: ['serverTime', 'nextResetAt', 'nextEventAt'],
+  remainingWork: ['items'],
+  party: ['mainOnline', 'altOnline'],
+  risk: ['spendHalt', 'noTouch'],
+  learning: ['confirmed', 'failed'],
+};
+function ctxNum(v) { return typeof v === 'number' && Number.isFinite(v) ? v : null; }
+export function contextSnapshot(input = {}, { now = Date.now(), staleMs = 60000, expectedBuild = null } = {}) {
+  const src = input && typeof input === 'object' ? input : {};
+  const character = src.character ?? {};
+  const map = src.map ?? {};
+  const time = src.time ?? {};
+  const work = Array.isArray(src.remainingWork) ? src.remainingWork.slice(0, 64) : null;
+  const party = src.party ?? {};
+  const risk = src.risk ?? {};
+  const learning = src.learning ?? {};
+  const snapshot = {
+    character: { level: ctxNum(character.level), power: ctxNum(character.power),
+      hpPct: ctxNum(character.hpPct), bagFree: ctxNum(character.bagFree), knb: ctxNum(character.knb) },
+    map: { mapId: ctxNum(map.mapId ?? map.curSceneId), mapType: typeof map.mapType === 'string' ? map.mapType.slice(0, 64) : null,
+      lease: typeof map.lease === 'string' ? map.lease.slice(0, 64) : null },
+    time: { serverTime: ctxNum(time.serverTime), nextResetAt: ctxNum(time.nextResetAt), nextEventAt: ctxNum(time.nextEventAt) },
+    remainingWork: work === null ? null : work.map((w) => ({
+      label: String(w?.label ?? '').slice(0, 120), rank: ctxNum(w?.rank),
+      attemptsLeft: ctxNum(w?.attemptsLeft), reason: typeof w?.reason === 'string' ? w.reason.slice(0, 120) : null,
+    })).filter((w) => w.label),
+    party: { mainOnline: typeof party.mainOnline === 'boolean' ? party.mainOnline : null,
+      altOnline: typeof party.altOnline === 'boolean' ? party.altOnline : null },
+    risk: { spendHalt: typeof risk.spendHalt === 'boolean' ? risk.spendHalt : null,
+      noTouch: Array.isArray(risk.noTouch) ? risk.noTouch.slice(0, 16).map((x) => String(x).slice(0, 64)) : null },
+    learning: { confirmed: ctxNum(learning.confirmed), failed: ctxNum(learning.failed) },
+  };
+  const missing = [];
+  for (const layer of CONTEXT_LAYERS) {
+    for (const field of CONTEXT_FIELDS[layer]) {
+      const value = field === 'items' ? snapshot.remainingWork : snapshot[layer]?.[field];
+      if (value === null || value === undefined) missing.push(`${layer}.${field}`);
+    }
+  }
+  const total = Object.values(CONTEXT_FIELDS).flat().length;
+  const capturedAt = ctxNum(src.capturedAt);
+  const ageMs = capturedAt === null ? null : Math.max(0, now - capturedAt);
+  const result = { snapshot, missing, completenessPct: Math.round(((total - missing.length) / total) * 100),
+    capturedAt, ageMs, stale: ageMs === null ? null : ageMs > staleMs,
+    build: typeof src.build === 'string' ? src.build.slice(0, 32) : null,
+    buildMismatch: expectedBuild && typeof src.build === 'string' ? src.build !== expectedBuild : null,
+    beforeReset: capturedAt === null ? null : gameDayStart(capturedAt) !== gameDayStart(now) };
+  const reasons = [];
+  if (result.stale) reasons.push('stale');
+  if (result.buildMismatch) reasons.push('build-mismatch');
+  if (result.beforeReset) reasons.push('before-reset');
+  if (missing.length) reasons.push('missing');
+  result.trust = reasons.length ? 'thấp' : 'cao';
+  result.trustReasons = reasons;
+  return result;
+}
+export function contextReport(input = {}) {
+  const { snapshot, missing, completenessPct, stale, ageMs } = contextSnapshot(input);
+  const work = snapshot.remainingWork;
+  const lines = [
+    `Context ${completenessPct}% đủ (${missing.length} thiếu)`,
+    work === null ? 'Việc còn lại: chưa rõ (thiếu remainingWork)' : work.length === 0 ? 'Việc còn lại: hết việc (rỗng, đã biết)' : `Việc còn lại: ${work.length}`,
+    missing.length ? `Thiếu: ${missing.join(', ')}` : 'Không thiếu context.',
+    stale === null ? 'Độ tươi: chưa rõ (thiếu capturedAt)' : stale ? `Độ tươi: CŨ ${Math.round(ageMs / 1000)}s` : 'Độ tươi: mới',
+  ];
+  return lines.join('\n');
 }
 
 // CLI: node prototype/lane17-data/event-adapters.mjs <file.json>

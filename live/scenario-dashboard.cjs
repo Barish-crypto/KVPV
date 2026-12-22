@@ -26,7 +26,7 @@ function validate(config) {
 }
 
 function read(root = DEFAULT_ROOT) {
-  return validate(JSON.parse(fs.readFileSync(configPath(root), 'utf8')));
+  return validate(JSON.parse(fs.readFileSync(configPath(root), 'utf8').replace(/^\uFEFF/, '')));
 }
 
 function scenarioState(root = DEFAULT_ROOT) {
@@ -93,7 +93,7 @@ function apply(root, mutate, options = {}) {
   let originalGenerated = null;
   try { originalGenerated = fs.readFileSync(generatedFile, 'utf8'); } catch (_) {}
 
-  const config = validate(JSON.parse(originalConfig));
+  const config = validate(JSON.parse(originalConfig.replace(/^\uFEFF/, '')));
   mutate(config);
   validate(config);
   restoreFile(configFile, JSON.stringify(config, null, 2) + '\n');

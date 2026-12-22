@@ -59,7 +59,7 @@ async function main(){
    const artifact=record(root,digest);
    console.log('BUILT '+artifact.build);return;
 
-  }finally{try{const j=JSON.parse(fs.readFileSync(lock,'utf8'));if(Number(j.pid)===process.pid)fs.unlinkSync(lock);}catch(_){}}
+  }finally{try{const j=JSON.parse(fs.readFileSync(lock,'utf8').replace(/^\uFEFF/, ''));if(Number(j.pid)===process.pid)fs.unlinkSync(lock);}catch(_){}}
 
  }
 

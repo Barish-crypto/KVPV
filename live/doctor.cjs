@@ -141,7 +141,7 @@ if (process.platform === 'win32') {
     const userData = path.join(process.env.LOCALAPPDATA || '', 'Google', 'Chrome', 'User Data');
     const expected = path.join(ROOT, 'edge-addon');
     let expectedId = null;
-    try { expectedId = extensionIdFromKey(JSON.parse(fs.readFileSync(path.join(expected, 'manifest.json'), 'utf8')).key); } catch (_) {}
+    try { expectedId = extensionIdFromKey(JSON.parse(fs.readFileSync(path.join(expected, 'manifest.json'), 'utf8').replace(/^\uFEFF/, '')).key); } catch (_) {}
     const loaded = [];
     for (const name of fs.readdirSync(userData)) {
       if (name !== 'Default' && !/^Profile \d+$/.test(name)) continue;

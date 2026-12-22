@@ -31,7 +31,7 @@ class KvpvNativeHost {
       Console.InputEncoding=new System.Text.UTF8Encoding(false);
       Console.OutputEncoding=new System.Text.UTF8Encoding(false);
       string dir=AppDomain.CurrentDomain.BaseDirectory;
-      string node=File.ReadAllText(Path.Combine(dir,"node-path.txt")).Trim('\uFEFF',' ','\r','\n','\t');
+      string node=File.ReadAllText(Path.Combine(dir,"node-path.txt")).Trim('\uFEFF',' ','\r','\n','\t').Replace("\0","");
       // node-path.txt is a plain text file next to the exe; never spawn
       // whatever it says blindly. Only a local, absolute path to a real
       // node.exe is acceptable (install.ps1 writes Get-Command node's path).

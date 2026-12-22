@@ -2348,3 +2348,177 @@ test('qa round128: Thien Quan currentRank 5 hold is fine', () => {
     assert.ok(!kinds.includes('thienquan_current_rank_default'), kinds.join(','));
   }
 });
+
+test('qa round129: appearance no-touch opened is caught', () => {
+  for (const lastReason of ['appearance_upgrade_auto', 'breeding_auto', 'illusion_auto']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('appearance_no_touch_opened'), kinds.join(','));
+  }
+});
+
+test('qa round129: trial roster without appearance is fine', () => {
+  for (const lastReason of ['trial_roster_enter', 'casting', 'hold_position']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('appearance_no_touch_opened'), kinds.join(','));
+  }
+});
+
+test('qa round130: arbitrate caller missing is caught', () => {
+  for (const lastReason of ['arbitrate_caller_missing', 'no_arbitrate_caller', 'unarbitrated_yield']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('arbitrate_caller_missing'), kinds.join(','));
+  }
+});
+
+test('qa round130: arbitrated hold is fine', () => {
+  for (const lastReason of ['arbitrate_hold', 'planner_hold', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('arbitrate_caller_missing'), kinds.join(','));
+  }
+});
+
+test('qa round131: currentRank unclamped is caught', () => {
+  for (const currentRank of [-1, 999]) {
+    const kinds = plannerClassify({ __planner: { decisions: [
+      { signal: 'daily', rank: 30, action: 'hold', progressing: true, currentRank }
+    ]}});
+    assert.ok(kinds.includes('current_rank_unclamped'), kinds.join(','));
+  }
+});
+
+test('qa round131: currentRank clamped is fine', () => {
+  for (const currentRank of [0, 5, 40, 50]) {
+    const kinds = plannerClassify({ __planner: { decisions: [
+      { signal: 'daily', rank: 30, action: 'hold', progressing: true, currentRank }
+    ]}});
+    assert.ok(!kinds.includes('current_rank_unclamped'), kinds.join(','));
+  }
+});
+
+test('qa round132: planner learn lost or broken called is caught', () => {
+  for (const lastReason of ['planner_learn_lost_reload', 'planner_broken_called', 'planner_breaker_missing']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_learn_lost_or_broken'), kinds.join(','));
+  }
+});
+
+test('qa round132: planner learn surviving is fine', () => {
+  for (const lastReason of ['planner_learn_restored', 'planner_breaker_open', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_learn_lost_or_broken'), kinds.join(','));
+  }
+});
+
+test('qa round133: planner farm before big event is caught', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'farm', state: 'actionable', rank: 40, reason: 'train', slackMs: 3600000 },
+    { id: 'big_event', state: 'actionable', rank: 5, reason: 'window_open', slackMs: 600000 }
+  ]}});
+  assert.ok(kinds.includes('planner_farm_before_big_event'), kinds.join(','));
+});
+
+test('qa round133: big event before farm is fine', () => {
+  const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+    { id: 'big_event', state: 'actionable', rank: 5, reason: 'window_open', slackMs: 600000 },
+    { id: 'farm', state: 'actionable', rank: 40, reason: 'train', slackMs: 3600000 }
+  ]}});
+  assert.ok(!kinds.includes('planner_farm_before_big_event'), kinds.join(','));
+});
+
+test('qa round134: planner unknown ids counted used is caught', () => {
+  for (const lastReason of ['planner_unknown_ids_used', 'planner_empty_used', 'planner_used_unknown']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_unknown_ids_counted_used'), kinds.join(','));
+  }
+});
+
+test('qa round134: planner fallback is fine', () => {
+  for (const lastReason of ['planner_fallback_unknown', 'planner_fallback_empty', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_unknown_ids_counted_used'), kinds.join(','));
+  }
+});
+
+test('qa round135: planner omit high-rank job is caught', () => {
+  for (const lastReason of ['planner_omit_high_rank', 'planner_dropped_high_rank', 'high_rank_omitted']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_omit_high_rank_job'), kinds.join(','));
+  }
+});
+
+test('qa round135: planner append band-sort is fine', () => {
+  for (const lastReason of ['planner_appended_band_sorted', 'planner_complete', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_omit_high_rank_job'), kinds.join(','));
+  }
+});
+
+test('qa round136: smelt explicit rank demoted is caught', () => {
+  for (const lastReason of ['smelt_rank_demoted', 'smelt_file_rank', 'rank_null_safety']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('smelt_explicit_rank_demoted'), kinds.join(','));
+  }
+});
+
+test('qa round136: smelt rank7 kept is fine', () => {
+  for (const lastReason of ['smelt_rank7_kept', 'smelt_bag_full', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('smelt_explicit_rank_demoted'), kinds.join(','));
+  }
+});
+
+test('qa round137: planner flood uncapped is caught', () => {
+  for (const lastReason of ['planner_flood_hang', 'planner_uncapped_input', 'planner_huge_id_learn']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_flood_uncapped'), kinds.join(','));
+  }
+});
+
+test('qa round137: planner capped is fine', () => {
+  for (const lastReason of ['planner_capped_512', 'planner_id_capped', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_flood_uncapped'), kinds.join(','));
+  }
+});
+
+test('qa round138: planner duration poisoned is caught', () => {
+  for (const lastReason of ['planner_duration_poison', 'planner_undefined_key', 'ewma_unclamped_sleep']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_duration_poisoned'), kinds.join(','));
+  }
+});
+
+test('qa round138: planner duration clamped is fine', () => {
+  for (const lastReason of ['planner_duration_clamped_2h', 'planner_id_guarded', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_duration_poisoned'), kinds.join(','));
+  }
+});
+
+test('qa round139: planner nonfinite plan is caught', () => {
+  for (const lastReason of ['planner_nan_plan', 'planner_infinity_ev', 'plan_nonfinite']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_nonfinite_plan'), kinds.join(','));
+  }
+});
+
+test('qa round139: planner finite plan is fine', () => {
+  for (const lastReason of ['planner_finite_clamped', 'plan_finite', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_nonfinite_plan'), kinds.join(','));
+  }
+});
+
+test('qa round140: planner aging out of range is caught', () => {
+  for (const lastReason of ['aging_out_of_range', 'waiting_since_future_aging', 'negative_ev_beats_positive']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('planner_aging_out_of_range'), kinds.join(','));
+  }
+});
+
+test('qa round140: planner aging clamped is fine', () => {
+  for (const lastReason of ['aging_clamped_1_1_5', 'positive_ev_wins', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('planner_aging_out_of_range'), kinds.join(','));
+  }
+});

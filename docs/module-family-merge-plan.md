@@ -22,3 +22,22 @@ global instead of editing one module. Debt, not design.
 4. V9xx -> KVPV_V9 canonical; V8xx last (largest, cross-module).
 Each step: pin behavior before/after, keep alias one release,
 remove alias only when grep shows zero readers.
+
+## V-family verdict (2026-12-22, Abigail panel question)
+Why added: each V8.x/V9.x layer was a feature plugin registering
+tasks into the V8 queue (equip-best V82, free rewards V83/V84/V85,
+quest/chest V86, Co Bao V863/V864, ... TQ dodge/telegraph/kite
+TQ112-119). Layered because each fix shipped as a new global
+instead of editing the previous layer.
+
+| Family | Function | Verdict |
+|---|---|---|
+| V8 core + V81-V86 | queue + equip/rewards/quest plugins | KEEP, canonical KVPV_V8 |
+| V861-V881 | feature layers (Co Bao, coverage, reports, strength...) | KEEP code, hide from panel, alias under V8 |
+| V863 | legacy Co Bao, manual-only, V864 owns flow | HIDE panel; remove code only after live check |
+| V9/V92x | tower/boss/event layers | KEEP, canonical KVPV_V9 |
+| TQ112-119 | dodge/telegraph/geometry/kite/tune | MERGED canonical KVPV_TQ |
+| BOSS92/921 | boss engine layers | MERGED canonical KVPV_BOSS_ENGINE |
+| EVENTS9/13/24/25 | event managers | MERGE canonical KVPV_EVENTS |
+None is dead code: all register tasks or are read cross-module.
+Unchecked in panel = not in desktop schema start list, not unused.

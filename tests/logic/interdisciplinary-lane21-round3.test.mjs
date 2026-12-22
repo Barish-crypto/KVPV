@@ -982,3 +982,59 @@ test('scenario: currentRank clamps 0..50', () => {
   assert.equal(bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1,currentRank:-9}).currentRank,0);
   assert.equal(bm.arbitrateWork({signal:'daily',hasTarget:true,progressAgeMs:1,currentRank:999}).currentRank,50);
 });
+
+test('scenario: panel pauses even progressing TQ', () => {
+  const r=bm.arbitrateWork({signal:'panel',hasTarget:true,progressAgeMs:1,currentKind:'thien_quan'});
+  assert.equal(r.action,'yield');
+  assert.equal(r.reason,'user_owns_screen_pause_in_place');
+});
+
+test('scenario: unknown signal cannot pull TQ', () => {
+  const r=bm.arbitrateWork({signal:'???',hasTarget:true,progressAgeMs:1,currentKind:'thien_quan'});
+  assert.equal(r.rank,50);
+  assert.equal(r.action,'hold');
+});
+
+test('scenario: no signal holds', () => {
+  const r=bm.arbitrateWork({hasTarget:false});
+  assert.equal(r.action,'hold');
+  assert.equal(r.reason,'no_candidate_work');
+});
+
+test('context: 7 layers coverage and next by rank', () => {
+  const r=bm.contextSummary({character:{},map:{},time:{},team:{},risk:{},learning:{},
+    remainingWork:[{id:'farm',rank:40,ev:1000},{id:'trial',rank:6,ev:1},{id:'wait',rank:5,actionable:false,reason:'cooldown'}]});
+  assert.equal(r.coverage,1);
+  assert.deepEqual(r.missing,[]);
+  assert.equal(r.next.id,'trial');
+  assert.equal(r.waiting[0].reason,'cooldown');
+  const partial=bm.contextSummary({character:{}});
+  assert.equal(partial.missing.length,6);
+});
+
+test('context: policy forbidden never next', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'buy',rank:5,ev:999,policyAllowed:false},{id:'daily',rank:30,ev:1}]});
+  assert.equal(r.next.id,'daily');
+});
+
+test('context: empty vs unknown remainingWork', () => {
+  assert.equal(bm.contextSummary({remainingWork:[]}).workState,'empty');
+  assert.equal(bm.contextSummary({}).workState,'unknown');
+  assert.equal(bm.contextSummary({}).next,null);
+});
+
+test('context: waiting capped 8', () => {
+  const work=Array.from({length:20},(_,i)=>({id:'w'+i,actionable:false,reason:'cd'}));
+  assert.equal(bm.contextSummary({remainingWork:work}).waiting.length,8);
+});
+
+test('context: next tie rank by EV', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'a',rank:30,ev:1},{id:'b',rank:30,ev:9}]});
+  assert.equal(r.next.id,'b');
+});
+
+test('context: stale after 60s', () => {
+  assert.equal(bm.contextSummary({capturedAt:0,now:60001}).stale,true);
+  assert.equal(bm.contextSummary({capturedAt:0,now:1000}).stale,false);
+  assert.equal(bm.contextSummary({}).stale,null);
+});

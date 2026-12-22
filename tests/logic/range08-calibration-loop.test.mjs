@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
 test('calibration rows loop', () => {
-  assert.match(src, /const rows=\[\],eligible=\[\];let complete=roster\.length>0;/);
+  assert.match(src, /const rows=\[\],eligible=\[\];let complete=lenOf\(roster\)>0;/);
 });

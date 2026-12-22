@@ -558,7 +558,7 @@ __esmLocal11=expeditionFinalBoss;
       // Keep the single bounded diagnostic key; hooks stay non-throwing.
       for(const hook of hooks){
         try{hook();}
-        catch(error){try{W.KVPV_INIT_ERRORS['00-far-scope:focusHook']=String(error?.message??error);}catch(_){}}
+        catch(error){try{W.KVPV_INIT_ERRORS['00-far-scope:focusHook']=String(error?.message??error).slice(0,160);}catch(_){}}
       }
       return out;
     },
@@ -608,16 +608,16 @@ __esmLocal11=expeditionFinalBoss;
   function isFarRing(kind=statusLite().effectiveKind){return FAR_RING_KINDS_FAR.has(kind);}
   function summary(){
     const s=statusLite();
-    return 'far '+(s.effectiveKind||s.kind||'OUTSIDE')+' map '+(s.current??'?')+
+    return 'far '+(s.effectiveKind||s.kind||'OUTSIDE')+' #'+(s.current??'?')+
       (s.floor?' floor '+s.floor:'')+(s.inside?' inside':' outside');
   }
   function plannerJob(){
     const s=statusLite();
     if(!s.inside)return null;
     return {key:'far:'+String(s.effectiveKind||s.kind),module:'00-far-scope',
-      action:'far_ring_hold',kind:s.effectiveKind||s.kind,map:s.current,
+      action:'far_ring_hold',kind:s.effectiveKind||s.kind,map:s.current,label:(s.effectiveKind||s.kind)+' #'+s.current,
       manualOnly:(s.effectiveKind||s.kind)==='LINH_LUNG'||(s.effectiveKind||s.kind)==='PHU_VAN',
-      floor:s.floor,priority:20,durationMs:60000,deadlineMs:300000,ev:60};
+      floor:s.floor,summary:summary(),priority:20,durationMs:60000,deadlineMs:300000,ev:60};
   }
   W.KVPV_FAR_SCOPE=Object.freeze({status,statusLite,plannerJob,summary,transitions:()=>scopeTransitions.slice(),tower,rune,truTien,expedition,expeditionFinalBoss,expeditionFinalTarget,expeditionCastDistance,inside:__captureESMFunction((__esmLocal8=(()=>statusLite().inside)),"inside"),isFarRing,eligible,genericBoss,
     get anyMap(){return anyMapEligible===true;},

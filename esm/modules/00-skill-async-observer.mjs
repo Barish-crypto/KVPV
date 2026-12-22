@@ -201,7 +201,7 @@ function visualGetActionTween(original,allowActorCombat=false){
   if(seen.has(original))return original;
   const wrapper=function kvpvCombatVisualTween(...args){
     if(visualEnabled()&&visualOwned()){
-      const name=String(args[0]??'');
+      const name=String(args[0]??'').slice(0,128);
       // Tween wrapper is per-animation hot; cache name classification
       // (0=non-combat,1=combat,2=actor-combat) instead of two regex tests.
       let animClass=name?ANIM_CLASS_CACHE.get(name):0;
@@ -241,7 +241,7 @@ function releasePlayerVisualHook(){
       if(hook.descriptor)Object.defineProperty(hook.avatar,'getActionTween',hook.descriptor);
       else delete hook.avatar.getActionTween;
     }
-  }catch(error){visual.error=String(error?.message??error);}
+  }catch(error){visual.error=String(error?.message??error).slice(0,160);}
 }
 function releaseCompanionHook(avatar,hook){
   try{
@@ -249,7 +249,7 @@ function releaseCompanionHook(avatar,hook){
       if(hook.descriptor)Object.defineProperty(avatar,'getActionTween',hook.descriptor);
       else delete avatar.getActionTween;
     }
-  }catch(error){visual.error=String(error?.message??error);}
+  }catch(error){visual.error=String(error?.message??error).slice(0,160);}
   visual.mateHooks.delete(avatar);
 }
 function releaseCompanionHooks(){
@@ -277,7 +277,7 @@ function syncCompanionHooks(role){
       Object.defineProperty(avatar,'getActionTween',{configurable:true,writable:true,
         enumerable:descriptor?.enumerable??false,value:wrapper});
       visual.mateHooks.set(avatar,{descriptor,wrapper,key});
-    }catch(error){visual.error=String(error?.message??error);visual.unavailable++;}
+    }catch(error){visual.error=String(error?.message??error).slice(0,160);visual.unavailable++;}
   }
 }
 function syncVisualHook(){
@@ -307,7 +307,7 @@ function syncVisualHook(){
     }
     syncCompanionHooks(role);
     visual.reason=blocker||((visual.hook||visual.mateHooks.size)?'visual_armed':'waiting_avatar');
-  }catch(error){visual.error=String(error?.message??error);visual.reason='error';}
+  }catch(error){visual.error=String(error?.message??error).slice(0,160);visual.reason='error';}
 }
 // Adaptive cast-gap governor. The game client itself reports "TweenJS数量过多"
 // when it creates effect tweens faster than it recycles them. By default the
@@ -785,7 +785,7 @@ __esmLocal10=status;
      try{
        controllers[name]={available:true,status:Reflect.apply(readStatus,controller,args),error:null};
      }catch(error){
-       controllers[name]={available:true,status:null,error:String(error?.message??error)};
+       controllers[name]={available:true,status:null,error:String(error?.message??error).slice(0,160)};
      }
    }
    const results=Object.values(controllers);

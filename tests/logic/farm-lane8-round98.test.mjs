@@ -10,6 +10,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 const tq = readFileSync(path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs'), 'utf8');
 test('summary has tqHold', () => {
-  assert.match(farm, /tqHold:Date\.now\(\)<Number\(W\.__KVPV_TQ_HOLD_UNTIL\|\|0\),stallRisk:/);
+  assert.match(farm, /tqHold:Date\.now\(\)<Number\(W\.__KVPV_TQ_HOLD_UNTIL\|\|0\),tqHoldMs:/);
   assert.match(tq, /W\.__KVPV_TQ_HOLD_UNTIL=Number\(autoVuot\.lastLiveAt\|\|0\)\+20000;/);
 });

@@ -812,6 +812,9 @@ samplePct:Math.min(100,Math.round(rows.filter(x=>x.executable).length/3*100)),
 plannerTrust:rows.filter(x=>x.executable).length>=3?'trusted':'learning',
 trustScore:Math.min(100,Math.round(rows.filter(x=>x.executable).length/3*100)),
 confidence:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&x.active)?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
+readinessScore:Math.round((Math.min(100,rows.filter(x=>x.executable).length/3*100)+(rows.length?rows.filter(x=>x.executable).length/rows.length*100:0))/2),
+plannerAction:rows.some(x=>x.executable&&x.active)?'run':rows.filter(x=>x.executable).length>=3?'wait_next':'build_entry',
+nextStep:rows.some(x=>x.executable&&x.active)?'enter_active':rows.filter(x=>x.executable).length>=3?'reserve_next':'verify_entry_path',
 plannerTier:rows.filter(x=>x.executable).length>=3&&rows.filter(x=>x.executable).length/rows.length>=0.5?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
 plannerScore:rows.filter(x=>x.executable).length>=3?Math.round(rows.filter(x=>x.executable).length/rows.length*100):0,
 plannerReady:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&(x.active||(x.minutesUntilNext!=null&&x.minutesUntilNext<=30))),
@@ -1865,6 +1868,12 @@ __esmLocal129=diagnostics;
 __esmLocal131=exportReport;
 
 
+  /* Canonical events surface; EVENTS13/24/25 stay as aliases. */
+  W.KVPV_EVENTS=Object.freeze({version:'canonical-1',
+    aliases:Object.freeze(['KVPV_EVENTS13','KVPV_EVENTS24','KVPV_EVENTS25']),
+    status(){const out={};for(const n of this.aliases){
+      try{out[n]=W[n]?.status?.(false)??null;}catch(_){out[n]=null;}}
+      return {canonical:'KVPV_EVENTS',parts:out};}});
   W.KVPV_EVENTS25={__build:window.__KVPV_BUNDLE_BUILD,version:VERSION,config:cfg,status,missing,diagnostics,
 
     exportReport,start,stop,action:__captureESMFunction((__esmLocal134=(k=>offer(k))),"action"),clearUnconfirmed(k){

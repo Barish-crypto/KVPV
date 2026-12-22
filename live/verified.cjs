@@ -42,7 +42,7 @@ function sourceDigest(root){
 
 function cached(root,digest=sourceDigest(root)){
 
- try{const r=JSON.parse(fs.readFileSync(path.join(root,'.kvpv-live','verified.json'),'utf8'));
+ try{const r=JSON.parse(fs.readFileSync(path.join(root,'.kvpv-live','verified.json'),'utf8').replace(/^\uFEFF/, ''));
 
   if(r.digest!==digest)return null;const artifact=readArtifact(root);
 

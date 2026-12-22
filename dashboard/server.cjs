@@ -126,7 +126,7 @@ async function body(req) {
     parts.push(part);
   }
   if (!total) return {};
-  const parsed = JSON.parse(Buffer.concat(parts).toString('utf8'));
+  const parsed = JSON.parse(Buffer.concat(parts).toString('utf8').replace(/^\uFEFF/, ''));
   if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw Error('Invalid request body');
   return parsed;
 }

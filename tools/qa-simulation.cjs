@@ -612,6 +612,77 @@ function classify(harness, snapshot) {
       failures.push({ kind: 'thienquan_current_rank_default',
         detail: 'currentRank=40 trong Thien Quan' });
   }
+  // Appearance no-touch invariant: trial roster exception must not
+  // open appearance upgrade/breeding/illusion. Those stay no-touch
+  // in their own modules even on roster maps.
+  if (/appearance_upgrade|breeding_auto|illusion_auto/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'appearance_no_touch_opened',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Arbitrate-caller invariant: only farm calling arbitrateWork
+  // leaves Thien Quan/event/boss/trial/pair unarbitrated. Progressing
+  // work yielding with no arbitrate decision is caller-missing.
+  if (/arbitrate_caller_missing|no_arbitrate_caller|unarbitrated_yield/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'arbitrate_caller_missing',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // CurrentRank clamp invariant: negative clamps to 0, 999 clamps
+  // to 50. Unclamped rank breaks hard-rank arbitration.
+  for (const decision of plannerDecisions) {
+    const cr = Number(decision.currentRank);
+    if (Number.isFinite(cr) && (cr < 0 || cr > 50))
+      failures.push({ kind: 'current_rank_unclamped',
+        detail: `currentRank=${cr}` });
+  }
+  // Planner-learn survive invariant: duration/okRate survives
+  // extension hot-reload via stash; circuit breaker after 3 errors.
+  // Losing learn on reload or calling broken planner is failure.
+  if (/planner_learn_lost_reload|planner_broken_called|planner_breaker_missing/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_learn_lost_or_broken',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Planner farm-before-event invariant: gate stable-sorts planner
+  // output by rank band, preserving order within band. Farm rank40
+  // actionable before big event rank5 is gate trusting planner.
+  const bigEventActionable133 = dailyItems.some(i => i.rank === 5 && i.state === 'actionable'
+    && Number(i.slackMs) < 15 * 60 * 1000);
+  if (dailyItems.some(i => i.rank >= 40 && i.state === 'actionable') && bigEventActionable133
+      && dailyItems.findIndex(i => i.rank >= 40) < dailyItems.findIndex(i => i.rank === 5))
+    failures.push({ kind: 'planner_farm_before_big_event',
+      detail: 'farm truoc event rank5' });
+  // Planner unknown-ids invariant: planner returning only unknown
+  // ids or empty must count as fallback, not plannerUsed.
+  if (/planner_unknown_ids_used|planner_empty_used|planner_used_unknown/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_unknown_ids_counted_used',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Planner omit high-rank invariant: valid ids omitting a high-
+  // rank job must append it and band-sort, not drop it.
+  if (/planner_omit_high_rank|planner_dropped_high_rank|high_rank_omitted/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_omit_high_rank_job',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Smelt explicit-rank invariant: bag-full smelt rank7 in red-dot
+  // rank35 file must keep explicit rank, not demote to file rank.
+  if (/smelt_rank_demoted|smelt_file_rank|rank_null_safety/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'smelt_explicit_rank_demoted',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Planner flood invariant: planNext input capped 512, planner
+  // id validation capped 512, outcome id capped 128 chars.
+  // 10000-job flood must not hang tab or bloat learning map.
+  if (/planner_flood_hang|planner_uncapped_input|planner_huge_id_learn/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_flood_uncapped',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Planner duration poison invariant: EWMA samples clamped 2h,
+  // missing id guarded. 8h sleep or undefined key poisons learn.
+  if (/planner_duration_poison|planner_undefined_key|ewma_unclamped_sleep/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_duration_poisoned',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Planner finite invariant: NaN/Infinity duration/travel/
+  // deadline/EV/release must clamp so plan start/finish/EV finite.
+  if (/planner_nan_plan|planner_infinity_ev|plan_nonfinite/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_nonfinite_plan',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Planner aging invariant: waitingSince in future (clock skew)
+  // keeps aging in [1,1.5]; positive EV beats negative EV.
+  if (/aging_out_of_range|waiting_since_future_aging|negative_ev_beats_positive/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'planner_aging_out_of_range',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

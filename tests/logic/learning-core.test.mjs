@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 17);
+  assert.equal(r.checks.length, 18);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -730,4 +730,36 @@ test('trustFlapping bool', () => {
 
 test('volatileArms count', () => {
   assert.ok(Number.isInteger(L.plannerFeed([]).volatileArms));
+});
+
+test('evSpread number', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).evSpread));
+});
+
+test('evMean number', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).evMean));
+});
+
+test('evOutlier bool', () => {
+  assert.equal(typeof L.plannerFeed([]).evOutlier, 'boolean');
+});
+
+test('evJobs count', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).evJobs));
+});
+
+test('evMedian number', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).evMedian));
+});
+
+test('evMedianOutlier bool', () => {
+  assert.equal(typeof L.plannerFeed([]).evMedianOutlier, 'boolean');
+});
+
+test('evSkew number', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).evSkew));
+});
+
+test('evSkewHigh bool', () => {
+  assert.equal(typeof L.plannerFeed([]).evSkewHigh, 'boolean');
 });

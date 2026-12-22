@@ -7,5 +7,5 @@ test('skillNames id roster cached by signature', () => {
 });
 test('sweep rotation membership via Set', () => {
   const s = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
-  assert.match(s, /rotThSet\.has\(id\)/);
+  assert.match(s, /hasIn\(rotThSet,id\)/);
 });

@@ -45,7 +45,7 @@ export function initialize(){
 
     function check(name,fn){try{checks.push({name,ok:fn()===true});}
 
-      catch(error){checks.push({name,ok:false,error:String(error?.message??error)});}}
+      catch(error){checks.push({name,ok:false,error:String(error?.message??error).slice(0,160)});}}
 __esmLocal2=check;
 
 

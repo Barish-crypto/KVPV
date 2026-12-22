@@ -1894,7 +1894,7 @@ test('planner summary one line + waitMs', async () => {
   const api = globalThis.KVPV_RED_DOT_MODULE;
   api.start();
   const summary = api.plannerSummary(now);
-  assert.match(summary, /^reddot jobs=\d+ bag=[01] rdy=\d+ held=\d+ pend=\d+ blk=\d+ clr=\d+ ch=\d+ cd=\d+ sw=\d+ bg=\d+ urg=\d+ fs=\d+ act=\d+ def=\d+ nx=\S+ dur=\S+ ack=\S+$/);
+  assert.match(summary, /^rd j=\d+ b=[01] r=\d+ hd=\d+ ml=\d+ cb=\d+ pn=\d+ blk=\d+ clr=\d+ ch=\d+ cd=\d+ sw=\d+ bg=\d+ li=\d+ pd=\S+ ug=\d+ fs=\d+ act=\d+ def=\d+ nx=\S+ dur=\S+ ack=\S+$/);
   assert.ok(summary.length <= 120);
   for (const j of api.plannerJobs(now)) assert.ok(Number.isFinite(j.waitMs) && j.waitMs >= 0);
   api.stop();
@@ -1929,6 +1929,18 @@ test('resolve reply 5226 schedules sweep', async () => {
   callbacks[5095]();
   advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
   assert.equal(api.status().timing.petRefineEvents, 1);
+  assert.equal(typeof callbacks[5099], 'function');
+  callbacks[5099]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.awardLvEvents, 1);
+  assert.equal(typeof callbacks[5104], 'function');
+  callbacks[5104]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.cpAwardEvents, 1);
+  assert.equal(typeof callbacks[5105], 'function');
+  callbacks[5105]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.helpInfoEvents, 1);
   api.stop();
 });
 
