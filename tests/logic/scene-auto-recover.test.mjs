@@ -153,6 +153,34 @@ test('unknown mission map without owner self-exits; lease owner stays (lane5 r5)
   } finally { g._ft._po.ins.getCfgById = realCfg; }
 });
 
+test('unknown 2616 type49 combat lease stale 30s self-exits (live 2026-12-22)', () => {
+  exits = [];
+  g._C._Mn._Cn.currentID = 2616;
+  g._Ba._$a._yo.ins = { intoSce: [2616], isInMission: true, curSceSwitchState: 3 };
+  g._Ba._$a.SceneUtil.isCommonScene = false;
+  const realCfg = g._ft._po.ins.getCfgById;
+  g._ft._po.ins.getCfgById = id => [id, 'Map ' + id, 0, 0, 0, 0, 0, 49];
+  const realNow = Date.now;
+  const core = g.KVPV.core.scene;
+  try {
+    assert.equal(core.acquire('combat', 'fight'), true);
+    assert.equal(guard.plan().action, 'stay', 'fresh combat lease owns scene');
+    Date.now = () => realNow() + 31000;
+    core.acquire('combat', 'fight');
+    const plan = guard.plan();
+    assert.equal(plan.action, 'exit_unknown_mission');
+    assert.equal(plan.cfgType, 49);
+    assert.equal(plan.reason, 'unknown_mission_combat_lease_stale');
+    const r = guard.autoRecover();
+    assert.equal(r.ok, true);
+    assert.deepEqual(exits, [[0, 1]], 'stale combat lease cannot trap unknown scene');
+  } finally {
+    Date.now = realNow;
+    core.release('combat', 'fight');
+    g._ft._po.ins.getCfgById = realCfg;
+  }
+});
+
 test('guard owners() surfaces hook-chain ownership (lane5 r7)', () => {
   assert.ok(Array.isArray(guard.owners()));
 });

@@ -1420,6 +1420,8 @@ export function initialize(){
     if(typeof schedule==='function'){
       let attrPrev=null;
       W.__KVPV_NO_TOUCH_TIMER=schedule(()=>{try{checkNoTouchInside();
+        try{const p=scenePlan();
+          if(p.action==='exit_unknown_mission')autoRecover();}catch(_){}
         const attr=W.KVPV_ATTRIBUTION,snap=attr?.snapshot?.();
         if(attr&&snap&&attrPrev){
           if(snap.map&&attrPrev.map&&snap.map!==attrPrev.map){
@@ -1754,10 +1756,29 @@ export function initialize(){
     // there): full-automation baseline says self-exit and move on.
     // A lease owner, far scope, event hold, or recent manual UI means
     // someone owns this scene — stay out of their way.
-    if(base.mission&&!base.common&&base.map&&!base.leaseOwner&&!base.nativePending&&
+    // Live 2026-12-22 map 2616 type49: combat lease held an unknown
+    // mission scene with no eligible target indefinitely, blocking
+    // this exit. A combat lease is not scene ownership when the
+    // unknown scene persists 30s with no target evidence; daily/
+    // stage/other leases, far scope, event hold and manual UI
+    // still own the scene and block exit.
+    const unknownBase=base.mission&&!base.common&&base.map&&!base.nativePending&&
        (!farKind||farKind==='OUTSIDE')&&
        !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>Date.now())&&
-       !(Number(W.__KVPV_USER_UI_UNTIL||0)>Date.now())){
+       !(Number(W.__KVPV_USER_UI_UNTIL||0)>Date.now());
+    if(unknownBase&&(!base.leaseOwner||base.leaseOwner==='combat')){
+      if(noTouchState.unknownMap!==base.map||!(noTouchState.unknownSince>0)){
+        noTouchState.unknownMap=base.map;noTouchState.unknownSince=Date.now();}
+    }else{noTouchState.unknownMap=null;noTouchState.unknownSince=0;}
+    const unknownAgeMs=noTouchState.unknownSince>0?Date.now()-noTouchState.unknownSince:0;
+    let hasTargetEvidence=false;
+    try{const cb=W.KVPV_CONTEXT_BRAIN;
+      const snap=cb?.snapshot?.()??cb?.status?.()??null;
+      hasTargetEvidence=!!(snap&&(snap.hasTarget===true||snap.targetId>0||
+        snap.target?.id>0||snap.target?.hp>0));}catch(_){}
+    const combatLeaseStale=base.leaseOwner==='combat'&&unknownAgeMs>=30000&&
+      !hasTargetEvidence;
+    if(unknownBase&&(!base.leaseOwner||combatLeaseStale)){
       // Scene cfg type is static per map: cache the last lookup so
       // plan polls on an unknown mission map probe cfg once, not /poll.
       let cfgType=null;
@@ -1770,7 +1791,8 @@ export function initialize(){
       }
       if(cfgType!==null&&!Number.isNaN(cfgType)&&cfgType!==0&&cfgType!==35)
         return {...base,action:'exit_unknown_mission',
-          reason:'unknown_mission_no_owner',cfgType};
+          unknownAgeMs,
+          reason:combatLeaseStale?'unknown_mission_combat_lease_stale':'unknown_mission_no_owner',cfgType};
     }
     // Native pending gate self-expires at 20s; past 25s with no reply the
     // request is lost (disconnect) — recover instead of staying forever.
