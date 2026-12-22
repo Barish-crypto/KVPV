@@ -41,6 +41,9 @@ test('module toggle panel pins', () => {
   assert.match(src, /MODULE_CATALOG/);
   assert.match(src, /Đánh quái/);
   assert.doesNotMatch(src, /Object\.keys\(W\)\.sort\(\)/);
+  assert.match(src, /replace\(\/undefined\|null\/g,''\)/);
+  assert.match(src, /SKILL_PACKAGE\|CONTEXT_BRAIN/);
+  assert.match(src, /box\.checked=!box\.checked/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

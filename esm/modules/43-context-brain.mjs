@@ -2187,7 +2187,11 @@ __esmLocal2=plan;
         const box=W.document.createElement('input');box.type='checkbox';
         box.checked=m.locked?true:state[m.name]!==false;
         box.disabled=m.locked||m.manual||m.unsupported;
-        box.addEventListener('change',()=>modulePanelToggle(m.name,box.checked));
+        box.addEventListener('change',()=>{
+          if(!box.checked&&/SCENE|NAVIGATOR|BOT_MANAGER|CONTEXT_BRAIN/.test(m.name)&&
+             W.confirm&&!W.confirm(m.name+' là module nền: tắt sẽ làm module phụ thuộc không chạy. Tắt thật?')){
+            box.checked=true;return;}
+          if(!modulePanelToggle(m.name,box.checked))box.checked=!box.checked;render();});
         const label=W.document.createElement('span');
         label.textContent=(m.label||m.name.replace(/^KVPV_/,'').replace(/_/g,' '))+' · '+m.runState+(m.reason?' ('+m.reason+')':'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ: không có start/stop)':'');
         const pin=W.document.createElement('button');pin.textContent=pinned.has(m.name)?'★':'☆';
@@ -2205,7 +2209,7 @@ __esmLocal2=plan;
     W.document.body.append(btn,panel);
     // Apply persisted off-states once at mount.
     const state=modulePanelState();
-    for(const m of modulePanelList())if(state[m.name]===false&&!m.locked&&!m.manual)
+    for(const m of modulePanelList())if(state[m.name]===false&&!m.locked&&!m.manual&&!/SKILL_PACKAGE|CONTEXT_BRAIN|CONFIRM_POPUPS/.test(m.name))
       try{W[m.name]?.stop?.();}catch(_){}
   }catch(_){}}
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
