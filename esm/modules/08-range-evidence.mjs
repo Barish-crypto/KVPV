@@ -4496,8 +4496,10 @@ __esmLocal214=atPosition;
         // only the cast gate is widened, and it never cancels the mover.
         const bandGoal=targetDistance(),bandDist=radius(r.a,r.c?.target);
         const inCastBand=inRingCastBand(bandDist,bandGoal);
-        if(inCastBand||(bypass>0&&nowMs()-ST.positioningSince>=bypass&&r.c&&
-          (!isFn(r.c.isValidRange)||r.c.isValidRange()===true))){
+        if(inCastBand||(bypass>0&&nowMs()-ST.positioningSince>=bypass&&r.c?.target)){
+          // Live 2026-12-23 TQ boss distance 0: positioning never reached
+          // ring 305 and isValidRange stayed false, freezing cast forever.
+          // After bypass window cast at current distance; keeper keeps moving.
           bump('positionCastBypass');
           ST.castBlock='positioning_bypassed';return true;
         }
