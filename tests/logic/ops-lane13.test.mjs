@@ -912,7 +912,7 @@ test('round66 ops-state: appendPlannerHistory bounded decision log', () => {
   for (let i = 0; i < 25; i++) h = appendPlannerHistory(h, { at: i * 60000, enable: i > 20 });
   assert.equal(h.length, 20);
   assert.equal(h[h.length - 1].enable, true);
-  const s = buildOpsStatus({ at: 1, plannerHistory: h });
+  const s = buildOpsStatus({ at: 25 * 60000, plannerHistory: h });
   assert.equal(s.plannerHistory.length, 20);
   assert.ok(read('edge-addon/native/host.cjs').includes('plannerHistory'));
 });
@@ -1162,4 +1162,99 @@ test('round102 scenario: future approval stamp does not bypass TTL', () => {
   const sha = 'a'.repeat(40); const now = 1000000000000;
   assert.equal(approvalDecision({ remoteHead: sha, approvedFileContent: sha + '@' + (now + 86400000), now }).approved, false);
   assert.equal(approvalDecision({ remoteHead: sha, approvedFileContent: sha + '@' + (now - 60000), now }).approved, true);
+});
+
+test('round103 scenario: future planner metrics blocked', () => {
+  const { plannerLiveDecision } = require('../../live/ops-state.cjs');
+  const good = { effectiveSamples: 25, maeSamples: 12, maeMinutes: 3, evDelta: 19 };
+  const now = 10000000;
+  assert.equal(plannerLiveDecision({ ...good, at: now + 3600000, now }).enable, false);
+  assert.equal(plannerLiveDecision({ ...good, at: now - 60000, now }).enable, true);
+});
+
+test('round104 scenario: future planner history cannot fake streak', () => {
+  const { plannerReadyStreak } = require('../../live/ops-state.cjs');
+  const now = 10000000;
+  const rows = [0, 90000, 180000].map(d => ({ at: now + 3600000 + d, enable: true }));
+  assert.equal(plannerReadyStreak(rows, 180000, now).ready, false);
+  const ok = [0, 90000, 180000].map(d => ({ at: now - 180000 + d, enable: true }));
+  assert.equal(plannerReadyStreak(ok, 180000, now).ready, true);
+});
+
+test('round105 scenario: recovery trend sorts by time, ignores future', () => {
+  const { recoveryTrend } = require('../../live/ops-state.cjs');
+  const now = 10000000;
+  const rows = [
+    { recoveryMs: 200000, at: now - 1000 }, { recoveryMs: 200000, at: now - 2000 },
+    { recoveryMs: 10000, at: now - 9000 }, { recoveryMs: 10000, at: now - 8000 },
+    { recoveryMs: 999999, at: now + 3600000 },
+  ];
+  assert.equal(recoveryTrend(rows, { now }).level, 'warn');
+});
+
+test('round106 scenario: duplicate recovery sample deduped', () => {
+  const { appendRecoveryHistory } = require('../../live/ops-state.cjs');
+  const once = appendRecoveryHistory([], { recoveryMs: 30000, at: 123 });
+  assert.equal(appendRecoveryHistory(once, { recoveryMs: 30000, at: 123 }).length, 1);
+  assert.equal(appendRecoveryHistory(once, { recoveryMs: 31000, at: 124 }).length, 2);
+});
+
+test('round107 scenario: duplicate planner decision deduped', () => {
+  const { appendPlannerHistory } = require('../../live/ops-state.cjs');
+  const once = appendPlannerHistory([], { enable: true, at: 123 });
+  assert.equal(appendPlannerHistory(once, { enable: true, at: 123 }).length, 1);
+  assert.equal(appendPlannerHistory(once, { enable: true, at: 124 }).length, 2);
+});
+
+test('round108 scenario: buildOpsStatus dedupes history entries', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const row = { recoveryMs: 30000, at: 123 };
+  const s = buildOpsStatus({ recoveryHistory: [row, { ...row }, { recoveryMs: 31000, at: 124 }] });
+  assert.equal(s.recoveryHistory.length, 2);
+});
+
+test('round109 scenario: sanitize drops future history entries', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const now = Date.now();
+  const s = buildOpsStatus({ at: now, recoveryHistory: [
+    { recoveryMs: 30000, at: now - 1000 }, { recoveryMs: 31000, at: now + 3600000 }] });
+  assert.equal(s.recoveryHistory.length, 1);
+});
+
+test('round110 scenario: planner history sanitize future and dupes', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const now = Date.now();
+  const s = buildOpsStatus({ at: now, plannerHistory: [
+    { at: now - 1000, enable: true }, { at: now - 1000, enable: true },
+    { at: now + 3600000, enable: true }] });
+  assert.equal(s.plannerHistory.length, 1);
+});
+
+test('round111 scenario: future planner at sanitized to null', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const now = Date.now();
+  const s = buildOpsStatus({ at: now, planner: { at: now + 3600000, effectiveSamples: 25 } });
+  assert.equal(s.planner.at, null);
+});
+
+test('round112 scenario: future lastGitCheck at sanitized', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const now = Date.now();
+  const s = buildOpsStatus({ at: now, lastGitCheck: { status: 'ok', at: now + 3600000 } });
+  assert.equal(s.lastGitCheck.at, null);
+  assert.equal(s.lastGitCheck.status, 'ok');
+});
+
+test('round113 scenario: future ops-status flagged stale', () => {
+  const { opsStatusHealth } = require('../../live/ops-state.cjs');
+  const now = Date.now();
+  assert.equal(opsStatusHealth({ at: now + 3600000 }, now).ok, false);
+  assert.equal(opsStatusHealth({ at: now - 1000 }, now).ok, true);
+});
+
+test('round114 scenario: future maintenance lock removed', () => {
+  const { maintenanceLockDecision } = require('../../live/ops-state.cjs');
+  const now = 10000000;
+  assert.equal(maintenanceLockDecision({ mtimeMs: now + 3600000, now }).action, 'remove_stale');
+  assert.equal(maintenanceLockDecision({ mtimeMs: now - 60000, now }).action, 'respect');
 });

@@ -56,3 +56,9 @@ silent dispatch x1. Planner merge adds 0 new failures.
 
 70 rounds, harness 67 tests, scenario chain rounds 55-69 pins every
 rank band lease/planner behavior. Live verify still owed.
+
+## Round 80 summary
+
+80 rounds, harness 76 tests. Rounds 71-79 fixed late-event next,
+duplicate merge, excluded-over-deferred, travelMs stripping.
+Live verify still owed.

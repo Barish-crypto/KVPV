@@ -882,7 +882,7 @@ __esmLocal1=activity;
           firstSeen[id]=(panelsCache.actor===current&&panelsCache.firstSeen?.[id])||seenAt;
         // WinMgr: isOpen != isShow (panel loading/atlas async). Stuck means
         // visibly showed and blocking, so record showed ids from the table.
-        const showed=panels.open.filter(id=>table[id]?.isShow!==false);
+        const showed=panels.open.filter(id=>{try{return table[id]?.isShow!==false;}catch(_){return false;}});
         // HUD panels (1,2,3,4,5,28,692 in live log) stay open permanently
         // and sit in native isPowerModeUnClose; never report them stuck.
         const unclose=panels.open.filter(id=>{try{return ui.isPowerModeUnClose?.(id)===true;}catch(_){return false;}});
@@ -910,7 +910,7 @@ __esmLocal1=activity;
     // chỉ nêu tên trong log, không tự đóng ngoài các nhánh 22 đã sở hữu.
     panels.stuck=[];
     if(panels.open&&panelsCache.actor===current&&
-       !(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)))
+       !(()=>{try{return Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0);}catch(_){return true;}})())
       for(const id of panels.open){
         if(Array.isArray(panelsCache.showed)&&!panelsCache.showed.includes(id))continue;
         if(Array.isArray(panelsCache.unclose)&&panelsCache.unclose.includes(id))continue;
@@ -1012,7 +1012,7 @@ __esmLocal1=activity;
       state:textOf(item?.state,20),reason:textOf(item?.reason,100)||null,
       nextAt:item?.nextAt==null?null:finiteOrNull(item.nextAt),owner:textOf(item?.owner,60)||source,source,
       durationMs:finiteOrNull(item?.durationMs),expectedValue:finiteOrNull(item?.expectedValue),
-      deadlineMs:finiteOrNull(item?.deadlineMs)});};
+      deadlineMs:finiteOrNull(item?.deadlineMs),travelMs:finiteOrNull(item?.travelMs)});};
     if(!ownedNow()){
       const item={id:'actor',label:null,state:'unknown',
         reason:!actor?'owner_actor_missing':'actor_or_session_mismatch',

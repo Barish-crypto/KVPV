@@ -1086,3 +1086,84 @@ test('scenario: excluded duplicate overrides deferred copy', () => {
   assert.equal(planned.next, 'farm:f');
   assert.ok(!planned.plannedOrder.includes('event:manual'));
 });
+
+test('scenario: deferred release exactly now is next', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [],
+    deferred: [{source:'event',id:'opens',nextAt:now}],
+    excluded: [],
+  }, {now});
+  assert.equal(planned.next, 'event:opens');
+});
+
+test('scenario: finish exactly at deadline is on time', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'trial',id:'t',durationMs:600000,expectedValue:5,
+      deadlineMs:now+600000}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.next, 'trial:t');
+  assert.equal(planned.nextOnTime, true);
+  assert.equal(planned.plan[0].slackMs, 0);
+});
+
+test('scenario: travel time counts into deadline slack', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'event',id:'far',durationMs:600000,travelMs:300000,
+      expectedValue:5,deadlineMs:now+600000}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plan[0].slackMs, -300000);
+  assert.equal(planned.nextOnTime, false);
+  const brain = read('esm/modules/43-context-brain.mjs');
+  assert.ok(brain.includes('travelMs:finiteOrNull(item?.travelMs)'),
+    'context-brain must not strip owner travelMs');
+});
+
+test('scenario: server-confirmed done job is not replanned', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'event',id:'acked',state:'done'},
+      {source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.next, 'daily:d');
+  assert.ok(!planned.plannedOrder.includes('event:acked'));
+});
+
+test('scenario: malformed items do not wedge planner', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [null, {}, {source:'daily',id:'d'}],
+    deferred: [undefined], excluded: [],
+  }, {now});
+  assert.ok(planned.plannedOrder.includes('daily:d'));
+  assert.ok(Number.isFinite(planned.finishMs));
+});
+
+test('scenario: trial rank6 before smelt rank7 tighter deadline', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [
+      {source:'smelt',id:'s',durationMs:60000,expectedValue:99,
+       deadlineMs:now+120000},
+      {source:'trial',id:'t',durationMs:60000,expectedValue:1,
+       deadlineMs:now+3600000}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['trial:t','smelt:s']);
+  assert.equal(planned.next, 'trial:t');
+});
+
+test('scenario: equal rank movement owners do not flap', () => {
+  bm.stop();
+  assert.equal(bm.acquire('movement', '03-daily-core.js', 30000).ok, true);
+  for (let i = 0; i < 5; i++)
+    assert.equal(bm.acquire('movement', '01-quest-priority.js', 30000).ok,
+      false, 'equal rank challenger must not steal movement');
+  assert.equal(bm.holder('movement').file, '03-daily-core.js');
+  bm.release('movement', '03-daily-core.js');
+});

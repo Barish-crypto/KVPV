@@ -419,9 +419,15 @@ __esmLocal20=stop;
     if(!Number.isFinite(remaining.minSlackMs))remaining.minSlackMs=null;
     remaining.urgentCount=rw.items.filter(x=>x.slackMs!=null&&x.slackMs<15*60*1000).length;
     remaining.infeasibleCount=rw.items.filter(x=>x.feasible===false).length;
+    remaining.evTotal=rw.items.filter(x=>x.state!=='excluded').reduce((a,x)=>a+(Number(x.expectedValue)||0),0);
+    remaining.durationTotalMs=rw.items.filter(x=>x.state!=='excluded').reduce((a,x)=>a+(Number(x.durationMs)||0),0);
+    remaining.evPerHour=remaining.durationTotalMs>0?Math.round(remaining.evTotal/(remaining.durationTotalMs/3600000)):null;
+    remaining.coverage=rw.items.length?rw.items.filter(x=>x.durationMs&&x.expectedValue).length/rw.items.length:1;
+    remaining.deadlineCoverage=rw.items.length?rw.items.filter(x=>x.deadlineMs).length/rw.items.length:1;
     const health=remaining.infeasibleCount>0?'bad':(remaining.unknown>0||remaining.urgentCount>0)?'warn':'ok';
-    const summaryLine=`lilian ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount}`;
-    return {enabled:S.enabled,actor,reason:S.reason,remaining,health,summaryLine,lilian:lilianProgress(),guild:guildSummary(),lilianSummary:(()=>{try{const l=lian();return {
+    const nextItem=rw.items.filter(x=>x.state!=='excluded').sort((a,b)=>(a.rank-b.rank)||((a.slackMs??1e15)-(b.slackMs??1e15)))[0]?.id??null;
+    const summaryLine=`lilian ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem??'-'} ev=${remaining.evTotal}`;
+    return {enabled:S.enabled,actor,reason:S.reason,remaining,health,summaryLine,nextItem,lilian:lilianProgress(),guild:guildSummary(),lilianSummary:(()=>{try{const l=lian();return {
     taskClaimable:Array.isArray(l?.tasks)?l.tasks.filter(r=>Number(r?.[1])===1).length:0,
     dailyClaimable:Number(l?.getOtherValue?.(3))===1};}catch{return null;}})(),team:(()=>{try{const tm=team();return {
     achievementClaimable:Array.isArray(tm?.fightTeamCopyAchievement)?tm.fightTeamCopyAchievement.filter(r=>Number(r?.[2])===1).length:0,

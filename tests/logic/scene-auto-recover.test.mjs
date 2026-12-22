@@ -48,6 +48,16 @@ test('plan is dry-run: stay / enter / blocked without sending', () => {
   assert.deepEqual(exits, [], 'plan sends nothing');
 });
 
+test('scene does not block TQ entry from city (live 2026-12-22 09:42)', () => {
+  // City/common scene, 3-stack TQ entry target is a non-no-touch map:
+  // entryDecision only blocks the 7 no-touch systems, plan enters.
+  g._C._Mn._Cn.currentID = 1001;
+  g._Ba._$a._yo.ins = { intoSce: [1001], isInMission: false, curSceSwitchState: 3 };
+  g._Ba._$a.SceneUtil.isCommonScene = true;
+  assert.equal(guard.decision(1002).allow, true);
+  assert.equal(guard.plan(1002).action, 'enter');
+});
+
 test('movement lane incumbent not flapped by equal priority (shuttle 2026-12-22)', () => {
   let t = 100000;
   const d = scene.createCombatDispatcher({ now: () => t, context: () => 'city' });
@@ -179,7 +189,7 @@ test('unknown 2616 type49 combat lease stale 30s self-exits (live 2026-12-22)', 
     assert.equal(core.acquire('combat', 'fight'), true);
     assert.equal(guard.plan().action, 'stay', 'fresh combat lease owns scene');
     Date.now = () => realNow() + 31000;
-    core.acquire('combat', 'fight');
+    core.acquire('combat', 'fight'); // combat renews lease, as live
     const plan = guard.plan();
     assert.equal(plan.action, 'exit_unknown_mission');
     assert.equal(plan.cfgType, 49);

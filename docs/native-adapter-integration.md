@@ -178,3 +178,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Tình huống config/aux/drift/planner/tail/Laya timer pin test.
 - Trạng thái: test 726/726, chưa live-verified, khoan push.
+
+## Cập nhật vòng 170–179
+
+- Manifest/topHooks/unknown_scene pin test.
+- Trạng thái: test 735/735, chưa live-verified, khoan push.

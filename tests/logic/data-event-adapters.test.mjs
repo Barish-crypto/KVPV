@@ -730,7 +730,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 6);
+  assert.equal(pack.version, 8);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -1109,6 +1109,103 @@ test('scenario session across reset: online hours split, not doubled', () => {
 
 test('integration pack v6 catalogs scenario confidence warnings', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 6);
+  assert.equal(pack.version, 8);
   assert.match(pack.api.scenarios, /confidence/);
+});
+
+test('integration pack v7 at round 100', () => {
+  assert.equal(buildIntegrationPack().version, 8);
+});
+
+test('scenario CSV future day warns clock skew', () => {
+  const csv = 'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage\n2026-12-25,100,1000,0,100,95';
+  const summary = summarizeDailyCsv(csv, { now: Date.parse('2026-12-22T08:00:00+07:00') });
+  assert.ok(summary.warnings.some((w) => /ngày tương lai 2026-12-25/.test(w)));
+});
+
+test('scenario CSV duplicate day last row wins in median', () => {
+  const csv = [
+    'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage',
+    '2026-12-20,100,1000,0,100,95',
+    '2026-12-20,300,1000,0,100,95',
+    '2026-12-21,300,1000,0,100,95',
+  ].join('\n');
+  const summary = summarizeDailyCsv(csv, { now: Date.parse('2026-12-22T08:00:00+07:00') });
+  assert.equal(summary.days, 2);
+  assert.equal(summary.medians.expPerHour, 300);
+});
+
+test('scenario CSV invalid calendar day dropped', () => {
+  const csv = [
+    'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage',
+    '2026-02-30,999,1000,0,100,95',
+    '2026-12-21,300,1000,0,100,95',
+  ].join('\n');
+  const summary = summarizeDailyCsv(csv, { now: Date.parse('2026-12-22T08:00:00+07:00') });
+  assert.equal(summary.days, 1);
+  assert.equal(summary.latest.day, '2026-12-21');
+});
+
+test('scenario CSV negative exp_per_hour excluded from median', () => {
+  const csv = [
+    'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage',
+    '2026-12-20,-500,1000,0,100,95',
+    '2026-12-21,300,1000,0,100,95',
+  ].join('\n');
+  const summary = summarizeDailyCsv(csv, { now: Date.parse('2026-12-22T08:00:00+07:00') });
+  assert.equal(summary.medians.expPerHour, 300);
+});
+
+test('scenario CSV coverage over 100 excluded from median', () => {
+  const csv = [
+    'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage',
+    '2026-12-20,100,1000,0,150,150',
+    '2026-12-21,100,1000,0,90,80',
+  ].join('\n');
+  const summary = summarizeDailyCsv(csv, { now: Date.parse('2026-12-22T08:00:00+07:00') });
+  assert.equal(summary.medians.coverage, 80);
+  assert.equal(summary.medians.autoRatePct, 90);
+});
+
+test('scenario forecast negative expNeed gives unknown ETA', () => {
+  const csv = 'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage\n2026-12-21,100,1000,0,100,95';
+  const forecast = forecastMilestones({ csv, snapshot: { level: 968, exp: 50000, expNeed: -1, power: 100 } });
+  assert.equal(forecast.nextLevel, null);
+  assert.ok(forecast.expRemaining < 0);
+  assert.match(forecast.text, /Lên cấp kế: chưa rõ/);
+});
+
+test('scenario forecast power target already reached', () => {
+  const csv = 'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage\n2026-12-21,100,1000,0,100,95';
+  const forecast = forecastMilestones({ csv, snapshot: { level: 968, exp: 0, expNeed: 1000, power: 200 }, powerTarget: 150 });
+  assert.equal(forecast.powerGoal, null);
+  assert.match(forecast.text, /đã đạt \(hiện 200\)/);
+});
+
+test('scenario forecast zero EXP rate unknown ETA', () => {
+  const csv = 'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage\n2026-12-21,0,1000,0,100,95';
+  const forecast = forecastMilestones({ csv, snapshot: { level: 968, exp: 0, expNeed: 1000, power: 100 } });
+  assert.equal(forecast.nextLevel, null);
+});
+
+test('scenario forecast negative power days do not invert ETA range', () => {
+  const csv = [
+    'day,exp_per_hour,power_delta,human_touches,auto_rate_pct,coverage',
+    '2026-12-19,100,-5000,0,100,95',
+    '2026-12-20,100,1000,0,100,95',
+    '2026-12-21,100,1000,0,100,95',
+  ].join('\n');
+  const forecast = forecastMilestones({ csv, snapshot: { level: 968, exp: 0, expNeed: 1000, power: 100 }, powerTarget: 2100 });
+  assert.ok(forecast.powerGoal.highUnits >= forecast.powerGoal.lowUnits);
+  assert.equal(forecast.powerGoal.medianUnits, 2);
+});
+
+test('integration pack v8 at round 110', () => {
+  assert.equal(buildIntegrationPack().version, 8);
+});
+
+test('scenario weekly brief empty CSV no undefined', () => {
+  const brief = buildWeeklyBrief({ csv: '' });
+  assert.doesNotMatch(brief.text, /undefined/);
+  assert.match(brief.text, /Chưa có dữ liệu/);
 });

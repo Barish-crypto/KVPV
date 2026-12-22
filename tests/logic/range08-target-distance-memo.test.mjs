@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
 test('targetDistance memo', () => {
-  assert.match(src, /if\(nowMs===targetDistanceMemoAt\)return targetDistanceMemo;/);
+  assert.match(src, /if\(nowMsV===targetDistanceMemoAt\)return targetDistanceMemo;/);
 });

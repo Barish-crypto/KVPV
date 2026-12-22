@@ -1893,7 +1893,7 @@ test('planner summary one line + waitMs', async () => {
   const api = globalThis.KVPV_RED_DOT_MODULE;
   api.start();
   const summary = api.plannerSummary(now);
-  assert.match(summary, /^reddot jobs=\d+ bag=[01] held=\d+ cleared=\d+ urgent=\d+ feasible=\d+ actionable=\d+ deferred=\d+ nextInS=\S+ durS=\S+$/);
+  assert.match(summary, /^reddot jobs=\d+ bag=[01] rdy=\d+ held=\d+ pend=\d+ blocked=\d+ cleared=\d+ urg=\d+ feas=\d+ act=\d+ def=\d+ nextInS=\S+ durS=\S+$/);
   assert.ok(summary.length <= 120);
   for (const j of api.plannerJobs(now)) assert.ok(Number.isFinite(j.waitMs) && j.waitMs >= 0);
   api.stop();
@@ -2078,6 +2078,7 @@ test('scenario: bag <=5 free smelt planner rank 7', async () => {
   const smelt = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
   assert.ok(smelt);
   assert.equal(smelt.rank, 7);
+  assert.equal(smelt.deadlineMs - smelt.releaseMs, 120000);
   api.stop();
 });
 

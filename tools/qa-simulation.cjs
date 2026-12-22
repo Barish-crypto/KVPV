@@ -456,6 +456,73 @@ function classify(harness, snapshot) {
   if (/shuttle|no_boss_target_moving|wave_target/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'thienquan_shuttle_no_target',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Trial panel invariant: panel open with attempts left must enter.
+  // Rank-6 trial deferred by a day-ban or ordinary scene lease is
+  // the live screenshot failure; cap is 15m cooldown, trial steals
+  // lease from ordinary jobs.
+  for (const item of dailyItems) {
+    if (item.rank === 6 && item.state === 'deferred'
+        && /day_ban|scene_lease|panel_open_not_entered/.test(String(item.reason || '')))
+      failures.push({ kind: 'trial_panel_not_entered',
+        detail: `${item.id} reason=${item.reason}` });
+  }
+  // Farm-stall invariant: 30s without real progress heals, but a
+  // boss whose HP really dropped inside 30s is never cut. Stall
+  // reason with progressAge under 30s is a false stall.
+  const progressAge = Number(watchdog?.progressAgeMs);
+  if (Number.isFinite(progressAge) && progressAge < 30_000
+      && /farm_stall|stall_heal|stall_exit/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'stall_cut_progressing_boss',
+      detail: `progressAge=${progressAge}ms reason=${snapshot.combat.lastReason}` });
+  // Weak-signal abandon invariant: mandatory rest, boss/beast ETA
+  // and ui_lease are weak signals. Yielding a progressing farm to
+  // one of them by name is the live bo-bai root cause.
+  for (const decision of plannerDecisions) {
+    if (decision.progressing && decision.action === 'yield'
+        && ['farm_rest', 'beast_eta', 'team_eta', 'ui_lease'].includes(decision.signal))
+      failures.push({ kind: 'weak_signal_abandon',
+        detail: `signal=${decision.signal}` });
+  }
+  // Evening boss invariant: boss jobs are exempt from the 05-17h
+  // untimed window and dispatch before train re-entry. A boss item
+  // deferred by night_pause/untimed_window is the live evening miss.
+  for (const item of dailyItems) {
+    if (/boss/.test(String(item.id)) && item.state === 'deferred'
+        && /night_pause|untimed_window|train_reentry|quest_afk/.test(String(item.reason || '')))
+      failures.push({ kind: 'boss_evening_not_entered',
+        detail: `${item.id} reason=${item.reason}` });
+  }
+  // Idle no-target invariant: common maps with no target self-pick
+  // work after 15s. Idle beyond that is the 1005/1006 live freeze.
+  const idleAge = Number(watchdog?.idleAgeMs ?? snapshot?.combat?.idleAgeMs);
+  if (Number.isFinite(idleAge) && idleAge > 15_000
+      && /no_target|idle(?!_pick)/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'idle_no_target_stuck',
+      detail: `idleAge=${idleAge}ms reason=${snapshot.combat.lastReason}` });
+  // Stall-no-heal invariant: 30s without real progress must heal/
+  // exit-reenter. Progress age over 60s with no stall reason means
+  // the watchdog never fired and the bot hangs on the spot.
+  if (Number.isFinite(progressAge) && progressAge > 60_000
+      && !/farm_stall|stall_heal|stall_exit|shield/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'stall_no_heal',
+      detail: `progressAge=${progressAge}ms reason=${snapshot?.combat?.lastReason}` });
+  // Unknown-mission invariant (live 2616): unknown mission with a
+  // stale combat lease >=30s and no target must exit via
+  // autoRecover, not sit OTHER_MAP with daily idle.
+  if (/unknown_scene|unknown_mission/.test(String(snapshot?.combat?.lastReason || ''))
+      && !/exit_unknown|unknown_mission_combat_lease_stale/.test(String(snapshot.combat.lastReason)))
+    failures.push({ kind: 'unknown_mission_stuck',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Thien Quan 3/3 invariant (live 22/12): 3 stacks auto-enters
+  // immediately unless big event/trial/smelt/manual session holds.
+  // Deferred by quest-first/far-ring/stage lease while walking town
+  // is the live failure.
+  for (const item of dailyItems) {
+    if (/thien_?quan|tianquan/.test(String(item.id)) && item.state === 'deferred'
+        && /quest_first|far_ring_gate|stage_lease|stack_latch|tu_vuot_idle/.test(String(item.reason || '')))
+      failures.push({ kind: 'thienquan_3stack_not_entered',
+        detail: `${item.id} reason=${item.reason}` });
+  }
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

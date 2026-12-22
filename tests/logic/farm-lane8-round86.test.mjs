@@ -11,5 +11,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 
 test('lane8 aggregate has selfDead', () => {
-  assert.match(farm, /lane8:\{selfDead:S\.reason==='dead',bossDuringRest:/);
+  assert.match(farm, /lane8:\{longFight:.*spotContested:.*selfDead:S\.reason==='dead',bossDuringRest:/);
 });

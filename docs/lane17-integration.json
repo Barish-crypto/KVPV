@@ -1,5 +1,5 @@
 {
-  "version": 6,
+  "version": 8,
   "lane": "17-data-report",
   "entry": {
     "module": "prototype/lane17-data/event-adapters.mjs",
@@ -68,7 +68,7 @@
     "ranks": "rankDeltas — leo/tụt hạng theo module bounded 16",
     "attendance": "attendanceRate(csv) — chuyên cần từ độ phủ sổ",
     "planner": "plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)",
-    "scenarios": "confidence + cảnh báo tình huống v68-89: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt",
+    "scenarios": "confidence + cảnh báo tình huống v68-109: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt",
     "principle": "KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế."
   },
   "boundaries": [

@@ -263,6 +263,9 @@ export function initialize(){
    if(prev?.actorId&&snap.actorId&&prev.actorId!==snap.actorId)anomalies.push('actor_changed');
    if(deltas.ingot<0||deltas.jade<0)anomalies.push('currency_decrease'); // watchdog 02 vẫn là chủ halt
    if(snap.hpMax>0&&snap.hp/snap.hpMax<0.2)anomalies.push('hp_low');
+   // Mâu thuẫn lịch sử (vòng 101): level/power tụt mạnh bất thường.
+   if(deltas.level<0)anomalies.push('level_decrease');
+   if(prev?.power>0&&snap.power!==undefined&&snap.power<prev.power*0.5)anomalies.push('power_halved');
    if(snap.bagFree!==undefined&&snap.bagFree<=5)anomalies.push('bag_almost_full'); // ngưỡng dung luyện rank7 (Abigail 21/12 tối)
    if(prev&&snap.mapId!==undefined&&prev.mapId!==undefined&&snap.mapId!==prev.mapId)anomalies.push('map_changed');
    S.perception=snap;S.perceptionHistory.push(snap);
@@ -628,6 +631,11 @@ export function initialize(){
        if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)return null;
        // Stale (vòng 85): học cũ >7 ngày không gợi ý.
        if(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)return null;
+       // Đổi acc (vòng 93): tick đầu sau đổi không gợi ý.
+       if((S.perception?.anomalies||[]).includes('actor_changed'))return null;
+       // Mâu thuẫn (vòng 103): tín hiệu lạ như 2616/TQ không vào,
+       // không gợi ý dựa trên số cũ.
+       if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))return null;
        return jobs.filter(j=>j.learnedValue!==null).sort((a,b)=>score(b)-score(a))[0]?.id||null;})(),
      perception:S.perception,unknownDiscoveries:status().unknownDiscoveries,
      // Mẫu kẹt hiện tại (vòng 51): planner tránh/deprioritize việc
@@ -657,12 +665,22 @@ export function initialize(){
      newestArmAt:Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0),
      networkSkips:S.networkSkips||0,
      actorChanged:!!(S.perception?.anomalies||[]).includes('actor_changed'),
+     anomalies:S.perception?.anomalies||[],
+     contradiction:(S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'),
+     // Anomaly lặp (vòng 96): đếm trong history, lặp nhiều = bình thường mới.
+     anomalyCounts:(()=>{const c={};for(const h of S.perceptionHistory)for(const a of h.anomalies||[])c[a]=(c[a]||0)+1;return c;})(),
+     // Bài học hết hạn (vòng 97): arm >30 ngày chưa cập nhật.
+     expiredArms:Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>30*86400000).length,
+     freshArms:Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)<=86400000).length,
+     armAgeDays:(()=>{const as=Object.values(S.arms);return as.length?as.reduce((s,a)=>s+Math.max(0,(serverNow()-(a.lastAt||0))/86400000),0)/as.length:0;})(),
      feedHealth:status().signalHealth==='noisy'?'noisy':(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)?'meta-shift':(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)?'stale':'ok',
      // Alert gộp (vòng 72): planner đọc một mảng thay vì nhiều cờ.
      alerts:[...(S.perception?.bagFree!==undefined&&S.perception.bagFree<=5?['bag']:[]),
        ...(S.perception?.hpMax>0&&S.perception.hp/S.perception.hpMax<0.2?['hp']:[]),
        ...(Object.values(S.arms).some(a=>(a.vol||0)>=1)?['drift']:[]),
-       ...(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3?['meta']:[])],
+       ...(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3?['meta']:[]),
+       ...((S.perception?.anomalies||[]).includes('currency_decrease')?['currency']:[]),
+       ...((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved')?['contradiction']:[])],
      goalPressure:(()=>{const gs=goalReport();if(!gs.length)return 0;
        return Math.min(1,gs.filter(g=>g.stale).length/gs.length);})(),
      // Tình huống túi đầy + daily chưa xong (vòng 61): bagAlert để
@@ -692,9 +710,10 @@ export function initialize(){
    add('events_capped',Object.values(S.events).every(e=>e.starts.length<=50));
    add('planner_feed_v1',plannerFeed([]).v===1);
    add('planner_alerts_bool',typeof plannerFeed([]).bagAlert==='boolean'&&typeof plannerFeed([]).hpAlert==='boolean');
-   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta'].includes(a)));
+   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction'].includes(a)));
    add('feed_health_label',['ok','noisy','meta-shift','stale'].includes(plannerFeed([]).feedHealth));
    add('network_skips_counted',Number.isFinite(S.networkSkips||0));
+   add('arm_age_finite',Number.isFinite(plannerFeed([]).armAgeDays));
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };
  const status=__captureESMFunction((__esmLocal9=(()=>({

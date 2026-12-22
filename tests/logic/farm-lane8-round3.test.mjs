@@ -25,7 +25,7 @@ test('boss level fallback is a counted mismatch signal, not silent', () => {
 
 test('tower entry press is confirmed only by observed inside scope', () => {
   assert.match(tower, /autoVuot\.loop\.pendingEntryAt=Date\.now\(\);/);
-  assert.match(tower, /if\(autoVuot\.loop\.pendingEntryAt\)\{autoVuot\.loop\.confirmedEnters\+\+;autoVuot\.loop\.pendingEntryAt=0;autoVuot\.loop\.entryTimeouts=0;/);
+  assert.match(tower, /if\(autoVuot\.loop\.pendingEntryAt\)\{autoVuot\.loop\.confirmedEnters\+\+;autoVuot\.loop\.pendingEntryAt=0;W\.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot\.loop\.entryTimeouts=0;/);
   assert.match(tower, /confirmedEnters:autoVuot\.loop\.confirmedEnters,pendingEntryAgeMs:/);
 });
 

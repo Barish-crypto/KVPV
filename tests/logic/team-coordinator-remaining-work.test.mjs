@@ -81,4 +81,10 @@ test('remainingWork reports active boat session', () => {
   assert.ok(coord.status().remaining.total > 0, 'status remaining');
   assert.ok(['ok','warn','bad'].includes(coord.status().health), 'health verdict');
   assert.ok(coord.status().summaryLine.startsWith('team '), 'summary line');
+  assert.ok(coord.status().nextItem, 'next item');
+  assert.ok(coord.status().remaining.evTotal > 0, 'ev total');
+  assert.ok(coord.status().remaining.durationTotalMs > 0, 'duration total');
+  assert.ok(coord.status().remaining.evPerHour > 0, 'ev per hour');
+  assert.ok(coord.status().remaining.coverage > 0.5, 'coverage');
+  assert.ok(coord.status().remaining.deadlineCoverage >= 0, 'deadline coverage');
 });

@@ -423,7 +423,7 @@ function planJobs(jobs, options = {}) {
     const earliestRelease = Math.min(...sameTier.map(job => job.releaseMs ?? cursor));
     if (earliestRelease > cursor) {
       const filler = pool.filter(job => job.tier === tier && job.rank > rank &&
-        (job.releaseMs ?? cursor) <= cursor && cursor + job.costMs <= earliestRelease)
+        Math.max(cursor, job.releaseMs ?? cursor) + job.costMs <= earliestRelease)
         .sort((a, b) => a.rank - b.rank || scoreOf(b) - scoreOf(a))[0];
       if (filler) { append(filler, 'gap_fill'); continue; }
     }
@@ -531,6 +531,9 @@ function shadowRemainingWork(remaining, options = {}) {
   let estimated = 0;
   const addItems = (items, state) => {
     for (const item of (Array.isArray(items) ? items.slice(0, 120) : [])) {
+      // Round 81: late ACK, server already confirmed done; never
+      // replan finished work even if a stale bucket still lists it.
+      if (item?.state === 'done' || item?.state === 'completed') continue;
       const source = String(item?.source ?? item?.owner ?? 'unknown').slice(0, 40);
       const id = String(item?.id ?? source).slice(0, 80);
       // Round 49: owner items may carry their own durationMs/
@@ -1588,22 +1591,26 @@ function plannerNowMs() {
   const local = Date.now();
   return Number.isFinite(svr) && svr > 0 && Math.abs(svr - local) < 86400000 ? svr : local;
 }
+function rankOfJob(job) {
+  const r = typeof job?.rank === 'number' ? job.rank : NaN;
+  return Number.isFinite(r) ? Math.max(0, Math.min(50, r)) : rankOf(job?.file);
+}
 function planNext(jobs, now = plannerNowMs()) {
   const seenIds = new Set();
-  const list = (Array.isArray(jobs) ? jobs : []).filter(job => {
+  const list = (Array.isArray(jobs) ? jobs.slice(0, 512) : []).filter(job => {
     if (!job || job.id == null || Number(job.releaseMs) > now) return false;
     if (seenIds.has(String(job.id))) return false;
     seenIds.add(String(job.id));
     return true;
   });
   plannerStats.calls++;
-  const safety = list.filter(job => rankOf(job.file) === 0);
-  const rest = list.filter(job => rankOf(job.file) !== 0);
+  const safety = list.filter(job => rankOfJob(job) === 0);
+  const rest = list.filter(job => rankOfJob(job) !== 0);
   let ordered = null;
   if (plannerFn && plannerReady && rest.length > 1) {
     try {
       const ids = plannerFn(rest.map(job => ({...job,
-        rank: rankOf(job.file),
+        rank: rankOfJob(job),
         okRate: plannerOkRates.get(String(job.id)) ?? null,
         learnedDurationMs: plannerDurations.get(String(job.id)) ?? null,
         expired: Number(job.deadlineMs) > 0 && Number(job.deadlineMs) < now,
@@ -1612,13 +1619,14 @@ function planNext(jobs, now = plannerNowMs()) {
         const byId = new Map(rest.map(job => [String(job.id), job]));
         const seen = new Set();
         ordered = [];
-        for (const id of ids) {
+        for (const id of ids.slice(0, 512)) {
           const job = byId.get(String(id));
           if (job && !seen.has(String(id))) { seen.add(String(id)); ordered.push(job); }
         }
         for (const job of rest) if (!seen.has(String(job.id))) ordered.push(job);
-        plannerStats.plannerUsed++;
-        plannerErrors = 0;
+        if (!seen.size) ordered = null;
+        else ordered.sort((a, b) => rankOfJob(a) - rankOfJob(b));
+        if (ordered) { plannerStats.plannerUsed++; plannerErrors = 0; }
       }
     } catch (_) { ordered = null; if (++plannerErrors >= 3) plannerReady = false; }
   }
@@ -1627,6 +1635,7 @@ function planNext(jobs, now = plannerNowMs()) {
     const expired = job => Number(job.deadlineMs) > 0 && Number(job.deadlineMs) < now;
     ordered = [...rest].sort((a, b) =>
       (expired(a) ? 1 : 0) - (expired(b) ? 1 : 0) ||
+      rankOfJob(a) - rankOfJob(b) ||
       effectivePriority(a.file, a.resource ?? 'scene', a.deadlineMs ?? null, now) -
       effectivePriority(b.file, b.resource ?? 'scene', b.deadlineMs ?? null, now) ||
       (plannerOkRates.get(String(b.id)) ?? 0.5) - (plannerOkRates.get(String(a.id)) ?? 0.5));
@@ -1637,7 +1646,7 @@ function plannerOutcome(id, ok, durationMs) {
   if (id == null) return;
   plannerStats.outcomes++;
   if (ok) plannerStats.ok++;
-  const okKey = String(id);
+  const okKey = String(id).slice(0, 128);
   const prevRate = plannerOkRates.get(okKey);
   if (prevRate !== undefined || plannerOkRates.size < 128)
     plannerOkRates.set(okKey, prevRate === undefined ? (ok ? 1 : 0)

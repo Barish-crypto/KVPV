@@ -11,5 +11,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 test('planner payload carries rank', () => {
   const src = fs.readFileSync(path.join(ROOT, 'esm/modules/00-bot-manager.mjs'), 'utf8');
-  assert.match(src, /rank: rankOf\(job\.file\),/);
+  assert.match(src, /rank: rankOfJob\(job\),/);
 });

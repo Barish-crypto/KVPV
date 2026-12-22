@@ -359,3 +359,13 @@ Vòng 96–97 tình huống: event ngoài kỳ loại khỏi tỉ lệ
 (bucket truyền biên ngày); đứt mẫu >12h cảnh báo.
 Vòng 98–99 tình huống: 1/0 snapshot nhiều event — tỉ lệ
 tính được, delta chưa rõ, confidence thấp.
+Vòng 100–101: pack v7; CSV ngày tương lai cảnh báo lệch đồng hồ.
+Vòng 102–103 tình huống: CSV trùng ngày dòng cuối thắng;
+ngày lịch không hợp lệ bị loại.
+Vòng 104–105 tình huống: CSV metric âm / phần trăm >100
+loại khỏi trung vị (power_delta âm vẫn hợp lệ).
+Vòng 106–107 tình huống: forecast expNeed âm ETA chưa rõ;
+mốc lực đã đạt nói rõ đã đạt.
+Vòng 108–109 tình huống: forecast tốc độ 0/âm loại khỏi ETA,
+khoảng ETA không đảo ngược.
+Vòng 110–111: pack v8; brief sổ trống không còn undefined.

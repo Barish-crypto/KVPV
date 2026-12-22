@@ -16,5 +16,5 @@ test('bot-manager exposes planner consumer with safety-first fallback', () => {
   assert.match(src, /function plannerOutcome\(/);
   assert.match(src, /registerPlanner, planNext, plannerOutcome, plannerStatus/);
   // safety rank 0 always precedes planner order
-  assert.match(src, /rankOf\(job\.file\) === 0/);
+  assert.match(src, /rankOfJob\(job\) === 0/);
 });

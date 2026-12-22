@@ -13,6 +13,6 @@ const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), '
 
 test('diagnosisPreferredText helper exists once', () => {
   assert.equal((farm.match(/function diagnosisPreferredText\(\)/g) || []).length, 1);
-  assert.match(farm, /lane8:\{selfDead:.*bossDuringRest:.*stallImminent:.*progressAgeMs:/);
+  assert.match(farm, /lane8:\{longFight:.*spotContested:.*selfDead:.*bossDuringRest:.*stallImminent:.*progressAgeMs:/);
   assert.match(farm, /diagnosis:diagnosisPreferredText\(\),diagnosisChars:/);
 });

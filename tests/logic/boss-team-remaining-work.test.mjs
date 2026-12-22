@@ -80,6 +80,12 @@ test('remainingWork reports eligible boss maps', () => {
   assert.ok(team.status().remaining.total > 0, 'status remaining');
   assert.ok(['ok','warn','bad'].includes(team.status().health), 'health verdict');
   assert.ok(team.status().summaryLine.startsWith('boss-team '), 'summary line');
+  assert.ok(team.status().nextItem, 'next item');
+  assert.ok(team.status().remaining.evTotal > 0, 'ev total');
+  assert.ok(team.status().remaining.durationTotalMs > 0, 'duration total');
+  assert.ok(team.status().remaining.evPerHour > 0, 'ev per hour');
+  assert.ok(team.status().remaining.coverage > 0.5, 'coverage');
+  assert.ok(team.status().remaining.deadlineCoverage >= 0, 'deadline coverage');
   assert.equal(pend.deadlineMs, now + 120000, 'planner knows invite TTL deadline');
   assert.equal(team.status().pending.leader, '11111', 'scenario: stranger invite ignored, only main accepted');
   assert.equal(team.status().pending.team, 'team9');

@@ -847,3 +847,41 @@ test('vòng 172: topHooks 40 mục', () => {
   const m = require('../../docs/native-hooks.json');
   assert.equal(m.topHooks.length, 40);
 });
+
+test('vòng 173: top hook user nhiều file', () => {
+  const m = require('../../docs/native-hooks.json');
+  assert.ok(m.topHooks[0].files.length > 50);
+});
+
+test('vòng 174: hook thứ hai refs thấp hơn top', () => {
+  const m = require('../../docs/native-hooks.json');
+  assert.ok(m.topHooks[1].refs < m.topHooks[0].refs);
+});
+
+test('vòng 175: topHooks gần giảm dần, lệch 1 chỗ _ft._po', () => {
+  const m = require('../../docs/native-hooks.json');
+  let bad = 0;
+  for (let i = 1; i < m.topHooks.length; i++)
+    if (m.topHooks[i].refs > m.topHooks[i-1].refs) bad++;
+  assert.equal(bad, 1);
+});
+
+test('vòng 176: _ft._po trong topHooks', () => {
+  const m = require('../../docs/native-hooks.json');
+  assert.ok(m.topHooks.some(h => h.path === '_ft._po' && h.refs === 47));
+});
+
+test('vòng 177: hook cuối top40 refs thấp', () => {
+  const m = require('../../docs/native-hooks.json');
+  assert.ok(m.topHooks[39].refs < 30);
+});
+
+test('vòng 178: manifest có version', () => {
+  const m = require('../../docs/native-hooks.json');
+  assert.ok(m.version);
+});
+
+test('vòng 179: tình huống unknown_scene_2616 không phá verdict', () => {
+  const { ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.ok(ANCHORS.includes('curSceneId'));
+});

@@ -54,7 +54,7 @@ test('keeper corrects both sides of 305 with no dead zone', () => {
 test('08 recovery issues waypoint on first off-band tick, nudge armed', () => {
   assert.match(range, /const firstRecovery=ST\.ringRecoveryAt==null;/);
   assert.match(range, /if\(!stalled&&!firstRecovery\)/);
-  assert.match(range, /const nudge=!atFarGoal\(d,goal\)&&Date\.now\(\)-ST\.lastMove>=700;/);
+  assert.match(range, /const nudge=!atFarGoal\(d,goal\)&&nowMs\(\)-ST\.lastMove>=700;/);
   assert.match(range, /beginRingRecovery\?\.\(\);\s*\n\s*ST\.ownMove=true;\s*\n\s*try\{r\.m\.stop\?\.\(\);r\.m\.moveTo\(x,y\)/);
 });
 
@@ -106,7 +106,7 @@ test('08 cast band never settles movement off 305', () => {
   assert.match(range, /radial_inward_nudge/);
   // Centre-tap exit and watchdog recovery complete at settle, not cast band.
   assert.match(range, /const inBand=atFarGoal\(d,goal\);/);
-  assert.match(range, /if\(atFarGoal\(d,goal\)\|\|Date\.now\(\)-ct\.at>=CENTRE_TAP_OUT_MS\)/);
+  assert.match(range, /if\(atFarGoal\(d,goal\)\|\|nowMs\(\)-ct\.at>=CENTRE_TAP_OUT_MS\)/);
   // Stall recovery may change angle, never waypoint radius, on far rings.
   assert.match(range, /waypointRadius=farRingBoss\(\)&&!farStandoffOff\(\)\?goal:goal\+ST\.positionOffset/);
 });

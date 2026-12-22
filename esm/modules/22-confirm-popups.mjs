@@ -137,7 +137,7 @@ export function initialize(){
     pushHistory({at:Date.now(),id,kind:'disconnect_relogin'});
     try{button.event('click');}catch(e){S.lastError=String(e?.message||e);return false;}S.priorityUntil=Date.now()+10;schedule();return true;}
 
-  function detach(){const h=S.hook;if(h&&h.obj.open===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'open',h.descriptor);else delete h.obj.open;}S.hook=null;}
+  function detach(){const h=S.hook;try{if(h&&h.obj.open===h.fn){if(h.descriptor)Object.defineProperty(h.obj,'open',h.descriptor);else delete h.obj.open;}}catch(_){}S.hook=null;}
 __esmLocal5=detach;
 
 
@@ -210,7 +210,7 @@ __esmLocal5=detach;
     }
     S.requests++;
     S.priorityUntil=now+10;schedule();return true;}
-  function schedule(){if(!S.enabled||S.soon!==null)return;S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),0);}
+  function schedule(){if(!S.enabled||S.soon!==null)return;try{S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),0);}catch(e){S.soon=null;S.lastError=String(e?.message||e);}}
 __esmLocal6=schedule;
 
 
@@ -547,6 +547,17 @@ __esmLocal8=attach;
         /\bung ho ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bphu hoa ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bhuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bdap ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthich ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btien ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btuong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bdoi ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bsong ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bphoi ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bhop ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\blien ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bket ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bgiao ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.
@@ -638,7 +649,7 @@ __esmLocal10=tick;
   function beforeTask(){
     // Halt is checked first and never cached; inside the 10ms priority
     // window the answer is already true, so 66 callers skip owned().
-    if(!S.enabled||W.__KVPV_UNIVERSAL_HALTED)return false;
+    try{if(!S.enabled||W.__KVPV_UNIVERSAL_HALTED)return false;}catch{return false;}
     S.gateCalls++;
     const now=Date.now();
     if(now<S.priorityUntil){S.gateHits++;return true;}
@@ -712,8 +723,8 @@ __esmLocal14=status;
        summaryCache.requests===S.requests&&summaryCache.enabled===S.enabled&&summaryCache.gateCalls===S.gateCalls&&summaryCache.tickBucket===Math.floor(S.ticks/10))
       return summaryCache.value;
     const wait=S.skipped.slice(0,4)
-      .map(x=>x.id+':'+x.reason+(x.title?' ('+x.title+')':'')+
-        ' '+Math.floor(Math.max(0,Date.now()-(S.skipSeen.get(x.id)?.since??Date.now()))/1000)+'s').join(', ');
+      .map(x=>{try{return x.id+':'+x.reason+(x.title?' ('+x.title+')':'')+
+        ' '+Math.floor(Math.max(0,Date.now()-(S.skipSeen.get(x.id)?.since??Date.now()))/1000)+'s';}catch(_){return '?';}}).join(', ');
     const value=('popup '+(S.enabled?S.reason:'stopped')+' · requests '+S.requests+
       (S.gateCalls?' · gate '+S.gateHits+'/'+S.gateCalls:'')+(S.ticks?' · tick '+S.ticks+' act '+Math.round(S.requests/S.ticks*100)+'%':'')+
       (wait?' · chờ: '+wait+' · eta '+Math.ceil(Math.max(...S.skipped.map(x=>
@@ -723,13 +734,13 @@ __esmLocal14=status;
     return value;}
 
 
-  function stop(){S.enabled=false;if(S.timer!==null){(__getKVPV1()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
+  function stop(){S.enabled=false;if(S.timer!==null){try{(__getKVPV1()?.timers?.clearInterval??W.clearInterval)(S.timer);}catch(_){}S.timer=null;}
 
     if(S.soon!==null){(__getKVPV1()?.timers?.clearTimeout??W.clearTimeout)(S.soon);S.soon=null;}detach();S.reason='stopped';return status();}
 __esmLocal17=stop;
 
 
-  function start(){S.enabled=true;if(S.timer===null)S.timer=(__getKVPV1()?.timers?.setInterval??W.setInterval)(tick,200);schedule();return status();}
+  function start(){S.enabled=true;if(S.timer===null)try{S.timer=(__getKVPV1()?.timers?.setInterval??W.setInterval)(tick,200);}catch(e){S.timer=null;S.lastError=String(e?.message||e);}schedule();return status();}
 __esmLocal18=start;
 
 

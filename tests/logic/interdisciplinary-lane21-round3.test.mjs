@@ -854,3 +854,82 @@ test('scenario: safety future release still gap-filled', () => {
   assert.deepEqual(r.plan.map(j => j.id), ['daily', 'safety']);
   assert.equal(r.plan[1].startMs, 3 * MIN);
 });
+
+test('scenario: gap exactly filler duration is inclusive', () => {
+  const r = bm.planJobs([
+    job('daily', 3, 100, 1, {tier: 1, rank: 30}),
+    {...job('event', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 3 * MIN},
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['daily', 'event']);
+  assert.equal(r.plan[1].startMs, 3 * MIN);
+});
+
+test('scenario: filler releasing mid-gap still fills', () => {
+  const r = bm.planJobs([
+    {...job('daily', 2, 100, 1, {tier: 1, rank: 30}), releaseMs: 1 * MIN},
+    {...job('event', 5, 100, 10, {tier: 1, rank: 5}), releaseMs: 5 * MIN},
+  ], {now: 0});
+  assert.deepEqual(r.plan.map(j => j.id), ['daily', 'event']);
+  assert.equal(r.plan[0].startMs, 1 * MIN);
+  assert.equal(r.plan[1].startMs, 5 * MIN);
+});
+
+test('scenario: EV density decides inside same rank', () => {
+  const r = bm.planJobs([
+    job('slow', 10, 100, 100, {tier: 1, rank: 30}),
+    job('fast', 2, 100, 50, {tier: 1, rank: 30}),
+  ], {now: 0});
+  assert.equal(r.plan[0].id, 'fast');
+});
+
+test('scenario: aging lets waiting job pass denser peer', () => {
+  const now = 120 * MIN;
+  const r = bm.planJobs([
+    {...job('old', 5, 1000, 40, {tier: 1, rank: 30}), waitingSince: 0},
+    job('new', 5, 1000, 50, {tier: 1, rank: 30}),
+  ], {now});
+  assert.equal(r.plan[0].id, 'old');
+  assert.equal(r.plan[0].agingFactor, 1.5);
+});
+
+test('scenario: aging cap cannot beat much denser peer', () => {
+  const now = 600 * MIN;
+  const r = bm.planJobs([
+    {...job('old', 5, 1000, 10, {tier: 1, rank: 30}), waitingSince: 0},
+    job('new', 5, 1000, 100, {tier: 1, rank: 30}),
+  ], {now});
+  assert.equal(r.plan[0].id, 'new');
+});
+
+test('scenario: urgent slack beats density in greedy path', () => {
+  const jobs = [job('urgent', 5, 10, 1, {tier: 1, rank: 30})];
+  for (let i = 0; i < 20; i++)
+    jobs.push(job('dense' + i, 5, 1000, 1000, {tier: 1, rank: 30}));
+  const r = bm.planJobs(jobs, {now: 0});
+  assert.equal(r.plan[0].id, 'urgent');
+  assert.equal(r.plan[0].onTime, true);
+});
+
+test('scenario: slack exactly 15m is urgent', () => {
+  const jobs = [job('urgent', 5, 20, 1, {tier: 1, rank: 30})];
+  for (let i = 0; i < 20; i++)
+    jobs.push(job('dense' + i, 5, 1000, 1000, {tier: 1, rank: 30}));
+  const r = bm.planJobs(jobs, {now: 0});
+  assert.equal(r.plan[0].id, 'urgent');
+});
+
+test('scenario: slack 16m is not urgent', () => {
+  const jobs = [job('later', 5, 21, 1, {tier: 1, rank: 30})];
+  for (let i = 0; i < 20; i++)
+    jobs.push(job('dense' + i, 5, 1000, 1000, {tier: 1, rank: 30}));
+  const r = bm.planJobs(jobs, {now: 0});
+  assert.notEqual(r.plan[0].id, 'later');
+});
+
+test('scenario: travel counts into urgent slack', () => {
+  const jobs = [{...job('far', 5, 20, 1, {tier: 1, rank: 30}), travelMs: 1 * MIN}];
+  for (let i = 0; i < 20; i++)
+    jobs.push(job('dense' + i, 5, 1000, 1000, {tier: 1, rank: 30}));
+  const r = bm.planJobs(jobs, {now: 0});
+  assert.equal(r.plan[0].id, 'far');
+});

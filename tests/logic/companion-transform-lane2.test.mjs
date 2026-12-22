@@ -547,3 +547,22 @@ test('silentLane helper is single source', () => {
   assert.match(src, /function silentLane\(k\)/);
   assert.match(src, /lanes\.some\(k=>silentLane\(k\)\)/);
 });
+
+test('silentLanes empty by default', async () => {
+  const { api } = await initCompanion({});
+  assert.deepEqual(api.status().summary.silentLanes, []);
+  assert.deepEqual(api.contextDiag().silentLanes, []);
+});
+
+test('transform summary silent source pin', () => {
+  assert.match(transformSrc, /silent:nativeRequests>=10&&activationConfirmed===0/);
+});
+
+test('transform degraded source pin', () => {
+  assert.match(transformSrc, /nativeRequests>=10&&activationConfirmed===0\?'degraded'/);
+});
+
+test('summary grade silent source pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /grade:silent\?'weak'/);
+});

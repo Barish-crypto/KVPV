@@ -214,7 +214,7 @@ test('08 basic shadow wired: delta observe + shadowCompare, order unchanged', as
   const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
   assert.match(src, /KVPV_LEARNING\.observe\(\{domain:'skill',context:'basic'/);
   assert.match(src, /KVPV_LEARNING\.shadowCompare\('skill','basic',String\(ranked\[0\]\)/);
-  assert.match(src, /nowMs-learningShadow\.at>=5000/);
+  assert.match(src, /nowMsV-learningShadow\.at>=5000/);
   assert.match(src, /const ranked=finishBasicOrder\(copyList\(ids\)\.sort/);
 });
 
@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 15);
+  assert.equal(r.checks.length, 16);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -670,4 +670,39 @@ test('exportJournal not recursive', () => {
 test('actorChanged in feed after switch', () => {
   L.perceive({ actorId: 'a3', level: 10 });
   assert.equal(L.plannerFeed([]).actorChanged, true);
+});
+
+test('no suggestion right after actor change', () => {
+  assert.equal(L.plannerFeed([{ id: 'volatile-job' }]).nextSuggested, null);
+});
+
+test('anomalies in feed', () => {
+  assert.ok(Array.isArray(L.plannerFeed([]).anomalies));
+});
+
+test('anomalyCounts object', () => {
+  assert.equal(typeof L.plannerFeed([]).anomalyCounts, 'object');
+});
+
+test('expiredArms count', () => {
+  assert.ok(L.plannerFeed([]).expiredArms >= 0);
+});
+
+test('freshArms count', () => {
+  assert.ok(L.plannerFeed([]).freshArms >= 0);
+});
+
+test('armAgeDays finite', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).armAgeDays));
+});
+
+test('level decrease anomaly', () => {
+  L.perceive({ actorId: 'a3', level: 20, power: 1000 });
+  const r = L.perceive({ actorId: 'a3', level: 19, power: 400 });
+  assert.ok(r.anomalies.includes('level_decrease'));
+  assert.ok(r.anomalies.includes('power_halved'));
+});
+
+test('contradiction flag', () => {
+  assert.equal(L.plannerFeed([]).contradiction, true);
 });

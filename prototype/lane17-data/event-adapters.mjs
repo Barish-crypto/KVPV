@@ -468,7 +468,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 6;
+export const INTEGRATION_VERSION = 8;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -553,7 +553,7 @@ export function buildIntegrationPack() {
       ranks: 'rankDeltas — leo/tụt hạng theo module bounded 16',
       attendance: 'attendanceRate(csv) — chuyên cần từ độ phủ sổ',
       planner: 'plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)',
-      scenarios: 'confidence + cảnh báo tình huống v68-89: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
+      scenarios: 'confidence + cảnh báo tình huống v68-109: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
       principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [
@@ -809,10 +809,15 @@ function parseDailyRecords(csv, delimiter = ',') {
   const rows = parseCsvRows(csv, delimiter);
   if (rows.length < 2) return [];
   const header = rows[0].map((h) => h.trim());
-  return rows.slice(1)
-    .map((cells) => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])))
-    .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.day ?? '').trim()))
-    .sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  const byDay = new Map();
+  for (const cells of rows.slice(1)) {
+    const record = Object.fromEntries(header.map((name, i) => [name, cells[i] ?? '']));
+    const day = String(record.day ?? '').trim();
+    const parsedDay = Date.parse(`${day}T00:00:00Z`);
+    if (/^\d{4}-\d{2}-\d{2}$/.test(day) && Number.isFinite(parsedDay)
+      && new Date(parsedDay).toISOString().slice(0, 10) === day) byDay.set(day, record);
+  }
+  return [...byDay.values()].sort((a, b) => String(a.day).localeCompare(String(b.day)));
 }
 
 function csvNum(record, col) {
@@ -871,21 +876,21 @@ export const DEFAULT_TREND_THRESHOLDS = {
   dropPct: 0.2, autoRateDropPoints: 10, touchesAboveMedian: 2, coverageMin: 60,
 };
 
-export function summarizeDailyCsv(csv, { windowDays = 7, delimiter = ',', thresholds = DEFAULT_TREND_THRESHOLDS } = {}) {
+export function summarizeDailyCsv(csv, { windowDays = 7, delimiter = ',', thresholds = DEFAULT_TREND_THRESHOLDS, now = Date.now() } = {}) {
   const th = { ...DEFAULT_TREND_THRESHOLDS, ...thresholds };
   const rows = parseCsvRows(csv, delimiter);
   if (rows.length < 2) {
     return { days: 0, medians: {}, latest: null, warnings: ['Sổ CSV chưa có dòng ngày nào.'], text: 'Sổ CSV trống — chưa có xu hướng.' };
   }
-  const header = rows[0].map((h) => h.trim());
-  const records = rows.slice(1)
-    .map((cells) => Object.fromEntries(header.map((name, i) => [name, cells[i] ?? ''])))
-    .filter((r) => /^\d{4}-\d{2}-\d{2}$/.test(String(r.day ?? '').trim()))
-    .sort((a, b) => String(a.day).localeCompare(String(b.day)));
+  const records = parseDailyRecords(csv, delimiter);
   const window = records.slice(-Math.max(1, windowDays));
   const numOf = (r, col) => {
     const v = Number(r[col]);
-    return r[col] !== '' && r[col] !== undefined && Number.isFinite(v) ? v : null;
+    if (r[col] === '' || r[col] === undefined || !Number.isFinite(v)) return null;
+    // EXP/giờ, chạm tay, coverage, auto-rate âm là lỗi ghi.
+    if (col !== 'power_delta' && v < 0) return null;
+    if ((col === 'coverage' || col === 'auto_rate_pct') && v > 100) return null;
+    return v;
   };
   const median = (values) => {
     const sorted = values.filter((v) => v !== null).sort((a, b) => a - b);
@@ -908,6 +913,10 @@ export function summarizeDailyCsv(csv, { windowDays = 7, delimiter = ',', thresh
   const latest = { day: latestRow.day };
   for (const [name, col] of Object.entries(metrics)) latest[name] = numOf(latestRow, col);
   const warnings = [];
+  const todayKey = new Date(now + 7 * 3600000).toISOString().slice(0, 10);
+  if (latest.day > todayKey) {
+    warnings.push(`Sổ có ngày tương lai ${latest.day} (hôm nay ${todayKey}) — lệch đồng hồ/ghi nhầm, xu hướng đọc kèm cảnh báo.`);
+  }
   const dropWarn = (name, label, pct) => {
     if (latest[name] !== null && medians[name] > 0 && latest[name] < medians[name] * (1 - pct)) {
       warnings.push(`${label} ngày ${latest.day} tụt ${Math.round((1 - latest[name] / medians[name]) * 100)}% so với trung vị ${window.length} ngày.`);
@@ -966,7 +975,8 @@ export function forecastMilestones({ csv = '', snapshot = null, powerTarget = nu
   const confidence = summary.days >= 5 && coverage >= 85 ? 'cao'
     : summary.days >= 3 && coverage >= 60 ? 'khá' : 'thấp';
   const widen = confidence === 'cao' ? 1 : confidence === 'khá' ? 1.25 : 1.6;
-  const etaRange = (remaining, rates, unitMs) => {
+  const etaRange = (remaining, rawRates, unitMs) => {
+    const rates = rawRates.filter((rate) => rate > 0);
     const median = quantile(rates, 0.5);
     if (remaining === null || remaining <= 0 || !median || median <= 0) return null;
     const slow = quantile(rates, 0.25) || median;
@@ -990,16 +1000,18 @@ export function forecastMilestones({ csv = '', snapshot = null, powerTarget = nu
     ? Number(powerTarget) - powerNow : null;
   const powerGoal = powerRemaining !== null && powerRemaining > 0
     ? etaRange(powerRemaining, series('power_delta'), 86400000) : null;
-  const lines = [`Dự báo (trung vị ${summary.windowDays} ngày, tin cậy ${confidence}):`];
+  const lines = [`Dự báo (trung vị ${summary.windowDays ?? 0} ngày, tin cậy ${confidence}):`];
   if (nextLevel) {
     lines.push(`· Lên cấp ${(Number(snapshot.level) || 0) + 1}: còn ${expRemaining} EXP, khoảng ${nextLevel.lowUnits}–${nextLevel.highUnits} giờ (trung vị ${nextLevel.medianUnits} giờ, ETA ${nextLevel.etaAt.slice(0, 16).replace('T', ' ')} UTC).`);
   } else lines.push('· Lên cấp kế: chưa rõ (thiếu expNeed/EXP hiện tại hoặc tốc độ EXP).');
   if (powerTarget !== null) {
     lines.push(powerGoal
       ? `· Mốc lực chiến ${powerTarget}: còn ${powerRemaining}, khoảng ${powerGoal.lowUnits}–${powerGoal.highUnits} ngày (trung vị ${powerGoal.medianUnits} ngày, ETA ${powerGoal.etaAt.slice(0, 10)}).`
-      : '· Mốc lực chiến: chưa rõ (thiếu lực chiến hiện tại/tốc độ tăng hoặc đã đạt).');
+      : powerRemaining !== null && powerRemaining <= 0
+        ? `· Mốc lực chiến ${powerTarget}: đã đạt (hiện ${powerNow}).`
+        : '· Mốc lực chiến: chưa rõ (thiếu lực chiến hiện tại/tốc độ tăng).');
   }
-  return { confidence, coverage, days: summary.days, nextLevel, powerGoal, text: lines.join('\n') };
+  return { confidence, coverage, days: summary.days, nextLevel, powerGoal, expRemaining, powerRemaining, text: lines.join('\n') };
 }
 
 

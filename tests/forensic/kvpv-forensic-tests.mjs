@@ -232,16 +232,16 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
   const text = src('esm/modules/08-range-evidence.mjs');
   const radialStart = text.indexOf('function recoverFarRing(');
   const radial = text.slice(radialStart, text.indexOf('function centreBossKey', radialStart));
-  assert.match(text, /Math\.abs\(d-goal\)<=CFG\.tolerance&&Math\.hypot\(ST\.moveGoal\.x-x,ST\.moveGoal\.y-y\)<15/,
+  assert.match(text, /near\(d,goal,CFG\.tolerance\)&&distXY\(ST\.moveGoal\.x,ST\.moveGoal\.y,x,y\)<15/,
     'positioning in-progress guard only applies inside the ring band');
   assert.match(text, /const TQ_CAST_BAND=7;/, 'cast acceptance is separate from 305 settle (304.5..312 while correcting; 310 cap froze cast at 310.5..312)');
-  assert.match(text, /const recoverAngle=farRecover\s*\?\(recoverRetries%2\?1:-1\)\*Math\.min\(45,15\+recoverRetries\*15\)\*Math\.PI\/180/, 'far-ring recovery uses an angled waypoint from the first attempt');
+  assert.match(text, /const recoverAngle=farRecover\s*\?\(recoverRetries%2\?1:-1\)\*minNum\(45,15\+recoverRetries\*15\)\*Math\.PI\/180/, 'far-ring recovery uses an angled waypoint from the first attempt');
   assert.doesNotMatch(text, /const tower=.*\?5:0/, 'no second tower offset: all far rings stand 305');
 
   const tapStart = text.indexOf('function centreTapTick(');
   const tap = text.slice(tapStart, text.indexOf('function stop(', tapStart));
   assert.match(tap, /if\(r\.m\?\.running\?\.\(\)===true&&!forceExit&&!tapTimedOut\)\{/, 'centre tap defers while a native move is in flight, timeout excepted');
-  assert.match(tap, /ST\.lastReason='centre_tap_native_move_in_flight';return true;/);
+  assert.match(tap, /reason\('centre_tap_native_move_in_flight'\);return true;/);
   assert.ok(tap.indexOf('centre_tap_native_move_in_flight') < tap.indexOf('forceClaim?.(\'08-centre-tap\''), 'tap guard runs before claim');
 
 });

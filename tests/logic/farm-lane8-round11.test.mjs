@@ -23,6 +23,6 @@ test('strongest-team exposes re-entry ETA from server time', () => {
 });
 
 test('lane8 diagnosis aggregates farm, tower and team', () => {
-  assert.match(farm, /lane8:\{selfDead:.*bossDuringRest:.*stallImminent:.*progressAgeMs:/);
+  assert.match(farm, /lane8:\{longFight:.*spotContested:.*selfDead:.*bossDuringRest:.*stallImminent:.*progressAgeMs:/);
   assert.match(farm, /beastSignal:S\.farm\.beastSignal\|\|null,beast:S\.farm\.beastDiagnosis\|\|null,phuvan:/);
 });

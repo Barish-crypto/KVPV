@@ -83,7 +83,7 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /const since=prev\?\.panel===panel&&now-\(prev\.lastAt\|\|0\)<5000\?prev\.since:now;/);
   assert.match(src, /statusCache\.historyLength===S\.history\.length&&statusCache\.last===last/);
   // beforeTask: halt first, priority window skips owned().
-  assert.match(src, /if\(!S\.enabled\|\|W\.__KVPV_UNIVERSAL_HALTED\)return false;\s+S\.gateCalls\+\+;\s+const now=Date\.now\(\);\s+if\(now<S\.priorityUntil\)\{S\.gateHits\+\+;return true;\}/);
+  assert.match(src, /try\{if\(!S\.enabled\|\|W\.__KVPV_UNIVERSAL_HALTED\)return false;\}catch\{return false;\}\s+S\.gateCalls\+\+;\s+const now=Date\.now\(\);\s+if\(now<S\.priorityUntil\)\{S\.gateHits\+\+;return true;\}/);
   assert.match(src, /if\(raw\.length<=64\)\{\s+const hit=normCache\.get\(raw\);/);
   assert.match(src, /if\(manager\?\.open===S\.hook\.topSeen\)return;/);
   assert.match(src, /if\(!HUD_IDS\.has\(key\)\)schedule\(\);return result;/);
@@ -96,7 +96,7 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /Object\.freeze\(value\.skipped\);Object\.freeze\(value\.history\);Object\.freeze\(value\);/);
   assert.match(src, /skipped:Object\.freeze\(S\.skipped\.slice\(0,8\)/);
   assert.match(src, /dwellMs:Math\.max\(0,Date\.now\(\)-\(S\.skipSeen\.get\(x\.id\)\?\.since\?\?Date\.now\(\)\)\)/);
-  assert.match(src, /\/1000\)\+'s'\)\.join/);
+  assert.match(src, /\/1000\)\+'s';\}catch\(_\)\{return '\?';\}\}\)\.join/);
   assert.match(src, /gateCalls:S\.gateCalls,gateHits:S\.gateHits/);
   assert.match(src, /statusCache\.gateCalls===S\.gateCalls/);
   assert.match(src, /' · gate '\+S\.gateHits\+'\/'\+S\.gateCalls/);
@@ -133,4 +133,10 @@ test('tick builds one openSet from openTable isOpen', () => {
   assert.match(src, /try\{attach\(manager\);\}catch/);
   assert.match(src, /try\{return W\.KVPV_NATIVE\?\.panelManager\(\)\?\?W\._ft\?\._Y4n\?\.ins;\}catch\{return null;\}/);
   assert.match(src, /UNIVERSAL_HALTED;\}catch\{return false;\}/);
+  assert.match(src, /try\{S\.soon=\(__getKVPV1/);
+  assert.match(src, /try\{if\(!S\.enabled\|\|W\.__KVPV_UNIVERSAL_HALTED\)return false;\}catch\{return false;\}/);
+  assert.match(src, /\.map\(x=>\{try\{return x\.id/);
+  assert.match(src, /try\{\(__getKVPV1\(\)\?\.timers\?\.clearInterval/);
+  assert.match(src, /try\{S\.timer=\(__getKVPV1/);
+  assert.match(src, /try\{if\(h&&h\.obj\.open===h\.fn\)/);
 });

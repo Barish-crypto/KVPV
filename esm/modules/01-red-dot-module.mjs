@@ -7912,7 +7912,7 @@ export function initialize() {
               state: item.state, reason: item.reason,
               rank: bagNearFull && String(item.id).startsWith('smelt_') ? 7 : 35,
               priority: bagNearFull && String(item.id).startsWith('smelt_') ? 7 : 35, travelMs: 0, inPlace: true, bagNearFull,
-              releaseMs, deadlineMs: releaseMs + 900000,
+              releaseMs, deadlineMs: releaseMs + (bagNearFull && String(item.id).startsWith('smelt_') ? 120000 : 900000),
               // Learned duration: smelt ACK detect avg when sampled,
               // else 30s prior; clamped 5s..120s for planner honesty.
               durationMs: Math.min(120000, Math.max(5000,
@@ -7944,8 +7944,9 @@ export function initialize() {
         const act = jobs.filter(j => j.state === 'actionable').length;
         const next = jobs.length ? Math.max(0, jobs[0].releaseMs - now) : null;
         const held = Object.values(S.smelt).reduce((a, t) => a + (Number(t.heldItems) || 0), 0);
-        return 'reddot jobs=' + jobs.length + ' bag=' + (jobs.some(j => j.bagNearFull) ? 1 : 0) + ' held=' + held + ' cleared=' + runtimeHealth.smeltBlockedCleared + ' urgent=' + jobs.filter(j => j.rank < 35).length + ' feasible=' + jobs.filter(j => j.feasible).length + ' actionable=' + act +
-          ' deferred=' + (jobs.length - act) + ' nextInS=' + (next === null ? '-' : Math.round(next / 1000)) +
+        const blocked = Object.values(S.smelt).filter(t => t.blocked).length;
+        return 'reddot jobs=' + jobs.length + ' bag=' + (jobs.some(j => j.bagNearFull) ? 1 : 0) + ' rdy=' + Object.values(S.smelt).reduce((a, t) => a + (Number(t.readyItems) || 0), 0) + ' held=' + held + ' pend=' + Object.values(S.smelt).filter(t => t.pending).length + ' blocked=' + blocked + ' cleared=' + runtimeHealth.smeltBlockedCleared + ' urg=' + jobs.filter(j => j.rank < 35).length + ' feas=' + jobs.filter(j => j.feasible).length + ' act=' + act +
+          ' def=' + (jobs.length - act) + ' nextInS=' + (next === null ? '-' : Math.round(next / 1000)) +
           ' durS=' + (jobs[0] ? Math.round(jobs[0].durationMs / 1000) : '-');
       },
       blocksProgression() {

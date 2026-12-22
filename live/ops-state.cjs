@@ -83,6 +83,19 @@ function shortSha(value) {
 
 /* One bounded snapshot for .kvpv-live/ops-status.json: dashboard/popup read
  * this instead of guessing from MANIFEST + pending files separately. */
+function sanitizeMsHistory(rows, now = Date.now()) {
+  if (!Array.isArray(rows)) return [];
+  const seen = new Set(); const out = [];
+  for (const r of rows) {
+    if (!r || !Number.isFinite(r.recoveryMs) || r.recoveryMs < 0) continue;
+    if (Number.isFinite(r.at) && r.at - now > 300000) continue;
+    const row = { recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null };
+    const key = row.recoveryMs + '@' + row.at;
+    if (seen.has(key)) continue;
+    seen.add(key); out.push(row);
+  }
+  return out.slice(-10);
+}
 function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory, updateCycleMs, updateCycleHistory, hostBootMs, hostBootHistory, planner, plannerHistory }) {
   return {
     at: Number.isFinite(at) ? at : Date.now(),
@@ -98,42 +111,45 @@ function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, ext
     autoOptIn: autoOptIn === true,
     extensionStamp: String(extensionStamp || '').slice(0, 32),
     lastGitCheck: lastGitCheck && typeof lastGitCheck === 'object'
-      ? { status: String(lastGitCheck.status || '').slice(0, 40), at: Number.isFinite(lastGitCheck.at) ? lastGitCheck.at : null }
+      ? { status: String(lastGitCheck.status || '').slice(0, 40), at: Number.isFinite(lastGitCheck.at) && lastGitCheck.at - (Number.isFinite(at) ? at : Date.now()) <= 300000 ? lastGitCheck.at : null }
       : null,
     hostPid: Number.isSafeInteger(hostPid) && hostPid > 0 ? hostPid : null,
-    recoveryHistory: Array.isArray(recoveryHistory)
-      ? recoveryHistory.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0)
-        .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
-      : [],
+    recoveryHistory: sanitizeMsHistory(recoveryHistory, Number.isFinite(at) ? at : Date.now()),
     updateCycleMs: Number.isFinite(updateCycleMs) && updateCycleMs >= 0 ? Math.round(updateCycleMs) : null,
-    updateCycleHistory: Array.isArray(updateCycleHistory)
-      ? updateCycleHistory.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0)
-        .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
-      : [],
+    updateCycleHistory: sanitizeMsHistory(updateCycleHistory, Number.isFinite(at) ? at : Date.now()),
     hostBootMs: Number.isFinite(hostBootMs) && hostBootMs >= 0 ? Math.round(hostBootMs) : null,
-    hostBootHistory: Array.isArray(hostBootHistory)
-      ? hostBootHistory.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0)
-        .slice(-10).map(r => ({ recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null }))
-      : [],
+    hostBootHistory: sanitizeMsHistory(hostBootHistory, Number.isFinite(at) ? at : Date.now()),
     planner: planner && typeof planner === 'object' ? {
       actor: /^[1-9]\d{4,24}$/.test(String(planner.actor || '')) ? String(planner.actor) : null,
-      at: Number.isFinite(planner.at) ? planner.at : null,
+      at: Number.isFinite(planner.at) && planner.at - (Number.isFinite(at) ? at : Date.now()) <= 300000 ? planner.at : null,
       effectiveSamples: Number.isSafeInteger(planner.effectiveSamples) && planner.effectiveSamples >= 0 ? planner.effectiveSamples : 0,
       maeSamples: Number.isSafeInteger(planner.maeSamples) && planner.maeSamples >= 0 ? planner.maeSamples : 0,
       maeMinutes: Number.isFinite(planner.maeMinutes) && planner.maeMinutes >= 0 ? planner.maeMinutes : null,
       evDelta: Number.isFinite(planner.evDelta) ? planner.evDelta : null
     } : null,
-    plannerHistory: Array.isArray(plannerHistory)
-      ? plannerHistory.filter(r => r && Number.isFinite(r.at)).slice(-20)
-        .map(r => ({ at: r.at, enable: r.enable === true }))
-      : []
+    plannerHistory: (() => {
+      if (!Array.isArray(plannerHistory)) return [];
+      const nowMs = Number.isFinite(at) ? at : Date.now();
+      const seen = new Set(); const out = [];
+      for (const r of plannerHistory) {
+        if (!r || !Number.isFinite(r.at) || r.at - nowMs > 300000) continue;
+        const row = { at: r.at, enable: r.enable === true };
+        const key = row.at + ':' + row.enable;
+        if (seen.has(key)) continue;
+        seen.add(key); out.push(row);
+      }
+      return out.slice(-20);
+    })()
   };
 }
 
 function appendPlannerHistory(history, entry) {
   const rows = (Array.isArray(history) ? history : [])
     .filter(r => r && Number.isFinite(r.at));
-  if (entry && Number.isFinite(entry.at)) rows.push({ at: entry.at, enable: entry.enable === true });
+  if (entry && Number.isFinite(entry.at)) {
+    const next = { at: entry.at, enable: entry.enable === true };
+    if (!rows.some(r => r.at === next.at && r.enable === next.enable)) rows.push(next);
+  }
   return rows.slice(-20);
 }
 
@@ -154,7 +170,7 @@ function actorWatchdogDecision({ lastActorAt, now = Date.now(), history }) {
 function opsStatusHealth(status, now = Date.now()) {
   if (!status || typeof status !== 'object') return { ok: false, reason: 'missing' };
   if (status.spawnError) return { ok: false, reason: 'spawn_error:' + String(status.spawnError).slice(0, 80) };
-  if (!Number.isFinite(status.at) || now - status.at > 600000) return { ok: false, reason: 'stale' };
+  if (!Number.isFinite(status.at) || now - status.at > 600000 || status.at - now > 300000) return { ok: false, reason: 'stale' };
   return { ok: true, reason: status.autoOptIn === true ? 'auto_opt_in' : 'manual_pull' };
 }
 
@@ -163,7 +179,7 @@ function opsStatusHealth(status, now = Date.now()) {
  * removed. Unknown mtime stays respected (fail closed). */
 function maintenanceLockDecision({ mtimeMs, now = Date.now() }) {
   if (!Number.isFinite(mtimeMs) || mtimeMs <= 0) return { action: 'respect', reason: 'unknown_mtime' };
-  if (now - mtimeMs > 30 * 60000) return { action: 'remove_stale', reason: 'older_than_30m' };
+  if (now - mtimeMs > 30 * 60000 || mtimeMs - now > 30 * 60000) return { action: 'remove_stale', reason: 'older_than_30m' };
   return { action: 'respect', reason: 'fresh' };
 }
 
@@ -200,7 +216,9 @@ function recoveryHealth(recovery) {
 function appendRecoveryHistory(history, entry, maxMs = 600000) {
   const list = Array.isArray(history) ? history.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0) : [];
   if (!entry || !Number.isFinite(entry.recoveryMs) || entry.recoveryMs < 0 || entry.recoveryMs > maxMs) return list.slice(-10);
-  return [...list, { recoveryMs: Math.round(entry.recoveryMs), at: Number.isFinite(entry.at) ? entry.at : Date.now() }].slice(-10);
+  const next = { recoveryMs: Math.round(entry.recoveryMs), at: Number.isFinite(entry.at) ? entry.at : Date.now() };
+  if (list.some(r => r.recoveryMs === next.recoveryMs && r.at === next.at)) return list.slice(-10);
+  return [...list, next].slice(-10);
 }
 function recoveryStats(history) {
   const values = (Array.isArray(history) ? history : [])
@@ -246,9 +264,12 @@ function extensionIdFromKey(key) {
 /* Recovery trend: p50 of the recent half vs the older half of history.
  * Warn only when recent is both >1.5x older and over 60s, so fast noise
  * does not cry wolf. Needs at least 4 samples. */
-function recoveryTrend(history, { minWarnMs = 60000 } = {}) {
+function recoveryTrend(history, { minWarnMs = 60000, now = Date.now() } = {}) {
   const values = (Array.isArray(history) ? history : [])
-    .map(r => r && r.recoveryMs).filter(v => Number.isFinite(v) && v >= 0);
+    .filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0
+      && !(Number.isFinite(r.at) && r.at - now > 300000))
+    .sort((a, b) => (a.at || 0) - (b.at || 0))
+    .map(r => r.recoveryMs);
   if (values.length < 4) return { level: 'insufficient', olderP50Ms: null, recentP50Ms: null };
   const half = Math.floor(values.length / 2);
   const olderP50Ms = recoveryStats(values.slice(0, half).map(ms => ({ recoveryMs: ms }))).p50Ms;
@@ -401,14 +422,15 @@ function plannerLiveDecision(m) {
   if (o.quarantined) reasons.push('build đang quarantine');
   if (o.autoUpdateOff) reasons.push('auto-update tắt bằng kill-switch (quyền tay thắng tự động)');
   if (Number.isFinite(o.at) && Number.isFinite(o.now) && o.now - o.at > 600000) reasons.push('metrics planner cũ >10 phút');
+  if (Number.isFinite(o.at) && Number.isFinite(o.now) && o.at - o.now > 300000) reasons.push('metrics planner từ tương lai — đồng hồ lệch');
   return { enable: reasons.length === 0, reasons };
 }
 
 /* One lucky minute must not flip the planner live: require the gate to
  * hold continuously for at least 3 minutes of observations. */
-function plannerReadyStreak(history, minSpanMs = 180000) {
+function plannerReadyStreak(history, minSpanMs = 180000, now = Date.now()) {
   const rows = (Array.isArray(history) ? history : [])
-    .filter(r => r && Number.isFinite(r.at)).sort((a, b) => a.at - b.at);
+    .filter(r => r && Number.isFinite(r.at) && r.at - now <= 300000).sort((a, b) => a.at - b.at);
   let streakStart = null, prevAt = null;
   for (const row of rows) {
     // A gap over 2 minutes (host restart, machine sleep) breaks continuity:

@@ -185,9 +185,9 @@ test('(c) silent dispatch + HitRun KITE wedge are measured as no cast', () => {
   const range = read('esm/modules/08-range-evidence.mjs');
   // fastCasts / lastDispatchAt advance only on a real 1039 signal.
   assert.match(range, /if\(pending\.signaled\)\{dispatch\.signals\+\+;dispatch\.silentStreak=0;/);
-  assert.match(range, /ST\.lastDispatchAt=Date\.now\(\);ST\.lastInvocation=ST\.lastDispatchAt;/);
-  assert.match(range, /if\(dispatch\.signals\+dispatch\.unverifiable>signalsBefore\)\{\s*\n\s*ST\.fastCasts\+\+;/);
-  assert.match(range, /ST\.lastReason='cast_silent_dispatch';/);
+  assert.match(range, /ST\.lastDispatchAt=nowMs\(\);ST\.lastInvocation=ST\.lastDispatchAt;/);
+  assert.match(range, /if\(dispatch\.signals\+dispatch\.unverifiable>signalsBefore\)\{\s*\n\s*bump\('fastCasts'\);/);
+  assert.match(range, /reason\('cast_silent_dispatch'\);/);
   assert.doesNotMatch(range, /ST\.lastInvocation=Date\.now\(\);ST\.lastDispatchAt=ST\.lastInvocation;ST\.ownerFailStreak=0;/);
   // Phase-stuck watchdog recovers through the owner API, then casts.
   assert.match(range, /\['RETREAT','DODGE','KITE_OUT','KITE_IN'\]\.includes\(phase\)/);

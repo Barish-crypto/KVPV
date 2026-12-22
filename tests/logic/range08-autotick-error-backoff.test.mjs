@@ -5,5 +5,5 @@ const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', impo
 // autoTick 10ms had no catch.
 test('autoTick error backoff', () => {
   assert.match(src, /try\{ autoTickInner\(\); \}/);
-  assert.match(src, /autoState\.errorRetryAt=Date\.now\(\)\+Math\.min\(30000,1000\*2\*\*Math\.min\(autoState\.errorStreak-1,5\)\);/);
+  assert.match(src, /autoState\.errorRetryAt=nowMs\(\)\+minNum\(30000,1000\*2\*\*minNum\(autoState\.errorStreak-1,5\)\);/);
 });

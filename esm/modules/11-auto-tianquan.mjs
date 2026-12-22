@@ -285,7 +285,7 @@ export function initialize(){
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
     if(!pressStageAuto(gate.m,gate.scene,'entries','entry_pressed',true))return false;
-    autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();
+    autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
     return true;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
@@ -328,7 +328,7 @@ export function initialize(){
     if(insideFar){
       // Press != entry (native dedupe/retry/mover wait): only an observed
       // inside scope confirms the pending entry press.
-      if(autoVuot.loop.pendingEntryAt){autoVuot.loop.confirmedEnters++;autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;}
+      if(autoVuot.loop.pendingEntryAt){autoVuot.loop.confirmedEnters++;autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;}
       if(autoVuot.loop.wasInside&&autoVuot.loop.insideKey&&autoVuot.loop.insideKey!==String(scope.kind)){
         autoVuot.loop.exits++;autoVuot.loop.scopeChanges++;autoVuot.loop.lastAt=Date.now();
       }
@@ -461,7 +461,7 @@ export function initialize(){
         // mapEntries/loop.enters, so the loop counters claimed re-entry
         // progress while the actor never moved.
         autoVuot.mapEntries++;
-        autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();
+        autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
       }
       return;
     }

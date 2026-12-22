@@ -58,6 +58,14 @@ test('remainingWork reports claimable guild rewards', () => {
   assert.equal(rewards.status().health, 'warn', 'unknown work warns');
   assert.ok(rewards.status().remaining.urgentCount >= 0, 'urgent count');
   assert.ok(rewards.status().summaryLine.includes('warn'), 'summary line health');
+  assert.ok(rewards.status().nextItem, 'next item present');
+  assert.ok(rewards.status().summaryLine.includes('next='), 'summary next');
+  assert.ok(rewards.status().remaining.evTotal > 0, 'ev total');
+  assert.ok(rewards.status().summaryLine.includes('ev='), 'summary ev');
+  assert.ok(rewards.status().remaining.durationTotalMs > 0, 'duration total');
+  assert.ok(rewards.status().remaining.evPerHour > 0, 'ev per hour');
+  assert.ok(rewards.status().remaining.coverage > 0.5, 'estimate coverage');
+  assert.ok(rewards.status().remaining.deadlineCoverage > 0, 'deadline coverage');
   const ta = rewards.remainingWork().items.find(x => x.id === 'team-achievement:7');
   assert.ok(ta && ta.deadlineMs > Date.now(), 'scenario: team achievement deadline vs big event');
   const tt = rewards.remainingWork().items.find(x => x.id === 'team-task:9');

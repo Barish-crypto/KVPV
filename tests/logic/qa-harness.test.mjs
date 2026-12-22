@@ -2018,3 +2018,144 @@ test('qa round108: holding position or boss target is fine', () => {
     assert.ok(!kinds.includes('thienquan_shuttle_no_target'), kinds.join(','));
   }
 });
+
+test('qa round109: trial panel open but gated out is caught', () => {
+  for (const reason of ['day_ban_3_fails', 'scene_lease_held', 'panel_open_not_entered']) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+      { id: 'daily_trial', state: 'deferred', rank: 6, reason, slackMs: 3600000 }
+    ]}});
+    assert.ok(kinds.includes('trial_panel_not_entered'), kinds.join(','));
+  }
+});
+
+test('qa round109: trial cooldown or actionable is fine', () => {
+  for (const item of [
+    { id: 'daily_trial', state: 'deferred', rank: 6, reason: 'cooldown_15m', slackMs: 3600000 },
+    { id: 'daily_trial', state: 'actionable', rank: 6, reason: 'panel_open_enter', slackMs: 3600000 }
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [item] } });
+    assert.ok(!kinds.includes('trial_panel_not_entered'), kinds.join(','));
+  }
+});
+
+test('qa round110: stall cutting progressing boss is caught', () => {
+  const kinds = plannerClassify({ __combat: {
+    lastReason: 'farm_stall_heal', stallWatchdog: { progressAgeMs: 5000 }
+  }});
+  assert.ok(kinds.includes('stall_cut_progressing_boss'), kinds.join(','));
+});
+
+test('qa round110: real stall over 30s or progressing cast is fine', () => {
+  for (const combat of [
+    { lastReason: 'farm_stall_heal', stallWatchdog: { progressAgeMs: 31000 } },
+    { lastReason: 'casting', stallWatchdog: { progressAgeMs: 5000 } }
+  ]) {
+    const kinds = plannerClassify({ __combat: combat });
+    assert.ok(!kinds.includes('stall_cut_progressing_boss'), kinds.join(','));
+  }
+});
+
+test('qa round111: weak signal abandoning progressing farm is caught', () => {
+  for (const signal of ['farm_rest', 'beast_eta', 'team_eta', 'ui_lease']) {
+    const kinds = plannerClassify({ __planner: { decisions: [
+      { signal, rank: 45, action: 'yield', progressing: true }
+    ]}});
+    assert.ok(kinds.includes('weak_signal_abandon'), kinds.join(','));
+  }
+});
+
+test('qa round111: weak signal hold or higher rank yield is fine', () => {
+  for (const decision of [
+    { signal: 'farm_rest', rank: 45, action: 'hold', progressing: true },
+    { signal: 'event', rank: 5, action: 'yield', progressing: true },
+    { signal: 'farm_rest', rank: 45, action: 'yield', progressing: false }
+  ]) {
+    const kinds = plannerClassify({ __planner: { decisions: [decision] } });
+    assert.ok(!kinds.includes('weak_signal_abandon'), kinds.join(','));
+  }
+});
+
+test('qa round112: evening boss gated by untimed window is caught', () => {
+  for (const reason of ['night_pause_untimed_daily', 'untimed_window', 'train_reentry', 'quest_afk_gate']) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+      { id: 'boss_yeu_vuong', state: 'deferred', rank: 10, reason, slackMs: 3600000 }
+    ]}});
+    assert.ok(kinds.includes('boss_evening_not_entered'), kinds.join(','));
+  }
+});
+
+test('qa round112: boss dispatched or waiting pair is fine', () => {
+  for (const item of [
+    { id: 'boss_yeu_vuong', state: 'actionable', rank: 10, reason: 'dispatch_boss', slackMs: 3600000 },
+    { id: 'boss_tinh_than', state: 'deferred', rank: 10, reason: 'waiting_both_accounts_online', slackMs: 3600000 }
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [item] } });
+    assert.ok(!kinds.includes('boss_evening_not_entered'), kinds.join(','));
+  }
+});
+
+test('qa round113: idle no-target over 15s is caught', () => {
+  const kinds = plannerClassify({ __combat: {
+    lastReason: 'no_target_idle', stallWatchdog: { idleAgeMs: 420000 }
+  }});
+  assert.ok(kinds.includes('idle_no_target_stuck'), kinds.join(','));
+});
+
+test('qa round113: idle pick within 15s or casting is fine', () => {
+  for (const combat of [
+    { lastReason: 'no_target_idle', stallWatchdog: { idleAgeMs: 10000 } },
+    { lastReason: 'idle_pick_work', stallWatchdog: { idleAgeMs: 20000 } }
+  ]) {
+    const kinds = plannerClassify({ __combat: combat });
+    assert.ok(!kinds.includes('idle_no_target_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round114: stall over 60s without heal is caught', () => {
+  const kinds = plannerClassify({ __combat: {
+    lastReason: 'casting', stallWatchdog: { progressAgeMs: 90000 }
+  }});
+  assert.ok(kinds.includes('stall_no_heal'), kinds.join(','));
+});
+
+test('qa round114: heal fired or shield phase is fine', () => {
+  for (const combat of [
+    { lastReason: 'farm_stall_heal', stallWatchdog: { progressAgeMs: 90000 } },
+    { lastReason: 'shield_phase_warn', stallWatchdog: { progressAgeMs: 90000 } },
+    { lastReason: 'casting', stallWatchdog: { progressAgeMs: 20000 } }
+  ]) {
+    const kinds = plannerClassify({ __combat: combat });
+    assert.ok(!kinds.includes('stall_no_heal'), kinds.join(','));
+  }
+});
+
+test('qa round115: unknown mission 2616 stuck is caught', () => {
+  const kinds = plannerClassify({ __combat: { lastReason: 'unknown_scene_2616_type_49_other_map' } });
+  assert.ok(kinds.includes('unknown_mission_stuck'), kinds.join(','));
+});
+
+test('qa round115: unknown mission exiting is fine', () => {
+  for (const lastReason of ['exit_unknown_mission', 'unknown_mission_combat_lease_stale', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('unknown_mission_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round116: Thien Quan 3/3 gated out is caught', () => {
+  for (const reason of ['quest_first_unknown', 'far_ring_gate', 'stage_lease_held', 'stack_latch', 'tu_vuot_idle']) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [
+      { id: 'thien_quan', state: 'deferred', rank: 40, reason, slackMs: 3600000 }
+    ]}});
+    assert.ok(kinds.includes('thienquan_3stack_not_entered'), kinds.join(','));
+  }
+});
+
+test('qa round116: Thien Quan entering or big event hold is fine', () => {
+  for (const item of [
+    { id: 'thien_quan', state: 'actionable', rank: 40, reason: 'auto_enter_3stack', slackMs: 3600000 },
+    { id: 'thien_quan', state: 'deferred', rank: 40, reason: 'big_event_hold', slackMs: 3600000 }
+  ]) {
+    const kinds = plannerClassify({ __dailyWork: { quality: 'ok', items: [item] } });
+    assert.ok(!kinds.includes('thienquan_3stack_not_entered'), kinds.join(','));
+  }
+});

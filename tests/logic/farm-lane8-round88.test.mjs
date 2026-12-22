@@ -1,0 +1,15 @@
+/* Lane 8 round 88 (2026-12-22): spotContested in lane8 aggregate.
+ *   node --test tests/logic/farm-lane8-round88.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+
+test('lane8 aggregate has spotContested', () => {
+  assert.match(farm, /lane8:\{longFight:.*spotContested:\(S\.farm\.expZeroSlices\|\|0\)>=1&&\(S\.area\.members\|\|0\)>0,selfDead:/);
+});

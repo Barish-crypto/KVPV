@@ -408,3 +408,51 @@ Tích nạp gần mốc: không nạp nốt.
 ## Tình huống 114
 
 Mốc tiêu ngày: không tiêu KNB cho đủ.
+
+## Tình huống 115
+
+Tiền lễ hội hết hạn: đổi miễn phí, không bù KNB.
+
+## Tình huống 116
+
+Mưa lì xì: nhặt miễn phí, không phát/cướp.
+
+## Tình huống 117
+
+Quà offline: nhận 1x miễn phí, không nhân đôi trả phí.
+
+## Tình huống 118
+
+Quà trở lại: nhận miễn phí, bỏ gói mua.
+
+## Tình huống 119
+
+Quà mời bạn: không spam mời, không tặng hoa tốn đồ.
+
+## Tình huống 120
+
+Quà chia sẻ: không giả lập share.
+
+## Tổng kết 120 vòng
+
+40 tình huống, pin 52/52.
+
+## Tình huống 122
+
+Quay may mắn: chỉ lượt miễn phí.
+
+## Tình huống 123
+
+TurnCard: chưa chứng minh lượt miễn phí tách biệt thì không lật.
+
+## Tình huống 124
+
+Xúc xắc: không RollGoldDice.
+
+## Tình huống 125
+
+OpenEgg: không mở khi chưa tách vé/KNB.
+
+## Tình huống 126
+
+Popup mua đá găng: đóng, không mua.

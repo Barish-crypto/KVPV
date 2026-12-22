@@ -548,7 +548,47 @@ test('tình huống timed chen: status nextTimedInMs', () => {
 
 test('summary thêm next', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /unknown=\$\{unknownSince\.size\} next=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.id\|\|'none'\}`/);
+  assert.match(fn, /unknown=\$\{unknownSince\.size\} next=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.id\|\|'none'\} job=/);
+});
+
+test('tình huống quest NPC đổi map: status jobStepAgeMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /jobStepAgeMs:job\?now\(\)-job\.at:null,/);
+});
+
+test('summary thêm job', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /next=\$\{rwItems\.filter\(i=>i\.rank===5\)\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[0\]\?\.id\|\|'none'\} job=\$\{job\?\.type\|\|'none'\} deferred=/);
+});
+
+test('tình huống thí luyện chờ lease: status deferredStepAgeMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /deferredStepAgeMs:deferredRedDotJob\?now\(\)-deferredRedDotJob\.at:null,/);
+});
+
+test('summary thêm deferred', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /job=\$\{job\?\.type\|\|'none'\} deferred=\$\{deferredRedDotJob\?\.type\|\|'none'\} close=/);
+});
+
+test('tình huống reset sát: status msToClose17', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /msToClose17:\(\(1020-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000,/);
+});
+
+test('summary thêm close', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /deferred=\$\{deferredRedDotJob\?\.type\|\|'none'\} close=\$\{\(\(1020-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000\} reset=/);
+});
+
+test('tình huống quest mất target/kẹt map lạ: status jobDeadMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /jobDeadMs:job&&job\.deadAt\?now\(\)-job\.deadAt:null,/);
+});
+
+test('summary thêm reset', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /close=\$\{\(\(1020-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000\} reset=\$\{\(\(300-\(vnClock\(\)\.h\*60\+vnClock\(\)\.min\)\+1440\)%1440\)\*60000\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

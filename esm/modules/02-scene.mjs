@@ -172,7 +172,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     for(const [name,lane]of lanes){
       select(lane,at);
       result.lanes[name]={
-        owner:lane.owner,
+        owner:lane.owner,ownerAgeMs:lane.owner===null?0:Math.max(0,at-lane.ownerSince),
         settlingMs:lane.owner===null?0:Math.max(0,settleMs-(at-lane.ownerSince)),
         candidates:[...lane.candidates.entries()].map(([sender,value])=>({
           sender,priority:value.priority,expiresInMs:Math.max(0,value.expiresAt-at)
@@ -1464,7 +1464,7 @@ export function initialize(){
       lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside,
       plannerJob:(()=>{try{return plannerJob();}catch(_){return null;}})(),
       summary:(()=>{try{return mapContext().summary;}catch(_){return '';}})(),
-      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
+      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})()};
   }
   function entryDecision(map){
     installNoTouchGuard();
@@ -1774,13 +1774,13 @@ export function initialize(){
     // still own the scene and block exit.
     const unknownBase=base.mission&&!base.common&&base.map&&!base.nativePending&&
        (!farKind||farKind==='OUTSIDE')&&
-       !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>Date.now())&&
-       !(Number(W.__KVPV_USER_UI_UNTIL||0)>Date.now());
+       !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>nowMs)&&
+       !(Number(W.__KVPV_USER_UI_UNTIL||0)>nowMs);
     if(unknownBase&&(!base.leaseOwner||base.leaseOwner==='combat')){
       if(noTouchState.unknownMap!==base.map||!(noTouchState.unknownSince>0)){
-        noTouchState.unknownMap=base.map;noTouchState.unknownSince=Date.now();}
+        noTouchState.unknownMap=base.map;noTouchState.unknownSince=nowMs;}
     }else{noTouchState.unknownMap=null;noTouchState.unknownSince=0;}
-    const unknownAgeMs=noTouchState.unknownSince>0?Date.now()-noTouchState.unknownSince:0;
+    const unknownAgeMs=noTouchState.unknownSince>0?nowMs-noTouchState.unknownSince:0;
     let hasTargetEvidence=false;
     try{const cb=W.KVPV_CONTEXT_BRAIN;
       const snap=cb?.snapshot?.()??cb?.status?.()??null;
@@ -1800,8 +1800,7 @@ export function initialize(){
           noTouchState.cfgTypeMap=base.map;noTouchState.cfgTypeValue=cfgType;}
       }
       if(cfgType!==null&&!Number.isNaN(cfgType)&&cfgType!==0&&cfgType!==35)
-        return {...base,action:'exit_unknown_mission',
-          unknownAgeMs,
+        return {...base,action:'exit_unknown_mission',unknownAgeMs,
           reason:combatLeaseStale?'unknown_mission_combat_lease_stale':'unknown_mission_no_owner',cfgType};
     }
     // Native pending gate self-expires at 20s; past 25s with no reply the
@@ -1820,7 +1819,7 @@ export function initialize(){
       return {...base,action:decision.allow?'enter':'blocked',
         reason:decision.reason,system:decision.system??null,target:Number(targetMap)};
     }
-    return {...base,action:'stay',reason:'no_action_needed'};
+    return {...base,unknownAgeMs,action:'stay',reason:'no_action_needed'};
   }
   const sceneOutcomes=stash.sceneOutcomes??(stash.sceneOutcomes=[]);
   function autoRecover(opts={}){
@@ -1882,7 +1881,7 @@ export function initialize(){
     return {map:plan.map,mapChanged:plan.mapChanged,dead:plan.dead,halted:plan.halted,common:plan.common,mission:plan.mission,missionChanged:plan.missionChanged,farChanged:plan.farChanged,
       farKind:plan.farKind,farInside:plan.farInside,
       leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,
-      action:plan.action,reason:plan.reason,
+      action:plan.action,reason:plan.reason,unknownAgeMs:plan.unknownAgeMs??0,
       reasonChanged:(()=>{const v=plan.reason??'';
         const changed=noTouchState.lastReason!=null&&noTouchState.lastReason!==v;
         noTouchState.lastReason=v;return changed;})(),
@@ -1891,10 +1890,14 @@ export function initialize(){
         noTouchState.lastActionKey=key;return changed;})(),
       switchChanged:plan.switchChanged,pendingChanged:plan.pendingChanged,deadChanged:plan.deadChanged,haltedChanged:plan.haltedChanged,changedAny:!!(plan.mapChanged||plan.leaseChanged||plan.farChanged||plan.missionChanged||plan.switchChanged||plan.pendingChanged||plan.deadChanged||plan.haltedChanged||plan.commonChanged||plan.floorChanged),
       commonChanged:plan.commonChanged,
-      floorChanged:plan.floorChanged,changedCount:[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length,
+      floorChanged:plan.floorChanged,
+      pollCount:(noTouchState.pollCount=(noTouchState.pollCount||0)+1),stableCount:(()=>{const n=[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length;
+        noTouchState.stablePolls=n===0?(noTouchState.stablePolls||0)+1:0;
+        return noTouchState.stablePolls;})(),
+      changedCount:[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length,
       summary:'map '+(plan.map??'?')+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
-        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.mapChanged||plan.leaseChanged?' !':'')};
+        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)};
   }
   function plannerJob(targetMap){
     const plan=scenePlan(targetMap);
@@ -1910,7 +1913,7 @@ export function initialize(){
       ev:urgent?100:40,plan};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,autoRecover,plannerJob,plannerJobs,mapContext,version:140,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,autoRecover,plannerJob,plannerJobs,mapContext,version:160,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

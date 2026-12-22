@@ -102,7 +102,8 @@ test('context names panels stuck open over 60s', () => {
 
 // WinMgr native: isOpen != isShow (loading panel). Stuck requires showed.
 test('stuck panel requires isShow, not just isOpen', () => {
-  assert.match(src, /const showed=panels\.open\.filter\(id=>table\[id\]\?\.isShow!==false\)/);
+  assert.match(src, /const showed=panels\.open\.filter\(id=>\{try\{return table\[id\]\?\.isShow!==false;\}catch\(_\)\{return false;\}\}\)/);
+  assert.match(src, /USER_UI_UNTIL\|\|0\);\}catch\(_\)\{return true;\}/);
   assert.match(src, /Array\.isArray\(panelsCache\.showed\)&&!panelsCache\.showed\.includes\(id\)/);
   // Permanent HUD panels are in native isPowerModeUnClose; not stuck.
   assert.match(src, /ui\.isPowerModeUnClose\?\.\(id\)===true/);
