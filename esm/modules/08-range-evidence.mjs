@@ -5202,7 +5202,7 @@ __esmLocal257=selectBasic;
           if(mode!==1||!eligible(r.c?.target)||!castReady()||(!cooldownReady&&(!readyBasic||animationPlaying(r.c)))||nowMs()-ST.lastInvocation<currentPace())return -1;
           return pickBasic();
         }
-        if(mode!==1||!eligible(r.c?.target)||!castReady()||!(tqCastBand(d,targetDistance()??CFG.goal)||outside(d)))return -1;
+        if(mode!==1||!eligible(r.c?.target)||!castReady())return -1; // distance0 TQ live: band gate froze cast
         const now=nowMs();
         const ready=[];for(const row of (isArr(active)?active:[]))if(tqActiveRowReady(row,now))pushTo(ready,row);
         const thGate2=thReadyGate(all,now),thIds=[];
