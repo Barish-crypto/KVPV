@@ -94,7 +94,7 @@ export function initialize(){
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
     loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},
-    autoLatch:{key:'',since:0,at:0,clears:0},tqStall:{key:'',bestHp:null,progressAt:0,at:0,recovers:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
+    autoLatch:{key:'',since:0,at:0,clears:0},tqStall:{key:'',bestHp:null,progressAt:0,at:0,recovers:0,softAt:0,castRecovers:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
     if(!m)return {m:null,wave:NaN,needed:NaN};
@@ -232,11 +232,26 @@ export function initialize(){
     const tid=target?String(target?.property?.get?.('id')??target?.id??'no-id'):'no-target';
     const key=[String(scope?.current??''),String(m?.curLv??''),String(m?.curWare??''),tid].join('/');
     const S=autoVuot.tqStall;
-    if(S.key!==key){S.key=key;S.bestHp=Number.isFinite(hp)?hp:null;S.progressAt=now;return false;}
-    if(Number.isFinite(hp)&&(S.bestHp===null||hp<S.bestHp)){S.bestHp=hp;S.progressAt=now;return false;}
+    if(S.key!==key){S.key=key;S.bestHp=Number.isFinite(hp)?hp:null;S.progressAt=now;S.softAt=0;return false;}
+    if(Number.isFinite(hp)&&(S.bestHp===null||hp<S.bestHp)){S.bestHp=hp;S.progressAt=now;S.softAt=0;return false;}
     if(!S.progressAt){S.progressAt=now;return false;}
+    // Live 2026-12-23 04:10 VN: inside TQ, no cast at all. The 30s hard
+    // recover only cleared the auto latch + re-selected; if the combat mode
+    // had stopped internally (yield/death/map change) nothing re-armed cast.
+    // Soft stage at 15s no-progress: re-apply skill package + armTianQuan
+    // (resets far watchdog, restarts map watcher) + native re-select. Harmless
+    // on shield-phase bosses: no exit, no latch clear, HP-drop resets clock.
+    const rearmCast=()=>{try{W.KVPV_SKILL_PACKAGE?.applyToScope?.(scope?.kind??STAGE_KIND,farStandoffGoal());}catch(_){}
+      try{__getKVPV2()?.armTianQuan?.();}catch(_){}
+      try{user?.selectTar?.(1,-1);}catch(_){}};
+    if(now-S.progressAt>=15000&&now-S.softAt>=15000&&now-S.at>=30000){
+      S.softAt=now;S.castRecovers++;rearmCast();
+      autoVuot.lastReason='tq_cast_recover';
+      __getKVPV9()?.diagnostics?.record?.({type:'tq_cast_recover',lv:Number(m?.curLv??0),wave:Number(m?.curWare??0),alive,hp:Number.isFinite(hp)?hp:null,at:now});
+      return true;
+    }
     if(now-S.progressAt<30000||now-S.at<30000)return false;
-    S.at=now;S.progressAt=now;S.recovers++;
+    S.at=now;S.progressAt=now;S.softAt=0;S.recovers++;rearmCast();
     if(m?.auto===true){try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}catch(_){}}
     autoVuot.nativeAuto=false;autoVuot.maintain.key='';
     try{user?.selectTar?.(1,-1);}catch(_){}
@@ -627,7 +642,7 @@ export function initialize(){
         autoLatch:{clears:autoVuot.autoLatch.clears,ms:autoLatchMs(),
           heldMs:autoVuot.autoLatch.since>0?Date.now()-autoVuot.autoLatch.since:null,
           key:autoVuot.autoLatch.key||null},
-        tqStall:{recovers:autoVuot.tqStall.recovers,progressAgeMs:autoVuot.tqStall.progressAt?Date.now()-autoVuot.tqStall.progressAt:null,key:autoVuot.tqStall.key||null},
+        tqStall:{recovers:autoVuot.tqStall.recovers,castRecovers:autoVuot.tqStall.castRecovers,progressAgeMs:autoVuot.tqStall.progressAt?Date.now()-autoVuot.tqStall.progressAt:null,key:autoVuot.tqStall.key||null},
         questFirstDeferred,questFirstReason:questFirstReason||null,
         lastReason:autoVuot.lastReason,reason:autoVuot.lastReason,
         diagnosis:autoVuot.loop.entryBackoffUntil>Date.now()?'đang chờ hết backoff vào ải sau lần vào không xác nhận':

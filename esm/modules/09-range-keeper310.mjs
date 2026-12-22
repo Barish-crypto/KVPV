@@ -374,10 +374,18 @@ function resyncExit(mover,role,target,now){
 // fallback: exact-goal waypoint, armed window whitelists it in both guards.
 function tryRingSelfMove(mover,target,a,b,d,hold){
  const centreTapActive=!!W.KVPV_MOVE_ATTACK?.centerTap?.();
- const offBand=!centreTapActive&&Math.abs(d-hold)>C.farTolerance;
- if(!offBand){S.offBandSince=0;return false;}
+ // Live 2026-12-23 04:13 VN: TQ #1007 distance 0, ring 305, 0 cast waiting
+ // positioning. A stuck centre tap made offBand false forever, so the keeper
+ // never pulled out and cast stayed locked. Track off-band age through the
+ // tap; past 5s it is a positioning deadlock: end the tap and force the
+ // exact-goal radial waypoint. Normal taps finish well inside 5s.
+ if(Math.abs(d-hold)<=C.farTolerance){S.offBandSince=0;return false;}
  if(!S.offBandSince)S.offBandSince=Date.now();
- if(Date.now()-S.offBandSince<700||Date.now()-Number(S.lastMoveAt||0)<C.minMoveMs)return false;
+ const offBandAge=Date.now()-S.offBandSince;
+ if(centreTapActive&&offBandAge<5000)return false;
+ if(offBandAge<700||Date.now()-Number(S.lastMoveAt||0)<C.minMoveMs)return false;
+ if(centreTapActive){try{W.KVPV_MOVE_ATTACK?.endCenterTap?.();}catch(e){}
+  S.positioningBreaks=(Number(S.positioningBreaks)||0)+1;}
  const now=Date.now();
  // Normalize by d itself, not max(d,1): for 0<d<1 the old divisor shrank the
  // unit vector, so the waypoint sat at hold*d instead of hold, the ring-
@@ -558,7 +566,14 @@ function tick(){
  // the keeper then stops issuing its own waypoints instead of fighting it.
  // A lease already held by the range controller keeps its own radius.
  if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,hold);
- if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){releaseHook();stopOwnPath();S.reason='move_attack_orbit_owner';return;}
+ if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){
+  // Orbit lease must not lock positioning forever either: off-band >=5s
+  // with no arrival hands movement back to the keeper radial waypoint.
+  if(Math.abs(d-hold)>C.farTolerance){
+   if(!S.offBandSince)S.offBandSince=Date.now();
+   if(Date.now()-S.offBandSince>=5000&&tryRingSelfMove(mover,target,a,b,d,hold))return;
+  }else S.offBandSince=0;
+  releaseHook();stopOwnPath();S.reason='move_attack_orbit_owner';return;}
  guardApproach(mover,role,target);
  if(farStandStill(scope)){
   // Last-resort radial self-move (Abigail live 2026-12-16: module ON, actor
