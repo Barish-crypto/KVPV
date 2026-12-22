@@ -2937,7 +2937,7 @@ __esmLocal175=tqActiveExtraIds;
   function isBool(v){return typeof v==='boolean';}
   function isStr(v){return typeof v==='string';}
   function strOf(v){return String(v??'');}
-  function errStr(e){return errStr(e);}
+  function errStr(e){return String(e?.message??e??'');} // was self-recursive: live stack overflow 2026-12-22
   function num0(v){return numOr(v,0);}
   function numOr(v,d){return Number(v)||d;}
   function round1(v){return Math.round(v*10)/10;}
