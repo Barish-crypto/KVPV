@@ -2995,6 +2995,7 @@ __esmLocal175=tqActiveExtraIds;
   function reason(r){ST.lastReason=r;}
   function lastErr(v){ST.lastError=v;}
   function tickAt(){ST.lastTickAt=nowMs();}
+  const singularity=()=>W.KVPV_SINGULARITY!==0&&W.KVPV_SINGULARITY!==false;
   function nowMs(){return Date.now();}
   function distXY(x1,y1,x2,y2){return Math.hypot(x1-x2,y1-y2);}
   function ucbBonus(explore,mean,prior,total,n,n0){return explore*maxNum(mean,prior)*Math.sqrt(Math.log(total+2)/(n+n0+1));}
@@ -4751,7 +4752,7 @@ __esmLocal228=burstCast;
 __esmLocal236=thGapCast;
 
   function fastCast(r,options={}){
-
+    if(singularity()){reason('singularity_native_cast');return;}
     if(!castBudgetOk(false)){reason('cast_rate_cap');return;}
 
     // Ring recovery used to return before this call, so Linh Lung / Phù Văn
@@ -5540,6 +5541,7 @@ __esmLocal257=selectBasic;
         }
         return invokeNative(native,this,arguments);
       }
+      if(singularity()&&this===r.c)return invokeNative(native,this,arguments);
       if(ST.running&&this===r.c&&basicSolo4100Active()&&catalogActiveId(numOf(skillId))){basicSolo4100.blockedTH++;bump('blocked');return undefined;}
       if(CFG.basicOnly&&!tqFive?.active()&&ST.running&&this===r.c&&(__getKVPV4()??__getKVPV17())?.inside?.()!==false&&numOf(skillId)!==(basicRotation()[0]??8001)){bump('blocked');return undefined;}
 
