@@ -2120,13 +2120,15 @@ __esmLocal2=plan;
       if(m.locked||m.manual||m.unsupported)continue;
       if(modulePanelToggle(m.name,on))n++;}
     return n;}
-  const MODULE_PRESETS={'Train':['Combat','Companion','Farm/Boss','Scene','Popup/UI','Safety','Infra'],
+  const MODULE_PRESETS={'Chỉ TQ':['Combat','Companion','Farm/Boss','Scene','Popup/UI','Safety','Infra'],'Train':['Combat','Companion','Farm/Boss','Scene','Popup/UI','Safety','Infra'],
     'Boss':['Combat','Companion','Farm/Boss','Event','Scene','Popup/UI','Safety','Infra'],
     'Daily':['Daily/Quest','Red-dot','Event','Economy','Scene','Popup/UI','Safety','Infra'],
     'Treo đêm':['Combat','Companion','Farm/Boss','Daily/Quest','Scene','Popup/UI','Safety','Infra']};
   function modulePanelPreset(name){const groups=MODULE_PRESETS[name];if(!groups)return 0;let n=0;
+    const tqOnly=name==='Chỉ TQ'?new Set(['KVPV_TQ_AUTO_CONTROL','KVPV_SKILL_PACKAGE_PLAYER','KVPV_COMPANION_COMBAT','KVPV_CONFIRM_POPUPS','KVPV_CONTEXT_BRAIN']):null;
+    if(tqOnly)W.KVPV_SINGULARITY=1;
     for(const m of modulePanelList()){if(m.locked||m.manual||m.unsupported)continue;
-      if(modulePanelToggle(m.name,groups.includes(m.group)))n++;}
+      if(modulePanelToggle(m.name,tqOnly?tqOnly.has(m.name):groups.includes(m.group)))n++;}
     return n;}
   function modulePanelMount(){try{
     if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
