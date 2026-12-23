@@ -1837,7 +1837,7 @@ test('plannerJobs feeds planJobs shape', async () => {
   const jobs = api.plannerJobs(now);
   const smelt = jobs.find(j => j.key === 'reddot:smelt_equip');
   assert.ok(smelt, 'smelt job present');
-  assert.equal(smelt.rank, 35);
+  assert.equal(smelt.rank, 1); // smelt highest priority rank1 (2026-12-23)
   assert.ok(smelt.releaseMs >= now);
   assert.ok(smelt.deadlineMs > smelt.releaseMs);
   assert.ok(smelt.durationMs > 0 && smelt.value > 0);
@@ -2246,7 +2246,7 @@ test('scenario: plannerJobs keys unique', async () => {
   api.stop();
 });
 
-test('scenario: bag <=5 free smelt planner rank 7', async () => {
+test('scenario: bag <=5 free smelt planner rank 1', async () => {
   let equip = [row(101)];
   globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
   globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
@@ -2268,12 +2268,12 @@ test('scenario: bag <=5 free smelt planner rank 7', async () => {
   api.start();
   const smelt = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
   assert.ok(smelt);
-  assert.equal(smelt.rank, 7);
+  assert.equal(smelt.rank, 1);
   assert.equal(smelt.deadlineMs - smelt.releaseMs, 120000);
   api.stop();
 });
 
-test('scenario: holy bag <=5 free smelt planner rank 7', async () => {
+test('scenario: holy bag <=5 free smelt planner rank 1', async () => {
   let equip = [row(101)];
   globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
   globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
@@ -2295,7 +2295,7 @@ test('scenario: holy bag <=5 free smelt planner rank 7', async () => {
   api.start();
   const smelt = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
   assert.ok(smelt);
-  assert.equal(smelt.rank, 7);
+  assert.equal(smelt.rank, 1);
   api.stop();
 });
 
@@ -2321,7 +2321,7 @@ test('scenario: negative bag free is not near-full', async () => {
   api.start();
   const smelt = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
   assert.ok(smelt);
-  assert.equal(smelt.rank, 35);
+  assert.equal(smelt.rank, 1); // smelt highest priority rank1 (2026-12-23)
   api.stop();
 });
 
@@ -2349,7 +2349,7 @@ test('scenario: bag near full but guard holds all valuable', async () => {
   const job = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
   assert.ok(job, 'guard-held smelt visible to planner');
   assert.equal(job.state, 'deferred');
-  assert.equal(job.rank, 7);
+  assert.equal(job.rank, 1);
   assert.equal(job.reason, 'smelt_guard_held_all');
   assert.equal(job.value, 1);
   api.stop();
@@ -2815,6 +2815,6 @@ test('scenario: planner value 1 for hard-gate smelt job', async () => {
   const job = api.plannerJobs().find(j => j.key === 'reddot:smelt_equip');
   assert.equal(job?.reason, 'waiting_smelt_rpc_ready_1');
   assert.equal(job?.value, 1, 'hard-gate job must not outrank doable work by EV');
-  assert.equal(job?.rank, 7, 'bag near-full still rank 7 visible');
+  assert.equal(job?.rank, 1, 'bag near-full still rank 1 visible');
   api.stop();
 });

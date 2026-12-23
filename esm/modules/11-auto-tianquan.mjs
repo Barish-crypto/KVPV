@@ -355,7 +355,7 @@ export function initialize(){
     // selected every tick; other paths clearing auto must not freeze cast.
     if(W.KVPV_SINGULARITY!==0&&W.KVPV_SINGULARITY!==false&&String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0){
       const m=W._Ba?._Co?._Mo?.ins;
-      if(m&&m.auto!==true){try{W.KVPV_STAGE_AUTO?.request?.(m,'11-singularity',true,{priority:110,ttlMs:30000,force:true});}catch(_){}}
+      if(m&&m.auto!==true){try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:110,ttlMs:30000,force:true});}catch(_){}}
       const u=W._Ba?._rJ?._O$?.ins;
       if(u&&!u.target){try{u.selectTar?.(1,-1);}catch(_){}}
       autoVuot.lastReason='singularity_native_auto';

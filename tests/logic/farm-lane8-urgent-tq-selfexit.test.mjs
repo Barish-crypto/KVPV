@@ -15,6 +15,7 @@ test('blind exit blocked by recent cast on live boss', () => {
   assert.match(modes, /if\(alive>0&&now-lastFarCastAt<exitWaitMs\)return false;/);
 });
 test('lastLiveAt tracked every tick inside TQ', () => {
-  const track = tq.indexOf('autoVuot.lastLiveAt=Date.now();\n    const qfTick=questFirstGate();');
-  assert.ok(track > 0);
+  const track = tq.indexOf('autoVuot.lastLiveAt=Date.now();');
+  const gate = tq.indexOf('const qfTick=questFirstGate();');
+  assert.ok(track > 0 && gate > track, 'lastLiveAt tracked before quest gate every tick');
 });

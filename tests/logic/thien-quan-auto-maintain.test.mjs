@@ -62,7 +62,7 @@ test('live wave: locked Tự Vượt self-heals and auto re-arms below final wav
   assert.equal(dailyLocked, false, 'module ON heals stale tuVuot lock');
   assert.equal(model.auto, true, 'auto re-armed in live wave');
   assert.equal(challenges, 0, 'no challenge below cfg[2]');
-  assert.equal(ctl.status().reason, 'stage_auto_rearmed_wave');
+  assert.equal(ctl.status().reason, 'stage_auto_maintained_wave', 'singularity pre-arms native auto, maintain holds it');
 });
 
 test('final wave: flag rewritten exactly once so client setter challenges', () => {

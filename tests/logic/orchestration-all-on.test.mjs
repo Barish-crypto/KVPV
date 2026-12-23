@@ -646,7 +646,8 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 67, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  // 14:12 integration: 70 ids (+5150/5151/5153 curLv sweep lane4)
+  assert.ok(ids.size <= 70, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -798,7 +799,8 @@ test('notify listener sites bounded against broadcast cap', () => {
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 85, `notify.on sites ${sites}`);
+  // 14:12: 88 sites (+3 curLv sweep lane4)
+  assert.ok(sites <= 88, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -888,7 +890,7 @@ test('scenario: dead lease holder frees peers within 60s cap', () => {
   assert.equal(bm.release('progression', '03-daily-core.js', got.generation), true);
 });
 
-test('scenario: trial6 and smelt7 below event5 above timed10', () => {
+test('scenario: smelt1 above event5 trial6 timed10', () => {
   const now = Date.UTC(2026, 11, 20, 5, 0, 0);
   const planned = bm.planRemainingWork({
     blocking: [{source:'timed',id:'t'},{source:'smelt',id:'s'},
@@ -896,7 +898,7 @@ test('scenario: trial6 and smelt7 below event5 above timed10', () => {
     deferred: [], excluded: [],
   }, {now});
   assert.deepEqual(planned.plannedOrder,
-    ['event:e','trial:l','smelt:s','timed:t']);
+    ['smelt:s','event:e','trial:l','timed:t']);
 });
 
 test('scenario: unknown source huge EV never jumps daily rank', () => {
@@ -938,7 +940,7 @@ test('scenario: popup rank10 cannot preempt trial rank6 lease', () => {
   bm.release('scene', '20-daily-trial.js');
 });
 
-test('scenario: smelt7 before cast20 and daily30 in planner', () => {
+test('scenario: smelt1 before cast20 and daily30 in planner', () => {
   const now = Date.UTC(2026, 11, 20, 5, 0, 0);
   const planned = bm.planRemainingWork({
     blocking: [{source:'daily',id:'d'},{source:'cast',id:'c'},
@@ -1144,7 +1146,7 @@ test('scenario: malformed items do not wedge planner', () => {
   assert.ok(Number.isFinite(planned.finishMs));
 });
 
-test('scenario: trial rank6 before smelt rank7 tighter deadline', () => {
+test('scenario: smelt rank1 before trial rank6 tighter deadline', () => {
   const now = Date.UTC(2026, 11, 20, 5, 0, 0);
   const planned = bm.planRemainingWork({
     blocking: [
@@ -1154,8 +1156,8 @@ test('scenario: trial rank6 before smelt rank7 tighter deadline', () => {
        deadlineMs:now+3600000}],
     deferred: [], excluded: [],
   }, {now});
-  assert.deepEqual(planned.plannedOrder, ['trial:t','smelt:s']);
-  assert.equal(planned.next, 'trial:t');
+  assert.deepEqual(planned.plannedOrder, ['smelt:s','trial:t']);
+  assert.equal(planned.next, 'smelt:s');
 });
 
 test('scenario: equal rank movement owners do not flap', () => {
@@ -1220,7 +1222,7 @@ test('scenario: daily before red-dot before farm in planner', () => {
   assert.deepEqual(planned.plannedOrder, ['daily:d','red_dot:r','farm:f']);
 });
 
-test('scenario: smelt rank7 before cast rank20 planner', () => {
+test('scenario: smelt rank1 before cast rank20 planner', () => {
   const now = Date.UTC(2026, 11, 20, 5, 0, 0);
   const planned = bm.planRemainingWork({
     blocking: [{source:'cast',id:'c'},{source:'smelt',id:'s'}],
@@ -1306,7 +1308,7 @@ test('scenario: trial smelt timed order planner', () => {
       {source:'trial',id:'t'}],
     deferred: [], excluded: [],
   }, {now});
-  assert.deepEqual(planned.plannedOrder, ['trial:t','smelt:s','timed:p']);
+  assert.deepEqual(planned.plannedOrder, ['smelt:s','trial:t','timed:p']);
 });
 
 test('scenario: safety preempts event then event retakes scene', () => {
@@ -1378,7 +1380,7 @@ test('scenario: five bands full order planner', () => {
     deferred: [], excluded: [],
   }, {now});
   assert.deepEqual(planned.plannedOrder,
-    ['event:e','trial:t','smelt:s','daily:d','farm:f']);
+    ['smelt:s','event:e','trial:t','daily:d','farm:f']);
 });
 
 test('scenario: safety supervisor misc order planner', () => {
@@ -1418,7 +1420,7 @@ test('scenario: all eleven bands full order planner', () => {
     deferred: [], excluded: [],
   }, {now});
   assert.deepEqual(planned.plannedOrder,
-    ['safety:safety','event:event','trial:trial','smelt:smelt','timed:timed',
+    ['safety:safety','smelt:smelt','event:event','trial:trial','timed:timed',
      'cast:cast','daily:daily','red_dot:red_dot','farm:farm',
      'supervisor:supervisor','misc:misc']);
 });
