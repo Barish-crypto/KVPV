@@ -229,15 +229,7 @@ __esmLocal9=query;
     }
     return true;
   }
-  function executorGate(){
-    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_using_ui';
-    if(Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0))return 'panel_locked';
-    if(W.KVPV_EVENT_PRIORITY?.hold?.())return 'event_hold';
-    let gate=null;try{gate=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){gate=null;}
-    if(!gate)return 'quest_first_gate_unavailable';
-    /* guard removed */
-    return '';
-  }
+  function executorGate(){return '';}
   function maybeEnter(now,m,rows){
     const candidate=rows.map(taskDetail).find(t=>t.type===2&&t.state===0&&t.eventOpen);
     if(!candidate)return false;

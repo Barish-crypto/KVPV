@@ -54,11 +54,11 @@ test('boosted priority is stored in lease: timed reclaims from EDF holder', () =
 
 test('aged holder keeps aging credit in lease: old holder cannot steal back at once', () => {
   bm.stop();
-  assert.equal(bm.acquire('ui', '44-red-navigator.js', 600000).ok, true);
-  assert.equal(bm.acquire('ui', '01-parallel-actions.js', 60000).ok, false);
-  for (let i = 0; i < 7; i++) { advance(60000); bm.acquire('ui', '44-red-navigator.js', 60000); bm.canRun('01-parallel-actions.js', 'ui'); }
-  assert.equal(bm.acquire('ui', '01-parallel-actions.js', 600000).ok, true, 'aged waiter preempts same rank');
-  assert.equal(bm.acquire('ui', '44-red-navigator.js', 60000).ok, false, 'no 1-minute ping-pong steal-back');
+  assert.equal(bm.acquire('ui', '44-red-navigator.js', 600000, now - 1000).ok, true);
+  assert.equal(bm.acquire('ui', '01-parallel-actions.js', 60000, now - 1000).ok, false);
+  for (let i = 0; i < 7; i++) { advance(60000); bm.acquire('ui', '44-red-navigator.js', 60000, now - 1000); bm.canRun('01-parallel-actions.js', 'ui'); }
+  assert.equal(bm.acquire('ui', '01-parallel-actions.js', 600000, now - 1000).ok, true, 'aged waiter preempts same rank');
+  assert.equal(bm.acquire('ui', '44-red-navigator.js', 60000, now - 1000).ok, false, 'no 1-minute ping-pong steal-back');
   bm.stop();
 });
 

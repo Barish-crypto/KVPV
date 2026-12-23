@@ -95,6 +95,8 @@ export function initialize(){
  const mapCfgType=id=>numOf(W._ft?._po?.ins?.getCfgById?.(id)?.[7]);
  const farGoalRaw=kind=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
  const playerAskAt=()=>numOf(W.KVPV_PLAYER_ASK_AT??-Infinity);
+ const skillPkgRunning=()=>(W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))?.running===true;
+ const recoveryStatus=()=>(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false));
  const nullObj=()=>Object.create(null);
  const actor=ownActorId();
  const catalog=W.KVPV_SKILL_CATALOG;
@@ -343,8 +345,8 @@ __esmLocal7=recordReason;
    if(canBoostMove(moveRole)&&W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',60,'speed')===true){
     movementOwner=applyMove(moveRole);
    }else restoreMove();
-   if((W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))?.running===true){S.reason='yield_tower_owner';return;}
-   const recovery=(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false));
+   if(skillPkgRunning()){S.reason='yield_tower_owner';return;}
+   const recovery=recoveryStatus();
    if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';return;}
    const {a,skill,combat}=comp;
    if(!a||!skill||!isFn(combat?.combat)){S.reason='waiting_native_components';return;}
@@ -415,7 +417,7 @@ __esmLocal7=recordReason;
      S.reason='yield_changed_priority';return;
    }
    if(actorDead()){S.reason='dead';return;}
-   const recoveryNow=(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false));
+   const recoveryNow=recoveryStatus();
    if(recoveryNow?.running===true&&recoveryNow.phase!=='FIGHT'){S.reason='yield_recovery';return;}
    const rawTypeNow=target?.property?.get?.('type');
    const typeNow=rawTypeNow==null?NaN:numOf(rawTypeNow);

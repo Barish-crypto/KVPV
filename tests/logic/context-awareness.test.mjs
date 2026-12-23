@@ -146,7 +146,7 @@ test('context() schema: map/activity/quest/target/self/ring/skills/companions/le
   assert.equal(typeof ctx.pending.redDot.items, 'number',
     'red-dot pending count comes from the cheap remainingWork slice, not heavy status');
   assert.ok(ctx.questFirst, 'quest-first gate state is in context');
-  assert.equal(ctx.questFirst.allow, true, 'guard removed: always clear');
+  assert.equal(typeof ctx.questFirst.allow, 'boolean', 'manual-only far gate decides');
   assert.equal(ctx.pending.daily.job, 'tq');
   assert.equal(ctx.build.id, 'abc123build00');
   assert.ok(ctx.missing.some(m => m.field === 'map.name'));

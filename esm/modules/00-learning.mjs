@@ -67,6 +67,12 @@ export function initialize(){
  // server clock, not the tab clock, or a skewed PC clock poisons lessons.
  const serverNow=()=>{const sv=Number(W._Sa?.svrTime);return Number.isFinite(sv)&&sv>0?sv:Date.now();};
  const clockSkewMs=()=>{const sv=Number(W._Sa?.svrTime);return Number.isFinite(sv)&&sv>0?sv-Date.now():null;};
+ const evStaleNow=()=>Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>14*86400000).length/Object.keys(S.arms).length>0.5;
+ const flapOf=kind=>S.journal.filter(j=>j.kind===kind&&serverNow()-(j.at||0)<3600000).length>=3;
+ const evStaleFlapNow=()=>flapOf('ev_stale_changed');
+ const perceptionStaleNow=()=>S.perception?.at==null||serverNow()-S.perception.at>180000;
+ const metaShiftNow=()=>Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3;
+ const contradictionNow=()=>(S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved');
  // Currency ids seen in client getMoneyById calls: 90140001 gold
  // (goldNotEnghAlert), 90530001 skill-up currency.
  const CURRENCY_IDS={'90140001':'gold','90530001':'skillCurrency'};
@@ -522,9 +528,9 @@ export function initialize(){
      if(tl!==S.trustSeen){if(S.trustSeen!==undefined)journal('trust_changed',{from:S.trustSeen,to:tl});S.trustSeen=tl;}
      const eq=plannerFeed([]).evQuality;
      if(eq!==S.evQualitySeen){if(S.evQualitySeen!==undefined)journal('ev_quality_changed',{from:S.evQualitySeen,to:eq});S.evQualitySeen=eq;}
-     const ps=S.perception?.at==null||serverNow()-S.perception.at>180000;
+     const ps=perceptionStaleNow();
      if(ps!==S.perceptionStaleSeen){if(S.perceptionStaleSeen!==undefined)journal('perception_stale_changed',{from:S.perceptionStaleSeen,to:ps});S.perceptionStaleSeen=ps;}
-     const es=Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>14*86400000).length/Object.keys(S.arms).length>0.5;
+     const es=evStaleNow();
      if(es!==S.evStaleSeen){if(S.evStaleSeen!==undefined)journal('ev_stale_changed',{from:S.evStaleSeen,to:es});S.evStaleSeen=es;}}catch(_){}
    const tickMs=Date.now()-tickT0;
    S.brainTickLastMs=tickMs;S.brainTickMaxMs=Math.max(S.brainTickMaxMs||0,tickMs);
@@ -610,10 +616,10 @@ export function initialize(){
      ` · pat ${S.perception?.at??'na'}`+
      ` · scene ${S.perception?.sceneType??'na'}`+
      ` · page ${S.perception?.at!=null?Math.max(0,serverNow()-S.perception.at):'na'}`+
-     `${S.perception?.at==null||serverNow()-S.perception.at>180000?' · perception-stale':''}`+
-     `${S.journal.filter(j=>j.kind==='perception_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3?' · perception-flap':''}`+
-     `${Object.keys(S.arms).length&&Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>14*86400000).length/Object.keys(S.arms).length>0.5?' · ev-stale':''}`+
-     `${S.journal.filter(j=>j.kind==='ev_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3?' · ev-stale-flap':''}`;
+     `${perceptionStaleNow()?' · perception-stale':''}`+
+     `${flapOf('perception_stale_changed')?' · perception-flap':''}`+
+     `${evStaleNow()?' · ev-stale':''}`+
+     `${evStaleFlapNow()?' · ev-stale-flap':''}`;
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -648,6 +654,14 @@ export function initialize(){
  // planner live): một chỗ gom giá trị việc đã học, cửa sổ sự kiện dự
  // đoán, mục tiêu ì, verdict shadow — planner xếp việc, lõi chỉ cấp
  // số đo server-confirmed.
+ const trustOf=(jobs)=>{let t=1;if(status().signalHealth==='noisy')t-=0.4;
+   if(perceptionStaleNow())t-=0.2;
+   if(evStaleNow())t-=0.2;
+   if(evStaleFlapNow())t-=0.2;
+   if(contradictionNow())t-=0.4;
+   if(metaShiftNow())t-=0.2;
+   {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);if(vs.length>=3&&Math.max(...vs)>vs.reduce((a,b)=>a+b,0)/vs.length*5)t-=0.2;}
+   return Math.max(0,t);};
  const plannerFeed=(tasks)=>{
    const now=serverNow();
    const jobs=(Array.isArray(tasks)?tasks:[]).map(t=>{
@@ -683,29 +697,27 @@ export function initialize(){
        // Mẫu quá ít (vòng 76): mọi job confidence<0.1 thì không gợi ý.
        if(jobs.every(j=>j.learnedValue===null||j.valueConfidence<0.1))return null;
        // Meta shift (vòng 78): số học cũ không còn tin, không gợi ý.
-       if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)return null;
+       if(metaShiftNow())return null;
        // Stale (vòng 85): học cũ >7 ngày không gợi ý.
        if(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)return null;
        // Đổi acc (vòng 93): tick đầu sau đổi không gợi ý.
        if((S.perception?.anomalies||[]).includes('actor_changed'))return null;
        // Perception stale (vòng 229): context cũ >3 phút không gợi ý.
-       if(S.perception?.at==null||serverNow()-S.perception.at>180000)return null;
+       if(perceptionStaleNow())return null;
        // Mâu thuẫn (vòng 103): tín hiệu lạ như 2616/TQ không vào,
        // không gợi ý dựa trên số cũ.
-       if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))return null;
+       if(contradictionNow())return null;
        // Trust gộp thấp (vòng 107): nhiều tín hiệu xấu cùng lúc.
-       if(S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
-       if(S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
-       if(S.journal.filter(j=>j.kind==='perception_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
-       if(Object.keys(S.arms).length&&Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>14*86400000).length/Object.keys(S.arms).length>0.5)return null;
-       if(S.journal.filter(j=>j.kind==='ev_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
+       if(trustOf(jobs)<0.5)return null;
+       if(flapOf('trust_changed'))return null;
+       if(flapOf('ev_quality_changed'))return null;
+       if(flapOf('perception_stale_changed'))return null;
+       if(evStaleNow())return null;
+       if(evStaleFlapNow())return null;
        {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
         if(vs.length>=3){const m=vs.reduce((a,b)=>a+b,0)/vs.length;
          const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
          if(med>0&&m/med>3)return null;}}
-       {let t=1;if(status().signalHealth==='noisy')t-=0.4;if(S.perception?.at==null||serverNow()-S.perception.at>180000)t-=0.2;
-        if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)t-=0.2;
-        if(t<0.5)return null;}
        return jobs.filter(j=>j.learnedValue!==null).sort((a,b)=>score(b)-score(a))[0]?.id||null;})(),
      perception:S.perception,unknownDiscoveries:status().unknownDiscoveries,
      // Mẫu kẹt hiện tại (vòng 51): planner tránh/deprioritize việc
@@ -729,17 +741,17 @@ export function initialize(){
      driftArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
      // Meta đổi sau update (vòng 77): >30% arm drift = metaShift,
      // không có version marker trong client nên suy từ reward.
-     metaShift:Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3,
+     metaShift:metaShiftNow(),
      // Feed health (vòng 80): một nhãn cho planner/monitor.
      // Dữ liệu cũ (vòng 84): arm mới nhất >7 ngày = stale.
      newestArmAt:Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0),
      networkSkips:S.networkSkips||0,
      actorChanged:!!(S.perception?.anomalies||[]).includes('actor_changed'),
      anomalies:S.perception?.anomalies||[],
-     contradiction:(S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'),
+     contradiction:contradictionNow(),
      trustChanges:S.journal.filter(j=>j.kind==='trust_changed').length,
      evQualityChanges:S.journal.filter(j=>j.kind==='ev_quality_changed').length,
-     evQualityFlapping:S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
+     evQualityFlapping:flapOf('ev_quality_changed'),
      journalKinds:Object.keys(S.journal.reduce((m,j)=>{m[j.kind]=(m[j.kind]||0)+1;return m;},{})).length,
      journalSize:S.journal.length,
      journalFull:S.journal.length>=200,
@@ -785,10 +797,10 @@ export function initialize(){
      perceptionAt:S.perception?.at??null,
      sceneType:S.perception?.sceneType??null,
      perceptionAgeMs:S.perception?.at!=null?Math.max(0,serverNow()-S.perception.at):null,
-     perceptionStale:S.perception?.at==null||serverNow()-S.perception.at>180000,
+     perceptionStale:perceptionStaleNow(),
      perceptionStaleChanges:S.journal.filter(j=>j.kind==='perception_stale_changed').length,
-     perceptionStaleFlapping:S.journal.filter(j=>j.kind==='perception_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
-     trustFlapping:S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
+     perceptionStaleFlapping:flapOf('perception_stale_changed'),
+     trustFlapping:flapOf('trust_changed'),
      volatileArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
      evSpread:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
        return vs.length>1?Math.max(...vs)-Math.min(...vs):0;})(),
@@ -807,7 +819,7 @@ export function initialize(){
      evStaleRatio:(()=>{const n=jobs.filter(j=>j.learnedAgeDays!=null).length;
        return n?jobs.filter(j=>j.learnedAgeDays>14).length/n:null;})(),
      evStaleChanges:S.journal.filter(j=>j.kind==='ev_stale_changed').length,
-     evStaleFlapping:S.journal.filter(j=>j.kind==='ev_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
+     evStaleFlapping:evStaleFlapNow(),
      evMedian:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined).sort((a,b)=>a-b);
        return vs.length?vs[Math.floor(vs.length/2)]:0;})(),
      evMedianOutlier:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined).sort((a,b)=>a-b);
@@ -825,23 +837,15 @@ export function initialize(){
        if(vs.length<3)return 'few';const m=vs.reduce((a,b)=>a+b,0)/vs.length;
        const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
        return med>0&&m/med>3?'skewed':'ok';})(),
-     trustLabel:(()=>{const t=(()=>{let x=1;if(status().signalHealth==='noisy')x-=0.4;if(S.perception?.at==null||serverNow()-S.perception.at>180000)x-=0.2;if(Object.keys(S.arms).length&&Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>14*86400000).length/Object.keys(S.arms).length>0.5)x-=0.2;
-       if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))x-=0.4;
-       if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)x-=0.2;
-       {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);if(vs.length>=3&&Math.max(...vs)>vs.reduce((a,b)=>a+b,0)/vs.length*5)x-=0.2;}
-       return Math.max(0,x);})();return t>=0.8?'high':t>=0.5?'medium':'low';})(),
-     trustScore:(()=>{let t=1;if(status().signalHealth==='noisy')t-=0.4;if(S.perception?.at==null||serverNow()-S.perception.at>180000)t-=0.2;if(Object.keys(S.arms).length&&Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>14*86400000).length/Object.keys(S.arms).length>0.5)t-=0.2;
-       if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))t-=0.4;
-       if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)t-=0.2;
-       {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);if(vs.length>=3&&Math.max(...vs)>vs.reduce((a,b)=>a+b,0)/vs.length*5)t-=0.2;}
-       return Math.max(0,t);})(),
+     trustLabel:(()=>{const t=trustOf(jobs);return t>=0.8?'high':t>=0.5?'medium':'low';})(),
+     trustScore:trustOf(jobs),
      // Anomaly lặp (vòng 96): đếm trong history, lặp nhiều = bình thường mới.
      anomalyCounts:(()=>{const c={};for(const h of S.perceptionHistory)for(const a of h.anomalies||[])c[a]=(c[a]||0)+1;return c;})(),
      // Bài học hết hạn (vòng 97): arm >30 ngày chưa cập nhật.
      expiredArms:Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>30*86400000).length,
      freshArms:Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)<=86400000).length,
      armAgeDays:(()=>{const as=Object.values(S.arms);return as.length?as.reduce((s,a)=>s+Math.max(0,(serverNow()-(a.lastAt||0))/86400000),0)/as.length:0;})(),
-     feedHealth:(S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved')?'contradiction':(S.perception?.at==null||serverNow()-S.perception.at>180000)?'perception-stale':(Object.keys(S.arms).length&&Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>14*86400000).length/Object.keys(S.arms).length>0.5)?'ev-stale':status().signalHealth==='noisy'?'noisy':(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)?'meta-shift':(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)?'stale':(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+     feedHealth:contradictionNow()?'contradiction':(perceptionStaleNow())?'perception-stale':(evStaleNow())?'ev-stale':evStaleFlapNow()?'ev-flap':status().signalHealth==='noisy'?'noisy':(metaShiftNow())?'meta-shift':(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)?'stale':(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
        if(vs.length>=3){const m=vs.reduce((a,b)=>a+b,0)/vs.length;
         const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
         if(med>0&&m/med>3)return 'skewed';}return 'ok';})(),
@@ -849,20 +853,20 @@ export function initialize(){
      alerts:[...(S.perception?.bagFree!==undefined&&S.perception.bagFree<=5?['bag']:[]),
        ...(S.perception?.hpMax>0&&S.perception.hp/S.perception.hpMax<0.2?['hp']:[]),
        ...(Object.values(S.arms).some(a=>(a.vol||0)>=1)?['drift']:[]),
-       ...(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3?['meta']:[]),
+       ...(metaShiftNow()?['meta']:[]),
        ...((S.perception?.anomalies||[]).includes('currency_decrease')?['currency']:[]),
-       ...((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved')?['contradiction']:[]),
+       ...(contradictionNow()?['contradiction']:[]),
        ...(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
          if(vs.length<3)return [];const m=vs.reduce((a,b)=>a+b,0)/vs.length;
          const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
          return med>0&&m/med>3?['skew']:[];})(),
-       ...(S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3?['flap']:[]),
+       ...(flapOf('ev_quality_changed')?['flap']:[]),
        ...(Object.keys(S.arms).length>=3600?['cap']:[]),
-       ...(S.perception?.at==null||serverNow()-S.perception.at>180000?['perception-stale']:[]),
-       ...(S.journal.filter(j=>j.kind==='perception_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3?['perception-flap']:[]),
+       ...(perceptionStaleNow()?['perception-stale']:[]),
+       ...(flapOf('perception_stale_changed')?['perception-flap']:[]),
        ...(()=>{const n=jobs.filter(j=>j.learnedAgeDays!=null).length;
          return n&&jobs.filter(j=>j.learnedAgeDays>14).length/n>0.5?['ev-stale']:[];})(),
-       ...(S.journal.filter(j=>j.kind==='ev_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3?['ev-flap']:[])],
+       ...(evStaleFlapNow()?['ev-flap']:[])],
      goalPressure:(()=>{const gs=goalReport();if(!gs.length)return 0;
        return Math.min(1,gs.filter(g=>g.stale).length/gs.length);})(),
      // Tình huống túi đầy + daily chưa xong (vòng 61): bagAlert để
@@ -893,7 +897,7 @@ export function initialize(){
    add('planner_feed_v1',plannerFeed([]).v===1);
    add('planner_alerts_bool',typeof plannerFeed([]).bagAlert==='boolean'&&typeof plannerFeed([]).hpAlert==='boolean');
    add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction','skew','flap','cap','perception-stale','perception-flap','ev-stale','ev-flap'].includes(a)));
-   add('feed_health_label',['ok','noisy','meta-shift','stale','contradiction','skewed','perception-stale','ev-stale'].includes(plannerFeed([]).feedHealth));
+   add('feed_health_label',['ok','noisy','meta-shift','stale','contradiction','skewed','perception-stale','ev-stale','ev-flap'].includes(plannerFeed([]).feedHealth));
    add('network_skips_counted',Number.isFinite(S.networkSkips||0));
    add('arm_age_finite',Number.isFinite(plannerFeed([]).armAgeDays));
    add('trust_valid',['high','medium','low'].includes(plannerFeed([]).trustLabel));
@@ -908,6 +912,7 @@ export function initialize(){
    add('perception_stale_bool',typeof plannerFeed([]).perceptionStale==='boolean');
    add('ev_age_valid',plannerFeed([]).evAgeMean===null||Number.isFinite(plannerFeed([]).evAgeMean));
    add('ev_stale_flap_bool',typeof plannerFeed([]).evStaleFlapping==='boolean');
+   add('flap_bool_all',typeof plannerFeed([]).trustFlapping==='boolean'&&typeof plannerFeed([]).perceptionStaleFlapping==='boolean');
    add('counts_valid',plannerFeed([]).eventsCount>=0&&plannerFeed([]).reasonsCount>=0);
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };

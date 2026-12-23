@@ -1090,7 +1090,47 @@ test('tình huống reset 05:00: status windowTotalMs', () => {
 
 test('summary thêm wintot', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /minwin=\$\{rwItems\.length\?Math\.round\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)\/60000\):'none'\}m wintot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-i\.releaseAt\),0\)\/60000\)\}m`/);
+  assert.match(fn, /minwin=\$\{rwItems\.length\?Math\.round\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)\/60000\):'none'\}m wintot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-i\.releaseAt\),0\)\/60000\)\}m ranktot=/);
+});
+
+test('tình huống lease scene: status rankTotal', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /rankTotal:rwItems\.reduce\(\(a,i\)=>a\+i\.rank,0\),/);
+});
+
+test('summary thêm ranktot', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /wintot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-i\.releaseAt\),0\)\/60000\)\}m ranktot=\$\{rwItems\.reduce\(\(a,i\)=>a\+i\.rank,0\)\} succtot=/);
+});
+
+test('tình huống quest kẹt: status successTotal', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /successTotal:Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.successRate\|\|0\),0\)\*100\)\/100,/);
+});
+
+test('summary thêm succtot', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /ranktot=\$\{rwItems\.reduce\(\(a,i\)=>a\+i\.rank,0\)\} succtot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.successRate\|\|0\),0\)\*100\)\/100\} deadtot=/);
+});
+
+test('tình huống thí luyện mọi map: status deadlineTotalMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /deadlineTotalMs:rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-now\(\)\),0\),/);
+});
+
+test('summary thêm deadtot', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /succtot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.successRate\|\|0\),0\)\*100\)\/100\} deadtot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-now\(\)\),0\)\/60000\)\}m reltot=/);
+});
+
+test('tình huống reset 05:00: status releaseTotalMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /releaseTotalMs:rwItems\.reduce\(\(a,i\)=>a\+\(i\.releaseAt-now\(\)\),0\),/);
+});
+
+test('summary thêm reltot', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /deadtot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-now\(\)\),0\)\/60000\)\}m reltot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.releaseAt-now\(\)\),0\)\/60000\)\}m`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

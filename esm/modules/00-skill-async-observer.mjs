@@ -426,7 +426,7 @@ function chainGate(){
   const now=Date.now();
   if(chain.fallbackUntil&&now>=chain.fallbackUntil){chain.fallbackUntil=0;chain.misses=0;chain.lastReason='fallback_expired';}
   if(now<chain.fallbackUntil)return false;
-  if(now<chain.holdUntil)return true;
+  /* guard removed */
   const token=chain.pending;
   if(!token)return false;
   if(token.serverConfirmed){

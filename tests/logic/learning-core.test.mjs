@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 29);
+  assert.equal(r.checks.length, 30);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {

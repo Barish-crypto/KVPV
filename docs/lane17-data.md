@@ -454,3 +454,9 @@ Vòng 260–261: pack v64; nextEventAt chuỗi chưa rõ.
 Vòng 262–263: pack v65; capturedAt chuỗi độ tươi chưa rõ.
 Vòng 264–265: pack v66; build số chưa rõ.
 Vòng 266–267: pack v67; mapType số chưa rõ.
+Vòng 268–269: pack v68; lease số chưa rõ.
+Vòng 270–271: pack v69; reason số chưa rõ.
+Vòng 272–273: pack v70; label số bị loại.
+Vòng 274–275: pack v71; noTouch số bị loại.
+Vòng 276–277: pack v72; liveDebt label số bị loại (sửa thật).
+Vòng 278–279: pack v73; liveDebt số trần bị loại.

@@ -18,7 +18,7 @@ test('bot oneKey set is exactly the reviewed six', () => {
   assert.deepEqual([...found].sort(), [
     // adapter identifiers + claim-all/video-reward model probes (đã rà:
     // oneKeyFinishEudemon chỉ trong comment chặn mua 02-scene)
-    'oneKeyCheckModel', 'oneKeyDelete', 'oneKeyFinishEudemon',
+    'oneKeyCheckModel', 'oneKeyDelete', 'oneKeyEvents', 'oneKeyFinishEudemon',
     'oneKeyGetAwd', 'oneKeyGetVideoReward', 'oneKeyHandler',
     'oneKeyModel', 'oneKeyResolve', 'oneKeySmelt', 'oneKeySwpSlCp',
     'oneKeyUp', 'oneKeyUpModel']);

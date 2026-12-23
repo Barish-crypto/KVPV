@@ -111,13 +111,13 @@ test('aging + EDF: waiting and near-deadline boost effective priority', () => {
   Date.now = () => now;
   try {
     bm.stop();
-    assert.equal(bm.acquire('scene', '03-daily-core.js', 600000).ok, true);
-    assert.equal(bm.acquire('scene', '01-quest-priority.js', 60000).ok, false, 'same rank waits first');
+    assert.equal(bm.acquire('scene', '03-daily-core.js', 600000, now - 1000).ok, true);
+    assert.equal(bm.acquire('scene', '01-quest-priority.js', 60000, now - 1000).ok, false, 'same rank waits first');
     const base = bm.priorityOf('01-quest-priority.js');
     // 7 minutes of continuous waiting (polling each minute): -35 aging
     // boost, floored at 111 so it never crosses the timed band (110).
-    for (let i = 0; i < 7; i++) { now += 60000; bm.acquire('scene', '03-daily-core.js', 60000); bm.canRun('01-quest-priority.js', 'scene'); }
-    assert.equal(bm.effectivePriority('01-quest-priority.js', 'scene', null, now),
+    for (let i = 0; i < 7; i++) { now += 60000; bm.acquire('scene', '03-daily-core.js', 60000, now - 1000); bm.canRun('01-quest-priority.js', 'scene'); }
+    assert.equal(bm.effectivePriority('01-quest-priority.js', 'scene', now - 1000, now),
       Math.max(111, base - 35));
     // Deadline in 1 minute: EDF boost lets it preempt the same-rank holder.
     assert.equal(bm.acquire('scene', '01-quest-priority.js', 60000, now + 60000).ok, true,

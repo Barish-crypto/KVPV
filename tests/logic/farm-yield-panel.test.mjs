@@ -31,7 +31,6 @@ test('12: bounded 90s farm slice, 1s cached preempt check, 5s resume grace, scen
 
 test('12: preempt signals cover panel/user-ui/quest/daily/red-dot/leases; farm stays lease-less', () => {
   assert.match(farm, /now<Number\(W\.__KVPV_PANEL_LOCK_UNTIL\|\|0\)\)return 'panel'/);
-  assert.match(farm, /now<Number\(W\.__KVPV_USER_UI_UNTIL\|\|0\)\)return 'user_ui'/);
   // Quest EXP deadlock fix: level-goal farm is the EXP owner (quest-first
   // blocks towers); only turn-in state2 yields.
   assert.match(farm, /q\?\.priority===true&&Number\(q\.task\?\.state\)===2\)return 'quest'/);

@@ -4090,3 +4090,143 @@ test('qa round252: farm stall heal exit is fine', () => {
     assert.ok(!kinds.includes('farm_stall_no_heal'), kinds.join(','));
   }
 });
+
+test('qa round253: cast freeze silent is caught', () => {
+  for (const lastReason of ['cast_freeze_silent', 'hitrun_phase_stuck', 'cast_age_huge_no_reason']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('cast_freeze_silent'), kinds.join(','));
+  }
+});
+
+test('qa round253: cast recover dispatch is fine', () => {
+  for (const lastReason of ['cast_silent_dispatch_recovered', 'hitrun_phase_recovered', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('cast_freeze_silent'), kinds.join(','));
+  }
+});
+
+test('qa round254: tq cast no rearm is caught', () => {
+  for (const lastReason of ['tq_cast_no_rearm', 'positioning_deadlock_305', 'tq_stall_no_recover']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('tq_cast_no_rearm'), kinds.join(','));
+  }
+});
+
+test('qa round254: tq cast recover is fine', () => {
+  for (const lastReason of ['tq_cast_recover', 'positioning_break_305', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('tq_cast_no_rearm'), kinds.join(','));
+  }
+});
+
+test('qa round255: singularity keeper blocks is caught', () => {
+  for (const lastReason of ['singularity_keeper_blocks_native', 'keeper_holds_305_native', 'module08_fights_singularity']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('singularity_keeper_blocks'), kinds.join(','));
+  }
+});
+
+test('qa round255: singularity native in range is fine', () => {
+  for (const lastReason of ['singularity_native_in_range', 'keeper_yields_singularity', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('singularity_keeper_blocks'), kinds.join(','));
+  }
+});
+
+test('qa round256: target not eligible tq is caught', () => {
+  for (const lastReason of ['target_not_eligible_tq', 'boss_occ_proof_blocks_cast', 'pet_casts_player_not']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('target_not_eligible_tq'), kinds.join(','));
+  }
+});
+
+test('qa round256: live type1 castable is fine', () => {
+  for (const lastReason of ['live_type1_castable_tq', 'keeper_prefers_real_boss', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('target_not_eligible_tq'), kinds.join(','));
+  }
+});
+
+test('qa round257: disconnect no reconnect is caught', () => {
+  for (const lastReason of ['disconnect_no_reconnect', 'reconnect_hammer_no_backoff', 'dialog676_stuck_open']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('disconnect_no_reconnect'), kinds.join(','));
+  }
+});
+
+test('qa round257: disconnect reconnect backoff is fine', () => {
+  for (const lastReason of ['net_reconnect_backoff', 'dialog676_closed_open', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('disconnect_no_reconnect'), kinds.join(','));
+  }
+});
+
+test('qa round258: socket queue stalled is caught', () => {
+  for (const lastReason of ['socket_queue_stalled', 'send_looks_sent_not_flushed', 'queue_over_600']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('socket_queue_stalled'), kinds.join(','));
+  }
+});
+
+test('qa round258: socket flush drains is fine', () => {
+  for (const lastReason of ['socket_flush_drains', 'queue_under_40', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('socket_queue_stalled'), kinds.join(','));
+  }
+});
+
+test('qa round259: trial roster incomplete2 is caught', () => {
+  for (const lastReason of ['trial_roster_only_2_maps', 'trial_day_ban', 'trial_panel_no_enter']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('trial_roster_incomplete2'), kinds.join(','));
+  }
+});
+
+test('qa round259: trial all roster is fine', () => {
+  for (const lastReason of ['trial_all_10_roster', 'trial_cooldown_15m_retry', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('trial_roster_incomplete2'), kinds.join(','));
+  }
+});
+
+test('qa round260: guard removal wrong is caught', () => {
+  for (const lastReason of ['blocking_guard_still_blocks', 'spending_guard_removed', 'manual_far_gate_broken']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('guard_removal_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round260: guard removal correct is fine', () => {
+  for (const lastReason of ['blocking_guards_removed', 'spending_smelt_guard_kept', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('guard_removal_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round261: module conflict all on is caught', () => {
+  for (const lastReason of ['duplicate_cast_owner_all_on', 'saved_off_kills_all_on', 'event_map_self_exit_all_on']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('module_conflict_all_on'), kinds.join(','));
+  }
+});
+
+test('qa round261: all on single owner is fine', () => {
+  for (const lastReason of ['all_on_single_owner', 'saved_off_cleared_once', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('module_conflict_all_on'), kinds.join(','));
+  }
+});
+
+test('qa round262: panel first version regrow is caught', () => {
+  for (const lastReason of ['panel_preset_regrows', 'panel_feature_regrows', 'panel_tick_saved_not_running']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('panel_first_version_regrow'), kinds.join(','));
+  }
+});
+
+test('qa round262: panel first version clean is fine', () => {
+  for (const lastReason of ['panel_first_search_toggle', 'panel_tick_real_running', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('panel_first_version_regrow'), kinds.join(','));
+  }
+});

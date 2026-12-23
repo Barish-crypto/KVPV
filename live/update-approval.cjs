@@ -28,7 +28,7 @@ const path = require('node:path');
 const EXPECTED_REMOTE = /^(?:https:\/\/github\.com(?::\d+)?\/|git:\/\/github\.com(?::\d+)?\/|git@github\.com:|ssh:\/\/git@github\.com(?::\d+)?\/)Barish-crypto\/KVPV(?:\.git)?\/?$/i;
 
 function isExpectedRemote(url) {
-  return EXPECTED_REMOTE.test(String(url || '').trim());
+  return EXPECTED_REMOTE.test(String(url || '').trim().replace(/^["'“”‘’]|["'“”‘’.;,]$/g, ''));
 }
 
 function shaMatches(approved, remoteHead) {

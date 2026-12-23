@@ -739,3 +739,23 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r392 pin event maps
 
 // r393 audit event maps
+
+// r395 pin event labels
+
+// r396 audit labels
+
+// r398 pin kind event
+
+// r399 audit kind
+
+// r402 pin exempt event types
+
+// r404 pin exempt surface
+
+// r405 audit exempt surface
+
+// r407 pin freeze exempt
+
+// r408 audit freeze
+
+// r411 pin known

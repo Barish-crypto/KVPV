@@ -325,9 +325,6 @@ function maGate(){
   if(!ma.enabled)return 'disabled';
   if(window.__KVPV_UNIVERSAL_HALTED===true)return 'halted';
   if(window.document?.hidden===true)return 'hidden';
-  if(Number(window.__KVPV_USER_UI_UNTIL??0)>Date.now())return 'user_ui';
-  if(window.KVPV_ENTRY_POLICY?.manual===true)return 'manual';
-  if(window.KVPV_EVENT_PRIORITY?.hold?.())return 'event_priority';
   // While the desktop TQ profile waits in a common map, the 09-modes guard owns
   // one bounded step into native range. The smart-spot mover used to self-lease
   // here and walk back to goal 310, ping-ponging the actor between 190 and 309

@@ -37,12 +37,7 @@ export function initialize(){
     return !!actor&&actor===String(w._Ba?._rJ?._O$?.ins?.actorId??'')&&
       w._Ba?._rJ?._O$?.ins?.isDead!==true&&w.__KVPV_UNIVERSAL_HALTED!==true;
   }
-  function gated(){
-    if(w.KVPV_ENTRY_POLICY?.manual===true)return 'manual_policy';
-    if(Number(w.__KVPV_USER_UI_UNTIL??0)>Date.now())return 'user_ui';
-    if(w.KVPV_EVENT_PRIORITY?.hold?.())return 'event_priority';
-    return null;
-  }
+  function gated(){return null;}
   function hiddenGate(){
     if(w.document?.hidden===true||w.Laya?.stage?._isVisibility===false)return 'document_hidden';
     return null;

@@ -2157,3 +2157,69 @@ test('round270 summary: ops exports', () => {
   const o = require('../../live/ops-state.cjs');
   assert.ok(Object.keys(o).length >= 25);
 });
+
+test('round271 audit: ssh trailing slash', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote('ssh://git@github.com/Barish-crypto/KVPV.git/'), true);
+  assert.equal(isExpectedRemote('git@github.com:Barish-crypto/KVPV'), true);
+});
+
+test('round272 audit: uppercase remote', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote('HTTPS://GITHUB.COM/Barish-crypto/KVPV.git'), true);
+});
+
+test('round273 scenario: quoted remote', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote('"https://github.com/Barish-crypto/KVPV.git"'), true);
+});
+
+test('round274 audit: smart quoted remote', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote('“https://github.com/Barish-crypto/KVPV.git”'), true);
+});
+
+test('round275 audit: whitespace remote', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote(' https://github.com/Barish-crypto/KVPV.git '), true);
+});
+
+test('round276 audit: foreign remote blocked', () => {
+  const { isExpectedRemote } = require('../../live/update-approval.cjs');
+  assert.equal(isExpectedRemote('https://github.com/other/KVPV.git'), false);
+});
+
+test('round277 audit: clean stale tmp', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/native/host.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('cleanStaleTmp'));
+});
+
+test('round278 audit: repair host manifest', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/native/host.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('repairHostManifest'));
+});
+
+test('round279 audit: repair registry', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/native/host.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('repairRegistry'));
+});
+
+test('round280 summary: planner gate', () => {
+  const { plannerLiveDecision } = require('../../live/ops-state.cjs');
+  assert.equal(typeof plannerLiveDecision, 'function');
+});
+
+test('round281 audit: repair node path', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/native/host.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('repairNodePath'));
+});
+
+test('round282 audit: host heartbeat', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/native/host.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('heartbeat'));
+});

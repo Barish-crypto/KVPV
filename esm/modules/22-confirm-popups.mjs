@@ -684,6 +684,12 @@ __esmLocal8=attach;
         /\bnhan ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bmat ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bhoan ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\brut ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bnop ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\btra ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bthu ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bmo ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bkhoa ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.

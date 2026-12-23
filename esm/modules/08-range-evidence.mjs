@@ -3848,7 +3848,6 @@ __esmLocal175=tqActiveExtraIds;
     if(hotkeyState.enabled!==true)return 'disabled';
     if(strRaw((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return 'wrong_actor';
     if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return 'safe_context';
-    if(W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return 'manual_or_event';
     return '';
   }
   // One cast, whichever trigger asked for it. The claim/commit/cast order and

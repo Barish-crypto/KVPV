@@ -646,8 +646,8 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  // 23:12 integration: 93 ids (+5171-5178 sweep lane4; 20:12: 85)
-  assert.ok(ids.size <= 93, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  // 05:12 2026-12-24 integration: 109 ids (+5179-5196 sweep lane4; 23:12: 93)
+  assert.ok(ids.size <= 109, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -799,8 +799,8 @@ test('notify listener sites bounded against broadcast cap', () => {
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  // 23:12: 111 sites (+8 sweep lane4; 20:12: 103)
-  assert.ok(sites <= 111, `notify.on sites ${sites}`);
+  // 05:12 2026-12-24: 127 sites (+16 sweep lane4; 23:12: 111)
+  assert.ok(sites <= 127, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1925,12 +1925,12 @@ test('guard removal: quest-first gates clear', () => {
     assert.ok(read(f).includes("reason:'guard_removed'"), f);
 });
 
-test('guard removal: farRingGate root clear', () => {
-  assert.ok(read('esm/modules/43-context-brain.mjs').includes("farRingGate(options){return {decision:'clear'"));
+test('manual-only far gate: Linh Lung/Phu Van need overlay', () => {
+  assert.ok(read('esm/modules/43-context-brain.mjs').includes('manual_overlay_required_'));
 });
 
-test('guard removal: context questFirst clear pin', () => {
-  assert.ok(read('tests/logic/context-awareness.test.mjs').includes('guard removed: always clear'));
+test('manual-only: context questFirst gate pin', () => {
+  assert.ok(read('tests/logic/context-awareness.test.mjs').includes('manual-only far gate decides'));
 });
 
 test('guard removal: far-ring wrappers never block', () => {
@@ -1939,4 +1939,35 @@ test('guard removal: far-ring wrappers never block', () => {
 
 test('guard removal: scene auto-recover pins cleaned', () => {
   assert.ok(!read('tests/logic/scene-auto-recover.test.mjs').includes('quest-first blocks'));
+});
+
+test('guard removal: ma/route gates no manual/event block', () => {
+  assert.ok(!read('esm/modules/00-skill-pacing.mjs').includes("return 'event_priority'"));
+  assert.ok(!read('esm/modules/31-map-task-radar.mjs').includes("return 'event_hold'"));
+});
+
+test('guard removal: frame/xianfu gates clear', () => {
+  assert.ok(read('esm/modules/73-frame-click.mjs').includes('function gated(){return null;}'));
+  assert.ok(read('esm/modules/86-xianfu-tasks.mjs').includes("function executorGate(){return '';}"));
+});
+
+test('guard removal: chain hold gone', () => {
+  assert.ok(!read('esm/modules/00-skill-async-observer.mjs').includes('if(now<chain.holdUntil)return true'));
+});
+
+test('guard removal: manual/user_ui/event returns gone', () => {
+  assert.ok(!read('esm/modules/42-world-eye.mjs').includes("return 'event_hold'"));
+});
+
+test('guard removal: farm yield pin cleaned', () => {
+  assert.ok(!read('esm/modules/12-basic-outside.mjs').includes("return 'user_ui'"));
+});
+
+test('planner: auto smelt rank 1', () => {
+  const r=bm.planRemainingWork({blocking:[{source:'event',id:'e'},{source:'smelt',id:'s'}],deferred:[],excluded:[]},{now:Date.UTC(2026,11,20,5,0,0)});
+  assert.equal(r.next,'smelt:s');
+});
+
+test('planner: smelt order pins updated', () => {
+  assert.ok(read('esm/modules/00-bot-manager.mjs').includes('smelt: 1'));
 });

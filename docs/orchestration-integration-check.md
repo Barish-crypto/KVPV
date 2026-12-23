@@ -98,3 +98,7 @@ Live verify still owed.
 ## Round 179 summary
 
 Rounds 170-178: event own-map exit fix, popup single gate, guard removal cast/stage/exit. Harness 166 tests.
+
+## Round 190 summary
+
+Rounds 172-189 guard removal: cast/stage/exit/movement/entry/power/quest-first/far-ring/ma/route. Harness 176 tests.

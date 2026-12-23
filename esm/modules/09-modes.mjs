@@ -154,6 +154,12 @@ export function initialize(){
   const sceneCanHitrun=()=>W.KVPV?.core?.scene?.can?.('combat','hitrun')!==false;
   const farStandoffOff=()=>W.__KVPV_FAR_STANDOFF_OFF===true;
   const farGoal=(kind,fb)=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??fb);
+  const scopeLockTq=()=>strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN';
+  const ringRecovery=()=>W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true;
+  const hookChain=()=>W.KVPV_HOOK_CHAIN;
+  const hitrunStatus=()=>(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
+  const skillPkgStatus=()=>(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
+  const moveStandStill=()=>W.KVPV_MOVE_ATTACK?.standStill?.()===true;
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
@@ -306,7 +312,7 @@ export function initialize(){
   const HALT_HEAL_MS=1500;
 
   function releaseEntryMove(){const h=entryMoveHook;
-    if(h&&!W.KVPV_HOOK_CHAIN?.remove?.(h.m,'moveTo','KVPV_MODES')&&h.m.moveTo===h.fn){
+    if(h&&!hookChain()?.remove?.(h.m,'moveTo','KVPV_MODES')&&h.m.moveTo===h.fn){
       if(h.own)defineProp(h.m,'moveTo',h.own);else deleteProp(h.m,'moveTo');}
     entryMoveHook=null;}
 __esmLocal4=releaseEntryMove;
@@ -323,7 +329,7 @@ __esmLocal4=releaseEntryMove;
 
     const fn=__captureESMFunction((__esmLocal6=(function(next,x,y,...args){
 
-      const scope=__getKVPV2()?.status?.(),hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
+      const scope=__getKVPV2()?.status?.(),hr=hitrunStatus();
 
       const combat=me?.getComponent?.(W._d?._Yct?._Het);
       const target=combat?.target,hp=me?.property?.get?.('hp');
@@ -335,7 +341,7 @@ __esmLocal4=releaseEntryMove;
       const tianQuanRing=scope?.kind==='THIEN'+'_QUAN'&&__getKVPV7()?.basicRangeProbeGoal?.()==null&&
         (tqNoHeal()||!hr?.running||hr.phase==='FIGHT');
       const farStandStill=isFarRingKind(scope?.kind)&&
-        W.KVPV_MOVE_ATTACK?.standStill?.()===true;
+        moveStandStill();
       // Chỉ 3 map far-ring giữ khoảng cách; wave mob cũng không được kéo ra khỏi vòng.
       const stageHold=farStandStill&&scope?.inside===true;
       // A bounded centre probe (post-boss or undetected-boss) is a deliberate
@@ -348,7 +354,7 @@ __esmLocal4=releaseEntryMove;
          hypotNum(x-centreTap.x,y-centreTap.y)<=0.001){
         log('TQ-STAND','centre tap waypoint');return next(x,y,...args);
       }
-      if(farStandStill&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true&&scopedMode&&valid()&&scope?.inside&&
+      if(farStandStill&&!ringRecovery()&&scopedMode&&valid()&&scope?.inside&&
          isArr(hp)&&numOf(hp[1])>0&&numOf(hp[0])>0&&
          (stageHold||__getKVPV2()?.eligible?.(target))){
         log('TQ-STAND','blocked native movement');return;
@@ -366,7 +372,7 @@ __esmLocal4=releaseEntryMove;
         const onBand=absNum(dNow-goal)<=0.5;
         // Skill Package radial recovery targets 305 on all three far rings.
         // A recovery waypoint already at exact 305 must pass untouched.
-        if(W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true&&
+        if(ringRecovery()&&
            isFiniteNum(goal)&&absNum(dWay-goal)<=0.001){
           farRingRecoveryPasses++;log('TQ-STAND','radial recovery waypoint');
           return next(x,y,...args);
@@ -400,7 +406,7 @@ __esmLocal4=releaseEntryMove;
 
     })),"fn");
 
-    const token=W.KVPV_HOOK_CHAIN?.install?.(m,'moveTo','KVPV_MODES',
+    const token=hookChain()?.install?.(m,'moveTo','KVPV_MODES',
       (next,self,args)=>fn(next,...args));
     if(token){entryMoveHook={m,own,fn:m.moveTo,native};return;}
     defineProp(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_MODES'});
@@ -417,7 +423,7 @@ __esmLocal5=guardEntryMove;
 
     const scope=__getKVPV2()?.status?.();
     if(!isTowerKind(scope?.kind))return;
-    if(strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN')return;
+    if(scopeLockTq())return;
 
     if(!valid()||actorDead())return;
 
@@ -431,7 +437,7 @@ __esmLocal5=guardEntryMove;
 
       
 
-      const currentHitrun=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
+      const currentHitrun=hitrunStatus();
 
       if(currentHitrun?.running&&currentHitrun.phase!=='FIGHT'||nowMs()<userUiUntil()||gathering())return;
 
@@ -479,13 +485,13 @@ __esmLocal5=guardEntryMove;
     // A native boss/HitRun controller may stop while the same monster stays
     // selected. Previous code treated this as completed forever and froze PvE.
     // Re-arm only after a bounded delay, never every map-watcher tick.
-    const existing=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
+    const existing=hitrunStatus();
     const towerFighting=existing?.running===true&&
       (existing?.phase===undefined||existing.phase==='FIGHT');
     if(towerAttempt===key&&towerFighting)return;
     if(towerAttempt===key&&nowMs()-lastTowerRetryAt<750)return;
 
-    const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
+    const hr=hitrunStatus();
 
     towerAttempt=key;lastTowerRetryAt=nowMs();S.lastError='';
 
@@ -532,7 +538,7 @@ __esmLocal7=syncTowerBoss;
     const key=scope.current+'/'+strRaw(tqCurLv()??'')+'/'+occ+'/'+id;
     if(!id)return;
 
-    const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
+    const hr=hitrunStatus();
     const tqFighting=hr?.running===true&&hr.phase==='FIGHT';
     // A boss can stop HitRun during a wave (event yield, retreat or floor
     // transition) without changing id/occ. The old same-key return left the
@@ -592,7 +598,7 @@ __esmLocal8=syncTianQuanBoss;
     guardEntryMove();
 
     const scope=__getKVPV2()?.status?.();
-    if(strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN'&&
+    if(scopeLockTq()&&
        scope?.inside===true&&scope?.kind!=='THIEN_QUAN'){
       const z=inspect();
       if(S.mode!==MODE.OFF||z.long?.running||z.boss?.running||z.auto?.enabled){
@@ -678,7 +684,7 @@ __esmLocal8=syncTianQuanBoss;
 
     if(S.mode===MODE.BOSS_SKILL){
 
-      const evidence=(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
+      const evidence=skillPkgStatus();
 
       if(evidence?.running&&((evidence.confirmedSkillCount??lenOf(evidence.confirmedSkills??evidence.confirmedOver300??[]))===0)){
 
@@ -746,7 +752,7 @@ __esmLocal10=watchMap;
     // native target without an error or a stale bossId latch.
     if(force){
       try{
-        const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
+        const hr=hitrunStatus();
         if(hr?.running)__callKVPV2('Far-ring target generation change');
       }catch(error){S.lastError=errStr(error);}
     }
@@ -771,7 +777,7 @@ __esmLocal10=watchMap;
   // positioning state inside Skill Package before the first no-cast watchdog window.
   function rearmFarRing(key,reason){
     const lockedScope=__getKVPV2()?.status?.();
-    if(strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN'&&
+    if(scopeLockTq()&&
        lockedScope?.inside===true&&lockedScope.kind!=='THIEN_QUAN')return false;
     const now=nowMs();
     // A blocked handoff (e.g. the new wave's boss was not selectable yet)
@@ -1084,10 +1090,10 @@ __esmLocal10=watchMap;
   function observeFarCastWatchdog(){
     const scope=__getKVPV2()?.status?.();
     if(!scope||scope.inside!==true||!isFarRingKind(strRaw(scope.kind??'')))return;
-    if(strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN'&&scope.kind!=='THIEN_QUAN'){
+    if(scopeLockTq()&&scope.kind!=='THIEN_QUAN'){
       resetFarWatchdog('scope_lock');return;
     }
-    const st=(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
+    const st=skillPkgStatus();
     const thCasts=numOf(st?.fastCasts??0);
     const attempts=numOf(st?.castAttempts??0);
     farThCastCount=isFiniteNum(thCasts)?thCasts:0;
@@ -1207,7 +1213,7 @@ __esmLocal10=watchMap;
     }
 
     if(targetOk){
-      const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
+      const hr=hitrunStatus();
       if(!tqNoHeal()&&!(hr?.running===true&&hr.phase==='FIGHT')){
         // A stopped HitRun keeps its old bossId. Starting again without
         // clearing that latch immediately safety-stops on "Boss target lost".
@@ -1328,7 +1334,7 @@ __esmLocal10=watchMap;
     if(!tqNoHeal())return;
     // Stop only the HP-retreat owner; the far-range controller remains running.
     try{if(__getKVPV4()?.status?.(false)?.enabled===true)__callKVPV8(true);}catch(e){log('tq-auto-stop-error',strRaw(e));}
-    try{if((__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running===true)__callKVPV9(reason);}catch(e){log('tq-hitrun-stop-error',strRaw(e));}
+    try{if(hitrunStatus()?.running===true)__callKVPV9(reason);}catch(e){log('tq-hitrun-stop-error',strRaw(e));}
     try{if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=false;}catch(e){log('tq-autoarm-error',strRaw(e));}
   }
 __esmLocal15=stopTqHealing;
@@ -1339,7 +1345,7 @@ __esmLocal15=stopTqHealing;
 
     try{__getKVPV4()?.stop?.(true);}catch(e){log('auto-stop-error',strRaw(e));}
 
-    try{if((__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running)__callKVPV10(reason);}catch(e){log('boss-stop-error',strRaw(e));}
+    try{if(hitrunStatus()?.running)__callKVPV10(reason);}catch(e){log('boss-stop-error',strRaw(e));}
 
     try{__getKVPV7()?.stop?.(reason);}catch(e){log('long-stop-error',strRaw(e));}
 
@@ -1510,7 +1516,7 @@ __esmLocal20=stop;
 
     if(target===MODE.OFF)return stop();
 
-    if(strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN'){
+    if(scopeLockTq()){
       const sc=__getKVPV2()?.status?.();
       if(sc?.inside===true&&sc?.kind!=='THIEN_QUAN')return failStart('Scope lock: chỉ Thiên Quan');
     }
@@ -1668,7 +1674,7 @@ __esmLocal22=armTianQuan;
     statusLite:()=>({mode:S.mode,pendingTianQuanMode:scopedMode,autoMaintain:!!scopedMode,
       actorValid:valid(),reason:cleanState(),history:tailHistory(8),
       combatRunning:(__getKVPV7()?.statusLite?.()?.running===true)||
-        ((__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running===true)}),
+        (hitrunStatus()?.running===true)}),
     syncMap,armTianQuan,
 
     modes:MODE,history:__captureESMFunction((__esmLocal23=(()=>copyHistory())),"history")});

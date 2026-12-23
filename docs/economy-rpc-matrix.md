@@ -1072,3 +1072,51 @@ Liên server: nhận miễn phí.
 ## Tình huống 280
 
 Hộp chọn: giữ nguyên.
+
+## Tổng kết 280 vòng
+
+Pin 54/54.
+
+## Tình huống 282
+
+KNB khóa: không tiêu.
+
+## Tình huống 283
+
+Mở khóa: không.
+
+## Tình huống 284
+
+Gia hạn: không.
+
+## Tình huống 285
+
+Sửa đồ: đồng.
+
+## Tình huống 286
+
+Dịch chuyển: thường.
+
+## Tình huống 287
+
+Hồi sinh: miễn phí.
+
+## Tình huống 288
+
+Mất EXP: farm lại.
+
+## Tình huống 289
+
+Chuộc đồ: không.
+
+## Tình huống 290
+
+Điểm PK: chờ giảm.
+
+## Tổng kết 290 vòng
+
+Pin 54/54.
+
+## Tình huống 292
+
+Treo thưởng: không.

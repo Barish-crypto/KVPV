@@ -1244,6 +1244,56 @@ function classify(harness, snapshot) {
   if (/farm_stall_no_heal|casting_counts_progress|stall_30s_no_exit/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'farm_stall_no_heal',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Cast freeze invariant: silent dispatch/hitrun phase
+  // recovers, cast age not huge no reason.
+  if (/cast_freeze_silent|hitrun_phase_stuck|cast_age_huge_no_reason/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'cast_freeze_silent',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // TQ cast recover invariant: 15s rearm, 30s hard,
+  // positioning break 5s to 305.
+  if (/tq_cast_no_rearm|positioning_deadlock_305|tq_stall_no_recover/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'tq_cast_no_rearm',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Singularity keeper invariant: keeper/module08 yield,
+  // native walks in range casts, stage auto 110.
+  if (/singularity_keeper_blocks_native|keeper_holds_305_native|module08_fights_singularity/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'singularity_keeper_blocks',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Target eligible invariant: live type1 in TQ castable
+  // when boss occ proof fails, keeper prefers real boss.
+  if (/target_not_eligible_tq|boss_occ_proof_blocks_cast|pet_casts_player_not/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'target_not_eligible_tq',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Disconnect invariant: net watch reconnects closed>=20s,
+  // backoff, dialog676 closed on OPEN.
+  if (/disconnect_no_reconnect|reconnect_hammer_no_backoff|dialog676_stuck_open/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'disconnect_no_reconnect',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Socket flush invariant: send only enqueues, queue>40
+  // checkpoint flush stalled, >600 error.
+  if (/socket_queue_stalled|send_looks_sent_not_flushed|queue_over_600/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'socket_queue_stalled',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Daily trial invariant: all 10 roster maps attempts,
+  // rank6, entry flag stay, no day ban.
+  if (/trial_roster_only_2_maps|trial_day_ban|trial_panel_no_enter/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'trial_roster_incomplete2',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Guard removal invariant: blocking guards removed,
+  // spending/smelt value kept, manual far gate restored.
+  if (/blocking_guard_still_blocks|spending_guard_removed|manual_far_gate_broken/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'guard_removal_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // All-on conflict invariant: one owner cast/movement/
+  // scene/stage, saved-off not kill, event map no exit.
+  if (/duplicate_cast_owner_all_on|saved_off_kills_all_on|event_map_self_exit_all_on/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'module_conflict_all_on',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Panel first version invariant: search toggle saved,
+  // no preset/features regrow, tick real running.
+  if (/panel_preset_regrows|panel_feature_regrows|panel_tick_saved_not_running/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'panel_first_version_regrow',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

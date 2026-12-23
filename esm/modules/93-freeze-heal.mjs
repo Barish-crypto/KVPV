@@ -86,9 +86,6 @@ export function initialize(){
     const actor = actorId();
     if (!actor || actor !== S.actor) return 'actor_changed';
     try { if (W._Ba?._rJ?._O$?.ins?.isDead === true) return 'dead'; } catch (_) {}
-    if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) return 'user_ui';
-    if (W.KVPV_ENTRY_POLICY?.manual === true) return 'manual_entry_policy';
-    if (W.KVPV_EVENT_PRIORITY?.hold?.()) return 'event_hold';
     if (W.document?.hidden === true) return 'hidden';
     return '';
   }

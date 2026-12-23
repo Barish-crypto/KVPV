@@ -1571,7 +1571,7 @@ export function initialize(){
   const REENTER_KEY='kvpv.scene.reenter',REENTER_MS=180000;
   const AUTO_RECOVER_ACTIONS=new Set(['exit_unknown_mission','recover_pending','recover_transition','exit_no_touch','exit_quest_first']);
   const FAR_RING_KINDS=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
-  const UNKNOWN_EXIT_EXEMPT_TYPES=new Set([0,35,15,22]);
+  const UNKNOWN_EXIT_EXEMPT_TYPES=new Set([0,35,15,22,17,42,16,14,71,44]);
   const EVENT_MAPS=new Set([2141,2151,2161,2162,2164,2171,2181,2641,7101]);
   function reenterScene(reason,opts={}){
     try{
@@ -1948,19 +1948,19 @@ export function initialize(){
   // client bundle is a skill/notification id, NOT a map label: type49
   // stays explicit unknown, never guessed.
   const KNOWN_SCENE_LABELS=Object.freeze({2241:'Tiên Phủ #2241 type15',
-    2141:'Đào Nguyên Dao Trì #2141 type22',2998:'Map mặc định #2998 type35'});
+    2141:'Đào Nguyên Dao Trì #2141 type22',2181:'Hồng Hoang Bí Bảo #2181 type17',2162:'Vinh Dự #2162 type42',2171:'Tiên Tôn #2171 type16',2161:'Đỉnh Cao #2161 type14',7101:'Thiên Thể #7101 type71',2164:'Lãnh Địa #2164 type44',2998:'Map mặc định #2998 type35'});
   const SCENE_KIND_BY_TYPE=Object.freeze({0:'common',35:'common_cycle',
     15:'tien_phu',22:'dao_nguyen',49:'unknown_mission_type49',
-    64:'unknown_mission_type64',50:'war_repeat_tile',74:'expedition'});
+    64:'unknown_mission_type64',50:'war_repeat_tile',74:'expedition',17:'hong_hoang',42:'vinh_du',16:'tien_ton',14:'dinh_cao',71:'thien_the',44:'lanh_dia'});
   function sceneLabel(map,cfgType){
     const id=Number(map),type=cfgType===undefined||cfgType===null?null:Number(cfgType);
     return {map:id||null,cfgType:type,
       label:id>=2990&&id<=2998&&type===35?'Map mặc định #'+id+' type35':KNOWN_SCENE_LABELS[id]??(id?'unknown_scene_'+id+'_type_'+(type??'unknown'):null),
       kind:SCENE_KIND_BY_TYPE[type]??(type===null?'unknown':'unknown_type'+type),
-      known:Object.hasOwn(KNOWN_SCENE_LABELS,id)};
+      known:Object.hasOwn(KNOWN_SCENE_LABELS,id)||EVENT_MAPS.has(id)||(id>=2990&&id<=2998&&type===35)};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:390,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,exemptTypes:Object.freeze([...UNKNOWN_EXIT_EXEMPT_TYPES]),eventMaps:Object.freeze([...EVENT_MAPS]),autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:410,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0,label:o.label??null,farLabel:o.farLabel??null,dispatcherSummary:o.dispatcherSummary??null,dispatcherFlapping:!!o.dispatcherFlapping,dispatcherDampBonus:o.dispatcherDampBonus||0,dispatcherDecayed:!!o.dispatcherDecayed});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

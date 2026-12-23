@@ -1062,10 +1062,10 @@ test('context: main offline blocks pair next', () => {
   assert.equal(bm.contextSummary({team:{mainOnline:false,altOnline:true},remainingWork:work}).next.id,'daily');
 });
 
-test('context: bag full promotes smelt rank7', () => {
+test('context: smelt rank1 always', () => {
   const work=[{id:'smelt',rank:35},{id:'daily',rank:30}];
   assert.equal(bm.contextSummary({character:{bagFree:3},remainingWork:work}).next.id,'smelt');
-  assert.equal(bm.contextSummary({character:{bagFree:20},remainingWork:work}).next.id,'daily');
+  assert.equal(bm.contextSummary({character:{bagFree:20},remainingWork:work}).next.id,'smelt');
 });
 
 test('context: dead character no next', () => {
@@ -1494,4 +1494,44 @@ test('context: attempts full stable', () => {
 test('context: release full stable', () => {
   const c={now:1000,remainingWork:[{id:'event',rank:5,releaseMs:2000}]};
   assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: deadline full stable', () => {
+  const c={now:2000,remainingWork:[{id:'event',rank:5,deadlineMs:1000}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: policy full stable', () => {
+  const c={remainingWork:[{id:'buy',rank:5,policyAllowed:false}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: duplicate full stable', () => {
+  const c={remainingWork:[{id:'daily',rank:40},{id:'daily',rank:30}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: learning full stable', () => {
+  const c={learning:{confirmed:2}};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: future full stable', () => {
+  const c={capturedAt:2000,now:1000};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: getter full stable', () => {
+  const c={}; Object.defineProperty(c,'character',{get(){throw new Error('x');}});
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: smelt rank1 beats event even bag not full', () => {
+  const work=[{id:'event',rank:5,ev:100},{id:'smelt',rank:35,ev:1}];
+  assert.equal(bm.contextSummary({character:{bagFree:20},remainingWork:work}).next.id,'smelt');
+});
+
+test('arbitrate: smelt rank1 pulls progressing event', () => {
+  const r=bm.arbitrateWork({signal:'smelt',currentKind:'event',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.rank,1); assert.equal(r.action,'yield');
 });

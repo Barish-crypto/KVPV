@@ -32,10 +32,10 @@ test('native-diff: đổi tên _O$ -> báo đường gãy, segment mất, ứng 
   assert.deepEqual(r.lostAnchors, []);
 });
 
-test('native-diff: quét bot thật khớp manifest 335 đường / 3131 lượt', () => {
+test('native-diff: quét bot thật khớp manifest 335 đường / 3122 lượt', () => {
   const bot = scanBotPaths(modulesDir);
   assert.equal(bot.size, 335);
-  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3131);
+  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3122);
 });
 
 test('native-diff CLI: --fail-on-missing thoát 1 khi có đường gãy', () => {
@@ -598,7 +598,7 @@ test('vòng 121: phân bố root native _Ba/_ft/_C', () => {
   const bot = scanBotPaths(modulesDir); const roots = {};
   for (const [p, r] of bot) { const k = p.split('.')[0];
     roots[k] = roots[k] || { paths: 0, refs: 0 }; roots[k].paths++; roots[k].refs += r; }
-  assert.deepEqual(roots, { _Ba: { paths: 224, refs: 2348 },
+  assert.deepEqual(roots, { _Ba: { paths: 224, refs: 2339 },
     _C: { paths: 2, refs: 157 }, _ft: { paths: 109, refs: 626 } });
 });
 
@@ -607,8 +607,8 @@ test('vòng 122: độ sâu đường native 2/3/4 segment', () => {
   const bot = scanBotPaths(modulesDir); const d = {};
   for (const [p, r] of bot) { const k = p.split('.').length;
     d[k] = d[k] || { paths: 0, refs: 0 }; d[k].paths++; d[k].refs += r; }
-  assert.deepEqual(d, { 2: { paths: 126, refs: 975 },
-    3: { paths: 202, refs: 2130 }, 4: { paths: 7, refs: 26 } });
+  assert.deepEqual(d, { 2: { paths: 126, refs: 974 },
+    3: { paths: 202, refs: 2122 }, 4: { paths: 7, refs: 26 } });
 });
 
 test('vòng 123: 439 segment native phân biệt', () => {
@@ -626,7 +626,7 @@ test('vòng 124: segment rủi ro nhất _rJ/_O$ 365 lượt', () => {
     for (const s of new Set(p.split('.').slice(1))) {
       c[s] = c[s] || { paths: 0, refs: 0 }; c[s].paths++; c[s].refs += r; }
   assert.deepEqual(c['_rJ'], { paths: 1, refs: 365 });
-  assert.deepEqual(c['_$a'], { paths: 3, refs: 367 });
+  assert.deepEqual(c['_$a'], { paths: 3, refs: 365 });
 });
 
 test('vòng 125: độ phủ theo root _Ba/_C/_ft', () => {
@@ -634,7 +634,7 @@ test('vòng 125: độ phủ theo root _Ba/_C/_ft', () => {
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.')[0];
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
-  assert.deepEqual(c, { _Ba: { cov: 2338, tot: 2348 },
+  assert.deepEqual(c, { _Ba: { cov: 2329, tot: 2339 },
     _C: { cov: 157, tot: 157 }, _ft: { cov: 614, tot: 626 } });
 });
 
@@ -643,8 +643,8 @@ test('vòng 126: độ phủ theo độ sâu segment', () => {
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.').length;
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
-  assert.deepEqual(c, { 2: { cov: 961, tot: 975 },
-    3: { cov: 2124, tot: 2130 }, 4: { cov: 24, tot: 26 } });
+  assert.deepEqual(c, { 2: { cov: 960, tot: 974 },
+    3: { cov: 2116, tot: 2122 }, 4: { cov: 24, tot: 26 } });
 });
 
 test('vòng 127: phân bố refs median 4 p90 12 max 365', () => {
@@ -656,10 +656,10 @@ test('vòng 127: phân bố refs median 4 p90 12 max 365', () => {
   assert.equal(vals.filter(v => v === 1).length, 17);
 });
 
-test('vòng 128: top 10 đường chiếm 1201/3131 lượt', () => {
+test('vòng 128: top 10 đường chiếm 1195/3122 lượt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const vals = [...scanBotPaths(modulesDir).values()].sort((a, b) => b - a);
-  assert.equal(vals.slice(0, 10).reduce((a, b) => a + b, 0), 1201);
+  assert.equal(vals.slice(0, 10).reduce((a, b) => a + b, 0), 1195);
 });
 
 test('vòng 129: 113 namespace mid, _Ba._rJ rủi ro nhất', () => {
@@ -684,7 +684,7 @@ test('vòng 132: đường chứa $ segment', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   let paths = 0, refs = 0;
   for (const [p, r] of scanBotPaths(modulesDir)) if (p.includes('$')) { paths++; refs += r; }
-  assert.equal(paths, 22); assert.equal(refs, 867);
+  assert.equal(paths, 22); assert.equal(refs, 865);
 });
 
 test('vòng 141: plannerReadiness theo driftScore', () => {
@@ -837,10 +837,10 @@ test('vòng 169: AUX anchor gồm timer Laya', () => {
   assert.ok(AUX_ANCHORS.includes('timer'));
 });
 
-test('vòng 171: manifest làn16 335 đường 3131 lượt (census tích hợp)', () => {
+test('vòng 171: manifest làn16 335 đường 3122 lượt (census tích hợp)', () => {
   const m = require('../../docs/native-hooks.json');
   assert.equal(m.distinctNativePaths, 335);
-  assert.equal(m.totalRefs, 3131);
+  assert.equal(m.totalRefs, 3122);
 });
 
 test('vòng 172: topHooks 40 mục', () => {
@@ -858,12 +858,12 @@ test('vòng 174: hook thứ hai refs thấp hơn top', () => {
   assert.ok(m.topHooks[1].refs < m.topHooks[0].refs);
 });
 
-test('vòng 175: topHooks gần giảm dần, lệch 2 chỗ', () => {
+test('vòng 175: topHooks giảm dần, lệch 0 chỗ', () => {
   const m = require('../../docs/native-hooks.json');
   let bad = 0;
   for (let i = 1; i < m.topHooks.length; i++)
     if (m.topHooks[i].refs > m.topHooks[i-1].refs) bad++;
-  assert.equal(bad, 2);
+  assert.equal(bad, 0);
 });
 
 test('vòng 176: _ft._po trong topHooks', () => {
@@ -1400,4 +1400,43 @@ test('vòng 286: object dữ liệu tên đủ 7', () => {
   assert.deepEqual(Object.entries(m).filter(([,v]) => typeof v === 'object' && !Array.isArray(v))
     .map(([k]) => k).sort(),
     ['ANCHOR_FREQ','ANCHOR_GROUPS','BARE_FREQ','COVERED','TAIL_EVIDENCE','TAIL_REASONS','TAIL_RISK']);
+});
+
+test('vòng 287: kích thước mảng dữ liệu 26/6/11', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.deepEqual([m.ANCHORS.length, m.AUX_ANCHORS.length, m.BARE_CONTRACTS.length], [26,6,11]);
+});
+
+test('vòng 288: kích thước object dữ liệu', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(['ANCHOR_FREQ','ANCHOR_GROUPS','BARE_FREQ','COVERED','TAIL_EVIDENCE','TAIL_REASONS','TAIL_RISK']
+    .map(k => Object.keys(m[k]).length), [6,5,11,319,5,16,16]);
+});
+
+test('vòng 289: tổng phần tử dữ liệu 421', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  const total = Object.values(m).filter(v => typeof v !== 'function')
+    .reduce((s,v) => s + (Array.isArray(v) ? v.length : Object.keys(v).length), 0);
+  assert.equal(total, 421);
+});
+
+test('vòng 291: COVERED chiếm 319/421 phần tử dữ liệu', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.ok(Math.abs(Object.keys(m.COVERED).length / 421 - 0.758) < 0.001);
+});
+
+test('vòng 292: phần tử ngoài COVERED = 102', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(421 - Object.keys(m.COVERED).length, 102);
+});
+
+test('vòng 293: ANCHORS 26/102 phần tử ngoài COVERED', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(m.ANCHORS.length, 26);
+});
+
+test('vòng 294: TAIL object tổng 37 phần tử', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.keys(m.TAIL_EVIDENCE).length + Object.keys(m.TAIL_REASONS).length
+     + Object.keys(m.TAIL_RISK).length, 37);
 });

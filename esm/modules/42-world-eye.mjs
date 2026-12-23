@@ -181,10 +181,7 @@ __esmLocal6=read;
   ];
 
   function hookBlocked(){
-    if(W.KVPV_ENTRY_POLICY?.manual===true)return 'manual';
-    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_ui';
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return 'dead';
-    if(W.KVPV_EVENT_PRIORITY?.hold?.())return 'event_hold';
     return '';
   }
 

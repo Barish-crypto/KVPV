@@ -233,3 +233,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Arity pin test.
 - Trạng thái: test 825/825, chưa live-verified, khoan push.
+
+## Cập nhật vòng 280–289
+
+- Tên/kích thước dữ liệu pin test.
+- Trạng thái: test 834/834, chưa live-verified, khoan push.

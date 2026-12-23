@@ -468,7 +468,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 67;
+export const INTEGRATION_VERSION = 73;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -553,7 +553,7 @@ export function buildIntegrationPack() {
       ranks: 'rankDeltas — leo/tụt hạng theo module bounded 16',
       attendance: 'attendanceRate(csv) — chuyên cần từ độ phủ sổ',
       planner: 'plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)',
-      scenarios: 'confidence + cảnh báo tình huống v68-265 + liveDebt + context 7 lớp + quiz: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
+      scenarios: 'confidence + cảnh báo tình huống v68-277 + liveDebt + context 7 lớp + quiz: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
       principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [
@@ -1022,7 +1022,8 @@ export function normalizeLiveDebt(liveDebt = []) {
   const rank = { local: 0, integrated: 1, pushed: 2, 'live-verified': 3 };
   const byLabel = new Map();
   for (const item of (Array.isArray(liveDebt) ? liveDebt : []).slice(0, 100)) {
-    const label = String(item && typeof item === 'object' ? item.label ?? '' : item).trim().slice(0, 200);
+    const rawLabel = item && typeof item === 'object' ? item.label : item;
+    const label = typeof rawLabel === 'string' ? rawLabel.trim().slice(0, 200) : '';
     if (!label) continue;
     const status = item && typeof item === 'object' && item.status in rank ? item.status : 'local';
     const since = item && typeof item === 'object' && Number.isFinite(Date.parse(item.since))
@@ -1594,7 +1595,7 @@ export function contextSnapshot(input = {}, { now = Date.now(), staleMs = 60000,
       lease: typeof safe(map, 'lease') === 'string' && safe(map, 'lease').trim() ? safe(map, 'lease').trim().slice(0, 64) : null },
     time: { serverTime: ctxNum(safe(time, 'serverTime')), nextResetAt: ctxNum(safe(time, 'nextResetAt')), nextEventAt: ctxNum(safe(time, 'nextEventAt')) },
     remainingWork: work === null ? null : [...new Map(work.map((w) => ({
-      label: String(safe(w, 'label') ?? '').trim().slice(0, 120), rank: (() => { const r = ctxNum(safe(w, 'rank')); return r !== null && r >= 0 ? r : null; })(),
+      label: typeof safe(w, 'label') === 'string' ? safe(w, 'label').trim().slice(0, 120) : '', rank: (() => { const r = ctxNum(safe(w, 'rank')); return r !== null && r >= 0 ? r : null; })(),
       attemptsLeft: ctxNum(safe(w, 'attemptsLeft')), reason: typeof safe(w, 'reason') === 'string' && safe(w, 'reason').trim() ? safe(w, 'reason').trim().slice(0, 120) : null,
     })).filter((w) => w.label && !(w.attemptsLeft !== null && w.attemptsLeft <= 0)).map((w) => [w.label, w])).values()].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999)),
     party: { mainOnline: typeof safe(party, 'mainOnline') === 'boolean' ? safe(party, 'mainOnline') : null,

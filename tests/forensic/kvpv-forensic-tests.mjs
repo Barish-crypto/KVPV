@@ -187,7 +187,7 @@ test('MOVE-RUNNING-GUARD-STATIC', 'REAL-SOURCE', 'movement senders block a secon
   assert.equal(/\.moveTo\(/.test(speedOnlyCombat), false, '09-combat only applies a speed boost');
 
   const modes = src('esm/modules/09-modes.mjs');
-  assert.match(modes, /farStandStill&&W\.KVPV_MOVE_ATTACK\?\.ringRecovery\?\.\(\)!==true/, 'standstill blocks native inward waypoints');
+  assert.match(modes, /farStandStill&&!ringRecovery\(\)/, 'standstill blocks native inward waypoints');
   assert.match(modes, /blocked native movement/, 'standstill block is observable');
 });
 

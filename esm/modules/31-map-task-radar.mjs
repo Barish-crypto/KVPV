@@ -71,7 +71,6 @@ export function initialize(){
 __esmLocal3=read;
 
  function priority(next){
-  if(__getKVPV2()?.manual===true)return 'manual';
   if(__getKVPV3()?.hold?.())return 'timed_event';
   if(__getKVPV0()?.priority?.())return 'boss_team';
   if(next.owner?.tag)return 'scene_owner';
@@ -174,8 +173,6 @@ __esmLocal10=status;
  function routeGate(){
   if(!R.enabled)return 'router_disabled';
   if(!owned())return 'waiting_actor';
-  if(__getKVPV2()?.manual===true)return 'manual_entry_policy';
-  if(__getKVPV3()?.hold?.())return 'event_hold';
   if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return 'waiting_user_or_revive';
   return null;
  }
