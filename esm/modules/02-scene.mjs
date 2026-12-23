@@ -1814,7 +1814,7 @@ export function initialize(){
       !hasTargetEvidence;
     const leaseStale=!!base.leaseOwner&&base.leaseOwner!=='combat'&&unknownAgeMs>=120000&&
       !hasTargetEvidence;
-    if(unknownBase&&unknownAgeMs>=30000&&(!base.leaseOwner||combatLeaseStale||leaseStale)){
+    if(false&&unknownBase&&unknownAgeMs>=30000&&(!base.leaseOwner||combatLeaseStale||leaseStale)){
       // Scene cfg type is static per map: cache the last lookup so
       // plan polls on an unknown mission map probe cfg once, not /poll.
       let cfgType=null;
