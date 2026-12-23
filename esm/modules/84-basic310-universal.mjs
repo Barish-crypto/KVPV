@@ -142,10 +142,15 @@ function tick(){try{
  const a=pos(role),b=pos(target);if(!a||!b){S.reason='waiting_positions';return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
  if(d<1){S.reason='overlap';return;}
- if(Math.abs(d-310)>5){
+ if(Math.abs(d-310)>5&&!(W.KVPV_MOVE_ATTACK?.standStill?.()===true&&d>=295)){
   const standStill=W.KVPV_MOVE_ATTACK?.standStill?.()===true;
   // Thiên Quan stand-still policy: never issue a recovery moveTo here.
-  if(standStill&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){S.reason='stand_still_scope';return;}
+  // Live 2026-12-23: keeper holds exactly 305 (d=304) but this controller
+  // demanded 310±5, so stand-still returned forever and basic cast stood
+  // 315s. At/near the far ring, fall through and cast in place; only a
+  // genuinely close position (<295) waits for the keeper to pull out.
+  if(standStill&&d<295&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){S.reason='stand_still_scope';return;}
+  if(standStill&&d>=295){/* cast in place at far ring */}
   // Movement is a separate arbitration lane. Never mutate mover state while
   // another sender owns movement (ring recovery, keeper, orbit, visual boots).
   if(W.KVPV?.core?.scene?.combat?.claim?.('84-basic310-universal',50,'movement')!==true){S.reason='movement_dispatch_wait';return;}
