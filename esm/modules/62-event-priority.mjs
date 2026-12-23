@@ -356,12 +356,13 @@ function yieldStage(event=hold()){
  // Tian Quan may be running with native stage-auto disabled. It must still
  // relinquish combat ownership and leave on a verified timed reservation.
  const tqScope=__getKVPV4()?.status?.();
- const tqInside=tqScope?.kind==='THIEN'+'_QUAN'&&tqScope?.inside===true;
+ const tqInside=[tqScope?.kind,tqScope?.effectiveKind,tqScope?.physical].includes('THIEN'+'_QUAN')&&(tqScope?.inside===true||!!tqScope?.physical);
  if(tqInside){
    try{__getKVPV6()?.stop?.('yield_to_scheduled_event_'+event.key);}
    catch(e){S.lastError=String(e);note('tq_combat_stop_error',event.key);}
  }
  const wasAuto=m.auto===true;
+ if(event){try{NS.core?.scene?.release?.('stage');}catch(_){}}
  if(!wasAuto&&S.pausedAuto){W.KVPV_STAGE_AUTO?.request?.(m,'62-event-priority',false,{priority:85,ttlMs:180000});}
  if(wasAuto){
   // No cross-scene restoration: only a native stage-auto that we actually paused.
@@ -376,7 +377,10 @@ function yieldStage(event=hold()){
   W.KVPV_STAGE_AUTO?.request?.(m,'62-event-priority',false,{priority:85,ttlMs:180000});NS.core?.scene?.release?.('stage');S.paused++;note('stage_auto_paused',event.key);
  }
   const farInside=farBossInside();
-  if((inside||tqInside||(farInside&&isBigEvent(event)))&&C.exitStageForEvent){
+  // Any non-common instance blocks the entry owner (blessingContext
+  // requires common). Exit even when stage-map/far-scope recognition
+  // misses (live TQ/default map 2998): recognition must not gate exit.
+  if(C.exitStageForEvent&&((inside||tqInside||(farInside&&isBigEvent(event)))||(sc?.SceneUtil?.isCommonScene===false&&!insideEventMap(event)))){
   const now=Date.now(),tag=event.key+'/'+map;
   // Leave fast enough to be free when the window opens: a 15 s exit retry could
   // keep the character inside the dungeon past the entry minute.
@@ -385,6 +389,12 @@ function yieldStage(event=hold()){
    if(typeof exit==='function'){
     S.lastExitAt=now;S.lastExitKey=tag;
     try{exit.call(sc._Gr.ins);S.exitRequests++;note('native_stage_exit_requested',event.key);}
+    catch(e){S.lastError=String(e);note('native_exit_error',event.key);}
+   }else if(typeof W._Ba?._sst?._Cht?.inst?.rqEtScene==='function'){
+    // exitDungeon absent on this scene type: rqEtScene(0) is the verified
+    // return-to-common fallback used by scene/daily exit paths.
+    S.lastExitAt=now;S.lastExitKey=tag;
+    try{W._Ba._sst._Cht.inst.rqEtScene(0);S.exitRequests++;note('native_stage_exit_fallback',event.key);}
     catch(e){S.lastError=String(e);note('native_exit_error',event.key);}
    }else{S.reason='no_verified_native_exit';}
   }
@@ -444,6 +454,9 @@ function insideEventMap(event){
  if(event.key==='tien_ma')return [2191,2192,2193,2194].includes(map);
  if(event.key==='diet_tho_hao')return map===2411||map===2412;
  if(event.key==='tien_duyen_tac_chien')return map===2811||map===2813;
+ if(event.key==='tientuyen')return map===2151||map===2152;
+ if(event.key==='tam_tien')return map===6901;
+ if(event.key==='sa_thanh')return map===3101||map===3102;
  if(event.key==='kiem_khieu_quan_hung')return map===8501;
  return false;
 }
@@ -454,14 +467,21 @@ function entryPlan(event){
   const limit=Number(W._Ba?._W8t?.entry?._yWt?.ins?.limitTime);
   const need=Number(W._ft?._gY?.ins?.getCfgById?.(93010)?.[2]?.[0]);
   const svr=Number(W._Sa?.svrTime);
-  if(!Number.isFinite(need)||!Number.isFinite(svr)||!Number.isFinite(limit)||svr-limit<need)return null;
+  if(!Number.isFinite(need)||!Number.isFinite(svr)||!Number.isFinite(limit)||svr-limit<need)return {blocked:'waiting_native_entry_gate_tien_ma'};
   return {map:2191,send:()=>rpc.rqEtScene(2191),inside:()=>[2191,2192,2193,2194].includes(currentMap())};
  }
  if(event.key==='diet_tho_hao'){
   if(typeof rpc?.rqEtScene!=='function'||currentMap()===2411||currentMap()===2412)return null;
-  if(Number(W._Ba?._$d?._oet?.ins?.state)!==1)return null;
+  if(Number(W._Ba?._$d?._oet?.ins?.state)!==1){
+   // state only updates from GetWorldOverlordInfo reply; a tab that never
+   // opened the panel waits forever, and 80 fallback is deferred by this
+   // hold. Ask readonly at most once per 10s.
+   const nowMs=Date.now();
+   if(nowMs-(S.dietInfoAt||0)>=10000){S.dietInfoAt=nowMs;
+    try{W._Ba?._$d?._X_t?.ins?.GetWorldOverlordInfo?.();}catch(_){}}
+   return {blocked:'waiting_native_entry_gate_diet_tho_hao'};}
   const raw=W._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(64);
-  if(!Array.isArray(raw)||!Number.isFinite(Number(raw[2])))return null;
+  if(!Array.isArray(raw)||!Number.isFinite(Number(raw[2])))return {blocked:'waiting_native_entry_gate_diet_tho_hao'};
   const map=Number(raw[2])===2?2412:2411;
   return {map,send:()=>rpc.rqEtScene(map,1),inside:()=>currentMap()===2411||currentMap()===2412};
  }
@@ -543,6 +563,7 @@ function enterOpening(event){
  }
  const plan=entryPlan(event);
  if(!plan){S.reason='no_verified_entry_for_'+event.key;return;}
+ if(plan.blocked){S.reason=plan.blocked;return;}
  try{
   plan.send();state.attempts++;state.pendingSince=now;state.lastAt=now;
   S.reason='event_entry_requested';note('native_enter',event.key+'/'+state.attempts);
@@ -600,7 +621,7 @@ W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canStageNow,yieldStage,tick,s
  // Radar/entry gates only need reason/hold/entry key; full status probes
  // observedActivities + server clock and copies history.
  statusLite:()=>({enabled:C.enabled,reason:S.reason,hold:hold(),
-   eventEntry:S.entry?{key:S.entry.key}:null}),
+   eventEntry:S.entry?{key:S.entry.key}:null,exitRequests:S.exitRequests,confirmedEvents:S.confirmedEvents||0}),
  _handoff:__captureESMFunction((__esmLocal31=(()=>({actor,paused:S.paused,resumed:S.resumed,exitRequests:S.exitRequests,
   pending:S.pending?{...S.pending}:null,pausedAuto:S.pausedAuto?{...S.pausedAuto}:null,entry:S.entry?{...S.entry}:null,confirmedEvents:S.confirmedEvents||0,
   lastExitAt:S.lastExitAt,lastExitKey:S.lastExitKey,history:S.history.slice(-60),

@@ -77,6 +77,15 @@ test('module toggle panel pins', () => {
   assert.match(src, /Build: /);
   assert.match(src, /Nhân vật: /);
   assert.match(src, /ĐÃ DỪNG AN TOÀN/);
+  assert.match(src, /Bạn đang giữ UI/);
+  assert.match(src, /Math\.ceil/);
+  assert.match(src, /Popup chờ/);
+  assert.match(src, /popupWhy/);
+  assert.match(src, /tự thoát/);
+  assert.match(src, /popupTitle/);
+  assert.match(src, /Chỉ Thiên Quan/);
+  assert.match(src, /TQ_ONLY_ON/);
+  assert.match(src, /KVPV_TQ_FOCUS/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

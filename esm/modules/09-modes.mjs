@@ -108,6 +108,7 @@ export function initialize(){
   const strRaw=v=>String(v);
   const isArr=v=>Array.isArray(v);
   const isFn=v=>typeof v==='function';
+  const isObj=v=>typeof v==='object';
   const nowMs=()=>Date.now();
   const lenOf=v=>v?.length??0;
   const minNum=(a,b)=>Math.min(a,b);
@@ -127,6 +128,16 @@ export function initialize(){
   const trimStr=v=>v.trim();
   const upperStr=v=>v.toUpperCase();
   const startsStr=(v,pre)=>v?.startsWith(pre);
+  const defineProp=(o,k,d)=>Object.defineProperty(o,k,d);
+  const descOf=(o,k)=>Object.getOwnPropertyDescriptor(o,k);
+  const hasOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const deleteProp=(o,k)=>delete o[k];
+  const storeSet=(k,v)=>W.sessionStorage?.setItem?.(k,v);
+  const storeGet=k=>W.sessionStorage?.getItem?.(k);
+  const joinList=(list,sep)=>list.join(sep);
+  const shiftList=list=>list.shift();
+  const copyObj=o=>({...o});
+  const applyFn=(fn,self,args)=>fn.apply(self,args);
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
@@ -237,20 +248,20 @@ export function initialize(){
   // ignored counts and recovery. All earlier versions used different keys
   // (map/lv/wave, lv only, scope floor), so evidence from one gate could not
   // unblock another and every hot reload restarted the ladder at zero.
-  const tqStageKey=(scope,model,ware)=>[strRaw(scope?.kind??''),strRaw(scope?.current??''),
-    strRaw(model?.curLv??''),strRaw(ware)].join('/');
+  const tqStageKey=(scope,model,ware)=>joinList([strRaw(scope?.kind??''),strRaw(scope?.current??''),
+    strRaw(model?.curLv??''),strRaw(ware)],'/');
   // Persist the "exit swallowed / stage recovered" evidence per actor. Bundle
   // injection resets every module-local `let`; a reload resets window state.
   // sessionStorage survives both inside the same browser tab/profile.
   const TQ_EXIT_EVIDENCE_KEY='kvpv.tq.exit.evidence';
   const tqEvidenceStoreKey=()=>TQ_EXIT_EVIDENCE_KEY+':'+(strRaw(W.__KVPV_OWN_ACTOR_ID||initialActor)||'actor');
   function saveTqEvidence(){try{
-    W.sessionStorage?.setItem?.(tqEvidenceStoreKey(),jsonStr({ignoredKey:farStageIgnoredKey,
+    storeSet(tqEvidenceStoreKey(),jsonStr({ignoredKey:farStageIgnoredKey,
       ignored:farStageIgnored,stalledKey:farStageStalledKey,stalledAt:farStageStalledAt}));
   }catch(_){ }}
   function loadTqEvidence(){try{
-    const e=jsonParse(W.sessionStorage?.getItem?.(tqEvidenceStoreKey())||'{}');
-    if(!e||typeof e!=='object')return;
+    const e=jsonParse(storeGet(tqEvidenceStoreKey())||'{}');
+    if(!e||!isObj(e))return;
     farStageIgnoredKey=strRaw(e.ignoredKey??'');farStageIgnored=numOf(e.ignored)||0;
     farStageStalledKey=strRaw(e.stalledKey??'');farStageStalledAt=numOf(e.stalledAt)||0;
   }catch(_){ }}
@@ -280,7 +291,7 @@ export function initialize(){
 
   function releaseEntryMove(){const h=entryMoveHook;
     if(h&&!W.KVPV_HOOK_CHAIN?.remove?.(h.m,'moveTo','KVPV_MODES')&&h.m.moveTo===h.fn){
-      if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}
+      if(h.own)defineProp(h.m,'moveTo',h.own);else deleteProp(h.m,'moveTo');}
     entryMoveHook=null;}
 __esmLocal4=releaseEntryMove;
 
@@ -290,7 +301,7 @@ __esmLocal4=releaseEntryMove;
 
     if(!m||!isFn(m.moveTo)||entryMoveHook?.m===m)return;
 
-    releaseEntryMove();const own=Object.getOwnPropertyDescriptor(m,'moveTo'),native=m.moveTo;
+    releaseEntryMove();const own=descOf(m,'moveTo'),native=m.moveTo;
 
     if(own&&!own.configurable)return;
 
@@ -376,9 +387,9 @@ __esmLocal4=releaseEntryMove;
     const token=W.KVPV_HOOK_CHAIN?.install?.(m,'moveTo','KVPV_MODES',
       (next,self,args)=>fn(next,...args));
     if(token){entryMoveHook={m,own,fn:m.moveTo,native};return;}
-    Object.defineProperty(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_MODES'});
-    const legacy=function(x,y,...args){return fn((...a)=>native.apply(this,a),x,y,...args);};
-    Object.defineProperty(m,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:legacy});entryMoveHook={m,own,fn:legacy,native};
+    defineProp(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_MODES'});
+    const legacy=function(x,y,...args){const self=this;return fn((...a)=>applyFn(native,self,a),x,y,...args);};
+    defineProp(m,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:legacy});entryMoveHook={m,own,fn:legacy,native};
 
   }
 __esmLocal5=guardEntryMove;
@@ -688,7 +699,7 @@ __esmLocal10=watchMap;
 
   const log=__captureESMFunction((__esmLocal13=((event,detail='')=>{pushTo(S.history,{at:new Date().toISOString(),event,detail});
 
-    if(lenOf(S.history)>40)S.history.shift();})),"log");
+    if(lenOf(S.history)>40)shiftList(S.history);})),"log");
 
   // Native-only target recovery. selectTar(1,-1) is the same monsters-only call
   // already used for Tru Tien and the generic combat engine; it does not touch
@@ -854,7 +865,7 @@ __esmLocal10=watchMap;
     // map+level+wave: a true proof from the previous wave must not suppress
     // the blind clock in a new wave that has no boss. The 2s grace is only for
     // flaky reads of the SAME wave.
-    const proofKey=[strRaw(scope?.current??''),strRaw(model?.curLv??''),strRaw(model?.curWare??'')].join('/');
+    const proofKey=joinList([strRaw(scope?.current??''),strRaw(model?.curLv??''),strRaw(model?.curWare??'')],'/');
     if(isTq&&S._cachedBossProofKey!==proofKey){
       S._cachedBossProofKey=proofKey;S._cachedBossProof=false;S._bossProofAt=0;
     }
@@ -1031,7 +1042,7 @@ __esmLocal10=watchMap;
       // bounded by the per-level cap, not by a 3-minute cooldown.
       if(strRaw(scope.current??'')!==stageExitMap&&now-lastFarStageExitAt<farStageExitCooldownMs())return false;
     }
-    const key=[strRaw(scope.current??''),strRaw(model?.curLv??''),strRaw(ware)].join('/');
+    const key=joinList([strRaw(scope.current??''),strRaw(model?.curLv??''),strRaw(ware)],'/');
     if(key===farExitSentKey&&now-farExitSentAt<farFrozenExitMs())return false;
     lastFarStageExitAt=now;farExitSentKey=key;farExitSentAt=now;
     const exitReason=stageComplete?'far_stage_frozen':blind?'tq_no_boss':'tq_no_cast_stuck';
@@ -1139,8 +1150,8 @@ __esmLocal10=watchMap;
       const selTarget=target
         ?strRaw(target?.property?.get?.('occ')??'')+'/'+strRaw(target?.property?.get?.('id')??target?.id??'')
         :'';
-      const selKey=[strRaw(scope.kind),strRaw(scope.current??''),strRaw(scope.floor??''),
-        strRaw(W._Ba?._Co?._Mo?.ins?.curWare??''),selTarget].join('/');
+      const selKey=joinList([strRaw(scope.kind),strRaw(scope.current??''),strRaw(scope.floor??''),
+        strRaw(W._Ba?._Co?._Mo?.ins?.curWare??''),selTarget],'/');
       if(!target||selKey!==farSelectKey){farSelectKey=selKey;farSelectCount=0;}
       if(farSelectCount<FAR_SELECT_MAX_PER_STAGE){
         farSelectCount++;
@@ -1165,7 +1176,7 @@ __esmLocal10=watchMap;
         if(recovery){
           S.lastFarRecovery=recovery;
           pushTo(actions,recovery.active
-            ? 'far_recover:'+(recovery.actions.join('+')||'noop')
+            ? 'far_recover:'+(joinList(recovery.actions,'+')||'noop')
             : 'far_recover_blocked:'+recovery.reason);
         }
       }catch(error){pushTo(actions,'far_recover_error');S.lastError=strRaw(error?.message||error);}
@@ -1201,13 +1212,13 @@ __esmLocal10=watchMap;
         if(recovery){
           S.lastFarRecovery=recovery;
           pushTo(actions,recovery.active
-            ? 'far_recover:'+(recovery.actions.join('+')||'noop')
+            ? 'far_recover:'+(joinList(recovery.actions,'+')||'noop')
             : 'far_recover_blocked:'+recovery.reason);
         }
       }catch(error){pushTo(actions,'far_recover_error');S.lastError=strRaw(error?.message||error);}
     }
 
-    lastFarWatchdogReason=reason+'/'+(actions.join('+')||'no_action');
+    lastFarWatchdogReason=reason+'/'+(joinList(actions,'+')||'no_action');
     log('FAR-WATCHDOG',strRaw(scope.kind)+'/'+lastFarWatchdogReason);
   }
 
@@ -1267,7 +1278,7 @@ __esmLocal10=watchMap;
 
   const readStatus=__captureESMFunction((controller,name)=>{try{
 
-    const result=controller()?.status?.(false);delete S.statusErrors[name];return result??null;
+    const result=controller()?.status?.(false);deleteProp(S.statusErrors,name);return result??null;
 
   }catch(e){const error=strRaw(e?.message||e);if(S.statusErrors[name]!==error)log('STATUS-READ-ERROR',name+': '+error);
 
@@ -1348,7 +1359,7 @@ __esmLocal17=cleanState;
 
     const out={version:'1.0.0',mode:S.mode,actorId:initialActor,actorValid:valid(),
 
-      tianQuanOnly:!!scopedMode&&!__getKVPV2(),farMapsOnly:!!scopedMode,insideTianQuan:__getKVPV10()?.inside?.()??false,farScope:z.farScope,pendingTianQuanMode:scopedMode,mapScope:z.mapScope,statusErrors:{...S.statusErrors},
+      tianQuanOnly:!!scopedMode&&!__getKVPV2(),farMapsOnly:!!scopedMode,insideTianQuan:__getKVPV10()?.inside?.()??false,farScope:z.farScope,pendingTianQuanMode:scopedMode,mapScope:z.mapScope,statusErrors:copyObj(S.statusErrors),
 
       tianQuanBossKey:lastTianQuanKey,autoMaintain:!!scopedMode,manualStopCommand:'KVPV_MODE.stop()',reason:cleanState(),switched:S.switches,lastChangedAt:S.lastChangedAt,
 
@@ -1426,7 +1437,7 @@ __esmLocal18=status;
 
       OFF:'OFF',STOP:'OFF'};
 
-    if(!Object.prototype.hasOwnProperty.call(aliases,name))
+    if(!hasOwn(aliases,name))
 
       throwErr('Chọn BOSS | BOSS_TH | BOSS_SKILL_SCAN | BOSS_SKILL | OFF');
 

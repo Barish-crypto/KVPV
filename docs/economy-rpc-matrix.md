@@ -832,3 +832,51 @@ Chuyển phái: quyết định Abigail.
 ## Tình huống 220
 
 Chuyển giới: quyết định Abigail.
+
+## Tổng kết 220 vòng
+
+Pin 54/54.
+
+## Tình huống 222
+
+Ô nhân vật: không mua.
+
+## Tình huống 223
+
+Xóa nhân vật: không tự.
+
+## Tình huống 224
+
+Chuyển server: quyết định Abigail.
+
+## Tình huống 225
+
+Gộp server: nhận miễn phí.
+
+## Tình huống 226
+
+Liên server: nhận miễn phí.
+
+## Tình huống 227
+
+Đấu giá liên server: khóa.
+
+## Tình huống 228
+
+Boss thế giới: hộp giữ.
+
+## Tình huống 229
+
+KNB khóa: không tiêu.
+
+## Tình huống 230
+
+Mở khóa: không.
+
+## Tổng kết 230 vòng
+
+Pin 54/54.
+
+## Tình huống 232
+
+Trang bị hạn: không gia hạn.

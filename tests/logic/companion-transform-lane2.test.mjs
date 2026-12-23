@@ -750,22 +750,22 @@ test('transform remainingWork silent pin', () => {
 
 test('approachSummary pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /approachSummary:\{timeouts:/);
+  assert.match(src, /approachSummary:\{healthy:.*timeouts:/);
 });
 
 test('approachSummary moves pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /approachSummary:\{timeouts:.*moves:/);
+  assert.match(src, /approachSummary:\{healthy:.*timeouts:.*moves:/);
 });
 
 test('approachSummary throttled pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /approachSummary:\{timeouts:.*throttled:/);
+  assert.match(src, /approachSummary:\{healthy:.*timeouts:.*throttled:/);
 });
 
 test('approachSummary moverRunning pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /approachSummary:\{timeouts:.*moverRunning:/);
+  assert.match(src, /approachSummary:\{healthy:.*timeouts:.*moverRunning:/);
 });
 
 test('transform summary grade pin', () => {
@@ -773,22 +773,22 @@ test('transform summary grade pin', () => {
 });
 
 test('transform summary grade2 pin', () => {
-  assert.match(transformSrc, /summary:\{healthy:.*grade:/);
+  assert.match(transformSrc, /summary:\{healthy:.*silent:.*grade:/);
 });
 
 test('contextDiag summary grade pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /summary:\{grade:\['pet'/);
+  assert.match(src, /summary:\{silent:.*healthy:.*grade:\['pet'/);
 });
 
 test('laneHealth grade pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /return \{grade:lanes\.some/);
+  assert.match(src, /return \{healthy:.*grade:lanes\.some/);
 });
 
 test('approachSummary grade pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /approachSummary:\{timeouts:.*grade:/);
+  assert.match(src, /approachSummary:\{healthy:.*timeouts:.*grade:/);
 });
 
 test('remainingWork grade pin', () => {
@@ -798,4 +798,33 @@ test('remainingWork grade pin', () => {
 
 test('transform remainingWork grade pin', () => {
   assert.match(transformSrc, /grade:\(nativeRequests>=10&&activationConfirmed===0\)\?'weak'/);
+});
+
+test('contextDiag summary healthy pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /summary:\{silent:.*healthy:!\['pet'/);
+});
+
+test('laneHealth healthy pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /return \{healthy:worst\[1\]>=60/);
+});
+
+test('approachSummary healthy pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /approachSummary:\{healthy:/);
+});
+
+test('remainingWork healthy pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /healthy:!silentLane\(k\)/);
+});
+
+test('transform remainingWork healthy pin', () => {
+  assert.match(transformSrc, /healthy:!/);
+});
+
+test('contextDiag summary silent pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /summary:\{silent:\['pet'/);
 });

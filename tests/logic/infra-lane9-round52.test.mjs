@@ -12,5 +12,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 test('planner payload carries expired and slack', () => {
   const src = fs.readFileSync(path.join(ROOT, 'esm/modules/00-bot-manager.mjs'), 'utf8');
   assert.match(src, /expired: Number\(job\.deadlineMs\) > 0 && Number\(job\.deadlineMs\) < now,/);
-  assert.match(src, /slackMs: Number\(job\.deadlineMs\) > 0 \? Number\(job\.deadlineMs\) - now : null/);
+  assert.match(src, /slackMs: Number\(job\.deadlineMs\) > 0 \? Math\.max\(-86400000/);
 });

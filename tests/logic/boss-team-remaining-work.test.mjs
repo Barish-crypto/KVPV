@@ -133,6 +133,12 @@ test('remainingWork reports eligible boss maps', () => {
   assert.ok(team.status().summaryLine.includes(' rcov='), 'summary rcov');
   assert.ok(team.status().summaryLine.includes(' acov='), 'summary acov');
   assert.ok(team.status().summaryLine.includes(' ucov='), 'summary ucov');
+  assert.ok(team.status().summaryLine.includes(' ecov='), 'summary ecov');
+  assert.ok(team.status().summaryLine.includes(' fcov='), 'summary fcov');
+  assert.ok(team.status().summaryLine.includes(' slcov='), 'summary slcov');
+  assert.ok(team.status().summaryLine.includes(' urgcov='), 'summary urgcov');
+  assert.ok(team.status().summaryLine.includes(' infcov='), 'summary infcov');
+  assert.ok(team.status().summaryLine.includes(' reasoncov='), 'summary reasoncov');
   assert.equal(pend.deadlineMs, now + 120000, 'planner knows invite TTL deadline');
   assert.equal(team.status().pending.leader, '11111', 'scenario: stranger invite ignored, only main accepted');
   assert.equal(team.status().pending.team, 'team9');

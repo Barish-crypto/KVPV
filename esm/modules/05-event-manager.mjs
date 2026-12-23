@@ -623,7 +623,7 @@ function probeEvent(k){
 
      typeof escortRpc()?.escortFairy==='function';
 
-  return {...base,...x,executable:!!(claim||(start&&isIdle())),action:claim?'claim':start?'start':'wait',
+  return {...base,...x,executable:!!(claim||(start&&isIdle())||!e.active),action:claim?'claim':start?'start':!e.active?'delegated_upcoming':'wait',
 
    blocked:claim||(start&&isIdle())?'':start?'waiting_idle_context':!config.autoEscortFree&&x.state===0?'Can xac minh chi phi roi bat autoEscortFree':x.state===2?'waiting_claim_ack_or_config':!e.active?'waiting_escort_x2_window':!x.isDouble?'waiting_double_flag':x.left===0?'Het luot':x.state===1?'Dang ho tong':!(x.fairy>0)?'waiting_fairy_id':S.escortStarts>=config.maxEscortStartsPerDay?'escort_start_limit_today':!isIdle()?'waiting_idle_context':'Khong co dieu kien send/claim'};
 
@@ -633,9 +633,11 @@ function probeEvent(k){
 
   const x=stateBoat();const claim=x.ready&&x.beforeFlag&&!x.claimed&&config.autoBoatRankClaim;
 
-  return {...base,...x,executable:claim,action:claim?'claim-rank':'wait',
+  // Entry owner is 75-dragon-boat-auto; active/upcoming boat is planner
+  // work even when no rank claim is ready.
+  return {...base,...x,executable:true,action:claim?'claim-rank':e.active?'delegated_entry':'delegated_upcoming',
 
-   blocked:claim?'':!x.beforeFlag?'Chua co thuong xep hang cu':'Chua du dieu kien'};
+   blocked:''};
 
  }
 
@@ -647,7 +649,7 @@ function probeEvent(k){
 
    (x.phase===1||(x.phase===2&&x.haveRound===true&&x.joinTag!==true));
 
-  return {...base,...x,executable:enter,action:enter?'enter':'wait',
+  return {...base,...x,executable:enter||!e.active,action:enter?'enter':!e.active?'delegated_upcoming':'wait',
 
    blocked:enter?'':!x.ready?'Server/event/chuc nang chua san sang':
 
@@ -813,7 +815,7 @@ function status(print=false){const rows=keys.map(probeEvent);
 
  const out={enabled:config.enabled,actor:S.actor,autoDaily:D.quickState(),
 
-  pluginCount:S.plugins.size,ready:rows.filter(__captureESMFunction((__esmLocal41=(x=>x.executable)),"")).length,
+  pluginCount:S.plugins.size,ready:rows.filter(x=>x.active&&x.executable).length,
 
   activeExecutableEvents:rows.filter(x=>x.active&&x.executable).length,
 executableEvents:rows.filter(x=>x.executable).length,
@@ -824,7 +826,7 @@ scheduleOnlyPct:rows.length?Math.round(rows.filter(x=>!x.executable).length/rows
 executableCoveragePct:rows.length?Math.round(rows.filter(x=>x.executable).length/rows.length*1000)/10:0,
   activeEvents:rows.filter(x=>x.active).length,
   verifiedAutoEvents:rows.filter(x=>x.mode==='auto'||x.mode==='partial-auto').length,
-  traceEvents:1,scheduleOnlyEvents:rows.filter(x=>x.mode==='schedule').length,
+  traceEvents:rows.filter(x=>x.mode==='trace').length,scheduleOnlyEvents:rows.filter(x=>x.mode==='schedule').length,
   sampleEnough:rows.filter(x=>x.executable).length>=3,
 sampleNeeded:Math.max(0,3-rows.filter(x=>x.executable).length),
 samplePct:Math.min(100,Math.round(rows.filter(x=>x.executable).length/3*100)),
@@ -878,7 +880,7 @@ function inspect(k,verbose=false){if(!keys.includes(k))throw Error('Unknown even
 __esmLocal43=inspect;
 
 
-function summary(){const r=status(false);const cnt={total:r.rows.length,verifiedNative:r.rows.filter(x=>x.mode==='auto').length,
+function summary(){const r=status(false);const cnt={total:r.rows.length,verifiedNative:r.rows.filter(x=>x.mode==='auto').length,verifiedAuto:r.rows.filter(x=>x.mode==='auto'||x.mode==='partial-auto').length,
 
   fullCombatAutomation:0,partialAuto:r.rows.filter(__captureESMFunction((__esmLocal45=(x=>['auto','partial-auto'].includes(x.mode))),"")).length,
 
@@ -910,7 +912,7 @@ function exportReport(){
 __esmLocal48=exportReport;
 
 
-W.KVPV_EVENTS13={__build:window.__KVPV_BUNDLE_BUILD,config,keys:[...keys],start,stop,status,summary,inspect,probe:probeEvent,
+W.KVPV_EVENTS13={__build:window.__KVPV_BUNDLE_BUILD,config,keys:[...keys],start,stop,status,statusLite:()=>{const st=status(false);return {enabled:st.enabled,ready:st.ready,activeEvents:st.activeEvents,activeExecutableEvents:st.activeExecutableEvents,plannerReady:st.plannerReady,plannerNextExecutable:st.plannerNextExecutable,nextEvent:st.nextEvent,sent:st.sent,errors:st.errors,executableEvents:st.executableEvents};},summary,inspect,probe:probeEvent,
 
   diagnostics:__captureESMFunction((__esmLocal50=(()=>({summary:summary(),status:status(false),logs:S.records.slice(-40),plugins:[...S.plugins.keys()]}))),"diagnostics"),
 

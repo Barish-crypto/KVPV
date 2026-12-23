@@ -1811,3 +1811,64 @@ test('round210 scenario: huge recovery trend ignored', () => {
   const h = [0,1,2,3].map(i => ({ at: i * 1000, recoveryMs: i < 2 ? 1000 : 1e12 }));
   assert.equal(recoveryTrend(h, { now: 10000 }).level, 'insufficient');
 });
+
+test('round211 scenario: huge history ms dropped on load', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, recoveryHistory: [{ recoveryMs: 1e12, at: 999000 }] }).recoveryHistory.length, 0);
+});
+
+test('round212 scenario: negative history at null', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, recoveryHistory: [{ recoveryMs: 1000, at: -5 }] }).recoveryHistory[0].at, null);
+});
+
+test('round213 scenario: negative planner history dropped', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, plannerHistory: [{ at: -5, enable: true }] }).plannerHistory.length, 0);
+});
+
+test('round214 scenario: append planner negative at ignored', () => {
+  const { appendPlannerHistory } = require('../../live/ops-state.cjs');
+  assert.equal(appendPlannerHistory([], { at: -5, enable: true }).length, 0);
+});
+
+test('round215 scenario: append recovery negative at now', () => {
+  const { appendRecoveryHistory } = require('../../live/ops-state.cjs');
+  assert.ok(appendRecoveryHistory([], { recoveryMs: 1000, at: -5 })[0].at > 0);
+});
+
+test('round216 scenario: appendMs negative at now', () => {
+  const { appendMsHistory } = require('../../live/ops-state.cjs');
+  assert.ok(appendMsHistory([], 1000, -5)[0].at > 0);
+});
+
+test('round217 scenario: huge recovery health none', () => {
+  const { recoveryHealth } = require('../../live/ops-state.cjs');
+  assert.equal(recoveryHealth({ recoveryMs: 1e12 }).level, 'none');
+});
+
+test('round218 scenario: negative ops status at stale', () => {
+  const { opsStatusHealth } = require('../../live/ops-state.cjs');
+  assert.equal(opsStatusHealth({ at: -5 }, 1000000).ok, false);
+});
+
+test('round219 scenario: spawnError newline one line', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(!opsHealthSummary({ spawnError: 'a\nb' }).line.includes('\n'));
+});
+
+test('round220 scenario: failed sha newline one line', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(!opsHealthSummary({ failed: { sha: 'abc\ndef' } }).line.includes('\n'));
+});
+
+test('round221 scenario: health line bounded', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(opsHealthSummary({ spawnError: 'x'.repeat(500), failed: { sha: 'a'.repeat(40) }, autoOptIn: false }).line.length <= 200);
+});
+
+test('round222 audit: warn line bounded', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const h = opsHealthSummary({ now: 10000000, opsWriteFailures: 999999, hostBootMs: 999999, updateCycleMs: 999999, planner: {} });
+  assert.ok(h.line.length <= 300);
+});

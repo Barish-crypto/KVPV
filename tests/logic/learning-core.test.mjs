@@ -900,3 +900,33 @@ test('level feed', () => {
   const v=L.plannerFeed([]).level;
   assert.ok(v===null||Number.isFinite(v));
 });
+
+test('power feed', () => {
+  const v=L.plannerFeed([]).power;
+  assert.ok(v===null||Number.isFinite(v));
+});
+
+test('hp feed', () => {
+  const f=L.plannerFeed([]);
+  assert.ok(f.hp===null||Number.isFinite(f.hp));
+});
+
+test('bagFree feed', () => {
+  const v=L.plannerFeed([]).bagFree;
+  assert.ok(v===null||Number.isFinite(v));
+});
+
+test('quest feed', () => {
+  const f=L.plannerFeed([]);
+  assert.ok(f.questDone===null||Number.isFinite(f.questDone));
+});
+
+test('eventActive feed', () => {
+  const v=L.plannerFeed([]).eventActive;
+  assert.ok(v===null||Number.isFinite(v));
+});
+
+test('gold feed', () => {
+  const v=L.plannerFeed([]).gold;
+  assert.ok(v===null||Number.isFinite(v));
+});

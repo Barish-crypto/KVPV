@@ -2103,6 +2103,18 @@ test('resolve reply 5226 schedules sweep', async () => {
   callbacks[5149]();
   advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
   assert.equal(api.status().timing.cardPickCfgEvents, 1);
+  assert.equal(typeof callbacks[5150], 'function');
+  callbacks[5150]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.pickMoveEvents, 1);
+  assert.equal(typeof callbacks[5151], 'function');
+  callbacks[5151]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.pickMove2Events, 1);
+  assert.equal(typeof callbacks[5153], 'function');
+  callbacks[5153]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.curLv3Events, 1);
   api.stop();
 });
 
@@ -2688,5 +2700,121 @@ test('scenario: equip refresh throwing reports smelt_list_refresh_error', async 
   assert.equal(api.status().smelt.equip.probeReason, 'smelt_list_refresh_error');
   const item = api.remainingWork().red_dot.items.find(i => i.id === 'smelt_equip');
   assert.equal(item?.reason, 'smelt_list_refresh_error');
+  api.stop();
+});
+
+test('scenario: guard passes rows but no valid UID reports smelt_no_valid_uid', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [[500000007, 1, null], [500000008, 1, 'x']], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(api.status().smelt.equip.probeReason, 'smelt_no_valid_uid');
+  api.stop();
+});
+
+test('scenario: holy all gold rows reports smelt_gold_held_all', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  const goldRow = uid => [500000007, 1, uid, 0, [0, [1]]];
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [goldRow(201), goldRow(202)] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(api.status().smelt.holy.probeReason, 'smelt_gold_held_all');
+  api.stop();
+});
+
+test('scenario: ready items but RPC missing shows waiting_smelt_rpc in remainingWork', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [row(101)], getAnmlFusions: () => [] } },
+      _oJ: { instance: {} },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const item = api.remainingWork().red_dot.items.find(i => i.id === 'smelt_equip');
+  assert.equal(item?.reason, 'waiting_smelt_rpc_ready_1');
+  api.stop();
+});
+
+test('scenario: status smelt rpcReady distinguishes missing RPC', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: {} },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(api.status().smelt.equip.rpcReady, false);
+  assert.equal(api.status().smelt.holy.rpcReady, true);
+  api.stop();
+});
+
+test('scenario: planner value 1 for hard-gate smelt job', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [row(101)], getAnmlFusions: () => [], getBagLeftNumById: () => 3 } },
+      _oJ: { instance: {} },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const job = api.plannerJobs().find(j => j.key === 'reddot:smelt_equip');
+  assert.equal(job?.reason, 'waiting_smelt_rpc_ready_1');
+  assert.equal(job?.value, 1, 'hard-gate job must not outrank doable work by EV');
+  assert.equal(job?.rank, 7, 'bag near-full still rank 7 visible');
   api.stop();
 });

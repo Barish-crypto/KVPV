@@ -592,7 +592,13 @@ export function initialize(){
      ` · comp ${S.perception?.completeness??'na'}`+
      ` · anom ${(S.perception?.anomalies||[]).length}`+
      ` · map ${S.perception?.mapId??'na'}`+
-     ` · lv ${S.perception?.level??'na'}`;
+     ` · lv ${S.perception?.level??'na'}`+
+     ` · pow ${S.perception?.power??'na'}`+
+     ` · hp ${S.perception?.hp??'na'}/${S.perception?.hpMax??'na'}`+
+     ` · bag ${S.perception?.bagFree??'na'}`+
+     ` · quest ${S.perception?.questDone??'na'}/${S.perception?.questTotal??'na'}`+
+     ` · evact ${S.perception?.eventActive??'na'}`+
+     ` · gold ${S.perception?.gold??'na'}`;
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -743,6 +749,14 @@ export function initialize(){
      anomaliesCount:(S.perception?.anomalies||[]).length,
      mapKnown:S.perception?.mapId!=null,
      level:S.perception?.level??null,
+     power:S.perception?.power??null,
+     hp:S.perception?.hp??null,
+     hpMax:S.perception?.hpMax??null,
+     bagFree:S.perception?.bagFree??null,
+     questDone:S.perception?.questDone??null,
+     questTotal:S.perception?.questTotal??null,
+     eventActive:S.perception?.eventActive??null,
+     gold:S.perception?.gold??null,
      trustFlapping:S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      volatileArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
      evSpread:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);

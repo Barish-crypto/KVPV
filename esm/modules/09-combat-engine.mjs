@@ -64,6 +64,7 @@ export function initialize(){
  const strRaw=v=>String(v);
  const isArr=v=>Array.isArray(v);
  const isFn=v=>typeof v==='function';
+ const isObj=v=>typeof v==='object';
  const lenOf=v=>v?.length??0;
  const pushTo=(list,v)=>list.push(v);
  const nowMs=()=>Date.now();
@@ -80,6 +81,7 @@ export function initialize(){
  const freezeObj=v=>Object.freeze(v);
  const clearTimer=t=>(__getKVPV9()?.timers?.clearInterval??W.clearInterval)(t);
  const setTimer=(fn,ms)=>(__getKVPV9()?.timers?.setInterval??W.setInterval)(fn,ms);
+ const setPlus=(set,...vals)=>{const out=newSet(set);for(const v of vals)addToSet(out,v);return out;};
  const nullObj=()=>Object.create(null);
  const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const catalog=W.KVPV_SKILL_CATALOG;
@@ -136,7 +138,7 @@ __esmLocal2=ring;
  // native_cast_requested is intentionally polled at 16ms by the explicit branch
  // below (post-cast ask gate), so it is not an "immediate" reason here.
  const immediatePollReasons=newSet(['native_selection_changed']);
- const basicFastPollReasons=newSet([...fastPollReasons,'native_cooldown','native_cooldown_unknown']);
+ const basicFastPollReasons=setPlus(fastPollReasons,'native_cooldown','native_cooldown_unknown');
  // These states cannot cast on the next tick; polling them at 10ms only burns
  // wakeups while the actor is outside a verified boss scope or yielding.
  const idlePollReasons=newSet(['armed','dead','waiting_actor','waiting_timer_api','waiting_native_components',
@@ -175,7 +177,7 @@ __esmLocal2=ring;
  function dedupeList(list){const seen=newSet(),out=[];
   for(const v of list)if(!hasIn(seen,v)){addToSet(seen,v);pushTo(out,v);}return out;}
  function copyObj(obj){const out={};
-  if(obj&&typeof obj==='object')for(const k in obj)out[k]=obj[k];return out;}
+  if(obj&&isObj(obj))for(const k in obj)out[k]=obj[k];return out;}
  function activeTransformSkillIds(rows){
   const transform=__getKVPV10();
   if(transform?.isEnabled?.()!==true||transform.transformed?.()!==true)return [];

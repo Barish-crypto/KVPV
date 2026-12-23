@@ -522,7 +522,7 @@ function shadowRemainingWork(remaining, options = {}) {
   // quest/daily 30, red-dot/mail 35, farm 40, supervisors 45.
   // lilian (Lịch Luyện rewards) stays daily band 30; its items carry
   // their own rank which shadowRemainingWork honors first.
-  const rankBySource = {daily_trial: 6, trial: 6, smelt_bag_full: 7, smelt: 7,
+  const rankBySource = {daily_trial: 6, trial: 6, smelt_bag_full: 1, smelt: 1,
     quest: 30, daily: 30, parallel: 30, lilian: 30,
     context: 0, safety: 0, event: 5, timed: 10, popup: 10, cast: 20,
     mail: 35, red_dot: 35, farm: 40, supervisor: 45};
@@ -539,7 +539,7 @@ function shadowRemainingWork(remaining, options = {}) {
       // Round 49: owner items may carry their own durationMs/
       // expectedValue; that counts as a real estimate (coverage).
       const estimate = estimates[`${source}:${id}`] ?? estimates[id] ??
-        ((Number(item?.durationMs) > 0 || Number(item?.expectedValue) > 0)
+        ((Number(item?.durationMs) > 0 || Number(item?.expectedValue) > 0 || Number(item?.travelMs) > 0 || Number(item?.deadlineMs) > 0)
           ? {durationMs: item.durationMs, expectedValue: item.expectedValue,
              deadlineMs: item.deadlineMs, travelMs: item.travelMs}
           : null);
@@ -616,7 +616,7 @@ function shadowRemainingWork(remaining, options = {}) {
 // pull a progressing bot off its bai. No target, or >=30s without
 // progress, yields/rest as before. Panel/user-UI pause in place (user
 // owns the screen) but do not count as leaving the spot.
-const FARM_SIGNAL_RANK={event:5,daily_trial:6,smelt_bag_full:7,quest:30,daily:30,scene_lease:30,
+const FARM_SIGNAL_RANK={event:5,daily_trial:6,smelt_bag_full:1,quest:30,daily:30,scene_lease:30,
   beast_reward:30,red_dot:35,beast_eta:45,team_eta:45,ui_lease:50,
   farm_rest:40,panel:0,user_ui:0};
 let plannerLive={decisions:0,holds:0,yields:0,last:null,holdBySignal:{}};
@@ -629,7 +629,7 @@ function arbitrateWork(input={}){
   const rank=FARM_SIGNAL_RANK[signal]??50;
   // Far-ring timed content (Thien Quan inside, casting, progressing)
   // passes its real rank (5) so daily30/red-dot35 cannot pull it out.
-  const KIND_RANK={thien_quan:5,event:5,boss:5,daily_trial:6,smelt_bag_full:7,pair:30,farm:40};
+  const KIND_RANK={thien_quan:5,event:5,boss:5,daily_trial:6,smelt_bag_full:1,pair:30,farm:40};
   const currentRank=Number.isFinite(Number(input.currentRank))?clampInt(input.currentRank,0,50,40):(KIND_RANK[String(input.currentKind??'')]??40);
   let action,reason;
   if(!signal){action='hold';reason='no_candidate_work';}
@@ -729,11 +729,11 @@ function contextSummary(ctx={}){try{
   const missing=CONTEXT_LAYERS.filter(k=>!present.includes(k));
   const work=(Array.isArray(ctx.remainingWork)?ctx.remainingWork:[]).filter(w=>{try{return !!w&&w.id!=null;}catch(e){return false;}});
   const halt=!!(ctx.risk&&ctx.risk.spendHalt);const altOff=ctx.team&&(ctx.team.altOnline===false||ctx.team.mainOnline===false);const bagFull=ctx.character&&Number.isFinite(ctx.character.bagFree)&&ctx.character.bagFree<=5;const dead=ctx.character&&(ctx.character.dead||ctx.character.hp===0);const mapUnknown=ctx.map&&(ctx.map.known===false||ctx.map.unknown);const actionable=dead?[]:work.filter(w=>w&&w.actionable!==false&&w.policyAllowed!==false&&!(halt&&w.cost>0)&&!(altOff&&w.needsPair)&&!(mapUnknown&&w.id==='farm')&&!(Number.isFinite(w.attemptsLeft)&&w.attemptsLeft<=0)&&!(Number.isFinite(w.releaseMs)&&Number.isFinite(ctx.now)&&w.releaseMs>ctx.now)&&!(Number.isFinite(w.deadlineMs)&&Number.isFinite(ctx.now)&&w.deadlineMs<ctx.now)&&!w.manualOnly&&!w.noTouch);
-  const next=[...actionable].sort((a,b)=>(((bagFull&&a.id==='smelt')?7:(Number.isFinite(a.rank)?Math.max(0,Math.min(50,a.rank)):50))-((bagFull&&b.id==='smelt')?7:(Number.isFinite(b.rank)?Math.max(0,Math.min(50,b.rank)):50)))||(Number.isFinite(b.ev)?b.ev:0)-(Number.isFinite(a.ev)?a.ev:0))[0]||null;
-  return {layers:CONTEXT_LAYERS,present,presentCount:present.length,missing,missingCount:missing.length,coverage:Math.round(present.length/CONTEXT_LAYERS.length*100)/100,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',ageMs:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:null,stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?(ctx.now-ctx.capturedAt<0||ctx.now-ctx.capturedAt>60000):null,actionableCount:actionable.length,waitingCount:work.filter(w=>w.actionable===false).length,evTotal:Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100,learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null,trust:(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low',
+  const next=[...actionable].sort((a,b)=>(((bagFull&&a.id==='smelt')?1:(Number.isFinite(a.rank)?Math.max(0,Math.min(50,a.rank)):50))-((bagFull&&b.id==='smelt')?1:(Number.isFinite(b.rank)?Math.max(0,Math.min(50,b.rank)):50)))||(Number.isFinite(b.ev)?b.ev:0)-(Number.isFinite(a.ev)?a.ev:0))[0]||null;
+  return {layers:[...CONTEXT_LAYERS],layerCount:CONTEXT_LAYERS.length,present,presentCount:present.length,missing,missingCount:missing.length,complete:missing.length===0,coverage:Math.round(present.length/CONTEXT_LAYERS.length*100)/100,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',ageMs:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:null,stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?(ctx.now-ctx.capturedAt<0||ctx.now-ctx.capturedAt>60000):null,actionableCount:actionable.length,waitingCount:work.filter(w=>w.actionable===false).length,evTotal:Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100,learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null,trust:(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low',
     next:next?{id:next.id??null,rank:Number.isFinite(next.rank)?Math.max(0,Math.min(50,next.rank)):50,ev:next.ev??null}:null,
     summary:`ctx ${present.length}/7 next=${next?String(next.id).slice(0,32):'none'} act=${actionable.length} wait=${work.filter(w=>w.actionable===false).length} ev=${Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100} miss=${missing.length} age=${Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:'?'} trust=${(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low'}`.slice(0,120),waiting:work.filter(w=>w&&w.actionable===false).map(w=>({id:w.id==null?null:String(w.id).slice(0,64),reason:String(w.reason??'waiting').slice(0,64)})).slice(0,8)};
-}catch(e){return{layers:CONTEXT_LAYERS,present:[],presentCount:0,missing:[...CONTEXT_LAYERS],missingCount:CONTEXT_LAYERS.length,coverage:0,workState:'unknown',stale:null,learningOk:null,trust:'low',next:null,ageMs:null,actionableCount:0,waitingCount:0,evTotal:0,summary:'ctx 0/7 next=none act=0 wait=0 ev=0 miss=7 age=? trust=low',waiting:[]};}
+}catch(e){return{layers:[...CONTEXT_LAYERS],layerCount:CONTEXT_LAYERS.length,present:[],presentCount:0,missing:[...CONTEXT_LAYERS],missingCount:CONTEXT_LAYERS.length,complete:false,coverage:0,workState:'unknown',stale:null,learningOk:null,trust:'low',next:null,ageMs:null,actionableCount:0,waitingCount:0,evTotal:0,summary:'ctx 0/7 next=none act=0 wait=0 ev=0 miss=7 age=? trust=low',waiting:[]};}
 }
 
 function liveRemainingWork(remaining, options = {}) {
@@ -1394,7 +1394,7 @@ function netStatus() {
   let readyState = null;
   try { readyState = W._v?.ins?.readyState ?? null; } catch (_) {}
   return {readyState, seenOpen: netWatch.seenOpen, attempts: netWatch.attempts,
-    closedForMs: netWatch.closedSince ? Math.max(0, Date.now() - netWatch.closedSince) : 0,
+    closedForMs: netWatch.closedSince ? Math.min(Math.max(0, Date.now() - netWatch.closedSince), 86400000) : 0,
     lastReconnectAt: netWatch.lastReconnectAt || null, lastError: netWatch.lastError};
 }
 function sweepNet(now) {
@@ -1465,7 +1465,7 @@ function sweepGameClock(now) {
 }
 function gameClockStatus() {
   return {currTimer: gameClock.currTimer, scale: gameClock.scale, visible: gameClock.visible,
-    stalledForMs: gameClock.lastAdvanceAt ? Math.max(0, Date.now() - gameClock.lastAdvanceAt) : 0};
+    stalledForMs: gameClock.lastAdvanceAt ? Math.min(Math.max(0, Date.now() - gameClock.lastAdvanceAt), 86400000) : 0};
 }
 // External enrollment: watchdog used to cover only the three 00-* modules
 // that self-register. Critical owners outside 00-* are auto-enrolled when
@@ -1552,7 +1552,7 @@ function healthStatus() {
   return [...health.values()].map(entry => ({file: entry.file, staleMs: entry.staleMs,
     beatAgeMs: Math.min(Math.max(0, now - entry.lastBeatAt), 86400000), restarts: entry.restarts,
     failures: entry.failures, lastRestartAt: entry.lastRestartAt,
-    backoffMs: Math.max(0, entry.backoffUntil - now), lastError: entry.lastError}));
+    backoffMs: Math.min(Math.max(0, entry.backoffUntil - now), 86400000), lastError: entry.lastError}));
 }
 // Monitor polls status() far faster than anything in it changes; rebuilding
 // leases/waiters/health/history/attribution per call cost ~0.11ms each
@@ -1648,7 +1648,7 @@ function planNextInner(jobs, now) {
         okRate: plannerOkRates.get(String(job.id)) ?? null,
         learnedDurationMs: plannerDurations.get(String(job.id)) ?? null,
         expired: Number(job.deadlineMs) > 0 && Number(job.deadlineMs) < now,
-        slackMs: Number(job.deadlineMs) > 0 ? Number(job.deadlineMs) - now : null})), now);
+        slackMs: Number(job.deadlineMs) > 0 ? Math.max(-86400000, Math.min(Number(job.deadlineMs) - now, 86400000)) : null})), now);
       if (Array.isArray(ids) && ids.length) {
         const byId = new Map(rest.map(job => [String(job.id), job]));
         const seen = new Set();

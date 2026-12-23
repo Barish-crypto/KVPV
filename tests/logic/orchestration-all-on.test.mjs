@@ -1671,3 +1671,67 @@ test('scenario: duplicate travelMs merges', () => {
   const src = read('esm/modules/00-bot-manager.mjs');
   assert.match(src, /kept\.travelMs = Number\(estimate\.travelMs\)/);
 });
+
+test('scenario: travel-only estimate counts', () => {
+  const src = read('esm/modules/00-bot-manager.mjs');
+  assert.match(src, /Number\(item\?\.travelMs\) > 0/);
+});
+
+test('scenario: negative EV clamped, rank still wins', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'trial',id:'a',expectedValue:-5},
+      {source:'daily',id:'d',expectedValue:10}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.next, 'trial:a');
+  assert.ok(planned.expectedValueOnTime >= 0);
+});
+
+test('scenario: negative duration defaults finite', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'d',durationMs:-5},
+      {source:'farm',id:'f',durationMs:0}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.ok(planned.plan.every(job => Number.isFinite(job.finishMs)));
+});
+
+test('scenario: negative deadline not late forever', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'d',deadlineMs:-5}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.next, 'daily:d');
+});
+
+test('scenario: negative release is due', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [],
+    deferred: [{source:'daily',id:'d',nextAt:-5}],
+    excluded: [],
+  }, {now});
+  assert.equal(planned.next, 'daily:d');
+});
+
+test('scenario: negative travel clamped', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'d',travelMs:-999999,durationMs:600000,deadlineMs:now+600000}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.ok(planned.plan[0].slackMs >= -600000);
+});
+
+test('scenario: attemptsLeft string zero excluded', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'trial',id:'a',attemptsLeft:'0'},
+      {source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d']);
+});

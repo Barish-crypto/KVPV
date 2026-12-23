@@ -432,6 +432,13 @@ async function importJSON(file){
 __esmLocal43=importJSON;
 
 let statusCountCache=null;
+function scoreRewardsClaimable(){return Array.isArray(model()?._VVh)?model()._VVh.filter(r=>r?.[2]===1).length:0;}
+function minutesUntilNextWindow(){const d=new Date(Date.now()+25200000);
+ const day=d.getUTCDay(),minute=d.getUTCHours()*60+d.getUTCMinutes();
+ let best=Infinity;for(let add=0;add<8;add++){const wd=(day+add)%7;
+  if(wd!==2&&wd!==6)continue;const diff=add*1440+(1140-minute);
+  if(diff>0&&diff<best)best=diff;}
+ return Number.isFinite(best)?best:null;}
 function status(){
   // Monitor polls status often; rebuilding a Set over the whole bank per
   // call is waste. Counts only change when a map size changes.
@@ -486,13 +493,8 @@ answered:S.session.correct+S.session.wrong,
 scorePerCorrect:S.session.correct?Math.round((Number(model()?.getScore?.(actor))||0)/S.session.correct*10)/10:null,
 wrongPct:(S.session.correct+S.session.wrong)?Math.round(S.session.wrong/(S.session.correct+S.session.wrong)*1000)/10:null,
 accuracyPct:(S.session.correct+S.session.wrong)?Math.round(S.session.correct/(S.session.correct+S.session.wrong)*1000)/10:null},
-  scoreRewardsClaimable:Array.isArray(model()?._VVh)?model()._VVh.filter(r=>r?.[2]===1).length:0,
-  minutesUntilNextWindow:(()=>{const d=new Date(Date.now()+25200000);
-   const day=d.getUTCDay(),minute=d.getUTCHours()*60+d.getUTCMinutes();
-   let best=Infinity;for(let add=0;add<8;add++){const wd=(day+add)%7;
-    if(wd!==2&&wd!==6)continue;const diff=add*1440+(1140-minute);
-    if(diff>0&&diff<best)best=diff;}
-   return Number.isFinite(best)?best:null;})(),doneRewardQuestions:Number(model()?.getDoneRwdQNum?.())||0,
+  scoreRewardsClaimable:scoreRewardsClaimable(),
+  minutesUntilNextWindow:minutesUntilNextWindow(),doneRewardQuestions:Number(model()?.getDoneRwdQNum?.())||0,
   leftHookMs:Number(model()?.getLeftHookTime?.())||0,
   leftDoubleMs:Number(model()?.getLeftDoubleTime?.())||0,
   myScore:Number(model()?.getScore?.(actor))||0,
@@ -684,7 +686,7 @@ function onResult(){if(!S.enabled||!own())return;try{
 }catch(error){S.error=String(error?.message||error);}}
 __esmLocal65=onResult;
 
-W.KVPV_QUIZ_AUTO=Object.freeze({sync:tick,stop,status,panel,connectFile,exportJSON,exportCSV,importJSON,
+W.KVPV_QUIZ_AUTO=Object.freeze({sync:tick,stop,status,statusLite:()=>({enabled:S.enabled,reason:S.reason,running:inside(),inside:inside(),verifiedAnswers:verified.size,unknownCount:S.unknown.size,plannerReady:verified.size>=10&&verified.size>=S.unknown.size,minutesUntilNextWindow:minutesUntilNextWindow(),scoreRewardsClaimable:scoreRewardsClaimable(),sessionCorrect:S.session.correct,sessionWrong:S.session.wrong}),panel,connectFile,exportJSON,exportCSV,importJSON,
   answerCount:__captureESMFunction((__esmLocal66=(()=>verified.size)),"answerCount"),allAnswers:__captureESMFunction((__esmLocal67=(()=>exportRows())),"allAnswers"),
   _handoff:__captureESMFunction((__esmLocal68=(()=>({actor,joinKey:S.joinKey,selected:S.selected,answered:S.answered,learned:S.learned,chatRequested:S.chatRequested}))),"_handoff")});
 for(const id of [6513,6514])W._Sa?.notify?.on?.(id,S,onResult);

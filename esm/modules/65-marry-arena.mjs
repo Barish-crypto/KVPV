@@ -208,17 +208,19 @@ function stop(reason){if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.
 __esmLocal12=stop;
 
 
-W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,beatableCount:(()=>{const l=model()?.getFightInfo?.(),tp=Number(model()?.getTotalFightVal?.());
+function segAwardsClaimable(){const lev=Number(model()?.getCurLev?.()),claimed=model()?.getSegAwdList?.();
+ return Number.isInteger(lev)&&Array.isArray(claimed)?Math.max(0,lev-claimed.filter(x=>x>=1&&x<=lev).length):0;}
+function countdownSec(ts){const t=Number(ts),svr=Number(W._Sa?.svrTime);
+ return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,Math.ceil((t-svr)/1000)):null;}
+W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,statusLite:()=>({enabled:true,reason:S.reason,running:!!S.pending,entries:S.entries,confirmed:S.confirmed,plannerReady:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses,remainTurns:model()?.getRemainCount?.()??null,freeRefreshInSec:countdownSec(model()?.getRefFightCtDown?.()),segAwardsClaimable:segAwardsClaimable(),dailyAward:model()?.hasDailyAwd?.()===true,seasonAward:model()?.hasLastTimeReward?.()===true,wins:S.outcomes.wins,losses:S.outcomes.losses}),status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,beatableCount:(()=>{const l=model()?.getFightInfo?.(),tp=Number(model()?.getTotalFightVal?.());
  if(!Array.isArray(l)||!(tp>0))return 0;
  return l.filter(x=>Array.isArray(x)&&Number(x[3])===0&&Number(x[1])<tp).length;})(),
 remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,
-freeRefreshInSec:(()=>{const t=Number(model()?.getRefFightCtDown?.()),svr=Number(W._Sa?.svrTime);
- return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,Math.ceil((t-svr)/1000)):null;})(),
-turnRestoreInSec:(()=>{const t=Number(model()?.getFightFlushTime?.()),svr=Number(W._Sa?.svrTime);
- return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,Math.ceil((t-svr)/1000)):null;})(),pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,award:S.award?{kind:S.award.kind,seg:S.award.seg,at:S.award.at}:null,awardFails:{...S.awardFails},retryInMs:Math.max(0,S.retryAfter-Date.now()),dailyAward:model()?.hasDailyAwd?.()===true,seasonAward:model()?.hasLastTimeReward?.()===true,
+freeRefreshInSec:countdownSec(model()?.getRefFightCtDown?.()),
+turnRestoreInSec:countdownSec(model()?.getFightFlushTime?.()),pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,award:S.award?{kind:S.award.kind,seg:S.award.seg,at:S.award.at}:null,awardFails:{...S.awardFails},retryInMs:Math.max(0,S.retryAfter-Date.now()),
+dailyAward:model()?.hasDailyAwd?.()===true,seasonAward:model()?.hasLastTimeReward?.()===true,
 segAward:model()?.hasSatgeAwd?.()===true,
-segAwardsClaimable:(()=>{const lev=Number(model()?.getCurLev?.()),claimed=model()?.getSegAwdList?.();
- return Number.isInteger(lev)&&Array.isArray(claimed)?Math.max(0,lev-claimed.filter(x=>x>=1&&x<=lev).length):0;})(),
+segAwardsClaimable:segAwardsClaimable(),
 curLev:Number(model()?.getCurLev?.())||null,
 rankName:model()?.getCurRankName?.(Number(model()?.getCurLev?.()))||null,
 upNeedScore:Number(model()?.getUpNeedScore?.())||null,

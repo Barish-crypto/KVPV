@@ -9,5 +9,5 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 test('lane8 aggregate has lane8HealthToNext', () => {
-  assert.match(farm, /lane8:\{lane8HealthToNext:lane8Health\(\)>=90\?0:/);
+  assert.match(farm, /lane8:\{lane8HealthSurplus:Math\.max\(0,lane8Health\(\)-70\),lane8HealthDeficit:Math\.max\(0,70-lane8Health\(\)\),lane8HealthRatio:lane8Health\(\)\/100,lane8HealthHeadroom:100-lane8Health\(\),lane8HealthMargin:lane8Health\(\)-50,lane8HealthToNext:lane8Health\(\)>=90\?0:/);
 });

@@ -1301,3 +1301,44 @@ test('context: presentCount', () => {
   assert.equal(bm.contextSummary({character:{}}).presentCount,1);
   assert.equal(bm.contextSummary(null).presentCount,0);
 });
+
+test('context: complete', () => {
+  assert.equal(bm.contextSummary({character:{},map:{},time:{},remainingWork:[],team:{},risk:{},learning:{}}).complete,true);
+  assert.equal(bm.contextSummary(null).complete,false);
+});
+
+test('context: layerCount', () => {
+  assert.equal(bm.contextSummary({}).layerCount,7);
+  assert.equal(bm.contextSummary(null).layerCount,7);
+});
+
+test('context: layers copy', () => {
+  const a=bm.contextSummary({}); a.layers.push('x');
+  assert.equal(bm.contextSummary({}).layers.length,7);
+});
+
+test('context: present copy', () => {
+  const a=bm.contextSummary({character:{}}); a.present.push('x');
+  assert.deepEqual(bm.contextSummary({character:{}}).present,['character']);
+});
+
+test('context: missing copy', () => {
+  const a=bm.contextSummary(null); a.missing.length=0;
+  assert.equal(bm.contextSummary(null).missing.length,7);
+});
+
+test('context: waiting copy', () => {
+  const ctx={remainingWork:[{id:'daily',actionable:false,reason:'x'}]};
+  const a=bm.contextSummary(ctx); a.waiting.length=0;
+  assert.equal(bm.contextSummary(ctx).waiting.length,1);
+});
+
+test('context: next copy', () => {
+  const ctx={remainingWork:[{id:'daily',rank:30,ev:1}]};
+  const a=bm.contextSummary(ctx); a.next.id='x';
+  assert.equal(bm.contextSummary(ctx).next.id,'daily');
+});
+
+test('context: summary stable', () => {
+  assert.equal(bm.contextSummary({}).summary,bm.contextSummary({}).summary);
+});

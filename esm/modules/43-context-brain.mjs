@@ -2123,10 +2123,13 @@ __esmLocal2=plan;
   const MODULE_PRESETS={'Chỉ TQ':['Combat','Companion','Farm/Boss','Scene','Popup/UI','Safety','Infra'],'Train':['Combat','Companion','Farm/Boss','Scene','Popup/UI','Safety','Infra'],
     'Boss':['Combat','Companion','Farm/Boss','Event','Scene','Popup/UI','Safety','Infra'],
     'Daily':['Daily/Quest','Red-dot','Event','Economy','Scene','Popup/UI','Safety','Infra'],
-    'Treo đêm':['Combat','Companion','Farm/Boss','Daily/Quest','Scene','Popup/UI','Safety','Infra']};
+    'Treo đêm':['Combat','Companion','Farm/Boss','Daily/Quest','Scene','Popup/UI','Safety','Infra'],
+    'Chỉ Thiên Quan':['Combat','Companion','Popup/UI','Safety','Infra']};
+  const TQ_ONLY_ON=new Set(['KVPV_SKILL_PACKAGE_PLAYER','KVPV_COMPANION_COMBAT','KVPV_TQ_AUTO_CONTROL','KVPV_CONFIRM_POPUPS','KVPV_CONTEXT_BRAIN']);
   function modulePanelPreset(name){const groups=MODULE_PRESETS[name];if(!groups)return 0;let n=0;
-    const tqOnly=name==='Chỉ TQ'?new Set(['KVPV_TQ_AUTO_CONTROL','KVPV_SKILL_PACKAGE_PLAYER','KVPV_COMPANION_COMBAT','KVPV_CONFIRM_POPUPS','KVPV_CONTEXT_BRAIN']):null;
+    const tqOnly=(name==='Chỉ TQ'||name==='Chỉ Thiên Quan')?TQ_ONLY_ON:null;
     if(tqOnly)W.KVPV_SINGULARITY=1;
+    try{W.KVPV_TQ_FOCUS?.configure?.({enabled:!!tqOnly});}catch(_){}
     for(const m of modulePanelList()){if(m.locked||m.manual||m.unsupported)continue;
       if(modulePanelToggle(m.name,tqOnly?tqOnly.has(m.name):groups.includes(m.group)))n++;}
     return n;}
@@ -2209,7 +2212,8 @@ __esmLocal2=plan;
         row.append(box,label,pin);list.append(row);shown++;}
       const hiddenPins=all.filter(m=>pinned.has(m.name)&&((activeGroup!=='Tất cả'&&m.group!==activeGroup)||(q&&!normQ(m.name+' '+m.group+' '+(m.label||'')).includes(q)))).length;
       if(hiddenPins){const e=W.document.createElement('div');e.textContent='★ '+hiddenPins+' module ghim đang bị lọc ẩn.';list.append(e);}
-      const buildLine=W.document.createElement('div');buildLine.textContent='Build: '+(W.__KVPV_BUNDLE_BUILD||W.__KVPV_BUILD_ID||'chưa rõ')+' · Nhân vật: '+(W.__KVPV_OWN_ACTOR_ID||'chưa rõ')+(W.__KVPV_UNIVERSAL_HALTED?' · ĐÃ DỪNG AN TOÀN':'');list.append(buildLine);
+      let popupN=0,popupWhy='',popupEta=0;try{const lite=W.KVPV_CONFIRM_POPUPS?.statusLite?.();const sk=lite?.skipped||[];popupN=sk.length;popupWhy=sk[0]?.reason||'';const popupTitle=sk[0]?.title||'';popupEta=Math.ceil((lite?.planner?.etaMs||0)/1000);}catch(_){}
+      const buildLine=W.document.createElement('div');buildLine.textContent='Build: '+(W.__KVPV_BUNDLE_BUILD||W.__KVPV_BUILD_ID||'chưa rõ')+' · Nhân vật: '+(W.__KVPV_OWN_ACTOR_ID||'chưa rõ')+(W.__KVPV_UNIVERSAL_HALTED?' · ĐÃ DỪNG AN TOÀN':'')+((W.__KVPV_USER_UI_UNTIL||0)>Date.now()?' · Bạn đang giữ UI '+Math.ceil(((W.__KVPV_USER_UI_UNTIL||0)-Date.now())/1000)+'s':'')+(popupN?' · Popup chờ '+popupN+(popupTitle?' “'+popupTitle+'”':'')+(popupWhy?' ('+popupWhy+')':'')+(popupEta?' tự thoát ~'+popupEta+'s':''):'');list.append(buildLine);
       const missing=MODULE_CATALOG.length-all.length;
       if(missing>0){const e=W.document.createElement('div');e.textContent=missing+' module chưa nạp: '+MODULE_CATALOG.filter(c=>!all.some(m=>m.name===c[0])).map(c=>c[1]).join(', ');list.append(e);}
       if(!shown){const e=W.document.createElement('div');e.textContent='Không có module khớp'+(search.value?' “'+search.value+'”':'')+' trong nhóm '+groupLabel(activeGroup)+'. Xoá tìm hoặc chọn Tất cả.';list.append(e);}};

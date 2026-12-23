@@ -424,3 +424,9 @@ Vòng 200–201: pack v34; quiz NaN/Infinity chưa rõ.
 Vòng 202–203: pack v35; status nợ lạ hạ local.
 Vòng 204–205: pack v36; liveDebt trim label.
 Vòng 206–207: pack v37; label nợ trắng bị loại.
+Vòng 208–209: pack v38; liveDebt lạ rỗng.
+Vòng 210–211: pack v39; liveDebt trần 20.
+Vòng 212–213: pack v40; label nợ cắt 200.
+Vòng 214–215: pack v41; since sai null.
+Vòng 216–217: pack v42; rank âm chưa rõ xếp cuối.
+Vòng 218–219: pack v43; rank chuỗi chưa rõ.

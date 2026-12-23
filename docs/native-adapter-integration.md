@@ -213,3 +213,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Resolver/identifier pin test.
 - Trạng thái: test 789/789, chưa live-verified, khoan push.
+
+## Cập nhật vòng 240–249
+
+- Identifier/length pin test.
+- Trạng thái: test 798/798, chưa live-verified, khoan push.

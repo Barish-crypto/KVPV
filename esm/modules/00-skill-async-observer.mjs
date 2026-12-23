@@ -735,14 +735,14 @@ function trackCast(skillId,target,call,meta){
      const known=new Map(rows.filter(Array.isArray).map(__captureESMFunction((__esmLocal5=(row=>[Number(row[0]),row])),"")));
      S.nativeSkills=[...known.entries()].filter(([id,row])=>Number.isSafeInteger(id)&&id>0&&Array.isArray(row))
        .slice(0,128).map(([id,row])=>{const readyAt=Number(row[1]);return {id,nativeReadyAt:Number.isFinite(readyAt)?readyAt:null,
-         estimatedRemainingMs:Number.isFinite(readyAt)?Math.max(0,readyAt-Date.now()):null};});
+         estimatedRemainingMs:Number.isFinite(readyAt)?Math.min(Math.max(0,readyAt-Date.now()),86400000):null};});
      await Promise.resolve();
      if(!S.enabled||!owned())return;
      const now=Date.now();
      S.skills=ids.map(__captureESMFunction((__esmLocal6=(id=>{const row=known.get(id),readyAt=Number(row?.[1]);
        return {id,learned:!!row,nativeRowPresent:!!row,
          nativeReadyAt:row&&Number.isFinite(readyAt)?readyAt:null,
-         estimatedRemainingMs:row&&Number.isFinite(readyAt)?Math.max(0,readyAt-now):null};
+         estimatedRemainingMs:row&&Number.isFinite(readyAt)?Math.min(Math.max(0,readyAt-now),86400000):null};
      })),""));
      scanSignature=signature;
      }

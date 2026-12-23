@@ -40,6 +40,7 @@ export function initialize(){
  const setTimer=(fn,ms)=>{const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;return isFn(W.setInterval)&&isFn(owner?.setInterval)?owner.setInterval(fn,ms):null;};
  const throwErr=m=>{throw Error(m);};
  const hasOwn=(o,k)=>Object.hasOwn(o,k);
+ const copyObj=o=>({...o});
  const W=window,previous=__getKVPV0();previous?.stop?.();
  const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false,modeRestarts:0,lastRestartAt:0};
@@ -61,7 +62,7 @@ export function initialize(){
    }
    return '';
  }
- function status(){return {...S,timer:S.timer!==null,actor,singleSender:true,observer:__getKVPV3()?.status?.()??null};}
+ function status(){const out=copyObj(S);out.timer=S.timer!==null;out.actor=actor;out.singleSender=true;out.observer=__getKVPV3()?.status?.()??null;return out;}
  // Cheap poll surface: status() spreads S and pulls the observer's full
  // status on every call; pollers only need enabled/mode/reason.
  function statusLite(){return {enabled:S.enabled,mode:S.mode,reason:S.reason,

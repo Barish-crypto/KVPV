@@ -673,3 +673,17 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r297 pin result dampBonus
 
 // r303 pin mapContext damp
+
+// r306 pin outcome damp
+
+// r309 pin plannerJob damp
+
+// r311 audit damp surface
+
+// r312 pin audit damp
+
+// r314 pin damp scale
+
+// r317 pin decay once
+
+// r319 pin decayed

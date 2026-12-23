@@ -890,7 +890,47 @@ test('tình huống reset 05:00: status releaseSpreadMs', () => {
 
 test('summary thêm relspread', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /spread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)\)\/60000\)\+'m':'none'\} relspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\)\)\/60000\)\+'m':'none'\}`/);
+  assert.match(fn, /spread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)\)\/60000\)\+'m':'none'\} relspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\)\)\/60000\)\+'m':'none'\} evspread=/);
+});
+
+test('tình huống lease scene: status evSpread', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /evSpread:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):null,/);
+});
+
+test('summary thêm evspread', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /relspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\)\)\/60000\)\+'m':'none'\} evspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\)\)\*10\)\/10:'none'\} durspread=/);
+});
+
+test('tình huống quest kẹt NPC: status durationSpreadMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /durationSpreadMs:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\):null,/);
+});
+
+test('summary thêm durspread', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /evspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\)\)\*10\)\/10:'none'\} durspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\)\/60000\)\+'m':'none'\} slackspread=/);
+});
+
+test('tình huống big event chen thí luyện: status slackSpreadMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /slackSpreadMs:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\):null,/);
+});
+
+test('summary thêm slackspread', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /durspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\)\/60000\)\+'m':'none'\} slackspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)\)\/60000\)\+'m':'none'\} succspread=/);
+});
+
+test('tình huống panel thí luyện mở sẵn: status successSpread', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /successSpread:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\):null,/);
+});
+
+test('summary thêm succspread tổng kết 160 vòng', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /slackspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)\)\/60000\)\+'m':'none'\} succspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\)\)\*100\)\/100:'none'\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

@@ -87,9 +87,9 @@ function sanitizeMsHistory(rows, now = Date.now()) {
   if (!Array.isArray(rows)) return [];
   const seen = new Set(); const out = [];
   for (const r of rows) {
-    if (!r || !Number.isFinite(r.recoveryMs) || r.recoveryMs < 0) continue;
+    if (!r || !Number.isFinite(r.recoveryMs) || r.recoveryMs < 0 || r.recoveryMs > 1800000) continue;
     if (Number.isFinite(r.at) && r.at - now > 300000) continue;
-    const row = { recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) ? r.at : null };
+    const row = { recoveryMs: Math.round(r.recoveryMs), at: Number.isFinite(r.at) && r.at >= 0 ? r.at : null };
     const key = row.recoveryMs + '@' + row.at;
     if (seen.has(key)) continue;
     seen.add(key); out.push(row);
@@ -132,7 +132,7 @@ function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, ext
       const nowMs = Number.isFinite(at) ? at : Date.now();
       const seen = new Set(); const out = [];
       for (const r of plannerHistory) {
-        if (!r || !Number.isFinite(r.at) || r.at - nowMs > 300000) continue;
+        if (!r || !Number.isFinite(r.at) || r.at < 0 || r.at - nowMs > 300000) continue;
         const row = { at: r.at, enable: r.enable === true };
         const key = row.at + ':' + row.enable;
         if (seen.has(key)) continue;
@@ -145,8 +145,8 @@ function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, ext
 
 function appendPlannerHistory(history, entry) {
   const rows = (Array.isArray(history) ? history : [])
-    .filter(r => r && Number.isFinite(r.at));
-  if (entry && Number.isFinite(entry.at)) {
+    .filter(r => r && Number.isFinite(r.at) && r.at >= 0);
+  if (entry && Number.isFinite(entry.at) && entry.at >= 0) {
     const next = { at: entry.at, enable: entry.enable === true };
     if (!rows.some(r => r.at === next.at && r.enable === next.enable)) rows.push(next);
   }
@@ -205,7 +205,7 @@ function recoveryTimeline({ stampAt, reloadAt, restoredAt, actorAt } = {}) {
  * visible instead of folklore. */
 function recoveryHealth(recovery) {
   const ms = recovery && Number.isFinite(recovery.recoveryMs) ? recovery.recoveryMs : null;
-  if (ms === null || ms < 0) return { level: 'none', label: '' };
+  if (ms === null || ms < 0 || ms > 600000) return { level: 'none', label: '' };
   const seconds = Math.round(ms / 1000);
   if (ms > 120000) return { level: 'warn', label: 'Hồi phục lần gần nhất chậm: ' + seconds + 's (ngưỡng 120s)' };
   return { level: 'ok', label: 'Hồi phục lần gần nhất: ' + seconds + 's' };
@@ -216,7 +216,7 @@ function recoveryHealth(recovery) {
 function appendRecoveryHistory(history, entry, maxMs = 600000) {
   const list = Array.isArray(history) ? history.filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0) : [];
   if (!entry || !Number.isFinite(entry.recoveryMs) || entry.recoveryMs < 0 || entry.recoveryMs > maxMs) return list.slice(-10);
-  const next = { recoveryMs: Math.round(entry.recoveryMs), at: Number.isFinite(entry.at) ? entry.at : Date.now() };
+  const next = { recoveryMs: Math.round(entry.recoveryMs), at: Number.isFinite(entry.at) && entry.at >= 0 ? entry.at : Date.now() };
   if (list.some(r => r.recoveryMs === next.recoveryMs && r.at === next.at)) return list.slice(-10);
   return [...list, next].slice(-10);
 }
@@ -344,10 +344,10 @@ function opsHealthSummary(ops) {
     const age = Number.isFinite(failedAt) && Number.isFinite(o.now)
       ? (failedAt - o.now > 3600000 ? ' từ tương lai' : ' ' + Math.max(0, Math.round((o.now - failedAt) / 3600000)) + ' giờ') : '';
     const fails = o.failed.failures > 1 ? ' ' + o.failed.failures + ' lần' : '';
-    issues.push('quarantine ' + String(o.failed.sha || '').toLowerCase().slice(0, 12) + age + fails);
+    issues.push('quarantine ' + String(o.failed.sha || '').toLowerCase().replace(/[\r\n]+/g, ' ').slice(0, 12) + age + fails);
   }
   if (o.autoOptIn === false) issues.push('auto-update tắt (kill-switch)');
-  if (o.spawnError) issues.push('spawn lỗi ' + String(o.spawnError).slice(0, 40));
+  if (o.spawnError) issues.push('spawn lỗi ' + String(o.spawnError).replace(/[\r\n]+/g, ' ').slice(0, 40));
   if (issues.length) return { level: 'bad', line: issues.join(' · ') };
   const warns = [];
   if (o.opsWriteFailures !== 0 && Number.isFinite(o.opsWriteFailures)) warns.push('ghi ops-status fail ' + Math.max(-1000, Math.min(1000, o.opsWriteFailures)) + ' lần');

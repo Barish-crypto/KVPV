@@ -984,6 +984,46 @@ function classify(harness, snapshot) {
   if (/blind_exit_monsters_alive|exit_recent_cast|lastlive_faked_expiry/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'blind_exit_monsters_alive',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Wave gap latch invariant: clearStageAuto before 20s hold
+  // clears latch each gap; hold first, clear on true expiry.
+  if (/wave_gap_latch_clear|clear_before_hold|setter_cannot_challenge/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'wave_gap_latch_clear',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Death latch invariant: death suspends basic cast, respawn
+  // same boss must expire suspend 30s and reopen probe.
+  if (/death_latch_stuck|basic_suspend_never_expire|respawn_no_cast_latch/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'death_latch_stuck',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Target flicker invariant: flicker resets stall clock;
+  // >=4 key changes/30s same wave is thrash, keep clock.
+  if (/target_flicker_resets_stall|stall_clock_reset_flicker|thrash_no_recover/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'target_flicker_resets_stall',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Frozen exit invariant: isInMission flipping must not block
+  // blind/no-cast exit past window; stageComplete keeps gate.
+  if (/frozen_exit_blocked_mission|isinmission_flip_blocks|blind_exit_gate_stuck/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'frozen_exit_blocked',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Event exit TQ invariant: event hold exits any non-common
+  // scene except deferred manual scopes, even unrecognized TQ.
+  if (/event_no_exit_unrecognized_tq|yieldstage_no_exit_default|frontline_stuck_tq/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'event_no_exit_unrecognized_tq',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Frontline own hold invariant: blessingContext allows own
+  // tientuyen hold, other handlers keep gate.
+  if (/frontline_own_hold_blocked|blessing_own_reservation_lock|tientuyen_self_lock_hold/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'frontline_own_hold_blocked',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Smelt cold cache invariant: refresh native list before read,
+  // empty stale cache is not no eligible items.
+  if (/smelt_cold_cache_stale|no_native_eligible_stale_cache|list_refresh_missing/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'smelt_cold_cache_stale',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Smelt blocked UID invariant: one blocked UID parks, remainder
+  // sends excluding it, never resend blocked.
+  if (/smelt_blocked_uid_freezes_type|blocked_uid_blocks_new_loot|resend_blocked_uid/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'smelt_blocked_uid_freeze',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

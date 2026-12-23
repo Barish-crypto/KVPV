@@ -73,15 +73,25 @@ const hasIn=(set,v)=>set.has(v);
 const roundNum=v=>Math.round(v);
 const pushTo=(arr,v)=>arr.push(v);
 const lenOf=v=>v.length;
-const degOf=rad=>roundNum(rad*180/Math.PI);
-const rotXY=(ux,uy,angle)=>{const ca=Math.cos(angle),sa=Math.sin(angle);return [ux*ca-uy*sa,ux*sa+uy*ca];};
+const degOf=rad=>roundNum(rad*180/PI_NUM);
+const rotXY=(ux,uy,angle)=>{const ca=cosNum(angle),sa=sinNum(angle);return [ux*ca-uy*sa,ux*sa+uy*ca];};
 const AXIS_FB=[[1,0],[0,1],[-1,0],[0,-1]];
 const axisFb=moves=>AXIS_FB[(numOf(moves)||0)%4];
 const clearTimer=t=>(__getKVPV6()?.timers??W).clearInterval?.(t);
 const setTimer=(fn,ms)=>(__getKVPV6()?.timers??W).setInterval(fn,ms);
 const logConsole=v=>console.log(v);
+const defineProp=(o,k,d)=>Object.defineProperty(o,k,d);
+const descOf=(o,k)=>Object.getOwnPropertyDescriptor(o,k);
+const deleteProp=(o,k)=>delete o[k];
+const applyFn=(fn,self,args)=>fn.apply(self,args);
+const isSafeInt=v=>Number.isSafeInteger(v);
+const isExtensible=o=>Object.isExtensible(o);
+const minNum=(a,b)=>Math.min(a,b);
+const cosNum=v=>Math.cos(v);
+const sinNum=v=>Math.sin(v);
+const PI_NUM=Math.PI;
 prev?.stop?.();
-const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
+const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
 const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
@@ -100,7 +110,7 @@ function keeperScope(scope){
  if(crystalMap())return false;
  const live=numOf(W._C?._Mn?._Cn?.currentID),entry=numOf(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
  return scope?.kind==='OUTSIDE'&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&
-  Number.isSafeInteger(live)&&live>0&&live===entry&&W._Ba?._$a?._yo?.ins?.isInMission!==true;
+  isSafeInt(live)&&live>0&&live===entry&&W._Ba?._$a?._yo?.ins?.isInMission!==true;
 }
 function targetEligible(scope,target){
  if(!target||target.isValid===false)return false;
@@ -147,7 +157,7 @@ function releaseHook(){if(!hook)return;const h=hook;hook=null;
  // it; the old identity check silently left the guard installed forever.
  if(W.KVPV_HOOK_CHAIN?.remove?.(h.m,'moveTo','KVPV_RANGE_KEEP310'))return;
  if(h.m.moveTo!==h.fn)return;
- try{if(h.own)Object.defineProperty(h.m,'moveTo',h.own);else delete h.m.moveTo;}catch(_){}
+ try{if(h.own)defineProp(h.m,'moveTo',h.own);else deleteProp(h.m,'moveTo');}catch(_){}
 }
 __esmLocal3=releaseHook;
 
@@ -157,8 +167,8 @@ function guardApproach(mover,role,target){
  // native chase into the new boss passes unblocked.
  if(hook?.m===mover&&hook.role===role&&hook.target===target)return;
  releaseHook();
- const own=Object.getOwnPropertyDescriptor(mover,'moveTo'),native=mover.moveTo;
- if(!isFn(native)||own?.configurable===false||(Object.isExtensible(mover)===false&&!own))return;
+ const own=descOf(mover,'moveTo'),native=mover.moveTo;
+ if(!isFn(native)||own?.configurable===false||(isExtensible(mover)===false&&!own))return;
  const fn=__captureESMFunction((__esmLocal5=(function(next,x,y,...rest){
   const scope=__getKVPV3()?.status?.(),a=pos(role),b=pos(target);
   const boss=role?.getComponent?.(W._d?._Yct?._Het)?.target;
@@ -204,9 +214,9 @@ function guardApproach(mover,role,target){
  const token=W.KVPV_HOOK_CHAIN?.install?.(mover,'moveTo','KVPV_RANGE_KEEP310',
   (next,self,args)=>fn(next,...args));
  if(token){hook={m:mover,own,fn:mover.moveTo,role,target};return;}
- try{Object.defineProperty(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_RANGE_KEEP310'});
-  const legacy=function(x,y,...rest){return fn((...a)=>native.apply(this,a),x,y,...rest);};
-  Object.defineProperty(mover,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:legacy});hook={m:mover,own,fn:legacy,role,target};}catch(_){}
+ try{defineProp(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_RANGE_KEEP310'});
+  const legacy=function(x,y,...rest){const self=this;return fn((...a)=>applyFn(native,self,a),x,y,...rest);};
+  defineProp(mover,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:legacy});hook={m:mover,own,fn:legacy,role,target};}catch(_){}
 }
 __esmLocal4=guardApproach;
 
@@ -698,7 +708,7 @@ function tick(){
  ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=nowMs();S.moves++;S.reason=(scope?.effectiveKind??scope?.kind)==='EXPEDITION'?'moving_to_expedition_cast_distance':(hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))?'moving_to_305':'moving_to_310');
  }catch(e){S.error=strRaw(e?.message??e);S.reason='error';releaseHook();stopOwnPath();
   S.errorStreak=(numOf(S.errorStreak)||0)+1;
-  S.errorRetryAt=nowMs()+Math.min(30000,1000*2**Math.min(S.errorStreak-1,5));}
+  S.errorRetryAt=nowMs()+minNum(30000,1000*2**minNum(S.errorStreak-1,5));}
 }
 __esmLocal6=tick;
 

@@ -1197,3 +1197,44 @@ test('vòng 246: AUX độ dài 4..5', () => {
   const { AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
   for (const v of AUX_ANCHORS) assert.ok(v.length >= 4 && v.length <= 5, v);
 });
+
+test('vòng 247: resolver độ dài 3..19', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  for (const v of new Set(Object.values(COVERED)))
+    assert.ok(v.length >= 3 && v.length <= 19, v);
+});
+
+test('vòng 248: COVERED keys độ dài 6..17', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(COVERED))
+    assert.ok(k.length >= 6 && k.length <= 17, k);
+});
+
+test('vòng 249: TAIL keys độ dài 7..17', () => {
+  const { TAIL_RISK } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(TAIL_RISK))
+    assert.ok(k.length >= 7 && k.length <= 17, k);
+});
+
+test('vòng 251: AUX đầu Laya cuối CLICK', () => {
+  const { AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.equal(AUX_ANCHORS[0], 'Laya');
+  assert.equal(AUX_ANCHORS.at(-1), 'CLICK');
+});
+
+test('vòng 252: ANCHORS đầu actorId cuối getStageById', () => {
+  const { ANCHORS } = require('../../scripts/native-diff.cjs');
+  assert.equal(ANCHORS[0], 'actorId');
+  assert.equal(ANCHORS.at(-1), 'getStageById');
+});
+
+test('vòng 253: BARE đầu _rtt cuối _curprogress', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  assert.equal(BARE_CONTRACTS[0], '_rtt');
+  assert.equal(BARE_CONTRACTS.at(-1), '_curprogress');
+});
+
+test('vòng 254: ANCHOR_GROUPS keys thứ tự gốc', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(Object.keys(ANCHOR_GROUPS), ['user','scene','panel','bag','role']);
+});

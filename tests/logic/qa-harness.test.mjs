@@ -3362,3 +3362,115 @@ test('qa round200: hold while alive casting is fine', () => {
     assert.ok(!kinds.includes('blind_exit_monsters_alive'), kinds.join(','));
   }
 });
+
+test('qa round201: wave gap latch clear is caught', () => {
+  for (const lastReason of ['wave_gap_latch_clear', 'clear_before_hold', 'setter_cannot_challenge']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('wave_gap_latch_clear'), kinds.join(','));
+  }
+});
+
+test('qa round201: hold first clear expiry is fine', () => {
+  for (const lastReason of ['hold_first_wave_gap', 'clear_on_hold_expiry', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('wave_gap_latch_clear'), kinds.join(','));
+  }
+});
+
+test('qa round202: death latch stuck is caught', () => {
+  for (const lastReason of ['death_latch_stuck', 'basic_suspend_never_expire', 'respawn_no_cast_latch']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('death_latch_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round202: suspend expires probe reopens is fine', () => {
+  for (const lastReason of ['basic_suspend_expired', 'probe_reopens_respawn', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('death_latch_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round203: target flicker resets stall is caught', () => {
+  for (const lastReason of ['target_flicker_resets_stall', 'stall_clock_reset_flicker', 'thrash_no_recover']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('target_flicker_resets_stall'), kinds.join(','));
+  }
+});
+
+test('qa round203: thrash keeps clock is fine', () => {
+  for (const lastReason of ['thrash_keeps_stall_clock', 'real_kill_target_once', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('target_flicker_resets_stall'), kinds.join(','));
+  }
+});
+
+test('qa round204: frozen exit blocked is caught', () => {
+  for (const lastReason of ['frozen_exit_blocked_mission', 'isinmission_flip_blocks', 'blind_exit_gate_stuck']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('frozen_exit_blocked'), kinds.join(','));
+  }
+});
+
+test('qa round204: blind exit past window is fine', () => {
+  for (const lastReason of ['blind_exit_past_window', 'stage_complete_gate_kept', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('frozen_exit_blocked'), kinds.join(','));
+  }
+});
+
+test('qa round205: event no exit unrecognized tq is caught', () => {
+  for (const lastReason of ['event_no_exit_unrecognized_tq', 'yieldstage_no_exit_default', 'frontline_stuck_tq']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('event_no_exit_unrecognized_tq'), kinds.join(','));
+  }
+});
+
+test('qa round205: event exits noncommon is fine', () => {
+  for (const lastReason of ['event_exits_noncommon', 'deferred_manual_scope_kept', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('event_no_exit_unrecognized_tq'), kinds.join(','));
+  }
+});
+
+test('qa round206: frontline own hold blocked is caught', () => {
+  for (const lastReason of ['frontline_own_hold_blocked', 'blessing_own_reservation_lock', 'tientuyen_self_lock_hold']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('frontline_own_hold_blocked'), kinds.join(','));
+  }
+});
+
+test('qa round206: own hold allowed is fine', () => {
+  for (const lastReason of ['frontline_own_hold_allowed', 'other_handler_gate_kept', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('frontline_own_hold_blocked'), kinds.join(','));
+  }
+});
+
+test('qa round207: smelt cold cache stale is caught', () => {
+  for (const lastReason of ['smelt_cold_cache_stale', 'no_native_eligible_stale_cache', 'list_refresh_missing']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('smelt_cold_cache_stale'), kinds.join(','));
+  }
+});
+
+test('qa round207: list refreshing is fine', () => {
+  for (const lastReason of ['smelt_list_refreshing', 'smelt_guard_held_all', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('smelt_cold_cache_stale'), kinds.join(','));
+  }
+});
+
+test('qa round208: smelt blocked uid freeze is caught', () => {
+  for (const lastReason of ['smelt_blocked_uid_freezes_type', 'blocked_uid_blocks_new_loot', 'resend_blocked_uid']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('smelt_blocked_uid_freeze'), kinds.join(','));
+  }
+});
+
+test('qa round208: remainder sends excluding blocked is fine', () => {
+  for (const lastReason of ['remainder_sends_excluding_blocked', 'blocked_uid_parked', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('smelt_blocked_uid_freeze'), kinds.join(','));
+  }
+});
