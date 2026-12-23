@@ -116,6 +116,12 @@ test('remainingWork reports warbond claimable', () => {
   assert.ok(boss.status().summaryLine.includes(' mo='), 'summary mo');
   assert.ok(boss.status().summaryLine.includes(' items='), 'summary items');
   assert.ok(boss.status().summaryLine.includes(' icov='), 'summary icov');
+  assert.ok(boss.status().summaryLine.includes(' scov='), 'summary scov');
+  assert.ok(boss.status().summaryLine.includes(' dcov='), 'summary dcov');
+  assert.ok(boss.status().summaryLine.includes(' ncov='), 'summary ncov');
+  assert.ok(boss.status().summaryLine.includes(' rcov='), 'summary rcov');
+  assert.ok(boss.status().summaryLine.includes(' acov='), 'summary acov');
+  assert.ok(boss.status().summaryLine.includes(' ucov='), 'summary ucov');
   const savedA1 = globalThis._Ba._a1; delete globalThis._Ba._a1;
   assert.equal(boss.remainingWork().quality, 'unknown', 'scenario: model missing not ok');
   globalThis._Ba._a1 = savedA1;

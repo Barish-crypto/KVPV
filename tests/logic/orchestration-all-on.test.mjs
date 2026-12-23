@@ -646,7 +646,7 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 63, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.size <= 67, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -794,11 +794,11 @@ test('panel arbiter windows pinned against native cfg semantics', () => {
 test('notify listener sites bounded against broadcast cap', () => {
   // Round 44: client notify.event 2663 refs, broadcast queue cap 5
   // drops oldest; bot notify.on sites 28 on lane11 tree, 41 on the
-  // integrated tree; 51 after lane4 smelt ACK 5107-5112 (+6 sites); 59 after lane4 ACK sweep 5113-5120 (+8 sites, 2026-12-22 23:12 integration); 67 after lane4 ACK sweep 5121-5128 (+8 sites, 2026-12-23 02:12 integration); 75 after lane4 ACK sweep 5129-5136 (+8 sites, 2026-12-23 05:12 integration). Listener work must
+  // integrated tree; 51 after lane4 smelt ACK 5107-5112 (+6 sites); 59 after lane4 ACK sweep 5113-5120 (+8 sites, 2026-12-22 23:12 integration); 67 after lane4 ACK sweep 5121-5128 (+8 sites, 2026-12-23 02:12 integration); 75 after lane4 ACK sweep 5129-5136 (+8 sites, 2026-12-23 05:12 integration); 81 at 08:12; 85 after lane4 ACK sweep 5146-5149 (+4 sites, 2026-12-23 11:12 integration). Listener work must
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 81, `notify.on sites ${sites}`);
+  assert.ok(sites <= 85, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1619,4 +1619,55 @@ test('scenario: duplicate attemptsLeft zero kills kept job', () => {
 test('scenario: context pushItem keeps reward', () => {
   const src = read('esm/modules/43-context-brain.mjs');
   assert.match(src, /reward:textOf\(item\?\.reward,100\)/);
+});
+
+test('scenario: context pushItem keeps entryCondition', () => {
+  const src = read('esm/modules/43-context-brain.mjs');
+  assert.match(src, /entryCondition:textOf\(item\?\.entryCondition,100\)/);
+});
+
+test('scenario: context pushItem keeps rank', () => {
+  const src = read('esm/modules/43-context-brain.mjs');
+  assert.match(src, /rank:finiteOrNull\(item\?\.rank\)/);
+});
+
+test('scenario: explicit owner rank wins over source rank', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'red_dot',id:'smelt',rank:7},
+      {source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['red_dot:smelt', 'daily:d']);
+});
+
+test('scenario: rank null falls back, negative clamps zero', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'d',rank:null},
+      {source:'farm',id:'f',rank:-5},
+      {source:'event',id:'e'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['farm:f', 'event:e', 'daily:d']);
+});
+
+test('scenario: duplicate tighter rank merges', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'red_dot',id:'smelt'},{source:'daily',id:'d'}],
+    deferred: [{source:'red_dot',id:'smelt',rank:7}],
+    excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['red_dot:smelt', 'daily:d']);
+});
+
+test('scenario: explicit rank30 gets reset deadline', () => {
+  const src = read('esm/modules/00-bot-manager.mjs');
+  assert.match(src, /\(jobRank === 30/);
+});
+
+test('scenario: duplicate travelMs merges', () => {
+  const src = read('esm/modules/00-bot-manager.mjs');
+  assert.match(src, /kept\.travelMs = Number\(estimate\.travelMs\)/);
 });

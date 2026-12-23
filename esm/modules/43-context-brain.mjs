@@ -1015,7 +1015,9 @@ __esmLocal1=activity;
       deadlineMs:finiteOrNull(item?.deadlineMs),travelMs:finiteOrNull(item?.travelMs),
       policyAllowed:item?.policyAllowed===false?false:true,
       attemptsLeft:finiteOrNull(item?.attemptsLeft),
-      reward:textOf(item?.reward,100)||null});};
+      reward:textOf(item?.reward,100)||null,
+      entryCondition:textOf(item?.entryCondition,100)||null,
+      rank:finiteOrNull(item?.rank)});};
     if(!ownedNow()){
       const item={id:'actor',label:null,state:'unknown',
         reason:!actor?'owner_actor_missing':'actor_or_session_mismatch',

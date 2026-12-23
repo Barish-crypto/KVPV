@@ -1743,3 +1743,71 @@ test('round198 scenario: huge failures bounded', () => {
   const { buildOpsStatus } = require('../../live/ops-state.cjs');
   assert.ok(buildOpsStatus({ at: 1000000, failed: { sha: 'a'.repeat(40), failures: 999999 } }).failed.failures <= 1000);
 });
+
+test('round199 scenario: huge opsWriteFailures bounded in line', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(opsHealthSummary({ opsWriteFailures: 999999 }).line.length < 80);
+});
+
+test('round200 summary: ops export surface intact', () => {
+  const ops = require('../../live/ops-state.cjs');
+  assert.ok(Object.keys(ops).length >= 25);
+  assert.equal(typeof ops.plannerLiveDecision, 'function');
+});
+
+test('round201 scenario: huge hostPid null', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, hostPid: 999999999 }).hostPid, null);
+});
+
+test('round202 audit: planner actor bounded', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, planner: { actor: '1'.repeat(30) } }).planner.actor, null);
+});
+
+test('round203 scenario: huge planner samples bounded', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.ok(buildOpsStatus({ at: 1000000, planner: { effectiveSamples: 999999999 } }).planner.effectiveSamples <= 1000000);
+});
+
+test('round204 scenario: huge mae/ev bounded', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const p = buildOpsStatus({ at: 1000000, planner: { maeMinutes: 1e9, evDelta: 1e12 } }).planner;
+  assert.ok(p.maeMinutes <= 10080 && Math.abs(p.evDelta) <= 1e6);
+});
+
+test('round205 scenario: huge cycle/boot ms null', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  const s = buildOpsStatus({ at: 1000000, updateCycleMs: 1e12, hostBootMs: 1e12 });
+  assert.equal(s.updateCycleMs, null); assert.equal(s.hostBootMs, null);
+});
+
+test('round206 audit: huge at bounded', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.ok(buildOpsStatus({ at: 1e15 }).at < 1e14);
+});
+
+test('round207 scenario: stale planner metrics warn in health', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const now = 10000000;
+  const h = opsHealthSummary({ now, planner: { at: now - 3600000, effectiveSamples: 30, maeSamples: 20, maeMinutes: 1, evDelta: 5 } });
+  assert.ok(h.line.includes('planner chưa live'));
+});
+
+test('round208 scenario: future planner history no streak warn skip', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  const now = 10000000;
+  const h = opsHealthSummary({ now, planner: { at: now, effectiveSamples: 30, maeSamples: 20, maeMinutes: 1, evDelta: 5 }, plannerHistory: [{ at: now + 3600000, enable: true }, { at: now + 3900000, enable: true }] });
+  assert.ok(h.line.includes('streak'));
+});
+
+test('round209 scenario: huge recoveryMs ignored in stats', () => {
+  const { recoveryStats } = require('../../live/ops-state.cjs');
+  assert.equal(recoveryStats([{ recoveryMs: 1e12 }]).count, 0);
+});
+
+test('round210 scenario: huge recovery trend ignored', () => {
+  const { recoveryTrend } = require('../../live/ops-state.cjs');
+  const h = [0,1,2,3].map(i => ({ at: i * 1000, recoveryMs: i < 2 ? 1000 : 1e12 }));
+  assert.equal(recoveryTrend(h, { now: 10000 }).level, 'insufficient');
+});

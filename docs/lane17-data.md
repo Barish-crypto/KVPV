@@ -418,3 +418,9 @@ Vòng 188–189: quiz file thừa gap 0; pack v28.
 Vòng 190–191: pack v29; quiz 0 chưa nối vẫn nợ.
 Vòng 192–193: pack v30; quiz confirmed âm là chưa rõ.
 Vòng 194–195: pack v31; quiz fileCount âm chưa rõ.
+Vòng 196–197: pack v32; fileConnected lạ chưa rõ.
+Vòng 198–199: pack v33; quiz số chuỗi chưa rõ.
+Vòng 200–201: pack v34; quiz NaN/Infinity chưa rõ.
+Vòng 202–203: pack v35; status nợ lạ hạ local.
+Vòng 204–205: pack v36; liveDebt trim label.
+Vòng 206–207: pack v37; label nợ trắng bị loại.

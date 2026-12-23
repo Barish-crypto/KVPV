@@ -98,7 +98,7 @@ function sanitizeMsHistory(rows, now = Date.now()) {
 }
 function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory, updateCycleMs, updateCycleHistory, hostBootMs, hostBootHistory, planner, plannerHistory }) {
   return {
-    at: Number.isFinite(at) ? at : Date.now(),
+    at: Number.isFinite(at) && at >= 0 && at < 1e14 ? at : Date.now(),
     diskBuild: /^[0-9a-f]{12}$/i.test(String(diskBuild || '')) ? String(diskBuild).toLowerCase() : '',
     commit: /^[0-9a-f]{7,40}$/i.test(String(commit || '')) ? String(commit).toLowerCase() : '',
     pending: pending ? { sha: shortSha(pending), at: String(pending.at || '').slice(0, 40) } : null,
@@ -113,19 +113,19 @@ function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, ext
     lastGitCheck: lastGitCheck && typeof lastGitCheck === 'object'
       ? { status: /^[a-z_]{2,40}$/.test(String(lastGitCheck.status || '')) ? String(lastGitCheck.status) : '', at: Number.isFinite(lastGitCheck.at) && lastGitCheck.at - (Number.isFinite(at) ? at : Date.now()) <= 300000 ? lastGitCheck.at : null }
       : null,
-    hostPid: Number.isSafeInteger(hostPid) && hostPid > 0 ? hostPid : null,
+    hostPid: Number.isSafeInteger(hostPid) && hostPid > 0 && hostPid <= 4194304 ? hostPid : null,
     recoveryHistory: sanitizeMsHistory(recoveryHistory, Number.isFinite(at) ? at : Date.now()),
-    updateCycleMs: Number.isFinite(updateCycleMs) && updateCycleMs >= 0 ? Math.round(updateCycleMs) : null,
+    updateCycleMs: Number.isFinite(updateCycleMs) && updateCycleMs >= 0 && updateCycleMs <= 1800000 ? Math.round(updateCycleMs) : null,
     updateCycleHistory: sanitizeMsHistory(updateCycleHistory, Number.isFinite(at) ? at : Date.now()),
-    hostBootMs: Number.isFinite(hostBootMs) && hostBootMs >= 0 ? Math.round(hostBootMs) : null,
+    hostBootMs: Number.isFinite(hostBootMs) && hostBootMs >= 0 && hostBootMs <= 600000 ? Math.round(hostBootMs) : null,
     hostBootHistory: sanitizeMsHistory(hostBootHistory, Number.isFinite(at) ? at : Date.now()),
     planner: planner && typeof planner === 'object' ? {
       actor: /^[1-9]\d{4,24}$/.test(String(planner.actor || '')) ? String(planner.actor) : null,
       at: Number.isFinite(planner.at) && planner.at - (Number.isFinite(at) ? at : Date.now()) <= 300000 ? planner.at : null,
-      effectiveSamples: Number.isSafeInteger(planner.effectiveSamples) && planner.effectiveSamples >= 0 ? planner.effectiveSamples : 0,
-      maeSamples: Number.isSafeInteger(planner.maeSamples) && planner.maeSamples >= 0 ? planner.maeSamples : 0,
-      maeMinutes: Number.isFinite(planner.maeMinutes) && planner.maeMinutes >= 0 ? planner.maeMinutes : null,
-      evDelta: Number.isFinite(planner.evDelta) ? planner.evDelta : null
+      effectiveSamples: Number.isSafeInteger(planner.effectiveSamples) && planner.effectiveSamples >= 0 ? Math.min(planner.effectiveSamples, 1000000) : 0,
+      maeSamples: Number.isSafeInteger(planner.maeSamples) && planner.maeSamples >= 0 ? Math.min(planner.maeSamples, 1000000) : 0,
+      maeMinutes: Number.isFinite(planner.maeMinutes) && planner.maeMinutes >= 0 ? Math.min(planner.maeMinutes, 10080) : null,
+      evDelta: Number.isFinite(planner.evDelta) ? Math.max(-1e6, Math.min(1e6, planner.evDelta)) : null
     } : null,
     plannerHistory: (() => {
       if (!Array.isArray(plannerHistory)) return [];
@@ -222,7 +222,7 @@ function appendRecoveryHistory(history, entry, maxMs = 600000) {
 }
 function recoveryStats(history) {
   const values = (Array.isArray(history) ? history : [])
-    .map(r => r && r.recoveryMs).filter(v => Number.isFinite(v) && v >= 0).sort((a, b) => a - b);
+    .map(r => r && r.recoveryMs).filter(v => Number.isFinite(v) && v >= 0 && v <= 600000).sort((a, b) => a - b);
   if (!values.length) return { count: 0, p50Ms: null, maxMs: null };
   return { count: values.length, p50Ms: values[Math.floor((values.length - 1) / 2)], maxMs: values[values.length - 1] };
 }
@@ -266,7 +266,7 @@ function extensionIdFromKey(key) {
  * does not cry wolf. Needs at least 4 samples. */
 function recoveryTrend(history, { minWarnMs = 60000, now = Date.now() } = {}) {
   const values = (Array.isArray(history) ? history : [])
-    .filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0
+    .filter(r => r && Number.isFinite(r.recoveryMs) && r.recoveryMs >= 0 && r.recoveryMs <= 1800000
       && !(Number.isFinite(r.at) && r.at - now > 300000))
     .sort((a, b) => (a.at || 0) - (b.at || 0))
     .map(r => r.recoveryMs);
@@ -350,7 +350,7 @@ function opsHealthSummary(ops) {
   if (o.spawnError) issues.push('spawn lỗi ' + String(o.spawnError).slice(0, 40));
   if (issues.length) return { level: 'bad', line: issues.join(' · ') };
   const warns = [];
-  if (o.opsWriteFailures !== 0 && Number.isFinite(o.opsWriteFailures)) warns.push('ghi ops-status fail ' + o.opsWriteFailures + ' lần');
+  if (o.opsWriteFailures !== 0 && Number.isFinite(o.opsWriteFailures)) warns.push('ghi ops-status fail ' + Math.max(-1000, Math.min(1000, o.opsWriteFailures)) + ' lần');
   const pendingAt = o.pending ? Date.parse(o.pending.at || '') : NaN;
   if (Number.isFinite(pendingAt) && Number.isFinite(o.now) && pendingAt - o.now > 3600000) {
     warns.push('pending từ tương lai — đồng hồ máy lệch');
@@ -365,10 +365,10 @@ function opsHealthSummary(ops) {
   if (Number.isFinite(o.updateCycleMs) && (o.updateCycleMs > 300000 || o.updateCycleMs < 0)) warns.push('updateCycle ' + Math.round(o.updateCycleMs / 1000) + 's');
   const stats = recoveryStats(o.recoveryHistory);
   if (stats.count && stats.maxMs > 120000) warns.push('recovery max ' + Math.round(stats.maxMs / 1000) + 's');
-  if (o.planner && !plannerLiveDecision(o.planner).enable) {
-    warns.push('planner chưa live: ' + plannerLiveDecision(o.planner).reasons[0]);
+  if (o.planner && !plannerLiveDecision({ ...o.planner, now: o.now }).enable) {
+    warns.push('planner chưa live: ' + plannerLiveDecision({ ...o.planner, now: o.now }).reasons[0]);
   } else if (o.planner && Array.isArray(o.plannerHistory) && o.plannerHistory.length
-      && !plannerReadyStreak(o.plannerHistory).ready) {
+      && !plannerReadyStreak(o.plannerHistory, 180000, o.now).ready) {
     warns.push('planner chờ streak 3 phút');
   }
   if (warns.length) return { level: 'warn', line: warns.join(' · ') };

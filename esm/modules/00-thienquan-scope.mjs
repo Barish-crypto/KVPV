@@ -164,7 +164,7 @@ export function initialize(){
        (W._Ba?._$a?.SceneUtil?.isCommonScene!==true&&stamp-insideAt<=60000));
     const inside=proven||stickyInside;
 
-    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,insideAgeMs:insideMap?stamp-insideAt:null,proofAgeMs:lastStageProof?Date.now()-lastStageProof.at:null};
+    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
 
   }catch(e){return {inside:false,error:String(e)};}}
 __esmLocal1=status;

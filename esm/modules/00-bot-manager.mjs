@@ -553,6 +553,8 @@ function shadowRemainingWork(remaining, options = {}) {
         // Round 76: excluded (manual-only/safety) copy wins over a
         // deferred/blocking copy of the same job.
         if (kept && ((state === 'excluded' && kept.releaseMs !== null) || item?.policyAllowed === false || (item?.attemptsLeft != null && Number(item.attemptsLeft) <= 0))) kept.policyAllowed = false;
+        if (kept && typeof item?.rank === 'number' && Number.isFinite(item.rank))
+          kept.rank = Math.min(kept.rank, Math.max(0, Math.min(50, item.rank)));
         if (kept && estimate) {
           if (Number(estimate.deadlineMs) > 0 &&
               (kept.deadlineMs === null || estimate.deadlineMs < kept.deadlineMs))
@@ -561,23 +563,26 @@ function shadowRemainingWork(remaining, options = {}) {
             kept.expectedValue = Number(estimate.expectedValue);
           if (Number(estimate.durationMs) > 0)
             kept.durationMs = Number(estimate.durationMs);
+          if (Number(estimate.travelMs) > 0)
+            kept.travelMs = Number(estimate.travelMs);
         }
         continue;
       }
       seenJobIds.add(`${source}:${id}`);
       if (estimate) estimated++;
+      const rawRank = item?.rank ?? estimate?.rank;
+      const jobRank = (rawRank != null && Number.isFinite(Number(rawRank)))
+        ? Math.max(0, Math.min(50, Number(rawRank))) : (rankBySource[source] ?? 50);
       jobs.push({
         id: `${source}:${id}`,
-        tier: 1,
-        rank: (item?.rank ?? estimate?.rank) != null && Number.isFinite(Number(item?.rank ?? estimate?.rank))
-          ? Number(item?.rank ?? estimate?.rank) : (rankBySource[source] ?? 50),
+        tier: 1, rank: jobRank,
         durationMs: Number(estimate?.durationMs) || 300000,
         travelMs: Number(estimate?.travelMs) || 0,
         expectedValue: Number(estimate?.expectedValue) || 1,
         // Live planner round 48: daily/quest jobs default to the
         // 05:00 VN reset deadline so EDF urgency is real, not null.
         deadlineMs: Number(estimate?.deadlineMs) ||
-          ((rankBySource[source] ?? 50) === 30
+          (jobRank === 30
             ? (Math.floor((now + 7200000) / 86400000) + 1) * 86400000 - 7200000
             : null),
         releaseMs: state === 'deferred' ? Number(item?.nextAt) || null : null,
@@ -725,10 +730,10 @@ function contextSummary(ctx={}){try{
   const work=(Array.isArray(ctx.remainingWork)?ctx.remainingWork:[]).filter(w=>{try{return !!w&&w.id!=null;}catch(e){return false;}});
   const halt=!!(ctx.risk&&ctx.risk.spendHalt);const altOff=ctx.team&&(ctx.team.altOnline===false||ctx.team.mainOnline===false);const bagFull=ctx.character&&Number.isFinite(ctx.character.bagFree)&&ctx.character.bagFree<=5;const dead=ctx.character&&(ctx.character.dead||ctx.character.hp===0);const mapUnknown=ctx.map&&(ctx.map.known===false||ctx.map.unknown);const actionable=dead?[]:work.filter(w=>w&&w.actionable!==false&&w.policyAllowed!==false&&!(halt&&w.cost>0)&&!(altOff&&w.needsPair)&&!(mapUnknown&&w.id==='farm')&&!(Number.isFinite(w.attemptsLeft)&&w.attemptsLeft<=0)&&!(Number.isFinite(w.releaseMs)&&Number.isFinite(ctx.now)&&w.releaseMs>ctx.now)&&!(Number.isFinite(w.deadlineMs)&&Number.isFinite(ctx.now)&&w.deadlineMs<ctx.now)&&!w.manualOnly&&!w.noTouch);
   const next=[...actionable].sort((a,b)=>(((bagFull&&a.id==='smelt')?7:(Number.isFinite(a.rank)?Math.max(0,Math.min(50,a.rank)):50))-((bagFull&&b.id==='smelt')?7:(Number.isFinite(b.rank)?Math.max(0,Math.min(50,b.rank)):50)))||(Number.isFinite(b.ev)?b.ev:0)-(Number.isFinite(a.ev)?a.ev:0))[0]||null;
-  return {layers:CONTEXT_LAYERS,present,missing,coverage:present.length/CONTEXT_LAYERS.length,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',ageMs:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:null,stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?(ctx.now-ctx.capturedAt<0||ctx.now-ctx.capturedAt>60000):null,actionableCount:actionable.length,waitingCount:work.filter(w=>w.actionable===false).length,evTotal:Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100,learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null,trust:(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low',
+  return {layers:CONTEXT_LAYERS,present,presentCount:present.length,missing,missingCount:missing.length,coverage:Math.round(present.length/CONTEXT_LAYERS.length*100)/100,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',ageMs:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:null,stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?(ctx.now-ctx.capturedAt<0||ctx.now-ctx.capturedAt>60000):null,actionableCount:actionable.length,waitingCount:work.filter(w=>w.actionable===false).length,evTotal:Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100,learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null,trust:(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low',
     next:next?{id:next.id??null,rank:Number.isFinite(next.rank)?Math.max(0,Math.min(50,next.rank)):50,ev:next.ev??null}:null,
-    summary:`ctx ${present.length}/7 next=${next?String(next.id).slice(0,32):'none'} act=${actionable.length} wait=${work.filter(w=>w.actionable===false).length} ev=${Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100} age=${Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:'?'} trust=${(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low'}`.slice(0,120),waiting:work.filter(w=>w&&w.actionable===false).map(w=>({id:w.id==null?null:String(w.id).slice(0,64),reason:String(w.reason??'waiting').slice(0,64)})).slice(0,8)};
-}catch(e){return{layers:CONTEXT_LAYERS,present:[],missing:[...CONTEXT_LAYERS],coverage:0,workState:'unknown',stale:null,learningOk:null,trust:'low',next:null,summary:'ctx 0/7 next=none trust=low',waiting:[]};}
+    summary:`ctx ${present.length}/7 next=${next?String(next.id).slice(0,32):'none'} act=${actionable.length} wait=${work.filter(w=>w.actionable===false).length} ev=${Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100} miss=${missing.length} age=${Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:'?'} trust=${(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low'}`.slice(0,120),waiting:work.filter(w=>w&&w.actionable===false).map(w=>({id:w.id==null?null:String(w.id).slice(0,64),reason:String(w.reason??'waiting').slice(0,64)})).slice(0,8)};
+}catch(e){return{layers:CONTEXT_LAYERS,present:[],presentCount:0,missing:[...CONTEXT_LAYERS],missingCount:CONTEXT_LAYERS.length,coverage:0,workState:'unknown',stale:null,learningOk:null,trust:'low',next:null,ageMs:null,actionableCount:0,waitingCount:0,evTotal:0,summary:'ctx 0/7 next=none act=0 wait=0 ev=0 miss=7 age=? trust=low',waiting:[]};}
 }
 
 function liveRemainingWork(remaining, options = {}) {
@@ -1059,7 +1064,7 @@ function release(resource, file, generation = null) {
 }
 function holder(resource) {
   const current = liveLease(String(resource ?? '').trim(), Date.now());
-  return current ? {...current, expiresInMs: Math.max(0, current.until - Date.now())} : null;
+  return current ? {...current, expiresInMs: Math.min(Math.max(0, current.until - Date.now()), 86400000)} : null;
 }
 // May `file` act on `resource` now? Yes when free, held by itself, or its
 // P1 rank outranks the holder (it will preempt on acquire). Otherwise the
@@ -1096,7 +1101,7 @@ function leaseStatus() {
   for (const name of [...leases.keys()]) {
     const current = liveLease(name, now);
     if (current) out[name] = {file: current.file, tier: current.tier,
-      generation: current.generation, expiresInMs: Math.max(0, current.until - now)};
+      generation: current.generation, expiresInMs: Math.min(Math.max(0, current.until - now), 86400000)};
   }
   return out;
 }
@@ -1106,7 +1111,7 @@ function waiterStatus() {
     if (now - w.lastSeen > WAITER_CREDIT_MS) continue;
     const split = key.indexOf('|');
     out.push({resource: key.slice(0, split), file: key.slice(split + 1),
-      waitMs: Math.max(0, now - w.since), lastSeenAgoMs: Math.max(0, now - w.lastSeen)});
+      waitMs: Math.min(Math.max(0, now - w.since), 86400000), lastSeenAgoMs: Math.min(Math.max(0, now - w.lastSeen), 86400000)});
   }
   out.sort((a, b) => b.waitMs - a.waitMs);
   return out.slice(0, 20);
@@ -1545,7 +1550,7 @@ function healthSweep(now = Date.now()) {
 function healthStatus() {
   const now = Date.now();
   return [...health.values()].map(entry => ({file: entry.file, staleMs: entry.staleMs,
-    beatAgeMs: Math.max(0, now - entry.lastBeatAt), restarts: entry.restarts,
+    beatAgeMs: Math.min(Math.max(0, now - entry.lastBeatAt), 86400000), restarts: entry.restarts,
     failures: entry.failures, lastRestartAt: entry.lastRestartAt,
     backoffMs: Math.max(0, entry.backoffUntil - now), lastError: entry.lastError}));
 }

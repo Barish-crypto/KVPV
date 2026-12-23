@@ -934,6 +934,56 @@ function classify(harness, snapshot) {
   if (/farm_lease_stolen|supervisor_steals_farm|misc_preempts_farm/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'farm_lease_stolen',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Supervisor hold invariant: supervisor rank45 holds cast vs
+  // misc50; misc yields to farm40.
+  if (/supervisor_lease_stolen|misc_steals_supervisor|misc_blocks_farm/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'supervisor_lease_stolen',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Equal-rank flap invariant: equal-rank challenger must lose
+  // steal attempts; holder stable anti-flap.
+  if (/equal_rank_steal|holder_flap_equal|challenger_wins_equal/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'equal_rank_flap',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Stale farm safety invariant: stale farm lease strange map,
+  // safety rank0 preempts to exit.
+  if (/stale_farm_blocks_safety|safety_cannot_exit_strange|farm_lease_strange_stuck/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'stale_farm_blocks_safety',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Manual safety invariant: manual-only excluded + safety over
+  // event; neither may be scheduled past the other.
+  if (/manual_over_safety|event_over_safety_manual|manual_scheduled_safety/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'manual_safety_conflict',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Safety reacquire invariant: safety preempts event, event
+  // reacquires after release without shuttle.
+  if (/safety_event_shuttle|event_no_reacquire|safety_release_flap/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'safety_event_shuttle',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Manual high EV invariant: manual-only high EV excluded
+  // while event runs.
+  if (/manual_high_ev_scheduled|manual_in_plan_event|manual_next_high_ev/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'manual_high_ev_scheduled',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Weak signal invariant: progressing farm, red-dot+supervisor
+  // together must not pull off spot; only higher rank.
+  if (/weak_signal_pull_progressing|reddot_supervisor_abandon|progressing_farm_pulled_weak/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'weak_signal_pull_progressing',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Cast no progress invariant: casting alone no HP/kill/target
+  // progress 30s is stall, not progressing.
+  if (/cast_only_progressing|casting_counts_progress|no_hp_progress_holds/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'cast_only_progressing',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // HP slow shield invariant: HP dropping slowly/shield warn
+  // stallRisk>25/imminent>28, never cut dropping boss.
+  if (/slow_hp_cut|shield_phase_cut_early|dropping_boss_stall_cut/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'slow_hp_cut',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Blind exit invariant: no blind-exit while monsters alive
+  // and casting recently; lastLiveAt every tick.
+  if (/blind_exit_monsters_alive|exit_recent_cast|lastlive_faked_expiry/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'blind_exit_monsters_alive',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

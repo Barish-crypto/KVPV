@@ -3222,3 +3222,143 @@ test('qa round190: farm holds scene is fine', () => {
     assert.ok(!kinds.includes('farm_lease_stolen'), kinds.join(','));
   }
 });
+
+test('qa round191: supervisor lease stolen is caught', () => {
+  for (const lastReason of ['supervisor_lease_stolen', 'misc_steals_supervisor', 'misc_blocks_farm']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('supervisor_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round191: supervisor holds cast is fine', () => {
+  for (const lastReason of ['supervisor_holds_cast', 'misc_yields_farm', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('supervisor_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round192: equal rank flap is caught', () => {
+  for (const lastReason of ['equal_rank_steal', 'holder_flap_equal', 'challenger_wins_equal']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('equal_rank_flap'), kinds.join(','));
+  }
+});
+
+test('qa round192: holder stable is fine', () => {
+  for (const lastReason of ['holder_stable_20', 'challenger_loses_equal', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('equal_rank_flap'), kinds.join(','));
+  }
+});
+
+test('qa round193: stale farm blocks safety is caught', () => {
+  for (const lastReason of ['stale_farm_blocks_safety', 'safety_cannot_exit_strange', 'farm_lease_strange_stuck']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('stale_farm_blocks_safety'), kinds.join(','));
+  }
+});
+
+test('qa round193: safety exits strange is fine', () => {
+  for (const lastReason of ['safety_preempts_stale_farm', 'exit_unknown_mission', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('stale_farm_blocks_safety'), kinds.join(','));
+  }
+});
+
+test('qa round194: manual safety conflict is caught', () => {
+  for (const lastReason of ['manual_over_safety', 'event_over_safety_manual', 'manual_scheduled_safety']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('manual_safety_conflict'), kinds.join(','));
+  }
+});
+
+test('qa round194: manual excluded safety first is fine', () => {
+  for (const lastReason of ['manual_excluded', 'safety_over_event', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('manual_safety_conflict'), kinds.join(','));
+  }
+});
+
+test('qa round195: safety event shuttle is caught', () => {
+  for (const lastReason of ['safety_event_shuttle', 'event_no_reacquire', 'safety_release_flap']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('safety_event_shuttle'), kinds.join(','));
+  }
+});
+
+test('qa round195: event reacquires is fine', () => {
+  for (const lastReason of ['event_reacquires_scene', 'safety_preempts_event', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('safety_event_shuttle'), kinds.join(','));
+  }
+});
+
+test('qa round196: manual high ev scheduled is caught', () => {
+  for (const lastReason of ['manual_high_ev_scheduled', 'manual_in_plan_event', 'manual_next_high_ev']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('manual_high_ev_scheduled'), kinds.join(','));
+  }
+});
+
+test('qa round196: manual excluded event runs is fine', () => {
+  for (const lastReason of ['manual_excluded_high_ev', 'event_runs_manual_out', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('manual_high_ev_scheduled'), kinds.join(','));
+  }
+});
+
+test('qa round197: weak signal pull progressing is caught', () => {
+  for (const lastReason of ['weak_signal_pull_progressing', 'reddot_supervisor_abandon', 'progressing_farm_pulled_weak']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('weak_signal_pull_progressing'), kinds.join(','));
+  }
+});
+
+test('qa round197: progressing farm holds is fine', () => {
+  for (const lastReason of ['progressing_farm_holds', 'daily_pulls_progressing', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('weak_signal_pull_progressing'), kinds.join(','));
+  }
+});
+
+test('qa round198: cast only progressing is caught', () => {
+  for (const lastReason of ['cast_only_progressing', 'casting_counts_progress', 'no_hp_progress_holds']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('cast_only_progressing'), kinds.join(','));
+  }
+});
+
+test('qa round198: real progress holds is fine', () => {
+  for (const lastReason of ['hp_below_lowest', 'kill_target_change', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('cast_only_progressing'), kinds.join(','));
+  }
+});
+
+test('qa round199: slow hp cut is caught', () => {
+  for (const lastReason of ['slow_hp_cut', 'shield_phase_cut_early', 'dropping_boss_stall_cut']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('slow_hp_cut'), kinds.join(','));
+  }
+});
+
+test('qa round199: shield warn only is fine', () => {
+  for (const lastReason of ['stall_risk_warn', 'stall_imminent_warn', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('slow_hp_cut'), kinds.join(','));
+  }
+});
+
+test('qa round200: blind exit monsters alive is caught', () => {
+  for (const lastReason of ['blind_exit_monsters_alive', 'exit_recent_cast', 'lastlive_faked_expiry']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('blind_exit_monsters_alive'), kinds.join(','));
+  }
+});
+
+test('qa round200: hold while alive casting is fine', () => {
+  for (const lastReason of ['hold_monsters_alive_casting', 'exit_truly_empty_20s', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('blind_exit_monsters_alive'), kinds.join(','));
+  }
+});

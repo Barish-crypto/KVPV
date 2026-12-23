@@ -873,3 +873,30 @@ test('clockSkewMs feed', () => {
 test('domainsCount feed', () => {
   assert.equal(L.plannerFeed([]).domainsCount, 6);
 });
+
+test('activeDomains feed', () => {
+  assert.ok(L.plannerFeed([]).activeDomains>=0);
+});
+
+test('domainCoverage feed', () => {
+  const v=L.plannerFeed([]).domainCoverage;
+  assert.ok(v>=0&&v<=1);
+});
+
+test('completeness feed', () => {
+  const v=L.plannerFeed([]).completeness;
+  assert.ok(v===null||(v>=0&&v<=1));
+});
+
+test('anomaliesCount feed', () => {
+  assert.ok(L.plannerFeed([]).anomaliesCount>=0);
+});
+
+test('mapKnown feed', () => {
+  assert.equal(typeof L.plannerFeed([]).mapKnown, 'boolean');
+});
+
+test('level feed', () => {
+  const v=L.plannerFeed([]).level;
+  assert.ok(v===null||Number.isFinite(v));
+});

@@ -1261,3 +1261,43 @@ test('context: summary age', () => {
   assert.ok(bm.contextSummary({capturedAt:1000,now:3000}).summary.includes('age=2000'));
   assert.ok(bm.contextSummary({}).summary.includes('age=?'));
 });
+
+test('context: catch age null', () => {
+  const r=bm.contextSummary(null);
+  assert.equal(r.ageMs,null);
+  assert.ok(r.summary.includes('age=?'));
+});
+
+test('context: catch totals zero', () => {
+  const r=bm.contextSummary(null);
+  assert.equal(r.actionableCount,0);
+  assert.equal(r.waitingCount,0);
+  assert.equal(r.evTotal,0);
+});
+
+test('context: catch summary totals', () => {
+  const r=bm.contextSummary(null);
+  assert.ok(r.summary.includes('act=0 wait=0 ev=0'));
+});
+
+test('context: coverage rounded', () => {
+  assert.equal(bm.contextSummary({character:{}}).coverage,0.14);
+});
+
+test('context: summary miss', () => {
+  assert.ok(bm.contextSummary({character:{}}).summary.includes('miss=6'));
+});
+
+test('context: catch miss', () => {
+  assert.ok(bm.contextSummary(null).summary.includes('miss=7'));
+});
+
+test('context: missingCount', () => {
+  assert.equal(bm.contextSummary({character:{}}).missingCount,6);
+  assert.equal(bm.contextSummary(null).missingCount,7);
+});
+
+test('context: presentCount', () => {
+  assert.equal(bm.contextSummary({character:{}}).presentCount,1);
+  assert.equal(bm.contextSummary(null).presentCount,0);
+});

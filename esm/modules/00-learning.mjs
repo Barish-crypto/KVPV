@@ -586,7 +586,13 @@ export function initialize(){
      ` · hist ${S.perceptionHistory.length}`+
      (S.enabled?' · on':' · OFF')+
      ` · skew ${clockSkewMs()??'na'}`+
-     ` · dom ${DOMAINS.size}`;
+     ` · dom ${DOMAINS.size}`+
+     ` · abd ${Object.keys(Object.values(S.arms).reduce((m,a)=>{m[a.domain]=1;return m;},{})).length}`+
+     ` · cov ${(Object.keys(Object.values(S.arms).reduce((m,a)=>{m[a.domain]=1;return m;},{})).length/DOMAINS.size).toFixed(2)}`+
+     ` · comp ${S.perception?.completeness??'na'}`+
+     ` · anom ${(S.perception?.anomalies||[]).length}`+
+     ` · map ${S.perception?.mapId??'na'}`+
+     ` · lv ${S.perception?.level??'na'}`;
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -731,6 +737,12 @@ export function initialize(){
      enabled:S.enabled,
      clockSkewMs:clockSkewMs(),
      domainsCount:DOMAINS.size,
+     activeDomains:Object.keys(Object.values(S.arms).reduce((m,a)=>{m[a.domain]=1;return m;},{})).length,
+     domainCoverage:Object.keys(Object.values(S.arms).reduce((m,a)=>{m[a.domain]=1;return m;},{})).length/DOMAINS.size,
+     completeness:S.perception?.completeness??null,
+     anomaliesCount:(S.perception?.anomalies||[]).length,
+     mapKnown:S.perception?.mapId!=null,
+     level:S.perception?.level??null,
      trustFlapping:S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      volatileArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
      evSpread:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);

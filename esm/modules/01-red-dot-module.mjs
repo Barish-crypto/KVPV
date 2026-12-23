@@ -5481,6 +5481,12 @@ export function initialize() {
       if (F.attempted !== clock.key) { F.attempted = clock.key; F.attempts = 0; F.nextRetry = 0; }
       if (F.attempts >= 6) { F.reason = 'frontline_entry_retry_limit'; return; }
       if (Date.now() < F.nextRetry) { F.reason = 'frontline_entry_backoff'; return; }
+      // Live 2026-12-23 12:20: bot stayed in TQ, never entered frontline.
+      // blessingContext requires non-far-ring but nobody exited TQ for the
+      // event. Exit the far ring first, entry follows on common scene.
+      if (inFarRing()) { const exit = W._Ba?._$a?._Gr?.ins?.exitDungeon;
+        if (typeof exit === 'function' && Date.now() - Number(F.farExitAt || 0) > 10000) { F.farExitAt = Date.now(); try { exit.call(W._Ba._$a._Gr.ins); } catch (e) { S.lastError = String(e); } }
+        F.blocking = true; F.reason = 'exiting_far_ring_for_frontline'; return; }
       if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true || !blessingContext('tientuyen')) { F.reason = 'waiting_safe_context'; return; }
       const states = [boss?.getCpSceneStateByType?.(21), boss?.getCpSceneStateByType?.(68)];
       const ready = states.find(__captureESMFunction((__esmLocal296 = (s => s && Number(s[2]) === 2 && Boolean(s[7]))), ""));

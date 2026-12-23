@@ -4210,7 +4210,7 @@ __esmLocal187=settle;
 
   function expire(){const t=nowMs();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;ST.unconfirmedById[c.id]=(ST.unconfirmedById[c.id]||0)+1;if(c.id>=1001&&c.id<=1008){bump('thSeen');thReject(c.id,numOr(c.time,t));if(numOf(ST.thAnimId)===c.id&&ST.thAnimConfirmed!==true)thAnimClear();}const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
 
-      if(c.mixedBasic&&!c.metricsInterrupted&&c.targetId===identity(ST.target)&&!tqFive?.active()){mixed.unconfirmed++;if(mixed.hits===0&&mixed.unconfirmed>=3&&!mixed.suspended){mixed.suspended=true;mixed.suspendedAt=Date.now();mixed.wantBasic=false;note('BASIC-SUSPENDED',{reason:'three_unconfirmed_basic_results',bossId:c.targetId});}}
+      if(c.mixedBasic&&!c.metricsInterrupted&&c.targetId===identity(ST.target)&&!tqFive?.active()){mixed.unconfirmed++;if(mixed.hits===0&&mixed.unconfirmed>=3&&!mixed.suspended){mixed.suspended=true;mixed.suspendedAt=nowMs();mixed.wantBasic=false;note('BASIC-SUSPENDED',{reason:'three_unconfirmed_basic_results',bossId:c.targetId});}}
 
       settle(c,false);}}
 __esmLocal188=expire;
@@ -4265,7 +4265,7 @@ __esmLocal194=basicPendingBlocks;
     // catalogBasicId is a pure range check and is also the cheapest operand, so
     // it goes first: a basic row then short-circuits before the status read. The
     // boolean result is identical to the old order, only the cost changes.
-    if(!transformSkill&&!catalogBasicId(numOf(id))&&(thMode??tianQuanThMode())&&(!isTuyetHocSkill(numOf(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&numOf(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!hasId(tqFive.ids(),numOf(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(mixed.suspended&&Date.now()-Number(mixed.suspendedAt||0)>=30000){mixed.suspended=false;mixed.unconfirmed=0;mixed.wantBasic=true;note('BASIC-SUSPEND-EXPIRED',{reason:'suspend_ttl_30s'});}if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&(hasRowId(role().s?._rtt,numOf(id))||hasRowId(role().s?._wet,numOf(id)))&&
+    if(!transformSkill&&!catalogBasicId(numOf(id))&&(thMode??tianQuanThMode())&&(!isTuyetHocSkill(numOf(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&numOf(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!hasId(tqFive.ids(),numOf(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(mixed.suspended&&nowMs()-Number(mixed.suspendedAt||0)>=30000){mixed.suspended=false;mixed.unconfirmed=0;mixed.wantBasic=true;note('BASIC-SUSPEND-EXPIRED',{reason:'suspend_ttl_30s'});}if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&(hasRowId(role().s?._rtt,numOf(id))||hasRowId(role().s?._wet,numOf(id)))&&
 
     !(()=>{for(const c of ST.casts)
       if(!c.used&&c.basicCast&&basicPendingBlocks(c)&&c.id===numOf(id)&&c.targetId===identity(role().c?.target)&&c.scene===scene()&&nowMs()-c.time<=CFG.castTtlMs)return true;
