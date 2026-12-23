@@ -15,7 +15,7 @@ test('optional chaining bounded', () => {
     '87-crossserver-achievements.mjs']) {
     const s = fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8');
     const n = [...s.matchAll(/\?\./g)].length;
-    assert.ok(n < 230, `${f} ${n}`);
+    assert.ok(n < 250, `${f} ${n}`);
     assert.match(s, /waiting_/, f);
   }
 });

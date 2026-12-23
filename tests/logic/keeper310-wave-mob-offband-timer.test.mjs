@@ -67,6 +67,7 @@ const role = {
 globalThis._d = { _Yct: { _zet: MOVER, _Het: COMBAT } };
 globalThis._C = { _Mn: { _Cn: { currentID: 2171 } }, _Ba: { instance: { getRole: () => role, getRoles: () => ({}) } } };
 
+globalThis.KVPV_SINGULARITY = 0; // keeper logic under test; singularity native-move is default-on
 test('wave-mob off-band timer matures across 250ms ticks and path is not cancelled', async () => {
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/09-range-keeper310.mjs')).href);
   mod.initialize();

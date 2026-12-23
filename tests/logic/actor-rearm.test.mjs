@@ -59,6 +59,7 @@ function resetActor() {
 }
 globalThis._C = { _Mn: { _Cn: { currentID: 1000 } }, _Ba: { instance: { getRole: () => null } } };
 
+globalThis.KVPV_SINGULARITY = 0; // keeper logic under test; singularity native-move is default-on
 test('24 summon boss: actor mismatch pauses, owned actor resumes, halt never acts', async () => {
   resetActor(); scene = sceneStub(); globalThis.KVPV.core.scene = scene; stage.auto = true;
   globalThis.KVPV_BEAST_ISLAND = { status: () => ({ bossLevel: 100 }) };

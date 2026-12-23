@@ -646,8 +646,8 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  // 14:12 integration: 70 ids (+5150/5151/5153 curLv sweep lane4)
-  assert.ok(ids.size <= 70, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  // 17:12 integration: 78 ids (+5154-5161 sweep lane4; 14:12: 70)
+  assert.ok(ids.size <= 78, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -799,8 +799,8 @@ test('notify listener sites bounded against broadcast cap', () => {
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  // 14:12: 88 sites (+3 curLv sweep lane4)
-  assert.ok(sites <= 88, `notify.on sites ${sites}`);
+  // 17:12: 96 sites (+8 sweep lane4; 14:12: 88)
+  assert.ok(sites <= 96, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {

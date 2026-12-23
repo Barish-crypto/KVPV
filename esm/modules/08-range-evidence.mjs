@@ -4752,7 +4752,6 @@ __esmLocal228=burstCast;
 __esmLocal236=thGapCast;
 
   function fastCast(r,options={}){
-    if(singularity()){reason('singularity_native_cast');return;}
     if(!castBudgetOk(false)){reason('cast_rate_cap');return;}
 
     // Ring recovery used to return before this call, so Linh Lung / Phù Văn
@@ -5892,7 +5891,7 @@ __esmLocal266=bind;
   W.KVPV_CAST_STALL_BOT={status:castStallBotStatus,trigger:(reason='manual')=>{const delegated=W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'cast-stall.recover',reason});return delegated?.ok===true?delegated:handleCastStallBot({kind:'recover',reason});}};
   try{W.KVPV_BOT_MANAGER?.register?.({id:'cast-stall-bot',role:'cast-stall',owns:['cast-stall.detect','cast-stall.recover','cast-stall.status'],capacity:1,minIntervalMs:1500,handle:handleCastStallBot});}catch(_){}
 
-  function tick(){if(!ST.running)return;if(singularity()){reason('singularity_native_cast');return;}
+  function tick(){if(!ST.running)return;
     // Bounded error backoff: a persistently throwing tick must not
     // rethrow at scan cadence (~10ms) forever; escalate 1s->30s cap.
     if(ST.errorRetryAt&&nowMs()<ST.errorRetryAt)return;

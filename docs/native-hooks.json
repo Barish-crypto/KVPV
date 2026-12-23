@@ -5,7 +5,7 @@
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
-      "refs": 385,
+      "refs": 379,
       "files": [
         "00-account-policy.mjs",
         "00-bot-manager.mjs",
@@ -899,5 +899,5 @@
       ]
     }
   ],
-  "totalRefs": 3154
+  "totalRefs": 3148
 }

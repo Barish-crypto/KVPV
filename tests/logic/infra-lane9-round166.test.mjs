@@ -11,5 +11,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 test('Health family bounded', () => {
   const src = fs.readFileSync(path.join(ROOT, 'esm/modules/00-bot-manager.mjs'), 'utf8');
-  assert.match(src, /health\.size >= 32/);
+  assert.match(src, /health\.size >= 160/);
 });
