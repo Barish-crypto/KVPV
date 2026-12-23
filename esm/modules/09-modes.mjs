@@ -130,7 +130,7 @@ export function initialize(){
   const startsStr=(v,pre)=>v?.startsWith(pre);
   const defineProp=(o,k,d)=>Object.defineProperty(o,k,d);
   const descOf=(o,k)=>Object.getOwnPropertyDescriptor(o,k);
-  const hasOwn=(o,k)=>Object.prototype.hasOwnProperty.call(o,k);
+  const hasOwn=(o,k)=>Object.hasOwn(o,k);
   const deleteProp=(o,k)=>delete o[k];
   const storeSet=(k,v)=>W.sessionStorage?.setItem?.(k,v);
   const storeGet=k=>W.sessionStorage?.getItem?.(k);
@@ -138,6 +138,7 @@ export function initialize(){
   const shiftList=list=>list.shift();
   const copyObj=o=>({...o});
   const applyFn=(fn,self,args)=>fn.apply(self,args);
+  const errStr=e=>strRaw(e?.message||e);
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
@@ -482,7 +483,7 @@ __esmLocal5=guardEntryMove;
       rearmFarRing('tower/'+key,'tower_handoff');
       rearmFarSkillPackage(scope);
 
-    }catch(e){S.lastError=strRaw(e?.message||e);log('TOWER-HANDOFF-BLOCKED',S.lastError);}
+    }catch(e){S.lastError=errStr(e);log('TOWER-HANDOFF-BLOCKED',S.lastError);}
 
   }
 __esmLocal7=syncTowerBoss;
@@ -550,7 +551,7 @@ __esmLocal7=syncTowerBoss;
       rearmFarRing('tq/'+key,'tq_handoff');
       rearmFarSkillPackage(scope);
 
-    }catch(e){S.lastError=strRaw(e?.message||e);log('TQ-HANDOFF-BLOCKED',S.lastError);}
+    }catch(e){S.lastError=errStr(e);log('TQ-HANDOFF-BLOCKED',S.lastError);}
 
   }
 __esmLocal8=syncTianQuanBoss;
@@ -648,7 +649,7 @@ __esmLocal8=syncTianQuanBoss;
       const z=inspect(),tower=false;
       if(z.long?.running!==true||(!tower&&z.auto?.enabled===false&&z.auto?.lastMode==='session-unavailable'&&!z.boss?.running)){
 
-        log('AUTO-RESUME','Khôi phục bộ đánh trong map sau khi gián đoạn');try{start(scopedMode);}catch(e){S.lastError=strRaw(e?.message||e);S.reason=S.lastError;}return;
+        log('AUTO-RESUME','Khôi phục bộ đánh trong map sau khi gián đoạn');try{start(scopedMode);}catch(e){S.lastError=errStr(e);S.reason=S.lastError;}return;
 
       }
 
@@ -666,13 +667,13 @@ __esmLocal8=syncTianQuanBoss;
 
       if(evidence?.running&&((evidence.confirmedSkillCount??lenOf(evidence.confirmedSkills??evidence.confirmedOver300??[]))===0)){
 
-        log('RESCAN','Boss hiện tại chưa có chiêu xác nhận');try{start(MODE.BOSS_SKILL_SCAN);}catch(e){S.lastError=strRaw(e?.message||e);S.reason=S.lastError;}return;
+        log('RESCAN','Boss hiện tại chưa có chiêu xác nhận');try{start(MODE.BOSS_SKILL_SCAN);}catch(e){S.lastError=errStr(e);S.reason=S.lastError;}return;
 
       }
 
     }
 
-    if(S.mode===MODE.OFF&&W._Ba?._rJ?._O$?.ins?.isDead!==true){try{start(scopedMode);}catch(e){S.lastError=strRaw(e?.message||e);S.reason=S.lastError;}}
+    if(S.mode===MODE.OFF&&W._Ba?._rJ?._O$?.ins?.isDead!==true){try{start(scopedMode);}catch(e){S.lastError=errStr(e);S.reason=S.lastError;}}
 
     // Far-ring liveness must not depend on KVPV_MODE still being non-OFF.
     // Another force-enabled sender can stop the shared mode; the watchdog
@@ -732,10 +733,10 @@ __esmLocal10=watchMap;
       try{
         const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
         if(hr?.running)__callKVPV2('Far-ring target generation change');
-      }catch(error){S.lastError=strRaw(error?.message||error);}
+      }catch(error){S.lastError=errStr(error);}
     }
     try{user.selectTar(1,-1);log('FAR-TARGET-SEARCH',strRaw(scope.kind)+'/'+strRaw(reason||'no_eligible_target'));}
-    catch(error){S.lastError=strRaw(error?.message||error);log('FAR-TARGET-ERROR',S.lastError);}
+    catch(error){S.lastError=errStr(error);log('FAR-TARGET-ERROR',S.lastError);}
     S.reason='Far ring: đang chọn lại Boss';
     return true;
   }
@@ -783,7 +784,7 @@ __esmLocal10=watchMap;
       if(applied?.applied===false)throwErr('skill package: '+applied.reason);
       if(isArr(actions))pushTo(actions,'skill_package_rearm');
       return true;
-    }catch(error){S.lastError=strRaw(error?.message||error);if(isArr(actions))pushTo(actions,'skill_profile_error');return false;}
+    }catch(error){S.lastError=errStr(error);if(isArr(actions))pushTo(actions,'skill_profile_error');return false;}
   }
 
   // One bounded scene recovery per frozen stage identity. The exit ladder can
@@ -803,7 +804,7 @@ __esmLocal10=watchMap;
     const bossless=tqNow?.inside===true&&numOf(tqNow?.type)===35&&
       tqNow?.stageBossMatches===false;
     try{recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.(reason,bossless?{bossless:true}:undefined);}
-    catch(error){S.lastError=strRaw(error?.message||error);}
+    catch(error){S.lastError=errStr(error);}
     const detail=strRaw(recovery?.reason??'no_recover_api');
     // A recent relogin must not turn this stage into a permanent give-up.
     // Any refused attempt (throttled, hidden, UI, dead, no API) must release
@@ -1048,7 +1049,7 @@ __esmLocal10=watchMap;
     const exitReason=stageComplete?'far_stage_frozen':blind?'tq_no_boss':'tq_no_cast_stuck';
     let result=null;
     try{result=W.KVPV_SCENE_ENTRY_GUARD?.exit?.(exitReason);}
-    catch(error){S.lastError=strRaw(error?.message||error);}
+    catch(error){S.lastError=errStr(error);}
     lastFarExitReason=strRaw(result?.reason??'no_exit_api');
     if(result?.ok!==true)return false;
     farStageExitLvExits++;farExitCount++;stageLevelUpAt=0;
@@ -1179,15 +1180,15 @@ __esmLocal10=watchMap;
             ? 'far_recover:'+(joinList(recovery.actions,'+')||'noop')
             : 'far_recover_blocked:'+recovery.reason);
         }
-      }catch(error){pushTo(actions,'far_recover_error');S.lastError=strRaw(error?.message||error);}
+      }catch(error){pushTo(actions,'far_recover_error');S.lastError=errStr(error);}
     }
 
     if(st?.running!==true){
       try{__getKVPV7()?.start?.('SCAN');pushTo(actions,'skillPackage_start');}
-      catch(error){pushTo(actions,'skillPackage_start_error');S.lastError=strRaw(error?.message||error);}
+      catch(error){pushTo(actions,'skillPackage_start_error');S.lastError=errStr(error);}
     }else if(st?.timerActive===false||(isFiniteNum(st?.tickAgeMs)&&st.tickAgeMs>2500)){
       try{if(__getKVPV7()?.repairPolling?.()===true)pushTo(actions,'skillPackage_poll_repair');}
-      catch(error){pushTo(actions,'skillPackage_repair_error');S.lastError=strRaw(error?.message||error);}
+      catch(error){pushTo(actions,'skillPackage_repair_error');S.lastError=errStr(error);}
     }
 
     if(targetOk){
@@ -1198,13 +1199,13 @@ __esmLocal10=watchMap;
         const targetId=strRaw(target.property?.get?.('id')??target.id??'');
         if(strRaw(hr?.bossId??'')!==''&&strRaw(hr.bossId)!==targetId){
           try{__callKVPV2('watchdog stale boss');pushTo(actions,'hitrun_stop_stale');}
-          catch(error){pushTo(actions,'hitrun_stop_error');S.lastError=strRaw(error?.message||error);}
+          catch(error){pushTo(actions,'hitrun_stop_error');S.lastError=errStr(error);}
         }
-        try{__callKVPV3();pushTo(actions,'hitrun_start');}catch(error){pushTo(actions,'hitrun_start_error');S.lastError=strRaw(error?.message||error);}
-        try{__callKVPV5();pushTo(actions,'auto_rearm');}catch(error){pushTo(actions,'auto_rearm_error');S.lastError=strRaw(error?.message||error);}
+        try{__callKVPV3();pushTo(actions,'hitrun_start');}catch(error){pushTo(actions,'hitrun_start_error');S.lastError=errStr(error);}
+        try{__callKVPV5();pushTo(actions,'auto_rearm');}catch(error){pushTo(actions,'auto_rearm_error');S.lastError=errStr(error);}
       }
       if(scope.kind==='THIEN'+'_QUAN')syncTianQuanBoss();else syncTowerBoss();
-      try{__getKVPV7()?.sync?.();pushTo(actions,'skillPackage_sync');}catch(error){pushTo(actions,'skillPackage_sync_error');S.lastError=strRaw(error?.message||error);}
+      try{__getKVPV7()?.sync?.();pushTo(actions,'skillPackage_sync');}catch(error){pushTo(actions,'skillPackage_sync_error');S.lastError=errStr(error);}
       // Force the ring state machine itself to recover. Controller re-arms
       // alone cannot clear a sticky positioning/moveGoal state inside Skill Package.
       try{
@@ -1215,7 +1216,7 @@ __esmLocal10=watchMap;
             ? 'far_recover:'+(joinList(recovery.actions,'+')||'noop')
             : 'far_recover_blocked:'+recovery.reason);
         }
-      }catch(error){pushTo(actions,'far_recover_error');S.lastError=strRaw(error?.message||error);}
+      }catch(error){pushTo(actions,'far_recover_error');S.lastError=errStr(error);}
     }
 
     lastFarWatchdogReason=reason+'/'+(joinList(actions,'+')||'no_action');
@@ -1280,7 +1281,7 @@ __esmLocal10=watchMap;
 
     const result=controller()?.status?.(false);deleteProp(S.statusErrors,name);return result??null;
 
-  }catch(e){const error=strRaw(e?.message||e);if(S.statusErrors[name]!==error)log('STATUS-READ-ERROR',name+': '+error);
+  }catch(e){const error=errStr(e);if(S.statusErrors[name]!==error)log('STATUS-READ-ERROR',name+': '+error);
 
     S.statusErrors[name]=error;return null;
 
@@ -1490,7 +1491,7 @@ __esmLocal20=stop;
 
   function start(modeName,verbose=false){
 
-    let target;try{target=choose(modeName);}catch(e){return failStart(strRaw(e?.message||e));}
+    let target;try{target=choose(modeName);}catch(e){return failStart(errStr(e));}
 
     if(target===MODE.OFF)return stop();
 
@@ -1557,7 +1558,7 @@ __esmLocal20=stop;
       // flag and left HitRun OFF, so maintenance called start() again every
       // 2s and printed a console.table each time.
       if(skillTarget&&!tqNoHeal()&&!(z.boss?.running===true&&z.boss?.phase==='FIGHT')){
-        try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',strRaw(e?.message||e));}
+        try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',errStr(e));}
       }
       return status(false);
     }
@@ -1603,7 +1604,7 @@ __esmLocal20=stop;
         else if(!__getKVPV4()||!__getKVPV3())throwErr('Thiếu module combat trong V1');
 
         if(skillTarget&&!tqNoHeal()&&__getKVPV4()){
-          try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',strRaw(e?.message||e));}
+          try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',errStr(e));}
           const ar=__callKVPV12(false);
           if(ar?.enabled!==true)throwErr('Boss auto-arm chưa bật');
         }
@@ -1628,7 +1629,7 @@ __esmLocal20=stop;
 
     }catch(e){
 
-      S.errors++;S.lastError=strRaw(e?.message||e);log('START-ERROR',S.lastError);
+      S.errors++;S.lastError=errStr(e);log('START-ERROR',S.lastError);
 
       stopOwners('Start '+target+' thất bại: '+S.lastError);S.mode=MODE.OFF;S.reason='Không khởi động được '+target+': '+S.lastError;
 

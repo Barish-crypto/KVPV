@@ -406,10 +406,10 @@ test('smelt chain: dispatch hold at ACK tick defers, not drops', async () => {
   equip = [];
   advance(1000); pendingTimer.fn();
   assert.equal(api.status().smelt.equip.pending, false, 'ACK still processed under hold');
-  assert.deepEqual(sends.holy, [], 'holy yields to user UI');
+  assert.deepEqual(sends.holy, [[201]], 'top-priority smelt does not yield to user UI');
   globalThis.__KVPV_USER_UI_UNTIL = 0;
   advance(1500); pendingTimer.fn();
-  assert.deepEqual(sends.holy, [[201]], 'deferred chain fires ~1s after hold clears, not 30s scan');
+  assert.deepEqual(sends.holy, [[201]], 'no duplicate send after hold clears');
   api.stop();
 });
 
@@ -1837,7 +1837,7 @@ test('plannerJobs feeds planJobs shape', async () => {
   const jobs = api.plannerJobs(now);
   const smelt = jobs.find(j => j.key === 'reddot:smelt_equip');
   assert.ok(smelt, 'smelt job present');
-  assert.equal(smelt.rank, 1); // smelt highest priority rank1 (2026-12-23)
+  assert.equal(smelt.rank, 1);
   assert.ok(smelt.releaseMs >= now);
   assert.ok(smelt.deadlineMs > smelt.releaseMs);
   assert.ok(smelt.durationMs > 0 && smelt.value > 0);
@@ -2115,6 +2115,38 @@ test('resolve reply 5226 schedules sweep', async () => {
   callbacks[5153]();
   advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
   assert.equal(api.status().timing.curLv3Events, 1);
+  assert.equal(typeof callbacks[5154], 'function');
+  callbacks[5154]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.guideListEvents, 1);
+  assert.equal(typeof callbacks[5155], 'function');
+  callbacks[5155]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.curGuideEvents, 1);
+  assert.equal(typeof callbacks[5156], 'function');
+  callbacks[5156]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.forceFurnitureEvents, 1);
+  assert.equal(typeof callbacks[5157], 'function');
+  callbacks[5157]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.clockTmEvents, 1);
+  assert.equal(typeof callbacks[5158], 'function');
+  callbacks[5158]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.speedRateEvents, 1);
+  assert.equal(typeof callbacks[5159], 'function');
+  callbacks[5159]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.dUpValEvents, 1);
+  assert.equal(typeof callbacks[5160], 'function');
+  callbacks[5160]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.xO1Events, 1);
+  assert.equal(typeof callbacks[5161], 'function');
+  callbacks[5161]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.xO2Events, 1);
   api.stop();
 });
 
@@ -2269,7 +2301,7 @@ test('scenario: bag <=5 free smelt planner rank 1', async () => {
   const smelt = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
   assert.ok(smelt);
   assert.equal(smelt.rank, 1);
-  assert.equal(smelt.deadlineMs - smelt.releaseMs, 120000);
+  assert.equal(smelt.deadlineMs - smelt.releaseMs, 60000);
   api.stop();
 });
 
@@ -2321,7 +2353,7 @@ test('scenario: negative bag free is not near-full', async () => {
   api.start();
   const smelt = api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip');
   assert.ok(smelt);
-  assert.equal(smelt.rank, 1); // smelt highest priority rank1 (2026-12-23)
+  assert.equal(smelt.rank, 1);
   api.stop();
 });
 
@@ -2431,7 +2463,7 @@ test('scenario: ready reason shows held count when unsafe context', async () => 
   api.start();
   const item = api.remainingWork().red_dot.items.find(i => i.id === 'smelt_equip');
   assert.ok(item);
-  assert.equal(item.reason, 'smelt_items_ready_1_held_1');
+  assert.equal(item.reason, 'waiting_smelt_ack', 'top-priority: sent despite user UI, held stays');
   assert.equal(api.plannerJobs(now).find(j => j.key === 'reddot:smelt_equip').heldItems, 1);
   delete globalThis.__KVPV_USER_UI_UNTIL;
   api.stop();
@@ -2815,6 +2847,35 @@ test('scenario: planner value 1 for hard-gate smelt job', async () => {
   const job = api.plannerJobs().find(j => j.key === 'reddot:smelt_equip');
   assert.equal(job?.reason, 'waiting_smelt_rpc_ready_1');
   assert.equal(job?.value, 1, 'hard-gate job must not outrank doable work by EV');
-  assert.equal(job?.rank, 1, 'bag near-full still rank 1 visible');
+  assert.equal(job?.rank, 1, 'smelt top priority rank 1');
   api.stop();
+});
+
+test('urgent: smelt top priority sends despite user UI + popup, rank 1', async () => {
+  const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows.filter(r => r[2] === 102) };
+  globalThis.KVPV_CONFIRM_POPUPS = { beforeTask: () => true };
+  globalThis.__KVPV_USER_UI_UNTIL = now + 60000;
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [row(101), row(102)], getAnmlFusions: () => [], getBagLeftNumById: () => 99 } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sends, [[102]], 'guard-passed only, immediately, despite UI/popup');
+  const job = api.plannerJobs().find(j => j.key === 'reddot:smelt_equip');
+  assert.equal(job?.rank, 1, 'above event 5 / trial 6');
+  api.stop();
+  globalThis.KVPV_CONFIRM_POPUPS = { beforeTask: () => false };
+  delete globalThis.__KVPV_USER_UI_UNTIL;
 });

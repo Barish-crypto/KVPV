@@ -598,7 +598,13 @@ export function initialize(){
      ` · bag ${S.perception?.bagFree??'na'}`+
      ` · quest ${S.perception?.questDone??'na'}/${S.perception?.questTotal??'na'}`+
      ` · evact ${S.perception?.eventActive??'na'}`+
-     ` · gold ${S.perception?.gold??'na'}`;
+     ` · gold ${S.perception?.gold??'na'}`+
+     ` · ingot ${S.perception?.ingot??'na'}`+
+     ` · jade ${S.perception?.jade??'na'}`+
+     ` · skillcur ${S.perception?.skillCurrency??'na'}`+
+     ` · exp ${S.perception?.exp??'na'}`+
+     ` · pat ${S.perception?.at??'na'}`+
+     ` · scene ${S.perception?.sceneType??'na'}`;
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -757,6 +763,12 @@ export function initialize(){
      questTotal:S.perception?.questTotal??null,
      eventActive:S.perception?.eventActive??null,
      gold:S.perception?.gold??null,
+     ingot:S.perception?.ingot??null,
+     jade:S.perception?.jade??null,
+     skillCurrency:S.perception?.skillCurrency??null,
+     exp:S.perception?.exp??null,
+     perceptionAt:S.perception?.at??null,
+     sceneType:S.perception?.sceneType??null,
      trustFlapping:S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      volatileArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
      evSpread:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);

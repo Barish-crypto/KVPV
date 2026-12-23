@@ -245,7 +245,7 @@ export function initialize(){
       S.key=key;S.bestHp=Number.isFinite(hp)?hp:null;S.softAt=0;
       if(S.keyChanges<4||!S.progressAt)S.progressAt=now;
       return false;}
-    if(Number.isFinite(hp)&&(S.bestHp===null||hp<S.bestHp)){S.bestHp=hp;S.progressAt=now;S.softAt=0;return false;}
+    if(Number.isFinite(hp)&&(S.bestHp===null||hp<S.bestHp)){S.bestHp=hp;S.progressAt=now;S.softAt=0;S.suppressUntil=0;return false;}
     if(!S.progressAt){S.progressAt=now;return false;}
     // Live 2026-12-23 04:10 VN: inside TQ, no cast at all. The 30s hard
     // recover only cleared the auto latch + re-selected; if the combat mode
@@ -263,7 +263,7 @@ export function initialize(){
       return true;
     }
     if(now-S.progressAt<30000||now-S.at<30000)return false;
-    S.at=now;S.progressAt=now;S.softAt=0;S.recovers++;rearmCast();
+    S.at=now;S.progressAt=now;S.softAt=0;S.recovers++;S.suppressUntil=now+20000;rearmCast();
     if(m?.auto===true){try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:30000});}catch(_){}}
     autoVuot.nativeAuto=false;autoVuot.maintain.key='';
     try{user?.selectTar?.(1,-1);}catch(_){}
@@ -278,6 +278,13 @@ export function initialize(){
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
     const stallUser=W._Ba?._rJ?._O$?.ins;
     if(tqStallWatch(scope,m,alive,stallUser))return true;
+    // Live 2026-12-23 14:47 VN Abigail asleep, TQ standing frozen: hard
+    // recover cleared the native auto latch, but maintain re-armed it on
+    // the very next tick (same owner/priority passes the stage-auto gate),
+    // so 09 frozen-exit (blocked while model.auto) never got a window and
+    // the stall looped forever. Hold re-arm 20s after hard recover; real
+    // HP progress clears the window instantly in tqStallWatch.
+    if(Date.now()<Number(autoVuot.tqStall.suppressUntil||0)){autoVuot.lastReason='tq_stall_exit_window';return true;}
     const qf=questFirstGate();
     if(!qf.allow){
       // Finish the current live wave with combat only: native auto is the

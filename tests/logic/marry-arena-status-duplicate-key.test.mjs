@@ -6,6 +6,6 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/65-marry-arena.mjs', import.meta.url), 'utf8');
-test('status defines teamPower once', () => {
-  assert.equal((src.match(/teamPower:/g) || []).length, 1);
+test('status+statusLite define teamPower once each', () => {
+  assert.equal((src.match(/teamPower:/g) || []).length, 2);
 });

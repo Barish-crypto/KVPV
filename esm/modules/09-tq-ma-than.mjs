@@ -42,6 +42,7 @@ export function initialize(){
     const isFiniteNum=v=>Number.isFinite(v);
     const setTimer=(fn,ms)=>(W.KVPV_V1?.timers?.setInterval??W.setInterval)(fn,ms);
     const clearTimer=t=>W.clearInterval(t);
+    const errStr=e=>strRaw(e?.message??e);
     const W = window, old = __getKVPV2(), carry = old?._handoff?.(); old?.stop?.('reload');
     const actor = strRaw(W.__KVPV_OWN_ACTOR_ID ?? '');
     const modelNow = W._Ba?._s3?._ZJ?.ins;
@@ -134,7 +135,7 @@ __esmLocal1=scope;
         } catch (e) {
             // Bounded retry, not a 100ms throw loop: a persistently throwing
             // native call must back off like every other wait in this module.
-            S.lastError = strRaw(e?.message ?? e);
+            S.lastError = errStr(e);
             S.retryAt = nowMs() + LOCAL_RETRY_MS;
             say('native_error_retry');
         }

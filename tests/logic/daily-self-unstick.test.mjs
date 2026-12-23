@@ -930,7 +930,47 @@ test('tình huống panel thí luyện mở sẵn: status successSpread', () => 
 
 test('summary thêm succspread tổng kết 160 vòng', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /slackspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)\)\/60000\)\+'m':'none'\} succspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\)\)\*100\)\/100:'none'\}`/);
+  assert.match(fn, /slackspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)\)\/60000\)\+'m':'none'\} succspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\)\)\*100\)\/100:'none'\} winspread=/);
+});
+
+test('tình huống reset 05:00-17:00: status windowSpreadMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /windowSpreadMs:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\):null,/);
+});
+
+test('summary thêm winspread', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /succspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\)\)\*100\)\/100:'none'\} winspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)\)\/60000\)\+'m':'none'\} avgwin=/);
+});
+
+test('tình huống lease scene đổi map: status avgWindowMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgWindowMs:rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-i\.releaseAt\),0\)\/rwItems\.length\):null,/);
+});
+
+test('summary thêm avgwin', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /winspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)\)\/60000\)\+'m':'none'\} avgwin=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-i\.releaseAt\),0\)\/rwItems\.length\/60000\)\+'m':'none'\} avgsl=/);
+});
+
+test('tình huống quest mất target: status avgSlackMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgSlackMs:rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\)\/rwItems\.length\):null,/);
+});
+
+test('summary thêm avgsl', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgwin=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-i\.releaseAt\),0\)\/rwItems\.length\/60000\)\+'m':'none'\} avgsl=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\)\/rwItems\.length\/60000\)\+'m':'none'\} avgdur=/);
+});
+
+test('tình huống alt offline: status avgDurationMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgDurationMs:rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.durationMs\|\|0\),0\)\/rwItems\.length\):null,/);
+});
+
+test('summary thêm avgdur', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgsl=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\)\/rwItems\.length\/60000\)\+'m':'none'\} avgdur=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.durationMs\|\|0\),0\)\/rwItems\.length\/60000\)\+'m':'none'\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

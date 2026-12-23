@@ -432,6 +432,7 @@ async function importJSON(file){
 __esmLocal43=importJSON;
 
 let statusCountCache=null;
+function topScore(){return Array.isArray(model()?.getPlayerLst?.())?Math.max(0,...model().getPlayerLst().map(r=>Number(r?.[2])||0)):0;}
 function scoreRewardsClaimable(){return Array.isArray(model()?._VVh)?model()._VVh.filter(r=>r?.[2]===1).length:0;}
 function minutesUntilNextWindow(){const d=new Date(Date.now()+25200000);
  const day=d.getUTCDay(),minute=d.getUTCHours()*60+d.getUTCMinutes();
@@ -501,7 +502,7 @@ accuracyPct:(S.session.correct+S.session.wrong)?Math.round(S.session.correct/(S.
   myRank:Number(model()?.getRank?.(actor))||0,
   myAccuracy:Number(model()?.getAccuracy?.(actor))||0,
   playerCount:Array.isArray(model()?.getPlayerLst?.())?model().getPlayerLst().length:0,
-  topScore:Array.isArray(model()?.getPlayerLst?.())?Math.max(0,...model().getPlayerLst().map(r=>Number(r?.[2])||0)):0,
+  topScore:topScore(),
   followRank:(()=>{const f=model()?.getFollowId?.(actor);
  return f?Number(model()?.getRank?.(f))||0:0;})(),
 nxtQstWaitMs:Number(model()?.nxtQstWaitTm)||null,
@@ -686,7 +687,7 @@ function onResult(){if(!S.enabled||!own())return;try{
 }catch(error){S.error=String(error?.message||error);}}
 __esmLocal65=onResult;
 
-W.KVPV_QUIZ_AUTO=Object.freeze({sync:tick,stop,status,statusLite:()=>({enabled:S.enabled,reason:S.reason,running:inside(),inside:inside(),verifiedAnswers:verified.size,unknownCount:S.unknown.size,plannerReady:verified.size>=10&&verified.size>=S.unknown.size,minutesUntilNextWindow:minutesUntilNextWindow(),scoreRewardsClaimable:scoreRewardsClaimable(),sessionCorrect:S.session.correct,sessionWrong:S.session.wrong}),panel,connectFile,exportJSON,exportCSV,importJSON,
+W.KVPV_QUIZ_AUTO=Object.freeze({sync:tick,stop,status,statusLite:()=>({enabled:S.enabled,reason:S.reason,running:inside(),inside:inside(),verifiedAnswers:verified.size,unknownCount:S.unknown.size,plannerReady:verified.size>=10&&verified.size>=S.unknown.size,minutesUntilNextWindow:minutesUntilNextWindow(),scoreRewardsClaimable:scoreRewardsClaimable(),sessionCorrect:S.session.correct,sessionWrong:S.session.wrong,joinAttempts:S.joinAttempts||0,fileState:S.fileState,myScore:Number(model()?.getScore?.(actor))||0,myRank:Number(model()?.getRank?.(actor))||null,playerCount:Array.isArray(model()?.getPlayerLst?.())?model().getPlayerLst().length:0,topScore:topScore(),gapToTop:Math.max(0,topScore()-(Number(model()?.getScore?.(actor))||0)),myAccuracy:model()?.getAccuracy?.(actor)??null,bankCoveragePct:(verified.size+S.unknown.size)?Math.round(verified.size/(verified.size+S.unknown.size)*1000)/10:null,unknownPct:(verified.size+S.unknown.size)?Math.round(S.unknown.size/(verified.size+S.unknown.size)*1000)/10:0,plannerScore:verified.size>=10&&verified.size+S.unknown.size?Math.round(verified.size/(verified.size+S.unknown.size)*100):0}),panel,connectFile,exportJSON,exportCSV,importJSON,
   answerCount:__captureESMFunction((__esmLocal66=(()=>verified.size)),"answerCount"),allAnswers:__captureESMFunction((__esmLocal67=(()=>exportRows())),"allAnswers"),
   _handoff:__captureESMFunction((__esmLocal68=(()=>({actor,joinKey:S.joinKey,selected:S.selected,answered:S.answered,learned:S.learned,chatRequested:S.chatRequested}))),"_handoff")});
 for(const id of [6513,6514])W._Sa?.notify?.on?.(id,S,onResult);

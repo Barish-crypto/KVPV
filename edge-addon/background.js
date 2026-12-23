@@ -334,18 +334,21 @@ async function stampRecovery(patch){
   }catch(_){}
 }
 async function maybeExtensionReload(stamp){
-  if(!/^[a-f0-9]{16}$/.test(String(stamp||'')))return;
+  stamp=String(stamp||'').trim().toLowerCase();
+  if(!/^[a-f0-9]{16}$/.test(stamp))return;
   const storedState=await chrome.storage.local.get(['kvpvExtensionStamp','kvpvExtensionReloadAt']);
-  const stored=storedState.kvpvExtensionStamp||'';
-  if(stored&&stored!==stamp&&Date.now()-(storedState.kvpvExtensionReloadAt||0)<60000){
+  const stored=String(storedState.kvpvExtensionStamp||'').trim().toLowerCase();
+  const sinceReload=Date.now()-(storedState.kvpvExtensionReloadAt||0);
+  if(stored&&stored!==stamp&&sinceReload>=0&&sinceReload<60000){
     pendingExtensionStamp=stamp;
     if(extensionReloadTimer===null)extensionReloadTimer=setTimeout(()=>{extensionReloadTimer=null;const s=pendingExtensionStamp;pendingExtensionStamp=null;void maybeExtensionReload(s);},5000);
     return;
   }
-  if(!stored){await chrome.storage.local.set({kvpvExtensionStamp:stamp});return;}
+  if(!/^[a-f0-9]{16}$/.test(stored)){await chrome.storage.local.set({kvpvExtensionStamp:stamp});return;}
   if(stored===stamp)return;
   if(!pendingStampAt)pendingStampAt=Date.now();
-  if((transfer||busy||syncInFlight.size)&&Date.now()-pendingStampAt<=600000){
+  const pendingAge=Date.now()-pendingStampAt;
+  if((transfer||busy||syncInFlight.size)&&pendingAge>=-60000&&pendingAge<=600000){
     pendingExtensionStamp=stamp;
     if(extensionReloadTimer===null)extensionReloadTimer=setTimeout(()=>{extensionReloadTimer=null;const s=pendingExtensionStamp;pendingExtensionStamp=null;void maybeExtensionReload(s);},5000);
     return;
@@ -371,7 +374,7 @@ async function receive(m){
 
   if(m.type==='state'){nativeState=m.text;return;}
 
-  if(m.type==='syncState'){syncState={diskBuild:typeof m.diskBuild==='string'?m.diskBuild:'',commit:typeof m.commit==='string'?m.commit:'',pending:m.pending&&typeof m.pending.sha==='string'?m.pending:null,failed:m.failed&&typeof m.failed.sha==='string'?m.failed:null,autoOptIn:m.autoOptIn===true,extensionStamp:typeof m.extensionStamp==='string'?m.extensionStamp.slice(0,32):'',lastGitCheck:m.lastGitCheck&&typeof m.lastGitCheck.status==='string'?{status:m.lastGitCheck.status.slice(0,40),at:Number(m.lastGitCheck.at)||0}:null,recoveryP50Ms:Number.isFinite(m.recoveryStats?.p50Ms)?m.recoveryStats.p50Ms:null,recoveryCount:Number(m.recoveryStats?.count)||0,recoveryTrendWarn:m.recoveryTrend?.level==='warn',hostBootMs:Number.isFinite(m.hostBootMs)?m.hostBootMs:null,updateCycleMs:Number.isFinite(m.updateCycleMs)?m.updateCycleMs:null,opsHealth:m.opsHealth&&typeof m.opsHealth.line==='string'?{level:String(m.opsHealth.level||'').slice(0,8),line:m.opsHealth.line.slice(0,200)}:null,planner:m.planner&&typeof m.planner==='object'?{effectiveSamples:Number(m.planner.effectiveSamples)||0,maeSamples:Number(m.planner.maeSamples)||0,maeMinutes:Number.isFinite(m.planner.maeMinutes)?m.planner.maeMinutes:null,evDelta:Number.isFinite(m.planner.evDelta)?m.planner.evDelta:null}:null};updateBadge();return;}
+  if(m.type==='syncState'){syncState={diskBuild:/^[0-9a-f]{12}$/i.test(String(m.diskBuild||''))?String(m.diskBuild).toLowerCase():'',commit:/^[0-9a-f]{7,40}$/i.test(String(m.commit||''))?String(m.commit).toLowerCase():'',pending:m.pending&&typeof m.pending.sha==='string'?m.pending:null,failed:m.failed&&typeof m.failed.sha==='string'?m.failed:null,autoOptIn:m.autoOptIn===true,extensionStamp:/^[0-9a-f]{16}$/i.test(String(m.extensionStamp||''))?String(m.extensionStamp).toLowerCase():'',lastGitCheck:m.lastGitCheck&&typeof m.lastGitCheck.status==='string'?{status:/^[a-z_]{2,40}$/.test(String(m.lastGitCheck.status))?m.lastGitCheck.status:'',at:Number(m.lastGitCheck.at)||0}:null,recoveryP50Ms:Number.isFinite(m.recoveryStats?.p50Ms)?m.recoveryStats.p50Ms:null,recoveryCount:Number(m.recoveryStats?.count)||0,recoveryTrendWarn:m.recoveryTrend?.level==='warn',hostBootMs:Number.isFinite(m.hostBootMs)?m.hostBootMs:null,updateCycleMs:Number.isFinite(m.updateCycleMs)?m.updateCycleMs:null,opsHealth:m.opsHealth&&typeof m.opsHealth.line==='string'?{level:['ok','warn','bad'].includes(m.opsHealth.level)?m.opsHealth.level:'',line:m.opsHealth.line.slice(0,200)}:null,planner:m.planner&&typeof m.planner==='object'?{effectiveSamples:Number(m.planner.effectiveSamples)||0,maeSamples:Number(m.planner.maeSamples)||0,maeMinutes:Number.isFinite(m.planner.maeMinutes)?m.planner.maeMinutes:null,evDelta:Number.isFinite(m.planner.evDelta)?m.planner.evDelta:null}:null};updateBadge();return;}
 
   if(m.type==='begin'){
 

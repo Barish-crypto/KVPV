@@ -86,6 +86,12 @@ test('module toggle panel pins', () => {
   assert.match(src, /Chỉ Thiên Quan/);
   assert.match(src, /TQ_ONLY_ON/);
   assert.match(src, /KVPV_TQ_FOCUS/);
+  assert.match(src, /__preset/);
+  assert.match(src, /KVPV_SINGULARITY/);
+  assert.match(src, /delete st\.__preset/);
+  assert.match(src, /delete st2\.__preset/);
+  assert.equal((src.match(/delete st\.__preset/g)||[]).length,2);
+  assert.match(src, /__preset:/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

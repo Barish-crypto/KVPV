@@ -37,10 +37,12 @@ export function initialize(){
  const isFn=v=>typeof v==='function';
  const freezeObj=v=>Object.freeze(v);
  const clearTimer=t=>{const owner=__getKVPV4()?.timers?.clearInterval?__getKVPV4().timers:W;owner?.clearInterval?.(t);};
- const setTimer=(fn,ms)=>{const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;return isFn(W.setInterval)&&isFn(owner?.setInterval)?owner.setInterval(fn,ms):null;};
+ const setTimer=(fn,ms)=>{const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;return hasTimer()&&isFn(owner?.setInterval)?owner.setInterval(fn,ms):null;};
  const throwErr=m=>{throw Error(m);};
  const hasOwn=(o,k)=>Object.hasOwn(o,k);
  const copyObj=o=>({...o});
+ const errStr=e=>strRaw(e?.message??e);
+ const hasTimer=()=>isFn(W.setInterval);
  const W=window,previous=__getKVPV0();previous?.stop?.();
  const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false,modeRestarts:0,lastRestartAt:0};
@@ -77,7 +79,7 @@ __esmLocal2=status;
    // calls previous.stop(), and a bare stop() must not kill a KVPV_MODE
    // that daily/map-sync started independently.
    if(S.modeOwned){S.modeOwned=false;
-     try{__getKVPV2()?.stop?.();}catch(e){S.lastError=strRaw(e?.message??e);}}
+     try{__getKVPV2()?.stop?.();}catch(e){S.lastError=errStr(e);}}
    S.reason='stopped';return status();
  }
 __esmLocal3=stop;
@@ -88,7 +90,7 @@ __esmLocal3=stop;
    // 250ms poll; escalate 1s->30s cap, reset after 60s clean.
    if(S.errorRetryAt&&nowMs()<S.errorRetryAt)return;
    try{ tickInner(); }
-   catch(e){ S.lastError=strRaw(e?.message??e); S.reason='error';
+   catch(e){ S.lastError=errStr(e); S.reason='error';
      S.errorStreak=(Number(S.errorStreak)||0)+1;
      S.errorRetryAt=nowMs()+minNum(30000,1000*2**minNum(S.errorStreak-1,5)); }
  }
@@ -111,7 +113,7 @@ __esmLocal3=stop;
          const started=__getKVPV2()?.start?.(modes[S.mode]??'BOSS');
          if(started?.mode===(modes[S.mode]??'BOSS')){S.modeRestarts++;S.reason='native_mode_restarted';return;}
          S.lastError=strRaw(started?.reason??started?.lastError??'restart_failed');
-       }catch(e){S.lastError=strRaw(e?.message??e);}
+       }catch(e){S.lastError=errStr(e);}
      }
      S.reason='waiting_native_mode';
    }

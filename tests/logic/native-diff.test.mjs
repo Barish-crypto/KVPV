@@ -1238,3 +1238,37 @@ test('vòng 254: ANCHOR_GROUPS keys thứ tự gốc', () => {
   const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
   assert.deepEqual(Object.keys(ANCHOR_GROUPS), ['user','scene','panel','bag','role']);
 });
+
+test('vòng 255: exports native-diff đủ 21 tên', () => {
+  assert.equal(Object.keys(require('../../scripts/native-diff.cjs')).length, 21);
+});
+
+test('vòng 256: exports hàm native-diff đủ 11', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.values(m).filter(v => typeof v === 'function').length, 11);
+});
+
+test('vòng 257: exports dữ liệu native-diff đủ 10', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.values(m).filter(v => typeof v !== 'function').length, 10);
+});
+
+test('vòng 258: exports mảng native-diff đủ 3', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.values(m).filter(Array.isArray).length, 3);
+});
+
+test('vòng 259: exports object native-diff đủ 7', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.values(m).filter(v => v && typeof v === 'object' && !Array.isArray(v)).length, 7);
+});
+
+test('vòng 261: exports keys không trùng', () => {
+  const k = Object.keys(require('../../scripts/native-diff.cjs'));
+  assert.equal(new Set(k).size, k.length);
+});
+
+test('vòng 262: exports keys identifier', () => {
+  for (const k of Object.keys(require('../../scripts/native-diff.cjs')))
+    assert.ok(/^[A-Za-z][A-Za-z0-9_]*$/.test(k), k);
+});

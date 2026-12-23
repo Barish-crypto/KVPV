@@ -82,6 +82,11 @@ export function initialize(){
  const clearTimer=t=>(__getKVPV9()?.timers?.clearInterval??W.clearInterval)(t);
  const setTimer=(fn,ms)=>(__getKVPV9()?.timers?.setInterval??W.setInterval)(fn,ms);
  const setPlus=(set,...vals)=>{const out=newSet(set);for(const v of vals)addToSet(out,v);return out;};
+ const errStr=e=>strRaw(e?.message??e);
+ const hasTimer=()=>isFn(W.setInterval);
+ const combatIns=()=>W._Ba?._rJ?._O$?.ins;
+ const actorDead=()=>combatIns()?.isDead===true;
+ const liveActorId=()=>strRaw(combatIns()?.actorId??'');
  const nullObj=()=>Object.create(null);
  const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const catalog=W.KVPV_SKILL_CATALOG;
@@ -146,7 +151,7 @@ __esmLocal2=ring;
    'non_monster_target','honghoang_combat_paused']);
  const basicSkillIds=newSet(basicIds);
  const targetPollReasons=newSet(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_305','waiting_expedition_cast_distance']);
- const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
+ const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&liveActorId()===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
  const hongHoang=__captureESMFunction((()=>{
   const map=numOf(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
   return numOf(W._Ba?._$a?.SceneUtil?.curScene)===17||
@@ -241,7 +246,7 @@ __esmLocal2=ring;
  }
  function restoreMove(){
   try{if(MOVE.obj&&MOVE.obj.speed===MOVE.applied)MOVE.obj.speed=MOVE.base;}
-  catch(error){S.error=strRaw(error?.message??error);S.reason='movement_restore_error';}
+  catch(error){S.error=errStr(error);S.reason='movement_restore_error';}
   finally{MOVE.obj=null;MOVE.base=null;MOVE.applied=null;S.moveBase=null;S.moveApplied=null;}
  }
  function applyMove(role){
@@ -254,7 +259,7 @@ __esmLocal2=ring;
   mover.speed=MOVE.applied;S.moveBase=MOVE.base;S.moveApplied=MOVE.applied;return true;
  }
  function canBoostMove(role){
-  return S.enabled&&valid()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&
+  return S.enabled&&valid()&&!actorDead()&&
    role!==null&&role!==undefined&&role===components().a;
  }
  function state(){return {enabled:S.enabled,armed:S.armed,busy:S.busy,actor,casts:S.casts,checks:S.checks,lastSkill:S.lastSkill,reason:S.reason,error:S.error,singleSender:true,legacyModes:false,pollIntervalMs:S.timerMs,askGapMs:askGap(),schedulerLagMs:S.schedulerLagMs,targetSearches:S.targetSearches,lastCastAt:S.lastCastAt,lastCooldown:S.lastCooldown,lastCooldownAt:S.lastCooldownAt,lastTargetType:S.lastTargetType,knownSkillIds:copyList(S.knownSkillIds),filteredCloseSkillIds:copyList(S.filteredCloseSkillIds),lastNativeSelectedSkill:S.lastNativeSelectedSkill,lastNativeSelectionPreview:S.lastNativeSelectionPreview,nativeSelectionWaitMs:S.nativeSelectionWaitMs,confirmedRangedAvailable:copyList(S.confirmedRangedAvailable),ringDistance:S.ringDistance,ringReady:S.ringReady,ringGoal:isFiniteNum(S.ringGoal)?S.ringGoal:ringGoal,ringTolerance,lastRange:S.lastRange,movementSpeed:{factor:moveFactor,active:MOVE.obj!==null,base:S.moveBase,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},reasonCounts:copyObj(S.reasonCounts)};}
@@ -324,7 +329,7 @@ __esmLocal7=recordReason;
     return;
    }
    if(__getKVPV3()?.manual===true||__getKVPV4()?.hold?.()||__getKVPV0()?.priority?.()===true){S.reason='yield_priority';return;}
-   if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';return;}
+   if(actorDead()){S.reason='dead';return;}
    // Claim movement before yielding the skill sender. Skill Package/08 can cast while
    // this lane keeps the client walk-speed boost applied.
    if(canBoostMove(moveRole)&&W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',60,'speed')===true){
@@ -351,7 +356,7 @@ __esmLocal7=recordReason;
    const stale=!nativeTarget||(!expeditionBoss&&type===4)||(isArr(hpNow)&&hpNow[0]!==null&&hpNow[0]!==''&&numOf(hpNow[0])<=0);
    if(stale){
      const now=nowMs();
-     if(scope?.kind!=='EXPEDITION'&&now-S.lastTargetSearchAt>=1000&&isFn(W._Ba?._rJ?._O$?.ins?.selectTar)){
+     if(scope?.kind!=='EXPEDITION'&&now-S.lastTargetSearchAt>=1000&&isFn(combatIns()?.selectTar)){
        S.lastTargetSearchAt=now;W._Ba._rJ._O$.ins.selectTar(1,-1);S.targetSearches++;
      }
      S.reason='waiting_native_boss_target';return;
@@ -401,7 +406,7 @@ __esmLocal7=recordReason;
       __getKVPV0()?.priority?.()===true){
      S.reason='yield_changed_priority';return;
    }
-   if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='dead';return;}
+   if(actorDead()){S.reason='dead';return;}
    const recoveryNow=(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false));
    if(recoveryNow?.running===true&&recoveryNow.phase!=='FIGHT'){S.reason='yield_recovery';return;}
    const rawTypeNow=target?.property?.get?.('type');
@@ -472,10 +477,10 @@ __esmLocal7=recordReason;
    if(strictlyRanged&&!hasIn(confirmedRanged,chosen)&&!hasId(transformIds,chosen)){S.reason='filtered_close_range_skill';return;}
    S.checks++;
    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(chosen,target,combat,'09-combat-engine-transform');else combat.combat(chosen);W.KVPV_COMBO_POLICY?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
-  }catch(e){S.reason='error';S.error=strRaw(e?.message??e);}
+  }catch(e){S.reason='error';S.error=errStr(e);}
   finally{
    try{if(!movementOwner||!canBoostMove(moveRole))restoreMove();}
-   catch(error){S.error=strRaw(error?.message??error);S.reason='movement_boost_error';restoreMove();}
+   catch(error){S.error=errStr(error);S.reason='movement_boost_error';restoreMove();}
    recordReason();S.busy=false;if(S.enabled&&S.timer!==null)schedule(pollInterval());
   }
  }
@@ -487,7 +492,7 @@ __esmLocal8=tick;
 __esmLocal17=stop;
 
  function start(){S.armed=true;
-  if(!isFn(W.setInterval)){S.reason='waiting_timer_api';return state();}
+  if(!hasTimer()){S.reason='waiting_timer_api';return state();}
   // Arm the watcher even before the actor reads back (early init / frame
   // reload): tick() pauses on waiting_actor and self-resumes, instead of
   // start() returning timerless and staying dead until reload.

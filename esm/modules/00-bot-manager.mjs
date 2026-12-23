@@ -533,9 +533,9 @@ function shadowRemainingWork(remaining, options = {}) {
     for (const item of (Array.isArray(items) ? items.slice(0, 120) : [])) {
       // Round 81: late ACK, server already confirmed done; never
       // replan finished work even if a stale bucket still lists it.
-      if (item?.state === 'done' || item?.state === 'completed') continue;
+      if (['done','completed'].includes(String(item?.state ?? '').toLowerCase())) continue;
       const source = String(item?.source ?? item?.owner ?? 'unknown').slice(0, 40);
-      const id = String(item?.id ?? source).slice(0, 80);
+      const id = String(item?.id ?? source).trim().slice(0, 80);
       // Round 49: owner items may carry their own durationMs/
       // expectedValue; that counts as a real estimate (coverage).
       const estimate = estimates[`${source}:${id}`] ?? estimates[id] ??
@@ -552,7 +552,7 @@ function shadowRemainingWork(remaining, options = {}) {
         const kept = jobs.find(job => job.id === `${source}:${id}`);
         // Round 76: excluded (manual-only/safety) copy wins over a
         // deferred/blocking copy of the same job.
-        if (kept && ((state === 'excluded' && kept.releaseMs !== null) || item?.policyAllowed === false || (item?.attemptsLeft != null && Number(item.attemptsLeft) <= 0))) kept.policyAllowed = false;
+        if (kept && ((state === 'excluded' && kept.releaseMs !== null) || (item?.policyAllowed === false || item?.policyAllowed === 'false') || (item?.attemptsLeft != null && Number(item.attemptsLeft) <= 0))) kept.policyAllowed = false;
         if (kept && typeof item?.rank === 'number' && Number.isFinite(item.rank))
           kept.rank = Math.min(kept.rank, Math.max(0, Math.min(50, item.rank)));
         if (kept && estimate) {
@@ -571,8 +571,8 @@ function shadowRemainingWork(remaining, options = {}) {
       seenJobIds.add(`${source}:${id}`);
       if (estimate) estimated++;
       const rawRank = item?.rank ?? estimate?.rank;
-      const jobRank = (rawRank != null && Number.isFinite(Number(rawRank)))
-        ? Math.max(0, Math.min(50, Number(rawRank))) : (rankBySource[source] ?? 50);
+      const jobRank = (typeof rawRank === 'number' && Number.isFinite(rawRank))
+        ? Math.max(0, Math.min(50, rawRank)) : (rankBySource[String(source).trim().toLowerCase()] ?? 50);
       jobs.push({
         id: `${source}:${id}`,
         tier: 1, rank: jobRank,
@@ -586,7 +586,7 @@ function shadowRemainingWork(remaining, options = {}) {
             ? (Math.floor((now + 7200000) / 86400000) + 1) * 86400000 - 7200000
             : null),
         releaseMs: state === 'deferred' ? Number(item?.nextAt) || null : null,
-        policyAllowed: state !== 'excluded' && item?.policyAllowed !== false &&
+        policyAllowed: state !== 'excluded' && item?.policyAllowed !== false && item?.policyAllowed !== 'false' &&
           !(item?.attemptsLeft != null && Number(item.attemptsLeft) <= 0),
       });
     }

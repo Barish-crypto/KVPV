@@ -90,6 +90,10 @@ const minNum=(a,b)=>Math.min(a,b);
 const cosNum=v=>Math.cos(v);
 const sinNum=v=>Math.sin(v);
 const PI_NUM=Math.PI;
+const errStr=e=>strRaw(e?.message??e);
+const hasTimer=()=>isFn(W.setInterval);
+const combatIns=()=>W._Ba?._rJ?._O$?.ins;
+const actorDead=()=>combatIns()?.isDead===true;
 prev?.stop?.();
 const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
@@ -137,7 +141,7 @@ function holdDistance(scope,target,currentDistance){
  const distance=numOf(__getKVPV3()?.expeditionCastDistance?.(target));
  return isFiniteNum(distance)&&distance>0?distance:null;
 }
-function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}ownPath=null;S.ownMovePending=false;}
+function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=errStr(e);}ownPath=null;S.ownMovePending=false;}
 // Intercept only native auto-approach toward the selected PvE target at the ring.
 // Preserve manual input and recovery movement; never fake movement or skill reach.
 let hook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecoveryHolds=0;
@@ -176,7 +180,7 @@ function guardApproach(mover,role,target){
   const safe=S.enabled&&owned()&&keeperScope(scope)&&
    boss===target&&targetEligible(scope,target)&&
    __getKVPV1()?.manual!==true&&!__getKVPV2()?.hold?.()&&
-   W._Ba?._rJ?._O$?.ins?.isDead!==true&&
+   !actorDead()&&
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
    a&&b&&isFiniteNum(numOf(x))&&isFiniteNum(numOf(y));
   // A bounded radial correction is the one inward moveTo allowed on all three
@@ -327,7 +331,7 @@ function resyncWalk(mover,role,now){
   if(!stall.at){stall.at=now;stall.x=a.x;stall.y=a.y;}
   else if(now-stall.at>=C.stallMs){
    if(hypotNum(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
-    try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}
+    try{mover.stop?.();}catch(e){S.error=errStr(e);}
     S.stallStops=(numOf(S.stallStops)||0)+1;
    }
    stall.at=now;stall.x=a.x;stall.y=a.y;
@@ -376,7 +380,7 @@ function resyncExit(mover,role,target,now){
   if(!stall.at){stall.at=now;stall.x=a.x;stall.y=a.y;}
   else if(now-stall.at>=C.stallMs){
    if(hypotNum(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
-    try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}
+    try{mover.stop?.();}catch(e){S.error=errStr(e);}
     S.stallStops=(numOf(S.stallStops)||0)+1;
    }
    stall.at=now;stall.x=a.x;stall.y=a.y;
@@ -430,7 +434,7 @@ function tryRingSelfMove(mover,target,a,b,d,hold){
  if(lane?.forceClaim&&lane.forceClaim('09-range-keeper310',65,'movement')!==true){S.reason='movement_lane_wait';return false;}
  try{
  W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
- if(mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}}
+ if(mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=errStr(e);}}
  S.lastWaypoint={x,y,at:now,from:{x:a.x,y:a.y},why:'ring_self_recovery'};
  mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
  }finally{lane?.withdraw?.('09-range-keeper310','movement');}
@@ -469,7 +473,7 @@ function tick(){
  if(S.errorRetryAt&&nowMs()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
  S.scope=kind||'OUTSIDE';S.lastScopeAt=nowMs();
  noteRing(scope,nowMs()-numOf(S.distanceAt||0)<2000?S.distance:null,numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??C.farDistance),'far_scope_enter');
- if(W._Ba?._rJ?._O$?.ins?.isDead===true||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||nowMs()<numOf(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
+ if(actorDead()||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||nowMs()<numOf(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const recovery=(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false));
  if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const role=W._C?._Ba?.instance?.getRole?.(numOf(actor)),types=W._d?._Yct;
@@ -524,7 +528,7 @@ function tick(){
     // only a read-back counts as a real selection.
     if(got&&got!==target&&targetEligible(scope,got)){target=got;S.retargets=(numOf(S.retargets)||0)+1;}
     else S.reacquireMisses=(numOf(S.reacquireMisses)||0)+1;
-   }else if(isFn(W._Ba?._rJ?._O$?.ins?.selectTar)){
+   }else if(isFn(combatIns()?.selectTar)){
     // Last resort: re-arm the client's own scan. It cannot invent a boss the
     // client dropped, so this only helps when the table lookup missed a spawn.
     W._Ba._rJ._O$.ins.selectTar(1,-1);
@@ -635,7 +639,7 @@ function tick(){
    const now=nowMs();
    if(now-numOf(S.ringRecoveryFixAt||0)>700){
     S.ringRecoveryFixAt=now;S.ringRecoveryFixes=(numOf(S.ringRecoveryFixes)||0)+1;
-    if(d<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}}
+    if(d<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=errStr(e);}}
     W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
     S.reason=d<hold?'ring_recovery_requested_too_close':'ring_recovery_requested_too_far';return;
    }
@@ -660,7 +664,7 @@ function tick(){
   S.stallRetries=0;S.stallAngle=0;stall.bestDistance=null;stall.at=0;
   S.reason='holding_far';return;
  }
- if(d+tol<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}}
+ if(d+tol<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=errStr(e);}}
  if(nowMs()-S.lastMoveAt<C.minMoveMs&&!(d+tol<hold)){S.reason='moving_or_throttled';return;}
  // Detect a frozen native path before trusting it. Without this the keeper
  // returns 'moving_or_throttled' forever while the actor stands still, and so
@@ -671,7 +675,7 @@ function tick(){
   if(!stall.at){stall.at=now;stall.x=a.x;stall.y=a.y;}
   else if(now-stall.at>=C.stallMs){
    if(hypotNum(a.x-stall.x,a.y-stall.y)<C.stallEpsilon){
-    try{mover.stop?.();}catch(e){S.error=strRaw(e?.message??e);}
+    try{mover.stop?.();}catch(e){S.error=errStr(e);}
     S.stallStops=(numOf(S.stallStops)||0)+1;
     S.stallRetries=(numOf(S.stallRetries)||0)+1;
     // A path that dies twice at the same spot is usually blocked by geometry,
@@ -707,7 +711,7 @@ function tick(){
  S.lastWaypoint={x,y,at:nowMs(),from:{x:a.x,y:a.y},why:'ring_goal'};
  try{mover.moveTo(x,y);}finally{lane?.withdraw?.('09-range-keeper310','movement');}
  ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=nowMs();S.moves++;S.reason=(scope?.effectiveKind??scope?.kind)==='EXPEDITION'?'moving_to_expedition_cast_distance':(hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))?'moving_to_305':'moving_to_310');
- }catch(e){S.error=strRaw(e?.message??e);S.reason='error';releaseHook();stopOwnPath();
+ }catch(e){S.error=errStr(e);S.reason='error';releaseHook();stopOwnPath();
   S.errorStreak=(numOf(S.errorStreak)||0)+1;
   S.errorRetryAt=nowMs()+minNum(30000,1000*2**minNum(S.errorStreak-1,5));}
 }
@@ -721,7 +725,7 @@ __esmLocal8=stop;
 
 // Arm the poll timer even before the actor reads back; tick() pauses on
 // waiting_actor and self-resumes instead of staying dead until reload.
-function start(){S.enabled=true;if(!owned())S.reason='waiting_actor';if(S.timer===null&&isFn(W.setInterval)){S.timer=setTimer(tick,C.pollMs);}return status();}
+function start(){S.enabled=true;if(!owned())S.reason='waiting_actor';if(S.timer===null&&hasTimer()){S.timer=setTimer(tick,C.pollMs);}return status();}
 __esmLocal9=start;
 
 function statusLite(){return {enabled:S.enabled,reason:S.reason,scope:S.scope,

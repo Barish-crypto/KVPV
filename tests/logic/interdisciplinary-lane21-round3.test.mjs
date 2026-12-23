@@ -1342,3 +1342,40 @@ test('context: next copy', () => {
 test('context: summary stable', () => {
   assert.equal(bm.contextSummary({}).summary,bm.contextSummary({}).summary);
 });
+
+test('context: trust stable', () => {
+  assert.equal(bm.contextSummary({}).trust,bm.contextSummary({}).trust);
+});
+
+test('context: coverage stable', () => {
+  assert.equal(bm.contextSummary({character:{}}).coverage,bm.contextSummary({character:{}}).coverage);
+});
+
+test('context: workState stable', () => {
+  assert.equal(bm.contextSummary({remainingWork:[]}).workState,bm.contextSummary({remainingWork:[]}).workState);
+});
+
+test('context: ageMs stable', () => {
+  const c={capturedAt:1000,now:2000};
+  assert.equal(bm.contextSummary(c).ageMs,bm.contextSummary(c).ageMs);
+});
+
+test('context: stale stable', () => {
+  const c={capturedAt:1000,now:2000};
+  assert.equal(bm.contextSummary(c).stale,bm.contextSummary(c).stale);
+});
+
+test('context: learningOk stable', () => {
+  const c={learning:{confirmed:1}};
+  assert.equal(bm.contextSummary(c).learningOk,bm.contextSummary(c).learningOk);
+});
+
+test('context: evTotal stable', () => {
+  const c={remainingWork:[{id:'daily',rank:30,ev:1}]};
+  assert.equal(bm.contextSummary(c).evTotal,bm.contextSummary(c).evTotal);
+});
+
+test('context: actionableCount stable', () => {
+  const c={remainingWork:[{id:'daily',rank:30,ev:1}]};
+  assert.equal(bm.contextSummary(c).actionableCount,bm.contextSummary(c).actionableCount);
+});

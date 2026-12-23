@@ -140,4 +140,10 @@ test('remainingWork reports active boat session', () => {
   assert.ok(coord.status().summaryLine.includes(' urgcov='), 'summary urgcov');
   assert.ok(coord.status().summaryLine.includes(' infcov='), 'summary infcov');
   assert.ok(coord.status().summaryLine.includes(' reasoncov='), 'summary reasoncov');
+  assert.ok(coord.status().summaryLine.includes(' idcov='), 'summary idcov');
+  assert.ok(coord.status().summaryLine.includes(' statecov='), 'summary statecov');
+  assert.ok(coord.status().summaryLine.includes(' labelcov='), 'summary labelcov');
+  assert.ok(coord.status().summaryLine.includes(' srccov='), 'summary srccov');
+  assert.ok(coord.status().summaryLine.includes(' actorcov='), 'summary actorcov');
+  assert.ok(coord.status().summaryLine.includes(' atcov='), 'summary atcov');
 });

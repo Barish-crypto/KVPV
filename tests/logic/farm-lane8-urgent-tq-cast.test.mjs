@@ -20,7 +20,7 @@ test('rearmCast re-applies skill package and armTianQuan', () => {
   assert.match(tq, /__getKVPV2\(\)\?\.armTianQuan\?\.\(\)/);
 });
 test('hard 30s recover also re-arms cast, progress resets soft clock', () => {
-  assert.match(tq, /S\.recovers\+\+;rearmCast\(\);/);
-  assert.match(tq, /hp<S\.bestHp\)\)\{S\.bestHp=hp;S\.progressAt=now;S\.softAt=0;/);
+  assert.match(tq, /S\.recovers\+\+;S\.suppressUntil=now\+20000;rearmCast\(\);/);
+  assert.match(tq, /hp<S\.bestHp\)\)\{S\.bestHp=hp;S\.progressAt=now;S\.softAt=0;S\.suppressUntil=0;/);
   assert.match(tq, /castRecovers:autoVuot\.tqStall\.castRecovers/);
 });

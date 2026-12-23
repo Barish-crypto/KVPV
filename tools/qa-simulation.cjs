@@ -1024,6 +1024,66 @@ function classify(harness, snapshot) {
   if (/smelt_blocked_uid_freezes_type|blocked_uid_blocks_new_loot|resend_blocked_uid/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'smelt_blocked_uid_freeze',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Smelt probe slot invariant: equip/pet 300ms, holy own 2.1s,
+  // holy events do not push armed equip probe.
+  if (/equip_waits_holy_rebuild|holy_pushes_equip_probe|mixed_loot_probe_delay/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'equip_waits_holy',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Smelt waiting reason invariant: split owned/user_ui/popup,
+  // generic safe context hides stuck point.
+  if (/waiting_safe_context_generic|smelt_wait_reason_hidden|generic_waiting_reason/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'smelt_wait_reason_hidden',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Panel toggle timer invariant: off truly stops timer and
+  // releases lease, tick follows real running state.
+  if (/panel_off_timer_runs|toggle_fake_state|off_lease_held/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'panel_off_timer_runs',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Panel saved off invariant: stale saved off reapplied on
+  // mount silently stops combat; mount never reapplies.
+  if (/saved_off_reapplied_mount|combat_silently_stopped_panel|mount_stops_danh_quai/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'saved_off_reapplied',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Map 2998 invariant: default common type35 no mission/boss
+  // proof is OUTSIDE not TQ, no 305 ring.
+  if (/map2998_as_thienquan|default_map_ring305|observed_stage_misrecognize/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'map2998_as_thienquan',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Cast owner dead invariant: normal cast age huge, boss HP
+  // stationary, no waiting reason means owner dead.
+  if (/cast_owner_dead|normal_cast_age_huge_no_reason|cast_silent_owner/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'cast_owner_dead',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Singularity stage auto invariant: native cast only, keep
+  // stage auto on + select target each tick in TQ.
+  if (/singularity_stage_auto_off|native_auto_cleared_singularity|second_sender_singularity/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'singularity_stage_auto_off',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Stall exit window invariant: hard recover opens 20s exit
+  // window, maintain does not re-arm, HP drop clears.
+  if (/stall_rearm_blocks_exit|maintain_rearms_after_clear|freeze_loop_auto_true/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'stall_rearm_blocks_exit',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Preset TQ invariant: only TQ/combat/companion/popup/context,
+  // singularity=1, pull-away modules off, manual kept.
+  if (/preset_tq_pull_away_on|preset_tq_singularity_off|preset_tq_manual_auto/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'preset_tq_wrong_set',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Smelt rank1 invariant: auto smelt highest priority rank1,
+  // guard kept, supersedes rank7 bag-full.
+  if (/smelt_rank7_stale|smelt_not_rank1|smelt_rank1_guard_loosened/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'smelt_not_rank1',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Unlock panel invariant: safety/manual toggleable with risk
+  // warning, not re-locked; off stops timer.
+  if (/panel_relocked_safety|unlock_no_warning|manual_toggle_locked_again/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'panel_relocked',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Panel footer invariant: list unloaded canonical names not
+  // only count, truncate +N.
+  if (/panel_footer_count_only|unloaded_names_hidden|footer_undefined_rows/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'panel_footer_count_only',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

@@ -912,7 +912,7 @@ function exportReport(){
 __esmLocal48=exportReport;
 
 
-W.KVPV_EVENTS13={__build:window.__KVPV_BUNDLE_BUILD,config,keys:[...keys],start,stop,status,statusLite:()=>{const st=status(false);return {enabled:st.enabled,ready:st.ready,activeEvents:st.activeEvents,activeExecutableEvents:st.activeExecutableEvents,plannerReady:st.plannerReady,plannerNextExecutable:st.plannerNextExecutable,nextEvent:st.nextEvent,sent:st.sent,errors:st.errors,executableEvents:st.executableEvents};},summary,inspect,probe:probeEvent,
+W.KVPV_EVENTS13={__build:window.__KVPV_BUNDLE_BUILD,config,keys:[...keys],start,stop,status,statusLite:()=>{const st=status(false);return {enabled:st.enabled,ready:st.ready,activeEvents:st.activeEvents,activeExecutableEvents:st.activeExecutableEvents,plannerReady:st.plannerReady,plannerNextExecutable:st.plannerNextExecutable,nextEvent:st.nextEvent,sent:st.sent,errors:st.errors,executableEvents:st.executableEvents,totalEvents:st.totalEvents,scheduleOnlyEvents:st.scheduleOnlyEvents,verifiedAutoEvents:st.verifiedAutoEvents,traceEvents:st.traceEvents,activePct:st.activePct,inactiveEvents:st.inactiveEvents,executableCoveragePct:st.executableCoveragePct,scheduleOnlyPct:st.scheduleOnlyPct,plannerScore:st.plannerScore,plannerTier:st.plannerTier};},summary,inspect,probe:probeEvent,
 
   diagnostics:__captureESMFunction((__esmLocal50=(()=>({summary:summary(),status:status(false),logs:S.records.slice(-40),plugins:[...S.plugins.keys()]}))),"diagnostics"),
 

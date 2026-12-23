@@ -15,9 +15,9 @@ test('ops-state: extension stamp is content-addressed and reload decision is loo
   assert.notEqual(a, extensionStampFromContents([{ name: 'x', content: '2' }]));
   assert.equal(extensionReloadDecision({ stamp: a, storedStamp: '', busy: false }).action, 'adopt');
   assert.equal(extensionReloadDecision({ stamp: a, storedStamp: a, busy: false }).action, 'skip');
-  assert.equal(extensionReloadDecision({ stamp: a, storedStamp: 'old', busy: true }).action, 'wait');
-  assert.equal(extensionReloadDecision({ stamp: a, storedStamp: 'old', busy: false }).action, 'reload');
-  assert.equal(extensionReloadDecision({ stamp: '', storedStamp: 'old', busy: false }).action, 'skip');
+  assert.equal(extensionReloadDecision({ stamp: a, storedStamp: '0000000000000000', busy: true }).action, 'wait');
+  assert.equal(extensionReloadDecision({ stamp: a, storedStamp: '0000000000000000', busy: false }).action, 'reload');
+  assert.equal(extensionReloadDecision({ stamp: '', storedStamp: '0000000000000000', busy: false }).action, 'skip');
 });
 
 test('ops-state: only JS alert dialogs on the game tab are auto-closed', () => {
@@ -156,11 +156,11 @@ test('round6 harness: stamp reload sequence adopt -> reload once -> skip', () =>
     if (d.action === 'adopt' || d.action === 'reload') stored = stamp;
     return d.action;
   };
-  assert.equal(step('aaa', false), 'adopt');
-  assert.equal(step('aaa', false), 'skip');
-  assert.equal(step('bbb', true), 'wait');
-  assert.equal(step('bbb', false), 'reload');
-  assert.equal(step('bbb', false), 'skip');
+  assert.equal(step('aaaaaaaaaaaaaaaa', false), 'adopt');
+  assert.equal(step('aaaaaaaaaaaaaaaa', false), 'skip');
+  assert.equal(step('bbbbbbbbbbbbbbbb', true), 'wait');
+  assert.equal(step('bbbbbbbbbbbbbbbb', false), 'reload');
+  assert.equal(step('bbbbbbbbbbbbbbbb', false), 'skip');
 });
 
 test('round7 ops-state: maintenance lock stale decision bounds the pause', () => {
@@ -1545,13 +1545,13 @@ test('round160 audit: remote variants matrix', () => {
 test('round161 scenario: future reload stamp does not block', () => {
   const { extensionReloadDecision } = require('../../live/ops-state.cjs');
   const now = 1000000;
-  assert.equal(extensionReloadDecision({ stamp: 'b', storedStamp: 'a', busy: false, lastReloadAt: now + 3600000, now }).action, 'reload');
+  assert.equal(extensionReloadDecision({ stamp: 'bbbbbbbbbbbbbbbb', storedStamp: 'aaaaaaaaaaaaaaaa', busy: false, lastReloadAt: now + 3600000, now }).action, 'reload');
 });
 
 test('round162 scenario: future busy stamp does not block forever', () => {
   const { extensionReloadDecision } = require('../../live/ops-state.cjs');
   const now = 1000000;
-  assert.equal(extensionReloadDecision({ stamp: 'b', storedStamp: 'a', busy: true, busySince: now + 3600000, now }).action, 'reload');
+  assert.equal(extensionReloadDecision({ stamp: 'bbbbbbbbbbbbbbbb', storedStamp: 'aaaaaaaaaaaaaaaa', busy: true, busySince: now + 3600000, now }).action, 'reload');
 });
 
 test('round163 scenario: future stall history ignored', () => {
@@ -1871,4 +1871,72 @@ test('round222 audit: warn line bounded', () => {
   const { opsHealthSummary } = require('../../live/ops-state.cjs');
   const h = opsHealthSummary({ now: 10000000, opsWriteFailures: 999999, hostBootMs: 999999, updateCycleMs: 999999, planner: {} });
   assert.ok(h.line.length <= 300);
+});
+
+test('round223 scenario: uppercase stamp same skip', () => {
+  const { extensionReloadDecision } = require('../../live/ops-state.cjs');
+  assert.equal(extensionReloadDecision({ stamp: 'ABCDEF0123456789', storedStamp: 'abcdef0123456789' }).action, 'skip');
+});
+
+test('round224 scenario: stamp whitespace same skip', () => {
+  const { extensionReloadDecision } = require('../../live/ops-state.cjs');
+  assert.equal(extensionReloadDecision({ stamp: ' abcdef0123456789 ', storedStamp: 'abcdef0123456789' }).action, 'skip');
+});
+
+test('round225 scenario: nonhex stamp no reload', () => {
+  const { extensionReloadDecision } = require('../../live/ops-state.cjs');
+  assert.equal(extensionReloadDecision({ stamp: 'garbage!!', storedStamp: 'abcdef0123456789' }).action, 'skip');
+});
+
+test('round226 scenario: nonhex stored stamp adopt', () => {
+  const { extensionReloadDecision } = require('../../live/ops-state.cjs');
+  assert.equal(extensionReloadDecision({ stamp: 'abcdef0123456789', storedStamp: 'garbage' }).action, 'adopt');
+});
+
+test('round227 scenario: background stamp normalize mirror', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes("String(stamp||'').trim().toLowerCase()"));
+});
+
+test('round228 scenario: background future reloadAt no cooldown', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes('const sinceReload=Date.now()-(storedState.kvpvExtensionReloadAt||0);'));
+});
+
+test('round229 scenario: background pending stamp clock skew', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes('const pendingAge=Date.now()-pendingStampAt;'));
+});
+
+test('round230 scenario: background diskBuild normalize', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes("diskBuild:/^[0-9a-f]{12}$/i.test"));
+});
+
+test('round231 scenario: background commit normalize', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes("commit:/^[0-9a-f]{7,40}$/i.test"));
+});
+
+test('round232 scenario: background extensionStamp normalize', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes("extensionStamp:/^[0-9a-f]{16}$/i.test"));
+});
+
+test('round233 scenario: background git status snake', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes("status:/^[a-z_]{2,40}$/.test"));
+});
+
+test('round234 scenario: background opsHealth level enum', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes("level:['ok','warn','bad'].includes"));
 });

@@ -3474,3 +3474,171 @@ test('qa round208: remainder sends excluding blocked is fine', () => {
     assert.ok(!kinds.includes('smelt_blocked_uid_freeze'), kinds.join(','));
   }
 });
+
+test('qa round209: equip waits holy is caught', () => {
+  for (const lastReason of ['equip_waits_holy_rebuild', 'holy_pushes_equip_probe', 'mixed_loot_probe_delay']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('equip_waits_holy'), kinds.join(','));
+  }
+});
+
+test('qa round209: split probe slots is fine', () => {
+  for (const lastReason of ['equip_probe_300ms', 'holy_probe_own_slot', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('equip_waits_holy'), kinds.join(','));
+  }
+});
+
+test('qa round210: smelt wait reason hidden is caught', () => {
+  for (const lastReason of ['waiting_safe_context_generic', 'smelt_wait_reason_hidden', 'generic_waiting_reason']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('smelt_wait_reason_hidden'), kinds.join(','));
+  }
+});
+
+test('qa round210: split waiting reasons is fine', () => {
+  for (const lastReason of ['waiting_owned', 'waiting_user_ui', 'waiting_priority_popup']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('smelt_wait_reason_hidden'), kinds.join(','));
+  }
+});
+
+test('qa round211: panel off timer runs is caught', () => {
+  for (const lastReason of ['panel_off_timer_runs', 'toggle_fake_state', 'off_lease_held']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('panel_off_timer_runs'), kinds.join(','));
+  }
+});
+
+test('qa round211: off stops timer lease is fine', () => {
+  for (const lastReason of ['off_stops_timer_lease', 'tick_real_running', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('panel_off_timer_runs'), kinds.join(','));
+  }
+});
+
+test('qa round212: saved off reapplied is caught', () => {
+  for (const lastReason of ['saved_off_reapplied_mount', 'combat_silently_stopped_panel', 'mount_stops_danh_quai']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('saved_off_reapplied'), kinds.join(','));
+  }
+});
+
+test('qa round212: mount never reapplies is fine', () => {
+  for (const lastReason of ['mount_never_reapplies_off', 'toggle_throw_reverts_tick', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('saved_off_reapplied'), kinds.join(','));
+  }
+});
+
+test('qa round213: map2998 as thienquan is caught', () => {
+  for (const lastReason of ['map2998_as_thienquan', 'default_map_ring305', 'observed_stage_misrecognize']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('map2998_as_thienquan'), kinds.join(','));
+  }
+});
+
+test('qa round213: default outside not tq is fine', () => {
+  for (const lastReason of ['default_outside_not_tq', 'real_tq_mission_boss_proof', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('map2998_as_thienquan'), kinds.join(','));
+  }
+});
+
+test('qa round214: cast owner dead is caught', () => {
+  for (const lastReason of ['cast_owner_dead', 'normal_cast_age_huge_no_reason', 'cast_silent_owner']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('cast_owner_dead'), kinds.join(','));
+  }
+});
+
+test('qa round214: cast owner alive reason is fine', () => {
+  for (const lastReason of ['cast_owner_alive', 'waiting_reason_shown', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('cast_owner_dead'), kinds.join(','));
+  }
+});
+
+test('qa round215: singularity stage auto off is caught', () => {
+  for (const lastReason of ['singularity_stage_auto_off', 'native_auto_cleared_singularity', 'second_sender_singularity']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('singularity_stage_auto_off'), kinds.join(','));
+  }
+});
+
+test('qa round215: native stage auto hold is fine', () => {
+  for (const lastReason of ['native_stage_auto_hold', 'select_target_each_tick', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('singularity_stage_auto_off'), kinds.join(','));
+  }
+});
+
+test('qa round216: stall rearm blocks exit is caught', () => {
+  for (const lastReason of ['stall_rearm_blocks_exit', 'maintain_rearms_after_clear', 'freeze_loop_auto_true']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('stall_rearm_blocks_exit'), kinds.join(','));
+  }
+});
+
+test('qa round216: exit window hp clears is fine', () => {
+  for (const lastReason of ['tq_stall_exit_window', 'hp_drop_clears_window', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('stall_rearm_blocks_exit'), kinds.join(','));
+  }
+});
+
+test('qa round217: preset tq wrong set is caught', () => {
+  for (const lastReason of ['preset_tq_pull_away_on', 'preset_tq_singularity_off', 'preset_tq_manual_auto']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('preset_tq_wrong_set'), kinds.join(','));
+  }
+});
+
+test('qa round217: preset tq exact set is fine', () => {
+  for (const lastReason of ['preset_tq_exact_five', 'preset_other_singularity_zero', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('preset_tq_wrong_set'), kinds.join(','));
+  }
+});
+
+test('qa round218: smelt not rank1 is caught', () => {
+  for (const lastReason of ['smelt_rank7_stale', 'smelt_not_rank1', 'smelt_rank1_guard_loosened']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('smelt_not_rank1'), kinds.join(','));
+  }
+});
+
+test('qa round218: smelt rank1 guard kept is fine', () => {
+  for (const lastReason of ['smelt_rank1_guard_kept', 'smelt_highest_priority', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('smelt_not_rank1'), kinds.join(','));
+  }
+});
+
+test('qa round219: panel relocked is caught', () => {
+  for (const lastReason of ['panel_relocked_safety', 'unlock_no_warning', 'manual_toggle_locked_again']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('panel_relocked'), kinds.join(','));
+  }
+});
+
+test('qa round219: unlock with warning is fine', () => {
+  for (const lastReason of ['unlock_with_risk_warning', 'safety_toggleable_warning', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('panel_relocked'), kinds.join(','));
+  }
+});
+
+test('qa round220: panel footer count only is caught', () => {
+  for (const lastReason of ['panel_footer_count_only', 'unloaded_names_hidden', 'footer_undefined_rows']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('panel_footer_count_only'), kinds.join(','));
+  }
+});
+
+test('qa round220: footer lists names is fine', () => {
+  for (const lastReason of ['footer_lists_unloaded_names', 'footer_truncate_plus_n', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('panel_footer_count_only'), kinds.join(','));
+  }
+});

@@ -1737,3 +1737,59 @@ test('scenario: attemptsLeft string zero excluded', () => {
   }, {now});
   assert.deepEqual(planned.plannedOrder, ['daily:d']);
 });
+
+test('scenario: rank string ignored', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'farm',id:'f',rank:'0'},
+      {source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d', 'farm:f']);
+});
+
+test('scenario: policyAllowed string false excluded', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'event',id:'e',policyAllowed:'false'},
+      {source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d']);
+});
+
+test('scenario: state DONE uppercase skipped', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'d',state:'DONE'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, []);
+});
+
+test('scenario: source uppercase rank', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'DAILY',id:'d'},{source:'farm',id:'f'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder[0], 'DAILY:d');
+});
+
+test('scenario: source whitespace rank', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:' daily ',id:'d'},{source:'farm',id:'f'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.ok(planned.plannedOrder[0].includes('daily'));
+});
+
+test('scenario: id whitespace dedupe', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:' d '},{source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder.length, 1);
+});

@@ -930,3 +930,33 @@ test('gold feed', () => {
   const v=L.plannerFeed([]).gold;
   assert.ok(v===null||Number.isFinite(v));
 });
+
+test('ingot feed', () => {
+  const v=L.plannerFeed([]).ingot;
+  assert.ok(v===null||Number.isFinite(v));
+});
+
+test('jade feed', () => {
+  const v=L.plannerFeed([]).jade;
+  assert.ok(v===null||Number.isFinite(v));
+});
+
+test('skillCurrency feed', () => {
+  const v=L.plannerFeed([]).skillCurrency;
+  assert.ok(v===null||Number.isFinite(v));
+});
+
+test('exp feed', () => {
+  const v=L.plannerFeed([]).exp;
+  assert.ok(v===null||Number.isFinite(v));
+});
+
+test('perceptionAt feed', () => {
+  const v=L.plannerFeed([]).perceptionAt;
+  assert.ok(v===null||Number.isFinite(v));
+});
+
+test('sceneType feed', () => {
+  const v=L.plannerFeed([]).sceneType;
+  assert.ok(v===null||typeof v==='string');
+});

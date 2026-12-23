@@ -687,3 +687,17 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r317 pin decay once
 
 // r319 pin decayed
+
+// r322 pin summary decayed
+
+// r324 pin result decayed
+
+// r327 pin lease decayed
+
+// r333 pin summary decayed
+
+// r336 pin plannerJob decayed
+
+// r338 pin outcomeStats decayed
+
+// r339 audit decayed surface

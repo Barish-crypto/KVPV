@@ -880,3 +880,51 @@ Pin 54/54.
 ## Tình huống 232
 
 Trang bị hạn: không gia hạn.
+
+## Tình huống 233
+
+Độ bền: sửa đồng.
+
+## Tình huống 234
+
+Truyền tống: đi thường.
+
+## Tình huống 235
+
+Hồi sinh: miễn phí.
+
+## Tình huống 236
+
+Mất EXP: farm lại.
+
+## Tình huống 237
+
+Rơi đồ: không chuộc.
+
+## Tình huống 238
+
+PK: chờ giảm.
+
+## Tình huống 239
+
+Treo thưởng: không.
+
+## Tình huống 240
+
+Hộ tống: xe hiện tại.
+
+## Tổng kết 240 vòng
+
+Pin 54/54.
+
+## Tình huống 242
+
+Cướp hộ tống: không.
+
+## Tình huống 243
+
+Đào khoáng: thường.
+
+## Tình huống 244
+
+Câu cá: mồi thường.

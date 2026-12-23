@@ -34,10 +34,10 @@ function extensionStampFromContents(entries) {
  * wait: a FULL transfer or tab sync is in flight; reload after it settles.
  * reload: disk code differs from the stamp this extension last adopted. */
 function extensionReloadDecision({ stamp, storedStamp, busy, busySince, lastReloadAt, now = Date.now() }) {
-  const next = String(stamp || '');
-  if (!next) return { action: 'skip', reason: 'no_stamp' };
-  const stored = String(storedStamp || '');
-  if (!stored) return { action: 'adopt', reason: 'first_stamp' };
+  const next = String(stamp || '').trim().toLowerCase();
+  if (!/^[0-9a-f]{16}$/.test(next)) return { action: 'skip', reason: 'no_stamp' };
+  const stored = String(storedStamp || '').trim().toLowerCase();
+  if (!/^[0-9a-f]{16}$/.test(stored)) return { action: 'adopt', reason: 'first_stamp' };
   if (stored === next) return { action: 'skip', reason: 'same_stamp' };
   if (Number.isFinite(lastReloadAt) && now - lastReloadAt >= 0 && now - lastReloadAt < 60000) {
     return { action: 'wait', reason: 'reload_cooldown' };

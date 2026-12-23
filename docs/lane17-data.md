@@ -430,3 +430,9 @@ Vòng 212–213: pack v40; label nợ cắt 200.
 Vòng 214–215: pack v41; since sai null.
 Vòng 216–217: pack v42; rank âm chưa rõ xếp cuối.
 Vòng 218–219: pack v43; rank chuỗi chưa rõ.
+Vòng 220–221: pack v44; attempts chuỗi chưa rõ giữ việc.
+Vòng 222–223: pack v45; attempts NaN chưa rõ.
+Vòng 224–225: pack v46; reason object null.
+Vòng 226–227: pack v47; reason dài bounded 120.
+Vòng 228–229: pack v48; label dài bounded 120.
+Vòng 230–231: pack v49; remaining bounded 64.
