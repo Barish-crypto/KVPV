@@ -2054,8 +2054,8 @@ __esmLocal2=plan;
   // Linh Lung/Phu Van stay manual-overlay-only (toggle disabled).
   const modulePanelKey=()=>{try{const a=String(W.__KVPV_OWN_ACTOR_ID||'').trim();
     return a?'kvpv_module_panel_v1_'+a:'kvpv_module_panel_v1';}catch(_){return 'kvpv_module_panel_v1';}};
-  const modulePanelLocked=name=>/SPENDING|SMELT_GUARD|SAFETY|CONFIRM_POPUPS|ITEM_USE_GUARD/.test(name);
-  const modulePanelManual=name=>/LINH_LUNG|PHU_VAN|PHUVAN/.test(name);
+  const modulePanelLocked=name=>false; // Abigail 2026-12-23: unlock all modules in panel
+  const modulePanelManual=name=>false;
   function modulePanelState(){try{return JSON.parse(W.localStorage?.getItem(modulePanelKey())||'{}')||{};}catch(_){return {};}}
   function modulePanelSave(state){try{W.localStorage?.setItem(modulePanelKey(),JSON.stringify(state));}catch(_){}}
   const MODULE_GROUPS=[['Combat',/COMBAT|SKILL|CAST|FIGHT|BOSS_CAST/],
@@ -2089,9 +2089,9 @@ __esmLocal2=plan;
     ['KVPV_MAIL_AUTO','Thư tự động','Economy'],
     ['KVPV_QUICK_USE','Dùng nhanh vật phẩm','Economy'],
     ['KVPV_GUILD_BOSS','Boss bang','Guild'],
-    ['KVPV_SPENDING_POLICY','Chặn tiêu KNB 🔒','Safety'],
-    ['KVPV_SMELT_GUARD','Bảo vệ dung luyện 🔒','Safety'],
-    ['KVPV_ITEM_USE_GUARD','Bảo vệ dùng đồ 🔒','Safety']];
+    ['KVPV_SPENDING_POLICY','Chặn tiêu KNB','Safety'],
+    ['KVPV_SMELT_GUARD','Bảo vệ dung luyện','Safety'],
+    ['KVPV_ITEM_USE_GUARD','Bảo vệ dùng đồ','Safety']];
   function modulePanelList(){const out=[];try{for(const [name,label,group] of MODULE_CATALOG){
     if(!name.startsWith('KVPV_'))continue;
     if(/(?:TQ|V)\d{2,}$|_V\d+$/.test(name))continue; // legacy versioned sub-modules hidden
@@ -2200,7 +2200,7 @@ __esmLocal2=plan;
             box.checked=true;return;}
           const want=box.checked;if(!modulePanelToggle(m.name,want)){box.checked=!want;box.title='Bật/tắt lỗi, tick lại để thử lại';}render();});
         const label=W.document.createElement('span');
-        label.textContent=(m.label||m.name.replace(/^KVPV_/,'').replace(/_/g,' '))+' · '+m.runState+(m.reason?' ('+m.reason+')':'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ: không có start/stop)':'');
+        label.textContent=(m.label||m.name.replace(/^KVPV_/,'').replace(/_/g,' '))+' · '+m.runState+(m.reason?' ('+m.reason+')':'')+(m.locked?'':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ: không có start/stop)':'');
         const pin=W.document.createElement('button');pin.textContent=pinned.has(m.name)?'★':'☆';
         pin.title=pinned.has(m.name)?'Bỏ ghim (không tắt module)':'Ghim lên đầu (không bật module)';pin.style.cssText='border:none;background:none;cursor:pointer;font-size:14px';
         pin.addEventListener('click',ev=>{ev.preventDefault();const st=modulePanelState();
