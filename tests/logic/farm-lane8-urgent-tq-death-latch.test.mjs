@@ -12,9 +12,9 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const ev = readFileSync(path.join(ROOT, 'esm/modules/08-range-evidence.mjs'), 'utf8');
 test('suspend stamps time', () => {
-  assert.match(ev, /mixed\.suspended=true;mixed\.suspendedAt=Date\.now\(\);/);
+  assert.match(ev, /mixed\.suspended=true;mixed\.suspendedAt=nowMs\(\);/);
 });
 test('suspend expires after 30s and re-probes basics', () => {
-  assert.match(ev, /mixed\.suspended&&Date\.now\(\)-Number\(mixed\.suspendedAt\|\|0\)>=30000/);
+  assert.match(ev, /mixed\.suspended&&nowMs\(\)-Number\(mixed\.suspendedAt\|\|0\)>=30000/);
   assert.match(ev, /BASIC-SUSPEND-EXPIRED/);
 });

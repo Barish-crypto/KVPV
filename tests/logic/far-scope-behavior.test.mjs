@@ -89,14 +89,15 @@ test('throwing TQ scope probe does not crash status/eligible', async () => {
   assert.equal(api.eligible(target('m1', 123)), true, 'anyMap gate still works');
 });
 
-test('eligible TQ boss promotion fails closed without native isBoss', async () => {
+test('eligible TQ: live type-1 castable when boss occ proof fails (live 2026-12-23)', async () => {
   let api = await load(g => { tqInside(g); delete g._ft._tY; });
-  assert.equal(api.eligible(target('minion', 999)), false);
-  assert.equal(api.eligible(target('nocc', undefined)), false);
+  assert.equal(api.eligible(target('minion', 999)), true, 'live type-1 inside TQ castable, no target_not_eligible freeze');
+  assert.equal(api.eligible(target('nocc', undefined)), true, 'live type-1 without occ still castable inside TQ');
   assert.equal(api.eligible(target('boss', 777)), true, 'expected occ still accepted');
+  assert.equal(api.eligible(target('npc', 999, 2)), false, 'non type-1 still fails closed');
   api = await load(tqInside);
   assert.equal(api.eligible(target('boss2', 888)), true, 'native boss generation accepted');
-  assert.equal(api.eligible(target('minion2', 999)), false);
+  assert.equal(api.eligible(target('minion2', 999)), true, 'live type-1 inside TQ castable');
 });
 
 test('status cache: setAnyMap invalidates, nested mutation cannot poison', async () => {

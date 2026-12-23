@@ -5,7 +5,7 @@
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
-      "refs": 383,
+      "refs": 384,
       "files": [
         "00-account-policy.mjs",
         "00-bot-manager.mjs",
@@ -338,7 +338,7 @@
     },
     {
       "path": "_Ba._Ic._aQ",
-      "refs": 82,
+      "refs": 83,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
@@ -557,7 +557,7 @@
     },
     {
       "path": "_Ba._MT",
-      "refs": 29,
+      "refs": 30,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
@@ -820,7 +820,7 @@
     },
     {
       "path": "_Ba._$a._Gr",
-      "refs": 12,
+      "refs": 14,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
@@ -899,5 +899,5 @@
       ]
     }
   ],
-  "totalRefs": 3144
+  "totalRefs": 3149
 }
