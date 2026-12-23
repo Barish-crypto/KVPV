@@ -6649,7 +6649,7 @@ __esmLocal294=skillNames;
     try{const r=role();distance=radius(r.a,r.c?.target);}catch(_){distance=null;}
     try{farRing=farRingBoss()===true;if(farRing)goal=farRingGoal();}catch(_){farRing=false;goal=null;}
     return {running:ST.running===true,mode:ST.mode,lastReason:ST.lastReason||null,
-      castBlock:ST.castBlock||null,blockedBy:copyObj(ST.blockedBy),
+      castBlock:ST.castBlock||null,blockedBy:copyObj(ST.blockedBy),lastError:ST.lastError||null,
       positioning:ST.positioning===true,lastTickAt:ST.lastTickAt??null,
       ring:{farRing,goal,distance:isFiniteNum(distance)?distance:null,
         goalReason:farRing?null:'not_far_ring_scope'},

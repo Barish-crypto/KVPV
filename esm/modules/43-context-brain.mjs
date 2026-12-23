@@ -821,7 +821,7 @@ __esmLocal1=activity;
     else{
       const waitReason=diag.castBlock||null;
       skills={
-        basic:{...diag.basic,reasonNotCast:diag.castBlock||diag.lastReason||null,lastReason:diag.lastReason},
+        basic:{...diag.basic,reasonNotCast:diag.castBlock||(diag.lastReason==='error'&&diag.lastError?'error:'+diag.lastError:diag.lastReason)||null,lastReason:diag.lastReason},
         tuyetHoc:{...diag.tuyetHoc,
           reasonNotCast:diag.tuyetHoc?.readyCount===0?
             'no_ready_tuyet_hoc'+(diag.tuyetHoc.nextReadyInMs>0?
