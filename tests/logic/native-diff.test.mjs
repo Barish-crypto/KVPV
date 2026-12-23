@@ -1355,3 +1355,49 @@ test('vòng 278: phân bố arity 8/2/0/1', () => {
   const f = Object.values(m).filter(v => typeof v === 'function');
   assert.deepEqual([1,2,3,4].map(n => f.filter(v => v.length === n).length), [8,2,0,1]);
 });
+
+test('vòng 279: hàm arity 2 là contractPresence/manifestCheck', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(Object.entries(m).filter(([,v]) => typeof v === 'function' && v.length === 2)
+    .map(([k]) => k).sort(), ['contractPresence','manifestCheck']);
+});
+
+test('vòng 281: hàm arity 4 là analyze', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(Object.entries(m).filter(([,v]) => typeof v === 'function' && v.length === 4)
+    .map(([k]) => k), ['analyze']);
+});
+
+test('vòng 282: hàm arity 1 tên đủ 8', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(Object.entries(m).filter(([,v]) => typeof v === 'function' && v.length === 1)
+    .map(([k]) => k).sort(),
+    ['auxCheck','driftLevelOf','indexBundle','plannerDriftWarning','plannerReadiness','scanBotContracts','scanBotPaths','verdict']);
+});
+
+test('vòng 283: tên hàm sort đầu analyze cuối verdict', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  const k = Object.entries(m).filter(([,v]) => typeof v === 'function').map(([x]) => x).sort();
+  assert.equal(k[0], 'analyze');
+  assert.equal(k.at(-1), 'verdict');
+});
+
+test('vòng 284: tên dữ liệu sort đầu ANCHORS cuối TAIL_RISK', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  const k = Object.entries(m).filter(([,v]) => typeof v !== 'function').map(([x]) => x).sort();
+  assert.equal(k[0], 'ANCHORS');
+  assert.equal(k.at(-1), 'TAIL_RISK');
+});
+
+test('vòng 285: mảng dữ liệu tên ANCHORS/AUX/BARE', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(Object.entries(m).filter(([,v]) => Array.isArray(v)).map(([k]) => k).sort(),
+    ['ANCHORS','AUX_ANCHORS','BARE_CONTRACTS']);
+});
+
+test('vòng 286: object dữ liệu tên đủ 7', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(Object.entries(m).filter(([,v]) => typeof v === 'object' && !Array.isArray(v))
+    .map(([k]) => k).sort(),
+    ['ANCHOR_FREQ','ANCHOR_GROUPS','BARE_FREQ','COVERED','TAIL_EVIDENCE','TAIL_REASONS','TAIL_RISK']);
+});

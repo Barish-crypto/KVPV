@@ -10,5 +10,5 @@ test('keeper310 guard does not shadow chain next with waypoint distance', () => 
   assert.doesNotMatch(src, /[,;]next=Math\.hypot/);
   assert.match(src, /dNext=hypotNum\(numOf\(x\)-b\.x,numOf\(y\)-b\.y\)/);
   assert.match(src, /owning\?\.\(\)===true\)return next\(x,y,\.\.\.rest\)/);
-  assert.match(src, /dNext<hold-tol/);
+  assert.ok(!src.includes('dNext<hold-tol'));
 });

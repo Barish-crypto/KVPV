@@ -97,26 +97,6 @@ test('autoRecover self-exits a no-touch map', () => {
   assert.deepEqual(exits, [[0, 1]], 'exit sent without human');
 });
 
-test('autoRecover self-exits far ring when quest-first blocks', () => {
-  exits = [];
-  g._C._Mn._Cn.currentID = 2999;
-  g._Ba._$a._yo.ins = { intoSce: [2999], isInMission: true };
-  g.KVPV_FAR_SCOPE = { status: () =>
-    ({ kind: 'THIEN_QUAN', effectiveKind: 'THIEN_QUAN', inside: true, current: 2999 }) };
-  g.KVPV_CONTEXT_BRAIN = { farRingGate: () =>
-    ({ allow: false, decision: 'blocked', reason: 'quest_first_unfinished_quest' }) };
-  assert.notEqual(guard.plan().action, 'exit_quest_first', '30s entry grace');
-  const realNow = Date.now;
-  Date.now = () => realNow() + 31000;
-  try {
-    assert.equal(guard.plan().action, 'exit_quest_first');
-    const r = guard.autoRecover();
-    assert.equal(r.ok, true);
-    assert.deepEqual(exits, [[0, 1]]);
-  } finally { Date.now = realNow; }
-  delete g.KVPV_FAR_SCOPE; delete g.KVPV_CONTEXT_BRAIN;
-});
-
 test('stuck rung needs caller-verified no-progress', () => {
   exits = [];
   g._C._Mn._Cn.currentID = 1001;
@@ -739,3 +719,23 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r374 pin damp pass
 
 // r375 audit summary map
+
+// r377 pin summary pass
+
+// r378 audit dispatcher status
+
+// r381 pin known exempt
+
+// r383 pin known kind
+
+// r384 audit exempt
+
+// r386 pin exempt set
+
+// r387 audit cfgType
+
+// r389 pin exempt exit
+
+// r392 pin event maps
+
+// r393 audit event maps

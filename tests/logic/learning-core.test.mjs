@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 27);
+  assert.equal(r.checks.length, 29);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -634,7 +634,7 @@ test('metaShift boolean', () => {
 });
 
 test('feedHealth label', () => {
-  assert.ok(['ok','noisy','meta-shift','stale','contradiction','skewed','perception-stale'].includes(L.plannerFeed([]).feedHealth));
+  assert.ok(['ok','noisy','meta-shift','stale','contradiction','skewed','perception-stale','ev-stale'].includes(L.plannerFeed([]).feedHealth));
 });
 
 test('network-caused fail not learned', () => {
@@ -1004,4 +1004,12 @@ test('evFreshJobs feed', () => {
 test('evStaleRatio feed', () => {
   const f=L.plannerFeed([]);
   assert.ok(f.evStaleRatio===null||(f.evStaleRatio>=0&&f.evStaleRatio<=1));
+});
+
+test('evStaleChanges feed', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).evStaleChanges));
+});
+
+test('evStaleFlapping feed', () => {
+  assert.equal(typeof L.plannerFeed([]).evStaleFlapping,'boolean');
 });

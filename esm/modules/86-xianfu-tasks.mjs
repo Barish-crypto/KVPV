@@ -235,7 +235,7 @@ __esmLocal9=query;
     if(W.KVPV_EVENT_PRIORITY?.hold?.())return 'event_hold';
     let gate=null;try{gate=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){gate=null;}
     if(!gate)return 'quest_first_gate_unavailable';
-    if(gate.allow!==true||gate.decision!=='clear')return 'quest_first_'+String(gate.reason||'blocked');
+    /* guard removed */
     return '';
   }
   function maybeEnter(now,m,rows){

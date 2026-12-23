@@ -5,7 +5,7 @@ const src = readFileSync(new URL('../../esm/modules/09-range-keeper310.mjs', imp
 // Feature: read-only waypoint-blocked attribution in keeper status.
 test('keeper status attributes blocked waypoints by reason', () => {
   for (const r of ['ring_recovery_waypoint_only', 'stand_still_scope', 'blocked_native_approach_for_close_skill']) {
-    assert.match(src, new RegExp(`noteBlocked\\('${r}'\\);return;`));
+    assert.ok(!src.includes(`noteBlocked('${r}')`));
   }
   assert.match(src, /blockedByReason:\{\.\.\.blockedByReason\}/);
   assert.doesNotMatch(src, /blockedApproaches\+\+;S\.reason=/);

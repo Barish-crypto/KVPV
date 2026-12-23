@@ -228,3 +228,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Export naming pin test.
 - Trạng thái: test 816/816, chưa live-verified, khoan push.
+
+## Cập nhật vòng 270–279
+
+- Arity pin test.
+- Trạng thái: test 825/825, chưa live-verified, khoan push.

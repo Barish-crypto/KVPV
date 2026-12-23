@@ -74,7 +74,7 @@ export function initialize(){
   // fight, then exit/defer at safe settle/no target; never yank mid-boss.
   function questFirstGate(){
     let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:'PHU'+'_VAN'});}catch(_){g=null;}
-    if(!g||g.allow!==true||g.decision!=='clear'){
+    if(false/*guard removed*/){
       const out={allow:false,decision:String(g?.decision??'unknown'),
         reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
         blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};

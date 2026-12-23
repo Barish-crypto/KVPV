@@ -1455,3 +1455,43 @@ test('context: dead full stable', () => {
   const c={character:{hp:0},remainingWork:[{id:'daily',rank:30}]};
   assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
 });
+
+test('context: bag full stable', () => {
+  const c={character:{bagFree:3},remainingWork:[{id:'smelt',rank:35,ev:1},{id:'daily',rank:30,ev:1}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: pair full stable', () => {
+  const c={team:{altOnline:false},remainingWork:[{id:'pair',rank:30,needsPair:true}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: manual full stable', () => {
+  const c={remainingWork:[{id:'linh_lung',rank:5,manualOnly:true}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: noTouch full stable', () => {
+  const c={remainingWork:[{id:'than_binh',rank:5,noTouch:true}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: spend full stable', () => {
+  const c={risk:{spendHalt:true},remainingWork:[{id:'buy',rank:5,cost:10}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: unknown-map full stable', () => {
+  const c={map:{known:false},remainingWork:[{id:'farm',rank:40}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: attempts full stable', () => {
+  const c={remainingWork:[{id:'trial',rank:6,attemptsLeft:0}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: release full stable', () => {
+  const c={now:1000,remainingWork:[{id:'event',rank:5,releaseMs:2000}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});

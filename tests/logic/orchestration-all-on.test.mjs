@@ -1903,3 +1903,40 @@ test('guard removal: scene exit not blocked by event/manual/ui', () => {
   assert.ok(!s.includes("reason:'event_hold'"));
   assert.ok(!s.includes("reason:'manual_entry_policy'"));
 });
+
+test('guard removal: keeper movement blocks gone', () => {
+  assert.ok((read('esm/modules/09-range-keeper310.mjs').match(/guard removed/g)||[]).length>=3);
+});
+
+test('guard removal: trial entry preflight clear', () => {
+  assert.ok(read('esm/modules/20-daily-trial.mjs').includes("reason:'guard_removed'"));
+});
+
+test('guard removal: power gate never blocks', () => {
+  assert.ok(read('esm/modules/04-engine.mjs').includes('const blocked=false/*guard removed*/'));
+});
+
+test('guard removal: quest-first tower gate clear', () => {
+  assert.ok(read('esm/modules/04-engine.mjs').includes("function qfGateTower(){qfGateTowerDeferred=false"));
+});
+
+test('guard removal: quest-first gates clear', () => {
+  for (const f of ['esm/modules/29-quest-goals.mjs','esm/modules/62-resume-stage.mjs','esm/modules/63-peak-completion.mjs'])
+    assert.ok(read(f).includes("reason:'guard_removed'"), f);
+});
+
+test('guard removal: farRingGate root clear', () => {
+  assert.ok(read('esm/modules/43-context-brain.mjs').includes("farRingGate(options){return {decision:'clear'"));
+});
+
+test('guard removal: context questFirst clear pin', () => {
+  assert.ok(read('tests/logic/context-awareness.test.mjs').includes('guard removed: always clear'));
+});
+
+test('guard removal: far-ring wrappers never block', () => {
+  assert.ok(!read('esm/modules/11-auto-tianquan.mjs').includes('g.allow!==true'));
+});
+
+test('guard removal: scene auto-recover pins cleaned', () => {
+  assert.ok(!read('tests/logic/scene-auto-recover.test.mjs').includes('quest-first blocks'));
+});

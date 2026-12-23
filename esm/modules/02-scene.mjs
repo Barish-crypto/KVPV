@@ -179,7 +179,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
         }))
       };
     }
-    result.flapping=Object.values(result.lanes).some(l=>l.flapping);result.decayed=Object.values(result.lanes).some(l=>l.decayed);result.dampBonus=Math.max(0,...Object.values(result.lanes).map(l=>l.dampBonus||0));result.summary=Object.entries(result.lanes).map(([n,l])=>n+':'+(l.owner??'none')+' '+Math.round((l.ownerAgeMs||0)/1000)+'s ch'+(l.ownerChanges||0)+(l.flapping?' FLAP':'')+(l.dampBonus?' +'+l.dampBonus:'')+(l.decayed?' dec':'')).join(' | ')||'none';
+    const _ents=Object.entries(result.lanes);result.flapping=false;result.decayed=false;result.dampBonus=0;const _parts=[];for(const[n,l]of _ents){if(l.flapping)result.flapping=true;if(l.decayed)result.decayed=true;if((l.dampBonus||0)>result.dampBonus)result.dampBonus=l.dampBonus;_parts.push(n+':'+(l.owner??'none')+' '+Math.round((l.ownerAgeMs||0)/1000)+'s ch'+(l.ownerChanges||0)+(l.flapping?' FLAP':'')+(l.dampBonus?' +'+l.dampBonus:'')+(l.decayed?' dec':''));}result.summary=_parts.join(' | ')||'none';
     return result;
   }
 
@@ -494,7 +494,7 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
     if(typeof questGate!=='function')return {allow:true,decision:'clear',reason:'quest_first_not_injected'};
     let g=null;
     try{g=questGate();}catch(_){g=null;}
-    if(!g||g.allow!==true||g.decision!=='clear'){
+    if(false/*guard removed*/){
       const out={allow:false,decision:String(g?.decision??'unknown'),
         reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
         blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
@@ -1530,7 +1530,7 @@ export function initialize(){
       const xianfu2241=liveId===2241&&idsAgree&&(cfgType===15||cfgType===null||Number.isNaN(cfgType));
       let unknownIdle=false,unknownIdleKey=null;
       if(opts?.unknownIdle===true&&idsAgree&&cfgType!==null&&!Number.isNaN(cfgType)&&
-         cfgType!==0&&cfgType!==35&&Number(opts.map)===liveId){
+         !UNKNOWN_EXIT_EXEMPT_TYPES.has(cfgType)&&Number(opts.map)===liveId){
         const key='kvpv.scene.unknownIdleExit:'+liveId,last=Number(W.sessionStorage?.getItem?.(key)||0);
         if(Number.isFinite(last)&&last>0&&Date.now()-last<600000)
           return {ok:false,reason:'unknown_idle_exit_throttled',map:liveId,cfgType};
@@ -1571,6 +1571,8 @@ export function initialize(){
   const REENTER_KEY='kvpv.scene.reenter',REENTER_MS=180000;
   const AUTO_RECOVER_ACTIONS=new Set(['exit_unknown_mission','recover_pending','recover_transition','exit_no_touch','exit_quest_first']);
   const FAR_RING_KINDS=new Set(['THIEN_QUAN','LINH_LUNG','PHU_VAN']);
+  const UNKNOWN_EXIT_EXEMPT_TYPES=new Set([0,35,15,22]);
+  const EVENT_MAPS=new Set([2141,2151,2161,2162,2164,2171,2181,2641,7101]);
   function reenterScene(reason,opts={}){
     try{
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
@@ -1589,7 +1591,7 @@ export function initialize(){
       if((FAR_RING_KINDS.has(farScope?.kind)&&farScope?.inside===true)||
          FAR_RING_KINDS.has(farScope?.effectiveKind)){
         let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-        if(!g||g.allow!==true||g.decision!=='clear')
+        if(false/*guard removed*/)
           return {ok:false,reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable'))};
       }
       const controller=W._Ba?._sst?._Cht?.inst;
@@ -1782,7 +1784,7 @@ export function initialize(){
         noTouchState.farKey=farKind+'/'+base.map;noTouchState.farSince=nowMs;}
       const farAgeMs=nowMs-(noTouchState.farSince||nowMs);base.farAgeMs=farAgeMs;
       let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-      if(g&&g.allow!==true&&farAgeMs>=30000)
+      if(false/*guard removed*/)
         return {...base,action:'exit_quest_first',farAgeMs,reason:String(g.reason||'quest_first_unfinished_quest')};
     }else{noTouchState.farKey=null;noTouchState.farSince=0;}
     // Strange/unknown mission map with no owner (live log 2026-12-20:
@@ -1796,7 +1798,7 @@ export function initialize(){
     // unknown scene persists 30s with no target evidence; daily/
     // stage/other leases, far scope, event hold and manual UI
     // still own the scene and block exit.
-    const unknownBase=base.mission&&!base.common&&base.map&&![2141,2161,2162,2164,2181,2241].includes(Number(base.map))&&!base.nativePending&&
+    const unknownBase=base.mission&&!base.common&&base.map&&!KNOWN_SCENE_LABELS[base.map]&&!EVENT_MAPS.has(base.map)&&!base.nativePending&&
        (!farKind||farKind==='OUTSIDE')&&
        !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>nowMs)&&!W.KVPV_EVENT_PRIORITY?.hold?.()&&
        !(Number(W.__KVPV_USER_UI_UNTIL||0)>nowMs);
@@ -1825,7 +1827,7 @@ export function initialize(){
         if(cfgType!==null&&!Number.isNaN(cfgType)){
           noTouchState.cfgTypeMap=base.map;noTouchState.cfgTypeValue=cfgType;}
       }
-      if(cfgType!==null&&!Number.isNaN(cfgType)&&cfgType!==0&&cfgType!==35)
+      if(cfgType!==null&&!Number.isNaN(cfgType)&&!UNKNOWN_EXIT_EXEMPT_TYPES.has(cfgType))
         return {...base,action:'exit_unknown_mission',unknownAgeMs,unknownExitInMs:0,
           reason:combatLeaseStale?'unknown_mission_combat_lease_stale':leaseStale?'unknown_mission_lease_stale':'unknown_mission_no_owner',cfgType};
     }
@@ -1958,7 +1960,7 @@ export function initialize(){
       known:Object.hasOwn(KNOWN_SCENE_LABELS,id)};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:350,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:390,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0,label:o.label??null,farLabel:o.farLabel??null,dispatcherSummary:o.dispatcherSummary??null,dispatcherFlapping:!!o.dispatcherFlapping,dispatcherDampBonus:o.dispatcherDampBonus||0,dispatcherDecayed:!!o.dispatcherDecayed});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

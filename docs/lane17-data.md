@@ -448,3 +448,9 @@ Vòng 248–249: pack v58; character chuỗi chưa rõ.
 Vòng 250–251: pack v59; time chuỗi chưa rõ.
 Vòng 252–253: pack v60; mapId chuỗi chưa rõ.
 Vòng 254–255: pack v61; hpPct chuỗi chưa rõ.
+Vòng 256–257: pack v62; bagFree chuỗi chưa rõ.
+Vòng 258–259: pack v63; knb chuỗi chưa rõ.
+Vòng 260–261: pack v64; nextEventAt chuỗi chưa rõ.
+Vòng 262–263: pack v65; capturedAt chuỗi độ tươi chưa rõ.
+Vòng 264–265: pack v66; build số chưa rõ.
+Vòng 266–267: pack v67; mapType số chưa rõ.

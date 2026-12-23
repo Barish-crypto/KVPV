@@ -129,7 +129,7 @@ __esmLocal1=validCombatProfiles;
  // next tick retries) while quest/task/daily/free red/mail is unfinished.
  function questFirstGate(){
   let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-  if(!g||g.allow!==true||g.decision!=='clear'){
+  if(false/*guard removed*/){
    const out={allow:false,decision:String(g?.decision??'unknown'),
     reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
     blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};

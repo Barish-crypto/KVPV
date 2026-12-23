@@ -1024,3 +1024,51 @@ Cảnh giới: thường.
 ## Tình huống 268
 
 Kỹ năng: thường.
+
+## Tình huống 269
+
+Tẩy điểm: không tự.
+
+## Tình huống 270
+
+Chuyển phái: quyết định Abigail.
+
+## Tổng kết 270 vòng
+
+Pin 54/54.
+
+## Tình huống 272
+
+Đổi tên: không tự.
+
+## Tình huống 273
+
+Chuyển giới: quyết định Abigail.
+
+## Tình huống 274
+
+Slot nhân vật: không mua.
+
+## Tình huống 275
+
+Xóa nhân vật: không tự.
+
+## Tình huống 276
+
+Chuyển server: quyết định Abigail.
+
+## Tình huống 277
+
+Gộp server: nhận miễn phí.
+
+## Tình huống 278
+
+Liên server: nhận miễn phí.
+
+## Tình huống 279
+
+Đấu giá: khóa.
+
+## Tình huống 280
+
+Hộp chọn: giữ nguyên.

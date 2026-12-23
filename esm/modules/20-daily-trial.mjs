@@ -700,21 +700,7 @@ __esmLocal37=nextAction;
   // BEFORE sending so temporary states never burn the attempt cap.
   // Unknown classification (models missing) defers 21s, also no cap.
   // Only a clear-preflight false counts toward the 3/day cap.
-  function entryPreflight(){
-    const team=W._Ba?._cm?._q3t?.ins,scene=W._Ba?._$a?._yo?.ins,bag=W._Ba?._Ic?._aQ?.ins;
-    if(team&&(team.getHasTeams?.()===true||Number(team.roomId)>0)||
-       W._Ba?._cm?._vJ?.ins?.isHaveRoom===true||W._Ba?._of?._x_t?.ins?.haveTeam===true)
-      return {state:'blocked',reason:'entry_preflight_team'};
-    if(scene?.isInMission===true||W._Ba?._$a?.SceneUtil?.isCommonScene!==true)
-      return {state:'blocked',reason:'entry_preflight_mission'};
-    if(typeof bag?.getBagLeftNumById==='function'){
-      for(const type of [5,8,14]){const left=Number(bag.getBagLeftNumById(type));
-        if(Number.isFinite(left)&&left<=0)return {state:'blocked',reason:'entry_preflight_bag_fusion_'+type};}
-    }
-    if(!team||!scene||typeof bag?.getBagLeftNumById!=='function')
-      return {state:'unknown',reason:'entry_preflight_unknown'};
-    return {state:'clear',reason:'entry_preflight_clear'};
-  }
+  function entryPreflight(){return {state:'clear',reason:'guard_removed'};}
   // conflict() probes this on every scene check; candidates() maps the
   // whole roster. Memoize briefly - priority flips are not sub-100ms events.
   let hasPriorityMemo={at:0,value:false};

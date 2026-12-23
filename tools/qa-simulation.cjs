@@ -1194,6 +1194,56 @@ function classify(harness, snapshot) {
   if (/map2998_tq_ring305|default_map_as_tq|observed_stage_false_tq/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'map2998_tq_ring305',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Event self-exit invariant: event entered must hold,
+  // not exit in 1-2s while active.
+  if (/event_self_exit_1_2s|event_hold_lost_early|dao_nguyen_self_exit/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'event_self_exit_early',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // TQ wave gap invariant: hold 20s empty, blind-exit no
+  // accumulate while monsters alive/recent cast.
+  if (/tq_wave_gap_exit|blind_exit_accumulate_alive|last_live_stale_gate/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'tq_wave_gap_exit',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Alt offline invariant: pair blocked, daily replaces,
+  // no solo entry/invite while alt down.
+  if (/alt_offline_pair_next|pair_solo_entry_alt_down|invite_alt_offline/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'alt_offline_pair_next',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Main offline invariant: pair blocked, alt no solo,
+  // stranger invite ignored.
+  if (/main_offline_pair_next|alt_solo_main_down|stranger_invite_accepted/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'main_offline_pair_next',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Smelt preset invariant: preset TQ off red-dot must not
+  // kill independent rank1 smelt.
+  if (/preset_tq_kills_smelt|smelt_tied_reddot_off|rank1_smelt_dead_preset/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'preset_tq_kills_smelt',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Smelt reason invariant: guard held/no uid/gold held
+  // split, not generic guard_held_all.
+  if (/smelt_reason_generic|no_uid_as_guard_held|gold_held_as_guard/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'smelt_reason_generic',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Panel mount invariant: mount no reapply saved-off,
+  // clear stale once, tick real running.
+  if (/panel_mount_saved_off|stale_saved_off_kills|tick_saved_not_real/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'panel_mount_saved_off',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Preset deleted invariant: deleted preset not in log,
+  // modules reassigned all on singularity 0.
+  if (/deleted_preset_in_log|preset_tq_still_present|modules_not_reassigned/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'deleted_preset_present',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Bo bai invariant: progressing farm only higher rank
+  // pulls, weak rest/eta/ui cannot.
+  if (/bo_bai_weak_signal|farm_rest_pulls_progressing|boss_eta_pulls_farm/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'bo_bai_weak_signal',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Farm stall invariant: 30s no real progress heal/exit,
+  // casting alone not progress.
+  if (/farm_stall_no_heal|casting_counts_progress|stall_30s_no_exit/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'farm_stall_no_heal',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

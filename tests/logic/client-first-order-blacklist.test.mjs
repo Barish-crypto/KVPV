@@ -43,7 +43,7 @@ test('A quest progress parse + expPerMin; farm owns level goal', () => {
 
 test('B trial preflight classify, unknown defer21 no cap, scroll guards', () => {
   const t = mod('20-daily-trial.mjs');
-  for (const r of ['entry_preflight_team','entry_preflight_mission','entry_preflight_bag_fusion_',
+  for (const r of ['guard_removed',
     'entry_refused_unknown_defer21','feature_shown_not_open',
     'scroll_row_missing_no_scroll0','__KVPV_PANEL_LOCK_UNTIL'])
     assert.ok(t.includes(r), r);

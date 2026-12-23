@@ -145,6 +145,15 @@ export function initialize(){
   const liveActorId=()=>strRaw(combatIns()?.actorId??'');
   const actorDead=()=>combatIns()?.isDead===true;
   const userUiUntil=()=>numOf(W.__KVPV_USER_UI_UNTIL||0);
+  const stageIns=()=>W._Ba?._$a?._yo?.ins;
+  const tqModelIns=()=>W._Ba?._Co?._Mo?.ins;
+  const tqNeededWare=lv=>numOf(W._ft?._h$?.ins?.getCfgByLv?.(lv)?.[2]);
+  const tqCurLv=()=>tqModelIns()?.curLv;
+  const tqCurWare=()=>tqModelIns()?.curWare;
+  const gathering=()=>!!W._Ba?._K_t?._Z7t?.ins?.gathering;
+  const sceneCanHitrun=()=>W.KVPV?.core?.scene?.can?.('combat','hitrun')!==false;
+  const farStandoffOff=()=>W.__KVPV_FAR_STANDOFF_OFF===true;
+  const farGoal=(kind,fb)=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??fb);
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
@@ -287,7 +296,7 @@ export function initialize(){
   let modeStopping=false;
 
   const inFarMap=__captureESMFunction((__esmLocal1=(()=>(__getKVPV2()??__getKVPV10())?.inside?.()!==false)),"inFarMap");
-  const tqDistance=__captureESMFunction((__esmLocal3=((kind)=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305)))),"tqDistance");
+  const tqDistance=__captureESMFunction((__esmLocal3=((kind)=>farGoal(kind,farStandoffOff()?240:305))),"tqDistance");
 
   let entryMoveHook=null,farRingRecoveryPasses=0;
   // Bounded confirmation window for healing a spurious universal halt. Two
@@ -352,7 +361,7 @@ __esmLocal4=releaseEntryMove;
       if(farStandStill&&scopedMode&&valid()&&scope?.inside&&a&&b&&
          isArr(hp)&&numOf(hp[1])>0&&numOf(hp[0])>0&&
          (stageHold||__getKVPV2()?.eligible?.(target))&&isFiniteNum(x)&&isFiniteNum(y)){
-        const goal=numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope?.kind)??305);
+        const goal=farGoal(scope?.kind,305);
         const dNow=hypotNum(a.x-b.x,a.y-b.y),dWay=hypotNum(x-b.x,y-b.y);
         const onBand=absNum(dNow-goal)<=0.5;
         // Skill Package radial recovery targets 305 on all three far rings.
@@ -424,7 +433,7 @@ __esmLocal5=guardEntryMove;
 
       const currentHitrun=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
 
-      if(currentHitrun?.running&&currentHitrun.phase!=='FIGHT'||nowMs()<userUiUntil()||W._Ba?._K_t?._Z7t?.ins?.gathering)return;
+      if(currentHitrun?.running&&currentHitrun.phase!=='FIGHT'||nowMs()<userUiUntil()||gathering())return;
 
       towerAttempt=null;S.reason='Tru Tiên: chờ mục tiêu quái';
 
@@ -448,7 +457,7 @@ __esmLocal5=guardEntryMove;
     if(reacquireFarTarget(scope,target,'floor_changed',{force:true,forceKey:generationKey}))return;
     if(reacquireFarTarget(scope,target,'tower'))return;
     if(!__callKVPV1(target))return;
-    if(scope.kind==='ALL_BOSS'&&(nowMs()<userUiUntil()||W.KVPV?.core?.scene?.can?.('combat','hitrun')===false))return;
+    if(scope.kind==='ALL_BOSS'&&(nowMs()<userUiUntil()||!sceneCanHitrun()))return;
     const playerPosition=me?.property?.get?.('position'),targetPosition=target?.property?.get?.('position');
     // numOf(null)===''==0 would pass as a fake (0,y) position.
     let positionsOk=!!playerPosition&&!!targetPosition;
@@ -512,7 +521,7 @@ __esmLocal7=syncTowerBoss;
 
     // Same target-generation rule for Thiên Quan: a new wave/curLv must not
     // inherit the previous wave's native selection.
-    const generationKey=scope.kind+'/'+strRaw(scope.current??'')+'/'+strRaw(W._Ba?._Co?._Mo?.ins?.curLv??'')+
+    const generationKey=scope.kind+'/'+strRaw(scope.current??'')+'/'+strRaw(tqCurLv()??'')+
       '/'+strRaw(target?.property?.get?.('occ')??'')+'/'+strRaw(target?.property?.get?.('id')??target?.id??'');
     if(reacquireFarTarget(scope,target,'wave_changed',{force:true,forceKey:generationKey}))return;
     if(reacquireFarTarget(scope,target,'tian_quan'))return;
@@ -520,7 +529,7 @@ __esmLocal7=syncTowerBoss;
 
     const id=strRaw(target.property?.get?.('id')??target.id??''),occ=numOf(target.property?.get?.('occ'));
 
-    const key=scope.current+'/'+strRaw(W._Ba?._Co?._Mo?.ins?.curLv??'')+'/'+occ+'/'+id;
+    const key=scope.current+'/'+strRaw(tqCurLv()??'')+'/'+occ+'/'+id;
     if(!id)return;
 
     const hr=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
@@ -784,7 +793,7 @@ __esmLocal10=watchMap;
   // instead of depending on the exact stall reason seen by the watchdog.
   function rearmFarSkillPackage(scope,actions){
     if(!scope||!isFarRingKind(strRaw(scope.kind??'')))return false;
-    const goal=numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.kind)??305);
+    const goal=farGoal(scope.kind,305);
     try{
       const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(strRaw(scope.kind),goal);
       if(applied?.applied===false)throwErr('skill package: '+applied.reason);
@@ -841,12 +850,12 @@ __esmLocal10=watchMap;
     if(now-lastFrozenCheckAt<1000)return false;
     lastFrozenCheckAt=now;
     if(scope?.inside!==true||strRaw(scope?.kind??'')!=='THIEN'+'_QUAN')return false;
-    const model=W._Ba?._Co?._Mo?.ins,stage=W._Ba?._$a?._yo?.ins;
+    const model=tqModelIns(),stage=stageIns();
     const monsters=stage?.monsters;
     let alive=0;
     if(isArr(monsters))alive=lenOf(monsters);
     else if(monsters){for(const k in monsters){alive=1;break;}}
-    const needed=numOf(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
+    const needed=tqNeededWare(model?.curLv);
     const ware=numOf(model?.curWare);
     const stageComplete=alive===0&&isFiniteNum(needed)&&needed>0&&isFiniteNum(ware)&&ware>=needed;
     // Start the complete-and-empty clock only when both hold at the same read,
@@ -1158,7 +1167,7 @@ __esmLocal10=watchMap;
         ?strRaw(target?.property?.get?.('occ')??'')+'/'+strRaw(target?.property?.get?.('id')??target?.id??'')
         :'';
       const selKey=joinList([strRaw(scope.kind),strRaw(scope.current??''),strRaw(scope.floor??''),
-        strRaw(W._Ba?._Co?._Mo?.ins?.curWare??''),selTarget],'/');
+        strRaw(tqCurWare()??''),selTarget],'/');
       if(!target||selKey!==farSelectKey){farSelectKey=selKey;farSelectCount=0;}
       if(farSelectCount<FAR_SELECT_MAX_PER_STAGE){
         farSelectCount++;

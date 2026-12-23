@@ -2084,3 +2084,76 @@ test('round258 audit: dashboard bat', () => {
   const b = fs.readFileSync(new URL('../../OPEN_DASHBOARD.bat', import.meta.url), 'utf8');
   assert.ok(b.includes('8765') || b.includes('dashboard'));
 });
+
+test('round259 audit: install chrome bat', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../CAI_DONG_BO_CHROME.bat', import.meta.url), 'utf8');
+  assert.ok(b.includes('install.ps1') && b.includes('chrome://extensions'));
+});
+
+test('round260 audit: sync bats', () => {
+  const fs = require('node:fs');
+  const a = fs.readFileSync(new URL('../../CAI_GITHUB_AUTO_SYNC.bat', import.meta.url), 'utf8');
+  const b = fs.readFileSync(new URL('../../TAT_GITHUB_AUTO_SYNC.bat', import.meta.url), 'utf8');
+  assert.ok(a.length > 10 && b.length > 10);
+});
+
+test('round261 audit: accounts example placeholder', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../kvpv-accounts.example.bat', import.meta.url), 'utf8');
+  assert.ok(b.includes('DIEN_GG_ID'));
+});
+
+test('round262 audit: gitignore local', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../.gitignore', import.meta.url), 'utf8');
+  assert.ok(b.includes('local'));
+});
+
+test('round263 audit: manifest mv3', () => {
+  const fs = require('node:fs');
+  const m = JSON.parse(fs.readFileSync(new URL('../../edge-addon/manifest.json', import.meta.url), 'utf8'));
+  assert.equal(m.manifest_version, 3);
+  assert.equal(m.permissions.length, 5);
+});
+
+test('round264 audit: popup html', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/popup.html', import.meta.url), 'utf8');
+  assert.ok(b.includes('popup.js'));
+});
+
+test('round265 audit: package scripts', () => {
+  const fs = require('node:fs');
+  const p = JSON.parse(fs.readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
+  assert.equal(p.scripts.build, 'node build.cjs');
+});
+
+test('round266 audit: monitor ops', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../monitor-local.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('ops'));
+});
+
+test('round267 audit: build manifest', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../build.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('MANIFEST'));
+});
+
+test('round268 audit: protocol cap', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/native/protocol.cjs', import.meta.url), 'utf8');
+  assert.ok(b.length > 100);
+});
+
+test('round269 audit: uninstall ps1', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/native/uninstall.ps1', import.meta.url), 'utf8');
+  assert.ok(b.length > 50);
+});
+
+test('round270 summary: ops exports', () => {
+  const o = require('../../live/ops-state.cjs');
+  assert.ok(Object.keys(o).length >= 25);
+});

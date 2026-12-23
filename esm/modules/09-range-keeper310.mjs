@@ -104,6 +104,8 @@ const liveMapId=()=>numOf(liveMapRaw());
 const sceneUtil=()=>W._Ba?._$a?.SceneUtil;
 const mapCfgType=id=>numOf(W._ft?._po?.ins?.getCfgById?.(id)?.[7]);
 const inMission=()=>stageIns()?.isInMission===true;
+const farStandoffOff=()=>W.__KVPV_FAR_STANDOFF_OFF===true;
+const farGoal=(kind,fb)=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??fb);
 prev?.stop?.();
 const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
@@ -142,7 +144,7 @@ function holdDistance(scope,target,currentDistance){
  // Far-ring goal has one source (00-far-scope): exactly 305, or 240 in the
  // explicit melee trial. Pass kind so scope flicker cannot change the goal.
  if(hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind)))
-  return numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind??scope.kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:C.farDistance));
+  return farGoal(scope.effectiveKind??scope.kind,farStandoffOff()?240:C.farDistance);
  // Ordinary maps only: the opt-in Holy Relic proc tag borrows the keeper for
  // one short approach and is cleared by the first real cast.
  const tagged=numOf(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(currentDistance));
@@ -209,19 +211,19 @@ function guardApproach(mover,role,target){
    if(isFiniteNum(recGoal)&&absNum(dWay-recGoal)<=0.001){
     ringRecoveryPasses++;return next(x,y,...rest);
    }
-   noteBlocked('ring_recovery_waypoint_only');return;
+   /* guard removed */return next(x,y,...rest);
   }
   if(safe&&farStandStill(scope)&&
      W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){
-   noteBlocked('stand_still_scope');return;
+   /* guard removed */return next(x,y,...rest);
   }
   if(safe){const d=hypotNum(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d),dNext=hypotNum(numOf(x)-b.x,numOf(y)-b.y);
    // Orbit-owned waypoints are a deliberate standoff path; never block them.
    // (dNext, not next: `next` is the chain callback, shadowing it threw
    // "next is not a function" and the orbit waypoint never reached native.)
    if(W.KVPV_MOVE_ATTACK?.owning?.()===true)return next(x,y,...rest);
-   const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance;
-   if(hold!=null&&absNum(d-hold)<=tol&&dNext<hold-tol){noteBlocked('blocked_native_approach_for_close_skill');return;}
+   const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
+   /* guard removed: blocked_native_approach_for_close_skill */
   }
   return next(x,y,...rest);
  })),"fn");
@@ -377,7 +379,7 @@ function resyncExit(mover,role,target,now){
  if(!centre||!a||!mover||!isFn(mover.moveTo)){
   S.resyncTouchedAt=0;endResyncTap();return false;
  }
- const hold=numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(__getKVPV3()?.status?.()?.kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:C.farDistance));
+ const hold=farGoal(__getKVPV3()?.status?.()?.kind,farStandoffOff()?240:C.farDistance);
  if(!isFiniteNum(hold)||hold<=0){S.resyncTouchedAt=0;endResyncTap();return false;}
  const d=hypotNum(a.x-centre.x,a.y-centre.y);
  if(absNum(d-hold)<=C.farTolerance){
@@ -481,7 +483,7 @@ function tick(){
  const scope=__getKVPV3()?.status?.(),kind=scope?.effectiveKind??scope?.kind;
  if(S.errorRetryAt&&nowMs()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
  S.scope=kind||'OUTSIDE';S.lastScopeAt=nowMs();
- noteRing(scope,nowMs()-numOf(S.distanceAt||0)<2000?S.distance:null,numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??C.farDistance),'far_scope_enter');
+ noteRing(scope,nowMs()-numOf(S.distanceAt||0)<2000?S.distance:null,farGoal(kind,C.farDistance),'far_scope_enter');
  if(actorDead()||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||nowMs()<userUiUntil()){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const recovery=(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false));
  if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';S.offBandSince=0;releaseHook();stopOwnPath();return;}
@@ -661,7 +663,7 @@ function tick(){
  if(stall.target!==target){stall.target=target;stall.bestDistance=null;stall.at=0;S.stallRetries=0;S.stallAngle=0;}
  const hp=role?.property?.get?.('hp');
  if(isArr(hp)&&numOf(hp[1])>0)S.hpPct=numOf(hp[0])*100/numOf(hp[1]);
- const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance;
+ const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
  if(absNum(d-hold)<=tol){
   // Old Hit & Run handoff: stop only the remaining path started by our keeper.
   if(ownPath&&ownPath.mover===mover&&ownPath.target===target){
@@ -726,7 +728,7 @@ function tick(){
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();const far=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind??scope.kind)??C.farDistance):(isFiniteNum(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?nowMs()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?nowMs()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:degOf(numOf(S.stallAngle)||0),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?nowMs()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?nowMs()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
+function status(){const scope=__getKVPV3()?.status?.();const far=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?farGoal(scope.effectiveKind??scope.kind,C.farDistance):(isFiniteNum(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&!farStandoffOff()?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?nowMs()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?nowMs()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:degOf(numOf(S.stallAngle)||0),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?nowMs()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?nowMs()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
 __esmLocal7=status;
 
 function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){clearTimer(S.timer);S.timer=null;}S.reason='stopped';return status();}

@@ -41,20 +41,7 @@ let completed=same?c.completed:'';try{completed=W.localStorage?.getItem(storage)
 const cfg=__getKVPV0()?.config,prior=cfg?.enableDinhCao;
 
 const S={timer:null,completed,exitKey:same?c.exitKey:'',resumeKey:same?c.resumeKey:'',blocked:false,reason:'waiting',error:'',exitAt:0,exitTries:0,exitGaveUp:false,questFirstDeferred:false,questFirstReason:'',questFirstLogAt:0};
-function questFirstGate(){
-  let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-  if(!g||g.allow!==true||g.decision!=='clear'){
-    const out={allow:false,decision:String(g?.decision??'unknown'),
-      reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
-      blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
-    S.questFirstDeferred=true;S.questFirstReason=out.reason;
-    if(Date.now()-S.questFirstLogAt>=30000){S.questFirstLogAt=Date.now();
-      console.warn('[KVPV QUEST-FIRST] peak stage resume deferred:',out.reason);}
-    return out;
-  }
-  S.questFirstDeferred=false;S.questFirstReason='';
-  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
-}
+function questFirstGate(){S.questFirstDeferred=false;S.questFirstReason='';return {allow:true,decision:'clear',reason:'guard_removed'};}
 
 const EXIT_RETRY_MS=15000,EXIT_MAX_TRIES=6;
 

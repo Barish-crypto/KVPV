@@ -1050,7 +1050,47 @@ test('tình huống reset 05:00: status minDurationMs', () => {
 
 test('summary thêm mindig', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /maxdur=\$\{rwItems\.length\?Math\.round\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\/60000\):'none'\}m mindig=\$\{rwItems\.length\?Math\.round\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\/60000\):'none'\}m`/);
+  assert.match(fn, /maxdur=\$\{rwItems\.length\?Math\.round\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\/60000\):'none'\}m mindig=\$\{rwItems\.length\?Math\.round\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\/60000\):'none'\}m maxsl=/);
+});
+
+test('tình huống lease scene: status maxSlackMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxSlackMs:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\):null,/);
+});
+
+test('summary thêm maxsl', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /mindig=\$\{rwItems\.length\?Math\.round\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\/60000\):'none'\}m maxsl=\$\{rwItems\.length\?Math\.round\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)\/60000\):'none'\}m maxwin=/);
+});
+
+test('tình huống quest kẹt: status maxWindowMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxWindowMs:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\):null,/);
+});
+
+test('summary thêm maxwin', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxsl=\$\{rwItems\.length\?Math\.round\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.slackMs\|\|0\)\)\/60000\):'none'\}m maxwin=\$\{rwItems\.length\?Math\.round\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)\/60000\):'none'\}m minwin=/);
+});
+
+test('tình huống thí luyện mọi map: status minWindowMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /minWindowMs:rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\):null,/);
+});
+
+test('summary thêm minwin', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxwin=\$\{rwItems\.length\?Math\.round\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)\/60000\):'none'\}m minwin=\$\{rwItems\.length\?Math\.round\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)\/60000\):'none'\}m wintot=/);
+});
+
+test('tình huống reset 05:00: status windowTotalMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /windowTotalMs:rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-i\.releaseAt\),0\),/);
+});
+
+test('summary thêm wintot', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /minwin=\$\{rwItems\.length\?Math\.round\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt-i\.releaseAt\)\)\/60000\):'none'\}m wintot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-i\.releaseAt\),0\)\/60000\)\}m`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

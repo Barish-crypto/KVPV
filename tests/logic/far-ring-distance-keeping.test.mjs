@@ -113,7 +113,7 @@ test('08 cast band never settles movement off 305', () => {
 });
 
 test('entry guard, combat gate and basic-outside use scoped 305', () => {
-  assert.match(modes, /goalFor\?\.\(scope\?\.kind\)\?\?305/);
+  assert.match(modes, /farGoal\(scope\?\.kind,305\)/);
   assert.match(modes, /const onBand=absNum\(dNow-goal\)<=0\.5;/);
   assert.match(combat, /const ringGoal=305,ringTolerance=5/);
   assert.match(combat, /waiting_distance_305/);

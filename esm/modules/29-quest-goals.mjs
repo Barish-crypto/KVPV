@@ -86,20 +86,7 @@ export function initialize(){
     questFirstDeferred:false,questFirstReason:'',questFirstLogAt:0};
   // Quest-first: the Cổ Bảo fragment path must not farm Thiên Quan while
   // other quest/task/daily/free red/mail work is unfinished.
-  function questFirstGate(){
-    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-    if(!g||g.allow!==true||g.decision!=='clear'){
-      const out={allow:false,decision:String(g?.decision??'unknown'),
-        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
-        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
-      S.questFirstDeferred=true;S.questFirstReason=out.reason;
-      if(Date.now()-S.questFirstLogAt>=30000){S.questFirstLogAt=Date.now();
-        console.warn('[KVPV QUEST-FIRST] fragment Thiên Quan deferred:',out.reason);}
-      return out;
-    }
-    S.questFirstDeferred=false;S.questFirstReason='';
-    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
-  }
+  function questFirstGate(){S.questFirstDeferred=false;S.questFirstReason='';return {allow:true,decision:'clear',reason:'guard_removed'};}
 
   const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 

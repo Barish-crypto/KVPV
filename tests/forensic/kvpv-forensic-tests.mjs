@@ -251,7 +251,7 @@ test('TOWER-GOAL-STATIC', 'REAL-SOURCE', 'all far rings stand exactly 305 and 09
   assert.match(scope, /function goalFor\(kind\)\{/, 'goalFor accepts scope kind');
   assert.match(scope, /const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;/, 'single 305 point'); assert.doesNotMatch(scope, /FAR_STANDOFF_GOAL-5/, 'no per-map offset');
   const modes = src('esm/modules/09-modes.mjs');
-  assert.match(modes, /goalFor\?\.\(scope\?\.kind\)\?\?305/, 'standstill guard uses scoped 305 goal');
+  assert.match(modes, /farGoal\(scope\?\.kind,305\)/, 'standstill guard uses scoped 305 goal');
 });
 
 test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener and single-shot finish (BUG-11)', () => {

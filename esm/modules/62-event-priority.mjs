@@ -476,6 +476,8 @@ function insideEventMap(event){
  if(event.key==='dinh_cao')return map===2161;
  if(event.key==='thien_the')return map===7101;
  if(event.key==='lanh_dia')return map===2164;
+ if(event.key==='chien_doi')return type===82;
+ if(event.key==='dua_thuyen')return map===2641;
  return false;
 }
 function entryPlan(event){
@@ -639,7 +641,7 @@ W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canStageNow,yieldStage,tick,s
  // Radar/entry gates only need reason/hold/entry key; full status probes
  // observedActivities + server clock and copies history.
  statusLite:()=>({enabled:C.enabled,reason:S.reason,hold:hold(),
-   eventEntry:S.entry?{key:S.entry.key}:null,exitRequests:S.exitRequests,confirmedEvents:S.confirmedEvents||0}),
+   eventEntry:S.entry?{key:S.entry.key}:null,exitRequests:S.exitRequests,confirmedEvents:S.confirmedEvents||0,lastError:S.lastError,timerActive:S.timer!=null,nativeStageAuto:model()?.auto===true,clockSkewMs:serverMs()-Date.now(),stageEnabled:__getKVPV1()?.config?.enableTuVuot??null,pausedAuto:S.pausedAuto?{map:S.pausedAuto.map,at:S.pausedAuto.at}:null,manualPriorityKeys:Object.keys(C.manualPriorityKeys||{}).filter(k=>C.manualPriorityKeys[k]===true)}),
  _handoff:__captureESMFunction((__esmLocal31=(()=>({actor,paused:S.paused,resumed:S.resumed,exitRequests:S.exitRequests,
   pending:S.pending?{...S.pending}:null,pausedAuto:S.pausedAuto?{...S.pausedAuto}:null,entry:S.entry?{...S.entry}:null,confirmedEvents:S.confirmedEvents||0,
   lastExitAt:S.lastExitAt,lastExitKey:S.lastExitKey,history:S.history.slice(-60),

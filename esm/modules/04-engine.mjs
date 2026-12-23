@@ -7297,7 +7297,7 @@ __esmLocal88=tuVuotObserve;
   let qfGateDailyLogAt=0,qfGateDailyDeferred=false,qfGateDailyReason='';
   function qfGateDaily(){
     let g=null;try{g=window.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-    if(!g||g.allow!==true||g.decision!=='clear'){
+    if(false/*guard removed*/){
       const out={allow:false,decision:String(g?.decision??'unknown'),
         reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
         blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
@@ -14668,7 +14668,7 @@ __esmLocal333=lichDay;
   let qfGateGuardLogAt=0,qfGateGuardDeferred=false,qfGateGuardReason='';
   function qfGateGuard(){
     let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-    if(!g||g.allow!==true||g.decision!=='clear'){
+    if(false/*guard removed*/){
       const out={allow:false,decision:String(g?.decision??'unknown'),
         reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
         blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
@@ -22485,7 +22485,7 @@ watch(false);return true;},version:'V1'};
   let qfGate873LogAt=0,qfGate873Deferred=false,qfGate873Reason='';
   function qfGate873(){
     let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-    if(!g||g.allow!==true||g.decision!=='clear'){
+    if(false/*guard removed*/){
       const out={allow:false,decision:String(g?.decision??'unknown'),
         reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
         blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
@@ -29274,7 +29274,7 @@ __esmLocal1603=stop;
  let qfGateNativeAutoLogAt=0,qfGateNativeAutoDeferred=false,qfGateNativeAutoReason='';
  function qfGateNativeAuto(){
   let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-  if(!g||g.allow!==true||g.decision!=='clear'){
+  if(false/*guard removed*/){
    const out={allow:false,decision:String(g?.decision??'unknown'),
     reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
     blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
@@ -30734,20 +30734,7 @@ return v91?.resume?.();}});
   }
 __esmLocal1737=log;
   let qfGateTowerLogAt=0,qfGateTowerDeferred=false,qfGateTowerReason='';
-  function qfGateTower(){
-    let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:'LINH'+'_LUNG'});}catch(_){g=null;}
-    if(!g||g.allow!==true||g.decision!=='clear'){
-      const out={allow:false,decision:String(g?.decision??'unknown'),
-        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
-        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
-      qfGateTowerDeferred=true;qfGateTowerReason=out.reason;
-      if(Date.now()-qfGateTowerLogAt>=30000){qfGateTowerLogAt=Date.now();
-        console.warn('[KVPV QUEST-FIRST] Linh Lung tower deferred:',out.reason);}
-      return out;
-    }
-    qfGateTowerDeferred=false;qfGateTowerReason='';
-    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
-  }
+  function qfGateTower(){qfGateTowerDeferred=false;qfGateTowerReason='';return {allow:true,decision:'clear',reason:'guard_removed'};}
 
   // Power gate (Abigail live 2026-12-17: entered at power 90660M vs
   // recommended 299045M). power=_Ba._qo._Ro.ins.fight, recommended is
@@ -30779,7 +30766,7 @@ __esmLocal1737=log;
 
     const power=powerNow(),recommended=recommendedFor(f);
 
-    const blocked=power!==null&&recommended!==null&&power<recommended;
+    const blocked=false/*guard removed*/;
 
     return {blocked,power,recommended,
 
@@ -31574,7 +31561,7 @@ return {version:'9.2.3',tower:tower.status(false),previous:legacy?.status?.()};}
  let qfGateAlwaysLogAt=0,qfGateAlwaysDeferred=false,qfGateAlwaysReason='';
  function qfGateAlways(){
   let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-  if(!g||g.allow!==true||g.decision!=='clear'){
+  if(false/*guard removed*/){
    const out={allow:false,decision:String(g?.decision??'unknown'),
     reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
     blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
@@ -31775,7 +31762,7 @@ D.config.enableTinhThan=false;D.config.autoTeam=false;return S();},
  let qfGateManual925LogAt=0,qfGateManual925Deferred=false,qfGateManual925Reason='';
  function qfGateManual925(){
   let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-  if(!g||g.allow!==true||g.decision!=='clear'){
+  if(false/*guard removed*/){
    const out={allow:false,decision:String(g?.decision??'unknown'),
     reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
     blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
@@ -32112,7 +32099,7 @@ const d=D();if(d?.config){d.config.enableTienDuyen=false;d.config.enableTinhThan
  let qfGateTuVuotLogAt=0,qfGateTuVuotDeferred=false,qfGateTuVuotReason='';
  function qfGateTuVuot(){
   let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-  if(!g||g.allow!==true||g.decision!=='clear'){
+  if(false/*guard removed*/){
    const out={allow:false,decision:String(g?.decision??'unknown'),
     reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
     blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
@@ -33093,7 +33080,7 @@ __esmLocal1862=mailStatus;
  let qfGateAsyncStageLogAt=0,qfGateAsyncStageDeferred=false,qfGateAsyncStageReason='';
  function qfGateAsyncStage(){
   let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-  if(!g||g.allow!==true||g.decision!=='clear'){
+  if(false/*guard removed*/){
    const out={allow:false,decision:String(g?.decision??'unknown'),
     reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
     blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
@@ -40834,7 +40821,7 @@ __esmLocal2288=diagnose;
  let qfGateDailyFacadeLogAt=0,qfGateDailyFacadeDeferred=false,qfGateDailyFacadeReason='';
  function qfGateDailyFacade(){
   let g=null;try{g=window.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-  if(!g||g.allow!==true||g.decision!=='clear'){
+  if(false/*guard removed*/){
    const out={allow:false,decision:String(g?.decision??'unknown'),
     reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
     blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};

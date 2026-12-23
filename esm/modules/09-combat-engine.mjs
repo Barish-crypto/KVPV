@@ -93,6 +93,8 @@ export function initialize(){
  const liveMapRaw=()=>W._C?._Mn?._Cn?.currentID;
  const sceneUtil=()=>W._Ba?._$a?.SceneUtil;
  const mapCfgType=id=>numOf(W._ft?._po?.ins?.getCfgById?.(id)?.[7]);
+ const farGoalRaw=kind=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
+ const playerAskAt=()=>numOf(W.KVPV_PLAYER_ASK_AT??-Infinity);
  const nullObj=()=>Object.create(null);
  const actor=ownActorId();
  const catalog=W.KVPV_SKILL_CATALOG;
@@ -112,7 +114,7 @@ export function initialize(){
  // that correction instead of freezing.
  const ringGoal=305,ringTolerance=5,moveFactor=5;
  function ringGoalFor(kind){
-  const explicit=numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
+  const explicit=farGoalRaw(kind);
   if(isFiniteNum(explicit)&&explicit>0)return explicit;
   if(kind==='THIEN'+'_QUAN'||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return ringGoal;
   return ringGoal;
@@ -441,7 +443,7 @@ __esmLocal7=recordReason;
     return;
    }
    if(cooldownFinal!==false){S.reason=cooldownFinal===true?'native_cooldown':'native_cooldown_unknown';return;}
-   if(nowMs()-numOf(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
+   if(nowMs()-playerAskAt()<askGap()){S.reason='ask_gap';return;}
    const selection=previewNativeSelection(skill);
    // Cache known skills from selection rows to avoid per-tick Set creation
    const known=S._selectionKnownCache;
@@ -471,7 +473,7 @@ __esmLocal7=recordReason;
    if(!hasId(enabledIds,selection.id)){S.reason='native_skill_not_enabled';return;}
    if(!selection.forced&&!hasIn(selectionKnownSet,selection.id)){S.reason='no_native_ready_skill';return;}
    if(strictlyRanged&&!hasIn(confirmedRanged,selection.id)&&!hasId(transformIds,selection.id)){S.reason='filtered_close_range_skill';return;}
-   if(nowMs()-numOf(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){S.reason='ask_gap';return;}
+   if(nowMs()-playerAskAt()<askGap()){S.reason='ask_gap';return;}
    W.KVPV_PLAYER_ASK_AT=nowMs();W.KVPV_PLAYER_ASK_OPEN=true;
    let nativeId=-1;
    try{nativeId=numOf(skill.selectSkill?.());}
