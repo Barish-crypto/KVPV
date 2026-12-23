@@ -1940,3 +1940,75 @@ test('round234 scenario: background opsHealth level enum', () => {
   const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
   assert.ok(bg.includes("level:['ok','warn','bad'].includes"));
 });
+
+test('round235 scenario: background planner samples cap', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes('Math.min(1000000,Math.max(0,Number(m.planner.effectiveSamples)||0))'));
+});
+
+test('round236 scenario: background mae ev cap', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes('Math.min(10080,Math.max(0,m.planner.maeMinutes))'));
+});
+
+test('round237 scenario: background boot cycle bound', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes('m.hostBootMs>=0&&m.hostBootMs<=600000'));
+});
+
+test('round238 scenario: background recovery p50 bound', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes('m.recoveryStats.p50Ms>=0&&m.recoveryStats.p50Ms<=600000'));
+});
+
+test('round239 scenario: background pending sha hex', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes("pending:/^[0-9a-f]{7,40}$/i.test"));
+});
+
+test('round240 scenario: background failed sha hex', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes("failed:/^[0-9a-f]{7,40}$/i.test"));
+});
+
+test('round241 scenario: background health line one line', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes("line:m.opsHealth.line.replace(/[\\r\\n]+/g,' ')"));
+});
+
+test('round242 scenario: background git at bound', () => {
+  const fs = require('node:fs');
+  const bg = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(bg.includes('at:Number.isFinite(m.lastGitCheck.at)&&m.lastGitCheck.at>=0'));
+});
+
+test('round243 scenario: popup boot bound', () => {
+  const fs = require('node:fs');
+  const p = fs.readFileSync(new URL('../../edge-addon/popup.js', import.meta.url), 'utf8');
+  assert.ok(p.includes('r.hostBootMs>=0&&r.hostBootMs<=600000'));
+});
+
+test('round244 scenario: popup planner bound', () => {
+  const fs = require('node:fs');
+  const p = fs.readFileSync(new URL('../../edge-addon/popup.js', import.meta.url), 'utf8');
+  assert.ok(p.includes('r.planner.maeMinutes>=0&&r.planner.maeMinutes<=10080'));
+});
+
+test('round245 scenario: popup recovery bound', () => {
+  const fs = require('node:fs');
+  const p = fs.readFileSync(new URL('../../edge-addon/popup.js', import.meta.url), 'utf8');
+  assert.ok(p.includes('r.recovery.recoveryMs>=0&&r.recovery.recoveryMs<=600000'));
+});
+
+test('round246 scenario: popup samples cap', () => {
+  const fs = require('node:fs');
+  const p = fs.readFileSync(new URL('../../edge-addon/popup.js', import.meta.url), 'utf8');
+  assert.ok(p.includes('Math.min(1000000,Math.max(0,Number(r.planner.effectiveSamples)||0))'));
+});

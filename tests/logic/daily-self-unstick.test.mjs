@@ -970,7 +970,47 @@ test('tình huống alt offline: status avgDurationMs', () => {
 
 test('summary thêm avgdur', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /avgsl=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\)\/rwItems\.length\/60000\)\+'m':'none'\} avgdur=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.durationMs\|\|0\),0\)\/rwItems\.length\/60000\)\+'m':'none'\}`/);
+  assert.match(fn, /avgsl=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\)\/rwItems\.length\/60000\)\+'m':'none'\} avgdur=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.durationMs\|\|0\),0\)\/rwItems\.length\/60000\)\+'m':'none'\} avgev=/);
+});
+
+test('tình huống popup chen ngang: status avgEv', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgEv:rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.ev\|\|0\),0\)\/rwItems\.length\*100\)\/100:null,/);
+});
+
+test('summary thêm avgev tổng kết 170 vòng', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgdur=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.durationMs\|\|0\),0\)\/rwItems\.length\/60000\)\+'m':'none'\} avgev=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.ev\|\|0\),0\)\/rwItems\.length\*100\)\/100:'none'\} avgsucc=/);
+});
+
+test('tình huống farm đang dở: status avgSuccess', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgSuccess:rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.successRate\|\|0\),0\)\/rwItems\.length\*100\)\/100:null,/);
+});
+
+test('summary thêm avgsucc', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgev=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.ev\|\|0\),0\)\/rwItems\.length\*100\)\/100:'none'\} avgsucc=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.successRate\|\|0\),0\)\/rwItems\.length\*100\)\/100:'none'\} maxev=/);
+});
+
+test('tình huống thí luyện hết lượt giữa chừng: status maxEv', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxEv:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):null,/);
+});
+
+test('summary thêm maxev', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgsucc=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.successRate\|\|0\),0\)\/rwItems\.length\*100\)\/100:'none'\} maxev=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):'none'\} minev=/);
+});
+
+test('tình huống reset 05:00: status minEv', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /minEv:rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):null,/);
+});
+
+test('summary thêm minev', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxev=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):'none'\} minev=\$\{rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):'none'\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

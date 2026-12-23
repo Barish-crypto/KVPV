@@ -139,6 +139,11 @@ export function initialize(){
   const copyObj=o=>({...o});
   const applyFn=(fn,self,args)=>fn.apply(self,args);
   const errStr=e=>strRaw(e?.message||e);
+  const ownActorId=()=>strRaw(W.__KVPV_OWN_ACTOR_ID??'');
+  const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
+  const combatIns=()=>W._Ba?._rJ?._O$?.ins;
+  const liveActorId=()=>strRaw(combatIns()?.actorId??'');
+  const actorDead=()=>combatIns()?.isDead===true;
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
@@ -404,7 +409,7 @@ __esmLocal5=guardEntryMove;
     if(!isTowerKind(scope?.kind))return;
     if(strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN')return;
 
-    if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true)return;
+    if(!valid()||actorDead())return;
 
     const me=W._C?._Ba?.instance?.getRole?.(numOf(initialActor));
 
@@ -422,7 +427,7 @@ __esmLocal5=guardEntryMove;
 
       towerAttempt=null;S.reason='Tru Tiên: chờ mục tiêu quái';
 
-      const user=W._Ba?._rJ?._O$?.ins;
+      const user=combatIns();
 
       if(isFn(user?.selectTar)&&nowMs()-lastTruAcquire>=1000){
 
@@ -498,7 +503,7 @@ __esmLocal7=syncTowerBoss;
     const scope=__getKVPV2()?.status?.();
     if(scope?.kind!=='THIEN'+'_QUAN'||scope.inside!==true)return;
 
-    if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true)return;
+    if(!valid()||actorDead())return;
 
     const me=W._C?._Ba?.instance?.getRole?.(numOf(initialActor));
 
@@ -570,7 +575,7 @@ __esmLocal8=syncTianQuanBoss;
       // Transient empty live actor (scene switch/relogin) pauses in place
       // keeping scopedMode+mapTimer; stop() here killed both and relied on
       // 11/72 re-arm. A different actor or a halt still stops for real.
-      if(actorNow()===''&&W.__KVPV_UNIVERSAL_HALTED!==true){S.reason='waiting_actor';return;}
+      if(actorNow()===''&&!halted()){S.reason='waiting_actor';return;}
       stop('Actor/session changed');return;
     }
 
@@ -631,7 +636,7 @@ __esmLocal8=syncTianQuanBoss;
 
     const hp=me?.property?.get?.('hp');
 
-    const dead=W._Ba?._rJ?._O$?.ins?.isDead===true||(isArr(hp)&&hp[0]!==null&&hp[0]!==''&&numOf(hp[0])<=0);
+    const dead=actorDead()||(isArr(hp)&&hp[0]!==null&&hp[0]!==''&&numOf(hp[0])<=0);
 
     if(dead){
 
@@ -673,7 +678,7 @@ __esmLocal8=syncTianQuanBoss;
 
     }
 
-    if(S.mode===MODE.OFF&&W._Ba?._rJ?._O$?.ins?.isDead!==true){try{start(scopedMode);}catch(e){S.lastError=errStr(e);S.reason=S.lastError;}}
+    if(S.mode===MODE.OFF&&!actorDead()){try{start(scopedMode);}catch(e){S.lastError=errStr(e);S.reason=S.lastError;}}
 
     // Far-ring liveness must not depend on KVPV_MODE still being non-OFF.
     // Another force-enabled sender can stop the shared mode; the watchdog
@@ -694,9 +699,9 @@ __esmLocal9=syncMap;
 __esmLocal10=watchMap;
 
 
-  const actorNow=__captureESMFunction((__esmLocal11=(()=>strRaw(W._Ba?._rJ?._O$?.ins?.actorId??''))),"actorNow");
+  const actorNow=__captureESMFunction((__esmLocal11=(()=>liveActorId())),"actorNow");
 
-  const valid=__captureESMFunction((__esmLocal12=(()=>!!initialActor && actorNow()===initialActor && !W.__KVPV_UNIVERSAL_HALTED)),"valid");
+  const valid=__captureESMFunction((__esmLocal12=(()=>!!initialActor && actorNow()===initialActor && !halted())),"valid");
 
   const log=__captureESMFunction((__esmLocal13=((event,detail='')=>{pushTo(S.history,{at:new Date().toISOString(),event,detail});
 
@@ -720,8 +725,8 @@ __esmLocal10=watchMap;
     if(!force&&__callKVPV1(target))return false;
     const now=nowMs();
     if(now-lastFarTargetSearchAt<250)return false;
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return false;
-    const user=W._Ba?._rJ?._O$?.ins;
+    if(actorDead()||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return false;
+    const user=combatIns();
     if(!isFn(user?.selectTar))return false;
     lastFarTargetSearchAt=now;farTargetSearches++;
     if(force&&forcedKey!=='')lastFarForcedKey=forcedKey;
@@ -930,7 +935,7 @@ __esmLocal10=watchMap;
     // actor is still parked in the same broken scene (curSceneId 2011).
     if(stageExitCheckAt>0&&stage?.isInMission!==true&&strRaw(scope.current??'')!==stageExitMap){stageExitCheckAt=0;stageExitMap='';}
     if((W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested!==true)return false;
-    if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return false;
+    if(!valid()||actorDead()||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return false;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return false;
     // Allow exit when stuck AND stageComplete (empty scene, finished waves) even if model.auto===true
     // This breaks the deadlock: 11-auto-tianquan sets m.auto=true, which blocked frozenStageExit
@@ -1096,7 +1101,7 @@ __esmLocal10=watchMap;
     if(casts!==lastFarCastCount){lastFarCastCount=casts;lastFarCastAt=now;return;}
     if(now-lastFarCastAt<FAR_NO_CAST_WATCHDOG_MS)return;
     if(now-lastFarWatchdogAt<FAR_WATCHDOG_COOLDOWN_MS)return;
-    if(!valid()||W._Ba?._rJ?._O$?.ins?.isDead===true||now<numOf(W.__KVPV_USER_UI_UNTIL||0)||
+    if(!valid()||actorDead()||now<numOf(W.__KVPV_USER_UI_UNTIL||0)||
        W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return;
     lastFarWatchdogAt=now;farWatchdogRecoveries++;
     const castReason=strRaw(st?.lastReason??''),castBlock=strRaw(st?.castBlock??'');
@@ -1230,7 +1235,7 @@ __esmLocal10=watchMap;
     // it after 1.5s resumed automation right after an unexplained
     // KNB/Tien Ngoc drop. Untagged halts fail closed too.
     if(W.__KVPV_SPEND_HALTED===true||W.__KVPV_HALT_REASON!=='actor_changed'){haltSpuriousSince=0;return false;}
-    const actor=actorNow(),owner=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
+    const actor=actorNow(),owner=ownActorId();
     if(owner===''||actor!==owner){haltSpuriousSince=0;return false;}
     const now=nowMs();
     if(!haltSpuriousSince)haltSpuriousSince=now;
@@ -1268,8 +1273,8 @@ __esmLocal10=watchMap;
     const actor=actorNow();
     if(!actor)return false;
     healSpuriousHalt(reason);
-    const owner=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
-    if(W.__KVPV_UNIVERSAL_HALTED===true)return false;
+    const owner=ownActorId();
+    if(halted())return false;
     if(actor===initialActor)return false;
     if(owner!==actor)return false;
     initialActor=actor;
@@ -1500,7 +1505,7 @@ __esmLocal20=stop;
       if(sc?.inside===true&&sc?.kind!=='THIEN_QUAN')return failStart('Scope lock: chỉ Thiên Quan');
     }
 
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return failStart('Nhân vật đã chết; hồi sinh rồi START lại');
+    if(actorDead())return failStart('Nhân vật đã chết; hồi sinh rồi START lại');
 
     // START is the only entry point when no watcher is installed yet, so the
     // bounded halt heal has to run here as well: a halt armed before any mode

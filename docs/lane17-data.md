@@ -436,3 +436,9 @@ Vòng 224–225: pack v46; reason object null.
 Vòng 226–227: pack v47; reason dài bounded 120.
 Vòng 228–229: pack v48; label dài bounded 120.
 Vòng 230–231: pack v49; remaining bounded 64.
+Vòng 232–233: pack v50; noTouch bounded 16.
+Vòng 234–235: pack v51; noTouch dài bounded 64.
+Vòng 236–237: pack v52; mapType dài bounded 64.
+Vòng 238–239: pack v53; lease dài bounded 64.
+Vòng 240–241: pack v54; build dài bounded 32.
+Vòng 242–243: pack v55; party online chuỗi/số chưa rõ.

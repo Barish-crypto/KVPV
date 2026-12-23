@@ -174,7 +174,7 @@ test('plan surfaces native pending gate (lane5 r4)', () => {
   controller._Wot = false;
 });
 
-test('unknown mission map without owner self-exits; lease owner stays (lane5 r5)', () => {
+test('unknown mission map stays (unknown-exit guard removed 2026-12-23); lease owner stays (lane5 r5)', () => {
   exits = [];
   g._C._Mn._Cn.currentID = 2412;
   g._Ba._$a._yo.ins = { intoSce: [2412], isInMission: true };
@@ -183,11 +183,9 @@ test('unknown mission map without owner self-exits; lease owner stays (lane5 r5)
   g._ft._po.ins.getCfgById = id => [id, 'Map ' + id, 0, 0, 0, 0, 0, 64];
   try {
     const plan = guard.plan();
-    assert.equal(plan.action, 'exit_unknown_mission');
-    assert.equal(plan.cfgType, 64);
+    assert.equal(plan.action, 'stay');
     const r = guard.autoRecover();
-    assert.equal(r.ok, true);
-    assert.deepEqual(exits, [[0, 1]], 'self-exit strange map, no human');
+    assert.deepEqual(exits, [], 'no unknown-exit: event/strange maps are not auto-exited');
     // With a lease owner the same scene is owned work: stay.
     const core = g.KVPV.core.scene;
     assert.equal(core.acquire('daily', 'job-x'), true);
@@ -196,7 +194,7 @@ test('unknown mission map without owner self-exits; lease owner stays (lane5 r5)
   } finally { g._ft._po.ins.getCfgById = realCfg; }
 });
 
-test('unknown 2616 type49 combat lease stale 30s self-exits (live 2026-12-22)', () => {
+test('unknown 2616 type49 combat lease stale 30s stays (unknown-exit removed)', () => {
   exits = [];
   g._C._Mn._Cn.currentID = 2616;
   g._Ba._$a._yo.ins = { intoSce: [2616], isInMission: true, curSceSwitchState: 3 };
@@ -211,12 +209,9 @@ test('unknown 2616 type49 combat lease stale 30s self-exits (live 2026-12-22)', 
     Date.now = () => realNow() + 31000;
     core.acquire('combat', 'fight'); // combat renews lease, as live
     const plan = guard.plan();
-    assert.equal(plan.action, 'exit_unknown_mission');
-    assert.equal(plan.cfgType, 49);
-    assert.equal(plan.reason, 'unknown_mission_combat_lease_stale');
+    assert.equal(plan.action, 'stay');
     const r = guard.autoRecover();
-    assert.equal(r.ok, true);
-    assert.deepEqual(exits, [[0, 1]], 'stale combat lease cannot trap unknown scene');
+    assert.deepEqual(exits, [], 'unknown-exit guard removed 2026-12-23');
   } finally {
     Date.now = realNow;
     core.release('combat', 'fight');
@@ -238,7 +233,7 @@ test('plan waits during native scene transition, no-touch still exits (lane5 r8)
     assert.equal(guard.plan().action, 'wait');
     assert.equal(guard.plan().reason, 'scene_transitioning');
     g._Ba._$a._yo.ins.curSceSwitchState = 3;
-    assert.equal(guard.plan().action, 'exit_unknown_mission');
+    assert.equal(guard.plan().action, 'stay'); // unknown-exit removed
     g._C._Mn._Cn.currentID = 2301;
     g._Ba._$a._yo.ins = { intoSce: [2301], isInMission: true, curSceSwitchState: 1 };
     assert.equal(guard.plan().action, 'exit_no_touch',
@@ -387,9 +382,9 @@ test('unknown mission cfg type probed once per map (lane5 r23)', () => {
   g._Ba._$a._yo.ins = { intoSce: [2413], isInMission: true, curSceSwitchState: 3 };
   g._Ba._$a.SceneUtil.isCommonScene = false;
   try {
-    assert.equal(guard.plan().action, 'exit_unknown_mission');
+    assert.equal(guard.plan().action, 'stay'); // unknown-exit guard removed 2026-12-23
     const afterFirst = cfgProbes;
-    assert.equal(guard.plan().action, 'exit_unknown_mission');
+    assert.equal(guard.plan().action, 'stay');
     assert.equal(cfgProbes, afterFirst,
       'second plan poll adds zero cfg probes');
   } finally {
@@ -701,3 +696,25 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r338 pin outcomeStats decayed
 
 // r339 audit decayed surface
+
+// r342 pin reset decayedFor
+
+// r344 pin forceClaim decayedFor
+
+// r345 audit decayedFor
+
+// r346 withdraw decayedFor via select
+
+// r347 owner null decayed false
+
+// r348 pin owner null
+
+// r351 pin decay60
+
+// r352 audit ownerSince
+
+// r354 pin lane init
+
+// r355 audit lane fields
+
+// r357 pin ownerChanges init

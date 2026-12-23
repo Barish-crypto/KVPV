@@ -6,5 +6,5 @@ const src = readFileSync(new URL('../../esm/modules/09-combat-engine.mjs', impor
 // 24638): preview must peek _$$[0], never consume via the getter.
 test('preview peeks forced-skill queue without consuming', () => {
   assert.doesNotMatch(src, /ins\?\.skillIdIsPlayBySer/);
-  assert.match(src, /ins\?\._\$\$\?\.\[0\]/);
+  assert.match(src, /combatIns\(\)\?\._\$\$\?\.\[0\]/);
 });

@@ -1,0 +1,13 @@
+/* Lane 8 round 191: lane8HealthZone into lane8 aggregate.
+ *   node --test tests/logic/farm-lane8-round191.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+test('lane8 aggregate has lane8HealthZone', () => {
+  assert.match(farm, /lane8:\{lane8HealthTierPct:Math\.round\(\(lane8Health\(\)>=90\?3:lane8Health\(\)>=70\?2:lane8Health\(\)>=50\?1:0\)\/3\*100\),lane8HealthTierMax:3,lane8HealthTier:lane8Health\(\)>=90\?3:lane8Health\(\)>=70\?2:lane8Health\(\)>=50\?1:0,lane8HealthZoneLabel:lane8Health\(\)>=90\?'đỉnh':lane8Health\(\)>=70\?'ổn định':lane8Health\(\)>=50\?'yếu':'nguy cấp',lane8HealthZone:lane8Health\(\)>=90\?'top':/);
+});

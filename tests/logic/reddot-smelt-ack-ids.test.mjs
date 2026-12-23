@@ -2147,6 +2147,34 @@ test('resolve reply 5226 schedules sweep', async () => {
   callbacks[5161]();
   advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
   assert.equal(api.status().timing.xO2Events, 1);
+  assert.equal(typeof callbacks[5162], 'function');
+  callbacks[5162]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.xO3Events, 1);
+  assert.equal(typeof callbacks[5163], 'function');
+  callbacks[5163]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.xO4Events, 1);
+  assert.equal(typeof callbacks[5164], 'function');
+  callbacks[5164]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.updUnitEvents, 1);
+  assert.equal(typeof callbacks[5165], 'function');
+  callbacks[5165]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.updRichEvents, 1);
+  assert.equal(typeof callbacks[5166], 'function');
+  callbacks[5166]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.guideInfoEvents, 1);
+  assert.equal(typeof callbacks[5167], 'function');
+  callbacks[5167]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.guideInfo2Events, 1);
+  assert.equal(typeof callbacks[5168], 'function');
+  callbacks[5168]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.guideInfo3Events, 1);
   api.stop();
 });
 
@@ -2878,4 +2906,32 @@ test('urgent: smelt top priority sends despite user UI + popup, rank 1', async (
   api.stop();
   globalThis.KVPV_CONFIRM_POPUPS = { beforeTask: () => false };
   delete globalThis.__KVPV_USER_UI_UNTIL;
+});
+
+test('urgent: smelt survives red-dot module stop (preset off)', async () => {
+  let equip = [];
+  const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows.filter(r => r[2] === 102) };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  api.stop(); // preset turns red-dot off
+  equip = [row(101), row(102)]; // loot lands while red-dot off
+  const smeltTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  advance(1000); smeltTimer.fn();
+  assert.deepEqual(sends, [[102]], 'guard-passed smelt still sends with red-dot off');
+  api.start();
 });

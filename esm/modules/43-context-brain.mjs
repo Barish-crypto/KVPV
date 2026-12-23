@@ -87,7 +87,7 @@ export function initialize(){
       try{shadowSample();}catch(_){}
       if(__getKVPV2()?.manual===true){autoPve.reason='manual_entry_policy';return autoPveStatus();}
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){autoPve.reason='user_ui_active';return autoPveStatus();}
-      if(W.KVPV?.stageGuard?.isLocked?.()===true){autoPve.reason='stage_manually_paused';return autoPveStatus();}
+      if(false/*guard removed*/){autoPve.reason='stage_manually_paused';return autoPveStatus();}
       if(__getKVPV4()?.ownsProgression?.()===true){autoPve.reason='red_dot_progression_owner';return autoPveStatus();}
       const questGate=farRingGate();
       if(!questGate.allow){autoPve.reason=questGate.reason;autoPve.ownedStage=false;return autoPveStatus();}
@@ -2097,10 +2097,9 @@ __esmLocal2=plan;
     btn.addEventListener('click',togglePanel);
     W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();togglePanel();}});
     W.document.body.append(btn,panel);
-    // Apply persisted off-states once at mount.
-    const state=modulePanelState();
-    for(const m of modulePanelList())if(state[m.name]===false&&!m.locked&&!m.manual)
-      try{W[m.name]?.stop?.();}catch(_){}
+    // No saved-off reapply at mount (lane11 audit 2026-12-23): stale
+    // preset off-states in localStorage killed cast/movement/scene on
+    // every load. Manual toggle in this panel is the only off switch.
   }catch(_){}}
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
     mount:modulePanelMount,state:modulePanelState});

@@ -521,7 +521,9 @@ export function initialize(){
      const tl=plannerFeed([]).trustLabel;
      if(tl!==S.trustSeen){if(S.trustSeen!==undefined)journal('trust_changed',{from:S.trustSeen,to:tl});S.trustSeen=tl;}
      const eq=plannerFeed([]).evQuality;
-     if(eq!==S.evQualitySeen){if(S.evQualitySeen!==undefined)journal('ev_quality_changed',{from:S.evQualitySeen,to:eq});S.evQualitySeen=eq;}}catch(_){}
+     if(eq!==S.evQualitySeen){if(S.evQualitySeen!==undefined)journal('ev_quality_changed',{from:S.evQualitySeen,to:eq});S.evQualitySeen=eq;}
+     const ps=S.perception?.at==null||serverNow()-S.perception.at>180000;
+     if(ps!==S.perceptionStaleSeen){if(S.perceptionStaleSeen!==undefined)journal('perception_stale_changed',{from:S.perceptionStaleSeen,to:ps});S.perceptionStaleSeen=ps;}}catch(_){}
    const tickMs=Date.now()-tickT0;
    S.brainTickLastMs=tickMs;S.brainTickMaxMs=Math.max(S.brainTickMaxMs||0,tickMs);
    S.brainTickTotalMs=(S.brainTickTotalMs||0)+tickMs;
@@ -604,7 +606,9 @@ export function initialize(){
      ` · skillcur ${S.perception?.skillCurrency??'na'}`+
      ` · exp ${S.perception?.exp??'na'}`+
      ` · pat ${S.perception?.at??'na'}`+
-     ` · scene ${S.perception?.sceneType??'na'}`;
+     ` · scene ${S.perception?.sceneType??'na'}`+
+     ` · page ${S.perception?.at!=null?Math.max(0,serverNow()-S.perception.at):'na'}`+
+     `${S.perception?.at==null||serverNow()-S.perception.at>180000?' · perception-stale':''}`;
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -678,6 +682,8 @@ export function initialize(){
        if(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)return null;
        // Đổi acc (vòng 93): tick đầu sau đổi không gợi ý.
        if((S.perception?.anomalies||[]).includes('actor_changed'))return null;
+       // Perception stale (vòng 229): context cũ >3 phút không gợi ý.
+       if(S.perception?.at==null||serverNow()-S.perception.at>180000)return null;
        // Mâu thuẫn (vòng 103): tín hiệu lạ như 2616/TQ không vào,
        // không gợi ý dựa trên số cũ.
        if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))return null;
@@ -688,7 +694,7 @@ export function initialize(){
         if(vs.length>=3){const m=vs.reduce((a,b)=>a+b,0)/vs.length;
          const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
          if(med>0&&m/med>3)return null;}}
-       {let t=1;if(status().signalHealth==='noisy')t-=0.4;
+       {let t=1;if(status().signalHealth==='noisy')t-=0.4;if(S.perception?.at==null||serverNow()-S.perception.at>180000)t-=0.2;
         if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)t-=0.2;
         if(t<0.5)return null;}
        return jobs.filter(j=>j.learnedValue!==null).sort((a,b)=>score(b)-score(a))[0]?.id||null;})(),
@@ -769,6 +775,10 @@ export function initialize(){
      exp:S.perception?.exp??null,
      perceptionAt:S.perception?.at??null,
      sceneType:S.perception?.sceneType??null,
+     perceptionAgeMs:S.perception?.at!=null?Math.max(0,serverNow()-S.perception.at):null,
+     perceptionStale:S.perception?.at==null||serverNow()-S.perception.at>180000,
+     perceptionStaleChanges:S.journal.filter(j=>j.kind==='perception_stale_changed').length,
+     perceptionStaleFlapping:S.journal.filter(j=>j.kind==='perception_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      trustFlapping:S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3,
      volatileArms:Object.values(S.arms).filter(a=>(a.vol||0)>=1).length,
      evSpread:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
@@ -796,7 +806,7 @@ export function initialize(){
        if(vs.length<3)return 'few';const m=vs.reduce((a,b)=>a+b,0)/vs.length;
        const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
        return med>0&&m/med>3?'skewed':'ok';})(),
-     trustLabel:(()=>{const t=(()=>{let x=1;if(status().signalHealth==='noisy')x-=0.4;
+     trustLabel:(()=>{const t=(()=>{let x=1;if(status().signalHealth==='noisy')x-=0.4;if(S.perception?.at==null||serverNow()-S.perception.at>180000)x-=0.2;
        if((S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved'))x-=0.4;
        if(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)x-=0.2;
        {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);if(vs.length>=3&&Math.max(...vs)>vs.reduce((a,b)=>a+b,0)/vs.length*5)x-=0.2;}
@@ -812,7 +822,7 @@ export function initialize(){
      expiredArms:Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)>30*86400000).length,
      freshArms:Object.values(S.arms).filter(a=>serverNow()-(a.lastAt||0)<=86400000).length,
      armAgeDays:(()=>{const as=Object.values(S.arms);return as.length?as.reduce((s,a)=>s+Math.max(0,(serverNow()-(a.lastAt||0))/86400000),0)/as.length:0;})(),
-     feedHealth:(S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved')?'contradiction':status().signalHealth==='noisy'?'noisy':(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)?'meta-shift':(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)?'stale':(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
+     feedHealth:(S.perception?.anomalies||[]).some(a=>a==='level_decrease'||a==='power_halved')?'contradiction':(S.perception?.at==null||serverNow()-S.perception.at>180000)?'perception-stale':status().signalHealth==='noisy'?'noisy':(Object.keys(S.arms).length>0&&Object.values(S.arms).filter(a=>(a.vol||0)>=1).length/Object.keys(S.arms).length>0.3)?'meta-shift':(Object.keys(S.arms).length>0&&serverNow()-Object.values(S.arms).reduce((m,a)=>Math.max(m,a.lastAt||0),0)>7*86400000)?'stale':(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
        if(vs.length>=3){const m=vs.reduce((a,b)=>a+b,0)/vs.length;
         const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
         if(med>0&&m/med>3)return 'skewed';}return 'ok';})(),
@@ -828,7 +838,8 @@ export function initialize(){
          const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
          return med>0&&m/med>3?['skew']:[];})(),
        ...(S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3?['flap']:[]),
-       ...(Object.keys(S.arms).length>=3600?['cap']:[])],
+       ...(Object.keys(S.arms).length>=3600?['cap']:[]),
+       ...(S.perception?.at==null||serverNow()-S.perception.at>180000?['perception-stale']:[])],
      goalPressure:(()=>{const gs=goalReport();if(!gs.length)return 0;
        return Math.min(1,gs.filter(g=>g.stale).length/gs.length);})(),
      // Tình huống túi đầy + daily chưa xong (vòng 61): bagAlert để
@@ -858,8 +869,8 @@ export function initialize(){
    add('events_capped',Object.values(S.events).every(e=>e.starts.length<=50));
    add('planner_feed_v1',plannerFeed([]).v===1);
    add('planner_alerts_bool',typeof plannerFeed([]).bagAlert==='boolean'&&typeof plannerFeed([]).hpAlert==='boolean');
-   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction','skew','flap','cap'].includes(a)));
-   add('feed_health_label',['ok','noisy','meta-shift','stale','contradiction','skewed'].includes(plannerFeed([]).feedHealth));
+   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction','skew','flap','cap','perception-stale'].includes(a)));
+   add('feed_health_label',['ok','noisy','meta-shift','stale','contradiction','skewed','perception-stale'].includes(plannerFeed([]).feedHealth));
    add('network_skips_counted',Number.isFinite(S.networkSkips||0));
    add('arm_age_finite',Number.isFinite(plannerFeed([]).armAgeDays));
    add('trust_valid',['high','medium','low'].includes(plannerFeed([]).trustLabel));
@@ -871,6 +882,7 @@ export function initialize(){
    add('arms_cap_valid',plannerFeed([]).armsCapRatio>=0&&plannerFeed([]).armsCapRatio<=1);
    add('arms_free_valid',plannerFeed([]).armsFree+plannerFeed([]).armsTotal===4000);
    add('clean_ratio_valid',plannerFeed([]).cleanRatio>=0&&plannerFeed([]).cleanRatio<=1);
+   add('perception_stale_bool',typeof plannerFeed([]).perceptionStale==='boolean');
    add('counts_valid',plannerFeed([]).eventsCount>=0&&plannerFeed([]).reasonsCount>=0);
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };

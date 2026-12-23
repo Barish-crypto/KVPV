@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 26);
+  assert.equal(r.checks.length, 27);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -634,7 +634,7 @@ test('metaShift boolean', () => {
 });
 
 test('feedHealth label', () => {
-  assert.ok(['ok','noisy','meta-shift','stale','contradiction','skewed'].includes(L.plannerFeed([]).feedHealth));
+  assert.ok(['ok','noisy','meta-shift','stale','contradiction','skewed','perception-stale'].includes(L.plannerFeed([]).feedHealth));
 });
 
 test('network-caused fail not learned', () => {
@@ -959,4 +959,21 @@ test('perceptionAt feed', () => {
 test('sceneType feed', () => {
   const v=L.plannerFeed([]).sceneType;
   assert.ok(v===null||typeof v==='string');
+});
+
+test('perceptionAgeMs feed', () => {
+  const v=L.plannerFeed([]).perceptionAgeMs;
+  assert.ok(v===null||(Number.isFinite(v)&&v>=0));
+});
+
+test('perceptionStale feed', () => {
+  assert.equal(typeof L.plannerFeed([]).perceptionStale,'boolean');
+});
+
+test('perceptionStaleChanges feed', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).perceptionStaleChanges));
+});
+
+test('perceptionStaleFlapping feed', () => {
+  assert.equal(typeof L.plannerFeed([]).perceptionStaleFlapping,'boolean');
 });

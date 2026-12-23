@@ -223,3 +223,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Endpoint/export pin test.
 - Trạng thái: test 807/807, chưa live-verified, khoan push.
+
+## Cập nhật vòng 260–269
+
+- Export naming pin test.
+- Trạng thái: test 816/816, chưa live-verified, khoan push.

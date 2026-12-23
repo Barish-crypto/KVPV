@@ -646,8 +646,8 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  // 17:12 integration: 78 ids (+5154-5161 sweep lane4; 14:12: 70)
-  assert.ok(ids.size <= 78, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  // 20:12 integration: 85 ids (+5162-5168 sweep lane4; 17:12: 78)
+  assert.ok(ids.size <= 85, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -799,8 +799,8 @@ test('notify listener sites bounded against broadcast cap', () => {
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  // 17:12: 96 sites (+8 sweep lane4; 14:12: 88)
-  assert.ok(sites <= 96, `notify.on sites ${sites}`);
+  // 20:12: 103 sites (+7 sweep lane4; 17:12: 96)
+  assert.ok(sites <= 103, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1773,7 +1773,7 @@ test('scenario: source uppercase rank', () => {
     blocking: [{source:'DAILY',id:'d'},{source:'farm',id:'f'}],
     deferred: [], excluded: [],
   }, {now});
-  assert.equal(planned.plannedOrder[0], 'DAILY:d');
+  assert.equal(planned.plannedOrder[0], 'daily:d');
 });
 
 test('scenario: source whitespace rank', () => {
@@ -1792,4 +1792,92 @@ test('scenario: id whitespace dedupe', () => {
     deferred: [], excluded: [],
   }, {now});
   assert.equal(planned.plannedOrder.length, 1);
+});
+
+test('scenario: source trim dedupe', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:' daily ',id:'d'},{source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder.length, 1);
+});
+
+test('scenario: source case dedupe', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'DAILY',id:'d'},{source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder.length, 1);
+});
+
+test('scenario: id case distinct', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'D'},{source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder.length, 2);
+});
+
+test('scenario: owner fallback rank', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{owner:' Daily ',id:'d'},{source:'farm',id:'f'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder[0], 'daily:d');
+});
+
+test('scenario: empty source unknown', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'  ',id:'x'},{source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder[0], 'daily:d');
+  assert.ok(planned.plannedOrder[1].startsWith('unknown:'));
+});
+
+test('scenario: empty id falls back source', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'daily',id:'  '}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.equal(planned.plannedOrder[0], 'daily:daily');
+});
+
+test('conflict audit: single owners, no panel saved-off reapply', () => {
+  const src = moduleFiles.map(f => [f, read('esm/modules/' + f)]);
+  const strip = s => s.replace(/\/\/.*$/gm, '');
+  const autoWriters = src.filter(([, s]) => /\.auto\s*=(?!=)/.test(strip(s))).map(([f]) => f);
+  assert.deepEqual(autoWriters, ['02-scene.mjs']);
+  const castSenders = src.filter(([, s]) => /\b(?:sendSkill|castSkill)\b/.test(s)).map(([f]) => f);
+  assert.ok(castSenders.length <= 2, castSenders.join(','));
+  for (const [f, s] of src)
+    assert.ok(!/Apply persisted off-states/.test(s), f + ' reapplies panel saved-off');
+});
+
+test('conflict audit: event hold never exits own event map', () => {
+  const s = read('esm/modules/62-event-priority.mjs');
+  for (const m of [2141,2151,2161,2162,2164,2171,2181,7101])
+    assert.ok(s.includes(String(m)), 'insideEventMap missing ' + m);
+});
+
+test('conflict audit: popup mass-close single gate', () => {
+  const files = moduleFiles.filter(f => /closeAllDialog|closeAll\(/.test(read('esm/modules/' + f)));
+  assert.deepEqual(files, ['02-scene.mjs']);
+});
+
+test('guard removal: cast filter guards gone, spend/smelt kept', () => {
+  for (const f of ['84-basic310-universal.mjs','85-le-hoi-khu-thu-boss.mjs'])
+    assert.ok(read('esm/modules/'+f).includes('guard removed'), f);
+  assert.ok(moduleFiles.some(f => /SPENDING_POLICY/.test(read('esm/modules/'+f))));
+});
+
+test('guard removal: stageGuard lock no longer blocks quest/context', () => {
+  for (const f of ['29-quest-goals.mjs','43-context-brain.mjs'])
+    assert.ok(read('esm/modules/'+f).includes('false/*guard removed*/'), f);
 });

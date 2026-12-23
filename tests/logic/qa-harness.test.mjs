@@ -3642,3 +3642,143 @@ test('qa round220: footer lists names is fine', () => {
     assert.ok(!kinds.includes('panel_footer_count_only'), kinds.join(','));
   }
 });
+
+test('qa round221: unpin turns off is caught', () => {
+  for (const lastReason of ['unpin_turns_off', 'pin_log_mixed_onoff', 'pin_changes_onoff']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('unpin_turns_off'), kinds.join(','));
+  }
+});
+
+test('qa round221: pin order only is fine', () => {
+  for (const lastReason of ['pin_order_only', 'unpin_log_separate', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('unpin_turns_off'), kinds.join(','));
+  }
+});
+
+test('qa round222: reset clears pins is caught', () => {
+  for (const lastReason of ['reset_clears_pins_log', 'reset_relocks_safety', 'reset_fake_off_state']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('reset_clears_pins'), kinds.join(','));
+  }
+});
+
+test('qa round222: reset keeps pins log is fine', () => {
+  for (const lastReason of ['reset_keeps_pins_log', 'reset_clears_saved_off', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('reset_clears_pins'), kinds.join(','));
+  }
+});
+
+test('qa round223: old build overwrites config is caught', () => {
+  for (const lastReason of ['old_build_overwrites_config', 'panel_no_updating_notice', 'stale_build_toggle_save']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('old_build_overwrites_config'), kinds.join(','));
+  }
+});
+
+test('qa round223: old build updating notice is fine', () => {
+  for (const lastReason of ['old_build_updating_notice', 'toggle_no_overwrite_new_config', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('old_build_overwrites_config'), kinds.join(','));
+  }
+});
+
+test('qa round224: enable fail fake tick is caught', () => {
+  for (const lastReason of ['enable_fail_fake_tick', 'checkbox_fake_enabled', 'toggle_error_hidden']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('enable_fail_fake_tick'), kinds.join(','));
+  }
+});
+
+test('qa round224: revert error retry is fine', () => {
+  for (const lastReason of ['checkbox_reverts_true', 'error_retry_shown', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('enable_fail_fake_tick'), kinds.join(','));
+  }
+});
+
+test('qa round225: pending off fake off is caught', () => {
+  for (const lastReason of ['pending_off_fake_off', 'pending_off_silent_reenable', 'lease_release_error_hidden']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('pending_off_fake_off'), kinds.join(','));
+  }
+});
+
+test('qa round225: pending off error shown is fine', () => {
+  for (const lastReason of ['pending_off_lease_error', 'dang_tat_cho', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('pending_off_fake_off'), kinds.join(','));
+  }
+});
+
+test('qa round226: reenable two timers is caught', () => {
+  for (const lastReason of ['reenable_two_timers', 'reenable_double_lease', 'off_cancel_not_shown']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('reenable_two_timers'), kinds.join(','));
+  }
+});
+
+test('qa round226: cancel off single lease is fine', () => {
+  for (const lastReason of ['off_cancelled_single_lease', 'reenable_one_timer', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('reenable_two_timers'), kinds.join(','));
+  }
+});
+
+test('qa round227: lease retry enables is caught', () => {
+  for (const lastReason of ['lease_retry_enables', 'lease_retry_second_timer', 'lease_retry_unlogged']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('lease_retry_enables'), kinds.join(','));
+  }
+});
+
+test('qa round227: lease retry logged is fine', () => {
+  for (const lastReason of ['lease_retry_logged', 'lease_retry_no_enable', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('lease_retry_enables'), kinds.join(','));
+  }
+});
+
+test('qa round228: boss preset missed ok is caught', () => {
+  for (const lastReason of ['boss_preset_missed_ok', 'next_event_hidden', 'preset_relocks_safety']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('boss_preset_missed_ok'), kinds.join(','));
+  }
+});
+
+test('qa round228: next event missed error is fine', () => {
+  for (const lastReason of ['next_event_shown', 'missed_event_error', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('boss_preset_missed_ok'), kinds.join(','));
+  }
+});
+
+test('qa round229: countdown stale fake is caught', () => {
+  for (const lastReason of ['countdown_stale_fake', 'countdown_data_old_shown', 'event_countdown_invented']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('countdown_stale_fake'), kinds.join(','));
+  }
+});
+
+test('qa round229: countdown unknown stale is fine', () => {
+  for (const lastReason of ['countdown_unknown_stale', 'countdown_fresh_shown', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('countdown_stale_fake'), kinds.join(','));
+  }
+});
+
+test('qa round230: treo dem no next work is caught', () => {
+  for (const lastReason of ['treo_dem_no_next_work', 'treo_dem_stale_fake', 'treo_dem_relocks']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('treo_dem_no_next_work'), kinds.join(','));
+  }
+});
+
+test('qa round230: treo dem next reset is fine', () => {
+  for (const lastReason of ['treo_dem_next_0500', 'treo_dem_stale_unknown', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('treo_dem_no_next_work'), kinds.join(','));
+  }
+});

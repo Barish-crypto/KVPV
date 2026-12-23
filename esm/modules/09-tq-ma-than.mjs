@@ -43,8 +43,13 @@ export function initialize(){
     const setTimer=(fn,ms)=>(W.KVPV_V1?.timers?.setInterval??W.setInterval)(fn,ms);
     const clearTimer=t=>W.clearInterval(t);
     const errStr=e=>strRaw(e?.message??e);
+    const combatIns=()=>W._Ba?._rJ?._O$?.ins;
+    const liveActorId=()=>strRaw(combatIns()?.actorId??'');
+    const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
+    const ownActorId=()=>strRaw(W.__KVPV_OWN_ACTOR_ID??'');
+    const actorDead=()=>combatIns()?.isDead===true;
     const W = window, old = __getKVPV2(), carry = old?._handoff?.(); old?.stop?.('reload');
-    const actor = strRaw(W.__KVPV_OWN_ACTOR_ID ?? '');
+    const actor = ownActorId();
     const modelNow = W._Ba?._s3?._ZJ?.ins;
     const carryLive = carry?.actor === actor && (modelNow?.sendTrans === true || numOf(modelNow?.curShowId) > 0);
     const S = { enabled: true, timer: null, lastAt: carry?.actor === actor ? carry.lastAt : 0, pending: carryLive ? carry.pending : null, lastStrength: carry?.actor === actor ? carry.lastStrength : null, requests: carry?.actor === actor ? carry.requests : 0, ackTimeouts: carry?.actor === actor ? numOf(carry.ackTimeouts) || 0 : 0, reason: 'armed', lastError: '',
@@ -69,8 +74,8 @@ export function initialize(){
         // to another character (halt not yet latched) could Transforming()
         // on a character that is not ours. actor==='' is the init race where
         // the own id was not published yet; keep that path armed.
-        const live = strRaw(W._Ba?._rJ?._O$?.ins?.actorId ?? '');
-        return live !== '' && (actor === '' || live === actor) && W.__KVPV_UNIVERSAL_HALTED !== true;
+        const live = liveActorId();
+        return live !== '' && (actor === '' || live === actor) && !halted();
     }
 __esmLocal1=scope;
 
@@ -122,7 +127,7 @@ __esmLocal1=scope;
             } else { S.sendSince = 0; S.pending = null; }
             if (S.retryAt && now < S.retryAt) { say('retry_backoff'); return; }
             if (S.lastAt && now - S.lastAt < 400) { say('native_transform_requested'); return; }
-            if (W._Ba?._rJ?._O$?.ins?.isDead === true) { say('dead'); return; }
+            if (actorDead()) { say('dead'); return; }
             // Abigail 2026-12-20: press on EVERY map, continuously. No boss
             // type-1 / valid-target / range / cooldown / flying / moving gate:
             // the native Transforming() button validates locally (sendTrans

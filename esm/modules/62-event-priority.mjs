@@ -450,7 +450,18 @@ function restorePausedAuto(){
 // already inside, so plan.inside() could never confirm a successful entry
 // and the pending state timed out and re-sent after leaving.
 function insideEventMap(event){
- const map=currentMap();
+ const map=currentMap(),type=Number(scene()?.SceneUtil?.curScene);
+ // Delegated timeline events: entry owners live in daily/other modules, but
+ // this hold still yields the stage. Without their own maps here yieldStage
+ // exits the event it just reserved (live Dao Nguyen 2141, 2026-12-23).
+ if(event.key==='dao_nguyen')return map===2141&&type===22;
+ if(event.key==='honghoang')return map===2181&&type===17;
+ if(event.key==='vinh_du')return map===2162&&type===42;
+ if(event.key==='tu_la')return type===58||type===61;
+ if(event.key==='tien_ton')return map===2171&&type===16;
+ if(event.key==='tranh_ba_dinh_cao')return map===2161&&type===14;
+ if(event.key==='thien_the')return map===7101&&type===71;
+ if(event.key==='lanhdia')return map===2164&&type===44;
  if(event.key==='tien_ma')return [2191,2192,2193,2194].includes(map);
  if(event.key==='diet_tho_hao')return map===2411||map===2412;
  if(event.key==='tien_duyen_tac_chien')return map===2811||map===2813;
@@ -458,6 +469,13 @@ function insideEventMap(event){
  if(event.key==='tam_tien')return map===6901;
  if(event.key==='sa_thanh')return map===3101||map===3102;
  if(event.key==='kiem_khieu_quan_hung')return map===8501;
+ if(event.key==='dao_nguyen')return map===2141;
+ if(event.key==='hong_hoang')return map===2181;
+ if(event.key==='vinh_du')return map===2162;
+ if(event.key==='tien_ton')return map===2171;
+ if(event.key==='dinh_cao')return map===2161;
+ if(event.key==='thien_the')return map===7101;
+ if(event.key==='lanh_dia')return map===2164;
  return false;
 }
 function entryPlan(event){

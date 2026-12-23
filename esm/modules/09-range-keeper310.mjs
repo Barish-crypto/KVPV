@@ -94,13 +94,15 @@ const errStr=e=>strRaw(e?.message??e);
 const hasTimer=()=>isFn(W.setInterval);
 const combatIns=()=>W._Ba?._rJ?._O$?.ins;
 const actorDead=()=>combatIns()?.isDead===true;
+const liveActorId=()=>strRaw(combatIns()?.actorId??'');
+const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
 prev?.stop?.();
 const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
 const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
 function isKeeperKind(kind){return isFarKind(kind)||kind==='EXPEDITION'||kind==='ALL_BOSS';}
-const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===liveActorId()&&!halted())),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&isFiniteNum(numOf(p.x))&&isFiniteNum(numOf(p.y))?{x:numOf(p.x),y:numOf(p.y)}:null;})),"pos");
 function crystalMap(){const into=numOf(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
  const id=numOf(W._C?._Mn?._Cn?.currentID??into);

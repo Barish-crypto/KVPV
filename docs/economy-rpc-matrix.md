@@ -928,3 +928,51 @@ Cướp hộ tống: không.
 ## Tình huống 244
 
 Câu cá: mồi thường.
+
+## Tình huống 245
+
+Gia viên: hạt thường.
+
+## Tình huống 246
+
+Nấu ăn: thường.
+
+## Tình huống 247
+
+Luyện đan: thường.
+
+## Tình huống 248
+
+Rèn: thường.
+
+## Tình huống 249
+
+Khảm đá: thường.
+
+## Tình huống 250
+
+Phù văn: thường.
+
+## Tổng kết 250 vòng
+
+Pin 54/54.
+
+## Tình huống 252
+
+Hợp thành: chưa executor.
+
+## Tình huống 253
+
+Hồn trang bị: thường.
+
+## Tình huống 254
+
+Thần khí: thường.
+
+## Tình huống 255
+
+Pháp bảo: thường.
+
+## Tình huống 256
+
+Cánh: thường.

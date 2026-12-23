@@ -534,8 +534,8 @@ function shadowRemainingWork(remaining, options = {}) {
       // Round 81: late ACK, server already confirmed done; never
       // replan finished work even if a stale bucket still lists it.
       if (['done','completed'].includes(String(item?.state ?? '').toLowerCase())) continue;
-      const source = String(item?.source ?? item?.owner ?? 'unknown').slice(0, 40);
-      const id = String(item?.id ?? source).trim().slice(0, 80);
+      const source = String(item?.source ?? item?.owner ?? 'unknown').trim().toLowerCase().slice(0, 40) || 'unknown';
+      const id = String(item?.id ?? source).trim().slice(0, 80) || source;
       // Round 49: owner items may carry their own durationMs/
       // expectedValue; that counts as a real estimate (coverage).
       const estimate = estimates[`${source}:${id}`] ?? estimates[id] ??

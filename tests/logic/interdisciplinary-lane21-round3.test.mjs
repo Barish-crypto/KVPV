@@ -1379,3 +1379,41 @@ test('context: actionableCount stable', () => {
   const c={remainingWork:[{id:'daily',rank:30,ev:1}]};
   assert.equal(bm.contextSummary(c).actionableCount,bm.contextSummary(c).actionableCount);
 });
+
+test('context: waitingCount stable', () => {
+  const c={remainingWork:[{id:'daily',actionable:false}]};
+  assert.equal(bm.contextSummary(c).waitingCount,bm.contextSummary(c).waitingCount);
+});
+
+test('context: presentCount stable', () => {
+  assert.equal(bm.contextSummary({character:{}}).presentCount,bm.contextSummary({character:{}}).presentCount);
+});
+
+test('context: missingCount stable', () => {
+  assert.equal(bm.contextSummary({character:{}}).missingCount,bm.contextSummary({character:{}}).missingCount);
+});
+
+test('context: complete stable', () => {
+  assert.equal(bm.contextSummary({}).complete,bm.contextSummary({}).complete);
+});
+
+test('context: layerCount stable', () => {
+  assert.equal(bm.contextSummary({}).layerCount,bm.contextSummary({}).layerCount);
+});
+
+test('context: layers stable', () => {
+  assert.deepEqual(bm.contextSummary({}).layers,bm.contextSummary({}).layers);
+});
+
+test('context: present stable', () => {
+  assert.deepEqual(bm.contextSummary({character:{}}).present,bm.contextSummary({character:{}}).present);
+});
+
+test('context: missing stable', () => {
+  assert.deepEqual(bm.contextSummary({character:{}}).missing,bm.contextSummary({character:{}}).missing);
+});
+
+test('context: waiting stable', () => {
+  const c={remainingWork:[{id:'daily',actionable:false}]};
+  assert.deepEqual(bm.contextSummary(c).waiting,bm.contextSummary(c).waiting);
+});

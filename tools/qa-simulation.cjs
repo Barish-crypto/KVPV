@@ -1084,6 +1084,56 @@ function classify(harness, snapshot) {
   if (/panel_footer_count_only|unloaded_names_hidden|footer_undefined_rows/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'panel_footer_count_only',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Pin unpin invariant: order only, log separate from on/off,
+  // unpin does not turn module off.
+  if (/unpin_turns_off|pin_log_mixed_onoff|pin_changes_onoff/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'unpin_turns_off',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Reset default invariant: keeps pins/log, clears saved off,
+  // unlock order means safety/manual toggleable with warning.
+  if (/reset_clears_pins_log|reset_relocks_safety|reset_fake_off_state/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'reset_clears_pins',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Old build config invariant: old build shows updating/build,
+  // toggles do not overwrite new config.
+  if (/old_build_overwrites_config|panel_no_updating_notice|stale_build_toggle_save/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'old_build_overwrites_config',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Enable fail invariant: checkbox reverts true state, error
+  // + retry shown, no fake enabled saved.
+  if (/enable_fail_fake_tick|checkbox_fake_enabled|toggle_error_hidden/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'enable_fail_fake_tick',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Pending off invariant: >60s lease error, stay pending,
+  // never fake off or silent re-enable.
+  if (/pending_off_fake_off|pending_off_silent_reenable|lease_release_error_hidden/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'pending_off_fake_off',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Re-enable pending invariant: cancel off, single lease,
+  // never two timers.
+  if (/reenable_two_timers|reenable_double_lease|off_cancel_not_shown/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'reenable_two_timers',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Lease retry invariant: retry neither enables module nor
+  // starts second timer, result logged.
+  if (/lease_retry_enables|lease_retry_second_timer|lease_retry_unlogged/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'lease_retry_enables',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Boss preset invariant: show next event, missed shows
+  // error not OK; unlock warning preserved.
+  if (/boss_preset_missed_ok|next_event_hidden|preset_relocks_safety/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'boss_preset_missed_ok',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Countdown stale invariant: data >1m shows unknown not
+  // fake countdown.
+  if (/countdown_stale_fake|countdown_data_old_shown|event_countdown_invented/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'countdown_stale_fake',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Treo dem invariant: next work + 0500 reset, stale unknown,
+  // unlock warning preserved.
+  if (/treo_dem_no_next_work|treo_dem_stale_fake|treo_dem_relocks/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'treo_dem_no_next_work',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

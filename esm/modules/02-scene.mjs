@@ -86,7 +86,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
 
   function laneFor(name){
     let lane=lanes.get(name);
-    if(!lane){lane={name,candidates:new Map(),owner:null,ownerSince:0};lanes.set(name,lane);}
+    if(!lane){lane={name,candidates:new Map(),owner:null,ownerSince:0,decayedFor:null,ownerChanges:0};lanes.set(name,lane);}
     return lane;
   }
 
@@ -99,7 +99,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     return true;
   }
 
-  function select(lane,at){if(lane.owner&&at-lane.ownerSince>60000)lane.ownerChanges=0;else if(lane.owner&&at-lane.ownerSince>30000&&(lane.ownerChanges||0)>0&&lane.decayedFor!==lane.ownerSince){lane.ownerChanges=Math.floor(lane.ownerChanges/2);lane.decayedFor=lane.ownerSince;}
+  function select(lane,at){if(lane.owner&&at-lane.ownerSince>60000){lane.ownerChanges=0;lane.decayedFor=null;}else if(lane.owner&&at-lane.ownerSince>30000&&(lane.ownerChanges||0)>0&&lane.decayedFor!==lane.ownerSince){lane.ownerChanges=Math.floor(lane.ownerChanges/2);lane.decayedFor=lane.ownerSince;}
     for(const [sender,candidate]of lane.candidates)
       if(candidate.expiresAt<=at)lane.candidates.delete(sender);
     // Numeric scope priority decides first (a module holding its map must
@@ -119,7 +119,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
       if(ranked[0]&&ranked[0][1].priority<100&&ranked[0][1].priority<=incumbent.priority+(((lane.ownerChanges||0)>=10&&(at-lane.ownerSince)<5000)?((lane.ownerChanges||0)>=20?10:5):0))
         winner=lane.owner;
     }
-    if(winner!==lane.owner){lane.owner=winner;lane.ownerSince=at;lane.ownerChanges=(lane.ownerChanges||0)+1;}
+    if(winner!==lane.owner){lane.owner=winner;lane.ownerSince=at;lane.decayedFor=null;lane.ownerChanges=(lane.ownerChanges||0)+1;}
     return winner;
   }
 
@@ -151,7 +151,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     const won=select(lane,at)===sender;
     if(!won&&!previous)lane.candidates.delete(sender);
     if(!won)return false;
-    lane.ownerSince=at-settleMs;
+    lane.ownerSince=at-settleMs;lane.decayedFor=null;
     return true;
   }
 
@@ -1798,7 +1798,7 @@ export function initialize(){
     // still own the scene and block exit.
     const unknownBase=base.mission&&!base.common&&base.map&&![2141,2161,2162,2164,2181,2241].includes(Number(base.map))&&!base.nativePending&&
        (!farKind||farKind==='OUTSIDE')&&
-       !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>nowMs)&&
+       !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>nowMs)&&!W.KVPV_EVENT_PRIORITY?.hold?.()&&
        !(Number(W.__KVPV_USER_UI_UNTIL||0)>nowMs);
     if(unknownBase){
       if(noTouchState.unknownMap!==base.map||!(noTouchState.unknownSince>0)){
@@ -1958,7 +1958,7 @@ export function initialize(){
       known:Object.hasOwn(KNOWN_SCENE_LABELS,id)};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:330,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:350,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0,label:o.label??null,farLabel:o.farLabel??null,dispatcherSummary:o.dispatcherSummary??null,dispatcherFlapping:!!o.dispatcherFlapping,dispatcherDampBonus:o.dispatcherDampBonus||0,dispatcherDecayed:!!o.dispatcherDecayed});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

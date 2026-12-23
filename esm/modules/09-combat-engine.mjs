@@ -87,8 +87,10 @@ export function initialize(){
  const combatIns=()=>W._Ba?._rJ?._O$?.ins;
  const actorDead=()=>combatIns()?.isDead===true;
  const liveActorId=()=>strRaw(combatIns()?.actorId??'');
+ const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
+ const ownActorId=()=>strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const nullObj=()=>Object.create(null);
- const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
+ const actor=ownActorId();
  const catalog=W.KVPV_SKILL_CATALOG;
  const askGap=()=>{const n=numOf(W.KVPV_ASK_GAP_MS??50);return isFiniteNum(n)&&n>=1&&n<=5000?n:50;};
  const numberIds=list=>{const out=[];for(const v of list)pushTo(out,numOf(v));return out;};
@@ -151,7 +153,7 @@ __esmLocal2=ring;
    'non_monster_target','honghoang_combat_paused']);
  const basicSkillIds=newSet(basicIds);
  const targetPollReasons=newSet(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_305','waiting_expedition_cast_distance']);
- const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&liveActorId()===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
+ const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&liveActorId()===actor&&!halted())),"valid");
  const hongHoang=__captureESMFunction((()=>{
   const map=numOf(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
   return numOf(W._Ba?._$a?.SceneUtil?.curScene)===17||
@@ -199,7 +201,7 @@ __esmLocal2=ring;
    // Peek the server-forced queue head directly: the native
    // skillIdIsPlayBySer getter SHIFTs the queue, so a preview read would
    // consume a forced skill that may never be cast.
-   const forced=W._Ba?._rJ?._O$?.ins?._$$?.[0];
+   const forced=combatIns()?._$$?.[0];
    if(forced)return {id:numOf(forced),rows:concatRows(skill._rtt,skill._wet),forced:true};
   }
   let ready=skill._rtt??[],common=skill._wet??[],mode=1;

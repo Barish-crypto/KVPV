@@ -8,6 +8,8 @@ const popups = readFileSync(new URL('../../esm/modules/22-confirm-popups.mjs', i
 // choose() returned neither: every M4 shadow sample threw TypeError and was
 // swallowed by autoPveTick, leaving shadow ring/stats permanently empty.
 test('module toggle panel pins', () => {
+  // First panel restored 2026-12-23 (Abigail): simple searchable list,
+  // safety locked, Linh Lung/Phu Van manual-only, no presets/groups.
   assert.match(src, /KVPV_MODULE_PANEL/);
   assert.match(src, /kvpv-module-panel-btn/);
   assert.match(src, /modulePanelLocked/);
@@ -15,83 +17,15 @@ test('module toggle panel pins', () => {
   assert.match(src, /kvpv_module_panel_v1/);
   assert.match(src, /e\.key==='F9'/);
   assert.match(src, /unsupported/);
-  assert.match(src, /MODULE_GROUPS/);
-  assert.match(src, /activeGroup/);
-  assert.match(src, /Tất cả/);
-  assert.match(src, /legacy versioned/);
-  assert.match(src, /Bật hết/);
-  assert.match(src, /Tắt hết/);
-  assert.match(src, /modulePanelGroupToggle/);
-  assert.match(src, /đang bật/);
-  assert.match(src, /runState/);
-  assert.match(src, /#f7f3e8/);
-  assert.doesNotMatch(src, /rgba\(20,20,20/);
-  assert.match(src, /không có start\/stop/);
-  assert.match(src, /__KVPV_MODULE_PANEL_F9/);
-  assert.match(src, /MODULE_PRESETS/);
-  assert.match(src, /Treo đêm/);
-  assert.match(src, /đang chạy/);
-  assert.match(src, /only real toggles shown/);
-  assert.match(src, /setEnabled/);
-  assert.match(src, /normQ/);
-  assert.match(src, /__pin/);
-  assert.match(src, /Về mặc định/);
-  assert.match(src, /__log/);
-  assert.match(src, /modulePanelKey/);
-  assert.match(src, /module nền/);
-  assert.match(src, /MODULE_CATALOG/);
-  assert.match(src, /Đánh quái/);
-  assert.doesNotMatch(src, /Object\.keys\(W\)\.sort\(\)/);
-  assert.match(src, /replace\(\/undefined\|null\/g,''\)/);
-  assert.match(src, /SKILL_PACKAGE\|CONTEXT_BRAIN/);
-  assert.match(src, /box\.checked=!want/);
-  assert.match(src, /m\.runState==='đang chạy'/);
-  assert.match(src, /onCount=inGroup\.filter\(m=>m\.locked\|\|m\.runState/);
-  assert.match(src, /MODULE_CATALOG\.find/);
-  assert.match(src, /'Combat':'Đánh quái'/);
-  assert.match(src, /m\.label\|\|''/);
-  assert.match(src, /Không có module khớp/);
-  assert.match(src, /e\.key==='Escape'/);
-  assert.match(src, /F9 mở, Esc đóng/);
-  assert.match(src, /search\.focus\(\)/);
-  assert.match(src, /search\.type='search'/);
-  assert.match(src, /aria-label/);
-  assert.match(src, /autocomplete='off'/);
-  assert.match(src, /spellcheck=false/);
-  assert.match(src, /maxLength=60/);
-  assert.match(src, /q\.value=''/);
-  assert.match(src, /e\.key==='Enter'/);
-  assert.match(src, /Xoá tìm hoặc chọn Tất cả/);
-  assert.match(src, /groupLabel\(activeGroup\)/);
-  assert.match(src, /info\.textContent=groupLabel/);
-  assert.match(src, /onBtn\.title=/);
-  assert.match(src, /pb\.title=/);
-  assert.match(src, /rb\.title=/);
-  assert.match(src, /e\.name==='__reset'/);
-  assert.match(src, /hiddenPins/);
-  assert.match(src, /Bỏ ghim \(không tắt/);
-  assert.match(src, /pin:true/);
-  assert.match(src, /module chưa nạp/);
-  assert.match(src, /MODULE_CATALOG\.filter/);
-  assert.match(src, /tick lại để thử lại/);
-  assert.match(src, /Build: /);
-  assert.match(src, /Nhân vật: /);
-  assert.match(src, /ĐÃ DỪNG AN TOÀN/);
-  assert.match(src, /Bạn đang giữ UI/);
-  assert.match(src, /Math\.ceil/);
-  assert.match(src, /Popup chờ/);
-  assert.match(src, /popupWhy/);
-  assert.match(src, /tự thoát/);
-  assert.match(src, /popupTitle/);
-  assert.match(src, /Chỉ Thiên Quan/);
-  assert.match(src, /TQ_ONLY_ON/);
-  assert.match(src, /KVPV_TQ_FOCUS/);
-  assert.match(src, /__preset/);
-  assert.match(src, /KVPV_SINGULARITY/);
-  assert.match(src, /delete st\.__preset/);
-  assert.match(src, /delete st2\.__preset/);
-  assert.equal((src.match(/delete st\.__preset/g)||[]).length,2);
-  assert.match(src, /__preset:/);
+  assert.match(src, /box\.disabled=m\.locked\|\|m\.manual\|\|m\.unsupported/);
+  assert.match(src, /bấm overlay/);
+  assert.doesNotMatch(src, /MODULE_PRESETS/);
+  assert.doesNotMatch(src, /MODULE_CATALOG/);
+  assert.doesNotMatch(src, /TQ_ONLY_ON/);
+  // Lane11 audit: saved-off must never reapply at mount (stale preset
+  // off-states killed cast/movement/scene on every load).
+  assert.doesNotMatch(src, /Apply persisted off-states/);
+  assert.match(src, /No saved-off reapply at mount/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

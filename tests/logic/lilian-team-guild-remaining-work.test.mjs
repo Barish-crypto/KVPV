@@ -125,6 +125,12 @@ test('remainingWork reports claimable guild rewards', () => {
   assert.ok(rewards.status().summaryLine.includes(' srccov='), 'summary srccov');
   assert.ok(rewards.status().summaryLine.includes(' actorcov='), 'summary actorcov');
   assert.ok(rewards.status().summaryLine.includes(' atcov='), 'summary atcov');
+  assert.ok(rewards.status().summaryLine.includes(' ttlcov='), 'summary ttlcov');
+  assert.ok(rewards.status().summaryLine.includes(' encov='), 'summary encov');
+  assert.ok(rewards.status().summaryLine.includes(' mocov='), 'summary mocov');
+  assert.ok(rewards.status().summaryLine.includes(' qcov='), 'summary qcov');
+  assert.ok(rewards.status().summaryLine.includes(' urcov='), 'summary urcov');
+  assert.ok(rewards.status().summaryLine.includes(' itemscov='), 'summary itemscov');
   const ta = rewards.remainingWork().items.find(x => x.id === 'team-achievement:7');
   assert.ok(ta && ta.deadlineMs > Date.now(), 'scenario: team achievement deadline vs big event');
   const tt = rewards.remainingWork().items.find(x => x.id === 'team-task:9');

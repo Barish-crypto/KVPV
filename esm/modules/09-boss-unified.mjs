@@ -43,10 +43,14 @@ export function initialize(){
  const copyObj=o=>({...o});
  const errStr=e=>strRaw(e?.message??e);
  const hasTimer=()=>isFn(W.setInterval);
+ const combatIns=()=>W._Ba?._rJ?._O$?.ins;
+ const liveActorId=()=>strRaw(combatIns()?.actorId??'');
+ const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
+ const ownActorId=()=>strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const W=window,previous=__getKVPV0();previous?.stop?.();
- const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
+ const actor=ownActorId();
  const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false,modeRestarts:0,lastRestartAt:0};
- const valid=__captureESMFunction((__esmLocal1=(()=>!!actor&&strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
+ const valid=__captureESMFunction((__esmLocal1=(()=>!!actor&&liveActorId()===actor&&!halted())),"valid");
  const modes=freezeObj({BOSS:'BOSS'});
  const pvpOwners=['KVPV_LE_HOI_KHU_THU','KVPV_STRONGEST_TEAM','KVPV_HONOR_TARGET'];
  function activePvpOwner(){

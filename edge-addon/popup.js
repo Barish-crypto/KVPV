@@ -55,13 +55,13 @@ function syncLines(r){
  if(opsBad.length)lines.push('Trạng thái vận hành:\n'+opsBad.join('\n'));
  lines.push(r.autoOptIn?'Tự cập nhật: ĐANG BẬT (mặc định bật; tắt bằng TAT_TU_CAP_NHAT.bat)':'Tự cập nhật: ĐANG TẮT bằng kill-switch — bật lại bằng BAT_BAT_TU_CAP_NHAT.bat'+(r.pending?' · hoặc DUYET_CAP_NHAT.bat':''));
  if(r.lastGitCheck?.status)lines.push('Kiểm tra GitHub gần nhất: '+r.lastGitCheck.status);
- if(Number.isFinite(r.recovery?.recoveryMs)){const s=Math.round(r.recovery.recoveryMs/1000);
+ if(Number.isFinite(r.recovery?.recoveryMs)&&r.recovery.recoveryMs>=0&&r.recovery.recoveryMs<=600000){const s=Math.round(r.recovery.recoveryMs/1000);
    lines.push(r.recovery.recoveryMs>120000?'⚠ Hồi phục lần gần nhất chậm: '+s+'s (ngưỡng 120s)':'Hồi phục lần gần nhất: '+s+'s'
-     +(Number.isFinite(r.recoveryP50Ms)?' · p50 '+Math.round(r.recoveryP50Ms/1000)+'s ('+r.recoveryCount+' lần)':'')
+     +(Number.isFinite(r.recoveryP50Ms)&&r.recoveryP50Ms>=0&&r.recoveryP50Ms<=600000?' · p50 '+Math.round(r.recoveryP50Ms/1000)+'s ('+r.recoveryCount+' lần)':'')
      +(r.recoveryTrendWarn?' · ⚠ đang xấu dần':''));}
- if(Number.isFinite(r.hostBootMs))lines.push((r.hostBootMs>120000?'⚠ Host khởi động chậm: ':'Host khởi động: ')+Math.round(r.hostBootMs/1000)+'s'+(Number.isFinite(r.updateCycleMs)?' · chu kỳ cập nhật gần nhất '+Math.round(r.updateCycleMs/1000)+'s':''));
+ if(Number.isFinite(r.hostBootMs)&&r.hostBootMs>=0&&r.hostBootMs<=600000)lines.push((r.hostBootMs>120000?'⚠ Host khởi động chậm: ':'Host khởi động: ')+Math.round(r.hostBootMs/1000)+'s'+(Number.isFinite(r.updateCycleMs)&&r.updateCycleMs>=0&&r.updateCycleMs<=1800000?' · chu kỳ cập nhật gần nhất '+Math.round(r.updateCycleMs/1000)+'s':''));
  if(r.opsHealth&&r.opsHealth.level!=='ok')lines.push((r.opsHealth.level==='bad'?'⛔ Ops: ':'⚠ Ops: ')+r.opsHealth.line);
- if(r.planner)lines.push('Planner: mẫu '+r.planner.effectiveSamples+'/20 · MAE '+(Number.isFinite(r.planner.maeMinutes)?r.planner.maeMinutes.toFixed(1)+' phút':'chưa có')+' · EV delta '+(Number.isFinite(r.planner.evDelta)?r.planner.evDelta:'chưa có'));
+ if(r.planner)lines.push('Planner: mẫu '+Math.min(1000000,Math.max(0,Number(r.planner.effectiveSamples)||0))+'/20 · MAE '+(Number.isFinite(r.planner.maeMinutes)&&r.planner.maeMinutes>=0&&r.planner.maeMinutes<=10080?r.planner.maeMinutes.toFixed(1)+' phút':'chưa có')+' · EV delta '+(Number.isFinite(r.planner.evDelta)&&Math.abs(r.planner.evDelta)<=1000000?r.planner.evDelta:'chưa có'));
  if(r.pending&&!r.autoOptIn)lines.push('⏳ Chờ phê duyệt: commit '+r.pending.sha+' — chạy DUYET_CAP_NHAT.bat');
  if(r.failed)lines.push('⛔ Commit '+r.failed.sha+' fail/quarantine ('+r.failed.failures+' lần): '+r.failed.reason+' — chạy DUYET_CAP_NHAT.bat để duyệt lại');
  if(r.inputClick?.enabled)lines.push('Click cấp trình duyệt: đang bật ('+(r.inputClick.reason||'')+')');

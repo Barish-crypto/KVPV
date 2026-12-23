@@ -731,7 +731,7 @@ import * as adapters from '../../prototype/lane17-data/event-adapters.mjs';
 
 test('integration pack v2 catalog covers the real exported API surface', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 49);
+  assert.equal(pack.version, 55);
   const catalogText = JSON.stringify(pack.api);
   const exportedFns = Object.entries(adapters)
     .filter(([, v]) => typeof v === 'function')
@@ -1110,12 +1110,12 @@ test('scenario session across reset: online hours split, not doubled', () => {
 
 test('integration pack v6 catalogs scenario confidence warnings', () => {
   const pack = buildIntegrationPack();
-  assert.equal(pack.version, 49);
+  assert.equal(pack.version, 55);
   assert.match(pack.api.scenarios, /confidence/);
 });
 
 test('integration pack v7 at round 100', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('scenario CSV future day warns clock skew', () => {
@@ -1202,7 +1202,7 @@ test('scenario forecast negative power days do not invert ETA range', () => {
 });
 
 test('integration pack v8 at round 110', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('scenario weekly brief empty CSV no undefined', () => {
@@ -1258,7 +1258,7 @@ test('scenario liveDebt duplicate label keeps highest status', () => {
 });
 
 test('integration pack v9 at round 118', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('scenario liveDebt since preserved', () => {
@@ -1317,7 +1317,7 @@ test('scenario verdict states overdue debt count', () => {
 });
 
 test('integration pack v10 at round 127', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context snapshot 7 layers + missing report', () => {
@@ -1368,7 +1368,7 @@ test('context captured before 05:00 reset flagged', () => {
 });
 
 test('integration pack v11 at round 134', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context trust low when stale/missing', () => {
@@ -1433,7 +1433,7 @@ test('context remainingWork attemptsLeft zero removed', () => {
 });
 
 test('integration pack v12 at round 143', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context remainingWork negative attempts removed', () => {
@@ -1457,7 +1457,7 @@ test('context remainingWork trim dedupe', () => {
 });
 
 test('integration pack v13 at round 148', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context throwing getter does not crash report', () => {
@@ -1468,7 +1468,7 @@ test('context throwing getter does not crash report', () => {
 });
 
 test('integration pack v14 at round 150', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context nested throwing getter does not crash', () => {
@@ -1491,7 +1491,7 @@ test('context noTouch keeps only clean strings', () => {
 });
 
 test('integration pack v15 at round 154', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context map strings trimmed, blank is missing', () => {
@@ -1513,7 +1513,7 @@ test('context blank build is unknown not mismatch', () => {
 });
 
 test('integration pack v16 at round 158', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context blank capturedAt freshness unknown', () => {
@@ -1530,7 +1530,7 @@ test('context future capturedAt age clamped zero', () => {
 });
 
 test('integration pack v17 at round 161', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context stale boundary exactly 60s not stale, 60s+1 stale', () => {
@@ -1547,7 +1547,7 @@ test('context stale trust low with stale reason', () => {
 });
 
 test('integration pack v18 at round 164', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context before reset trust low with reason', () => {
@@ -1573,7 +1573,7 @@ test('context missing fields trust low with reason', () => {
 });
 
 test('integration pack v19 at round 168', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context completeness partial character only', () => {
@@ -1589,7 +1589,7 @@ test('context completeness zero when empty', () => {
 });
 
 test('integration pack v20 at round 171', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('contextReport states completeness pct', () => {
@@ -1603,7 +1603,7 @@ test('contextReport lists missing fields', () => {
 });
 
 test('integration pack v21 at round 174', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('contextReport stale shows age seconds', () => {
@@ -1616,7 +1616,7 @@ test('contextReport known empty work', () => {
 });
 
 test('integration pack v22 at round 177', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('contextReport fresh age', () => {
@@ -1624,11 +1624,11 @@ test('contextReport fresh age', () => {
 });
 
 test('integration pack v23 at round 179', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('integration pack v24 at round 180 milestone', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('contextReport complete says no missing', () => {
@@ -1642,7 +1642,7 @@ test('contextReport work count', () => {
 });
 
 test('integration pack v25 at round 183', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('contextReport freshness unknown', () => {
@@ -1650,7 +1650,7 @@ test('contextReport freshness unknown', () => {
 });
 
 test('integration pack v26 at round 185', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('quiz gap zero when file complete', () => {
@@ -1660,7 +1660,7 @@ test('quiz gap zero when file complete', () => {
 });
 
 test('integration pack v27 at round 187', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('quiz file more than bank gap clamps zero', () => {
@@ -1670,11 +1670,11 @@ test('quiz file more than bank gap clamps zero', () => {
 });
 
 test('integration pack v28 at round 189', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('integration pack v29 at round 190 milestone', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('quiz confirmed zero unconnected still debt', () => {
@@ -1684,7 +1684,7 @@ test('quiz confirmed zero unconnected still debt', () => {
 });
 
 test('integration pack v30 at round 192', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('quiz negative confirmed is unknown not backed up', () => {
@@ -1694,7 +1694,7 @@ test('quiz negative confirmed is unknown not backed up', () => {
 });
 
 test('integration pack v31 at round 194', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('quiz negative fileCount unknown', () => {
@@ -1705,7 +1705,7 @@ test('quiz negative fileCount unknown', () => {
 });
 
 test('integration pack v32 at round 196', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('quiz fileConnected non-boolean unknown', () => {
@@ -1715,7 +1715,7 @@ test('quiz fileConnected non-boolean unknown', () => {
 });
 
 test('integration pack v33 at round 198', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('quiz string counts unknown', () => {
@@ -1725,7 +1725,7 @@ test('quiz string counts unknown', () => {
 });
 
 test('integration pack v34 at round 200 milestone', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('quiz NaN counts unknown', () => {
@@ -1736,7 +1736,7 @@ test('quiz NaN counts unknown', () => {
 });
 
 test('integration pack v35 at round 202', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('liveDebt unknown status downgrades local', () => {
@@ -1744,7 +1744,7 @@ test('liveDebt unknown status downgrades local', () => {
 });
 
 test('integration pack v36 at round 204', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('liveDebt labels trim before dedupe', () => {
@@ -1754,7 +1754,7 @@ test('liveDebt labels trim before dedupe', () => {
 });
 
 test('integration pack v37 at round 206', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('liveDebt blank labels dropped', () => {
@@ -1762,7 +1762,7 @@ test('liveDebt blank labels dropped', () => {
 });
 
 test('integration pack v38 at round 208', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('liveDebt non-array empty', () => {
@@ -1771,7 +1771,7 @@ test('liveDebt non-array empty', () => {
 });
 
 test('integration pack v39 at round 210', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('liveDebt capped at 20', () => {
@@ -1780,7 +1780,7 @@ test('liveDebt capped at 20', () => {
 });
 
 test('integration pack v40 at round 212', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('liveDebt long label capped 200', () => {
@@ -1788,7 +1788,7 @@ test('liveDebt long label capped 200', () => {
 });
 
 test('integration pack v41 at round 214', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('liveDebt invalid since null', () => {
@@ -1796,7 +1796,7 @@ test('liveDebt invalid since null', () => {
 });
 
 test('integration pack v42 at round 216', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context negative rank unknown last', () => {
@@ -1806,7 +1806,7 @@ test('context negative rank unknown last', () => {
 });
 
 test('integration pack v43 at round 218', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context string rank unknown', () => {
@@ -1815,7 +1815,7 @@ test('context string rank unknown', () => {
 });
 
 test('integration pack v44 at round 220', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context string attempts unknown kept', () => {
@@ -1825,7 +1825,7 @@ test('context string attempts unknown kept', () => {
 });
 
 test('integration pack v45 at round 222', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context NaN attempts unknown kept', () => {
@@ -1834,7 +1834,7 @@ test('context NaN attempts unknown kept', () => {
 });
 
 test('integration pack v46 at round 224', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context object reason null', () => {
@@ -1843,7 +1843,7 @@ test('context object reason null', () => {
 });
 
 test('integration pack v47 at round 226', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context long reason bounded', () => {
@@ -1852,7 +1852,7 @@ test('context long reason bounded', () => {
 });
 
 test('integration pack v48 at round 228', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context long label bounded', () => {
@@ -1861,11 +1861,68 @@ test('context long label bounded', () => {
 });
 
 test('integration pack v49 at round 230', () => {
-  assert.equal(buildIntegrationPack().version, 49);
+  assert.equal(buildIntegrationPack().version, 55);
 });
 
 test('context remaining bounded 64', () => {
   const work = Array.from({ length: 100 }, (_, i) => ({ label: 'w' + i, rank: 30 }));
   const out = contextSnapshot({ remainingWork: work }, {});
   assert.equal(out.snapshot.remainingWork.length, 64);
+});
+
+test('integration pack v50 at round 232', () => {
+  assert.equal(buildIntegrationPack().version, 55);
+});
+
+test('context noTouch bounded 16', () => {
+  const noTouch = Array.from({ length: 30 }, (_, i) => 'n' + i);
+  const out = contextSnapshot({ risk: { noTouch } }, {});
+  assert.equal(out.snapshot.risk.noTouch.length, 16);
+});
+
+test('integration pack v51 at round 234', () => {
+  assert.equal(buildIntegrationPack().version, 55);
+});
+
+test('context long noTouch bounded', () => {
+  const out = contextSnapshot({ risk: { noTouch: ['x'.repeat(500)] } }, {});
+  assert.equal(out.snapshot.risk.noTouch[0].length, 64);
+});
+
+test('integration pack v52 at round 236', () => {
+  assert.equal(buildIntegrationPack().version, 55);
+});
+
+test('context long mapType bounded', () => {
+  const out = contextSnapshot({ map: { mapType: 'x'.repeat(500) } }, {});
+  assert.equal(out.snapshot.map.mapType.length, 64);
+});
+
+test('integration pack v53 at round 238', () => {
+  assert.equal(buildIntegrationPack().version, 55);
+});
+
+test('context long lease bounded', () => {
+  const out = contextSnapshot({ map: { lease: 'x'.repeat(500) } }, {});
+  assert.equal(out.snapshot.map.lease.length, 64);
+});
+
+test('integration pack v54 at round 240', () => {
+  assert.equal(buildIntegrationPack().version, 55);
+});
+
+test('context long build bounded', () => {
+  const out = contextSnapshot({ build: 'x'.repeat(500) }, {});
+  assert.equal(out.build.length, 32);
+});
+
+test('integration pack v55 at round 242', () => {
+  assert.equal(buildIntegrationPack().version, 55);
+});
+
+test('context party string online unknown', () => {
+  const out = contextSnapshot({ party: { mainOnline: 'yes', altOnline: 1 } }, {});
+  assert.equal(out.snapshot.party.mainOnline, null);
+  assert.equal(out.snapshot.party.altOnline, null);
+  assert.ok(out.missing.includes('party.mainOnline'));
 });
