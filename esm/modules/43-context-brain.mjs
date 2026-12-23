@@ -2234,6 +2234,7 @@ __esmLocal2=plan;
   }catch(_){}}
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
     mount:modulePanelMount,state:modulePanelState,groupToggle:modulePanelGroupToggle,preset:modulePanelPreset});
+  try{const st=modulePanelState();if(st.__resetAllV1!==true){for(const k of Object.keys(st))if(!k.startsWith('__'))delete st[k];delete st.__preset;st.__resetAllV1=true;modulePanelSave(st);W.KVPV_SINGULARITY=0;try{W.KVPV_TQ_FOCUS?.configure?.({enabled:false});}catch(_){}for(const m of modulePanelList())if(!m.unsupported)modulePanelToggle(m.name,true);}}catch(_){}
   modulePanelMount();
   initializeAutoPve();startFarOverlay();
 
