@@ -861,7 +861,12 @@ __esmLocal10=watchMap;
       if(freshProof){S._cachedBossProof=true;S._bossProofAt=now;}
       else if(now-(S._bossProofAt??0)>2000){S._cachedBossProof=false;}
     }
-    const blind=obs.targetOk!==true||(isTq&&!bossProof&&alive===0);
+    // Live 2026-12-23: cast a few skills then self-exited. Blind counted
+    // target flicker even with live monsters and recent casts, so the
+    // blind clock expired mid-fight. Blind exit is only for no monsters
+    // or genuinely stale casting.
+    const castRecent=lastFarCastAt>0&&now-lastFarCastAt<tqNoBossExitMs();
+    const blind=(obs.targetOk!==true&&alive===0&&!castRecent)||(isTq&&!bossProof&&alive===0);
     const castChanged=isFiniteNum(numOf(obs.casts))&&numOf(obs.casts)!==lastFarCastCount;
     const noCastStuck=!castChanged&&lastFarCastAt>0&&farEntryRecoveries>=2&&now-lastFarCastAt>=exitWaitMs;
     const stuck=stageComplete||blind||noCastStuck;
