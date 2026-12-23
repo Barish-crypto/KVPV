@@ -78,6 +78,8 @@ export function initialize(){
  const addToSet=(set,v)=>set.add(v);
  const isSafeInt=v=>Number.isSafeInteger(v);
  const freezeObj=v=>Object.freeze(v);
+ const clearTimer=t=>(__getKVPV9()?.timers?.clearInterval??W.clearInterval)(t);
+ const setTimer=(fn,ms)=>(__getKVPV9()?.timers?.setInterval??W.setInterval)(fn,ms);
  const nullObj=()=>Object.create(null);
  const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const catalog=W.KVPV_SKILL_CATALOG;
@@ -286,9 +288,9 @@ __esmLocal7=recordReason;
  }
  function schedule(ms){
   if(S.timer!==null&&S.timerMs===ms)return;
-  if(S.timer!==null)(__getKVPV9()?.timers?.clearInterval??W.clearInterval)(S.timer);
+  if(S.timer!==null)clearTimer(S.timer);
   S.timerMs=ms;S.lastTimerTickAt=null;
-  S.timer=(__getKVPV9()?.timers?.setInterval??W.setInterval)(()=>{observeTimer(ms);void tick();},ms);
+  S.timer=setTimer(()=>{observeTimer(ms);void tick();},ms);
  }
 
  async function tick(){
@@ -478,7 +480,7 @@ __esmLocal7=recordReason;
 __esmLocal8=tick;
 
  function stop(){S.enabled=false;S.armed=false;restoreMove();
-  if(S.timer!==null){const owner=__getKVPV9()?.timers?.clearInterval?__getKVPV9().timers:W;owner?.clearInterval?.(S.timer);S.timer=null;}S.timerMs=16;S.lastTimerTickAt=null;S.schedulerLagMs=0;
+  if(S.timer!==null){clearTimer(S.timer);S.timer=null;}S.timerMs=16;S.lastTimerTickAt=null;S.schedulerLagMs=0;
   S.reason='stopped';return state();}
 __esmLocal17=stop;
 

@@ -129,6 +129,8 @@ __esmLocal9=disableAuto;
   if(d.rest<=0){disableAuto();S.reason='attempts_exhausted';return;}
   if(d.arena){S.reason='native_fight_in_progress';return;}
   if(!d.common){S.reason='waiting_common_map';return;}
+  const holdKey=W.KVPV_EVENT_PRIORITY?.hold?.()?.key;
+  if(holdKey&&holdKey!=='tien_ton'){S.reason='waiting_event_hold';return;}
   // Only a timed-event job owns the scene; an untimed daily job (smelt,
   // quest, ...) must not block the whole 15-minute window.
   if(q?.running===true&&['honghoang','vinhdu','daotri','tula','dinhcao','tientuyen','lanhdia'].includes(String(q.job))){S.reason='waiting_daily_job_'+q.job;return;}

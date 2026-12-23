@@ -427,6 +427,11 @@ __esmLocal6=status;
          (s.type===35||s.mission===true||s.observedStageMap===true)){
         tqAcceptedTarget={id,occ,at:Date.now(),lv:Number(lv)||null,current:Number(s.current)||null};return true;
       }
+      // Live 2026-12-23: boss occ mismatched cfg and isBoss could not prove
+      // it, so target_not_eligible froze player casting while pets fought.
+      // A live type-1 target native selected inside TQ is castable; keeper
+      // reacquire still prefers the real boss.
+      if(targetType===1)return true;
     }
     return false;
 

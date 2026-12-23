@@ -232,7 +232,19 @@ export function initialize(){
     const tid=target?String(target?.property?.get?.('id')??target?.id??'no-id'):'no-target';
     const key=[String(scope?.current??''),String(m?.curLv??''),String(m?.curWare??''),tid].join('/');
     const S=autoVuot.tqStall;
-    if(S.key!==key){S.key=key;S.bestHp=Number.isFinite(hp)?hp:null;S.progressAt=now;S.softAt=0;return false;}
+    if(S.key!==key){
+      // Live 2026-12-23 08:11 VN still frozen: target id flicker (selectTar
+      // thrash / no-target flips) changed the key every few seconds and
+      // reset the progress clock forever, so neither recover ever fired.
+      // A genuine kill changes target once; >=4 key changes in 30s with no
+      // HP-drop evidence is thrash, not progress: keep the original clock.
+      const waveKey=key.split('/').slice(0,3).join('/');
+      if(S.waveKey!==waveKey){S.waveKey=waveKey;S.keyChanges=0;S.keyWindowAt=now;}
+      if(now-Number(S.keyWindowAt||0)>30000){S.keyWindowAt=now;S.keyChanges=0;}
+      S.keyChanges=(Number(S.keyChanges)||0)+1;
+      S.key=key;S.bestHp=Number.isFinite(hp)?hp:null;S.softAt=0;
+      if(S.keyChanges<4||!S.progressAt)S.progressAt=now;
+      return false;}
     if(Number.isFinite(hp)&&(S.bestHp===null||hp<S.bestHp)){S.bestHp=hp;S.progressAt=now;S.softAt=0;return false;}
     if(!S.progressAt){S.progressAt=now;return false;}
     // Live 2026-12-23 04:10 VN: inside TQ, no cast at all. The 30s hard
@@ -335,6 +347,10 @@ export function initialize(){
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
+    // Track last live wave on EVERY tick, not only while quest gate is
+    // blocked: gate flapping otherwise left lastLiveAt stale and the
+    // quest_first exit fired seconds after real casting (live 09:29 VN).
+    if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0)autoVuot.lastLiveAt=Date.now();
     const qfTick=questFirstGate();
     if(!qfTick.allow){
       const insideTQ=String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true;

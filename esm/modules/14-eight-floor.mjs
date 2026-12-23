@@ -254,6 +254,8 @@ __esmLocal12=refreshTarget;
     // Daily reports idle in Vietnamese or English depending on its controller.
     const idle=job==null||['','rảnh','ranh','idle'].includes(String(job).trim().toLowerCase());
 
+    const holdKey=W.KVPV_EVENT_PRIORITY?.hold?.()?.key;
+    if(holdKey&&holdKey!=='thien_the'){S.reason='waiting_event_hold';return;}
     claim(d);
 
     if(completedDay===d.day&&!d.passed&&!chestDone){completedDay='';try{W.localStorage?.removeItem(storage);}catch(_){}note('STALE-COMPLETION-CLEARED');}

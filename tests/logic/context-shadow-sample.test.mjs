@@ -44,7 +44,7 @@ test('module toggle panel pins', () => {
   assert.doesNotMatch(src, /Object\.keys\(W\)\.sort\(\)/);
   assert.match(src, /replace\(\/undefined\|null\/g,''\)/);
   assert.match(src, /SKILL_PACKAGE\|CONTEXT_BRAIN/);
-  assert.match(src, /box\.checked=!box\.checked/);
+  assert.match(src, /box\.checked=!want/);
   assert.match(src, /m\.runState==='đang chạy'/);
   assert.match(src, /onCount=inGroup\.filter\(m=>m\.locked\|\|m\.runState/);
   assert.match(src, /MODULE_CATALOG\.find/);
@@ -71,6 +71,12 @@ test('module toggle panel pins', () => {
   assert.match(src, /hiddenPins/);
   assert.match(src, /Bỏ ghim \(không tắt/);
   assert.match(src, /pin:true/);
+  assert.match(src, /module chưa nạp/);
+  assert.match(src, /MODULE_CATALOG\.filter/);
+  assert.match(src, /tick lại để thử lại/);
+  assert.match(src, /Build: /);
+  assert.match(src, /Nhân vật: /);
+  assert.match(src, /ĐÃ DỪNG AN TOÀN/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

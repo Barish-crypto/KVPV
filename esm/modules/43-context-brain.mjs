@@ -2194,7 +2194,7 @@ __esmLocal2=plan;
           if(!box.checked&&/SCENE|NAVIGATOR|BOT_MANAGER|CONTEXT_BRAIN/.test(m.name)&&
              W.confirm&&!W.confirm(m.name+' là module nền: tắt sẽ làm module phụ thuộc không chạy. Tắt thật?')){
             box.checked=true;return;}
-          if(!modulePanelToggle(m.name,box.checked))box.checked=!box.checked;render();});
+          const want=box.checked;if(!modulePanelToggle(m.name,want)){box.checked=!want;box.title='Bật/tắt lỗi, tick lại để thử lại';}render();});
         const label=W.document.createElement('span');
         label.textContent=(m.label||m.name.replace(/^KVPV_/,'').replace(/_/g,' '))+' · '+m.runState+(m.reason?' ('+m.reason+')':'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ: không có start/stop)':'');
         const pin=W.document.createElement('button');pin.textContent=pinned.has(m.name)?'★':'☆';
@@ -2205,6 +2205,9 @@ __esmLocal2=plan;
         row.append(box,label,pin);list.append(row);shown++;}
       const hiddenPins=all.filter(m=>pinned.has(m.name)&&((activeGroup!=='Tất cả'&&m.group!==activeGroup)||(q&&!normQ(m.name+' '+m.group+' '+(m.label||'')).includes(q)))).length;
       if(hiddenPins){const e=W.document.createElement('div');e.textContent='★ '+hiddenPins+' module ghim đang bị lọc ẩn.';list.append(e);}
+      const buildLine=W.document.createElement('div');buildLine.textContent='Build: '+(W.__KVPV_BUNDLE_BUILD||W.__KVPV_BUILD_ID||'chưa rõ')+' · Nhân vật: '+(W.__KVPV_OWN_ACTOR_ID||'chưa rõ')+(W.__KVPV_UNIVERSAL_HALTED?' · ĐÃ DỪNG AN TOÀN':'');list.append(buildLine);
+      const missing=MODULE_CATALOG.length-all.length;
+      if(missing>0){const e=W.document.createElement('div');e.textContent=missing+' module chưa nạp: '+MODULE_CATALOG.filter(c=>!all.some(m=>m.name===c[0])).map(c=>c[1]).join(', ');list.append(e);}
       if(!shown){const e=W.document.createElement('div');e.textContent='Không có module khớp'+(search.value?' “'+search.value+'”':'')+' trong nhóm '+groupLabel(activeGroup)+'. Xoá tìm hoặc chọn Tất cả.';list.append(e);}};
     search.addEventListener('input',render);search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();list.querySelector?.('input[type=checkbox]:not(:disabled)')?.focus?.();}});
     const togglePanel=()=>{panel.style.display=panel.style.display==='none'?'block':'none';

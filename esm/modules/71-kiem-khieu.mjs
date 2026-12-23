@@ -84,7 +84,13 @@ __esmLocal3=once;
  const INFO_RETRY_MS=10000, INFO_RETRY_MAX=12;
 
 
- function idle(){const q=__getKVPV0()?.quickState?.(),s=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());return q?.running===true&&['rảnh','ranh'].includes(q.job)&&!s?.owner&&(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.running!==true&&
+ function idle(){const q=__getKVPV0()?.quickState?.(),s=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
+  // With 62 holding kiem_khieu_quan_hung, daily already yielded; only the
+  // job label is bypassed, owner/common/mission/team gates stay.
+  const holdKey=W.KVPV_EVENT_PRIORITY?.hold?.()?.key;
+  if(holdKey&&holdKey!=='kiem_khieu_quan_hung')return false;
+  const reserved=holdKey==='kiem_khieu_quan_hung';
+  return (reserved||(q?.running===true&&['rảnh','ranh'].includes(q.job)))&&!s?.owner&&(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.running!==true&&
 
   W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission===false&&W._Ba?._cm?._q3t?.ins?.getHasTeams?.()!==true;}
 __esmLocal4=idle;

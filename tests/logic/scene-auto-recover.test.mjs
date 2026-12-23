@@ -661,3 +661,15 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r282 pin outcomeStats flapping
 
 // r285 pin plannerJob flapping
+
+// r286 audit flap 9/3
+
+// r288 pin flap damp +5
+
+// r291 pin ownerChanges decay
+
+// r294 pin dampBonus
+
+// r297 pin result dampBonus
+
+// r303 pin mapContext damp

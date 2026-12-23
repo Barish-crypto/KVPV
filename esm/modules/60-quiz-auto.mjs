@@ -557,7 +557,9 @@ function autoJoin(){
   // With the stage reserved for the quiz (62 hold tam_tien opening), a
   // busy daily job label no longer blocks entry: the reservation already
   // made daily yield, and waiting for the label to flip loses the window.
-  const reserved=W.KVPV_EVENT_PRIORITY?.hold?.()?.key==='tam_tien';
+  const hold=W.KVPV_EVENT_PRIORITY?.hold?.();
+  if(hold&&hold.key!=='tam_tien'){S.reason='waiting_event_hold';return;}
+  const reserved=hold?.key==='tam_tien';
   if(Number(cfg?.[7])!==69||W._Ba?._$a?.SceneUtil?.isCommonScene!==true||(!reserved&&q?.job&&!['rảnh','ranh','idle'].includes(String(q.job)))){S.reason='waiting_common_idle';return;}
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||typeof api?.rqEtScene!=='function'||api.checkEnterScene?.(6901,false)!==true){S.reason='waiting_native_entry';return;}
   const day=vnDayKey(),joinKey=day+'/6901';
@@ -642,7 +644,11 @@ function tick(){try{
   if(indices.length!==1){
     // Track unknown questions (bounded) so the bank gap is visible in
     // status/panel instead of silently losing the same point every event.
-    if(!S.unknown.has(q)&&S.unknown.size<50){S.unknown.set(q,r[2].slice(0,300));persistQuizLearning();}
+    if(!S.unknown.has(q)){
+      // Evict oldest at the cap: dropping the newest unknown hid the
+      // current bank gap behind stale entries that may never reappear.
+      if(S.unknown.size>=50)S.unknown.delete(S.unknown.keys().next().value);
+      S.unknown.set(q,r[2].slice(0,300));persistQuizLearning();}
     S.reason='unknown_answer_no_guess';return;
   }
   // Native choiceAnswer only sets the movement target (model _llt:
@@ -651,7 +657,12 @@ function tick(){try{
   // Re-issuing the same choice re-arms the native target/send flag and is
   // what the native UI's 1s-CD re-click does for a changed answer.
   if(S.selected===signature&&Date.now()-S.selectedAt<Math.min(2500,Math.max(1200,S.session.answerCount?S.session.answerMs/S.session.answerCount:2500))){S.reason='selected_once_wait_native';return;}
-  if(m.getSyncChat?.()!==false){if(S.chatRequested!==signature&&typeof W._Ba?._vlt?._hcn?.ins?.setAnswerSyncChat==='function'){S.chatRequested=signature;W._Ba._vlt._hcn.ins.setAnswerSyncChat([false]);}S.reason='waiting_chat_disabled';return;}
+  if(m.getSyncChat?.()!==false){
+    // Retry the disable request: once-per-signature meant one lost RPC left
+    // syncChat on and the question unanswered. Bounded 2.5s cadence.
+    if((S.chatRequested!==signature||Date.now()-Number(S.chatRequestedAt||0)>=2500)&&typeof W._Ba?._vlt?._hcn?.ins?.setAnswerSyncChat==='function'){
+      S.chatRequested=signature;S.chatRequestedAt=Date.now();W._Ba._vlt._hcn.ins.setAnswerSyncChat([false]);}
+    S.reason='waiting_chat_disabled';return;}
   if(W._Ba?._rJ?._O$?.ins?.isDead!==false||typeof m.choiceAnswer!=='function'){S.reason='waiting_native_player';return;}
   const reselected=S.selected===signature;
   S.selected=signature;S.selectedIndex=indices[0];S.selectedAt=Date.now();if(!reselected)S.firstSelectedAt=S.selectedAt;S.lastCopy=r;if(!reselected)S.answered++;

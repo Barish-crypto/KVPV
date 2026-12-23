@@ -99,7 +99,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     return true;
   }
 
-  function select(lane,at){
+  function select(lane,at){if(lane.owner&&at-lane.ownerSince>60000)lane.ownerChanges=0;
     for(const [sender,candidate]of lane.candidates)
       if(candidate.expiresAt<=at)lane.candidates.delete(sender);
     // Numeric scope priority decides first (a module holding its map must
@@ -116,7 +116,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     let winner=ranked[0]?.[0]??null;
     if(lane.name==='movement'&&lane.owner&&lane.candidates.has(lane.owner)){
       const incumbent=lane.candidates.get(lane.owner);
-      if(ranked[0]&&ranked[0][1].priority<=incumbent.priority)
+      if(ranked[0]&&ranked[0][1].priority<100&&ranked[0][1].priority<=incumbent.priority+(((lane.ownerChanges||0)>=10&&(at-lane.ownerSince)<5000)?5:0))
         winner=lane.owner;
     }
     if(winner!==lane.owner){lane.owner=winner;lane.ownerSince=at;lane.ownerChanges=(lane.ownerChanges||0)+1;}
@@ -172,14 +172,14 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     for(const [name,lane]of lanes){
       select(lane,at);
       result.lanes[name]={
-        owner:lane.owner,ownerChanges:lane.ownerChanges||0,flapping:(lane.ownerChanges||0)>=10&&lane.owner!==null&&(at-lane.ownerSince)<5000,ownerAgeMs:lane.owner===null?0:Math.max(0,at-lane.ownerSince),
+        owner:lane.owner,ownerChanges:lane.ownerChanges||0,dampBonus:((lane.ownerChanges||0)>=10&&lane.owner!==null&&(at-lane.ownerSince)<5000)?5:0,flapping:(lane.ownerChanges||0)>=10&&lane.owner!==null&&(at-lane.ownerSince)<5000,ownerAgeMs:lane.owner===null?0:Math.max(0,at-lane.ownerSince),
         settlingMs:lane.owner===null?0:Math.max(0,settleMs-(at-lane.ownerSince)),
         candidates:[...lane.candidates.entries()].map(([sender,value])=>({
           sender,priority:value.priority,expiresInMs:Math.max(0,value.expiresAt-at)
         }))
       };
     }
-    result.flapping=Object.values(result.lanes).some(l=>l.flapping);result.summary=Object.entries(result.lanes).map(([n,l])=>n+':'+(l.owner??'none')+' '+Math.round((l.ownerAgeMs||0)/1000)+'s ch'+(l.ownerChanges||0)+(l.flapping?' FLAP':'')).join(' | ')||'none';
+    result.flapping=Object.values(result.lanes).some(l=>l.flapping);result.dampBonus=Math.max(0,...Object.values(result.lanes).map(l=>l.dampBonus||0));result.summary=Object.entries(result.lanes).map(([n,l])=>n+':'+(l.owner??'none')+' '+Math.round((l.ownerAgeMs||0)/1000)+'s ch'+(l.ownerChanges||0)+(l.flapping?' FLAP':'')+(l.dampBonus?' +'+l.dampBonus:'')).join(' | ')||'none';
     return result;
   }
 
@@ -1476,7 +1476,7 @@ export function initialize(){
       lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside,
       plannerJob:(()=>{try{return plannerJob();}catch(_){return null;}})(),
       summary:(()=>{try{return mapContext().summary;}catch(_){return '';}})(),
-      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,farAgeMs:noTouchState._ctx?.farAgeMs??null,sceneLabel:noTouchState._ctx?.sceneLabel??null,farLabel:noTouchState._ctx?.farLabel??null,dispatcherSummaryCtx:noTouchState._ctx?.dispatcherSummary??null,dispatcherCache:noTouchState.dispatcherSummary||'none',dispatcherFlapping:!!noTouchState.dispatcherFlapping,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobsSummary:(()=>{try{return plannerJobsSummary();}catch(_){return 'none';}})(),outcomeStats:(()=>{try{return W.KVPV_SCENE_ENTRY_GUARD.outcomeStats();}catch(_){return {};}})(),plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})(),dispatcherSummary:(()=>{try{const _ds=combatDispatcher.status();const d=_ds.summary||'none';noTouchState.dispatcherSummary=d;noTouchState.dispatcherFlapping=!!_ds.flapping;return d;}catch(_){return 'none';}})()};
+      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,farAgeMs:noTouchState._ctx?.farAgeMs??null,sceneLabel:noTouchState._ctx?.sceneLabel??null,farLabel:noTouchState._ctx?.farLabel??null,dispatcherSummaryCtx:noTouchState._ctx?.dispatcherSummary??null,dispatcherCache:noTouchState.dispatcherSummary||'none',dispatcherFlapping:!!noTouchState.dispatcherFlapping,dispatcherDampBonus:noTouchState.dispatcherDampBonus||0,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobsSummary:(()=>{try{return plannerJobsSummary();}catch(_){return 'none';}})(),outcomeStats:(()=>{try{return W.KVPV_SCENE_ENTRY_GUARD.outcomeStats();}catch(_){return {};}})(),plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})(),dispatcherSummary:(()=>{try{const _ds=combatDispatcher.status();const d=_ds.summary||'none';noTouchState.dispatcherSummary=d;noTouchState.dispatcherFlapping=!!_ds.flapping;noTouchState.dispatcherDampBonus=_ds.dampBonus||0;return d;}catch(_){return 'none';}})()};
   }
   function entryDecision(map){
     installNoTouchGuard();
@@ -1718,7 +1718,7 @@ export function initialize(){
       missionChanged:(()=>{const v=entry?.isInMission===true;
         const changed=noTouchState.lastMission!=null&&noTouchState.lastMission!==v;
         noTouchState.lastMission=v;return changed;})(),
-      farKind:farKind||null,farLabel:far?.label??null,dispatcherSummary:noTouchState.dispatcherSummary||'none',dispatcherFlapping:!!noTouchState.dispatcherFlapping,farInside:far?.inside===true,farFloor:far?.floor??null,
+      farKind:farKind||null,farLabel:far?.label??null,dispatcherSummary:noTouchState.dispatcherSummary||'none',dispatcherFlapping:!!noTouchState.dispatcherFlapping,dispatcherDampBonus:noTouchState.dispatcherDampBonus||0,farInside:far?.inside===true,farFloor:far?.floor??null,
       floorChanged:(()=>{const v=far?.floor??null;
         const changed=noTouchState.lastFloor!==undefined&&noTouchState.lastFloor!==v;
         noTouchState.lastFloor=v;return changed;})(),
@@ -1910,7 +1910,7 @@ export function initialize(){
     const plan=scenePlan();
     return {map:plan.map,mapChanged:plan.mapChanged,dead:plan.dead,halted:plan.halted,common:plan.common,mission:plan.mission,missionChanged:plan.missionChanged,farChanged:plan.farChanged,
       farKind:plan.farKind,farInside:plan.farInside,
-      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,sceneLabel:plan.sceneLabel??null,farLabel:plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',dispatcherFlapping:!!plan.dispatcherFlapping,
+      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,sceneLabel:plan.sceneLabel??null,farLabel:plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',dispatcherFlapping:!!plan.dispatcherFlapping,dispatcherDampBonus:plan.dispatcherDampBonus||0,
       action:plan.action,reason:plan.reason,unknownAgeMs:plan.unknownAgeMs??0,unknownExitInMs:plan.unknownExitInMs??null,
       reasonChanged:(()=>{const v=plan.reason??'';
         const changed=noTouchState.lastReason!=null&&noTouchState.lastReason!==v;
@@ -1927,7 +1927,7 @@ export function initialize(){
       changedCount:[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length,
       summary:(plan.sceneLabel?.label||'map '+(plan.map??'?'))+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
-        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s exitIn'+Math.ceil((plan.unknownExitInMs??0)/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)+(plan.dispatcherSummary&&plan.dispatcherSummary!=='none'?' disp['+plan.dispatcherSummary+']':'')+(plan.dispatcherFlapping?' FLAP':'')+(plan.farLabel?' '+plan.farLabel:'')+(plan.farAgeMs!=null?' farAge'+Math.round(plan.farAgeMs/1000)+'s':'')};
+        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s exitIn'+Math.ceil((plan.unknownExitInMs??0)/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)+(plan.dispatcherSummary&&plan.dispatcherSummary!=='none'?' disp['+plan.dispatcherSummary+']':'')+(plan.dispatcherFlapping?' FLAP':'')+(plan.dispatcherDampBonus?' +'+plan.dispatcherDampBonus:'')+(plan.farLabel?' '+plan.farLabel:'')+(plan.farAgeMs!=null?' farAge'+Math.round(plan.farAgeMs/1000)+'s':'')};
   }
   function plannerJob(targetMap){
     const plan=scenePlan(targetMap);
@@ -1958,7 +1958,7 @@ export function initialize(){
       known:Object.hasOwn(KNOWN_SCENE_LABELS,id)};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:280,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:300,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0,label:o.label??null,farLabel:o.farLabel??null,dispatcherSummary:o.dispatcherSummary??null,dispatcherFlapping:!!o.dispatcherFlapping});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}
@@ -2257,7 +2257,7 @@ const l=lease(),stage=stageState(),job=dailyJob(),running=hitrunRunning();
       denied:state.denied,grants:state.grants,taglessRenew:state.taglessRenew||0,taglessRelease:state.taglessRelease||0,
 
       canCombat:!conflict('combat','',ctx),canDaily:!conflict('daily','',ctx),canStage:!conflict('stage','',ctx),
-      combatDispatch:_disp,dispatcherSummary:_disp.summary||'none',dispatcherFlapping:!!_disp.flapping,stageOwnership:stageOwnership.status(),sceneEntry:sceneEntry.status(),panelOpen:panelOpen.status()};},
+      combatDispatch:_disp,dispatcherSummary:_disp.summary||'none',dispatcherFlapping:!!_disp.flapping,dispatcherDampBonus:_disp.dampBonus||0,stageOwnership:stageOwnership.status(),sceneEntry:sceneEntry.status(),panelOpen:panelOpen.status()};},
 
     // Gate probes only need owner/tag; full status() runs conflict() three
     // times (timeline reservation + far-scope each).

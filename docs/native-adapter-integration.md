@@ -208,3 +208,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Values/roots pin test.
 - Trạng thái: test 780/780, chưa live-verified, khoan push.
+
+## Cập nhật vòng 230–239
+
+- Resolver/identifier pin test.
+- Trạng thái: test 789/789, chưa live-verified, khoan push.

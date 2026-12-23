@@ -1,0 +1,13 @@
+/* Lane 8 round 165: lane8HealthExcellent into lane8 aggregate.
+ *   node --test tests/logic/farm-lane8-round165.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+test('lane8 aggregate has lane8HealthExcellent', () => {
+  assert.match(farm, /lane8:\{lane8HealthToNext:lane8Health\(\)>=90\?0:lane8Health\(\)>=70\?90-lane8Health\(\):lane8Health\(\)>=50\?70-lane8Health\(\):50-lane8Health\(\),lane8HealthBandLabel:lane8Health\(\)>=90\?'xuất sắc':lane8Health\(\)>=70\?'ổn':lane8Health\(\)>=50\?'yếu':'nguy cấp',lane8HealthBand:lane8Health\(\)>=90\?'excellent':lane8Health\(\)>=70\?'ok':lane8Health\(\)>=50\?'weak':'critical',lane8HealthExcellent:lane8Health\(\)>=90,lane8HealthCritical:/);
+});

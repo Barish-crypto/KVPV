@@ -190,7 +190,12 @@ export function initialize(){
     if(!d.withinHours){S.phase='idle';S.reason='outside_1500_1530';return;}
     if(!d.open){S.reason='waiting_server_open';return;}
     if(d.entered){finish(d,'already_entered_today');return;}
-    if(q?.running===true&&q?.job&&!['rảnh','ranh','idle'].includes(String(q.job))){
+    // With 62 holding dua_thuyen, daily already yielded; a busy job label
+    // must not block entry for the whole window (quiz precedent).
+    const holdKey=W.KVPV_EVENT_PRIORITY?.hold?.()?.key;
+    if(holdKey&&holdKey!=='dua_thuyen'){S.reason='waiting_event_hold';return;}
+    const reserved=holdKey==='dua_thuyen';
+    if(!reserved&&q?.running===true&&q?.job&&!['rảnh','ranh','idle'].includes(String(q.job))){
       S.reason='waiting_daily_job';return;}
     if(!d.common||d.inMission){S.reason='waiting_common_map';return;}
     if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){

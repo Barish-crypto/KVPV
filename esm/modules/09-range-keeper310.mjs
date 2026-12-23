@@ -77,6 +77,9 @@ const degOf=rad=>roundNum(rad*180/Math.PI);
 const rotXY=(ux,uy,angle)=>{const ca=Math.cos(angle),sa=Math.sin(angle);return [ux*ca-uy*sa,ux*sa+uy*ca];};
 const AXIS_FB=[[1,0],[0,1],[-1,0],[0,-1]];
 const axisFb=moves=>AXIS_FB[(numOf(moves)||0)%4];
+const clearTimer=t=>(__getKVPV6()?.timers??W).clearInterval?.(t);
+const setTimer=(fn,ms)=>(__getKVPV6()?.timers??W).setInterval(fn,ms);
+const logConsole=v=>console.log(v);
 prev?.stop?.();
 const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
@@ -439,7 +442,7 @@ function noteRing(scope,d,goal,reason){
  if((!isEnter&&!isSettle)||now-numOf(S.ringLogAt||0)<5000)return;
  S.ringLogAt=now;
  S.lastRingLog={at:now,scope:kind,d:isFiniteNum(d)?roundNum(d*100)/100:null,goal,reason:isSettle?'ring_settled_305':reason};
- console.log('[KVPV RING] scope='+kind+' d='+S.lastRingLog.d+' goal='+goal+' reason='+S.lastRingLog.reason);
+ logConsole('[KVPV RING] scope='+kind+' d='+S.lastRingLog.d+' goal='+goal+' reason='+S.lastRingLog.reason);
 }
 function tick(){
  if(!S.enabled){releaseHook();stopOwnPath();return;}
@@ -702,12 +705,12 @@ __esmLocal6=tick;
 function status(){const scope=__getKVPV3()?.status?.();const far=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind??scope.kind)??C.farDistance):(isFiniteNum(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?nowMs()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?nowMs()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:degOf(numOf(S.stallAngle)||0),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?nowMs()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?nowMs()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
 __esmLocal7=status;
 
-function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}
+function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){clearTimer(S.timer);S.timer=null;}S.reason='stopped';return status();}
 __esmLocal8=stop;
 
 // Arm the poll timer even before the actor reads back; tick() pauses on
 // waiting_actor and self-resumes instead of staying dead until reload.
-function start(){S.enabled=true;if(!owned())S.reason='waiting_actor';if(S.timer===null&&isFn(W.setInterval)){S.timer=(__getKVPV6()?.timers??W).setInterval(tick,C.pollMs);}return status();}
+function start(){S.enabled=true;if(!owned())S.reason='waiting_actor';if(S.timer===null&&isFn(W.setInterval)){S.timer=setTimer(tick,C.pollMs);}return status();}
 __esmLocal9=start;
 
 function statusLite(){return {enabled:S.enabled,reason:S.reason,scope:S.scope,

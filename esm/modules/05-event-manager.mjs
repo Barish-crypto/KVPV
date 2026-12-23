@@ -432,7 +432,11 @@ const isCommon=__captureESMFunction((__esmLocal10=(()=>_Ba?._$a?.SceneUtil?.isCo
 
 const isBusy=__captureESMFunction((__esmLocal11=(()=>_Ba?._$a?._yo?.ins?.isInMission===true||_Ba?._$a?._yo?.ins?.isInArena===true)),"isBusy");
 
-const isIdle=__captureESMFunction((__esmLocal12=(()=>{const q=D.quickState?.();return (q?.running!==true||q?.job==='rảnh')&&isCommon()&&!isBusy();})),"isIdle");
+const isIdle=__captureESMFunction((__esmLocal12=((allowKey)=>{const q=D.quickState?.();
+ // Non-claim work yields a big-event reservation; siege may proceed under
+ // its own sa_thanh hold only.
+ const holdKey=window.KVPV_EVENT_PRIORITY?.hold?.()?.key;
+ return (!holdKey||holdKey===allowKey)&&(q?.running!==true||q?.job==='rảnh')&&isCommon()&&!isBusy();})),"isIdle");
 
 let kvpvClockSec=-1,kvpvClockParts=null,kvpvClockFmt=null;
 function clock(){
@@ -500,12 +504,22 @@ function describe(k){
  if(!lichCache||Date.now()-lichCacheAt>1000){lichCache=D.lichEvents?.()||[];lichCacheAt=Date.now();}
  const source=lichCache.find(__captureESMFunction((__esmLocal21=(x=>x.key===k)),"")), t=eventTime(source,clock());
 
- const c=clock(),starts=[...(source?.slots||[]).map(x=>x.split('-')[0]),...(source?.instants||[])]
+ const c=clock(),allStarts=[...(source?.slots||[]).map(x=>x.split('-')[0]),...(source?.instants||[])]
   .map(x=>{const [h,m]=x.split(':').map(Number);return h*60+m;})
-  .filter(x=>Number.isFinite(x)&&x>c.minute).sort((a,b)=>a-b);
+  .filter(x=>Number.isFinite(x)).sort((a,b)=>a-b);
+ // Weekday-scheduled events: countdown must count whole days to the next
+ // scheduled day, not read tomorrow's slot as minutes away today.
+ const days=Array.isArray(source?.days)&&source.days.length?source.days:null;
+ let starts=allStarts.filter(x=>x>c.minute);
+ if(days&&!days.includes(c.day))starts=[];
+ if(!starts.length&&allStarts.length){
+  let ahead=1;while(ahead<=7&&days&&!days.includes((c.day+ahead)%7))ahead++;
+  starts=[allStarts[0]+1440*ahead];
+ }
  return {key:k,name:source?.name||labels[k],mode:capability[k][0],note:capability[k][1],
 
   active:t.active,reason:t.reason,dayList:source?.days??null,
+  priority:Number.isFinite(Number(source?.priority))?Number(source.priority):99,
   minutesUntilNext:t.active?0:(starts.length?starts[0]-c.minute:null),
 
   times:[...(source?.slots||[]),...(source?.instants||[])]};
@@ -609,9 +623,9 @@ function probeEvent(k){
 
      typeof escortRpc()?.escortFairy==='function';
 
-  return {...base,...x,executable:!!((claim||start)&&isIdle()),action:claim?'claim':start?'start':'wait',
+  return {...base,...x,executable:!!(claim||(start&&isIdle())),action:claim?'claim':start?'start':'wait',
 
-   blocked:(claim||start)&&isIdle()?'':(claim||start)?'waiting_idle_context':!config.autoEscortFree&&x.state===0?'Can xac minh chi phi roi bat autoEscortFree':x.state===2?'waiting_claim_ack_or_config':!e.active?'waiting_escort_x2_window':!x.isDouble?'waiting_double_flag':x.left===0?'Het luot':x.state===1?'Dang ho tong':!(x.fairy>0)?'waiting_fairy_id':S.escortStarts>=config.maxEscortStartsPerDay?'escort_start_limit_today':!isIdle()?'waiting_idle_context':'Khong co dieu kien send/claim'};
+   blocked:claim||(start&&isIdle())?'':start?'waiting_idle_context':!config.autoEscortFree&&x.state===0?'Can xac minh chi phi roi bat autoEscortFree':x.state===2?'waiting_claim_ack_or_config':!e.active?'waiting_escort_x2_window':!x.isDouble?'waiting_double_flag':x.left===0?'Het luot':x.state===1?'Dang ho tong':!(x.fairy>0)?'waiting_fairy_id':S.escortStarts>=config.maxEscortStartsPerDay?'escort_start_limit_today':!isIdle()?'waiting_idle_context':'Khong co dieu kien send/claim'};
 
  }
 
@@ -641,6 +655,11 @@ function probeEvent(k){
 
  }
 
+ // Auto/partial-auto events have a verified entry owner elsewhere; they
+ // are executable work for the planner active or upcoming (reserve next),
+ // not schedule-only rows. Entry itself stays with the owning module.
+ if(['auto','partial-auto'].includes(capability[k][0]))
+  return {...base,executable:true,action:e.active?'delegated_entry':'delegated_upcoming',blocked:''};
  return {...base,blocked:capability[k][1]};
 
 }
@@ -681,7 +700,7 @@ const defs=[
 
 ];
 
-function pluginProbe(d){if(!config.enabled||!isIdle())return {ready:false,signature:'inactive'};
+function pluginProbe(d){if(!config.enabled||(d.kind!=='claim'&&!isIdle(d.k==='sa_thanh'?'sa_thanh':null)))return {ready:false,signature:'inactive'};
 
  const p=probeEvent(d.k);const limitSpacing=now()-S.lastAction>=config.minimumActionSpacingMs;
 
@@ -699,7 +718,7 @@ function runDef(d,old){
 
  if(!current.ready||String(current.signature)!==String(old.signature))throw Error('Event state changed before queue execution');
 
- if(!isIdle())throw Error('Another event or quest is running');
+ if(d.kind!=='claim'&&!isIdle(d.k==='sa_thanh'?'sa_thanh':null))throw Error('Another event or quest is running');
 
  S.lastAction=now();S.sent++;d.fn(current.p);append('SENT '+d.id,{event:d.k,action:d.act});
 
@@ -831,11 +850,11 @@ plannerTier:rows.filter(x=>x.executable).length>=3&&rows.filter(x=>x.executable)
 plannerScore:rows.filter(x=>x.executable).length>=3?Math.round(rows.filter(x=>x.executable).length/rows.length*100):0,
 plannerReady:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&(x.active||(x.minutesUntilNext!=null&&x.minutesUntilNext<=30))),
 plannerNextExecutable:rows.filter(x=>x.executable&&(x.active||x.minutesUntilNext!=null))
-   .sort((a,b)=>(a.active?0:a.minutesUntilNext)-(b.active?0:b.minutesUntilNext))
-   .map(x=>({key:x.key,active:x.active,minutesUntilNext:x.minutesUntilNext}))[0]||null,
+   .sort((a,b)=>((a.active?0:a.minutesUntilNext)-(b.active?0:b.minutesUntilNext))||((a.priority??99)-(b.priority??99)))
+   .map(x=>({key:x.key,active:x.active,minutesUntilNext:x.minutesUntilNext,priority:x.priority??99}))[0]||null,
   nextEvent:rows.filter(x=>!x.active&&x.minutesUntilNext!=null)
-   .sort((a,b)=>a.minutesUntilNext-b.minutesUntilNext)
-   .map(x=>({key:x.key,name:x.name,mode:x.mode,executable:x.executable,minutesUntilNext:x.minutesUntilNext}))[0]||null,
+   .sort((a,b)=>(a.minutesUntilNext-b.minutesUntilNext)||((a.priority??99)-(b.priority??99)))
+   .map(x=>({key:x.key,name:x.name,mode:x.mode,executable:x.executable,minutesUntilNext:x.minutesUntilNext,priority:x.priority??99}))[0]||null,
 
   sent:S.sent,errors:S.errors,lastError:S.lastError,rows};
 
@@ -1480,9 +1499,19 @@ __esmLocal90=load;
 
   const scene=__captureESMFunction((__esmLocal98=(()=>Number(_Ba?._$a?.SceneUtil?.curScene))),"scene");
 
-  function soloIdle(){const d=D.quickState?.();return cfg.enabled&&S.enabled&&identity()===ACCOUNT&&
+  // Reward claims are plain RPCs (arena-award precedent): only identity,
+  // enabled, alive and no user-UI pause them. Siege entry keeps soloIdle.
+  function claimReady(){return cfg.enabled&&S.enabled&&identity()===ACCOUNT&&
+    _Ba?._rJ?._O$?.ins?.isDead===false&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0);}
+  function soloIdle(){const d=D.quickState?.();
+    // With 62 holding sa_thanh, daily already yielded; bypass only the
+    // busy job label, common/mission/arena gates stay.
+    const holdKey=window.KVPV_EVENT_PRIORITY?.hold?.()?.key;
+    const reserved=holdKey==='sa_thanh';
+    if(holdKey&&!reserved)return false;
+    return cfg.enabled&&S.enabled&&identity()===ACCOUNT&&
 
-    (d?.running!==true||d?.job==='rảnh')&&d?.common===true&&
+    (reserved||d?.running!==true||d?.job==='rảnh')&&d?.common===true&&
 
     _Ba?._$a?.SceneUtil?.isCommonScene===true&&
 
@@ -1658,7 +1687,7 @@ if(S.pending.info)confirm('info','native notify 6310: rank data updated');}};
 
     let reason='';
 
-    if(!soloIdle())reason='Auto busy / not on main';
+    if(k==='siege'?!soloIdle():!claimReady())reason='Auto busy / not on main';
 
     else if(now()-S.lastSend<cfg.minimumSpacingMs)reason='Spacing';
 
@@ -1694,7 +1723,7 @@ __esmLocal115=offer;
 
   function send(k,previous){const x=offer(k);
 
-    if(!x.ready||x.signature!==str(previous.signature)||!soloIdle())throw Error('State changed or no longer idle');
+    if(!x.ready||x.signature!==str(previous.signature)||(k==='siege'?!soloIdle():!claimReady()))throw Error('State changed or no longer idle');
 
     const a=k==='boat'?boatApi():k==='escort'?fairyApi():k==='siege'?siegeApi():boatApi();
 

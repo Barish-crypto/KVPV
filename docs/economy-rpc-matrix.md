@@ -784,3 +784,51 @@ Ngự thú: đan thường.
 ## Tình huống 208
 
 Biến thân: mảnh thường.
+
+## Tình huống 209
+
+Linh thú: đan thường.
+
+## Tình huống 210
+
+Phúc oa: mảnh thường.
+
+## Tổng kết 210 vòng
+
+Pin 54/54.
+
+## Tình huống 212
+
+Mansion: vật liệu thường.
+
+## Tình huống 213
+
+Trận pháp: đá thường.
+
+## Tình huống 214
+
+Kinh mạch: đan thường.
+
+## Tình huống 215
+
+Cảnh giới: đan thường.
+
+## Tình huống 216
+
+Kỹ năng: sách thường.
+
+## Tình huống 217
+
+Reset điểm: không tự.
+
+## Tình huống 218
+
+Chuyển phái: quyết định Abigail.
+
+## Tình huống 219
+
+Đổi tên: không tự.
+
+## Tình huống 220
+
+Chuyển giới: quyết định Abigail.

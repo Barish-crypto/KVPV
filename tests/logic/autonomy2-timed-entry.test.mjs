@@ -216,8 +216,8 @@ test('audit: Hồng Hoang 20:45 / Đỉnh Cao 21:00 / Chiến Tuyến 21:30 / H�
   const red = read('esm/modules/01-red-dot-module.mjs');
   assert.match(red, /F\.attempts >= 6/);
   assert.doesNotMatch(red, /F\.pending = null; F\.attempts\+\+/);
-  // Hộ Tống: idle gate is named, executable matches the plugin gate.
+  // Hộ Tống: claim RPC is not idle-gated (lane7 r190), start keeps idle gate.
   const ev = read('esm/modules/05-event-manager.mjs');
   assert.match(ev, /waiting_idle_context/);
-  assert.match(ev, /executable:!!\(\(claim\|\|start\)&&isIdle\(\)\)/);
+  assert.match(ev, /executable:!!\(claim\|\|\(start&&isIdle\(\)\)\)/);
 });

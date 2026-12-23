@@ -2087,6 +2087,22 @@ test('resolve reply 5226 schedules sweep', async () => {
   callbacks[5144]();
   advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
   assert.equal(api.status().timing.guideEvents, 1);
+  assert.equal(typeof callbacks[5146], 'function');
+  callbacks[5146]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.curLv2Events, 1);
+  assert.equal(typeof callbacks[5147], 'function');
+  callbacks[5147]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.guide2Events, 1);
+  assert.equal(typeof callbacks[5148], 'function');
+  callbacks[5148]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.cardPickEvents, 1);
+  assert.equal(typeof callbacks[5149], 'function');
+  callbacks[5149]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.cardPickCfgEvents, 1);
   api.stop();
 });
 
@@ -2561,5 +2577,116 @@ test('scenario: mixed equip+holy loot probes equip at 300ms, holy at 2.1s', asyn
   equip = [];
   advance(1500); pendingTimer.fn(); // holy slot 2.1s reached, equip ACK chains
   assert.deepEqual(sends.holy, [[201]], 'holy probes at its 2.1s slot');
+  api.stop();
+});
+
+test('urgent2: equip list cache refreshed like native quickOneKeyFusion', async () => {
+  const sends = []; let refreshed = false;
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: {
+        setFusionRank: () => { refreshed = true; },
+        getCanFusionItems: () => refreshed ? [row(101)] : [],
+        getAnmlFusions: () => [],
+      } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sends, [[101]], 'cold cache refreshed before read, not empty forever');
+  api.stop();
+});
+
+test('urgent2: one blocked UID does not freeze the rest of the batch', async () => {
+  let equip = [row(101)]; const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  const dispatchTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 10000).at(-1);
+  assert.deepEqual(sends, [[101]]);
+  advance(26000); pendingTimer.fn(); // ACK timeout -> blocked, no retry of 101
+  assert.equal(api.status().smelt.equip.blocked, true);
+  equip = [row(101), row(102)]; // new loot joins while 101 parked
+  advance(10000); dispatchTimer.fn(); // 10s scan
+  assert.deepEqual(sends, [[101], [102]], 'new item smelts, blocked UID not re-sent');
+  api.stop();
+});
+
+test('scenario: holy cold cache reports smelt_list_refreshing, not empty', async () => {
+  let refreshes = 0;
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [], setSmeltRank: () => { refreshes++; } } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.ok(refreshes >= 1, 'holy refresh kicked');
+  assert.equal(api.status().smelt.holy.probeReason, 'smelt_list_refreshing');
+  const item = api.remainingWork().red_dot.items.find(i => i.id === 'smelt_holy');
+  assert.equal(item?.reason, 'smelt_list_refreshing');
+  assert.ok(item.nextAt - Date.now() <= 2100, 'recheck at rebuild landing, not 60s');
+  api.stop();
+});
+
+test('scenario: equip refresh throwing reports smelt_list_refresh_error', async () => {
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: {
+        setFusionRank: () => { throw new Error('native boom'); },
+        getCanFusionItems: () => [], getAnmlFusions: () => [],
+      } },
+      _oJ: { instance: { c2sOneKeyFusion: () => {} } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [row(201)] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.equal(api.status().smelt.equip.probeReason, 'smelt_list_refresh_error');
+  const item = api.remainingWork().red_dot.items.find(i => i.id === 'smelt_equip');
+  assert.equal(item?.reason, 'smelt_list_refresh_error');
   api.stop();
 });

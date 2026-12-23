@@ -105,7 +105,7 @@ test('01: illusion routing uncrossed (Thần Binh / Phi Phong / Hóa Linh)', () 
 
 test('in-instance switch guards present', () => {
   assert.match(src('01-red-dot-module.mjs'),
-    /function blessingContext\(\) \{\s*\/\/ Entry[\s\S]*?isCommonScene === true && !inFarRing\(\)/);
+    /function blessingContext\(allowHoldKey\) \{[\s\S]*?isCommonScene === true && !inFarRing\(\)/);
   assert.ok(src('62-event-priority.mjs').includes("isInMission===true||__getKVPV4()?.status?.()?.inside===true"));
   assert.match(src('23-beast-island.mjs'), /infinite_waiting_safe_common_scene/);
   assert.match(src('23-beast-island.mjs'), /isInMission===true\|\|W\.KVPV_FAR_SCOPE/);

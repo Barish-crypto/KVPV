@@ -74,6 +74,7 @@ function tick(){if(!S.enabled||!owned())return;
   if(entryOwner?.hold?.key==='diet_tho_hao'||entryOwner?.eventEntry?.key==='diet_tho_hao'){
     S.reason='event_priority_entry_owner';return;
   }
+  if(entryOwner?.hold?.key){S.reason='waiting_event_hold';return;}
   const state=Number(W._Ba?._$d?._oet?.ins?.state);
   if(state!==1){
     // `state` is the getter for `_Fft`, and the only writer is setInfo(), which

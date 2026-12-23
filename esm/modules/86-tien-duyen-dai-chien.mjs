@@ -136,6 +136,8 @@ export function initialize(){
   }
   if(Date.now()<S.entryNextRetry){S.reason='event_entry_backoff';return false;}
   if(!common()){S.reason='waiting_common_scene';return false;}
+  const holdKey=W.KVPV_EVENT_PRIORITY?.hold?.()?.key;
+  if(holdKey&&holdKey!=='tien_duyen_tac_chien'){S.reason='waiting_event_hold';return false;}
   if(hasTeam()){S.reason='leave_team_before_event_entry';return false;}
   if(!married()){S.reason='need_marry_unlock_859';return false;}
   if(W._rka?.inst?.getFcIsOpen?.(859)!==true){S.reason='event_feature_859_closed';return false;}

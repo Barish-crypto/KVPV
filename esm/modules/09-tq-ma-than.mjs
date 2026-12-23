@@ -41,6 +41,7 @@ export function initialize(){
     const freezeObj=v=>Object.freeze(v);
     const isFiniteNum=v=>Number.isFinite(v);
     const setTimer=(fn,ms)=>(W.KVPV_V1?.timers?.setInterval??W.setInterval)(fn,ms);
+    const clearTimer=t=>W.clearInterval(t);
     const W = window, old = __getKVPV2(), carry = old?._handoff?.(); old?.stop?.('reload');
     const actor = strRaw(W.__KVPV_OWN_ACTOR_ID ?? '');
     const modelNow = W._Ba?._s3?._ZJ?.ins;
@@ -142,7 +143,7 @@ __esmLocal2=tick;
 
     function stop(reason = 'manual') {
         S.enabled = false;
-        if (S.timer != null) W.clearInterval(S.timer);
+        if (S.timer != null) clearTimer(S.timer);
         S.timer = null;
         try { W._Sa?.notify?.off?.(5827, S, tick); } catch (_) {}
         S.reason = reason;

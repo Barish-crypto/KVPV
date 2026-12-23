@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
 test('clearTimer helper', () => {
-  assert.equal((src.match(/clearTimer\(/g) || []).length, 3);
+  assert.equal((src.match(/clearTimer\(/g) || []).length, 4);
 });

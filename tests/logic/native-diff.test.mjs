@@ -1160,3 +1160,40 @@ test('vòng 238: ANCHORS identifier hợp lệ', () => {
   const { ANCHORS } = require('../../scripts/native-diff.cjs');
   for (const v of ANCHORS) assert.ok(/^[A-Za-z][A-Za-z0-9_]*$/.test(v), v);
 });
+
+test('vòng 239: BARE identifier hợp lệ', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  for (const v of BARE_CONTRACTS) assert.ok(/^_[A-Za-z][A-Za-z0-9]*$/.test(v), v);
+});
+
+test('vòng 241: AUX identifier hợp lệ', () => {
+  const { AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  for (const v of AUX_ANCHORS) assert.ok(/^[A-Za-z][A-Za-z0-9]*$/.test(v), v);
+});
+
+test('vòng 242: COVERED keys pattern native', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(COVERED))
+    assert.ok(/^_(Ba|ft|C)(\._[A-Za-z0-9$_]+)+$/.test(k), k);
+});
+
+test('vòng 243: TAIL keys pattern native', () => {
+  const { TAIL_RISK } = require('../../scripts/native-diff.cjs');
+  for (const k of Object.keys(TAIL_RISK))
+    assert.ok(/^_(Ba|ft)(\._[A-Za-z0-9$_]+)+$/.test(k), k);
+});
+
+test('vòng 244: ANCHORS độ dài 4..18', () => {
+  const { ANCHORS } = require('../../scripts/native-diff.cjs');
+  for (const v of ANCHORS) assert.ok(v.length >= 4 && v.length <= 18, v);
+});
+
+test('vòng 245: BARE độ dài 4..13', () => {
+  const { BARE_CONTRACTS } = require('../../scripts/native-diff.cjs');
+  for (const v of BARE_CONTRACTS) assert.ok(v.length >= 4 && v.length <= 13, v);
+});
+
+test('vòng 246: AUX độ dài 4..5', () => {
+  const { AUX_ANCHORS } = require('../../scripts/native-diff.cjs');
+  for (const v of AUX_ANCHORS) assert.ok(v.length >= 4 && v.length <= 5, v);
+});

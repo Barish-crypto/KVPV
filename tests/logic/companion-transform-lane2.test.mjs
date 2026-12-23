@@ -741,11 +741,11 @@ test('laneHealth silentCount pin', () => {
 
 test('remainingWork silent pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /silent:silentLane\(k\),owner:'companion'/);
+  assert.match(src, /silent:silentLane\(k\),grade:/);
 });
 
 test('transform remainingWork silent pin', () => {
-  assert.match(transformSrc, /silent:nativeRequests>=10&&activationConfirmed===0,owner:'transform'/);
+  assert.match(transformSrc, /silent:nativeRequests>=10&&activationConfirmed===0,grade:/);
 });
 
 test('approachSummary pin', () => {
@@ -770,4 +770,32 @@ test('approachSummary moverRunning pin', () => {
 
 test('transform summary grade pin', () => {
   assert.match(transformSrc, /grade:\(nativeRequests>=10/);
+});
+
+test('transform summary grade2 pin', () => {
+  assert.match(transformSrc, /summary:\{healthy:.*grade:/);
+});
+
+test('contextDiag summary grade pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /summary:\{grade:\['pet'/);
+});
+
+test('laneHealth grade pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /return \{grade:lanes\.some/);
+});
+
+test('approachSummary grade pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /approachSummary:\{timeouts:.*grade:/);
+});
+
+test('remainingWork grade pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /grade:silentLane\(k\)\?'weak'/);
+});
+
+test('transform remainingWork grade pin', () => {
+  assert.match(transformSrc, /grade:\(nativeRequests>=10&&activationConfirmed===0\)\?'weak'/);
 });

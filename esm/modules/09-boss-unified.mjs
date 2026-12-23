@@ -36,6 +36,10 @@ export function initialize(){
  const minNum=(a,b)=>Math.min(a,b);
  const isFn=v=>typeof v==='function';
  const freezeObj=v=>Object.freeze(v);
+ const clearTimer=t=>{const owner=__getKVPV4()?.timers?.clearInterval?__getKVPV4().timers:W;owner?.clearInterval?.(t);};
+ const setTimer=(fn,ms)=>{const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;return isFn(W.setInterval)&&isFn(owner?.setInterval)?owner.setInterval(fn,ms):null;};
+ const throwErr=m=>{throw Error(m);};
+ const hasOwn=(o,k)=>Object.hasOwn(o,k);
  const W=window,previous=__getKVPV0();previous?.stop?.();
  const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false,modeRestarts:0,lastRestartAt:0};
@@ -66,7 +70,7 @@ __esmLocal2=status;
 
  function stop(){
    S.enabled=false;S.mode='OFF';
-   if(S.timer!==null){const owner=__getKVPV4()?.timers?.clearInterval?__getKVPV4().timers:W;owner?.clearInterval?.(S.timer);S.timer=null;}
+   if(S.timer!==null){clearTimer(S.timer);S.timer=null;}
    // Stop the native mode this module started, or boss combat keeps
    // running after unified stops. Only when we started it: initialize()
    // calls previous.stop(), and a bare stop() must not kill a KVPV_MODE
@@ -115,18 +119,18 @@ __esmLocal3=stop;
 __esmLocal4=tick;
 
  function start(mode='BOSS'){
-   if(!Object.hasOwn(modes,mode))throw Error('Unknown unified boss combat mode');
-   if(!valid())throw Error('Actor not ready');
+   if(!hasOwn(modes,mode))throwErr('Unknown unified boss combat mode');
+   if(!valid())throwErr('Actor not ready');
    const scene=Number(W._Ba?._$a?.SceneUtil?.curScene);
    const scope=__getKVPV1()?.status?.();
    if(scene===74){
      if(scope?.inside!==true||scope.kind!=='EXPEDITION'||!isFn(__getKVPV1()?.eligible))
-       throw Error('Expedition scope is not authoritatively verified');
+       throwErr('Expedition scope is not authoritatively verified');
      const pvpOwner=activePvpOwner();
-     if(pvpOwner)throw Error('Expedition combat yielded to active PvP owner: '+pvpOwner);
+     if(pvpOwner)throwErr('Expedition combat yielded to active PvP owner: '+pvpOwner);
    }
-   if(scope?.inside===true&&__getKVPV1()?.isFarRing?.(scope?.kind)===true)throw Error('Far ring owns the actor');
-   if(!isFn(__getKVPV2()?.start))throw Error('Native combat coordinator missing');
+   if(scope?.inside===true&&__getKVPV1()?.isFarRing?.(scope?.kind)===true)throwErr('Far ring owns the actor');
+   if(!isFn(__getKVPV2()?.start))throwErr('Native combat coordinator missing');
    // A single transition, never activate multiple mode senders.
    // KVPV_MODE.start() reports failure in its status instead of throwing
    // (dead / scope-lock / actor not ready): only claim ownership when the
@@ -136,12 +140,10 @@ __esmLocal4=tick;
    const before=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.mode;
    const started=__getKVPV2().start(modes[mode]);
    const after=started?.mode??(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.mode;
-   if(after!==modes[mode])throw Error('Native combat mode did not start: '+strRaw(started?.reason??started?.lastError??after??'unknown'));
+   if(after!==modes[mode])throwErr('Native combat mode did not start: '+strRaw(started?.reason??started?.lastError??after??'unknown'));
    S.modeOwned=before!==modes[mode];
    S.mode=mode;S.enabled=true;S.reason='native_single_owner_'+mode;
-   if(S.timer===null){const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;
-     if(isFn(W.setInterval)&&isFn(owner?.setInterval))S.timer=owner.setInterval(__captureESMFunction((__esmLocal6=(()=>tick())),""),250);
-   }
+   if(S.timer===null)S.timer=setTimer(__captureESMFunction((__esmLocal6=(()=>tick())),""),250);
    return status();
  }
 __esmLocal5=start;

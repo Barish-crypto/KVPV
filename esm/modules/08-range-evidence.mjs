@@ -60,6 +60,7 @@ function strRaw(v){return String(v);}
 function numOf(v){return Number(v);}
 function nextVal(it){return it.next().value;}
 function setTimer(fn,ms){return setInterval(fn,ms);}
+function setOnce(fn,ms){return setTimeout(fn,ms);}
 function globalGet(k){return globalThis[k];}
 function isMap(v){return v instanceof Map;}
 function valuesOf(m){return m.values();}
@@ -808,7 +809,7 @@ export function initialize(){
     // a single pending retry is kept on window so loader calls cannot stack.
     console?.warn?.(TAG,'Chưa vào game-frame');
     if(W.__KVPV_08_INIT_RETRY==null&&isFn(W.setTimeout)){
-      W.__KVPV_08_INIT_RETRY=W.setTimeout(()=>{W.__KVPV_08_INIT_RETRY=null;initialize();},1000);
+      W.__KVPV_08_INIT_RETRY=setOnce(()=>{W.__KVPV_08_INIT_RETRY=null;initialize();},1000);
     }
     return;
   }
@@ -937,7 +938,11 @@ export function initialize(){
     castBudget.tokens-=1;castBudget.secCount++;
     return true;
   }
-  function restartScanTimer(kind){const ms=effectiveScanMs(kind);if(ST.timer!==null){(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(ST.timer);}ST.scheduledScanMs=ms;const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;ST.timer=isFn(schedule)?schedule(tick,ms):null;return ms;}
+  const clearScanTimer=t=>(__getKVPV20()?.timers?.clearInterval??W.clearInterval)(t);
+  const setScanTimer=(fn,ms)=>{const schedule=__getKVPV20()?.timers?.setInterval??W.setInterval;return isFn(schedule)?schedule(fn,ms):null;};
+  const setAutoTimer=(fn,ms)=>(W.KVPV_V1?.timers?.setInterval||setTimer)(fn,ms);
+  const clearAutoTimer=t=>(W.KVPV_V1?.timers?.clearInterval||clearInterval)(t);
+  function restartScanTimer(kind){const ms=effectiveScanMs(kind);if(ST.timer!==null)clearScanTimer(ST.timer);ST.scheduledScanMs=ms;ST.timer=setScanTimer(tick,ms);return ms;}
   const STAGE_KIND='THIEN'+'_QUAN',TOWER_KIND='LINH'+'_LUNG',RUNE_KIND='PHU'+'_VAN';
   // Linh Lung / Phu Van used to pin the basic roster to 8005 (highest measured
   // multiplier) while keeping Tuyet Hoc. That starved the rest of the native
@@ -3994,12 +3999,12 @@ __esmLocal175=tqActiveExtraIds;
     autoState.on=next;
     if(next){
       if(autoState.timer===null){
-        autoState.timer=(W.KVPV_V1?.timers?.setInterval||setTimer)(autoTick,autoState.intervalMs);
+        autoState.timer=setAutoTimer(autoTick,autoState.intervalMs);
         W.__KVPV_SKILL_AUTO_TIMER=autoState.timer;
       }
       autoState.reason='starting';
     }else{
-      if(autoState.timer!==null){(W.KVPV_V1?.timers?.clearInterval||clearInterval)(autoState.timer);autoState.timer=null;}
+      if(autoState.timer!==null){clearAutoTimer(autoState.timer);autoState.timer=null;}
       W.__KVPV_SKILL_AUTO_TIMER=null;
       autoState.reason='off';
     }
@@ -4205,7 +4210,7 @@ __esmLocal187=settle;
 
   function expire(){const t=nowMs();for(const c of ST.casts)if(!c.used&&t-c.time>CFG.castTtlMs){c.used=true;stats(c.occ,c.id).unconfirmed++;ST.unconfirmedById[c.id]=(ST.unconfirmedById[c.id]||0)+1;if(c.id>=1001&&c.id<=1008){bump('thSeen');thReject(c.id,numOr(c.time,t));if(numOf(ST.thAnimId)===c.id&&ST.thAnimConfirmed!==true)thAnimClear();}const cr=calibRow(c.id,true);if(cr)cr.unconfirmed++;metrics?.result(c.serial,false,0,c.metricsInterrupted===true);
 
-      if(c.mixedBasic&&!c.metricsInterrupted&&c.targetId===identity(ST.target)&&!tqFive?.active()){mixed.unconfirmed++;if(mixed.hits===0&&mixed.unconfirmed>=3&&!mixed.suspended){mixed.suspended=true;mixed.wantBasic=false;note('BASIC-SUSPENDED',{reason:'three_unconfirmed_basic_results',bossId:c.targetId});}}
+      if(c.mixedBasic&&!c.metricsInterrupted&&c.targetId===identity(ST.target)&&!tqFive?.active()){mixed.unconfirmed++;if(mixed.hits===0&&mixed.unconfirmed>=3&&!mixed.suspended){mixed.suspended=true;mixed.suspendedAt=Date.now();mixed.wantBasic=false;note('BASIC-SUSPENDED',{reason:'three_unconfirmed_basic_results',bossId:c.targetId});}}
 
       settle(c,false);}}
 __esmLocal188=expire;
@@ -4260,7 +4265,7 @@ __esmLocal194=basicPendingBlocks;
     // catalogBasicId is a pure range check and is also the cheapest operand, so
     // it goes first: a basic row then short-circuits before the status read. The
     // boolean result is identical to the old order, only the cost changes.
-    if(!transformSkill&&!catalogBasicId(numOf(id))&&(thMode??tianQuanThMode())&&(!isTuyetHocSkill(numOf(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&numOf(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!hasId(tqFive.ids(),numOf(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&(hasRowId(role().s?._rtt,numOf(id))||hasRowId(role().s?._wet,numOf(id)))&&
+    if(!transformSkill&&!catalogBasicId(numOf(id))&&(thMode??tianQuanThMode())&&(!isTuyetHocSkill(numOf(id))||ST.mode==='STRICT'&&thCalibration.autoLocked&&numOf(id)!==thCalibration.skillId))return false;if(!transformSkill&&tqFive?.active()&&(catalogBasicId(id)?!hasId(tqFive.ids(),numOf(id)):!tqFive.allowsTuyetHoc()||!tqSelectableNative(id)))return false;if(mixed.suspended&&Date.now()-Number(mixed.suspendedAt||0)>=30000){mixed.suspended=false;mixed.unconfirmed=0;mixed.wantBasic=true;note('BASIC-SUSPEND-EXPIRED',{reason:'suspend_ttl_30s'});}if(catalogBasicId(id))return selectedBasic(id)&&(tqFive?.active()||mixed.enabled&&!mixed.suspended)&&(hasRowId(role().s?._rtt,numOf(id))||hasRowId(role().s?._wet,numOf(id)))&&
 
     !(()=>{for(const c of ST.casts)
       if(!c.used&&c.basicCast&&basicPendingBlocks(c)&&c.id===numOf(id)&&c.targetId===identity(role().c?.target)&&c.scene===scene()&&nowMs()-c.time<=CFG.castTtlMs)return true;
@@ -5688,7 +5693,7 @@ __esmLocal266=bind;
   }
   function askScanMates(){W.KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES=false;scanMate.reason='default';}
   function ensureScanMates(){
-    if(scanMate.timer!=null){W.clearInterval(scanMate.timer);scanMate.timer=null;}
+    if(scanMate.timer!=null){clearTimer(scanMate.timer);scanMate.timer=null;}
     W.KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES=false;
   }
   // Stall watchdog. Every early return in tick() is a legitimate gate on its own,
@@ -7265,7 +7270,7 @@ __esmLocal398=recoverFarRing;
     if(thStopping)return {running:false,reason:strRaw(reason||ST.lastReason),nestedStop:true};
     thStopping=true;
     try{
-      localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING=false;ST.running=false;ST.mode='OFF';if(ST.timer!=null){(__getKVPV20()?.timers?.clearInterval ?? W.clearInterval)(ST.timer);ST.timer=null;}
+      localLogCleanup.enabled=false;const ownPositioning=ST.positioning&&ST.moveGoal,r=role();W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING=false;ST.running=false;ST.mode='OFF';if(ST.timer!=null){clearScanTimer(ST.timer);ST.timer=null;}
       // The auto trigger is part of this package: stopping must not leave a timer
       // casting from a dead closure.
       if(autoState.timer!==null){clearTimer(autoState.timer);autoState.timer=null;}

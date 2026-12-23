@@ -52,8 +52,7 @@ export function initialize(){
 const affiliateIds=()=>{const cfg=__getKVPV1()?.config??{};return [String(cfg.tinhThanMainId||actor||''),String(cfg.tinhThanCloneId||'')].filter(Boolean);};
 const selectedAccount=()=>affiliateIds().includes(actor);
 
-const S={timer:null,pending:same?c.pending:null,retryAfter:same?Number(c.retryAfter)||0:0,lastAction:same?c.lastAction:-Infinity,queriedAt:same?Number(c.queriedAt)||0:0,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,award:same?c.award:null,awardFails:same&&c.awardFails&&typeof c.awardFails==='object'?c.awardFails:{},outcomes:same&&c.outcomes?c.outcomes:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.arena.outcomes.v1.'+actor)||'null');
- return o&&Number.isFinite(o.wins)?{wins:o.wins|0,losses:o.losses|0,scoreGain:o.scoreGain|0,lastTier:o.lastTier??null,lastWon:o.lastWon??null,byTier:o.byTier&&typeof o.byTier==='object'?o.byTier:{},battleMs:o.battleMs|0,battleCount:o.battleCount|0}
+const S={timer:null,pending:same?c.pending:null,retryAfter:same?Number(c.retryAfter)||0:0,lastAction:same?c.lastAction:-Infinity,queriedAt:same?Number(c.queriedAt)||0:0,entries:same?c.entries:0,refreshes:same?c.refreshes:0,confirmed:same?c.confirmed:0,entryTimeouts:same?c.entryTimeouts|0:0,lease:same?c.lease:false,stageAuto:same?c.stageAuto:null,award:same?c.award:null,awardFails:same&&c.awardFails&&typeof c.awardFails==='object'?c.awardFails:{},outcomes:same&&c.outcomes?c.outcomes:(()=>{try{const o=JSON.parse(W.localStorage?.getItem('kvpv.arena.outcomes.v1.'+actor)||'null'); return o&&Number.isFinite(o.wins)?{wins:o.wins|0,losses:o.losses|0,scoreGain:o.scoreGain|0,lastTier:o.lastTier??null,lastWon:o.lastWon??null,byTier:o.byTier&&typeof o.byTier==='object'?o.byTier:{},battleMs:o.battleMs|0,battleCount:o.battleCount|0}
  :{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{},battleMs:0,battleCount:0};}catch(_){return{wins:0,losses:0,scoreGain:0,lastTier:null,lastWon:null,byTier:{},battleMs:0,battleCount:0};}})(),reason:'waiting_idle',error:''};
 
 const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Yo?.marryFight?._Z9t?.ins)),"model"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Yo?.marryFight?._qGt?.ins)),"rpc");
@@ -74,7 +73,10 @@ function release(){if(S.lease)W.KVPV?.core?.scene?.release?.('daily');S.lease=fa
 __esmLocal5=release;
 
 
-function safe(){const q=__getKVPV1()?.quickState?.(),b=W._Ba;return b?._rJ?._O$?.ins?.isDead===false&&b?._$a?.SceneUtil?.isCommonScene===true&&b?._$a?._yo?.ins?.isInMission===false&&(q?.running!==true||['rảnh','ranh'].includes(q.job))&&!(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner&&!b?._cm?._q3t?.ins?.getHasTeams?.()&&!(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&__getKVPV0()?.beforeTask?.()!==true;}
+function safe(){const q=__getKVPV1()?.quickState?.(),b=W._Ba;return b?._rJ?._O$?.ins?.isDead===false&&b?._$a?.SceneUtil?.isCommonScene===true&&b?._$a?._yo?.ins?.isInMission===false&&(q?.running!==true||['rảnh','ranh'].includes(q.job))&&!(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner&&!b?._cm?._q3t?.ins?.getHasTeams?.()&&!(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&__getKVPV0()?.beforeTask?.()!==true
+ // Big timed events outrank arena; 62 hold is the reservation signal and
+ // holds no scene lease, so entry must yield to it explicitly.
+ &&!W.KVPV_EVENT_PRIORITY?.hold?.();}
 __esmLocal6=safe;
 
 
@@ -90,16 +92,24 @@ if(S.pending){const p=S.pending;
  // release the scene lease and restore stage-auto mid-battle. Only a
  // battle stuck far beyond any real fight gives the lease back.
  const ackLimit=p.kind==='battle'&&(p.entered||map()===2391)?BATTLE_MAX_MS:PENDING_ACK_TIMEOUT_MS;
- if(Date.now()-Number(p.at||0)>ackLimit){release();S.pending=null;S.queriedAt=0;S.retryAfter=Date.now()+PENDING_ACK_RETRY_MS;S.lastAction=Date.now();S.reason='ack_timeout_released';return;}
+ if(Date.now()-Number(p.at||0)>ackLimit){release();S.pending=null;S.queriedAt=0;
+  // Consecutive battle-entry refusals escalate (30s -> 5min cap) instead of
+  // re-sending the same entry every ~60s forever; reset on confirmed battle.
+  if(p.kind==='battle')S.entryTimeouts=(S.entryTimeouts|0)+1;
+  const backoff=p.kind==='battle'?Math.min(300000,PENDING_ACK_RETRY_MS*2**Math.min(S.entryTimeouts-1,4)):PENDING_ACK_RETRY_MS;
+  S.retryAfter=Date.now()+backoff;S.lastAction=Date.now();S.reason='ack_timeout_released';return;}
 
  if(p.kind==='refresh'){if(m.getCanRef?.()===false){ // free refresh consumed is the ACK; list may mutate in place
 S.pending=null;S.confirmed++;S.reason='free_refresh_confirmed';}else{S.reason='waiting_refresh_ack_no_retry';return;}}
-
  else{if(map()===2391){p.entered=true;W.KVPV?.core?.scene?.renew?.('daily');S.reason='native_arena_battle';return;}
 
  const count=Number(m.getRemainCount?.()),list=m.getFightInfo?.(),won=Array.isArray(list)&&list.some(__captureESMFunction((__esmLocal8=(x=>Number(x?.[2])===p.tier&&Number(x?.[3])===1)),""));
 
- if(W._Ba?._$a?.SceneUtil?.isCommonScene===true&&(p.entered||(count<p.count&&won&&list!==p.list))){
+ // In-place server updates keep the same list reference; count drop +
+  // won row is the ACK signal, no new array required.
+  // A consumed turn (count drop) back on common scene is the result ACK
+  // win or lose, even if map 2391 was never observed during a fast fight.
+  if(W._Ba?._$a?.SceneUtil?.isCommonScene===true&&(p.entered||count<p.count)){
   // Learn from the server result: tier row state 1 = won, score delta is
   // the real reward signal for future opponent choice.
   const gain=Math.max(0,(Number(m.getCurScore?.())||0)-Number(p.scoreBefore||0));
@@ -109,8 +119,7 @@ S.pending=null;S.confirmed++;S.reason='free_refresh_confirmed';}else{S.reason='w
   S.outcomes.byTier??={};const bt=S.outcomes.byTier[p.tier]??={wins:0,losses:0,gain:0};
   if(won)bt.wins++;else if(count<p.count)bt.losses++;bt.gain+=gain;
   try{W.localStorage?.setItem('kvpv.arena.outcomes.v1.'+actor,JSON.stringify(S.outcomes));}catch(_){}
-  release();S.pending=null;S.confirmed++;S.reason='battle_return_confirmed';}else{W.KVPV?.core?.scene?.renew?.('daily');S.reason='waiting_battle_ack_no_retry';return;}}
-
+  release();S.pending=null;S.confirmed++;S.entryTimeouts=0;S.reason='battle_return_confirmed';}else{W.KVPV?.core?.scene?.renew?.('daily');S.reason='waiting_battle_ack_no_retry';return;}}
 }
 
 if(!selectedAccount()){S.reason='account_not_selected_unmarried';return;}
@@ -172,9 +181,9 @@ const proven=S.outcomes.wins>=3&&S.outcomes.losses*3<=S.outcomes.wins;
 if(proven)candidates.reverse();
 // Per-tier evidence: a tier lost more than won is skipped while a weaker
 // alternative exists; never gamble a free turn on a proven-bad tier.
-if(candidates.length>1){
+while(candidates.length>1){
  const bt=S.outcomes.byTier?.[candidates[0][2]];
- if(bt&&bt.losses>bt.wins)candidates.shift();
+ if(bt&&bt.losses>bt.wins)candidates.shift();else break;
 }
 
 if(candidates.length){const tier=candidates[0][2],entry=W._Ba?._sst?._Cht?.inst;if(typeof entry?.rqEtScene!=='function'||W.KVPV?.core?.scene?.acquire?.('daily','marry-arena')!==true){S.reason='waiting_scene_permission';return;}
@@ -204,10 +213,9 @@ W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,status:__captureESMFunction((__
  return l.filter(x=>Array.isArray(x)&&Number(x[3])===0&&Number(x[1])<tp).length;})(),
 remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,
 freeRefreshInSec:(()=>{const t=Number(model()?.getRefFightCtDown?.()),svr=Number(W._Sa?.svrTime);
- return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,t-svr):null;})(),
+ return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,Math.ceil((t-svr)/1000)):null;})(),
 turnRestoreInSec:(()=>{const t=Number(model()?.getFightFlushTime?.()),svr=Number(W._Sa?.svrTime);
- return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,t-svr):null;})(),pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,award:S.award?{kind:S.award.kind,seg:S.award.seg,at:S.award.at}:null,awardFails:{...S.awardFails},retryInMs:Math.max(0,S.retryAfter-Date.now()),
-dailyAward:model()?.hasDailyAwd?.()===true,seasonAward:model()?.hasLastTimeReward?.()===true,
+ return Number.isFinite(t)&&Number.isFinite(svr)?Math.max(0,Math.ceil((t-svr)/1000)):null;})(),pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,award:S.award?{kind:S.award.kind,seg:S.award.seg,at:S.award.at}:null,awardFails:{...S.awardFails},retryInMs:Math.max(0,S.retryAfter-Date.now()),dailyAward:model()?.hasDailyAwd?.()===true,seasonAward:model()?.hasLastTimeReward?.()===true,
 segAward:model()?.hasSatgeAwd?.()===true,
 segAwardsClaimable:(()=>{const lev=Number(model()?.getCurLev?.()),claimed=model()?.getSegAwdList?.();
  return Number.isInteger(lev)&&Array.isArray(claimed)?Math.max(0,lev-claimed.filter(x=>x>=1&&x<=lev).length):0;})(),
@@ -276,8 +284,7 @@ lossRatePct:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.losses/(S.
 battles:S.outcomes.wins+S.outcomes.losses,
 gainPerMinute:S.outcomes.battleMs?Math.round(S.outcomes.scoreGain/(S.outcomes.battleMs/60000)*10)/10:null,
 avgGainPerWin:S.outcomes.wins?Math.round(S.outcomes.scoreGain/S.outcomes.wins*10)/10:null,
-winRatePct:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*1000)/10:null},allowKNB:false,selectedAccount:selectedAccount()}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,retryAfter:S.retryAfter,lastAction:S.lastAction,queriedAt:S.queriedAt,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,lease:S.lease,stageAuto:S.stageAuto,award:S.award,awardFails:S.awardFails,outcomes:S.outcomes}))),"_handoff")});
-
+winRatePct:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*1000)/10:null},allowKNB:false,selectedAccount:selectedAccount()}))),"status"),_handoff:__captureESMFunction((__esmLocal14=(()=>({actor,pending:S.pending,retryAfter:S.retryAfter,lastAction:S.lastAction,queriedAt:S.queriedAt,entries:S.entries,refreshes:S.refreshes,confirmed:S.confirmed,entryTimeouts:S.entryTimeouts,lease:S.lease,stageAuto:S.stageAuto,award:S.award,awardFails:S.awardFails,outcomes:S.outcomes}))),"_handoff")});
 S.timer=(__getKVPV5()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 
 })),""))();

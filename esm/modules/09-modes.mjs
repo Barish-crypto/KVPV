@@ -118,6 +118,15 @@ export function initialize(){
   const hypotNum=(x,y)=>Math.hypot(x,y);
   const freezeObj=v=>Object.freeze(v);
   const clearTimer=t=>(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(t);
+  const setTimer=(fn,ms)=>(__getKVPV12()?.timers?.setInterval??W.setInterval)(fn,ms);
+  const setOnce=(fn,ms)=>(__getKVPV12()?.timers?.setTimeout??W.setTimeout)(fn,ms);
+  const tableConsole=v=>console.table(v);
+  const throwErr=m=>{throw Error(m);};
+  const jsonStr=v=>JSON.stringify(v);
+  const jsonParse=v=>JSON.parse(v);
+  const trimStr=v=>v.trim();
+  const upperStr=v=>v.toUpperCase();
+  const startsStr=(v,pre)=>v?.startsWith(pre);
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
@@ -236,11 +245,11 @@ export function initialize(){
   const TQ_EXIT_EVIDENCE_KEY='kvpv.tq.exit.evidence';
   const tqEvidenceStoreKey=()=>TQ_EXIT_EVIDENCE_KEY+':'+(strRaw(W.__KVPV_OWN_ACTOR_ID||initialActor)||'actor');
   function saveTqEvidence(){try{
-    W.sessionStorage?.setItem?.(tqEvidenceStoreKey(),JSON.stringify({ignoredKey:farStageIgnoredKey,
+    W.sessionStorage?.setItem?.(tqEvidenceStoreKey(),jsonStr({ignoredKey:farStageIgnoredKey,
       ignored:farStageIgnored,stalledKey:farStageStalledKey,stalledAt:farStageStalledAt}));
   }catch(_){ }}
   function loadTqEvidence(){try{
-    const e=JSON.parse(W.sessionStorage?.getItem?.(tqEvidenceStoreKey())||'{}');
+    const e=jsonParse(W.sessionStorage?.getItem?.(tqEvidenceStoreKey())||'{}');
     if(!e||typeof e!=='object')return;
     farStageIgnoredKey=strRaw(e.ignoredKey??'');farStageIgnored=numOf(e.ignored)||0;
     farStageStalledKey=strRaw(e.stalledKey??'');farStageStalledAt=numOf(e.stalledAt)||0;
@@ -587,7 +596,7 @@ __esmLocal8=syncTianQuanBoss;
     }
 
 
-    if(lastScopeKey?.startsWith('TRU_TIEN/')&&scope?.kind!=='TRU_TIEN')
+    if(startsStr(lastScopeKey,'TRU_TIEN/')&&scope?.kind!=='TRU_TIEN')
       __getKVPV7()?.setClientPace?.(1); // restore original default for other modes
     if(scope){const key=scope.kind+'/'+scope.current+'/'+(scope.floor??'');
 
@@ -667,9 +676,7 @@ __esmLocal9=syncMap;
 
   function watchMap(mode){scopedMode=mode;
 
-    const schedule=__getKVPV12()?.timers?.setInterval??W.setInterval;
-
-    if(mapTimer==null&&isFn(schedule))mapTimer=schedule(syncMap,250);
+    if(mapTimer==null)mapTimer=setTimer(syncMap,250);
 
   }
 __esmLocal10=watchMap;
@@ -762,7 +769,7 @@ __esmLocal10=watchMap;
     const goal=numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.kind)??305);
     try{
       const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(strRaw(scope.kind),goal);
-      if(applied?.applied===false)throw Error('skill package: '+applied.reason);
+      if(applied?.applied===false)throwErr('skill package: '+applied.reason);
       if(isArr(actions))pushTo(actions,'skill_package_rearm');
       return true;
     }catch(error){S.lastError=strRaw(error?.message||error);if(isArr(actions))pushTo(actions,'skill_profile_error');return false;}
@@ -917,7 +924,10 @@ __esmLocal10=watchMap;
     // This breaks the deadlock: 11-auto-tianquan sets m.auto=true, which blocked frozenStageExit
     const stageCompleteAllowExit=stuck&&stageComplete&&alive===0;
     const blindAllowExit=stuck&&((blind&&tqBlindAccumMs>=tqNoBossExitMs())||noCastStuck);
-    if(!stuck||(model?.auto===true&&!stageCompleteAllowExit&&!blindAllowExit)||stage?.isInMission!==true)return false;
+    // Live 2026-12-23 08:11 VN: frozen TQ with live boss but isInMission
+    // false (flips per wave) never exited. Blind/no-cast stuck past its
+    // window may exit regardless; stageComplete still needs isInMission.
+    if(!stuck||(model?.auto===true&&!stageCompleteAllowExit&&!blindAllowExit)||(stage?.isInMission!==true&&!blindAllowExit))return false;
     // One level must not be exited over and over: after the cap the instance
     // stays, the target search keeps running and the caller sees the reason.
     const lv=strRaw(model?.curLv??'');
@@ -1003,6 +1013,11 @@ __esmLocal10=watchMap;
       if(blind&&!stageComplete&&!noCastStuck){
         // No selectable Boss, including a live monster that fails the TQ occ
         // gate. The empty-scene clock is irrelevant while a monster exists.
+        // Live 2026-12-23 09:29 VN: cast a few skills then self-exited.
+        // Blind clock accrued while bossProof flickered, and this branch
+        // never checked cast recency. Recent real cast = progressing:
+        // never exit a live boss that is being cast at.
+        if(alive>0&&now-lastFarCastAt<exitWaitMs)return false;
         if(now-lastTqBlindAt<tqNoBossExitMs())return false;
       }else if(stageComplete){
         // Empty-scene clock, not the cast clock: a stale caster with no target
@@ -1210,7 +1225,7 @@ __esmLocal10=watchMap;
     if(now-haltSpuriousSince<HALT_HEAL_MS){
       // Independent retry: stop() clears mapTimer, so without this the
       // second confirming call never happens and halt deadlocks forever.
-      if(haltHealTimer==null)haltHealTimer=(__getKVPV12()?.timers?.setTimeout??W.setTimeout)(()=>{
+      if(haltHealTimer==null)haltHealTimer=setOnce(()=>{
         haltHealTimer=null;refreshActor('halt_heal_retry');
       },HALT_HEAL_MS+100);
       return false;
@@ -1387,7 +1402,7 @@ __esmLocal17=cleanState;
 
       note:'BOSS_SKILL_SCAN probes native Tuyet Hoc at the configured distance (default 302) to measure cast+hit; BOSS_SKILL only uses independently confirmed skills at the configured distance. If none verified, it waits. Range override never guarantees server reach.'};
 
-    if(show){console.table([{mode:out.mode,valid:out.actorValid,boss:out.bossRunning,
+    if(show){tableConsole([{mode:out.mode,valid:out.actorValid,boss:out.bossRunning,
 
       phase:out.bossPhase,stand281:out.stand281Enabled,
 
@@ -1403,7 +1418,7 @@ __esmLocal18=status;
 
   function choose(input){
 
-    const name=strRaw(input??'').trim().toUpperCase();
+    const name=upperStr(trimStr(strRaw(input??'')));
     const aliases={BOSS:'BOSS',BOSS_281:'BOSS',
       BOSS_TH:'BOSS_TH',TH:'BOSS_TH',TUYETHOC:'BOSS_TH',TUYET_HOC:'BOSS_TH',
 
@@ -1413,7 +1428,7 @@ __esmLocal18=status;
 
     if(!Object.prototype.hasOwnProperty.call(aliases,name))
 
-      throw Error('Chọn BOSS | BOSS_TH | BOSS_SKILL_SCAN | BOSS_SKILL | OFF');
+      throwErr('Chọn BOSS | BOSS_TH | BOSS_SKILL_SCAN | BOSS_SKILL | OFF');
 
     return aliases[name];
 
@@ -1442,7 +1457,7 @@ __esmLocal19=choose;
       S.lastChangedAt=new Date().toISOString();log('STOP',reason);
       // Keep the original STOP detail intact for the whitelist re-arm in 11/72,
       // but adopt the new owned actor right away so actorValid turns true.
-      if(S.mode===MODE.OFF&&strRaw(reason||'').startsWith('Actor/session changed'))refreshActor(reason);
+      if(S.mode===MODE.OFF&&startsStr(strRaw(reason||''),'Actor/session changed'))refreshActor(reason);
       try{return status(false);}catch(reportError){
         S.errors++;S.lastError=strRaw(reportError?.message||reportError);
         S.reason='Đã dừng mode; lỗi khi đọc trạng thái: '+S.lastError;
@@ -1574,12 +1589,12 @@ __esmLocal20=stop;
         // existing owner for Skill Package modes, regardless of the facade shape.
         if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!tqNoHeal();
         else if(tqNoHeal())stopTqHealing('TQ 305 distance only');
-        else if(!__getKVPV4()||!__getKVPV3())throw Error('Thiếu module combat trong V1');
+        else if(!__getKVPV4()||!__getKVPV3())throwErr('Thiếu module combat trong V1');
 
         if(skillTarget&&!tqNoHeal()&&__getKVPV4()){
           try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',strRaw(e?.message||e));}
           const ar=__callKVPV12(false);
-          if(ar?.enabled!==true)throw Error('Boss auto-arm chưa bật');
+          if(ar?.enabled!==true)throwErr('Boss auto-arm chưa bật');
         }
 
         if(isSkillMode(target))__getKVPV7().sync?.();

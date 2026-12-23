@@ -12,7 +12,7 @@ test('ma-than scope requires own actor (init race exempt)', () => {
 // throwing; unified claimed ownership anyway and stop() later killed a
 // mode it never started.
 test('boss-unified only owns a native mode that actually started', () => {
-  assert.match(unified, /if\(after!==modes\[mode\]\)throw Error\('Native combat mode did not start/);
+  assert.match(unified, /if\(after!==modes\[mode\]\)throwErr\('Native combat mode did not start/);
   assert.match(unified, /S\.modeOwned=before!==modes\[mode\];/);
   assert.doesNotMatch(unified, /__getKVPV2\(\)\.start\(modes\[mode\]\);\s*\n\s*S\.modeOwned=true;/);
 });

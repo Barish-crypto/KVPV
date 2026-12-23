@@ -850,7 +850,47 @@ test('tình huống quest kẹt NPC: status feasibleCount', () => {
 
 test('summary thêm feas', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /slack=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\)\/60000\)\}m feas=\$\{rwItems\.filter\(i=>i\.feasible\)\.length\}`/);
+  assert.match(fn, /slack=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\)\/60000\)\}m feas=\$\{rwItems\.filter\(i=>i\.feasible\)\.length\} deadline=/);
+});
+
+test('tình huống big event chen: status nextDeadlineMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /nextDeadlineMs:rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-now\(\):null,/);
+});
+
+test('summary thêm deadline', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /feas=\$\{rwItems\.filter\(i=>i\.feasible\)\.length\} deadline=\$\{rwItems\.length\?Math\.round\(\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-now\(\)\)\/60000\)\+'m':'none'\} last=/);
+});
+
+test('tình huống out-of-turns: status lastDeadlineMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /lastDeadlineMs:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-now\(\):null,/);
+});
+
+test('summary thêm last', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /deadline=\$\{rwItems\.length\?Math\.round\(\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-now\(\)\)\/60000\)\+'m':'none'\} last=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-now\(\)\)\/60000\)\+'m':'none'\} spread=/);
+});
+
+test('tình huống thí luyện dưới big event: status deadlineSpreadMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /deadlineSpreadMs:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\):null,/);
+});
+
+test('summary thêm spread tổng kết 150 vòng', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /last=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-now\(\)\)\/60000\)\+'m':'none'\} spread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)\)\/60000\)\+'m':'none'\} relspread=/);
+});
+
+test('tình huống reset 05:00: status releaseSpreadMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /releaseSpreadMs:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\):null,/);
+});
+
+test('summary thêm relspread', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /spread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.deadlineAt\)\)\)\/60000\)\+'m':'none'\} relspread=\$\{rwItems\.length\?Math\.round\(\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.releaseAt\)\)\)\/60000\)\+'m':'none'\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {
