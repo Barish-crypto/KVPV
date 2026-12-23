@@ -455,6 +455,7 @@ function noteRing(scope,d,goal,reason){
  logConsole('[KVPV RING] scope='+kind+' d='+S.lastRingLog.d+' goal='+goal+' reason='+S.lastRingLog.reason);
 }
 function tick(){
+ if(W.KVPV_SINGULARITY!==0&&W.KVPV_SINGULARITY!==false){releaseHook();stopOwnPath();S.reason='singularity_native_move';return;}
  if(!S.enabled){releaseHook();stopOwnPath();return;}
  // Bounded error backoff: a persistently throwing tick must not rethrow
  // every 250ms poll forever; escalate 1s->30s cap, reset on a clean tick.
