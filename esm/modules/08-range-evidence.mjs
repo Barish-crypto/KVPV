@@ -4242,6 +4242,11 @@ __esmLocal194=basicPendingBlocks;
   // per-row selector filters) pass it in instead of rebuilding two status()
   // objects for every candidate row. Omitted callers keep the live read.
   function allowed(id,occ,d,thMode){const transformSkill=isTransformSkill(id);if(tqLiveSelection(id)&&tqTowerSkillScope())return true;
+    // Live 2026-12-23: policy_or_range froze TQ casting 4661s at ring 309.
+    // Policy is a rotation preference, never a cast prerequisite: after
+    // 15s with no basic/TH cast in a far ring, allow ready basic/TH.
+    if(isFarRingKind(currentFarKind())&&(catalogBasicId(id)||isTuyetHocSkill(numOf(id)))&&
+       nowMs()-num0(ST.lastBasicCastAt)>15000&&nowMs()-num0(ST.lastThCastAt)>15000)return true;
     // Tian Quan TH-only used to refuse every basic too. That starved the whole
     // cast cycle: mapSkillSweep kept asking for basics the hook then dropped
     // (measured blockedBy policy_or_range 56 in 50 s on the main actor), and
