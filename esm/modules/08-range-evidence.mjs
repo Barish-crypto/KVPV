@@ -6122,7 +6122,15 @@ __esmLocal266=bind;
          isFarRingKind(strRaw(scope?.kind??''))){
         const preKey='precast/'+strRaw(scope.kind)+'/'+scene()+'/'+
           centreWaveKey(scope)+'/'+strRaw(bossKey??'');
-        if(ST.centerTap.doneKey!==preKey&&
+        // Live 2026-12-23: precast centre-tap could gate casting for
+        // 20+ minutes at ring 306 (basic cast 1235s old). Precast is a
+        // positioning nicety, never a cast prerequisite: bound it to 10s
+        // per wave key, then mark done and cast from the ring.
+        if(ST.preCastKey!==preKey){ST.preCastKey=preKey;ST.preCastAt=nowMs();}
+        if(ST.centerTap.doneKey!==preKey&&nowMs()-num0(ST.preCastAt)>10000){
+          ST.centerTap.doneKey=preKey;ST.centerTap.active=false;ST.centerTap.phase='idle';
+          bump('precastCentreTimeouts');reason('precast_centre_timeout_cast');
+        }else if(ST.centerTap.doneKey!==preKey&&
            centreTapTick(r,scope,r.c.target,preKey)){
           reason('precast_centre_'+strRaw(ST.centerTap.phase||'in'));
           return;
