@@ -1796,7 +1796,7 @@ export function initialize(){
     // unknown scene persists 30s with no target evidence; daily/
     // stage/other leases, far scope, event hold and manual UI
     // still own the scene and block exit.
-    const unknownBase=base.mission&&!base.common&&base.map&&!base.nativePending&&
+    const unknownBase=base.mission&&!base.common&&base.map&&![2141,2161,2162,2164,2181,2241].includes(Number(base.map))&&!base.nativePending&&
        (!farKind||farKind==='OUTSIDE')&&
        !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>nowMs)&&
        !(Number(W.__KVPV_USER_UI_UNTIL||0)>nowMs);
