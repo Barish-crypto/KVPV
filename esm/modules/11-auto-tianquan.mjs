@@ -344,12 +344,14 @@ export function initialize(){
         // blocks final rewrite/next challenge. Combat stays armed.
         maintainStageAuto(scope);autoVuot.lastReason=qfTick.reason;return;
       }
+      // Wave gaps read empty for a few seconds while casting/progressing:
+      // only exit after 20s sustained empty, never right after a live wave.
+      // Live 2026-12-23 06:42 VN TQ unstable: clearStageAuto ran BEFORE this
+      // hold, so every wave gap cleared the native auto latch; the next
+      // wave's curWare setter then could not challenge and frozen-exit
+      // fired. Hold first, clear only once the hold has truly expired.      if(insideTQ&&Date.now()-Number(autoVuot.lastLiveAt||0)<20000){autoVuot.lastReason='tq_hold_recent_live_wave';W.__KVPV_TQ_HOLD_UNTIL=Number(autoVuot.lastLiveAt||0)+20000;return;}
       // Outside, or inside at safe settle/no target: no entry, no next wave.
       clearStageAuto(qfTick.reason);
-      // Wave gaps read empty for a few seconds while casting/progressing:
-      // only exit after 20s sustained empty, never right after a live wave
-      // (live 2026-12-22: entered TQ, cast, self-exited shortly).
-      if(insideTQ&&Date.now()-Number(autoVuot.lastLiveAt||0)<20000){autoVuot.lastReason='tq_hold_recent_live_wave';W.__KVPV_TQ_HOLD_UNTIL=Number(autoVuot.lastLiveAt||0)+20000;return;}
       if(insideTQ&&Date.now()-questFirstExitAt>=15000){
         questFirstExitAt=Date.now();
         const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('quest_first_defer');

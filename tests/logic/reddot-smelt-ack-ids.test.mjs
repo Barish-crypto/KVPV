@@ -452,11 +452,12 @@ test('remainingWork: smelt nextAt honors early bag probe', async () => {
   globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
   globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
   const ba = baseBa();
-  ba._$a._yo.ins.isInMission = true; // unsafe context: ready but not sent
+  ba._$a._yo.ins.isInMission = true; // mission: quick smelt still sends (in-place RPC)
+  const sends = [];
   globalThis._Ba = { ...ba,
     _Ic: {
       _aQ: { ins: { getCanFusionItems: () => [row(101)], getAnmlFusions: () => [] } },
-      _oJ: { instance: { c2sOneKeyFusion: () => { throw new Error('must not send in mission'); } } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
     },
     _MT: { immortalsEquipSb: {
       _Mtt: { ins: { getSmeltRank: () => [] } },
@@ -469,10 +470,11 @@ test('remainingWork: smelt nextAt honors early bag probe', async () => {
   const api = globalThis.KVPV_RED_DOT_MODULE;
   api.start();
   const slice = () => api.remainingWork().red_dot.items.find(i => i.id === 'smelt_equip');
+  assert.deepEqual(sends, [[101]], 'smelt sends in mission');
   assert.ok(slice(), 'ready smelt slice present');
-  callbacks[5078]([1]); // loot: early probe in ~1s
+  callbacks[5078]([1]); // loot: early probe in ~300ms
   const item = slice();
-  assert.ok(item.nextAt - now <= 1500, `nextAt reflects early probe, got +${item.nextAt - now}ms`);
+  assert.ok(item.nextAt - now <= 26000, `nextAt reflects pending ACK, got +${item.nextAt - now}ms`);
   api.stop();
 });
 
@@ -2473,4 +2475,36 @@ test('scenario: chain blocked by cooldown probes at cooldown end', async () => {
   advance(2000); pendingTimer.fn(); // probe due at cooldown end
   assert.deepEqual(sends, [[101], [102]]);
   api.stop();
+});
+
+test('urgent: quick smelt sends during farm/mission + lease hold, guard kept', async () => {
+  // Abigail live 2026-12-23: dung luyen nhanh chua duoc. Root cause:
+  // runSmelt gated on svipContext (common scene, no owner, not mission)
+  // and probes gated on dispatchHoldReason (event/lease holds), so
+  // while farming/bossing -- when the bag fills -- smelt never sent.
+  const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows.filter(r => r[2] !== 999) };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis.KVPV = { core: { scene: { status: () => ({ owner: 'farm' }) } } };
+  globalThis.KVPV_BOT_MANAGER = { canRun: () => ({ ok: false, reason: 'lease_scene_busy' }), acquire: () => ({ ok: false }) };
+  globalThis._Ba = { ...baseBa(),
+    _$a: { SceneUtil: { isCommonScene: false, curScene: 2616 }, _yo: { ins: { isInMission: true } } },
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => [row(101), row(999)], getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sends, [[101]], 'in-place RPC sends during mission/lease hold; guard-held 999 stays');
+  api.stop();
+  delete globalThis.KVPV_BOT_MANAGER;
+  globalThis.KVPV = { core: { scene: { status: () => ({ owner: null }) } } };
 });

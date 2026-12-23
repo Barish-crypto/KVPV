@@ -2048,6 +2048,23 @@ export function initialize() {
         !(Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) &&
         __getKVPV2()?.beforeTask?.() !== true;
     }
+    // Quick smelt is an in-place RPC: no panel, no scene/UI lease, no
+    // movement. Gating it on svipContext (common scene, no scene owner,
+    // not mission, not far-ring) meant it NEVER sent while farming /
+    // training / bossing -- exactly when the bag fills (Abigail live
+    // 2026-12-23: dung luyen nhanh chua duoc). Only ownership, the
+    // user's own UI window and a priority popup yield it; the item
+    // guard + ACK + one-type-at-a-time rules stay untouched.
+    function smeltContext() {
+      return owned() &&
+        !(Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) &&
+        __getKVPV2()?.beforeTask?.() !== true;
+    }
+    function smeltHoldReason() {
+      if (Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0)) return 'user_using_ui';
+      if (__getKVPV2()?.beforeTask?.() === true) return 'priority_popup';
+      return '';
+    }
 
     // Xianfu model/RPC helpers and task snapshots.
     const xianfuModel = __captureESMFunction((__esmLocal21 = (() => W._Ba?._Q9?._ttt?.ins)), "xianfuModel");
@@ -5881,9 +5898,14 @@ export function initialize() {
       if (list && !list.some(t => t === 1 || t === 8 || t === 11)) return;
       runtimeHealth.bagChangeEvents++;
       const now = Date.now();
-      const delay = !list || list.includes(8) ? 2100 : 1000;
+      const delay = !list || list.includes(8) ? 2100 : 300;
       const due = now + delay;
-      if (S.smeltProbeDueAt && S.smeltProbeDueAt > now) {
+      if (S.smeltProbeDueAt && S.smeltProbeDueAt <= now) {
+        // Probe already due, waiting on the 1s pending tick: a loot
+        // burst must not push it out again (300ms equip delay made
+        // bursts land after the due time and re-arm it forever).
+        runtimeHealth.bagProbeCoalesced++;
+      } else if (S.smeltProbeDueAt && S.smeltProbeDueAt > now) {
         runtimeHealth.bagProbeCoalesced++;
         // Holy events may push the probe to the rebuild-ready time;
         // equip/pet loot must not defer an already-armed probe (loot
@@ -6363,7 +6385,7 @@ export function initialize() {
     function chainSmelt(except) {
       if (!S.enabled) return;
       runtimeHealth.smeltChains++;
-      if (dispatchHoldReason()) {
+      if (smeltHoldReason()) {
         // Hold (user UI / event / lease) at the ACK tick used to drop the
         // chain entirely: the next type waited for the 30s scan or a bag
         // event. Defer to the early-probe slot instead; tickPending
@@ -6430,7 +6452,7 @@ export function initialize() {
       T.probeReason = state.reason; T.probedAt = Date.now();
       if (state.reason === 'smelt_guard_held_all') { if (!T.guardHeldSince) T.guardHeldSince = Date.now(); }
       else T.guardHeldSince = 0;
-      if (!safeContext()) { T.reason = 'waiting_safe_context'; return; }
+      if (!smeltContext()) { T.reason = 'waiting_safe_context'; return; }
       if (Object.entries(S.smelt).some(__captureESMFunction((__esmLocal342 = (([other, task]) => other !== key && task.pending)), ""))) { T.reason = 'waiting_other_smelt_ack'; return; }
       // Blocked unparks only when the blocked UIDs themselves are gone (or
       // expireBlocked's backoff/day expiry); a new item joining the list
@@ -6444,10 +6466,10 @@ export function initialize() {
         T.blocked = null; runtimeHealth.smeltBlockedCleared++;
       }
       if (!state.ready) { T.reason = state.reason; return; }
-      if (Date.now() - T.lastSend < 2500) { T.blocking = true; T.reason = 'request_cooldown';
+      if (Date.now() - T.lastSend < 1500) { T.blocking = true; T.reason = 'request_cooldown';
         // Chain lost to cooldown used to wait for 30s scan: probe again
         // exactly when cooldown ends.
-        const due = T.lastSend + 2500;
+        const due = T.lastSend + 1500;
         if (!S.smeltProbeDueAt || S.smeltProbeDueAt > due) { S.smeltProbeDueAt = due; S.smeltProbeFirstAt = S.smeltProbeFirstAt || Date.now(); runtimeHealth.smeltCooldownProbes++; }
         return; }
       const rpc = spec.rpc?.(); if (typeof rpc?.[spec.method] !== 'function') { T.reason = 'waiting_smelt_rpc'; return; }
@@ -7371,7 +7393,7 @@ export function initialize() {
           S.smeltPressure = smeltPressure;
           for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending)
             pendingStep('smeltBagFull_' + key, S.smelt[key], () => runSmelt(key));
-        } else if (S.smeltProbeDueAt && Date.now() >= S.smeltProbeDueAt && !dispatchHoldReason()) {
+        } else if (S.smeltProbeDueAt && Date.now() >= S.smeltProbeDueAt && !smeltHoldReason()) {
           const probeDelay = S.smeltProbeFirstAt ? Date.now() - S.smeltProbeFirstAt : 0;
           runtimeHealth.smeltProbeRuns++; runtimeHealth.smeltProbeDelayTotalMs += probeDelay;
           if (probeDelay > runtimeHealth.smeltProbeDelayMaxMs) runtimeHealth.smeltProbeDelayMaxMs = probeDelay;
@@ -7405,6 +7427,14 @@ export function initialize() {
       let tickFailed = false;
       try {
         processPendingAcks(tickAt);
+        // Quick-smelt scan runs BEFORE the dispatch hold return: event /
+        // lease / night holds used to starve the 30s probe for whole
+        // farm/event sessions. In-place RPC, smeltContext() still yields
+        // to user UI / priority popup inside runSmelt.
+        if (tickAt - (S.lastSmeltProbeAt || 0) >= 10000) {
+          S.lastSmeltProbeAt = tickAt; S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
+          for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) pendingStep('smeltProbe_' + key, S.smelt[key], () => runSmelt(key));
+        }
         // Daily trial first (Abigail 2026-12-21, rank 6): sync it BEFORE
         // the red-dot dispatch hold, whose scene/ui lease gate (rank 35)
         // used to starve trial behind an ordinary daily job. Trial itself
@@ -7427,10 +7457,6 @@ export function initialize() {
         pendingStep('refreshCloak', null, () => refreshCloakRedDots());
         inspectRed(true);
         pendingStep('syncBuiltInHandlers', null, () => syncBuiltInHandlers());
-        if (tickAt - (S.lastSmeltProbeAt || 0) >= 30000) {
-          S.lastSmeltProbeAt = tickAt; S.smeltProbeDueAt = 0; S.smeltProbeFirstAt = 0;
-          for (const key of Object.keys(S.smelt)) if (!S.smelt[key].pending) pendingStep('smeltProbe_' + key, S.smelt[key], () => runSmelt(key));
-        }
         if (!S.inventoryUse.pending && tickAt - S.inventoryUse.lastBagFullProbeAt >= 1000 && !api.isActive(118)) {
           pendingStep('inventoryBagFull', S.inventoryUse, () => { if (clonePropBagFull()) { S.inventoryUse.lastBagFullProbeAt = tickAt; runInventoryUse(); } });
         }
@@ -7922,7 +7948,7 @@ export function initialize() {
       // so a guard-held or unsafe-context bag cannot block far-ring entry
       // forever; an in-flight ACK is actionable until it lands (<=25s).
       if (S.enabled && gate.manualOff !== true && !gate.unknownReason) {
-        const nextProbeAt = Math.max(now, Math.min(Number(S.lastSmeltProbeAt || 0) + 30000, Number(S.smeltProbeDueAt || Infinity)));
+        const nextProbeAt = Math.max(now, Math.min(Number(S.lastSmeltProbeAt || 0) + 10000, Number(S.smeltProbeDueAt || Infinity)));
         for (const [key, task] of Object.entries(S.smelt)) {
           const label = { equip: 'Dung luyện trang bị', holy: 'Dung luyện thánh trang', pet: 'Dung luyện thần thú' }[key];
           if (task.pending) items.push(rwItem('smelt_' + key, label, 'actionable', 'waiting_smelt_ack', 'red_dot', Number(task.pending.at || now) + 25000));
@@ -8390,7 +8416,7 @@ export function initialize() {
           items: task.pending?.ids?.length ?? 0, readyItems: task.readyItems ?? null, heldItems: task.heldItems ?? 0,
           blocked: !!task.blocked, blockedItems: task.blocked?.ids?.length ?? 0,
           probeReason: task.probeReason ?? null, guardHeldMs: task.guardHeldSince ? Math.max(0, Date.now() - task.guardHeldSince) : 0, lastAckAt: task.lastAckAt ?? null,
-          nextProbeInMs: Math.max(0, Math.min(Number(S.lastSmeltProbeAt || 0) + 30000, Number(S.smeltProbeDueAt || Infinity)) - Date.now())
+          nextProbeInMs: Math.max(0, Math.min(Number(S.lastSmeltProbeAt || 0) + 10000, Number(S.smeltProbeDueAt || Infinity)) - Date.now())
         }])), ""))),
         compose: { reason: S.compose.reason, pending: !!S.compose.pending, blocking: S.compose.blocking, ack: S.compose.ack, confirmed: S.compose.confirmed, failed: S.compose.failed, blockedUntil: S.compose.blockedUntil, probe: S.compose.probe, equip173: equipComposeProbe() },
         tombGear: { reason: S.tombGear.reason, pending: !!S.tombGear.pending, blocked: !!S.tombGear.blocked, probe: (__captureESMFunction((__esmLocal495 = (() => { const p = tombGearState(); return { ready: p.ready, reason: p.reason, stage: p.stage, choice: p.choice }; })), ""))() },
