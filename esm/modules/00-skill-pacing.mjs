@@ -867,7 +867,7 @@ function maSpotsStatus(){
     // Far-ring maps never sample sectors (a sector chord dips inside the ring),
     // so `mode` keeps its last value there and this flag tells the truth.
     farRingArc:maFarScope()!==''&&smart.fineFarRing,farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:farArcEntryEnabled(),ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
-    heldMs:spots.bestSince?Date.now()-spots.bestSince:0,minDwellMs:smart.minDwellMs,
+    heldMs:spots.bestSince?Math.min(Math.max(0,Date.now()-spots.bestSince),86400000):0,minDwellMs:smart.minDwellMs,
     holdMs:smart.holdMs,exploreMs:smart.exploreMs,sectors,
     note:'Normal maps score 8 sectors of 45 degrees by server-confirmed damage. Far-ring maps stand still at exactly 305; any arc waypoint is generated on that same 305 ring.'};
 }

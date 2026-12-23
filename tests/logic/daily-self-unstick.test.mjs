@@ -810,7 +810,47 @@ test('tình huống thí luyện mọi map: status avgRank', () => {
 
 test('summary thêm avgrank', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /rspread=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.rank\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.rank\)\):'none'\} avgrank=\$\{rwItems\.length\?\(rwItems\.reduce\(\(a,i\)=>a\+i\.rank,0\)\/rwItems\.length\)\.toFixed\(1\):'none'\}`/);
+  assert.match(fn, /rspread=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.rank\)\)-Math\.min\(\.\.\.rwItems\.map\(i=>i\.rank\)\):'none'\} avgrank=\$\{rwItems\.length\?\(rwItems\.reduce\(\(a,i\)=>a\+i\.rank,0\)\/rwItems\.length\)\.toFixed\(1\):'none'\} ev=/);
+});
+
+test('tình huống reset 05:00: status evTotal', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /evTotal:rwItems\.reduce\(\(a,i\)=>a\+\(i\.ev\|\|0\),0\),/);
+});
+
+test('summary thêm ev', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgrank=\$\{rwItems\.length\?\(rwItems\.reduce\(\(a,i\)=>a\+i\.rank,0\)\/rwItems\.length\)\.toFixed\(1\):'none'\} ev=\$\{rwItems\.reduce\(\(a,i\)=>a\+\(i\.ev\|\|0\),0\)\.toFixed\(1\)\} dur=/);
+});
+
+test('tình huống panel mở sẵn: status durationTotalMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /durationTotalMs:rwItems\.reduce\(\(a,i\)=>a\+\(i\.durationMs\|\|0\),0\),/);
+});
+
+test('summary thêm dur', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /ev=\$\{rwItems\.reduce\(\(a,i\)=>a\+\(i\.ev\|\|0\),0\)\.toFixed\(1\)\} dur=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.durationMs\|\|0\),0\)\/60000\)\}m slack=/);
+});
+
+test('tình huống lease scene: status slackTotalMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /slackTotalMs:rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\),/);
+});
+
+test('summary thêm slack', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /dur=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.durationMs\|\|0\),0\)\/60000\)\}m slack=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\)\/60000\)\}m feas=/);
+});
+
+test('tình huống quest kẹt NPC: status feasibleCount', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /feasibleCount:rwItems\.filter\(i=>i\.feasible\)\.length,/);
+});
+
+test('summary thêm feas', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /slack=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.slackMs\|\|0\),0\)\/60000\)\}m feas=\$\{rwItems\.filter\(i=>i\.feasible\)\.length\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

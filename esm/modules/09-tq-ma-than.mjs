@@ -32,33 +32,42 @@ export function initialize(){
 /* Active combat: trigger owned Ma Than transformation once per free full-rage charge. */
 (__captureESMFunction((__esmLocal0=(() => {
     'use strict';
+    const numOf=v=>Number(v);
+    const strRaw=v=>String(v);
+    const nowMs=()=>Date.now();
+    const minNum=(a,b)=>Math.min(a,b);
+    const maxNum=(a,b)=>Math.max(a,b);
+    const isFn=v=>typeof v==='function';
+    const freezeObj=v=>Object.freeze(v);
+    const isFiniteNum=v=>Number.isFinite(v);
+    const setTimer=(fn,ms)=>(W.KVPV_V1?.timers?.setInterval??W.setInterval)(fn,ms);
     const W = window, old = __getKVPV2(), carry = old?._handoff?.(); old?.stop?.('reload');
-    const actor = String(W.__KVPV_OWN_ACTOR_ID ?? '');
+    const actor = strRaw(W.__KVPV_OWN_ACTOR_ID ?? '');
     const modelNow = W._Ba?._s3?._ZJ?.ins;
-    const carryLive = carry?.actor === actor && (modelNow?.sendTrans === true || Number(modelNow?.curShowId) > 0);
-    const S = { enabled: true, timer: null, lastAt: carry?.actor === actor ? carry.lastAt : 0, pending: carryLive ? carry.pending : null, lastStrength: carry?.actor === actor ? carry.lastStrength : null, requests: carry?.actor === actor ? carry.requests : 0, ackTimeouts: carry?.actor === actor ? Number(carry.ackTimeouts) || 0 : 0, reason: 'armed', lastError: '',
-      reasonSince: Date.now(), sendSince: 0, moveSince: 0, retryAt: 0, staleResets: 0, strengthKnown: false };
+    const carryLive = carry?.actor === actor && (modelNow?.sendTrans === true || numOf(modelNow?.curShowId) > 0);
+    const S = { enabled: true, timer: null, lastAt: carry?.actor === actor ? carry.lastAt : 0, pending: carryLive ? carry.pending : null, lastStrength: carry?.actor === actor ? carry.lastStrength : null, requests: carry?.actor === actor ? carry.requests : 0, ackTimeouts: carry?.actor === actor ? numOf(carry.ackTimeouts) || 0 : 0, reason: 'armed', lastError: '',
+      reasonSince: nowMs(), sendSince: 0, moveSince: 0, retryAt: 0, staleResets: 0, strengthKnown: false };
     // Every wait below is bounded. A native flag that never clears must degrade
     // into a retry, never into a permanent "đơ".
-    const ACK_MS = 6000, STALE_MS = 20000, LOCAL_RETRY_MS = 600;
-    function say(reason) { if (S.reason !== reason) { S.reason = reason; S.reasonSince = Date.now(); } }
+    const ACK_MS = 6000, STALE_MS = 20000, MOVE_WAIT_MS = 1500, LOCAL_RETRY_MS = 600;
+    function say(reason) { if (S.reason !== reason) { S.reason = reason; S.reasonSince = nowMs(); } }
     // cfg 92001 rage threshold is static config; cache once known so the
     // 100ms tick + status() stop re-probing getCfgById. Unknown (config
     // not loaded yet) keeps retrying.
     let needCache = null;
     function needNow() {
         if (needCache !== null) return needCache;
-        const need = Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]);
-        if (Number.isFinite(need) && need > 0) needCache = need;
+        const need = numOf(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]);
+        if (isFiniteNum(need) && need > 0) needCache = need;
         return need;
     }
-    function backoff() { return Math.min(30000, 5000 * Math.max(1, S.ackTimeouts)); }
+    function backoff() { return minNum(30000, 5000 * maxNum(1, S.ackTimeouts)); }
     function scope() {
         // Own actor only: any non-empty live actor used to pass, so a relogin
         // to another character (halt not yet latched) could Transforming()
         // on a character that is not ours. actor==='' is the init race where
         // the own id was not published yet; keep that path armed.
-        const live = String(W._Ba?._rJ?._O$?.ins?.actorId ?? '');
+        const live = strRaw(W._Ba?._rJ?._O$?.ins?.actorId ?? '');
         return live !== '' && (actor === '' || live === actor) && W.__KVPV_UNIVERSAL_HALTED !== true;
     }
 __esmLocal1=scope;
@@ -68,11 +77,11 @@ __esmLocal1=scope;
         try {
             if (!scope()) { say('actor_mismatch'); return; }
             if (__getKVPV1()?.manual === true) { say('manual_combat'); return; }
-            const now = Date.now();
-            const m = W._Ba?._s3?._ZJ?.ins, need = needNow(), energy = Number(m?.curStrength);
+            const now = nowMs();
+            const m = W._Ba?._s3?._ZJ?.ins, need = needNow(), energy = numOf(m?.curStrength);
             S.lastStrength = energy;
-            S.strengthKnown = Number.isFinite(need) && need > 0 && Number.isFinite(energy);
-            if (m?.isTransforming?.() === true || Number(m?.curShowId) > 0) {
+            S.strengthKnown = isFiniteNum(need) && need > 0 && isFiniteNum(energy);
+            if (m?.isTransforming?.() === true || numOf(m?.curShowId) > 0) {
                 S.pending = null; S.ackTimeouts = 0; S.sendSince = 0; S.retryAt = 0; S.moveSince = 0;
                 say('native_form_active'); return;
             }
@@ -101,7 +110,7 @@ __esmLocal1=scope;
                     say('native_flag_stale_retry');
                 } else {
                     if (!S.pending?.sent) S.pending = { at: now, strength: energy, sent: true };
-                    if (now - Number(S.pending.at || 0) > ACK_MS) {
+                    if (now - numOf(S.pending.at || 0) > ACK_MS) {
                         S.ackTimeouts++; S.pending = null;
                         S.retryAt = now + backoff();
                         say('native_ack_timeout_retry_after_backoff'); return;
@@ -117,15 +126,15 @@ __esmLocal1=scope;
             // the native Transforming() button validates locally (sendTrans
             // stays false when the map/state forbids it) and the bounded
             // LOCAL_RETRY_MS backoff below retries until it accepts.
-            const rpc = W._Ba?._s3?._Kyt?.ins; if (typeof rpc?.Transforming !== 'function') { say('native_rpc_unavailable'); return; }
+            const rpc = W._Ba?._s3?._Kyt?.ins; if (!isFn(rpc?.Transforming)) { say('native_rpc_unavailable'); return; }
             rpc.Transforming();
             if (m?.sendTrans === true) { S.requests++; S.lastAt = now; S.sendSince = now; S.pending = { at: now, strength: energy, sent: true }; say(S.strengthKnown ? 'native_transform_requested' : 'native_transform_requested_unknown_strength'); }
             else { S.retryAt = now + LOCAL_RETRY_MS; say('native_locally_blocked_retry'); }
         } catch (e) {
             // Bounded retry, not a 100ms throw loop: a persistently throwing
             // native call must back off like every other wait in this module.
-            S.lastError = String(e?.message ?? e);
-            S.retryAt = Date.now() + LOCAL_RETRY_MS;
+            S.lastError = strRaw(e?.message ?? e);
+            S.retryAt = nowMs() + LOCAL_RETRY_MS;
             say('native_error_retry');
         }
     }
@@ -146,14 +155,14 @@ __esmLocal3=stop;
     function start() {
         if (S.enabled === true) return status();
         S.enabled = true;
-        if (S.timer == null) S.timer = (W.KVPV_V1?.timers?.setInterval??W.setInterval)(tick, 100);
+        if (S.timer == null) S.timer = setTimer(tick, 100);
         try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
         return status();
     }
 
     // One Vietnamese sentence per gate, so a status paste answers "vì sao chưa
     // dùng được" without decoding English keys. Keep this list in sync with say().
-    const MA_THAN_DIAGNOSIS = Object.freeze({
+    const MA_THAN_DIAGNOSIS = freezeObj({
         armed: 'đã bật, chờ nộ đầy',
         actor_mismatch: 'chưa nhận đúng nhân vật đang điều khiển',
         manual_combat: 'bạn đang bật vào map thủ công nên nhường',
@@ -177,16 +186,16 @@ __esmLocal3=stop;
         return 'đang chờ: ' + S.reason;
     }
     function status() {
-        const m = W._Ba?._s3?._ZJ?.ins, need = needNow(), energy = Number(m?.curStrength);
-        return { enabled: S.enabled, scope: scope(), energy, need, strengthKnown: S.strengthKnown, full: S.strengthKnown && energy >= need, transforming: m?.isTransforming?.() === true, reason: S.reason, diagnosis: diagnosis(), reasonMs: Date.now() - Number(S.reasonSince || Date.now()), requests: S.requests, pending: S.pending, ackTimeouts: S.ackTimeouts, staleResets: S.staleResets, retryInMs: Math.max(0, Number(S.retryAt || 0) - Date.now()), modelFound: !!m, rpcFound: typeof W._Ba?._s3?._Kyt?.ins?.Transforming === 'function', lastError: S.lastError, allowKNB: false };
+        const m = W._Ba?._s3?._ZJ?.ins, need = needNow(), energy = numOf(m?.curStrength);
+        return { enabled: S.enabled, scope: scope(), energy, need, strengthKnown: S.strengthKnown, full: S.strengthKnown && energy >= need, transforming: m?.isTransforming?.() === true, reason: S.reason, diagnosis: diagnosis(), reasonMs: nowMs() - numOf(S.reasonSince || nowMs()), requests: S.requests, pending: S.pending, ackTimeouts: S.ackTimeouts, staleResets: S.staleResets, retryInMs: maxNum(0, numOf(S.retryAt || 0) - nowMs()), modelFound: !!m, rpcFound: isFn(W._Ba?._s3?._Kyt?.ins?.Transforming), lastError: S.lastError, allowKNB: false };
     }
 __esmLocal4=status;
 
     // Lite probe for 13-transform-skills' 100ms activate(): only the two
     // fields it reads, without building the full status/diagnosis object.
     function statusLite() { return { enabled: S.enabled, scope: scope() }; }
-    W.KVPV_TQ_MA_THAN = Object.freeze({ status, statusLite, tick, start, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests, ackTimeouts: S.ackTimeouts }))),"_handoff") });
-    S.timer = (W.KVPV_V1?.timers?.setInterval??W.setInterval)(tick, 100);
+    W.KVPV_TQ_MA_THAN = freezeObj({ status, statusLite, tick, start, stop, _handoff: __captureESMFunction((__esmLocal5=(() => ({ actor, lastAt: S.lastAt, pending: S.pending, lastStrength: S.lastStrength, requests: S.requests, ackTimeouts: S.ackTimeouts }))),"_handoff") });
+    S.timer = setTimer(tick, 100);
     try { W._Sa?.notify?.on?.(5827, S, tick); } catch (_) {}
     tick();
 })),""))();

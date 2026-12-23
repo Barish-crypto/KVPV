@@ -100,7 +100,7 @@ const C={enabled:true,pollMs:1000,cacheMs:1000,exitRetryMs:3000,exitStageForEven
  manualPriorityKeys:{
    tien_ma:true,tien_duyen_tac_chien:true,chien_doi:true,tranh_ba_tu_phuong:true,tam_tien:true,kiem_khieu_quan_hung:true,
    ...(same&&carry?.manualPriorityKeys?carry.manualPriorityKeys:{}),
-   diet_tho_hao:true
+   diet_tho_hao:true,dua_thuyen:true,kiem_khieu_quan_hung:true
  }};
 const S={timer:null,cachedAt:0,hold:null,lastHoldKey:'',paused:same?(carry.paused||0):0,
   resumed:same?(carry.resumed||0):0,exitRequests:same?(carry.exitRequests||0):0,
@@ -224,7 +224,11 @@ function manualReservation(daily){
  const lead=Math.max(0,Math.min(10,Number(C.manualLeadMinutes)||0));
  const wallMinute=serverMs()/60000+420; // VN is UTC+7, no DST; Daily uses VN wall-clock minutes.
  const eligible=__captureESMFunction((__esmLocal14=((e,phase)=>{
-  if(!e||e.action==='auto')return null;
+  // diet_tho_hao is action:'auto' in the schedule but has no timeline lead,
+  // so the timeline never reserves it; 62 owns its verified entry, therefore
+  // this layer must still reserve/yield for it or farm/stage never leaves and
+  // the fallback module waits for a common scene for the whole window.
+  if(!e||(e.action==='auto'&&e.key!=='diet_tho_hao'&&e.key!=='dua_thuyen'))return null;
   // `unlock` is descriptive for mature servers, not a hard calendar veto.
   // Sa Thành is the one unlock event with a verified native entry path, so
   // allow it only when the live server state already reports it enterable.
@@ -233,10 +237,10 @@ function manualReservation(daily){
    // reserve the stage when the native copy state reports it open so daily
    // work yields before the 19:00 window instead of blocking autoJoin.
    (e.key==='tam_tien'&&Number(globalThis._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(69)?.[2])===2)||
-   // Kiem Khieu has a verified auto-entry in 71 (c2sName 1581 + rqEtScene
-   // 8501); reserve/yield the train map when the native window is open,
-   // even if a stale schedule copy still lists it as a priority-20 notice.
-   (e.key==='kiem_khieu_quan_hung'&&!!globalThis._Ba?._T_t?._k_t?.ins?.getSceneState1?.()?.[7]);
+   // Kiếm Khiếu entry is owned by 71-kiem-khieu, which waits for idle daily +
+   // common scene; reserve only when its native model reports the open
+   // elimination phase (state[7] truthy, stageStat 0), never on unlock text.
+   (e.key==='kiem_khieu_quan_hung'&&!!globalThis._Ba?._T_t?._k_t?.ins?.getSceneState1?.()?.[7]&&Number(globalThis._Ba?._T_t?._k_t?.ins?.stageStat)===0);
   if(e.unlock&&!verifiedUnlock)return null;
   // Only entries from Daily's authoritative calendar can reserve the stage.
   const known=C.manualPriorityKeys?.[e.key]===true||verifiedUnlock;
@@ -511,6 +515,14 @@ function enterOpening(event){
  if(scene()?.SceneUtil?.isCommonScene!==true||scene()?._yo?.ins?.isInMission===true||__getKVPV4()?.status?.()?.inside===true){S.reason='waiting_stage_exit_before_entry';return;}
  // Sa Thành is sent by the ACK-guarded e25_siege_guard plugin, not here.
  if(event.key==='sa_thanh'){S.reason='entry_delegated_to_e25_siege_guard';return;}
+ // Đua Thuyền entry is owned by 75-dragon-boat-auto; 62 only reserves/yields
+ // so 75 gets the common scene + idle daily it waits for. No second sender.
+ if(event.key==='dua_thuyen'){S.reason='entry_delegated_to_75_dragon_boat';return;}
+ if(event.key==='kiem_khieu_quan_hung'){S.reason='entry_delegated_to_71_kiem_khieu';return;}
+ // Delegated/reservation-only holds must not read as a missing entry path.
+ if(event.key==='tam_tien'){S.reason='entry_delegated_to_60_quiz_auto';return;}
+ if(event.key==='tientuyen'){S.reason='entry_delegated_to_red_dot_110_daily';return;}
+ if(event.key==='tranh_ba_tu_phuong'||event.key==='chien_doi'){S.reason='reservation_only_no_verified_entry';return;}
  // ACK is an actual scene/state change, never the rqEtScene() return value.
  if(state.pendingSince){
   if(now-state.pendingSince>ENTRY.ackTimeoutMs){

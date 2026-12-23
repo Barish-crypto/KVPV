@@ -1213,3 +1213,51 @@ test('context: waiting reason truncated', () => {
   const r=bm.contextSummary({remainingWork:[{id:'a',actionable:false,reason:'x'.repeat(200)}]});
   assert.equal(r.waiting[0].reason.length,64);
 });
+
+test('context: waiting id truncated', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'x'.repeat(200),actionable:false}]});
+  assert.equal(r.waiting[0].id.length,64);
+});
+
+test('context: evTotal rounded', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'a',rank:30,ev:0.1},{id:'b',rank:30,ev:0.2}]});
+  assert.equal(r.evTotal,0.3);
+});
+
+test('context: summary trust stale low', () => {
+  const base={character:{},map:{},time:{},remainingWork:[],team:{},risk:{},learning:{},capturedAt:0,now:70000};
+  const r=bm.contextSummary(base);
+  assert.equal(r.trust,'low');
+  assert.ok(r.summary.includes('trust=low'));
+});
+
+test('context: summary ev rounded', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'a',rank:30,ev:0.1},{id:'b',rank:30,ev:0.2}]});
+  assert.ok(r.summary.includes('ev=0.3'));
+});
+
+test('context: trust low missing capturedAt', () => {
+  const r=bm.contextSummary({character:{},map:{},time:{},remainingWork:[],team:{},risk:{},learning:{}});
+  assert.equal(r.trust,'low');
+  assert.ok(r.summary.includes('trust=low'));
+});
+
+test('context: trust low future capturedAt', () => {
+  const r=bm.contextSummary({character:{},map:{},time:{},remainingWork:[],team:{},risk:{},learning:{},capturedAt:70000,now:0});
+  assert.equal(r.trust,'low');
+});
+
+test('context: stale true future', () => {
+  const r=bm.contextSummary({capturedAt:70000,now:0});
+  assert.equal(r.stale,true);
+});
+
+test('context: ageMs', () => {
+  assert.equal(bm.contextSummary({capturedAt:1000,now:3000}).ageMs,2000);
+  assert.equal(bm.contextSummary({}).ageMs,null);
+});
+
+test('context: summary age', () => {
+  assert.ok(bm.contextSummary({capturedAt:1000,now:3000}).summary.includes('age=2000'));
+  assert.ok(bm.contextSummary({}).summary.includes('age=?'));
+});

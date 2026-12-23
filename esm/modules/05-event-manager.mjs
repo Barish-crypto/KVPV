@@ -825,6 +825,8 @@ decision:rows.some(x=>x.executable&&x.active)?'go':rows.filter(x=>x.executable).
 go:rows.some(x=>x.executable&&x.active),
 hold:!rows.some(x=>x.executable&&x.active)&&rows.filter(x=>x.executable).length>=3,
 skip:rows.filter(x=>x.executable).length<3,
+active:rows.some(x=>x.executable&&x.active),
+idle:!rows.some(x=>x.executable&&x.active),
 plannerTier:rows.filter(x=>x.executable).length>=3&&rows.filter(x=>x.executable).length/rows.length>=0.5?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
 plannerScore:rows.filter(x=>x.executable).length>=3?Math.round(rows.filter(x=>x.executable).length/rows.length*100):0,
 plannerReady:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&(x.active||(x.minutesUntilNext!=null&&x.minutesUntilNext<=30))),

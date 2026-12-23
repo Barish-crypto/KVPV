@@ -412,3 +412,9 @@ Vòng 176–177: report hết việc đã biết; pack v22.
 Vòng 178–179: report tươi; pack v23.
 Vòng 180–181: pack v24; report đủ 100% không thiếu.
 Vòng 182–183: report số việc; pack v25.
+Vòng 184–185: report tươi chưa rõ; pack v26.
+Vòng 186–187: quiz gap 0; pack v27.
+Vòng 188–189: quiz file thừa gap 0; pack v28.
+Vòng 190–191: pack v29; quiz 0 chưa nối vẫn nợ.
+Vòng 192–193: pack v30; quiz confirmed âm là chưa rõ.
+Vòng 194–195: pack v31; quiz fileCount âm chưa rõ.

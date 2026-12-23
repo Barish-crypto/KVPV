@@ -8,5 +8,5 @@ const src = readFileSync(new URL('../../esm/modules/09-range-keeper310.mjs', imp
 test('keeper310 escapes overlapping positions instead of waiting', () => {
   assert.doesNotMatch(src, /reason='overlapping_positions';return/);
   assert.match(src, /if\(d>1e-6\)\{ux=\(a\.x-b\.x\)\/d;uy=\(a\.y-b\.y\)\/d;\}/);
-  assert.match(src, /else\{const fb=\[\[1,0\],\[0,1\],\[-1,0\],\[0,-1\]\]/);
+  assert.match(src, /else\{const fb=axisFb\(S\.moves\)/);
 });

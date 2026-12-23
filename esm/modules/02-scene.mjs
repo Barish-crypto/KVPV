@@ -179,7 +179,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
         }))
       };
     }
-    result.summary=Object.entries(result.lanes).map(([n,l])=>n+':'+(l.owner??'none')+' '+Math.round((l.ownerAgeMs||0)/1000)+'s ch'+(l.ownerChanges||0)+(l.flapping?' FLAP':'')).join(' | ')||'none';
+    result.flapping=Object.values(result.lanes).some(l=>l.flapping);result.summary=Object.entries(result.lanes).map(([n,l])=>n+':'+(l.owner??'none')+' '+Math.round((l.ownerAgeMs||0)/1000)+'s ch'+(l.ownerChanges||0)+(l.flapping?' FLAP':'')).join(' | ')||'none';
     return result;
   }
 
@@ -1476,7 +1476,7 @@ export function initialize(){
       lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside,
       plannerJob:(()=>{try{return plannerJob();}catch(_){return null;}})(),
       summary:(()=>{try{return mapContext().summary;}catch(_){return '';}})(),
-      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,farAgeMs:noTouchState._ctx?.farAgeMs??null,sceneLabel:noTouchState._ctx?.sceneLabel??null,farLabel:noTouchState._ctx?.farLabel??null,dispatcherSummaryCtx:noTouchState._ctx?.dispatcherSummary??null,dispatcherCache:noTouchState.dispatcherSummary||'none',unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobsSummary:(()=>{try{return plannerJobsSummary();}catch(_){return 'none';}})(),outcomeStats:(()=>{try{return W.KVPV_SCENE_ENTRY_GUARD.outcomeStats();}catch(_){return {};}})(),plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})(),dispatcherSummary:(()=>{try{const d=combatDispatcher.status().summary||'none';noTouchState.dispatcherSummary=d;return d;}catch(_){return 'none';}})()};
+      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,farAgeMs:noTouchState._ctx?.farAgeMs??null,sceneLabel:noTouchState._ctx?.sceneLabel??null,farLabel:noTouchState._ctx?.farLabel??null,dispatcherSummaryCtx:noTouchState._ctx?.dispatcherSummary??null,dispatcherCache:noTouchState.dispatcherSummary||'none',dispatcherFlapping:!!noTouchState.dispatcherFlapping,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobsSummary:(()=>{try{return plannerJobsSummary();}catch(_){return 'none';}})(),outcomeStats:(()=>{try{return W.KVPV_SCENE_ENTRY_GUARD.outcomeStats();}catch(_){return {};}})(),plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})(),dispatcherSummary:(()=>{try{const _ds=combatDispatcher.status();const d=_ds.summary||'none';noTouchState.dispatcherSummary=d;noTouchState.dispatcherFlapping=!!_ds.flapping;return d;}catch(_){return 'none';}})()};
   }
   function entryDecision(map){
     installNoTouchGuard();
@@ -1718,7 +1718,7 @@ export function initialize(){
       missionChanged:(()=>{const v=entry?.isInMission===true;
         const changed=noTouchState.lastMission!=null&&noTouchState.lastMission!==v;
         noTouchState.lastMission=v;return changed;})(),
-      farKind:farKind||null,farLabel:far?.label??null,dispatcherSummary:noTouchState.dispatcherSummary||'none',farInside:far?.inside===true,farFloor:far?.floor??null,
+      farKind:farKind||null,farLabel:far?.label??null,dispatcherSummary:noTouchState.dispatcherSummary||'none',dispatcherFlapping:!!noTouchState.dispatcherFlapping,farInside:far?.inside===true,farFloor:far?.floor??null,
       floorChanged:(()=>{const v=far?.floor??null;
         const changed=noTouchState.lastFloor!==undefined&&noTouchState.lastFloor!==v;
         noTouchState.lastFloor=v;return changed;})(),
@@ -1852,7 +1852,7 @@ export function initialize(){
     const startedAt=Date.now();
     const plan=scenePlan(opts?.targetMap);
     const done=out=>{sceneOutcomes.push(Object.freeze({at:startedAt,
-      action:out.plan.action,ok:out.ok===true,waiting:out.waiting===true,map:out.plan.map,label:out.plan.sceneLabel?.label??null,farLabel:out.plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',unknownAgeMs:out.plan.unknownAgeMs??0,
+      action:out.plan.action,ok:out.ok===true,waiting:out.waiting===true,map:out.plan.map,label:out.plan.sceneLabel?.label??null,farLabel:out.plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',dispatcherFlapping:!!plan.dispatcherFlapping,unknownAgeMs:out.plan.unknownAgeMs??0,
       durationMs:Date.now()-startedAt}));
       if(sceneOutcomes.length>50)sceneOutcomes.splice(0,sceneOutcomes.length-50);
       return out;};
@@ -1904,13 +1904,13 @@ export function initialize(){
   }
   function plannerJobsSummary(targetMap){
     const jobs=plannerJobs(targetMap);
-    return jobs.length?jobs.map(j=>j.key+' '+(j.summary||j.label||'')+(j.farLabel?' '+j.farLabel:'')+(j.dispatcherSummary&&j.dispatcherSummary!=='none'?' disp['+j.dispatcherSummary+']':'')).join(' | '):'none';
+    return jobs.length?jobs.map(j=>j.key+' '+(j.summary||j.label||'')+(j.farLabel?' '+j.farLabel:'')+(j.dispatcherSummary&&j.dispatcherSummary!=='none'?' disp['+j.dispatcherSummary+']':'')+(j.dispatcherFlapping?' FLAP':'')).join(' | '):'none';
   }
   function mapContext(){
     const plan=scenePlan();
     return {map:plan.map,mapChanged:plan.mapChanged,dead:plan.dead,halted:plan.halted,common:plan.common,mission:plan.mission,missionChanged:plan.missionChanged,farChanged:plan.farChanged,
       farKind:plan.farKind,farInside:plan.farInside,
-      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,sceneLabel:plan.sceneLabel??null,farLabel:plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',
+      leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,sceneLabel:plan.sceneLabel??null,farLabel:plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',dispatcherFlapping:!!plan.dispatcherFlapping,
       action:plan.action,reason:plan.reason,unknownAgeMs:plan.unknownAgeMs??0,unknownExitInMs:plan.unknownExitInMs??null,
       reasonChanged:(()=>{const v=plan.reason??'';
         const changed=noTouchState.lastReason!=null&&noTouchState.lastReason!==v;
@@ -1927,7 +1927,7 @@ export function initialize(){
       changedCount:[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length,
       summary:(plan.sceneLabel?.label||'map '+(plan.map??'?'))+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
-        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s exitIn'+Math.ceil((plan.unknownExitInMs??0)/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)+(plan.dispatcherSummary&&plan.dispatcherSummary!=='none'?' disp['+plan.dispatcherSummary+']':'')+(plan.farLabel?' '+plan.farLabel:'')+(plan.farAgeMs!=null?' farAge'+Math.round(plan.farAgeMs/1000)+'s':'')};
+        ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s exitIn'+Math.ceil((plan.unknownExitInMs??0)/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)+(plan.dispatcherSummary&&plan.dispatcherSummary!=='none'?' disp['+plan.dispatcherSummary+']':'')+(plan.dispatcherFlapping?' FLAP':'')+(plan.farLabel?' '+plan.farLabel:'')+(plan.farAgeMs!=null?' farAge'+Math.round(plan.farAgeMs/1000)+'s':'')};
   }
   function plannerJob(targetMap){
     const plan=scenePlan(targetMap);
@@ -1935,7 +1935,7 @@ export function initialize(){
     const urgent=plan.action==='exit_no_touch'||plan.action==='recover_pending'||
       plan.action==='recover_transition';
     return {key:'scene:'+plan.action,module:'02-scene',action:plan.action,
-      reason:plan.reason,map:plan.map,label:plan.sceneLabel?.label??null,farLabel:plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',summary:plan.sceneLabel?.label??null,priority:urgent?0:10,
+      reason:plan.reason,map:plan.map,label:plan.sceneLabel?.label??null,farLabel:plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',dispatcherFlapping:!!plan.dispatcherFlapping,summary:plan.sceneLabel?.label??null,priority:urgent?0:10,
       durationMs:(()=>{let ms=0,n=0;for(const o of sceneOutcomes)
         if(o.action===plan.action&&o.ok){ms+=o.durationMs;n++;}
         return n>=3?Math.max(1000,Math.round(ms/n)):(urgent?5000:15000);})(),
@@ -1958,9 +1958,9 @@ export function initialize(){
       known:Object.hasOwn(KNOWN_SCENE_LABELS,id)};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:260,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:280,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
-      const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0,label:o.label??null,farLabel:o.farLabel??null,dispatcherSummary:o.dispatcherSummary??null});
+      const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0,label:o.label??null,farLabel:o.farLabel??null,dispatcherSummary:o.dispatcherSummary??null,dispatcherFlapping:!!o.dispatcherFlapping});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}
       for(const k in by)by[k].avgMs=Math.round(by[k].ms/by[k].n);
       return by;},
@@ -2257,7 +2257,7 @@ const l=lease(),stage=stageState(),job=dailyJob(),running=hitrunRunning();
       denied:state.denied,grants:state.grants,taglessRenew:state.taglessRenew||0,taglessRelease:state.taglessRelease||0,
 
       canCombat:!conflict('combat','',ctx),canDaily:!conflict('daily','',ctx),canStage:!conflict('stage','',ctx),
-      combatDispatch:_disp,dispatcherSummary:_disp.summary||'none',stageOwnership:stageOwnership.status(),sceneEntry:sceneEntry.status(),panelOpen:panelOpen.status()};},
+      combatDispatch:_disp,dispatcherSummary:_disp.summary||'none',dispatcherFlapping:!!_disp.flapping,stageOwnership:stageOwnership.status(),sceneEntry:sceneEntry.status(),panelOpen:panelOpen.status()};},
 
     // Gate probes only need owner/tag; full status() runs conflict() three
     // times (timeline reservation + far-scope each).

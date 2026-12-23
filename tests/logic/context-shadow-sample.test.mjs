@@ -65,6 +65,12 @@ test('module toggle panel pins', () => {
   assert.match(src, /groupLabel\(activeGroup\)/);
   assert.match(src, /info\.textContent=groupLabel/);
   assert.match(src, /onBtn\.title=/);
+  assert.match(src, /pb\.title=/);
+  assert.match(src, /rb\.title=/);
+  assert.match(src, /e\.name==='__reset'/);
+  assert.match(src, /hiddenPins/);
+  assert.match(src, /Bỏ ghim \(không tắt/);
+  assert.match(src, /pin:true/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {

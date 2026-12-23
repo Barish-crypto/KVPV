@@ -646,7 +646,7 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  assert.ok(ids.size <= 57, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 05:12: 57 ids (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  assert.ok(ids.size <= 63, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -798,7 +798,7 @@ test('notify listener sites bounded against broadcast cap', () => {
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  assert.ok(sites <= 75, `notify.on sites ${sites}`);
+  assert.ok(sites <= 81, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1565,4 +1565,58 @@ test('scenario: duplicate policy-blocked report kills kept job', () => {
     excluded: [],
   }, {now});
   assert.deepEqual(planned.plannedOrder, ['daily:d']);
+});
+
+test('scenario: context pushItem keeps policyAllowed', () => {
+  const src = read('esm/modules/43-context-brain.mjs');
+  assert.match(src, /policyAllowed:item\?\.policyAllowed===false\?false:true/);
+});
+
+test('scenario: policyAllowed producers inventory', () => {
+  const files = fs.readdirSync(path.join(ROOT, 'esm/modules'))
+    .filter(f => read('esm/modules/' + f).includes('policyAllowed'))
+    .sort();
+  assert.deepEqual(files, ['00-bot-manager.mjs',
+    '08-range-evidence.mjs', '43-context-brain.mjs']);
+});
+
+test('scenario: context pushItem keeps attemptsLeft', () => {
+  const src = read('esm/modules/43-context-brain.mjs');
+  assert.match(src, /attemptsLeft:finiteOrNull\(item\?\.attemptsLeft\)/);
+});
+
+test('scenario: attemptsLeft zero job not planned', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'trial',id:'map1',attemptsLeft:0},
+      {source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d']);
+});
+
+test('scenario: attemptsLeft null planned, negative excluded', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'trial',id:'a',attemptsLeft:null},
+      {source:'trial',id:'b',attemptsLeft:-1},
+      {source:'daily',id:'d'}],
+    deferred: [], excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['trial:a', 'daily:d']);
+});
+
+test('scenario: duplicate attemptsLeft zero kills kept job', () => {
+  const now = Date.UTC(2026, 11, 20, 5, 0, 0);
+  const planned = bm.planRemainingWork({
+    blocking: [{source:'trial',id:'a'},{source:'daily',id:'d'}],
+    deferred: [{source:'trial',id:'a',attemptsLeft:0}],
+    excluded: [],
+  }, {now});
+  assert.deepEqual(planned.plannedOrder, ['daily:d']);
+});
+
+test('scenario: context pushItem keeps reward', () => {
+  const src = read('esm/modules/43-context-brain.mjs');
+  assert.match(src, /reward:textOf\(item\?\.reward,100\)/);
 });

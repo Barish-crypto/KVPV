@@ -70,6 +70,13 @@ const isArr=v=>Array.isArray(v);
 const freezeObj=v=>Object.freeze(v);
 const newSet=v=>new Set(v);
 const hasIn=(set,v)=>set.has(v);
+const roundNum=v=>Math.round(v);
+const pushTo=(arr,v)=>arr.push(v);
+const lenOf=v=>v.length;
+const degOf=rad=>roundNum(rad*180/Math.PI);
+const rotXY=(ux,uy,angle)=>{const ca=Math.cos(angle),sa=Math.sin(angle);return [ux*ca-uy*sa,ux*sa+uy*ca];};
+const AXIS_FB=[[1,0],[0,1],[-1,0],[0,-1]];
+const axisFb=moves=>AXIS_FB[(numOf(moves)||0)%4];
 prev?.stop?.();
 const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:Math.PI/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
@@ -217,10 +224,10 @@ function nativeBoss(role,occ){
  // default state mask.
  const hits=[];
  for(const want of [numOf(occ)>0?numOf(occ):0,0]){
-  if(hits.length)break;
+  if(lenOf(hits))break;
   let hit=null;
   try{hit=manager.findNearMonster(a.x,a.y,2000,want,0,64);}catch(_){hit=null;}
-  if(hit)hits.push(hit);
+  if(hit)pushTo(hits,hit);
  }
  for(const r of hits){
   if(!r||r.isValid===false)continue;
@@ -275,7 +282,7 @@ function registerResyncTap(x,y){
 function resyncWalk(mover,role,now){
  const a=pos(role),anchor=resyncAnchor(now);
  if(!a||!anchor){S.reason='resync_no_anchor';return false;}
- const key=Math.round(anchor.x)+','+Math.round(anchor.y);
+ const key=roundNum(anchor.x)+','+roundNum(anchor.y);
  if(S.resyncAnchorKey!==key){
   S.resyncAnchorKey=key;S.resyncStartAt=now;
   // A new anchor is a new boss position, not a retry of the old one: a spent
@@ -367,7 +374,7 @@ function resyncExit(mover,role,target,now){
  if(now-numOf(S.lastMoveAt||0)<C.minMoveMs){S.reason='resync_exit_throttled';return true;}
  let ux=(a.x-centre.x)/(d>1e-6?d:1),uy=(a.y-centre.y)/(d>1e-6?d:1);
  if(!(absNum(ux)+absNum(uy)>1e-6)){
-  const fallback=[[1,0],[0,1],[-1,0],[0,-1]][(numOf(S.moves)||0)%4];
+  const fallback=axisFb(S.moves);
   ux=fallback[0];uy=fallback[1];
  }
  const x=centre.x+ux*hold,y=centre.y+uy*hold;
@@ -403,7 +410,7 @@ function tryRingSelfMove(mover,target,a,b,d,hold){
  // recovery whitelist (exact goal distance) blocked it, and the actor stayed
  // parked on the boss core retrying forever. d~0 keeps the axis fallback.
  let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
- if(!(absNum(ux)+absNum(uy)>1e-6)){const fb=[[1,0],[0,1],[-1,0],[0,-1]][(numOf(S.moves)||0)%4];ux=fb[0];uy=fb[1];}
+ if(!(absNum(ux)+absNum(uy)>1e-6)){const fb=axisFb(S.moves);ux=fb[0];uy=fb[1];}
  const x=b.x+ux*hold,y=b.y+uy*hold;
  if(!isFiniteNum(x)||!isFiniteNum(y))return false;
  const lane=W.KVPV?.core?.scene?.combat;
@@ -431,7 +438,7 @@ function noteRing(scope,d,goal,reason){
  if(!settled&&S.ringSettledKey===key)S.ringSettledKey='';
  if((!isEnter&&!isSettle)||now-numOf(S.ringLogAt||0)<5000)return;
  S.ringLogAt=now;
- S.lastRingLog={at:now,scope:kind,d:isFiniteNum(d)?Math.round(d*100)/100:null,goal,reason:isSettle?'ring_settled_305':reason};
+ S.lastRingLog={at:now,scope:kind,d:isFiniteNum(d)?roundNum(d*100)/100:null,goal,reason:isSettle?'ring_settled_305':reason};
  console.log('[KVPV RING] scope='+kind+' d='+S.lastRingLog.d+' goal='+goal+' reason='+S.lastRingLog.reason);
 }
 function tick(){
@@ -482,7 +489,7 @@ function tick(){
     const rolesObj=W._C?._Ba?.instance?.getRoles?.()||{};
     const alive=[];
     for(const k in rolesObj){const r=rolesObj[k];
-     if(r&&r.property&&numOf(r.property.get('type'))===1&&r.isDead!==true)alive.push(r);}
+     if(r&&r.property&&numOf(r.property.get('type'))===1&&r.isDead!==true)pushTo(alive,r);}
     const a=pos(role);
     const pick=function(list){
      let best=null,bd=Infinity;
@@ -493,7 +500,7 @@ function tick(){
     // type-1 entity, because a Thiên Quan wave can hand off to a boss whose occ
     // the config never advertised.
     const byOcc=[];
-    if(occ>0)for(const r of alive)if(numOf(r.property.get('occ'))===occ)byOcc.push(r);
+    if(occ>0)for(const r of alive)if(numOf(r.property.get('occ'))===occ)pushTo(byOcc,r);
     boss=pick(byOcc)||pick(alive);
    }
    if(boss){
@@ -545,7 +552,7 @@ function tick(){
      scope?.inside===true&&hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))){
    const aFb=pos(role),bFb=pos(target);
    if(aFb&&bFb){
-    const dFb=hypotNum(aFb.x-bFb.x,aFb.y-bFb.y);S.distance=Math.round(dFb*100)/100;S.distanceAt=nowMs();
+    const dFb=hypotNum(aFb.x-bFb.x,aFb.y-bFb.y);S.distance=roundNum(dFb*100)/100;S.distanceAt=nowMs();
     noteRing(scope,dFb,holdDistance(scope,target,dFb)??C.farDistance,'far_scope_wave_mob');
     S.lastPos={x:aFb.x,y:aFb.y};S.moverRunning=mover.running?.()===true;S.moverState=mover._fut??null;
     const holdFb=holdDistance(scope,target,dFb);
@@ -566,9 +573,9 @@ function tick(){
  }
  const a=pos(role),b=pos(target);
  if(!a||!b){S.reason='waiting_positions';releaseHook();stopOwnPath();return;}
- const d=hypotNum(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;S.distanceAt=nowMs();
+ const d=hypotNum(a.x-b.x,a.y-b.y);S.distance=roundNum(d*100)/100;S.distanceAt=nowMs();
  S.lastPos={x:a.x,y:a.y};S.moverRunning=mover.running?.()===true;S.moverState=mover._fut??null;
- if(S.lastWaypoint?.from){S.movedSinceWaypoint=Math.round(hypotNum(a.x-S.lastWaypoint.from.x,a.y-S.lastWaypoint.from.y)*100)/100;S.waypointDistance=Math.round(hypotNum(a.x-S.lastWaypoint.x,a.y-S.lastWaypoint.y)*100)/100;}
+ if(S.lastWaypoint?.from){S.movedSinceWaypoint=roundNum(hypotNum(a.x-S.lastWaypoint.from.x,a.y-S.lastWaypoint.from.y)*100)/100;S.waypointDistance=roundNum(hypotNum(a.x-S.lastWaypoint.x,a.y-S.lastWaypoint.y)*100)/100;}
  const hold=holdDistance(scope,target,d);
  if(hold==null){S.reason='waiting_expedition_cast_distance';releaseHook();stopOwnPath();return;}
  S.holdDistance=hold;
@@ -657,7 +664,7 @@ function tick(){
     // not by a stale state: alternate a 30-degree detour around the obstacle
     // until the distance actually improves.
     if(S.stallRetries>=2)S.stallAngle=(S.stallRetries%2?1:-1)*C.stallDetourRad;
-    S.stallLast={at:now,moved:0,distance:S.distance,hold,retries:S.stallRetries,angleDeg:Math.round((S.stallAngle||0)*180/Math.PI)};
+    S.stallLast={at:now,moved:0,distance:S.distance,hold,retries:S.stallRetries,angleDeg:degOf(S.stallAngle||0)};
     ownPath=null;S.ownMovePending=false;stall.at=0;stall.x=null;stall.y=null;
     stalled=true;S.reason='stalled_native_move_stopped';
    }else{stall.at=now;stall.x=a.x;stall.y=a.y;}
@@ -677,9 +684,9 @@ function tick(){
  const goal=hold,angle=numOf(S.stallAngle)||0;
  let ux,uy;
  if(d>1e-6){ux=(a.x-b.x)/d;uy=(a.y-b.y)/d;}
- else{const fb=[[1,0],[0,1],[-1,0],[0,-1]][(numOf(S.moves)||0)%4];ux=fb[0];uy=fb[1];}
- const ca=Math.cos(angle),sa=Math.sin(angle);
- const x=b.x+(ux*ca-uy*sa)*goal,y=b.y+(ux*sa+uy*ca)*goal;
+ else{const fb=axisFb(S.moves);ux=fb[0];uy=fb[1];}
+ const [rx,ry]=rotXY(ux,uy,angle);
+ const x=b.x+rx*goal,y=b.y+ry*goal;
  if(!isFiniteNum(x)||!isFiniteNum(y)){S.reason='invalid_waypoint';return;}
  const lane=W.KVPV?.core?.scene?.combat;
  if(lane?.forceClaim&&lane.forceClaim('09-range-keeper310',65,'movement')!==true){S.reason='movement_lane_wait';return;}
@@ -692,7 +699,7 @@ function tick(){
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();const far=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind??scope.kind)??C.farDistance):(isFiniteNum(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?nowMs()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?nowMs()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:Math.round((numOf(S.stallAngle)||0)*180/Math.PI),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?nowMs()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?nowMs()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
+function status(){const scope=__getKVPV3()?.status?.();const far=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(scope.effectiveKind??scope.kind)??C.farDistance):(isFiniteNum(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&W.__KVPV_FAR_STANDOFF_OFF!==true?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?nowMs()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?nowMs()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:degOf(numOf(S.stallAngle)||0),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?nowMs()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?nowMs()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
 __esmLocal7=status;
 
 function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){(__getKVPV6()?.timers??W).clearInterval?.(S.timer);S.timer=null;}S.reason='stopped';return status();}

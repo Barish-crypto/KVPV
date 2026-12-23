@@ -99,17 +99,17 @@ function sanitizeMsHistory(rows, now = Date.now()) {
 function buildOpsStatus({ at, diskBuild, commit, pending, failed, autoOptIn, extensionStamp, lastGitCheck, hostPid, recoveryHistory, updateCycleMs, updateCycleHistory, hostBootMs, hostBootHistory, planner, plannerHistory }) {
   return {
     at: Number.isFinite(at) ? at : Date.now(),
-    diskBuild: /^[0-9a-f]{12}$/.test(String(diskBuild || '')) ? String(diskBuild) : '',
-    commit: /^[0-9a-f]{7,40}$/.test(String(commit || '')) ? String(commit) : '',
+    diskBuild: /^[0-9a-f]{12}$/i.test(String(diskBuild || '')) ? String(diskBuild).toLowerCase() : '',
+    commit: /^[0-9a-f]{7,40}$/i.test(String(commit || '')) ? String(commit).toLowerCase() : '',
     pending: pending ? { sha: shortSha(pending), at: String(pending.at || '').slice(0, 40) } : null,
     failed: failed ? {
       sha: shortSha(failed),
       reason: String(failed.reason || '').replace(/[\r\n]+/g, ' ').slice(0, 300),
-      failures: Number.isSafeInteger(failed.failures) && failed.failures > 0 ? failed.failures : 1,
+      failures: Number.isSafeInteger(failed.failures) && failed.failures > 0 ? Math.min(failed.failures, 1000) : 1,
       at: String(failed.at || '').slice(0, 40)
     } : null,
     autoOptIn: autoOptIn === true,
-    extensionStamp: /^[0-9a-f]{16}$/.test(String(extensionStamp || '')) ? String(extensionStamp) : '',
+    extensionStamp: /^[0-9a-f]{16}$/i.test(String(extensionStamp || '')) ? String(extensionStamp).toLowerCase() : '',
     lastGitCheck: lastGitCheck && typeof lastGitCheck === 'object'
       ? { status: /^[a-z_]{2,40}$/.test(String(lastGitCheck.status || '')) ? String(lastGitCheck.status) : '', at: Number.isFinite(lastGitCheck.at) && lastGitCheck.at - (Number.isFinite(at) ? at : Date.now()) <= 300000 ? lastGitCheck.at : null }
       : null,
@@ -344,7 +344,7 @@ function opsHealthSummary(ops) {
     const age = Number.isFinite(failedAt) && Number.isFinite(o.now)
       ? (failedAt - o.now > 3600000 ? ' từ tương lai' : ' ' + Math.max(0, Math.round((o.now - failedAt) / 3600000)) + ' giờ') : '';
     const fails = o.failed.failures > 1 ? ' ' + o.failed.failures + ' lần' : '';
-    issues.push('quarantine ' + String(o.failed.sha || '').slice(0, 12) + age + fails);
+    issues.push('quarantine ' + String(o.failed.sha || '').toLowerCase().slice(0, 12) + age + fails);
   }
   if (o.autoOptIn === false) issues.push('auto-update tắt (kill-switch)');
   if (o.spawnError) issues.push('spawn lỗi ' + String(o.spawnError).slice(0, 40));
@@ -358,7 +358,7 @@ function opsHealthSummary(ops) {
   if (Number.isFinite(pendingAt) && Number.isFinite(o.now) && o.now - pendingAt > 86400000) {
     warns.push('pending update >1 ngày');
   }
-  if (o.diskBuild && Array.isArray(o.tabBuilds) && o.tabBuilds.some(b => b && b !== o.diskBuild)) {
+  if (/^[0-9a-f]{12}$/i.test(String(o.diskBuild || '')) && Array.isArray(o.tabBuilds) && o.tabBuilds.some(b => /^[0-9a-f]{12}$/i.test(String(b || '')) && String(b).toLowerCase() !== String(o.diskBuild).toLowerCase())) {
     warns.push('tab lệch build với đĩa');
   }
   if (Number.isFinite(o.hostBootMs) && (o.hostBootMs > 120000 || o.hostBootMs < 0)) warns.push('hostBoot ' + Math.round(o.hostBootMs / 1000) + 's');

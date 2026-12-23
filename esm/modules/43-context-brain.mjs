@@ -1012,7 +1012,10 @@ __esmLocal1=activity;
       state:textOf(item?.state,20),reason:textOf(item?.reason,100)||null,
       nextAt:item?.nextAt==null?null:finiteOrNull(item.nextAt),owner:textOf(item?.owner,60)||source,source,
       durationMs:finiteOrNull(item?.durationMs),expectedValue:finiteOrNull(item?.expectedValue),
-      deadlineMs:finiteOrNull(item?.deadlineMs),travelMs:finiteOrNull(item?.travelMs)});};
+      deadlineMs:finiteOrNull(item?.deadlineMs),travelMs:finiteOrNull(item?.travelMs),
+      policyAllowed:item?.policyAllowed===false?false:true,
+      attemptsLeft:finiteOrNull(item?.attemptsLeft),
+      reward:textOf(item?.reward,100)||null});};
     if(!ownedNow()){
       const item={id:'actor',label:null,state:'unknown',
         reason:!actor?'owner_actor_missing':'actor_or_session_mismatch',
@@ -2152,9 +2155,9 @@ __esmLocal2=plan;
       {const pbar=W.document.createElement('div');
        pbar.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';
        for(const pn of Object.keys(MODULE_PRESETS)){const pb=W.document.createElement('button');
-         pb.textContent='Preset '+pn;pb.style.cssText='font-size:11px;padding:2px 6px;cursor:pointer';
+         pb.textContent='Preset '+pn;pb.title='Bật nhóm '+MODULE_PRESETS[pn].map(groupLabel).join(', ')+'; tắt nhóm còn lại (trừ khóa/bấm overlay)';pb.style.cssText='font-size:11px;padding:2px 6px;cursor:pointer';
          pb.addEventListener('click',()=>{modulePanelPreset(pn);render();});pbar.append(pb);}
-       const rb=W.document.createElement('button');rb.textContent='Về mặc định';
+       const rb=W.document.createElement('button');rb.textContent='Về mặc định';rb.title='Bật lại mọi module (trừ khóa/bấm overlay), giữ ghim + nhật ký';
        rb.style.cssText='font-size:11px;padding:2px 6px;cursor:pointer';
        rb.addEventListener('click',()=>{const st=modulePanelState();
          for(const k of Object.keys(st))if(!k.startsWith('__'))delete st[k];
@@ -2166,7 +2169,7 @@ __esmLocal2=plan;
        {const log=(state.__log||[]).slice(-3);
         if(log.length){const ld=W.document.createElement('div');
           ld.style.cssText='font-size:11px;color:#555;margin-bottom:6px';
-          ld.textContent='Nhật ký: '+log.map(e=>(MODULE_CATALOG.find(c=>c[0]===e.name)?.[1]||e.name.replace(/^KVPV_/,'').replace(/_/g,' '))+' '+(e.on?'bật':'tắt')).join(' · ');
+          ld.textContent='Nhật ký: '+log.map(e=>e.name==='__reset'?'Về mặc định':(MODULE_CATALOG.find(c=>c[0]===e.name)?.[1]||e.name.replace(/^KVPV_/,'').replace(/_/g,' '))+' '+(e.pin?(e.on?'ghim':'bỏ ghim'):(e.on?'bật':'tắt'))).join(' · ');
           list.append(ld);}}}
       {const inGroup=all.filter(m=>activeGroup==='Tất cả'||m.group===activeGroup);
        const onCount=inGroup.filter(m=>m.locked||m.runState==='đang chạy').length;
@@ -2195,11 +2198,13 @@ __esmLocal2=plan;
         const label=W.document.createElement('span');
         label.textContent=(m.label||m.name.replace(/^KVPV_/,'').replace(/_/g,' '))+' · '+m.runState+(m.reason?' ('+m.reason+')':'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ: không có start/stop)':'');
         const pin=W.document.createElement('button');pin.textContent=pinned.has(m.name)?'★':'☆';
-        pin.title='Ghim';pin.style.cssText='border:none;background:none;cursor:pointer;font-size:14px';
+        pin.title=pinned.has(m.name)?'Bỏ ghim (không tắt module)':'Ghim lên đầu (không bật module)';pin.style.cssText='border:none;background:none;cursor:pointer;font-size:14px';
         pin.addEventListener('click',ev=>{ev.preventDefault();const st=modulePanelState();
-          const arr=new Set(st.__pin||[]);arr.has(m.name)?arr.delete(m.name):arr.add(m.name);
-          st.__pin=[...arr];modulePanelSave(st);render();});
+          const arr=new Set(st.__pin||[]);const was=arr.has(m.name);was?arr.delete(m.name):arr.add(m.name);
+          st.__pin=[...arr];st.__log=[...(st.__log||[]),{name:m.name,on:!was,pin:true,at:Date.now()}].slice(-30);modulePanelSave(st);render();});
         row.append(box,label,pin);list.append(row);shown++;}
+      const hiddenPins=all.filter(m=>pinned.has(m.name)&&((activeGroup!=='Tất cả'&&m.group!==activeGroup)||(q&&!normQ(m.name+' '+m.group+' '+(m.label||'')).includes(q)))).length;
+      if(hiddenPins){const e=W.document.createElement('div');e.textContent='★ '+hiddenPins+' module ghim đang bị lọc ẩn.';list.append(e);}
       if(!shown){const e=W.document.createElement('div');e.textContent='Không có module khớp'+(search.value?' “'+search.value+'”':'')+' trong nhóm '+groupLabel(activeGroup)+'. Xoá tìm hoặc chọn Tất cả.';list.append(e);}};
     search.addEventListener('input',render);search.addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();list.querySelector?.('input[type=checkbox]:not(:disabled)')?.focus?.();}});
     const togglePanel=()=>{panel.style.display=panel.style.display==='none'?'block':'none';

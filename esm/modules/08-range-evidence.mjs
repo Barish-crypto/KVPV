@@ -2411,7 +2411,7 @@ __esmLocal175=tqActiveExtraIds;
       const copy=copyList(row);copy[1]=now+(due-now)*scale;pushTo(out,copy);}
     return out;
   }
-  function nativeCooldownStatus(){return {scale:nativeCooldown.scale,divisor:Math.round(1/nativeCooldown.scale)};}
+  function nativeCooldownStatus(){return {scale:nativeCooldown.scale,divisor:roundNum(1/nativeCooldown.scale)};}
   function configureNativeCooldown(config={}){
     if(config.scale!==undefined&&(!finiteNum(config.scale)||numOf(config.scale)<0||numOf(config.scale)>1))
       throwErr('Native cooldown scale must be 0..1');
@@ -2977,11 +2977,12 @@ __esmLocal175=tqActiveExtraIds;
   function errStr(e){return String(e?.message??e??'');} // was self-recursive: live stack overflow 2026-12-22
   function num0(v){return numOr(v,0);}
   function numOr(v,d){return numOf(v)||d;}
-  function round1(v){return Math.round(v*10)/10;}
-  function round2(v){return Math.round(v*100)/100;}
-  function round3(v){return Math.round(v*1000)/1000;}
-  function near(a,b,eps){return Math.abs(a-b)<=eps;}
-  function zeroVec(x,y){return !(Math.abs(x)+Math.abs(y)>1e-6);}
+  function roundNum(v){return Math.round(v);}
+  function round1(v){return roundNum(v*10)/10;}
+  function round2(v){return roundNum(v*100)/100;}
+  function round3(v){return roundNum(v*1000)/1000;}
+  function near(a,b,eps){return absNum(a-b)<=eps;}
+  function zeroVec(x,y){return !(absNum(x)+absNum(y)>1e-6);}
   const AXIS_FB=[[1,0],[0,1],[-1,0],[0,-1]];
   function axisFb(){return AXIS_FB[num0(ST.moves)%4];}
   function bump(k){ST[k]=num0(ST[k])+1;}
@@ -6220,7 +6221,7 @@ __esmLocal266=bind;
           const uiBlock=now<numOf(W.__KVPV_USER_UI_UNTIL||0),gathering=!!W._Ba?._K_t?._Z7t?.ins?.gathering;
           const moveFn=isFn(r.m.moveTo);
           const canMove=!!(a&&b&&isFiniteNum(d)&&lastMoveAge>=1000&&!moverBusy&&!uiBlock&&!gathering&&moveFn);
-          ST.nonRingTarget.gate={a:!!a,b:!!b,dOk:isFiniteNum(d),lastMoveAgeMs:isFiniteNum(lastMoveAge)?Math.round(lastMoveAge):null,
+          ST.nonRingTarget.gate={a:!!a,b:!!b,dOk:isFiniteNum(d),lastMoveAgeMs:isFiniteNum(lastMoveAge)?roundNum(lastMoveAge):null,
             moverBusy,uiBlock,gathering,moveFn,canMove};
           // A boss that walks onto the actor puts both at the same coordinate:
           // d is 0, native isValidRange() is false, so the cast gate refuses -
@@ -6716,7 +6717,7 @@ __esmLocal299=status;
       // publish the two facts separately: is the pose actually playing, and how
       // old is the gate.
       posePlaying:animationPlaying(role().c)===true,animGateAgeMs:ST.thAnimAt>0?nowMs()-numOf(ST.thAnimAt):0,
-      animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animSkillId:num0(ST.thAnimId),animConfirmed:ST.thAnimConfirmed===true,animConfirmBoundMs:thAnimConfirmBoundMs(),animUnconfirmedReleases:num0(ST.thAnimUnconfirmedReleases),animAborts:num0(ST.thAnimAborts),animCapMs:thAnimCapMs(),animLockMs:numOf(TH_ANIM_LOCK_MS[numOf(ST.thAnimId)]||0),castGapMeanMs:basicLatency.castGapN?Math.round(basicLatency.castGapMs/basicLatency.castGapN):null,castGapMinMs:basicLatency.castGapMin||null,castRatePerSec:basicLatency.castGapN?round1(1000/(basicLatency.castGapMs/basicLatency.castGapN)):null,animIdleMs:ST.thIdleMs??0,lastBasicCastAt:ST.lastBasicCastAt??0},
+      animWaits:ST.thAnimWaits??0,animTimeouts:ST.thAnimTimeouts??0,animSkillId:num0(ST.thAnimId),animConfirmed:ST.thAnimConfirmed===true,animConfirmBoundMs:thAnimConfirmBoundMs(),animUnconfirmedReleases:num0(ST.thAnimUnconfirmedReleases),animAborts:num0(ST.thAnimAborts),animCapMs:thAnimCapMs(),animLockMs:numOf(TH_ANIM_LOCK_MS[numOf(ST.thAnimId)]||0),castGapMeanMs:basicLatency.castGapN?roundNum(basicLatency.castGapMs/basicLatency.castGapN):null,castGapMinMs:basicLatency.castGapMin||null,castRatePerSec:basicLatency.castGapN?round1(1000/(basicLatency.castGapMs/basicLatency.castGapN)):null,animIdleMs:ST.thIdleMs??0,lastBasicCastAt:ST.lastBasicCastAt??0},
       hpGate:hpGateStatus(),
       hitRotate:{enabled:hitRotate.enabled,phase:hitRotate.phase,basicAt:hitRotate.basicAt,blockSize:lenOf(basicRotation()),lastTh:hitRotate.lastTh,hits:hitRotate.hits,switches:hitRotate.switches,thCasts:hitRotate.thCasts,basicCasts:hitRotate.basicCasts,fallbacks:hitRotate.fallbacks},cooldownForce:{enabled:cooldownForce.enabled,nativeCooldown:true},basicHitQuota:mixed.hitQuota,basicAskMs:CFG.basicAskMs,basicGapSkips:num0(ST.basicGapSkips),basicCommits:num0(ST.basicCommits),
       // basicGapMsPerCast answers "is the 500 ms floor actually costing damage?"
@@ -6735,8 +6736,8 @@ __esmLocal299=status;
         return {ready:r,cast:basicSlotSat.cast,reject:basicSlotSat.reject,empty:e,
           avgPoolSize:round2(avg),choicePct:round1(choicePct),
           idlePct:round1(idle),
-          nativeRejectPct:r>0?round1(basicSlotSat.reject/r*100):0,regime};})(),basicLatency:{gapHoldMs:Math.round(basicLatency.gapHoldMs),chainHoldMs:Math.round(basicLatency.chainHoldMs),
-        meanCastGapMs:basicLatency.castGapN>0?Math.round(basicLatency.castGapMs/basicLatency.castGapN):null,
+          nativeRejectPct:r>0?round1(basicSlotSat.reject/r*100):0,regime};})(),basicLatency:{gapHoldMs:roundNum(basicLatency.gapHoldMs),chainHoldMs:roundNum(basicLatency.chainHoldMs),
+        meanCastGapMs:basicLatency.castGapN>0?roundNum(basicLatency.castGapMs/basicLatency.castGapN):null,
         minCastGapMs:basicLatency.castGapMin||null,castGaps:basicLatency.castGapN},dominantBasicPicks:num0(ST.dominantBasicPicks),basicBiasEvery:CFG.basicBiasEvery,basicFairEvery:CFG.basicFairEvery,fairBasicPicks:ST.fairBasicPicks??0,basicFairCursor:num0(ST.basicFairCursor),askDedupeMs:CFG.askDedupeMs,basicNativeOrder:CFG.basicNativeOrder!==false,basicPool:ST.basicPool??[],scopeLoss:copyObj(ST.scopeLoss),basicRetry:{holdMs:CFG.basicRetryMs,fails:basicRetry.fails,skips:basicRetry.skips,held:heldIds(),last:basicRetry.last},confirmedSinceTH:mixed.confirmedSinceTH,thCycles:mixed.thCycles,primaryBasicEnabled:tqFive?.active()||mixed.primary,primaryBasicSkillId:primaryBasicId(),primaryBasicClientWaitMs:tqFive?.active()?tqFive.wait():mixed.basicPaceMs,primaryBasicNativeCooldown:!tqFive?.active()&&mixed.basicPaceMs===null,primaryBasicBurstBeforeSkill:basicQuota(),basicRotation:basicRotation(),
 
       excludedBasicSkillIds:tqFive?.active()?[]:copyList(excludedBasics),tianQuanFiveBasics:tqFive?.report()??null,

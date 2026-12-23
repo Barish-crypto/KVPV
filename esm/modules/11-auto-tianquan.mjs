@@ -349,7 +349,8 @@ export function initialize(){
       // Live 2026-12-23 06:42 VN TQ unstable: clearStageAuto ran BEFORE this
       // hold, so every wave gap cleared the native auto latch; the next
       // wave's curWare setter then could not challenge and frozen-exit
-      // fired. Hold first, clear only once the hold has truly expired.      if(insideTQ&&Date.now()-Number(autoVuot.lastLiveAt||0)<20000){autoVuot.lastReason='tq_hold_recent_live_wave';W.__KVPV_TQ_HOLD_UNTIL=Number(autoVuot.lastLiveAt||0)+20000;return;}
+      // fired. Hold first, clear only once the hold has truly expired.
+      if(insideTQ&&Date.now()-Number(autoVuot.lastLiveAt||0)<20000){autoVuot.lastReason='tq_hold_recent_live_wave';W.__KVPV_TQ_HOLD_UNTIL=Number(autoVuot.lastLiveAt||0)+20000;return;}
       // Outside, or inside at safe settle/no target: no entry, no next wave.
       clearStageAuto(qfTick.reason);
       if(insideTQ&&Date.now()-questFirstExitAt>=15000){

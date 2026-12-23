@@ -2063,6 +2063,30 @@ test('resolve reply 5226 schedules sweep', async () => {
   callbacks[5136]();
   advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
   assert.equal(api.status().timing.actOpenEvents, 1);
+  assert.equal(typeof callbacks[5137], 'function');
+  callbacks[5137]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.actOpenReplyEvents, 1);
+  assert.equal(typeof callbacks[5138], 'function');
+  callbacks[5138]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.actOpen2Events, 1);
+  assert.equal(typeof callbacks[5139], 'function');
+  callbacks[5139]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.fcStateEvents, 1);
+  assert.equal(typeof callbacks[5140], 'function');
+  callbacks[5140]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.seveDayEvents, 1);
+  assert.equal(typeof callbacks[5143], 'function');
+  callbacks[5143]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.curLvEvents, 1);
+  assert.equal(typeof callbacks[5144], 'function');
+  callbacks[5144]();
+  advance(50); [...started, ...timers].filter(t => t.timeout && t.ms === 50).at(-1).fn();
+  assert.equal(api.status().timing.guideEvents, 1);
   api.stop();
 });
 
@@ -2507,4 +2531,35 @@ test('urgent: quick smelt sends during farm/mission + lease hold, guard kept', a
   api.stop();
   delete globalThis.KVPV_BOT_MANAGER;
   globalThis.KVPV = { core: { scene: { status: () => ({ owner: null }) } } };
+});
+
+test('scenario: mixed equip+holy loot probes equip at 300ms, holy at 2.1s', async () => {
+  const callbacks = {}; const sends = { equip: [], holy: [] };
+  let equip = [], holy = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: (id, owner, fn) => { callbacks[id] = fn; }, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.equip.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => holy } },
+      _xtt: { ins: { oneKeySmelt: ids => sends.holy.push([...ids]) } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const pendingTimer = [...started, ...timers].filter(t => !t.timeout && t.ms === 1000).at(-1);
+  equip = [row(101)]; holy = [row(201)];
+  callbacks[5078]([1, 8]); // mixed loot: holy rebuild must not hold equip
+  advance(1000); pendingTimer.fn();
+  assert.deepEqual(sends.equip, [[101]], 'equip probes at 300ms slot');
+  equip = [];
+  advance(1500); pendingTimer.fn(); // holy slot 2.1s reached, equip ACK chains
+  assert.deepEqual(sends.holy, [[201]], 'holy probes at its 2.1s slot');
+  api.stop();
 });

@@ -122,4 +122,10 @@ test('remainingWork reports active boat session', () => {
   assert.ok(coord.status().summaryLine.includes('exc='), 'summary exc');
   assert.ok(coord.status().summaryLine.includes(' q='), 'summary q');
   assert.ok(coord.status().summaryLine.includes(' ur='), 'summary ur');
+  assert.ok(coord.status().summaryLine.includes(' src='), 'summary src');
+  assert.ok(coord.status().summaryLine.includes(' ttl='), 'summary ttl');
+  assert.ok(coord.status().summaryLine.includes(' en='), 'summary en');
+  assert.ok(coord.status().summaryLine.includes(' mo='), 'summary mo');
+  assert.ok(coord.status().summaryLine.includes(' items='), 'summary items');
+  assert.ok(coord.status().summaryLine.includes(' icov='), 'summary icov');
 });

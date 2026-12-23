@@ -552,7 +552,7 @@ function shadowRemainingWork(remaining, options = {}) {
         const kept = jobs.find(job => job.id === `${source}:${id}`);
         // Round 76: excluded (manual-only/safety) copy wins over a
         // deferred/blocking copy of the same job.
-        if (kept && ((state === 'excluded' && kept.releaseMs !== null) || item?.policyAllowed === false)) kept.policyAllowed = false;
+        if (kept && ((state === 'excluded' && kept.releaseMs !== null) || item?.policyAllowed === false || (item?.attemptsLeft != null && Number(item.attemptsLeft) <= 0))) kept.policyAllowed = false;
         if (kept && estimate) {
           if (Number(estimate.deadlineMs) > 0 &&
               (kept.deadlineMs === null || estimate.deadlineMs < kept.deadlineMs))
@@ -581,7 +581,8 @@ function shadowRemainingWork(remaining, options = {}) {
             ? (Math.floor((now + 7200000) / 86400000) + 1) * 86400000 - 7200000
             : null),
         releaseMs: state === 'deferred' ? Number(item?.nextAt) || null : null,
-        policyAllowed: state !== 'excluded' && item?.policyAllowed !== false,
+        policyAllowed: state !== 'excluded' && item?.policyAllowed !== false &&
+          !(item?.attemptsLeft != null && Number(item.attemptsLeft) <= 0),
       });
     }
   };
@@ -724,9 +725,9 @@ function contextSummary(ctx={}){try{
   const work=(Array.isArray(ctx.remainingWork)?ctx.remainingWork:[]).filter(w=>{try{return !!w&&w.id!=null;}catch(e){return false;}});
   const halt=!!(ctx.risk&&ctx.risk.spendHalt);const altOff=ctx.team&&(ctx.team.altOnline===false||ctx.team.mainOnline===false);const bagFull=ctx.character&&Number.isFinite(ctx.character.bagFree)&&ctx.character.bagFree<=5;const dead=ctx.character&&(ctx.character.dead||ctx.character.hp===0);const mapUnknown=ctx.map&&(ctx.map.known===false||ctx.map.unknown);const actionable=dead?[]:work.filter(w=>w&&w.actionable!==false&&w.policyAllowed!==false&&!(halt&&w.cost>0)&&!(altOff&&w.needsPair)&&!(mapUnknown&&w.id==='farm')&&!(Number.isFinite(w.attemptsLeft)&&w.attemptsLeft<=0)&&!(Number.isFinite(w.releaseMs)&&Number.isFinite(ctx.now)&&w.releaseMs>ctx.now)&&!(Number.isFinite(w.deadlineMs)&&Number.isFinite(ctx.now)&&w.deadlineMs<ctx.now)&&!w.manualOnly&&!w.noTouch);
   const next=[...actionable].sort((a,b)=>(((bagFull&&a.id==='smelt')?7:(Number.isFinite(a.rank)?Math.max(0,Math.min(50,a.rank)):50))-((bagFull&&b.id==='smelt')?7:(Number.isFinite(b.rank)?Math.max(0,Math.min(50,b.rank)):50)))||(Number.isFinite(b.ev)?b.ev:0)-(Number.isFinite(a.ev)?a.ev:0))[0]||null;
-  return {layers:CONTEXT_LAYERS,present,missing,coverage:present.length/CONTEXT_LAYERS.length,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt>60000:null,actionableCount:actionable.length,waitingCount:work.filter(w=>w.actionable===false).length,evTotal:actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0),learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null,trust:(present.length===7&&!(Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>60000))?'high':'low',
+  return {layers:CONTEXT_LAYERS,present,missing,coverage:present.length/CONTEXT_LAYERS.length,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',ageMs:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:null,stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?(ctx.now-ctx.capturedAt<0||ctx.now-ctx.capturedAt>60000):null,actionableCount:actionable.length,waitingCount:work.filter(w=>w.actionable===false).length,evTotal:Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100,learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null,trust:(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low',
     next:next?{id:next.id??null,rank:Number.isFinite(next.rank)?Math.max(0,Math.min(50,next.rank)):50,ev:next.ev??null}:null,
-    summary:`ctx ${present.length}/7 next=${next?String(next.id).slice(0,32):'none'} act=${actionable.length} wait=${work.filter(w=>w.actionable===false).length} ev=${actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)} trust=${(present.length===7)?'high':'low'}`.slice(0,120),waiting:work.filter(w=>w&&w.actionable===false).map(w=>({id:w.id??null,reason:String(w.reason??'waiting').slice(0,64)})).slice(0,8)};
+    summary:`ctx ${present.length}/7 next=${next?String(next.id).slice(0,32):'none'} act=${actionable.length} wait=${work.filter(w=>w.actionable===false).length} ev=${Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100} age=${Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:'?'} trust=${(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low'}`.slice(0,120),waiting:work.filter(w=>w&&w.actionable===false).map(w=>({id:w.id==null?null:String(w.id).slice(0,64),reason:String(w.reason??'waiting').slice(0,64)})).slice(0,8)};
 }catch(e){return{layers:CONTEXT_LAYERS,present:[],missing:[...CONTEXT_LAYERS],coverage:0,workState:'unknown',stale:null,learningOk:null,trust:'low',next:null,summary:'ctx 0/7 next=none trust=low',waiting:[]};}
 }
 

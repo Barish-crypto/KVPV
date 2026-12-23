@@ -884,6 +884,56 @@ function classify(harness, snapshot) {
   if (/trial_attempts_farm_preset|preset_farm_trial_left|trial_skipped_preset/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'trial_preset_farm',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // TQ at-ring invariant: ring 304/305 cast 110s old +
+  // no_ready_tuyet_hoc, re-arm after 15s no progress.
+  if (/tq_at_ring_no_cast|no_ready_tuyet_hoc_stuck|cast_110s_old/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'tq_at_ring_no_cast',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Positioning lock invariant: distance 0 vs ring 305 locked
+  // positioning, centre-tap/orbit break after 5s off-band.
+  if (/positioning_lock|distance0_ring305_stuck|offband_no_break/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'positioning_lock',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Lease chain invariant: 10-band preempt misc->...->safety,
+  // each band preempts lower only.
+  if (/lease_chain_broken|lower_band_preempts|preempt_chain_skip/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'lease_chain_broken',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Safety hold invariant: safety holds scene vs 8 lower bands,
+  // event holds vs trial/timed/cast/daily.
+  if (/safety_lease_stolen|event_lease_stolen_trial|holder_preempted_lower/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'holder_lease_stolen',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Trial hold invariant: trial rank6 holds scene vs timed/cast/
+  // daily/farm; only event5/safety0 preempt.
+  if (/trial_lease_stolen|timed_preempts_trial|farm_steals_trial/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'trial_lease_stolen',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Timed hold invariant: timed rank10 holds ui vs cast/daily/
+  // red-dot/farm.
+  if (/timed_lease_stolen|daily_steals_timed_ui|cast_preempts_timed/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'timed_lease_stolen',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Cast hold invariant: cast rank20 holds movement vs daily/
+  // red-dot/farm/supervisor.
+  if (/cast_lease_stolen|daily_steals_cast_movement|farm_preempts_cast/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'cast_lease_stolen',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Daily hold invariant: daily rank30 holds scene vs red-dot/
+  // farm/supervisor.
+  if (/daily_lease_stolen|reddot_steals_daily|farm_preempts_daily/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'daily_lease_stolen',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Red-dot hold invariant: red-dot rank35 holds ui vs farm/
+  // supervisor/misc.
+  if (/reddot_lease_stolen|farm_steals_reddot_ui|misc_preempts_reddot/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'reddot_lease_stolen',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Farm hold invariant: farm rank40 holds scene vs supervisor/
+  // misc; weak signal must not pull off spot.
+  if (/farm_lease_stolen|supervisor_steals_farm|misc_preempts_farm/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'farm_lease_stolen',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

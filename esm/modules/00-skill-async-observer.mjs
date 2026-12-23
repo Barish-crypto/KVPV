@@ -331,7 +331,7 @@ function sampleVisualGovernor(now=Date.now()){
   if(Number.isFinite(current)&&current>=1&&current<=5000&&current!==g.lastWrittenMs&&current!==g.baselineMs){
     g.baselineMs=current;g.throttleMs=0;g.lastWrittenMs=current;g.highSamples=0;g.lowSamples=0;
   }
-  const elapsed=now-g.lastAt;g.lastAt=now;
+  const elapsed=Math.min(Math.max(0,now-g.lastAt),86400000);g.lastAt=now;
   if(elapsed<50||elapsed>5000){g.lastApplied=visual.applied;return governorStatus();}
   const delta=Math.max(0,visual.applied-g.lastApplied);g.lastApplied=visual.applied;
   g.rate=Math.round(delta*1000/elapsed);
@@ -460,7 +460,7 @@ function chainStatus(){
     holding:now<chain.holdUntil,holdMsLeft:Math.max(0,chain.holdUntil-now),
     fallback:now<chain.fallbackUntil,fallbackMsLeft:Math.max(0,chain.fallbackUntil-now),
     armed:chain.armed,confirmed:chain.confirmed,misses:chain.misses,lastReason:chain.lastReason,
-    pending:token?{seq:token.seq,id:token.id,at:token.at,ageMs:now-token.at,bound:token.bound===true,
+    pending:token?{seq:token.seq,id:token.id,at:token.at,ageMs:Math.min(Math.max(0,now-token.at),86400000),bound:token.bound===true,
       emissionConfirmed:token.confirmed===true,serverConfirmed:token.serverConfirmed===true,
       serverAmbiguous:token.serverAmbiguous===true}:null,
     note:'Strict chain waits for a unique 1012 direct-hit marker before the next cast; a miss or no-damage cast is unobservable and ends in timeout/backoff.'};

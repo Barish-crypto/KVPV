@@ -1005,8 +1005,8 @@ test('round77 scenario: stamp flapping cannot reload-loop extension', () => {
 
 test('round78 scenario: two tabs on different builds warn in ops health', () => {
   const { opsHealthSummary } = require('../../live/ops-state.cjs');
-  assert.equal(opsHealthSummary({ diskBuild: 'aaa', tabBuilds: ['aaa', 'aaa'] }).level, 'ok');
-  const h = opsHealthSummary({ diskBuild: 'bbb', tabBuilds: ['bbb', 'aaa'] });
+  assert.equal(opsHealthSummary({ diskBuild: 'aaaaaaaaaaaa', tabBuilds: ['aaaaaaaaaaaa', 'aaaaaaaaaaaa'] }).level, 'ok');
+  const h = opsHealthSummary({ diskBuild: 'bbbbbbbbbbbb', tabBuilds: ['bbbbbbbbbbbb', 'aaaaaaaaaaaa'] });
   assert.equal(h.level, 'warn');
   assert.ok(h.line.includes('lệch build'));
   assert.equal(opsHealthSummary({}).level, 'ok');
@@ -1682,4 +1682,64 @@ test('round186 scenario: unknown spawnError bounded', () => {
   const { opsHealthSummary } = require('../../live/ops-state.cjs');
   const r = opsHealthSummary({ spawnError: 'x'.repeat(500) });
   assert.ok(r.line.length <= 80);
+});
+
+test('round187 scenario: non-hex tabBuild no skew warn', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(!opsHealthSummary({ diskBuild: 'abcabcabcabc', tabBuilds: ['garbage!!'] }).line.includes('lệch build'));
+});
+
+test('round188 scenario: non-hex diskBuild no skew warn', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(!opsHealthSummary({ diskBuild: 'garbage!!', tabBuilds: ['abcabcabcabc'] }).line.includes('lệch build'));
+});
+
+test('round189 scenario: uppercase diskBuild normalized', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, diskBuild: 'ABCABCABCABC' }).diskBuild, 'abcabcabcabc');
+});
+
+test('round190 scenario: uppercase commit normalized', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, commit: 'ABCDEF1' }).commit, 'abcdef1');
+});
+
+test('round191 scenario: uppercase extension stamp normalized', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, extensionStamp: 'ABCDEF0123456789' }).extensionStamp, 'abcdef0123456789');
+});
+
+test('round192 audit: shortSha uppercase normalized', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, pending: { sha: 'A'.repeat(40) } }).pending.sha, 'a'.repeat(12));
+});
+
+test('round193 scenario: uppercase tabBuild no skew', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(!opsHealthSummary({ diskBuild: 'abcabcabcabc', tabBuilds: ['ABCABCABCABC'] }).line.includes('lệch build'));
+});
+
+test('round194 scenario: different uppercase tabBuild warns', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(opsHealthSummary({ diskBuild: 'abcabcabcabc', tabBuilds: ['DEFDEFDEFDEF'] }).line.includes('lệch build'));
+});
+
+test('round195 scenario: quarantine sha lowercase in health', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.ok(opsHealthSummary({ failed: { sha: 'ABCDEF0123456789' } }).line.includes('abcdef012345'));
+});
+
+test('round196 audit: string failures sanitized', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, failed: { sha: 'a'.repeat(40), failures: '3' } }).failed.failures, 1);
+});
+
+test('round197 audit: float failures sanitized', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.equal(buildOpsStatus({ at: 1000000, failed: { sha: 'a'.repeat(40), failures: 2.5 } }).failed.failures, 1);
+});
+
+test('round198 scenario: huge failures bounded', () => {
+  const { buildOpsStatus } = require('../../live/ops-state.cjs');
+  assert.ok(buildOpsStatus({ at: 1000000, failed: { sha: 'a'.repeat(40), failures: 999999 } }).failed.failures <= 1000);
 });

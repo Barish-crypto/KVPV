@@ -116,18 +116,18 @@ __esmLocal6=charge;
     function row(id){if(!active)return null;if(!active.skills.has(id)&&active.skills.size<64)active.skills.set(id,{id,attempts:0,hits:0,matchedDamage:0,unconfirmed:0,interrupted:0,lastPaceMs:null,animationWaitMs:0,animationWaitEpisodes:0,animationWaitMaxMs:0});return active.skills.get(id);}
 __esmLocal7=row;
 
-    function snapshot(s,now){const timeMs={...s.timeMs};if(s===active)timeMs[s.state]=(timeMs[s.state]||0)+Math.max(0,now-s.updatedAt);
-      const elapsedMs=Math.max(0,(s.endedAt??now)-s.startedAt),attackWindowMs=s.attackWindowMs+(s===active&&s.eligible?Math.max(0,now-s.updatedAt):0),end=s.endedAt??now,windowMs=Math.min(10000,elapsedMs);
+    function snapshot(s,now){const timeMs={...s.timeMs};if(s===active)timeMs[s.state]=Math.min((timeMs[s.state]||0)+Math.min(Math.max(0,now-s.updatedAt),86400000),1e12);
+      const elapsedMs=Math.min(Math.max(0,(s.endedAt??now)-s.startedAt),1e12),attackWindowMs=Math.min(s.attackWindowMs+(s===active&&s.eligible?Math.min(Math.max(0,now-s.updatedAt),86400000):0),1e12),end=s.endedAt??now,windowMs=Math.min(10000,elapsedMs);
       const pending=new Map(),rolling=new Map(),rollingGroup={basic:0,tuyetHoc:0,other:0};
       let recentDamage=0;
-      for(const id of s.pending.values())pending.set(id,(pending.get(id)||0)+1);
+      for(const id of s.pending.values())pending.set(id, Math.min((pending.get(id) || 0) + 1, 1e9));
       for(const e of s.damageEvents){
         if(e.at<=end-10000||e.at>end)continue;
         recentDamage = Math.min(recentDamage + Math.min(e.damage, 1e12), 1e15);
-        rolling.set(e.id,(rolling.get(e.id)||0)+e.damage);
+        rolling.set(e.id, Math.min((rolling.get(e.id) || 0) + Math.min(e.damage, 1e12), 1e15));
         rollingGroup[group(e.id)] = Math.min(rollingGroup[group(e.id)] + Math.min(e.damage, 1e12), 1e15);
       }
-      const skills=[...s.skills.values()].map(__captureESMFunction((__esmLocal10=(r=>({...r,animationWaitMs:r.animationWaitMs+(s===active&&s.animation?.id===r.id?Math.max(0,now-s.animation.startedAt):0),animationWaitOngoingMs:s===active&&s.animation?.id===r.id?Math.max(0,now-s.animation.startedAt):0,animationWaitAverageMs:r.animationWaitEpisodes?r.animationWaitMs/r.animationWaitEpisodes:null,group:group(r.id),pending:pending.get(r.id)||0,matchedDps:rate(r.matchedDamage,elapsedMs),attackWindowContributionDps:rate(r.matchedDamage,attackWindowMs),rolling10sMatchedDps:rate(rolling.get(r.id)||0,windowMs),averageMatchedDamage:r.hits?r.matchedDamage/r.hits:null,confirmationRate:r.hits+r.unconfirmed>0?r.hits/(r.hits+r.unconfirmed):null}))),""));
+      const skills=[...s.skills.values()].map(__captureESMFunction((__esmLocal10=(r=>({...r,animationWaitMs:Math.min(r.animationWaitMs+(s===active&&s.animation?.id===r.id?Math.min(Math.max(0,now-s.animation.startedAt),86400000):0),1e12),animationWaitOngoingMs:s===active&&s.animation?.id===r.id?Math.min(Math.max(0,now-s.animation.startedAt),86400000):0,animationWaitAverageMs:r.animationWaitEpisodes?r.animationWaitMs/r.animationWaitEpisodes:null,group:group(r.id),pending:pending.get(r.id)||0,matchedDps:rate(r.matchedDamage,elapsedMs),attackWindowContributionDps:rate(r.matchedDamage,attackWindowMs),rolling10sMatchedDps:rate(rolling.get(r.id)||0,windowMs),averageMatchedDamage:r.hits?r.matchedDamage/r.hits:null,confirmationRate:r.hits+r.unconfirmed>0?r.hits/(r.hits+r.unconfirmed):null}))),""));
       const groupTotals={basic:{matchedDamage:0,hits:0,attempts:0},tuyetHoc:{matchedDamage:0,hits:0,attempts:0},other:{matchedDamage:0,hits:0,attempts:0}};
       for(const r of skills){const t=groupTotals[r.group];t.matchedDamage=Math.min(t.matchedDamage+r.matchedDamage,1e15);t.hits=Math.min(t.hits+r.hits,1e9);t.attempts=Math.min(t.attempts+r.attempts,1e9);}
       const groups={};

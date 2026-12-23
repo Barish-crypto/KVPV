@@ -32,10 +32,10 @@ test('native-diff: đổi tên _O$ -> báo đường gãy, segment mất, ứng 
   assert.deepEqual(r.lostAnchors, []);
 });
 
-test('native-diff: quét bot thật khớp manifest 335 đường / 3143 lượt', () => {
+test('native-diff: quét bot thật khớp manifest 335 đường / 3144 lượt', () => {
   const bot = scanBotPaths(modulesDir);
   assert.equal(bot.size, 335);
-  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3143);
+  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3144);
 });
 
 test('native-diff CLI: --fail-on-missing thoát 1 khi có đường gãy', () => {
@@ -598,7 +598,7 @@ test('vòng 121: phân bố root native _Ba/_ft/_C', () => {
   const bot = scanBotPaths(modulesDir); const roots = {};
   for (const [p, r] of bot) { const k = p.split('.')[0];
     roots[k] = roots[k] || { paths: 0, refs: 0 }; roots[k].paths++; roots[k].refs += r; }
-  assert.deepEqual(roots, { _Ba: { paths: 224, refs: 2359 },
+  assert.deepEqual(roots, { _Ba: { paths: 224, refs: 2360 },
     _C: { paths: 2, refs: 158 }, _ft: { paths: 109, refs: 626 } });
 });
 
@@ -608,7 +608,7 @@ test('vòng 122: độ sâu đường native 2/3/4 segment', () => {
   for (const [p, r] of bot) { const k = p.split('.').length;
     d[k] = d[k] || { paths: 0, refs: 0 }; d[k].paths++; d[k].refs += r; }
   assert.deepEqual(d, { 2: { paths: 126, refs: 974 },
-    3: { paths: 202, refs: 2143 }, 4: { paths: 7, refs: 26 } });
+    3: { paths: 202, refs: 2144 }, 4: { paths: 7, refs: 26 } });
 });
 
 test('vòng 123: 439 segment native phân biệt', () => {
@@ -634,7 +634,7 @@ test('vòng 125: độ phủ theo root _Ba/_C/_ft', () => {
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.')[0];
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
-  assert.deepEqual(c, { _Ba: { cov: 2349, tot: 2359 },
+  assert.deepEqual(c, { _Ba: { cov: 2350, tot: 2360 },
     _C: { cov: 158, tot: 158 }, _ft: { cov: 614, tot: 626 } });
 });
 
@@ -644,7 +644,7 @@ test('vòng 126: độ phủ theo độ sâu segment', () => {
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.').length;
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
   assert.deepEqual(c, { 2: { cov: 960, tot: 974 },
-    3: { cov: 2137, tot: 2143 }, 4: { cov: 24, tot: 26 } });
+    3: { cov: 2138, tot: 2144 }, 4: { cov: 24, tot: 26 } });
 });
 
 test('vòng 127: phân bố refs median 4 p90 12 max 383', () => {
@@ -656,7 +656,7 @@ test('vòng 127: phân bố refs median 4 p90 12 max 383', () => {
   assert.equal(vals.filter(v => v === 1).length, 17);
 });
 
-test('vòng 128: top 10 đường chiếm 1218/3143 lượt', () => {
+test('vòng 128: top 10 đường chiếm 1218/3144 lượt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const vals = [...scanBotPaths(modulesDir).values()].sort((a, b) => b - a);
   assert.equal(vals.slice(0, 10).reduce((a, b) => a + b, 0), 1218);
@@ -837,10 +837,10 @@ test('vòng 169: AUX anchor gồm timer Laya', () => {
   assert.ok(AUX_ANCHORS.includes('timer'));
 });
 
-test('vòng 171: manifest làn16 335 đường 3143 lượt (census tích hợp)', () => {
+test('vòng 171: manifest làn16 335 đường 3144 lượt (census tích hợp)', () => {
   const m = require('../../docs/native-hooks.json');
   assert.equal(m.distinctNativePaths, 335);
-  assert.equal(m.totalRefs, 3143);
+  assert.equal(m.totalRefs, 3144);
 });
 
 test('vòng 172: topHooks 40 mục', () => {
@@ -1118,4 +1118,45 @@ test('vòng 229: ANCHOR_GROUPS values mảng không rỗng', () => {
   const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
   for (const v of Object.values(ANCHOR_GROUPS))
     assert.ok(Array.isArray(v) && v.length > 0);
+});
+
+test('vòng 231: ANCHOR_GROUPS keys 5 nhóm', () => {
+  const { ANCHOR_GROUPS } = require('../../scripts/native-diff.cjs');
+  assert.deepEqual(Object.keys(ANCHOR_GROUPS).sort(), ['bag','panel','role','scene','user']);
+});
+
+test('vòng 232: COVERED user path resolver user', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  assert.equal(COVERED['_Ba._rJ._O$'], 'user');
+});
+
+test('vòng 233: COVERED scene path', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  assert.equal(COVERED['_Ba._$a._yo'], 'scene');
+});
+
+test('vòng 234: COVERED panelManager path', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  assert.equal(COVERED['_ft._Y4n'], 'panelManager');
+});
+
+test('vòng 235: COVERED 306 resolver phân biệt', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  assert.equal(new Set(Object.values(COVERED)).size, 306);
+});
+
+test('vòng 236: COVERED sibling 13 đường', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.keys(COVERED).length - new Set(Object.values(COVERED)).size, 13);
+});
+
+test('vòng 237: resolver names camelCase', () => {
+  const { COVERED } = require('../../scripts/native-diff.cjs');
+  for (const v of new Set(Object.values(COVERED)))
+    assert.ok(/^[a-z][A-Za-z0-9]*$/.test(v), v);
+});
+
+test('vòng 238: ANCHORS identifier hợp lệ', () => {
+  const { ANCHORS } = require('../../scripts/native-diff.cjs');
+  for (const v of ANCHORS) assert.ok(/^[A-Za-z][A-Za-z0-9_]*$/.test(v), v);
 });

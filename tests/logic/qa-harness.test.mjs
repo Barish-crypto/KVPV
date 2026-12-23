@@ -3082,3 +3082,143 @@ test('qa round180: trial preset first is fine', () => {
     assert.ok(!kinds.includes('trial_preset_farm'), kinds.join(','));
   }
 });
+
+test('qa round181: TQ at ring no cast is caught', () => {
+  for (const lastReason of ['tq_at_ring_no_cast', 'no_ready_tuyet_hoc_stuck', 'cast_110s_old']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('tq_at_ring_no_cast'), kinds.join(','));
+  }
+});
+
+test('qa round181: TQ cast rearm is fine', () => {
+  for (const lastReason of ['cast_rearm_15s', 'tq_casting_ring', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('tq_at_ring_no_cast'), kinds.join(','));
+  }
+});
+
+test('qa round182: positioning lock is caught', () => {
+  for (const lastReason of ['positioning_lock', 'distance0_ring305_stuck', 'offband_no_break']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('positioning_lock'), kinds.join(','));
+  }
+});
+
+test('qa round182: positioning break is fine', () => {
+  for (const lastReason of ['orbit_break_5s', 'centre_tap_positioning', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('positioning_lock'), kinds.join(','));
+  }
+});
+
+test('qa round183: lease chain broken is caught', () => {
+  for (const lastReason of ['lease_chain_broken', 'lower_band_preempts', 'preempt_chain_skip']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('lease_chain_broken'), kinds.join(','));
+  }
+});
+
+test('qa round183: lease chain right is fine', () => {
+  for (const lastReason of ['lease_chain_10band', 'safety_preempts_event', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('lease_chain_broken'), kinds.join(','));
+  }
+});
+
+test('qa round184: holder lease stolen is caught', () => {
+  for (const lastReason of ['safety_lease_stolen', 'event_lease_stolen_trial', 'holder_preempted_lower']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('holder_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round184: holder lease held is fine', () => {
+  for (const lastReason of ['safety_holds_scene', 'event_holds_trial', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('holder_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round185: trial lease stolen is caught', () => {
+  for (const lastReason of ['trial_lease_stolen', 'timed_preempts_trial', 'farm_steals_trial']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('trial_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round185: trial holds scene is fine', () => {
+  for (const lastReason of ['trial_holds_scene', 'event_preempts_trial', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('trial_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round186: timed lease stolen is caught', () => {
+  for (const lastReason of ['timed_lease_stolen', 'daily_steals_timed_ui', 'cast_preempts_timed']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('timed_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round186: timed holds ui is fine', () => {
+  for (const lastReason of ['timed_holds_ui', 'trial_preempts_timed', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('timed_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round187: cast lease stolen is caught', () => {
+  for (const lastReason of ['cast_lease_stolen', 'daily_steals_cast_movement', 'farm_preempts_cast']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('cast_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round187: cast holds movement is fine', () => {
+  for (const lastReason of ['cast_holds_movement', 'timed_preempts_cast', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('cast_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round188: daily lease stolen is caught', () => {
+  for (const lastReason of ['daily_lease_stolen', 'reddot_steals_daily', 'farm_preempts_daily']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('daily_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round188: daily holds scene is fine', () => {
+  for (const lastReason of ['daily_holds_scene', 'cast_preempts_daily', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('daily_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round189: reddot lease stolen is caught', () => {
+  for (const lastReason of ['reddot_lease_stolen', 'farm_steals_reddot_ui', 'misc_preempts_reddot']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('reddot_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round189: reddot holds ui is fine', () => {
+  for (const lastReason of ['reddot_holds_ui', 'daily_preempts_reddot', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('reddot_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round190: farm lease stolen is caught', () => {
+  for (const lastReason of ['farm_lease_stolen', 'supervisor_steals_farm', 'misc_preempts_farm']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('farm_lease_stolen'), kinds.join(','));
+  }
+});
+
+test('qa round190: farm holds scene is fine', () => {
+  for (const lastReason of ['farm_holds_scene', 'reddot_preempts_farm', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('farm_lease_stolen'), kinds.join(','));
+  }
+});

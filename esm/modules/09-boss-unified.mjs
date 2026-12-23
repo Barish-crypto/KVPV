@@ -32,11 +32,15 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
  'use strict';
  const strRaw=v=>String(v);
+ const nowMs=()=>Date.now();
+ const minNum=(a,b)=>Math.min(a,b);
+ const isFn=v=>typeof v==='function';
+ const freezeObj=v=>Object.freeze(v);
  const W=window,previous=__getKVPV0();previous?.stop?.();
  const actor=strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false,modeRestarts:0,lastRestartAt:0};
  const valid=__captureESMFunction((__esmLocal1=(()=>!!actor&&strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&W.__KVPV_UNIVERSAL_HALTED!==true)),"valid");
- const modes=Object.freeze({BOSS:'BOSS'});
+ const modes=freezeObj({BOSS:'BOSS'});
  const pvpOwners=['KVPV_LE_HOI_KHU_THU','KVPV_STRONGEST_TEAM','KVPV_HONOR_TARGET'];
  function activePvpOwner(){
    try{
@@ -44,7 +48,7 @@ export function initialize(){
      if(owner)return 'combat-dispatch:'+strRaw(owner);
    }catch(_){__getKVPV4()?.diagnostics?.record?.(_);return 'combat-dispatch-unavailable';}
    for(const name of pvpOwners){
-     const owner=W[name];if(typeof owner?.status!=='function')continue;
+     const owner=W[name];if(!isFn(owner?.status))continue;
      try{
        const state=owner.statusLite?.()??owner.status(false);
        if(state?.running===true||state?.active===true||state?.phase==='ACTIVE'||
@@ -77,14 +81,14 @@ __esmLocal3=stop;
    if(!S.enabled)return;
    // Bounded error backoff: an uncaught throw here repeated every
    // 250ms poll; escalate 1s->30s cap, reset after 60s clean.
-   if(S.errorRetryAt&&Date.now()<S.errorRetryAt)return;
+   if(S.errorRetryAt&&nowMs()<S.errorRetryAt)return;
    try{ tickInner(); }
    catch(e){ S.lastError=strRaw(e?.message??e); S.reason='error';
      S.errorStreak=(Number(S.errorStreak)||0)+1;
-     S.errorRetryAt=Date.now()+Math.min(30000,1000*2**Math.min(S.errorStreak-1,5)); }
+     S.errorRetryAt=nowMs()+minNum(30000,1000*2**minNum(S.errorStreak-1,5)); }
  }
  function tickInner(){
-   if(S.errorRetryAt&&Date.now()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
+   if(S.errorRetryAt&&nowMs()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
    // Pause on actor mismatch, keep the timer; resume when it reads back.
    if(!valid()){S.reason='waiting_actor';return;}
    S.cycles++;
@@ -95,7 +99,7 @@ __esmLocal3=stop;
      // Owned mode died under us (scope exit, external stop): restart it on
      // an escalating cadence instead of waiting_native_mode forever. A mode
      // we do not own is never restarted here.
-     const now=Date.now(),gap=Math.min(60000,5000*2**Math.min(S.modeRestarts,4));
+     const now=nowMs(),gap=minNum(60000,5000*2**minNum(S.modeRestarts,4));
      if(S.modeOwned&&now-S.lastRestartAt>=gap){
        S.lastRestartAt=now;
        try{
@@ -116,13 +120,13 @@ __esmLocal4=tick;
    const scene=Number(W._Ba?._$a?.SceneUtil?.curScene);
    const scope=__getKVPV1()?.status?.();
    if(scene===74){
-     if(scope?.inside!==true||scope.kind!=='EXPEDITION'||typeof __getKVPV1()?.eligible!=='function')
+     if(scope?.inside!==true||scope.kind!=='EXPEDITION'||!isFn(__getKVPV1()?.eligible))
        throw Error('Expedition scope is not authoritatively verified');
      const pvpOwner=activePvpOwner();
      if(pvpOwner)throw Error('Expedition combat yielded to active PvP owner: '+pvpOwner);
    }
    if(scope?.inside===true&&__getKVPV1()?.isFarRing?.(scope?.kind)===true)throw Error('Far ring owns the actor');
-   if(typeof __getKVPV2()?.start!=='function')throw Error('Native combat coordinator missing');
+   if(!isFn(__getKVPV2()?.start))throw Error('Native combat coordinator missing');
    // A single transition, never activate multiple mode senders.
    // KVPV_MODE.start() reports failure in its status instead of throwing
    // (dead / scope-lock / actor not ready): only claim ownership when the
@@ -136,13 +140,13 @@ __esmLocal4=tick;
    S.modeOwned=before!==modes[mode];
    S.mode=mode;S.enabled=true;S.reason='native_single_owner_'+mode;
    if(S.timer===null){const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;
-     if(typeof W.setInterval==='function'&&typeof owner?.setInterval==='function')S.timer=owner.setInterval(__captureESMFunction((__esmLocal6=(()=>tick())),""),250);
+     if(isFn(W.setInterval)&&isFn(owner?.setInterval))S.timer=owner.setInterval(__captureESMFunction((__esmLocal6=(()=>tick())),""),250);
    }
    return status();
  }
 __esmLocal5=start;
 
- W.KVPV_BOSS_UNIFIED=Object.freeze({start,stop,tick,status,statusLite,legacyModes:modes});
+ W.KVPV_BOSS_UNIFIED=freezeObj({start,stop,tick,status,statusLite,legacyModes:modes});
 })),""))();
 
 }

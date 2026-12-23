@@ -117,6 +117,7 @@ export function initialize(){
   const absNum=v=>Math.abs(v);
   const hypotNum=(x,y)=>Math.hypot(x,y);
   const freezeObj=v=>Object.freeze(v);
+  const clearTimer=t=>(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(t);
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
@@ -1429,7 +1430,7 @@ __esmLocal19=choose;
 
       releaseEntryMove();
 
-      scopedMode=null;lastTianQuanKey=null;lastTqRetryAt=-Infinity;resetFarWatchdog('stop');if(mapTimer!=null){(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(mapTimer);mapTimer=null;}
+      scopedMode=null;lastTianQuanKey=null;lastTqRetryAt=-Infinity;resetFarWatchdog('stop');if(mapTimer!=null){clearTimer(mapTimer);mapTimer=null;}
 
       stopOwners(reason);S.mode=MODE.OFF;S.reason=reason;S.switches++;
 
@@ -1501,7 +1502,7 @@ __esmLocal20=stop;
       watchMap(target);
 
 
-    }else{scopedMode=null;if(mapTimer!=null){(__getKVPV12()?.timers?.clearInterval??W.clearInterval)?.(mapTimer);mapTimer=null;}}
+    }else{scopedMode=null;if(mapTimer!=null){clearTimer(mapTimer);mapTimer=null;}}
 
     const previous=S.mode;
 

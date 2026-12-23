@@ -146,7 +146,7 @@ test('transform adopts a late actor, dedupes native rows, and checks TQ scope', 
   globalThis.KVPV_SKILL_PACKAGE_PLAYER.sync = () => { throw new Error('package sync boom'); };
   assert.doesNotThrow(() => intervals[0].fn(), 'a throwing package sync must not kill the transform tick');
   assert.match(api.status().lastError, /package sync boom/);
-  assert.deepEqual(api.status().activationStats, { requests: 0, confirmed: 0, ackTimeouts: 0, rate: null });
+  assert.deepEqual(api.status().activationStats, { requests: 0, confirmed: 0, ackTimeouts: 0, rate: null, grade: 'ok' });
   api.stop();
 });
 
@@ -742,4 +742,32 @@ test('laneHealth silentCount pin', () => {
 test('remainingWork silent pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
   assert.match(src, /silent:silentLane\(k\),owner:'companion'/);
+});
+
+test('transform remainingWork silent pin', () => {
+  assert.match(transformSrc, /silent:nativeRequests>=10&&activationConfirmed===0,owner:'transform'/);
+});
+
+test('approachSummary pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /approachSummary:\{timeouts:/);
+});
+
+test('approachSummary moves pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /approachSummary:\{timeouts:.*moves:/);
+});
+
+test('approachSummary throttled pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /approachSummary:\{timeouts:.*throttled:/);
+});
+
+test('approachSummary moverRunning pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /approachSummary:\{timeouts:.*moverRunning:/);
+});
+
+test('transform summary grade pin', () => {
+  assert.match(transformSrc, /grade:\(nativeRequests>=10/);
 });

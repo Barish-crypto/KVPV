@@ -649,3 +649,15 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r264 pin ownerChanges ch
 
 // r267 pin flapping FLAP
+
+// r269 pin result.flapping
+
+// r273 pin dispatcherFlapping
+
+// r276 pin plan dispatcherFlapping
+
+// r279 pin summary FLAP
+
+// r282 pin outcomeStats flapping
+
+// r285 pin plannerJob flapping

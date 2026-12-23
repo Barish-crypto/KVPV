@@ -736,3 +736,51 @@ Chế thuốc: nguyên liệu thường.
 ## Tình huống 196
 
 Rèn đồ: nguyên liệu thường.
+
+## Tình huống 197
+
+Khảm đá: đá thường.
+
+## Tình huống 198
+
+Rune: thường.
+
+## Tình huống 199
+
+Hợp thành: chờ protect.
+
+## Tình huống 200
+
+Hồn trang bị: thường.
+
+## Tổng kết 200 vòng
+
+Pin 54/54.
+
+## Tình huống 202
+
+Thần khí: mảnh thường.
+
+## Tình huống 203
+
+Pháp bảo: mảnh thường.
+
+## Tình huống 204
+
+Cánh: lông thường.
+
+## Tình huống 205
+
+Tọa kỵ: đan thường.
+
+## Tình huống 206
+
+Thần thú: đan thường.
+
+## Tình huống 207
+
+Ngự thú: đan thường.
+
+## Tình huống 208
+
+Biến thân: mảnh thường.

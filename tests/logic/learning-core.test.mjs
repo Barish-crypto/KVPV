@@ -348,7 +348,7 @@ test('snapshot/restore preserves shadow divergence + brainTicks', () => {
 test('selfTest invariants all pass', () => {
   const r = L.selfTest();
   assert.equal(r.ok, true, JSON.stringify(r.failed));
-  assert.equal(r.checks.length, 25);
+  assert.equal(r.checks.length, 26);
 });
 
 test('brainTick prunes stale arms and silent stuck patterns', () => {
@@ -851,4 +851,25 @@ test('shadowKeys feed', () => {
 
 test('reasonsCount feed', () => {
   assert.ok(Number.isInteger(L.plannerFeed([]).reasonsCount));
+});
+
+test('eventsCount feed', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).eventsCount));
+});
+
+test('historyCount feed', () => {
+  assert.ok(Number.isInteger(L.plannerFeed([]).historyCount));
+});
+
+test('enabled feed', () => {
+  assert.equal(typeof L.plannerFeed([]).enabled, 'boolean');
+});
+
+test('clockSkewMs feed', () => {
+  const v=L.plannerFeed([]).clockSkewMs;
+  assert.ok(v===null||Number.isFinite(v));
+});
+
+test('domainsCount feed', () => {
+  assert.equal(L.plannerFeed([]).domainsCount, 6);
 });
