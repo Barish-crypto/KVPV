@@ -1010,7 +1010,47 @@ test('tình huống reset 05:00: status minEv', () => {
 
 test('summary thêm minev', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /maxev=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):'none'\} minev=\$\{rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):'none'\}`/);
+  assert.match(fn, /maxev=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):'none'\} minev=\$\{rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):'none'\} maxsucc=/);
+});
+
+test('tình huống lease scene: status maxSuccess', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxSuccess:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\):null,/);
+});
+
+test('summary thêm maxsucc', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /minev=\$\{rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.ev\|\|0\)\):'none'\} maxsucc=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\):'none'\} minsucc=/);
+});
+
+test('tình huống quest kẹt: status minSuccess', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /minSuccess:rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\):null,/);
+});
+
+test('summary thêm minsucc', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxsucc=\$\{rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\):'none'\} minsucc=\$\{rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\):'none'\} maxdur=/);
+});
+
+test('tình huống thí luyện mọi map: status maxDurationMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxDurationMs:rwItems\.length\?Math\.max\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\):null,/);
+});
+
+test('summary thêm maxdur', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /minsucc=\$\{rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.successRate\|\|0\)\):'none'\} maxdur=\$\{rwItems\.length\?Math\.round\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\/60000\):'none'\}m mindig=/);
+});
+
+test('tình huống reset 05:00: status minDurationMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /minDurationMs:rwItems\.length\?Math\.min\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\):null,/);
+});
+
+test('summary thêm mindig', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /maxdur=\$\{rwItems\.length\?Math\.round\(Math\.max\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\/60000\):'none'\}m mindig=\$\{rwItems\.length\?Math\.round\(Math\.min\(\.\.\.rwItems\.map\(i=>i\.durationMs\|\|0\)\)\/60000\):'none'\}m`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

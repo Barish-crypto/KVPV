@@ -194,7 +194,7 @@ try {
   }
   if (ops && Number.isFinite(ops.hostBootMs)) {
     const bootStats = recoveryStats(ops.hostBootHistory);
-    const bootTrend = recoveryTrend(ops.hostBootHistory, { minWarnMs: 60000 });
+    const bootTrend = recoveryTrend(ops.hostBootHistory, { minWarnMs: 60000, now: Date.now() });
     console.log((ops.hostBootMs > 120000 ? 'WARN ' : 'INFO ') + 'Host start→emitFull đầu tiên: '
       + Math.round(ops.hostBootMs / 1000) + 's'
       + (bootStats.count ? ' · p50 ' + Math.round(bootStats.p50Ms / 1000) + 's · max '
@@ -203,7 +203,7 @@ try {
   }
   try {
     const { opsHealthSummary } = require('./ops-state.cjs');
-    const health = opsHealthSummary(ops);
+    const health = opsHealthSummary({ ...ops, now: Date.now() });
     console.log((health.level === 'bad' ? 'FAIL ' : health.level === 'warn' ? 'WARN ' : 'OK   ')
       + 'Ops health — ' + health.line);
     if (health.level === 'bad') failures++;
@@ -212,7 +212,7 @@ try {
     const { plannerLiveDecision, plannerReadyStreak } = require('./ops-state.cjs');
     if (ops && ops.planner) {
       const decision = plannerLiveDecision({ ...ops.planner, quarantined: !!ops.failed, autoUpdateOff: ops.autoOptIn === false, now: Date.now() });
-      const streak = plannerReadyStreak(ops.plannerHistory);
+      const streak = plannerReadyStreak(ops.plannerHistory, 180000, Date.now());
       console.log((decision.enable && streak.ready ? 'OK   ' : 'WARN ') + 'Planner live — '
         + (decision.enable
           ? (streak.ready ? 'đủ điều kiện + streak ≥3 phút' : 'đủ điều kiện, chờ streak 3 phút (đang ' + Math.round(streak.spanMs / 1000) + 's)')
@@ -221,10 +221,10 @@ try {
       console.log('INFO Planner live: chưa có metrics thật (shadow đang gom mẫu)');
     }
   } catch (_) {}
-  const cycleTrend = recoveryTrend(ops && ops.updateCycleHistory, { minWarnMs: 180000 });
+  const cycleTrend = recoveryTrend(ops && ops.updateCycleHistory, { minWarnMs: 180000, now: Date.now() });
   if (cycleTrend.level === 'warn') console.log('WARN Chu kỳ cập nhật đang chậm dần: p50 gần đây '
     + Math.round(cycleTrend.recentP50Ms / 1000) + 's so với trước ' + Math.round(cycleTrend.olderP50Ms / 1000) + 's');
-  const trend = recoveryTrend(ops && ops.recoveryHistory);
+  const trend = recoveryTrend(ops && ops.recoveryHistory, { now: Date.now() });
   if (trend.level === 'warn') console.log('WARN Hồi phục đang xấu dần: p50 gần đây '
     + Math.round(trend.recentP50Ms / 1000) + 's so với trước ' + Math.round(trend.olderP50Ms / 1000) + 's');
 } catch (_) {}

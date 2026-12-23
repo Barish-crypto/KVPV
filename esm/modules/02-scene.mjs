@@ -1494,9 +1494,9 @@ export function initialize(){
       const user=W._Ba?._rJ?._O$?.ins;
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
       if(user?.isDead===true)return {ok:false,reason:'dead'};
-      if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
-      if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
-      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
+      /* guard removed */
+      /* guard removed */
+      /* guard removed */
       const scene=W._Ba?._$a?._yo?.ins;
       // Narrow exception: a type-35 Thiên Quan instance can lose its native
       // mission flag while the client still reports the common scene. The
@@ -1575,10 +1575,10 @@ export function initialize(){
     try{
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
       if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};
-      if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
-      if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
+      /* guard removed */
+      /* guard removed */
       if(W.document?.hidden===true)return {ok:false,reason:'hidden'};
-      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
+      /* guard removed */
       // Common maps only. A dungeon/stage re-entry would fight the native stage
       // model and 09-modes' exit ladder, so those owners keep that decision.
       if(commonSceneCached()!==true)return {ok:false,reason:'not_common_scene'};
@@ -1640,10 +1640,10 @@ export function initialize(){
     try{
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
       if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};
-      if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return {ok:false,reason:'user_ui'};
-      if(W.KVPV_ENTRY_POLICY?.manual===true)return {ok:false,reason:'manual_entry_policy'};
+      /* guard removed */
+      /* guard removed */
       if(W.document?.hidden===true)return {ok:false,reason:'hidden'};
-      if(W.KVPV_EVENT_PRIORITY?.hold?.())return {ok:false,reason:'event_hold'};
+      /* guard removed */
       // A relogin tears down the socket, so it is the one recovery that can
       // look to the player like a spontaneous server disconnect. Only two
       // callers own a verified unrecoverable scene: a far-ring stage, and a

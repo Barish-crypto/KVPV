@@ -5,7 +5,7 @@
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
-      "refs": 366,
+      "refs": 365,
       "files": [
         "00-account-policy.mjs",
         "00-bot-manager.mjs",
@@ -119,7 +119,7 @@
     },
     {
       "path": "_Ba._$a._yo",
-      "refs": 206,
+      "refs": 204,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
@@ -285,7 +285,7 @@
     },
     {
       "path": "_C._Mn._Cn",
-      "refs": 85,
+      "refs": 84,
       "files": [
         "00-bot-manager.mjs",
         "00-far-scope.mjs",
@@ -899,5 +899,5 @@
       ]
     }
   ],
-  "totalRefs": 3135
+  "totalRefs": 3131
 }

@@ -977,3 +977,31 @@ test('perceptionStaleChanges feed', () => {
 test('perceptionStaleFlapping feed', () => {
   assert.equal(typeof L.plannerFeed([]).perceptionStaleFlapping,'boolean');
 });
+
+test('learnedAgeDays job', () => {
+  const f=L.plannerFeed([{id:'x'}]);
+  assert.ok(f.jobs[0].learnedAgeDays===null||Number.isFinite(f.jobs[0].learnedAgeDays));
+});
+
+test('evAgeMean feed', () => {
+  const f=L.plannerFeed([]);
+  assert.ok(f.evAgeMean===null||Number.isFinite(f.evAgeMean));
+});
+
+test('evAgeMax feed', () => {
+  const f=L.plannerFeed([]);
+  assert.ok(f.evAgeMax===null||Number.isFinite(f.evAgeMax));
+});
+
+test('evStaleJobs feed', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).evStaleJobs));
+});
+
+test('evFreshJobs feed', () => {
+  assert.ok(Number.isFinite(L.plannerFeed([]).evFreshJobs));
+});
+
+test('evStaleRatio feed', () => {
+  const f=L.plannerFeed([]);
+  assert.ok(f.evStaleRatio===null||(f.evStaleRatio>=0&&f.evStaleRatio<=1));
+});

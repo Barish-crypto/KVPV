@@ -32248,7 +32248,7 @@ __esmLocal1806=stop;
 
   // Do not undo a manual pause saved in this tab by the stage guard.
 
-  if(W.KVPV?.stageGuard?.isLocked?.()){
+  if(false/*guard removed*/){
 
     console.info('[TU VUOT V3.3] Auto-start skipped: manually paused');
 
@@ -40785,7 +40785,7 @@ __esmLocal2287=safeStageStatus;
 
     const enabled=config?.enableTuVuot===true;
 
-    const manualPause=NS.stageGuard?.isLocked?.()===true;
+    const manualPause=false/*guard removed*/;
 
     const stageStatus=safeStageStatus();
 

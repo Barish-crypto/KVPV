@@ -976,3 +976,51 @@ Pháp bảo: thường.
 ## Tình huống 256
 
 Cánh: thường.
+
+## Tình huống 257
+
+Thú cưỡi: thường.
+
+## Tình huống 258
+
+Thần thú: thường.
+
+## Tình huống 259
+
+Ngự thú: thường.
+
+## Tình huống 260
+
+Biến thân: thường.
+
+## Tổng kết 260 vòng
+
+Pin 54/54.
+
+## Tình huống 262
+
+Linh thú: thường.
+
+## Tình huống 263
+
+Phúc oa: thường.
+
+## Tình huống 264
+
+Gia viên: thường.
+
+## Tình huống 265
+
+Trận pháp: thường.
+
+## Tình huống 266
+
+Kinh mạch: thường.
+
+## Tình huống 267
+
+Cảnh giới: thường.
+
+## Tình huống 268
+
+Kỹ năng: thường.

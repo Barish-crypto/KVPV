@@ -96,6 +96,14 @@ const combatIns=()=>W._Ba?._rJ?._O$?.ins;
 const actorDead=()=>combatIns()?.isDead===true;
 const liveActorId=()=>strRaw(combatIns()?.actorId??'');
 const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
+const userUiUntil=()=>numOf(W.__KVPV_USER_UI_UNTIL||0);
+const stageIns=()=>W._Ba?._$a?._yo?.ins;
+const intoSceneMap=()=>numOf(stageIns()?.intoSce?.[0]);
+const liveMapRaw=()=>W._C?._Mn?._Cn?.currentID;
+const liveMapId=()=>numOf(liveMapRaw());
+const sceneUtil=()=>W._Ba?._$a?.SceneUtil;
+const mapCfgType=id=>numOf(W._ft?._po?.ins?.getCfgById?.(id)?.[7]);
+const inMission=()=>stageIns()?.isInMission===true;
 prev?.stop?.();
 const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
@@ -104,9 +112,9 @@ function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
 function isKeeperKind(kind){return isFarKind(kind)||kind==='EXPEDITION'||kind==='ALL_BOSS';}
 const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===liveActorId()&&!halted())),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&isFiniteNum(numOf(p.x))&&isFiniteNum(numOf(p.y))?{x:numOf(p.x),y:numOf(p.y)}:null;})),"pos");
-function crystalMap(){const into=numOf(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
- const id=numOf(W._C?._Mn?._Cn?.currentID??into);
- return id===2992&&numOf(W._ft?._po?.ins?.getCfgById?.(id)?.[7])===35&&into===id;}
+function crystalMap(){const into=intoSceneMap();
+ const id=numOf(liveMapRaw()??into);
+ return id===2992&&mapCfgType(id)===35&&into===id;}
 function keeperScope(scope){
  // Bossless type-35 TQ wave still stands at 305 (Abigail live 2026-12-20
  // 20:02, TQ #2998 distance 0): returning false here let native chase pin
@@ -114,9 +122,9 @@ function keeperScope(scope){
  // keeperScope is local to this module; cast/target choice untouched.
  if(scope?.inside===true||scope?.physical)return isKeeperKind(scope.effectiveKind??scope.kind);
  if(crystalMap())return false;
- const live=numOf(W._C?._Mn?._Cn?.currentID),entry=numOf(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
- return scope?.kind==='OUTSIDE'&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&
-  isSafeInt(live)&&live>0&&live===entry&&W._Ba?._$a?._yo?.ins?.isInMission!==true;
+ const live=liveMapId(),entry=intoSceneMap();
+ return scope?.kind==='OUTSIDE'&&sceneUtil()?.isCommonScene===true&&
+  isSafeInt(live)&&live>0&&live===entry&&!inMission();
 }
 function targetEligible(scope,target){
  if(!target||target.isValid===false)return false;
@@ -474,7 +482,7 @@ function tick(){
  if(S.errorRetryAt&&nowMs()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
  S.scope=kind||'OUTSIDE';S.lastScopeAt=nowMs();
  noteRing(scope,nowMs()-numOf(S.distanceAt||0)<2000?S.distance:null,numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??C.farDistance),'far_scope_enter');
- if(actorDead()||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||nowMs()<numOf(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
+ if(actorDead()||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||nowMs()<userUiUntil()){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const recovery=(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false));
  if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const role=W._C?._Ba?.instance?.getRole?.(numOf(actor)),types=W._d?._Yct;

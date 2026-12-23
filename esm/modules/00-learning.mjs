@@ -608,7 +608,8 @@ export function initialize(){
      ` · pat ${S.perception?.at??'na'}`+
      ` · scene ${S.perception?.sceneType??'na'}`+
      ` · page ${S.perception?.at!=null?Math.max(0,serverNow()-S.perception.at):'na'}`+
-     `${S.perception?.at==null||serverNow()-S.perception.at>180000?' · perception-stale':''}`;
+     `${S.perception?.at==null||serverNow()-S.perception.at>180000?' · perception-stale':''}`+
+     `${S.journal.filter(j=>j.kind==='perception_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3?' · perception-flap':''}`;
  };
 
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
@@ -648,10 +649,11 @@ export function initialize(){
    const jobs=(Array.isArray(tasks)?tasks:[]).map(t=>{
      const learned=S.arms[armKey('daily-order','default',keyOf(t?.id))];
      const ev=S.events[keyOf(t?.id)]?predictEvent(t.id,now):null;
-     return {...t,learnedValue:learned?learned.ema/(1+(learned.vol||0)):null,
+     return {...t,learnedValue:learned?learned.ema/(1+(learned.vol||0))/(1+Math.max(0,(now-(learned.lastAt||now))/86400000)/14):null,
        learnedSamples:learned?.n||0,
+       learnedAgeDays:learned?Math.max(0,(now-(learned.lastAt||now))/86400000):null,
        // Tin cậy giá trị học (vòng 52): mẫu nhiều + vol thấp = cao.
-       valueConfidence:learned?Math.max(0,Math.min(1,(learned.n/(learned.n+10))/(1+(learned.vol||0)))):0,
+       valueConfidence:learned?Math.max(0,Math.min(1,(learned.n/(learned.n+10))/(1+(learned.vol||0))/(1+Math.max(0,(now-(learned.lastAt||now))/86400000)/14))):0,
        eventWindow:ev&&ev.nextAt?{nextAt:ev.nextAt,windowStart:ev.windowStart,windowEnd:ev.windowEnd,confidence:ev.confidence}:null,
        // Độ khẩn (vòng 49): cửa sổ sự kiện mở trong 30 phút = 1,
        // xa dần về 0 — planner cộng vào điểm xếp việc.
@@ -690,6 +692,7 @@ export function initialize(){
        // Trust gộp thấp (vòng 107): nhiều tín hiệu xấu cùng lúc.
        if(S.journal.filter(j=>j.kind==='trust_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
        if(S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
+       if(S.journal.filter(j=>j.kind==='perception_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3)return null;
        {const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined);
         if(vs.length>=3){const m=vs.reduce((a,b)=>a+b,0)/vs.length;
          const s=[...vs].sort((a,b)=>a-b);const med=s[Math.floor(s.length/2)];
@@ -789,6 +792,14 @@ export function initialize(){
        if(vs.length<3)return false;const m=vs.reduce((a,b)=>a+b,0)/vs.length;
        return Math.max(...vs)>m*5;})(),
      evJobs:jobs.filter(j=>j.learnedValue!==undefined).length,
+     evAgeMean:(()=>{const vs=jobs.map(j=>j.learnedAgeDays).filter(v=>v!=null);
+       return vs.length?vs.reduce((a,b)=>a+b,0)/vs.length:null;})(),
+     evAgeMax:(()=>{const vs=jobs.map(j=>j.learnedAgeDays).filter(v=>v!=null);
+       return vs.length?Math.max(...vs):null;})(),
+     evStaleJobs:jobs.filter(j=>j.learnedAgeDays!=null&&j.learnedAgeDays>14).length,
+     evFreshJobs:jobs.filter(j=>j.learnedAgeDays!=null&&j.learnedAgeDays<=1).length,
+     evStaleRatio:(()=>{const n=jobs.filter(j=>j.learnedAgeDays!=null).length;
+       return n?jobs.filter(j=>j.learnedAgeDays>14).length/n:null;})(),
      evMedian:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined).sort((a,b)=>a-b);
        return vs.length?vs[Math.floor(vs.length/2)]:0;})(),
      evMedianOutlier:(()=>{const vs=jobs.map(j=>j.learnedValue).filter(v=>v!==undefined).sort((a,b)=>a-b);
@@ -839,7 +850,10 @@ export function initialize(){
          return med>0&&m/med>3?['skew']:[];})(),
        ...(S.journal.filter(j=>j.kind==='ev_quality_changed'&&serverNow()-(j.at||0)<3600000).length>=3?['flap']:[]),
        ...(Object.keys(S.arms).length>=3600?['cap']:[]),
-       ...(S.perception?.at==null||serverNow()-S.perception.at>180000?['perception-stale']:[])],
+       ...(S.perception?.at==null||serverNow()-S.perception.at>180000?['perception-stale']:[]),
+       ...(S.journal.filter(j=>j.kind==='perception_stale_changed'&&serverNow()-(j.at||0)<3600000).length>=3?['perception-flap','ev-stale']:[]),
+       ...(()=>{const n=jobs.filter(j=>j.learnedAgeDays!=null).length;
+         return n&&jobs.filter(j=>j.learnedAgeDays>14).length/n>0.5?['ev-stale']:[];})()],
      goalPressure:(()=>{const gs=goalReport();if(!gs.length)return 0;
        return Math.min(1,gs.filter(g=>g.stale).length/gs.length);})(),
      // Tình huống túi đầy + daily chưa xong (vòng 61): bagAlert để
@@ -869,7 +883,7 @@ export function initialize(){
    add('events_capped',Object.values(S.events).every(e=>e.starts.length<=50));
    add('planner_feed_v1',plannerFeed([]).v===1);
    add('planner_alerts_bool',typeof plannerFeed([]).bagAlert==='boolean'&&typeof plannerFeed([]).hpAlert==='boolean');
-   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction','skew','flap','cap','perception-stale'].includes(a)));
+   add('alerts_subset',plannerFeed([]).alerts.every(a=>['bag','hp','drift','meta','currency','contradiction','skew','flap','cap','perception-stale','perception-flap'].includes(a)));
    add('feed_health_label',['ok','noisy','meta-shift','stale','contradiction','skewed','perception-stale'].includes(plannerFeed([]).feedHealth));
    add('network_skips_counted',Number.isFinite(S.networkSkips||0));
    add('arm_age_finite',Number.isFinite(plannerFeed([]).armAgeDays));

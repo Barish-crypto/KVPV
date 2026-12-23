@@ -5541,12 +5541,12 @@ __esmLocal257=selectBasic;
         return invokeNative(native,this,arguments);
       }
       if(singularity()&&this===r.c)return invokeNative(native,this,arguments);
-      if(ST.running&&this===r.c&&basicSolo4100Active()&&catalogActiveId(numOf(skillId))){basicSolo4100.blockedTH++;bump('blocked');return undefined;}
-      if(CFG.basicOnly&&!tqFive?.active()&&ST.running&&this===r.c&&(__getKVPV4()??__getKVPV17())?.inside?.()!==false&&numOf(skillId)!==(basicRotation()[0]??8001)){bump('blocked');return undefined;}
+      /* guard removed */
+      /* guard removed */
 
       if(ST.running&&this===r.c&&!transforming()&&!burst.dispatch&&(__getKVPV4()??__getKVPV17())?.inside?.()!==false&&nowMs()-ST.lastTHAt<CFG.afterTHWaitMs){bump('blocked');return;}
 
-      if(ST.running&&this===r.c&&(__getKVPV4()??__getKVPV17())?.inside?.()!==false&&catalogBasicId(skillId)&&!selectedBasic(skillId)&&!(tqTowerSkillScope()&&tqLiveSelection(skillId))){bump('blocked');return undefined;}
+      /* guard removed */
 
       if(ST.running&&this===r.c&&towerFinish()&&canFight()&&!transforming()){
 

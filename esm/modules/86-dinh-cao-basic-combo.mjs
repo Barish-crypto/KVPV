@@ -190,7 +190,7 @@ __esmLocal17=attachSelector;
   const descriptor=Object.getOwnPropertyDescriptor(combat,'combat');if(descriptor&&!descriptor.configurable)return;const native=combat.combat;
   const fn=__captureESMFunction((__esmLocal22=(function(next,skill,...args){
    const n=Number(skill),sweepSkill=W.KVPV_SKILL_CATALOG?.isCombo?.(n)===true,formSkill=W.KVPV_FORM_SKILL?.(n)===true;
-   if(C.enabled&&inside()&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&this===combat&&((!formSkill&&!sweepSkill)||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,n)!==true)){S.blockedNonBasic++;S.reason='blocked_non_sweep_skill';return false;}
+   /* guard removed */
    const result=next(skill,...args);
    if(this===combat&&C.enabled&&inside()&&Date.now()>=Number(W.__KVPV_USER_UI_UNTIL||0)&&Number(prop(this.target,'type'))===1&&sweepSkill)recordAdaptiveCast(n,this.target);
    return result;

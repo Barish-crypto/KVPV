@@ -1134,6 +1134,66 @@ function classify(harness, snapshot) {
   if (/treo_dem_no_next_work|treo_dem_stale_fake|treo_dem_relocks/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'treo_dem_no_next_work',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Treo dem reset invariant: after 0500 switch Daily when
+  // work remains, show next daily.
+  if (/treo_dem_no_daily_after_reset|reset_daily_hidden|treo_dem_stuck_night/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'treo_dem_no_daily_after_reset',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Train preset invariant: only Train when daily truly done;
+  // unknown/blocked shows reason never done.
+  if (/train_daily_unknown_done|preset_train_blocked_hidden|daily_done_fake/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'train_daily_unknown_done',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Unknown retry invariant: reason+retry shown, silence past
+  // retry is stuck never done/OK.
+  if (/unknown_retry_silent_ok|blocked_retry_hidden|silence_past_retry_done/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'unknown_retry_silent_ok',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Stuck escalation invariant: next self-recovery + milestone
+  // shown, never silent.
+  if (/stuck_no_recovery_action|stuck_escalation_hidden|stuck_silent_forever/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'stuck_no_recovery_action',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Out-of-order ACK invariant: late/duplicate ACK must not
+  // false-pass done while work remains.
+  if (/ack_out_of_order_false_done|duplicate_ack_done|late_ack_reschedules/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'ack_out_of_order_false_done',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Death timed event invariant: death/respawn mid timed
+  // event re-enters or exits cleanly, no stuck lease.
+  if (/death_timed_event_stuck|respawn_no_reenter_event|death_lease_held/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'death_timed_event_stuck',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Popup entry invariant: priority popup over entry must
+  // resolve/queue, not block entry forever or spend.
+  if (/popup_blocks_entry_forever|popup_entry_spend|entry_popup_deadlock/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'popup_blocks_entry',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Reconnect invariant: socket OPEN closes 676, no second
+  // reconnect click, queue preserved.
+  if (/reconnect_second_click|dialog676_after_open|reconnect_queue_lost/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'reconnect_second_click',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Shield stall invariant: HP really dropping never cut;
+  // shield phase warns risk/imminent before 30s heal.
+  if (/shield_stall_false_cut|hp_dropping_stall_cut|stall_risk_hidden/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'shield_stall_false_cut',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Policy range invariant: policy_or_range latch after death
+  // must expire, cast in place at ring.
+  if (/policy_range_latch_stuck|hp_low_latch_after_respawn|ring304_no_cast_policy/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'policy_range_latch_stuck',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Map 2616 invariant: unknown mission combat lease >=30s
+  // no target exits via autoRecover.
+  if (/map2616_lease_stuck|unknown_mission_no_exit|auto_recover_not_called/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'map2616_lease_stuck',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Map 2998 invariant: default common no mission/boss is
+  // OUTSIDE not TQ, no ring 305.
+  if (/map2998_tq_ring305|default_map_as_tq|observed_stage_false_tq/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'map2998_tq_ring305',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

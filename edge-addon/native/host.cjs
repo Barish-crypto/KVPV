@@ -102,7 +102,7 @@ function emitSyncState(force=false){
     failed:sync.failed?{sha:sync.failed.sha.slice(0,12),reason:sync.failed.reason,failures:sync.failed.failures,at:sync.failed.at}:null,
     autoOptIn:readAutoOptIn(root),extensionStamp:lastExtensionStamp||extensionStamp(),
     lastGitCheck:lastGitCheck?{status:lastGitCheck.status,at:lastGitCheck.at}:null,
-    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory),hostBootMs,updateCycleMs,planner:plannerMetrics,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,planner:plannerMetrics,plannerHistory,failed:readSyncState(root).failed,pending:readSyncState(root).pending,now:Date.now(),opsWriteFailures}),opsWriteFailures,};
+    recoveryStats:recoveryStats(recoveryHistory),recoveryTrend:recoveryTrend(recoveryHistory,{now:Date.now()}),hostBootMs,updateCycleMs,planner:plannerMetrics,opsHealth:opsHealthSummary({autoOptIn:readAutoOptIn(root),hostBootMs,updateCycleMs,recoveryHistory,planner:plannerMetrics,plannerHistory,failed:readSyncState(root).failed,pending:readSyncState(root).pending,now:Date.now(),opsWriteFailures}),opsWriteFailures,};
   const signature=JSON.stringify(message);
   if(!force&&signature===lastSyncSignature)return;
   lastSyncSignature=signature;send(message);writeOpsStatus();

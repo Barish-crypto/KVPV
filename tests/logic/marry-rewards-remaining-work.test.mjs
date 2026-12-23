@@ -132,6 +132,12 @@ test('remainingWork reports season reward actionable', () => {
   assert.ok(rewards.status().summaryLine.includes(' qcov='), 'summary qcov');
   assert.ok(rewards.status().summaryLine.includes(' urcov='), 'summary urcov');
   assert.ok(rewards.status().summaryLine.includes(' itemscov='), 'summary itemscov');
+  assert.ok(rewards.status().summaryLine.includes(' covbase='), 'summary covbase');
+  assert.ok(rewards.status().summaryLine.includes(' health='), 'summary health');
+  assert.ok(rewards.status().summaryLine.includes(' actor='), 'summary actor');
+  assert.ok(rewards.status().summaryLine.includes(' at='), 'summary at');
+  assert.ok(rewards.status().summaryLine.includes(' rsn='), 'summary rsn');
+  assert.ok(rewards.status().summaryLine.includes(' err='), 'summary err');
   const rankItem = rw.items.find(x => x.id === 'marry-rank:3');
   assert.ok(rankItem);
   assert.equal(daily.deadlineMs, RealDate.UTC(2026, 11, 20, 17, 0, 0), 'scenario: planner knows VN day-end deadline');

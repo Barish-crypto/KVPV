@@ -89,6 +89,10 @@ export function initialize(){
  const liveActorId=()=>strRaw(combatIns()?.actorId??'');
  const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
  const ownActorId=()=>strRaw(W.__KVPV_OWN_ACTOR_ID??'');
+ const intoSceneMap=()=>numOf(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+ const liveMapRaw=()=>W._C?._Mn?._Cn?.currentID;
+ const sceneUtil=()=>W._Ba?._$a?.SceneUtil;
+ const mapCfgType=id=>numOf(W._ft?._po?.ins?.getCfgById?.(id)?.[7]);
  const nullObj=()=>Object.create(null);
  const actor=ownActorId();
  const catalog=W.KVPV_SKILL_CATALOG;
@@ -155,9 +159,9 @@ __esmLocal2=ring;
  const targetPollReasons=newSet(['waiting_native_boss_target','native_cooldown','native_cooldown_unknown','native_out_of_range','waiting_distance_305','waiting_expedition_cast_distance']);
  const valid=__captureESMFunction((__esmLocal3=(()=>actor!==''&&liveActorId()===actor&&!halted())),"valid");
  const hongHoang=__captureESMFunction((()=>{
-  const map=numOf(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-  return numOf(W._Ba?._$a?.SceneUtil?.curScene)===17||
-   numOf(W._ft?._po?.ins?.getCfgById?.(map)?.[7])===17;
+  const map=numOf(liveMapRaw()??intoSceneMap());
+  return numOf(sceneUtil()?.curScene)===17||
+   mapCfgType(map)===17;
  }),"hongHoang");
  const far=__captureESMFunction((__esmLocal4=((scope=scopeStatus())=>{
   const x=(__getKVPV5()??__getKVPV8());

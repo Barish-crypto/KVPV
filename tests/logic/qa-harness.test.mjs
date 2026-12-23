@@ -3782,3 +3782,171 @@ test('qa round230: treo dem next reset is fine', () => {
     assert.ok(!kinds.includes('treo_dem_no_next_work'), kinds.join(','));
   }
 });
+
+test('qa round231: treo dem no daily after reset is caught', () => {
+  for (const lastReason of ['treo_dem_no_daily_after_reset', 'reset_daily_hidden', 'treo_dem_stuck_night']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('treo_dem_no_daily_after_reset'), kinds.join(','));
+  }
+});
+
+test('qa round231: reset switches daily is fine', () => {
+  for (const lastReason of ['reset_switches_daily', 'next_daily_shown', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('treo_dem_no_daily_after_reset'), kinds.join(','));
+  }
+});
+
+test('qa round232: train daily unknown done is caught', () => {
+  for (const lastReason of ['train_daily_unknown_done', 'preset_train_blocked_hidden', 'daily_done_fake']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('train_daily_unknown_done'), kinds.join(','));
+  }
+});
+
+test('qa round232: train only daily done is fine', () => {
+  for (const lastReason of ['train_daily_truly_done', 'blocked_reason_shown', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('train_daily_unknown_done'), kinds.join(','));
+  }
+});
+
+test('qa round233: unknown retry silent ok is caught', () => {
+  for (const lastReason of ['unknown_retry_silent_ok', 'blocked_retry_hidden', 'silence_past_retry_done']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('unknown_retry_silent_ok'), kinds.join(','));
+  }
+});
+
+test('qa round233: retry stuck shown is fine', () => {
+  for (const lastReason of ['unknown_retry_shown', 'silence_past_retry_stuck', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('unknown_retry_silent_ok'), kinds.join(','));
+  }
+});
+
+test('qa round234: stuck no recovery action is caught', () => {
+  for (const lastReason of ['stuck_no_recovery_action', 'stuck_escalation_hidden', 'stuck_silent_forever']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('stuck_no_recovery_action'), kinds.join(','));
+  }
+});
+
+test('qa round234: recovery escalation shown is fine', () => {
+  for (const lastReason of ['next_recovery_shown', 'escalation_milestone_shown', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('stuck_no_recovery_action'), kinds.join(','));
+  }
+});
+
+test('qa round235: ack out of order false done is caught', () => {
+  for (const lastReason of ['ack_out_of_order_false_done', 'duplicate_ack_done', 'late_ack_reschedules']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('ack_out_of_order_false_done'), kinds.join(','));
+  }
+});
+
+test('qa round235: ack ordered confirmed is fine', () => {
+  for (const lastReason of ['ack_confirmed_done', 'duplicate_ack_ignored', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('ack_out_of_order_false_done'), kinds.join(','));
+  }
+});
+
+test('qa round236: death timed event stuck is caught', () => {
+  for (const lastReason of ['death_timed_event_stuck', 'respawn_no_reenter_event', 'death_lease_held']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('death_timed_event_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round236: respawn reenter event is fine', () => {
+  for (const lastReason of ['respawn_reenter_event', 'death_exit_clean', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('death_timed_event_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round237: popup blocks entry is caught', () => {
+  for (const lastReason of ['popup_blocks_entry_forever', 'popup_entry_spend', 'entry_popup_deadlock']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('popup_blocks_entry'), kinds.join(','));
+  }
+});
+
+test('qa round237: popup resolved entry is fine', () => {
+  for (const lastReason of ['popup_resolved_entry', 'popup_queued_no_spend', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('popup_blocks_entry'), kinds.join(','));
+  }
+});
+
+test('qa round238: reconnect second click is caught', () => {
+  for (const lastReason of ['reconnect_second_click', 'dialog676_after_open', 'reconnect_queue_lost']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('reconnect_second_click'), kinds.join(','));
+  }
+});
+
+test('qa round238: reconnect closes dialog is fine', () => {
+  for (const lastReason of ['reconnect_dialog_closed', 'queue_preserved_reconnect', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('reconnect_second_click'), kinds.join(','));
+  }
+});
+
+test('qa round239: shield stall false cut is caught', () => {
+  for (const lastReason of ['shield_stall_false_cut', 'hp_dropping_stall_cut', 'stall_risk_hidden']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('shield_stall_false_cut'), kinds.join(','));
+  }
+});
+
+test('qa round239: hp dropping never cut is fine', () => {
+  for (const lastReason of ['hp_dropping_hold', 'stall_risk_shown', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('shield_stall_false_cut'), kinds.join(','));
+  }
+});
+
+test('qa round240: policy range latch stuck is caught', () => {
+  for (const lastReason of ['policy_range_latch_stuck', 'hp_low_latch_after_respawn', 'ring304_no_cast_policy']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('policy_range_latch_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round240: policy latch expires cast is fine', () => {
+  for (const lastReason of ['policy_latch_expired_cast', 'ring_cast_in_place', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('policy_range_latch_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round241: map2616 lease stuck is caught', () => {
+  for (const lastReason of ['map2616_lease_stuck', 'unknown_mission_no_exit', 'auto_recover_not_called']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('map2616_lease_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round241: unknown mission exit is fine', () => {
+  for (const lastReason of ['unknown_mission_combat_lease_stale', 'auto_recover_exit', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('map2616_lease_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round242: map2998 tq ring305 is caught', () => {
+  for (const lastReason of ['map2998_tq_ring305', 'default_map_as_tq', 'observed_stage_false_tq']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('map2998_tq_ring305'), kinds.join(','));
+  }
+});
+
+test('qa round242: default outside not tq is fine', () => {
+  for (const lastReason of ['default_outside_not_tq', 'real_tq_boss_proof', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('map2998_tq_ring305'), kinds.join(','));
+  }
+});

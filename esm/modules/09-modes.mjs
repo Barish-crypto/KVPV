@@ -144,11 +144,12 @@ export function initialize(){
   const combatIns=()=>W._Ba?._rJ?._O$?.ins;
   const liveActorId=()=>strRaw(combatIns()?.actorId??'');
   const actorDead=()=>combatIns()?.isDead===true;
+  const userUiUntil=()=>numOf(W.__KVPV_USER_UI_UNTIL||0);
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
 
-  let initialActor=strRaw(W.__KVPV_OWN_ACTOR_ID || W._Ba?._rJ?._O$?.ins?.actorId || '');
+  let initialActor=ownActorId()||liveActorId();
 
   const S={mode:'OFF',reason:'Chưa chọn mode',switches:0,errors:0,lastError:'',lastChangedAt:null,
 
@@ -260,7 +261,7 @@ export function initialize(){
   // injection resets every module-local `let`; a reload resets window state.
   // sessionStorage survives both inside the same browser tab/profile.
   const TQ_EXIT_EVIDENCE_KEY='kvpv.tq.exit.evidence';
-  const tqEvidenceStoreKey=()=>TQ_EXIT_EVIDENCE_KEY+':'+(strRaw(W.__KVPV_OWN_ACTOR_ID||initialActor)||'actor');
+  const tqEvidenceStoreKey=()=>TQ_EXIT_EVIDENCE_KEY+':'+(ownActorId()||initialActor||'actor');
   function saveTqEvidence(){try{
     storeSet(tqEvidenceStoreKey(),jsonStr({ignoredKey:farStageIgnoredKey,
       ignored:farStageIgnored,stalledKey:farStageStalledKey,stalledAt:farStageStalledAt}));
@@ -423,7 +424,7 @@ __esmLocal5=guardEntryMove;
 
       const currentHitrun=(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
 
-      if(currentHitrun?.running&&currentHitrun.phase!=='FIGHT'||nowMs()<numOf(W.__KVPV_USER_UI_UNTIL||0)||W._Ba?._K_t?._Z7t?.ins?.gathering)return;
+      if(currentHitrun?.running&&currentHitrun.phase!=='FIGHT'||nowMs()<userUiUntil()||W._Ba?._K_t?._Z7t?.ins?.gathering)return;
 
       towerAttempt=null;S.reason='Tru Tiên: chờ mục tiêu quái';
 
@@ -447,7 +448,7 @@ __esmLocal5=guardEntryMove;
     if(reacquireFarTarget(scope,target,'floor_changed',{force:true,forceKey:generationKey}))return;
     if(reacquireFarTarget(scope,target,'tower'))return;
     if(!__callKVPV1(target))return;
-    if(scope.kind==='ALL_BOSS'&&(nowMs()<numOf(W.__KVPV_USER_UI_UNTIL||0)||W.KVPV?.core?.scene?.can?.('combat','hitrun')===false))return;
+    if(scope.kind==='ALL_BOSS'&&(nowMs()<userUiUntil()||W.KVPV?.core?.scene?.can?.('combat','hitrun')===false))return;
     const playerPosition=me?.property?.get?.('position'),targetPosition=target?.property?.get?.('position');
     // numOf(null)===''==0 would pass as a fake (0,y) position.
     let positionsOk=!!playerPosition&&!!targetPosition;
@@ -725,7 +726,7 @@ __esmLocal10=watchMap;
     if(!force&&__callKVPV1(target))return false;
     const now=nowMs();
     if(now-lastFarTargetSearchAt<250)return false;
-    if(actorDead()||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return false;
+    if(actorDead()||now<userUiUntil())return false;
     const user=combatIns();
     if(!isFn(user?.selectTar))return false;
     lastFarTargetSearchAt=now;farTargetSearches++;
@@ -935,7 +936,7 @@ __esmLocal10=watchMap;
     // actor is still parked in the same broken scene (curSceneId 2011).
     if(stageExitCheckAt>0&&stage?.isInMission!==true&&strRaw(scope.current??'')!==stageExitMap){stageExitCheckAt=0;stageExitMap='';}
     if((W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested!==true)return false;
-    if(!valid()||actorDead()||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return false;
+    if(!valid()||actorDead()||now<userUiUntil())return false;
     if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return false;
     // Allow exit when stuck AND stageComplete (empty scene, finished waves) even if model.auto===true
     // This breaks the deadlock: 11-auto-tianquan sets m.auto=true, which blocked frozenStageExit
@@ -1101,7 +1102,7 @@ __esmLocal10=watchMap;
     if(casts!==lastFarCastCount){lastFarCastCount=casts;lastFarCastAt=now;return;}
     if(now-lastFarCastAt<FAR_NO_CAST_WATCHDOG_MS)return;
     if(now-lastFarWatchdogAt<FAR_WATCHDOG_COOLDOWN_MS)return;
-    if(!valid()||actorDead()||now<numOf(W.__KVPV_USER_UI_UNTIL||0)||
+    if(!valid()||actorDead()||now<userUiUntil()||
        W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return;
     lastFarWatchdogAt=now;farWatchdogRecoveries++;
     const castReason=strRaw(st?.lastReason??''),castBlock=strRaw(st?.castBlock??'');

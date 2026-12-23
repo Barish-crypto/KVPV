@@ -2012,3 +2012,75 @@ test('round246 scenario: popup samples cap', () => {
   const p = fs.readFileSync(new URL('../../edge-addon/popup.js', import.meta.url), 'utf8');
   assert.ok(p.includes('Math.min(1000000,Math.max(0,Number(r.planner.effectiveSamples)||0))'));
 });
+
+test('round247 scenario: dashboard health now', () => {
+  const fs = require('node:fs');
+  const d = fs.readFileSync(new URL('../../dashboard/server.cjs', import.meta.url), 'utf8');
+  assert.ok(d.includes('opsHealthSummary({ ...ops, now: Date.now() })'));
+});
+
+test('round248 scenario: doctor health now', () => {
+  const fs = require('node:fs');
+  const d = fs.readFileSync(new URL('../../live/doctor.cjs', import.meta.url), 'utf8');
+  assert.ok(d.includes('opsHealthSummary({ ...ops, now: Date.now() })'));
+});
+
+test('round249 scenario: doctor streak now', () => {
+  const fs = require('node:fs');
+  const d = fs.readFileSync(new URL('../../live/doctor.cjs', import.meta.url), 'utf8');
+  assert.ok(d.includes('plannerReadyStreak(ops.plannerHistory, 180000, Date.now())'));
+});
+
+test('round250 scenario: doctor trends now', () => {
+  const fs = require('node:fs');
+  const d = fs.readFileSync(new URL('../../live/doctor.cjs', import.meta.url), 'utf8');
+  assert.ok(d.includes('recoveryTrend(ops && ops.recoveryHistory, { now: Date.now() })'));
+});
+
+test('round251 scenario: host trend now', () => {
+  const fs = require('node:fs');
+  const h = fs.readFileSync(new URL('../../edge-addon/native/host.cjs', import.meta.url), 'utf8');
+  assert.ok(h.includes('recoveryTrend:recoveryTrend(recoveryHistory,{now:Date.now()})'));
+});
+
+test('round252 audit: trend default now', () => {
+  const { recoveryTrend } = require('../../live/ops-state.cjs');
+  assert.equal(recoveryTrend([]).level, 'insufficient');
+});
+
+test('round253 audit: kill switch bat', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../TAT_TU_CAP_NHAT.bat', import.meta.url), 'utf8');
+  assert.ok(b.includes('kvpv-auto-update.txt') && b.includes('echo 0'));
+});
+
+test('round254 audit: enable bat', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../BAT_BAT_TU_CAP_NHAT.bat', import.meta.url), 'utf8');
+  assert.ok(b.includes('kvpv-auto-update.txt'));
+});
+
+test('round255 audit: approve bat', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../DUYET_CAP_NHAT.bat', import.meta.url), 'utf8');
+  assert.ok(b.includes('approve-update.cjs'));
+});
+
+test('round256 audit: chrome throttle bat', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../MO_CHROME_CHONG_THROTTLE.bat', import.meta.url), 'utf8');
+  assert.ok(b.includes('--disable-background-timer-throttling'));
+  assert.ok(!b.includes('taskkill'));
+});
+
+test('round257 audit: edge bat', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../MO_EDGE_CHONG_THROTTLE.bat', import.meta.url), 'utf8');
+  assert.ok(!b.includes('taskkill'));
+});
+
+test('round258 audit: dashboard bat', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../OPEN_DASHBOARD.bat', import.meta.url), 'utf8');
+  assert.ok(b.includes('8765') || b.includes('dashboard'));
+});

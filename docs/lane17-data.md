@@ -442,3 +442,9 @@ Vòng 236–237: pack v52; mapType dài bounded 64.
 Vòng 238–239: pack v53; lease dài bounded 64.
 Vòng 240–241: pack v54; build dài bounded 32.
 Vòng 242–243: pack v55; party online chuỗi/số chưa rõ.
+Vòng 244–245: pack v56; spendHalt chuỗi chưa rõ.
+Vòng 246–247: pack v57; learning chuỗi chưa rõ.
+Vòng 248–249: pack v58; character chuỗi chưa rõ.
+Vòng 250–251: pack v59; time chuỗi chưa rõ.
+Vòng 252–253: pack v60; mapId chuỗi chưa rõ.
+Vòng 254–255: pack v61; hpPct chuỗi chưa rõ.

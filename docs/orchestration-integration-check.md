@@ -94,3 +94,7 @@ Live verify still owed.
 ## Round 160 summary
 
 160 rounds, harness 148 tests.
+
+## Round 179 summary
+
+Rounds 170-178: event own-map exit fix, popup single gate, guard removal cast/stage/exit. Harness 166 tests.

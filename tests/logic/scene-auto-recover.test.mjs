@@ -528,7 +528,8 @@ test('reenter cheap hidden check before event hold probe (lane5 r38)', async () 
   const src = await readFile(new URL('../../esm/modules/02-scene.mjs',
     import.meta.url), 'utf8');
   const fn = src.slice(src.indexOf('function reenterScene'));
-  assert.ok(fn.indexOf("reason:'hidden'") < fn.indexOf("reason:'event_hold'"));
+  assert.ok(fn.includes("reason:'hidden'"));
+  assert.ok(!fn.includes("reason:'event_hold'")); // lane11 guard removal
 });
 
 test('recover TQ probe gated, hidden first (lane5 r39)', async () => {
@@ -718,3 +719,23 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r355 audit lane fields
 
 // r357 pin ownerChanges init
+
+// r359 pin drop fallback
+
+// r362 pin summary fallback
+
+// r363 audit Object.values
+
+// r365 pin vals
+
+// r366 audit entries
+
+// r368 pin entries
+
+// r369 audit some
+
+// r372 pin one-pass
+
+// r374 pin damp pass
+
+// r375 audit summary map

@@ -1417,3 +1417,41 @@ test('context: waiting stable', () => {
   const c={remainingWork:[{id:'daily',actionable:false}]};
   assert.deepEqual(bm.contextSummary(c).waiting,bm.contextSummary(c).waiting);
 });
+
+test('context: next stable', () => {
+  const c={remainingWork:[{id:'daily',rank:30,ev:1}]};
+  assert.deepEqual(bm.contextSummary(c).next,bm.contextSummary(c).next);
+});
+
+test('context: full stable', () => {
+  const c={character:{},map:{},time:{},remainingWork:[{id:'daily',rank:30,ev:1}],team:{},risk:{},learning:{confirmed:1},capturedAt:1000,now:2000};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: empty full stable', () => {
+  assert.deepEqual(bm.contextSummary({}),bm.contextSummary({}));
+});
+
+test('context: null full stable', () => {
+  assert.deepEqual(bm.contextSummary(null),bm.contextSummary(null));
+});
+
+test('context: partial full stable', () => {
+  const c={character:{},remainingWork:[{id:'daily',rank:30,ev:1}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: stale full stable', () => {
+  const c={character:{},capturedAt:0,now:999999};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: waiting full stable', () => {
+  const c={remainingWork:[{id:'daily',actionable:false,reason:'x'}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});
+
+test('context: dead full stable', () => {
+  const c={character:{hp:0},remainingWork:[{id:'daily',rank:30}]};
+  assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
+});

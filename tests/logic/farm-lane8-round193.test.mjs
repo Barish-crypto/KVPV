@@ -9,5 +9,5 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
 test('lane8 aggregate has lane8HealthZoneLabel', () => {
-  assert.match(farm, /lane8:\{lane8HealthTierPct:Math\.round\(\(lane8Health\(\)>=90\?3:lane8Health\(\)>=70\?2:lane8Health\(\)>=50\?1:0\)\/3\*100\),lane8HealthTierMax:3,lane8HealthTier:lane8Health\(\)>=90\?3:lane8Health\(\)>=70\?2:lane8Health\(\)>=50\?1:0,lane8HealthZoneLabel:lane8Health\(\)>=90\?'đỉnh':/);
+  assert.match(farm, /lane8:\{lane8HealthTierOk:lane8Health\(\)>=70,lane8HealthTierShort:true,lane8HealthTierChars:2,lane8HealthTierLabel:'T'\+\(lane8Health\(\)>=90\?3:lane8Health\(\)>=70\?2:lane8Health\(\)>=50\?1:0\),lane8HealthTierPct:Math\.round\(\(lane8Health\(\)>=90\?3:lane8Health\(\)>=70\?2:lane8Health\(\)>=50\?1:0\)\/3\*100\),lane8HealthTierMax:3,lane8HealthTier:lane8Health\(\)>=90\?3:lane8Health\(\)>=70\?2:lane8Health\(\)>=50\?1:0,lane8HealthZoneLabel:lane8Health\(\)>=90\?'đỉnh':/);
 });
