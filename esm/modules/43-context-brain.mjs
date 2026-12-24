@@ -2054,8 +2054,8 @@ __esmLocal2=plan;
   const modulePanelKey=()=>{try{const a=String(W.__KVPV_OWN_ACTOR_ID||'').trim();
     return a?'kvpv_module_panel_v1_'+a:'kvpv_module_panel_v1';}catch(_){return 'kvpv_module_panel_v1';}};
   const MODULE_PANEL_KEY='kvpv_module_panel_v1';
-  const modulePanelLocked=name=>/SPENDING|SMELT_GUARD|SAFETY|CONFIRM_POPUPS|ITEM_USE_GUARD/.test(name);
-  const modulePanelManual=name=>/LINH_LUNG|PHU_VAN|PHUVAN/.test(name);
+  const modulePanelLocked=name=>false;
+  const modulePanelManual=name=>false;
   function modulePanelState(){try{return JSON.parse(W.localStorage?.getItem(MODULE_PANEL_KEY)||'{}')||{};}catch(_){return {};}}
   function modulePanelSave(state){try{W.localStorage?.setItem(MODULE_PANEL_KEY,JSON.stringify(state));}catch(_){}}
   function modulePanelList(){const out=[];try{for(const name of Object.keys(W).sort()){
