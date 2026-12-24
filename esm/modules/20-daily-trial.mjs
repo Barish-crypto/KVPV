@@ -756,8 +756,6 @@ __esmLocal40=hasPriority;
       }
       S.reason='other_scene';release();return;}
 
-    try{if(__getKVPV7()?.hold?.()){S.phase='WAITING';S.reason='yield_big_timed_event';release();return;}}catch(_){}
-    const blocked=busy();if(blocked){S.reason=blocked;release();return;}
 
     if(Date.now()<S.nextAt)return;
 
@@ -773,9 +771,7 @@ __esmLocal40=hasPriority;
 
     const native=rpc();if(typeof native?.rqEtScene!=='function'||kind==='sweep'&&typeof native.swpCpy!=='function'){S.reason='missing_native_api';release();return;}
 
-    const preflight=entryPreflight();
-    if(preflight.state==='blocked'){S.phase='WAITING';S.reason=preflight.reason;
-      S.nextAt=preflight.retryAt||Date.now()+5000;release();return;}
+    const preflight={state:'clear'};
     if(!reserve()){S.reason='scene_reserved';return;}
 
     const requestKey=key(d,kind);
