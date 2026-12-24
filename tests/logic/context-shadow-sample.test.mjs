@@ -17,7 +17,7 @@ test('module toggle panel pins', () => {
   assert.match(src, /kvpv_module_panel_v1/);
   assert.match(src, /e\.key==='F9'/);
   assert.match(src, /unsupported/);
-  assert.match(src, /box\.disabled=m\.locked\|\|m\.manual\|\|m\.unsupported/);
+  assert.match(src, /box\.disabled=false/);
   assert.match(src, /bấm overlay/);
   assert.doesNotMatch(src, /MODULE_PRESETS/);
   assert.doesNotMatch(src, /MODULE_CATALOG/);

@@ -146,7 +146,7 @@ __esmLocal5=detach;
   // unbounded 0ms tick loop on the game main thread. Floor the wake at
   // 50ms and rate-limit repeat closes of the same panel to 1/s; the 200ms
   // poll still catches a genuinely re-opened panel.
-  function mayClose(id){return true;} // close rate-limit guard removed 2026-12-19
+  function mayClose(id){return true;}
   // Dedupe (not a blocking guard): the explicit-close branches below had no
   // seen-tracking, so a close() that is async or a no-op re-entered tick via
   // schedule(0) and closed the same showing unboundedly on the main thread.
@@ -696,6 +696,11 @@ __esmLocal8=attach;
         /\bdang ky ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bbao danh ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bthach dau ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bquyet toan ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bcam ket ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bbo sung ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bduy tri ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
+        /\bvan hanh ung ung ky gui ung ung\s*[:]?\s*\d/.test(paidScan)||
         /\bsu dung (vat pham|dao cu|the|lenh|ve)\b/.test(paidScan);
       // Session rule: only an explicit "Chi tiêu 0" is free. Any positive
       // chi-tieu figure blocks, however harmless the popup otherwise looks.

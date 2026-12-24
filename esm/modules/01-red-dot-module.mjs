@@ -2539,7 +2539,7 @@ export function initialize() {
       if (W._$a?.SceneUtil?.isCommonScene !== true ||
         Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true ||
         W._Ba?._$a?._yo?.ins?.isInMission === true || W._Ba?._rJ?._O$?.ins?.isDead === true ||
-        (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner || false/*guard removed*/ ||
+        (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner ||
         redActionInFlight()) {
         T.reason = 'waiting_safe_context'; return;
       }
@@ -2897,7 +2897,7 @@ export function initialize() {
       const hold = __getKVPV6()?.hold?.();
       return W._Ba?._$a?.SceneUtil?.isCommonScene === true && !inFarRing() && W._Ba?._$a?._yo?.ins?.isInMission !== true &&
         W._Ba?._rJ?._O$?.ins?.isDead !== true && !(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner &&
-        true/*guard removed*/ && (!hold || hold.key === allowHoldKey);
+        (!hold || hold.key === allowHoldKey);
     }
     __esmLocal114 = blessingContext;
 
@@ -7465,7 +7465,7 @@ export function initialize() {
           W._Ba?._$a?._yo?.ins?.isInMission === true ||
           W._Ba?._rJ?._O$?.ins?.isDead === true ||
           (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner ||
-          false/*guard removed*/ || __getKVPV6()?.hold?.()) {
+          __getKVPV6()?.hold?.()) {
           S.stageReason = 'waiting_safe_stage_context'; return;
         }
         const nav = (__getKVPV11()?.statusLite?.()??__getKVPV11()?.status?.());
@@ -8022,7 +8022,7 @@ export function initialize() {
         const scene = W._Ba?._$a;
         if (scene?.SceneUtil?.isCommonScene !== true || scene?._yo?.ins?.isInMission === true ||
           W._Ba?._rJ?._O$?.ins?.isDead === true || (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner ||
-          false/*guard removed*/ || __getKVPV6()?.hold?.()) {
+          __getKVPV6()?.hold?.()) {
           S.reason = 'red_clear_waiting_safe_stage_context'; return;
         }
         S.reason = 'red_dot_idle_stage_flow_' + S.stageReason;

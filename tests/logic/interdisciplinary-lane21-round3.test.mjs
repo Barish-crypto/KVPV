@@ -1575,3 +1575,33 @@ test('arbitrate: quest does not pull smelt current', () => {
   const r=bm.arbitrateWork({signal:'quest',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
   assert.equal(r.action,'hold');
 });
+
+test('arbitrate: red_dot does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'red_dot',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});
+
+test('arbitrate: scene_lease does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'scene_lease',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});
+
+test('arbitrate: beast_reward does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'beast_reward',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});
+
+test('arbitrate: beast_eta does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'beast_eta',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});
+
+test('arbitrate: team_eta does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'team_eta',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});
+
+test('arbitrate: ui_lease does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'ui_lease',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});

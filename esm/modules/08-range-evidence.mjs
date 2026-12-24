@@ -4806,7 +4806,7 @@ __esmLocal236=thGapCast;
       if(dispatch.signals+dispatch.unverifiable>signalsBefore){
         bump('fastCasts');setReason('casting_native_skill');
       }else setReason('cast_silent_dispatch');
-      if(W.KVPV_MOVE_ATTACK?.enabled?.()===true&&r.m?.running?.()===true)W.KVPV_MOVE_ATTACK?.cast?.();
+      if(moveAttack()?.enabled?.()===true&&r.m?.running?.()===true)moveAttack()?.cast?.();
       thAnimConfirm(skill);
     }catch(e){mapSkillSweepAbort(skill);throw e;}
     finally{W.KVPV_SKILL_SWEEP_CAST=false;}
@@ -5556,12 +5556,10 @@ __esmLocal257=selectBasic;
         return invokeNative(native,this,arguments);
       }
       if(singularity()&&this===r.c)return invokeNative(native,this,arguments);
-      /* guard removed */
-      /* guard removed */
 
       if(ST.running&&this===r.c&&!transforming()&&!burst.dispatch&&(__getKVPV4()??__getKVPV17())?.inside?.()!==false&&nowMs()-ST.lastTHAt<CFG.afterTHWaitMs){bump('blocked');return;}
 
-      /* guard removed */
+      
 
       if(ST.running&&this===r.c&&towerFinish()&&canFight()&&!transforming()){
 
@@ -5863,7 +5861,7 @@ __esmLocal266=bind;
     ST.stallLast={at:now,reason,castBlock:blocked,idleMs:now-since,pause:hadPause,ring:hadRing};
     ST.stallNextAt=now+maxNum(200,numOr(CFG.stallRetryMs,1000));
     setReason('stall_recovery');
-    W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'cast-stall.recover',reason,castBlock:blocked,idleMs:now-since,scope:scope?.kind??null});
+    botManager()?.delegate?.('cast-stall',{kind:'cast-stall.recover',reason,castBlock:blocked,idleMs:now-since,scope:scope?.kind??null});
     note('STALL-RECOVERY',ST.stallLast);
     fastCast(r,{recovering:true});
     return true;
@@ -5877,7 +5875,7 @@ __esmLocal266=bind;
     const now=nowMs();
     if(task?.kind==='status')return {ok:true,status:castStallBotStatus()};
     castStallBot.triggers++;castStallBot.lastAt=now;
-    if(W.KVPV_ENTRY_POLICY?.manual===true||W.__KVPV_UNIVERSAL_HALTED===true||(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true){
+    if(entryManual()||W.__KVPV_UNIVERSAL_HALTED===true||(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true){
       return {ok:false,reason:'safety_gate'};
     }
     const actions=[];
@@ -6905,7 +6903,7 @@ __esmLocal317=repairPolling;
     if(ST.centerTap.active===true)
       return {active:false,reason:'centre_tap_owner',actions:[]};
     if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true||W.document?.hidden===true||
-       W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.()||
+       entryManual()||eventHold()||
        W.__KVPV_UNIVERSAL_HALTED===true)
       return {active:false,reason:'gated',actions:[]};
     // A shared mode can be stopped by another force-enabled sender while the
@@ -7103,7 +7101,7 @@ __esmLocal398=recoverFarRing;
     return !transforming()&&(scope?.inside===true||!!scope?.physical)&&isFarRingKind(kind)&&
       strRaw((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')===actorId&&
       (W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead!==true&&W.document?.hidden!==true&&
-      W.KVPV_ENTRY_POLICY?.manual!==true&&!W.KVPV_EVENT_PRIORITY?.hold?.()&&
+      !entryManual()&&!eventHold()&&
       W.__KVPV_UNIVERSAL_HALTED!==true;
   }
 

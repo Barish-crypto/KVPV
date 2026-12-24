@@ -4370,3 +4370,115 @@ test('qa round272: event hold inside is fine', () => {
     assert.ok(!kinds.includes('event_exit_early2'), kinds.join(','));
   }
 });
+
+test('qa round273: cast freeze2 is caught', () => {
+  for (const lastReason of ['cast_silent_no_surface', 'hitrun_phase_stuck', 'idle_no_pick_15s']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('cast_freeze2'), kinds.join(','));
+  }
+});
+
+test('qa round273: cast recover is fine', () => {
+  for (const lastReason of ['cast_silent_dispatch', 'hitrun_phase_recovered', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('cast_freeze2'), kinds.join(','));
+  }
+});
+
+test('qa round274: all on duplicate owner is caught', () => {
+  for (const lastReason of ['all_on_duplicate_cast', 'all_on_duplicate_movement', 'all_on_popup_mass_close']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('all_on_duplicate_owner'), kinds.join(','));
+  }
+});
+
+test('qa round274: all on single owner2 is fine', () => {
+  for (const lastReason of ['all_on_single_cast_owner', 'all_on_shared_dispatcher', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('all_on_duplicate_owner'), kinds.join(','));
+  }
+});
+
+test('qa round275: smelt guard wrong is caught', () => {
+  for (const lastReason of ['smelt_guard_loosened_silently', 'smelt_held_hidden', 'smelt_cold_cache_no_refresh']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('smelt_guard_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round275: smelt guard held surfaces is fine', () => {
+  for (const lastReason of ['smelt_guard_held_all', 'smelt_list_refreshing', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('smelt_guard_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round276: tq self exit2 is caught', () => {
+  for (const lastReason of ['tq_self_exit_wave', 'tq_blind_exit_live_cast', 'tq_maintain_rearm_exit']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('tq_self_exit2'), kinds.join(','));
+  }
+});
+
+test('qa round276: tq hold wave is fine', () => {
+  for (const lastReason of ['tq_hold_wave_gap20', 'tq_stall_exit_window', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('tq_self_exit2'), kinds.join(','));
+  }
+});
+
+test('qa round277: all on priority wrong is caught', () => {
+  for (const lastReason of ['priority_smelt_not1', 'priority_farm_before_daily', 'priority_core_only_filter']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('all_on_priority_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round277: all on priority correct is fine', () => {
+  for (const lastReason of ['priority_smelt1_event5', 'all_modules_on_priority', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('all_on_priority_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round278: daily unknown stuck is caught', () => {
+  for (const lastReason of ['daily_unknown_blocks_forever', 'unknown_no_recheck', 'quest_first_unknown_stuck']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('daily_unknown_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round278: daily unknown deferred is fine', () => {
+  for (const lastReason of ['unknown_stale_deferred', 'unknown_recheck_60s', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('daily_unknown_stuck'), kinds.join(','));
+  }
+});
+
+test('qa round279: cast tick error dead is caught', () => {
+  for (const lastReason of ['reason2_is_not_a_function', 'cast_tick_throw_no_recover', 'cast_waiting_error_1000s']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('cast_tick_error_dead'), kinds.join(','));
+  }
+});
+
+test('qa round279: cast tick recover is fine', () => {
+  for (const lastReason of ['cast_tick_error_surfaced', 'cast_tick_recovered', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('cast_tick_error_dead'), kinds.join(','));
+  }
+});
+
+test('qa round280: clean code wrong is caught', () => {
+  for (const lastReason of ['clean_removes_capture', 'dead_guard_returns', 'behavior_change_clean']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('clean_code_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round280: clean code safe is fine', () => {
+  for (const lastReason of ['dead_guard_removed', 'capture_pinned_kept', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('clean_code_wrong'), kinds.join(','));
+  }
+});

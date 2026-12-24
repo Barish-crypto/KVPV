@@ -1344,6 +1344,46 @@ function classify(harness, snapshot) {
   if (/event_exit_1_2s|event_map_unrecognised_exit|scene_exit_unknown_event/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'event_exit_early2',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Cast freeze invariant: silent dispatch surfaces,
+  // hitrun recover 8s, idle pick 15s.
+  if (/cast_silent_no_surface|hitrun_phase_stuck|idle_no_pick_15s/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'cast_freeze2',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // All-on owner invariant: cast movement scene stage
+  // single owner, popup gate only.
+  if (/all_on_duplicate_cast|all_on_duplicate_movement|all_on_popup_mass_close/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'all_on_duplicate_owner',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Smelt guard invariant: held all surfaces, no loosen
+  // without Abigail, cold cache refresh.
+  if (/smelt_guard_loosened_silently|smelt_held_hidden|smelt_cold_cache_no_refresh/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'smelt_guard_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // TQ self exit invariant: wave gap hold 20s, blind
+  // no accumulate live cast, stall exit window.
+  if (/tq_self_exit_wave|tq_blind_exit_live_cast|tq_maintain_rearm_exit/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'tq_self_exit2',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // All-on priority invariant: smelt1 event5 trial6
+  // popup10 cast20 daily30 red35 farm40.
+  if (/priority_smelt_not1|priority_farm_before_daily|priority_core_only_filter/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'all_on_priority_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Daily unknown invariant: stale >10m deferred
+  // recheck 60s, not block quest-first forever.
+  if (/daily_unknown_blocks_forever|unknown_no_recheck|quest_first_unknown_stuck/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'daily_unknown_stuck',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Cast tick error invariant: reason fn missing must
+  // not kill tick 1000s, surface + recover.
+  if (/reason2_is_not_a_function|cast_tick_throw_no_recover|cast_waiting_error_1000s/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'cast_tick_error_dead',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Clean code invariant: dead guard removed, capture
+  // sensitive 04 kept pinned, no behavior change.
+  if (/clean_removes_capture|dead_guard_returns|behavior_change_clean/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'clean_code_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

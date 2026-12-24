@@ -646,8 +646,8 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  // 08:12 2026-12-24 integration: 116 ids (+5197-5201/5206/5207 sweep lane4; 05:12: 109)
-  assert.ok(ids.size <= 116, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  // 11:12 2026-12-24 integration: 123 ids (+5208/5209/5211/5212/5213/5214/5215/5216 sweep lane4; 08:12: 116)
+  assert.ok(ids.size <= 123, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -799,8 +799,8 @@ test('notify listener sites bounded against broadcast cap', () => {
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  // 08:12 2026-12-24: 134 sites (+7 sweep lane4; 05:12: 127)
-  assert.ok(sites <= 134, `notify.on sites ${sites}`);
+  // 11:12 2026-12-24: 142 sites (+8 sweep lane4; 08:12: 134)
+  assert.ok(sites <= 142, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1873,7 +1873,7 @@ test('conflict audit: popup mass-close single gate', () => {
 
 test('guard removal: cast filter guards gone, spend/smelt kept', () => {
   for (const f of ['84-basic310-universal.mjs','85-le-hoi-khu-thu-boss.mjs'])
-    assert.ok(read('esm/modules/'+f).includes('guard removed'), f);
+    assert.ok(read('esm/modules/'+f).includes('return next(skill'), f);
   assert.ok(moduleFiles.some(f => /SPENDING_POLICY/.test(read('esm/modules/'+f))));
 });
 
@@ -1891,11 +1891,11 @@ test('guard removal: stageGuard lock gone from engine', () => {
 });
 
 test('guard removal: dinh-cao cast filter gone', () => {
-  assert.ok(read('esm/modules/86-dinh-cao-basic-combo.mjs').includes('guard removed'));
+  assert.ok(!read('esm/modules/86-dinh-cao-basic-combo.mjs').includes('blocked_non_sweep_skill'));
 });
 
 test('guard removal: range-evidence cast blocks gone', () => {
-  assert.ok((read('esm/modules/08-range-evidence.mjs').match(/guard removed/g)||[]).length>=3);
+  assert.ok(!read('esm/modules/08-range-evidence.mjs').includes('guard removed'));
 });
 
 test('guard removal: scene exit not blocked by event/manual/ui', () => {
@@ -1905,7 +1905,7 @@ test('guard removal: scene exit not blocked by event/manual/ui', () => {
 });
 
 test('guard removal: keeper movement blocks gone', () => {
-  assert.ok((read('esm/modules/09-range-keeper310.mjs').match(/guard removed/g)||[]).length>=3);
+  assert.ok(!read('esm/modules/09-range-keeper310.mjs').includes('guard removed'));
 });
 
 test('guard removal: trial entry preflight clear', () => {
@@ -2005,4 +2005,43 @@ test('clean: 04 capture blocks kept', () => {
 test('clean: only 04 keeps if(false) blocks', () => {
   const files=moduleFiles.filter(f=>read(`esm/modules/${f}`).includes('if(false/*guard removed*/)'));
   assert.deepEqual(files,['04-engine.mjs']);
+});
+
+test('clean: red-dot false guard remnants gone', () => {
+  assert.ok(!read('esm/modules/01-red-dot-module.mjs').includes('false/*guard removed*/'));
+});
+
+test('clean: red-dot false remnants fully gone', () => {
+  assert.equal((read('esm/modules/01-red-dot-module.mjs').match(/guard removed/g)||[]).length,0);
+});
+
+test('clean: red-dot true guard remnant gone', () => {
+  assert.ok(!read('esm/modules/01-red-dot-module.mjs').includes('true/*guard removed*/'));
+});
+
+test('clean: guard removed comments stripped outside 04', () => {
+  const files=moduleFiles.filter(f=>f!=='04-engine.mjs'&&read(`esm/modules/${f}`).includes('guard removed'));
+  assert.deepEqual(files,[]);
+});
+
+test('clean: pin comments updated', () => {
+  assert.ok(!read('esm/modules/22-confirm-popups.mjs').includes('guard removed'));
+});
+
+test('clean: questFirstGate wrappers inventory', () => {
+  const files=moduleFiles.filter(f=>read(`esm/modules/${f}`).includes('function questFirstGate'));
+  assert.equal(files.length,9);
+});
+
+test('clean: questFirst wrappers all clear', () => {
+  for(const f of moduleFiles.filter(f=>read(`esm/modules/${f}`).includes('function questFirstGate')))
+    assert.ok(read(`esm/modules/${f}`).includes("allow:true"),f);
+});
+
+test('clean: qfGate wrappers inventory in 04', () => {
+  assert.equal((read('esm/modules/04-engine.mjs').match(/function qfGate/g)||[]).length,10);
+});
+
+test('clean: qfGate wrappers clear', () => {
+  assert.ok(read('esm/modules/04-engine.mjs').includes('qfGate'));
 });

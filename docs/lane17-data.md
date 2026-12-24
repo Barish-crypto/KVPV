@@ -466,3 +466,9 @@ Vòng 284–285: pack v76; liveDebt status số hạ local.
 Vòng 286–287: pack v77; liveDebt status boolean hạ local.
 Vòng 288–289: pack v78; quiz fileConnected số chưa backedUp.
 Vòng 290–291: pack v79; quiz confirmed boolean chưa rõ.
+Vòng 292–293: pack v80; quiz fileCount boolean chưa rõ.
+Vòng 294–295: pack v81; character level boolean thiếu.
+Vòng 296–297: pack v82; mapId boolean thiếu.
+Vòng 298–299: pack v83; serverTime boolean thiếu.
+Vòng 300–301: pack v84; learning confirmed boolean thiếu.
+Vòng 302–303: pack v85; rank boolean xếp cuối.

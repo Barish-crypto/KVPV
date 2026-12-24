@@ -222,11 +222,11 @@ function guardApproach(mover,role,target){
    if(isFiniteNum(recGoal)&&absNum(dWay-recGoal)<=0.001){
     ringRecoveryPasses++;return next(x,y,...rest);
    }
-   /* guard removed */return next(x,y,...rest);
+   return next(x,y,...rest);
   }
   if(safe&&farStandStill(scope)&&
      !ringRecovery()){
-   /* guard removed */return next(x,y,...rest);
+return next(x,y,...rest);
   }
   if(safe){const d=hypotNum(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d),dNext=hypotNum(numOf(x)-b.x,numOf(y)-b.y);
    // Orbit-owned waypoints are a deliberate standoff path; never block them.
@@ -234,7 +234,7 @@ function guardApproach(mover,role,target){
    // "next is not a function" and the orbit waypoint never reached native.)
    if(moveOwning())return next(x,y,...rest);
    const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
-   /* guard removed: blocked_native_approach_for_close_skill */
+
   }
   return next(x,y,...rest);
  })),"fn");

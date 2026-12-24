@@ -2294,3 +2294,74 @@ test('round294 audit: idle override', () => {
   const b = fs.readFileSync(new URL('../../live/core.cjs', import.meta.url), 'utf8');
   assert.ok(b.includes('Emulation.setIdleOverride'));
 });
+
+test('round295 audit: autoDiscardable false', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('autoDiscardable'));
+});
+
+test('round296 audit: attachConsent', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('attachConsent'));
+});
+
+test('round297 audit: desired tabs', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('desired'));
+});
+
+test('round298 audit: stall watchdog', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('stall'));
+});
+
+test('round299 audit: js dialog', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('javascriptDialog'));
+});
+
+test('round300 summary: reload decision', () => {
+  const { extensionReloadDecision } = require('../../live/ops-state.cjs');
+  assert.equal(typeof extensionReloadDecision, 'function');
+});
+
+test('round301 audit: onDisconnect', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('onDisconnect'));
+});
+
+test('round302 audit: onStartup', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('onStartup'));
+});
+
+test('round303 audit: onInstalled', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('onInstalled'));
+});
+
+test('round304 audit: onMessage', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('onMessage'));
+});
+
+test('round305 audit: tabs onRemoved', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('onRemoved'));
+});
+
+test('round306 audit: tabs onUpdated', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(!b.includes('onUpdated')); // rediscover via alarm/pump, not tabs.onUpdated
+});

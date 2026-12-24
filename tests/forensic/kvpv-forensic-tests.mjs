@@ -241,7 +241,7 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
   const tapStart = text.indexOf('function centreTapTick(');
   const tap = text.slice(tapStart, text.indexOf('function stop(', tapStart));
   assert.match(tap, /if\(r\.m\?\.running\?\.\(\)===true&&!forceExit&&!tapTimedOut\)\{/, 'centre tap defers while a native move is in flight, timeout excepted');
-  assert.match(tap, /reason\('centre_tap_native_move_in_flight'\);return true;/);
+  assert.match(tap, /setReason\('centre_tap_native_move_in_flight'\);return true;/);
   assert.ok(tap.indexOf('centre_tap_native_move_in_flight') < tap.indexOf('forceClaim?.(\'08-centre-tap\''), 'tap guard runs before claim');
 
 });

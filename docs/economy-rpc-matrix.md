@@ -1168,3 +1168,51 @@ Phù văn: phù thường.
 ## Tình huống 304
 
 Hợp thành: chưa executor.
+
+## Tình huống 305
+
+Trang bị hồn: hồn thường.
+
+## Tình huống 306
+
+Thần khí: mảnh thường.
+
+## Tình huống 307
+
+Pháp bảo thức tỉnh: Abigail quyết.
+
+## Tình huống 308
+
+Cánh: lông thường.
+
+## Tình huống 309
+
+Thú cưỡi: đan thường.
+
+## Tình huống 310
+
+Thần thú: đan thường.
+
+## Tổng kết 310 vòng
+
+Pin 54/54.
+
+## Tình huống 312
+
+Ngự thú: đan thường.
+
+## Tình huống 313
+
+Biến thân: mảnh thường.
+
+## Tình huống 314
+
+Linh thú: đan thường.
+
+## Tình huống 315
+
+Phúc oa: mảnh thường.
+
+## Tình huống 316
+
+Gia viên: nguyên liệu thường.

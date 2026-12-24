@@ -6,7 +6,7 @@ const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', impo
 // and self-resume, not stop() the always-on cast owner forever.
 test('08 tick pauses waiting_actor instead of stop on actor mismatch', () => {
   assert.doesNotMatch(src, /stop\('actor changed'\)/);
-  assert.match(src, /reason\('waiting_actor'\);tickAt\(\);return;/);
+  assert.match(src, /setReason\('waiting_actor'\);tickAt\(\);return;/);
 });
 // Init race returned with no API and no retry.
 test('08 initialize retries when actor/component keys not ready', () => {

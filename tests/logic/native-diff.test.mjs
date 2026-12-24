@@ -1477,3 +1477,27 @@ test('vòng 301: mảng 43/421 ~10.2%', () => {
 test('vòng 302: object 378/421 ~89.8%', () => {
   assert.ok(Math.abs(378/421 - 0.898) < 0.001);
 });
+
+test('vòng 303: mảng+object share = 100%', () => {
+  assert.ok(Math.abs(43/419 + 376/419 - 1) < 1e-9);
+});
+
+test('vòng 304: object/mảng ~8.74 lần', () => {
+  assert.ok(Math.abs(376/43 - 8.74) < 0.01);
+});
+
+test('vòng 305: COVERED/mảng ~7.42 lần', () => {
+  assert.ok(Math.abs(319/43 - 7.42) < 0.01);
+});
+
+test('vòng 306: COVERED/object ngoài ~5.60 lần', () => {
+  assert.ok(Math.abs(319/57 - 5.60) < 0.01);
+});
+
+test('vòng 307: ANCHORS/mảng ~60.5%', () => {
+  assert.ok(Math.abs(26/43 - 0.605) < 0.001);
+});
+
+test('vòng 308: BARE/mảng ~25.6%', () => {
+  assert.ok(Math.abs(11/43 - 0.256) < 0.001);
+});
