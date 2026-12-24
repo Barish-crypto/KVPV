@@ -71,7 +71,6 @@ export function initialize(){
 __esmLocal3=read;
 
  function priority(next){
-  if(__getKVPV3()?.hold?.())return 'timed_event';
   if(__getKVPV0()?.priority?.())return 'boss_team';
   if(next.owner?.tag)return 'scene_owner';
   if(next.daily?.job&&next.daily.job!=='rảnh'&&next.daily.job!=='ranh')

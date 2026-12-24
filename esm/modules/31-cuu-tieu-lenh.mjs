@@ -54,7 +54,6 @@ __esmLocal4=registerNativeAdapter;
 
  function tick(){
    if(!S.enabled||!own()){S.reason='waiting_own_visible_actor';return;}
-   if(__getKVPV2()?.hold?.()||__getKVPV1()?.manual===true){S.reason='yield_to_priority';return;}
    if(!S.adapter){S.reason='waiting_verified_native_adapter';return;}
    try{
      const info=S.adapter.inspect();

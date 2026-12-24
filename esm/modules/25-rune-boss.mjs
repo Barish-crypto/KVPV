@@ -74,16 +74,7 @@ export function initialize(){
   // fight, then exit/defer at safe settle/no target; never yank mid-boss.
   function questFirstGate(){
     let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:'PHU'+'_VAN'});}catch(_){g=null;}
-    if(false/*guard removed*/){
-      const out={allow:false,decision:String(g?.decision??'unknown'),
-        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
-        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
-      S.questFirstDeferred=true;S.questFirstReason=out.reason;
-      if(Date.now()-S.questFirstLogAt>=30000){S.questFirstLogAt=Date.now();
-        console.warn('[KVPV QUEST-FIRST] Phù Văn deferred:',out.reason);}
-      return out;
-    }
-    S.questFirstDeferred=false;S.questFirstReason='';
+        S.questFirstDeferred=false;S.questFirstReason='';
     return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
   }
   function liveMonsters(){

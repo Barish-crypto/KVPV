@@ -1130,7 +1130,47 @@ test('tình huống reset 05:00: status releaseTotalMs', () => {
 
 test('summary thêm reltot', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /deadtot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-now\(\)\),0\)\/60000\)\}m reltot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.releaseAt-now\(\)\),0\)\/60000\)\}m`/);
+  assert.match(fn, /deadtot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-now\(\)\),0\)\/60000\)\}m reltot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.releaseAt-now\(\)\),0\)\/60000\)\}m avgdead=/);
+});
+
+test('tình huống lease scene: status avgDeadlineMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgDeadlineMs:rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-now\(\)\),0\)\/rwItems\.length\):null,/);
+});
+
+test('summary thêm avgdead', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /reltot=\$\{Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.releaseAt-now\(\)\),0\)\/60000\)\}m avgdead=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-now\(\)\),0\)\/rwItems\.length\/60000\):'none'\}m avgrel=/);
+});
+
+test('tình huống quest kẹt: status avgReleaseMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgReleaseMs:rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.releaseAt-now\(\)\),0\)\/rwItems\.length\):null,/);
+});
+
+test('summary thêm avgrel', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgdead=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.deadlineAt-now\(\)\),0\)\/rwItems\.length\/60000\):'none'\}m avgrel=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.releaseAt-now\(\)\),0\)\/rwItems\.length\/60000\):'none'\}m medsl=/);
+});
+
+test('tình huống thí luyện mọi map: status medianSlackMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medianSlackMs:rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.slackMs-b\.slackMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.slackMs:null,/);
+});
+
+test('summary thêm medsl', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /avgrel=\$\{rwItems\.length\?Math\.round\(rwItems\.reduce\(\(a,i\)=>a\+\(i\.releaseAt-now\(\)\),0\)\/rwItems\.length\/60000\):'none'\}m medsl=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.slackMs-b\.slackMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.slackMs\/60000\):'none'\}m meddur=/);
+});
+
+test('tình huống reset 05:00: status medianDurationMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medianDurationMs:rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.durationMs-b\.durationMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.durationMs:null,/);
+});
+
+test('summary thêm meddur', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medsl=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.slackMs-b\.slackMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.slackMs\/60000\):'none'\}m meddur=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.durationMs-b\.durationMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.durationMs\/60000\):'none'\}m`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

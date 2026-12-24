@@ -31,7 +31,6 @@ function start(){
   if(alreadyResumed()&&__getKVPV0()?.tuVuotCanRun?.()===true)return __getKVPV0()?.tuVuotStatus?.()??null;
   if(W.KVPV_DESKTOP_CONTROL?.stageAllowed?.()!==true)throw Error('Tự Vượt chưa được bật trong dashboard');
   if(typeof __getKVPV0()?.tuVuotStart!=='function')throw Error('Auto Daily stage API unavailable');
-  if(__getKVPV1()?.hold?.())throw Error('A higher-priority event is active');
   if(W._Ba?._rJ?._O$?.ins?.isDead===true)throw Error('Actor is dead');
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))throw Error('Manual UI is active');
   const lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());

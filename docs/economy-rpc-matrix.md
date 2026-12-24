@@ -1120,3 +1120,51 @@ Pin 54/54.
 ## Tình huống 292
 
 Treo thưởng: không.
+
+## Tình huống 293
+
+Hộ tống: xe hiện tại.
+
+## Tình huống 294
+
+Cướp hộ tống: không.
+
+## Tình huống 295
+
+Đào khoáng: thường.
+
+## Tình huống 296
+
+Câu cá: mồi thường.
+
+## Tình huống 297
+
+Gia viên: hạt thường.
+
+## Tình huống 298
+
+Nấu ăn: thường.
+
+## Tình huống 299
+
+Luyện đan: thường.
+
+## Tình huống 300
+
+Rèn: thường.
+
+## Tổng kết 300 vòng
+
+Pin 54/54.
+
+## Tình huống 302
+
+Khảm đá: đá thường.
+
+## Tình huống 303
+
+Phù văn: phù thường.
+
+## Tình huống 304
+
+Hợp thành: chưa executor.

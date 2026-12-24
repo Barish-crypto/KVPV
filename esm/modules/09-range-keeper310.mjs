@@ -114,6 +114,9 @@ const centreTap=()=>W.KVPV_MOVE_ATTACK?.centerTap?.();
 const moveAttackStatus=()=>(W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.());
 const beginRingRecovery=()=>W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
 const moveStandStill=()=>W.KVPV_MOVE_ATTACK?.standStill?.()===true;
+const moveOwning=()=>W.KVPV_MOVE_ATTACK?.owning?.()===true;
+const moveOrbit=()=>W.KVPV_MOVE_ATTACK?.orbitActive?.()===true;
+const moveAttack=()=>W.KVPV_MOVE_ATTACK;
 prev?.stop?.();
 const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
@@ -229,7 +232,7 @@ function guardApproach(mover,role,target){
    // Orbit-owned waypoints are a deliberate standoff path; never block them.
    // (dNext, not next: `next` is the chain callback, shadowing it threw
    // "next is not a function" and the orbit waypoint never reached native.)
-   if(W.KVPV_MOVE_ATTACK?.owning?.()===true)return next(x,y,...rest);
+   if(moveOwning())return next(x,y,...rest);
    const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
    /* guard removed: blocked_native_approach_for_close_skill */
   }
@@ -308,11 +311,11 @@ function resyncAnchor(now){
 function endResyncTap(){
  if(S.resyncTap!==true)return;
  S.resyncTap=false;
- try{W.KVPV_MOVE_ATTACK?.endCenterTap?.();}catch(_){}
+ try{moveAttack()?.endCenterTap?.();}catch(_){}
 }
 function registerResyncTap(x,y){
  try{
-  const point=W.KVPV_MOVE_ATTACK?.beginCenterTap?.({x,y},C.resyncMs);
+  const point=moveAttack()?.beginCenterTap?.({x,y},C.resyncMs);
   S.resyncTap=point!=null;
  }catch(_){S.resyncTap=false;}
 }
@@ -620,8 +623,8 @@ function tick(){
  // Lease movement to the active orbit so it can circle the ring while casting;
  // the keeper then stops issuing its own waypoints instead of fighting it.
  // A lease already held by the range controller keeps its own radius.
- if(moveAttackStatus()?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,hold);
- if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){
+if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
+ if(moveOrbit()){
   // Orbit lease must not lock positioning forever either: off-band >=5s
   // with no arrival hands movement back to the keeper radial waypoint.
   if(Math.abs(d-hold)>C.farTolerance){

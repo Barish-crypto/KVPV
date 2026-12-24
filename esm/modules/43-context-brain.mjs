@@ -87,8 +87,7 @@ export function initialize(){
       try{shadowSample();}catch(_){}
       if(__getKVPV2()?.manual===true){autoPve.reason='manual_entry_policy';return autoPveStatus();}
       if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){autoPve.reason='user_ui_active';return autoPveStatus();}
-      if(false/*guard removed*/){autoPve.reason='stage_manually_paused';return autoPveStatus();}
-      if(__getKVPV4()?.ownsProgression?.()===true){autoPve.reason='red_dot_progression_owner';return autoPveStatus();}
+            if(__getKVPV4()?.ownsProgression?.()===true){autoPve.reason='red_dot_progression_owner';return autoPveStatus();}
       const questGate=farRingGate();
       if(!questGate.allow){autoPve.reason=questGate.reason;autoPve.ownedStage=false;return autoPveStatus();}
       const eventHold=__getKVPV3()?.hold?.();
@@ -2103,6 +2102,8 @@ __esmLocal2=plan;
   }catch(_){}}
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
     mount:modulePanelMount,state:modulePanelState});
+  try{const CORE=new Set(['KVPV_SKILL_PACKAGE_PLAYER','KVPV_COMPANION_COMBAT','KVPV_DAILY','KVPV_QUEST_PRIORITY','KVPV_DAILY_TRIAL','KVPV_RED_DOT_MODULE','KVPV_CONFIRM_POPUPS','KVPV_CONTEXT_BRAIN','KVPV_EVENT_PRIORITY','KVPV_BOSS_TEAM','KVPV_TQ_AUTO_CONTROL','KVPV_MAIL_AUTO','KVPV_QUICK_USE','KVPV_GUILD_BOSS','KVPV_SPENDING_POLICY','KVPV_SMELT_GUARD','KVPV_ITEM_USE_GUARD','KVPV_SCENE_ENTRY_GUARD','KVPV_BOT_MANAGER','KVPV_MODULE_PANEL']);
+  for(const n of Object.keys(W))if(n.startsWith('KVPV_')&&!CORE.has(n)){try{W[n]?.stop?.();}catch(_){}}}catch(_){}
   modulePanelMount();
   initializeAutoPve();startFarOverlay();
 

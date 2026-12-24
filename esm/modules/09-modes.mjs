@@ -160,6 +160,11 @@ export function initialize(){
   const hitrunStatus=()=>(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
   const skillPkgStatus=()=>(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
   const moveStandStill=()=>W.KVPV_MOVE_ATTACK?.standStill?.()===true;
+  const entryManual=()=>W.KVPV_ENTRY_POLICY?.manual===true;
+  const eventHold=()=>!!W.KVPV_EVENT_PRIORITY?.hold?.();
+  const docHidden=()=>W.document?.hidden===true;
+  const sceneEntryGuard=()=>W.KVPV_SCENE_ENTRY_GUARD;
+  const tqRequested=()=>(W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true;
   const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
@@ -824,7 +829,7 @@ __esmLocal10=watchMap;
     const tqNow=W.KVPV_TQ_SCOPE?.status?.();
     const bossless=tqNow?.inside===true&&numOf(tqNow?.type)===35&&
       tqNow?.stageBossMatches===false;
-    try{recovery=W.KVPV_SCENE_ENTRY_GUARD?.recover?.(reason,bossless?{bossless:true}:undefined);}
+    try{recovery=sceneEntryGuard()?.recover?.(reason,bossless?{bossless:true}:undefined);}
     catch(error){S.lastError=errStr(error);}
     const detail=strRaw(recovery?.reason??'no_recover_api');
     // A recent relogin must not turn this stage into a permanent give-up.
@@ -950,9 +955,9 @@ __esmLocal10=watchMap;
     // isInMission alone flips with every wave and can read false while the
     // actor is still parked in the same broken scene (curSceneId 2011).
     if(stageExitCheckAt>0&&stage?.isInMission!==true&&strRaw(scope.current??'')!==stageExitMap){stageExitCheckAt=0;stageExitMap='';}
-    if((W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested!==true)return false;
+    if(!tqRequested())return false;
     if(!valid()||actorDead()||now<userUiUntil())return false;
-    if(W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return false;
+    if(docHidden()||entryManual()||eventHold())return false;
     // Allow exit when stuck AND stageComplete (empty scene, finished waves) even if model.auto===true
     // This breaks the deadlock: 11-auto-tianquan sets m.auto=true, which blocked frozenStageExit
     const stageCompleteAllowExit=stuck&&stageComplete&&alive===0;
@@ -1069,7 +1074,7 @@ __esmLocal10=watchMap;
     lastFarStageExitAt=now;farExitSentKey=key;farExitSentAt=now;
     const exitReason=stageComplete?'far_stage_frozen':blind?'tq_no_boss':'tq_no_cast_stuck';
     let result=null;
-    try{result=W.KVPV_SCENE_ENTRY_GUARD?.exit?.(exitReason);}
+    try{result=sceneEntryGuard()?.exit?.(exitReason);}
     catch(error){S.lastError=errStr(error);}
     lastFarExitReason=strRaw(result?.reason??'no_exit_api');
     if(result?.ok!==true)return false;
@@ -1118,7 +1123,7 @@ __esmLocal10=watchMap;
     if(now-lastFarCastAt<FAR_NO_CAST_WATCHDOG_MS)return;
     if(now-lastFarWatchdogAt<FAR_WATCHDOG_COOLDOWN_MS)return;
     if(!valid()||actorDead()||now<userUiUntil()||
-       W.document?.hidden===true||W.KVPV_ENTRY_POLICY?.manual===true||W.KVPV_EVENT_PRIORITY?.hold?.())return;
+       docHidden()||entryManual()||eventHold())return;
     lastFarWatchdogAt=now;farWatchdogRecoveries++;
     const castReason=strRaw(st?.lastReason??''),castBlock=strRaw(st?.castBlock??'');
     // A live native target can still fail the native isValidTarget gate. Treat

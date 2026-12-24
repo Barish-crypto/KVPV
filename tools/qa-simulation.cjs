@@ -1294,6 +1294,56 @@ function classify(harness, snapshot) {
   if (/panel_preset_regrows|panel_feature_regrows|panel_tick_saved_not_running/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'panel_first_version_regrow',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Event hold invariant: insideEventMap recognises
+  // delegated maps, yieldStage no exit own map.
+  if (/event_hold_exits_own_map|inside_event_map_miss_2141|unknown_mission_exits_event_hold/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'event_hold_exits_own',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // TQ freeze invariant: wave gap hold before clear,
+  // stall recover, cast rearm, no shuttle.
+  if (/tq_freeze_wave_gap|tq_shuttle_no_target|tq_stall_no_recover2/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'tq_freeze_wave_gap',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Auto smelt invariant: rank1 independent red-dot,
+  // in-place RPC, guard kept, cold cache refresh.
+  if (/auto_smelt_not_rank1|smelt_killed_by_reddot_off|smelt_waits_safe_context/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'auto_smelt_not_running',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Panel toggle invariant: off stops timer lease,
+  // tick real, saved-off not reapply mount.
+  if (/panel_toggle_no_stop|panel_off_timer_runs|panel_saved_off_reapply/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'panel_toggle_broken',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Chien Tuyen invariant: exit TQ/default, own hold
+  // allowed, entry 2151/2152 in window.
+  if (/chien_tuyen_no_entry|frontline_own_hold_blocks|yield_stage_no_exit_tq/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'chien_tuyen_no_entry',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // All-on lag invariant: timers bounded, callback p95,
+  // no duplicate owner flood.
+  if (/all_on_timer_flood|all_on_callback_lag|all_on_duplicate_flood/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'all_on_lag_flood',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // TQ no cast invariant: cast in place >=295, rearm 15s,
+  // policy not block >15s, owner alive.
+  if (/tq_no_cast_at_ring|tq_policy_blocks_cast|tq_cast_owner_dead2/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'tq_no_cast_at_ring',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Farm stall invariant: 30s no progress heal exit,
+  // boss HP dropping never cut, casting not progress.
+  if (/farm_stall_no_heal2|stall_cuts_hp_dropping|casting_counts_progress/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'farm_stall_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Bo bai invariant: progressing farm only higher rank
+  // pulls, rest/bossETA/ui lease cannot.
+  if (/bo_bai_mandatory_rest|bo_bai_boss_eta|bo_bai_ui_lease/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'bo_bai_weak2',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Event exit invariant: delegated maps recognised,
+  // no exit <30s, hold own map.
+  if (/event_exit_1_2s|event_map_unrecognised_exit|scene_exit_unknown_event/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'event_exit_early2',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

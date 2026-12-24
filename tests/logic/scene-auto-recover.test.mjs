@@ -759,3 +759,25 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r408 audit freeze
 
 // r411 pin known
+
+// r413 pin isEvent
+
+// r414 audit isEvent
+
+// r416 pin isDefault
+
+// r417 audit isDefault
+
+// r419 pin default var
+
+// r422 pin event var
+
+// r423 audit event var
+
+// r425 pin known var
+
+// r426 audit known var
+
+// r428 pin label var
+
+// r429 audit label var

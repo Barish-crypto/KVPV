@@ -468,7 +468,7 @@ export function collectAndReport(sources = {}, options = {}) {
 // tích hợp nối runtime mà không phải đọc lại toàn bộ prototype.
 // Ví dụ được sinh bằng chính collectAndReport nên không lệch code;
 // pin test chạy lại ví dụ và đối chiếu số đếm.
-export const INTEGRATION_VERSION = 73;
+export const INTEGRATION_VERSION = 79;
 
 export function buildIntegrationPack() {
   const t = Date.parse('2026-12-20T20:00:00+07:00');
@@ -553,7 +553,7 @@ export function buildIntegrationPack() {
       ranks: 'rankDeltas — leo/tụt hạng theo module bounded 16',
       attendance: 'attendanceRate(csv) — chuyên cần từ độ phủ sổ',
       planner: 'plannerScorecard/plannerVerdict/plannerByDomain + plannerSamplesFromDecisions — cổng live planner làn 21 (mẫu confirmed, suy giảm tuổi 14d, MAE+EWMA, EV/giờ)',
-      scenarios: 'confidence + cảnh báo tình huống v68-277 + liveDebt + context 7 lớp + quiz: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
+      scenarios: 'confidence + cảnh báo tình huống v68-289 + liveDebt + context 7 lớp + quiz: trộn acc, trùng mốc/lệch giá trị, tương lai, biên reset, đảo thứ tự, power/level jump, EXP drop, tài nguyên/HP/lag âm-vượt',
       principle: 'KHÔNG CHẤP KIẾN (Abigail 2026-12-21): ngưỡng/trọng số/schema là giả thuyết đo được; bằng chứng live/test mâu thuẫn thì sửa cơ chế.',
     },
     boundaries: [
@@ -1026,7 +1026,7 @@ export function normalizeLiveDebt(liveDebt = []) {
     const label = typeof rawLabel === 'string' ? rawLabel.trim().slice(0, 200) : '';
     if (!label) continue;
     const status = item && typeof item === 'object' && item.status in rank ? item.status : 'local';
-    const since = item && typeof item === 'object' && Number.isFinite(Date.parse(item.since))
+    const since = item && typeof item === 'object' && typeof item.since === 'string' && Number.isFinite(Date.parse(item.since))
       ? new Date(Date.parse(item.since)).toISOString() : null;
     const prev = byLabel.get(label);
     if (!prev || rank[status] > rank[prev.status]) byLabel.set(label, { label, status, since });

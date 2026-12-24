@@ -129,17 +129,8 @@ __esmLocal1=validCombatProfiles;
  // next tick retries) while quest/task/daily/free red/mail is unfinished.
  function questFirstGate(){
   let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-  if(false/*guard removed*/){
-   const out={allow:false,decision:String(g?.decision??'unknown'),
-    reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
-    blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
-   questFirstDeferred=true;questFirstReason=out.reason;
-   if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
-    console.warn('[KVPV QUEST-FIRST] desktop stageAuto deferred:',out.reason);}
-   return out;
-  }
-  questFirstDeferred=false;questFirstReason='';
-  return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+    questFirstDeferred=false;questFirstReason='';
+  return {allow:true,decision:'clear',reason:String(g?.reason||'quest_first_clear')};
  }
  function liveMonsters(){
   const mo=W._Ba?._$a?._yo?.ins?.monsters;
@@ -335,7 +326,6 @@ __esmLocal10=receive;
   const history=Array.isArray(mode.history)?mode.history:[];
   const last=[...history].reverse().find(entry=>entry?.event==='STOP');
   if(!RESTART_STOP.test(String(last?.detail??'')))return false;
-  if(W.KVPV_EVENT_PRIORITY?.hold?.())return false;
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
   const qf=questFirstGate();
   const finishing=String(scope?.kind??'')==='THIEN'+'_QUAN'&&scope?.inside===true&&liveMonsters()>0;

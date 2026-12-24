@@ -97,6 +97,11 @@ export function initialize(){
  const playerAskAt=()=>numOf(W.KVPV_PLAYER_ASK_AT??-Infinity);
  const skillPkgRunning=()=>(W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))?.running===true;
  const recoveryStatus=()=>(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false));
+ const comboPolicy=()=>W.KVPV_COMBO_POLICY;
+ const castVerify=()=>W.KVPV_SKILL_CAST_VERIFY;
+ const sweepCommit=(a,b)=>W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(a,b)===true;
+ const sweepAbort=a=>W.KVPV_MAP_SKILL_SWEEP_ABORT?.(a);
+ const sweepCasted=a=>W.KVPV_MAP_SKILL_SWEEP_CASTED?.(a);
  const nullObj=()=>Object.create(null);
  const actor=ownActorId();
  const catalog=W.KVPV_SKILL_CATALOG;
@@ -137,7 +142,7 @@ export function initialize(){
   if(!scope?.inside||!a||!b)return {needed:true,ok:false,distance:null};
   const distance=distXY(a.x,a.y,b.x,b.y);
   // Holy proc approach is ordinary-map only; far rings stay at 305.
-  const tagGoal=hasIn(rangedKinds,kind)&&kind!=='EXPEDITION'?NaN:numOf(W.KVPV_COMBO_POLICY?.holyProcTagGoal?.(distance));
+  const tagGoal=hasIn(rangedKinds,kind)&&kind!=='EXPEDITION'?NaN:numOf(comboPolicy()?.holyProcTagGoal?.(distance));
   let goal=isFiniteNum(tagGoal)&&tagGoal>0?tagGoal:ringGoalFor(kind);
   if(kind==='EXPEDITION'&&!isFiniteNum(tagGoal)){
    goal=numOf(__getKVPV5()?.expeditionCastDistance?.(target));
@@ -438,10 +443,10 @@ __esmLocal7=recordReason;
     if(nowMs()-S.lastCastAt<askGap()){S.reason='ask_gap';return;}
     const chosen=numOf(W.KVPV_MAP_SKILL_SWEEP?.(skill,S.sweep)??-1);
     if(chosen<=0){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
-    if(W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,chosen)!==true){S.reason='sweep_not_committed';return;}
-    if(combat.target!==target){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(chosen);S.reason='target_changed_after_commit';return;}
+    if(!sweepCommit(S.sweep,chosen)){S.reason='sweep_not_committed';return;}
+    if(combat.target!==target){sweepAbort(chosen);S.reason='target_changed_after_commit';return;}
     S.checks++;S.lastNativeSelectedSkill=chosen;S.lastNativeSelectionPreview=chosen;
-    if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(chosen,target,combat,'09-combat-engine');else combat.combat(chosen);W.KVPV_MAP_SKILL_SWEEP_CASTED?.(chosen);W.KVPV_GAP_SKILL_RETREAT?.(a,target,chosen);W.KVPV_COMBO_POLICY?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
+    if(castVerify()?.cast)castVerify().cast(chosen,target,combat,'09-combat-engine');else combat.combat(chosen);sweepCasted(chosen);W.KVPV_GAP_SKILL_RETREAT?.(a,target,chosen);comboPolicy()?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
     return;
    }
    if(cooldownFinal!==false){S.reason=cooldownFinal===true?'native_cooldown':'native_cooldown_unknown';return;}
@@ -486,7 +491,7 @@ __esmLocal7=recordReason;
    if(!chosen){S.reason='no_native_ready_skill';return;}
    if(strictlyRanged&&!hasIn(confirmedRanged,chosen)&&!hasId(transformIds,chosen)){S.reason='filtered_close_range_skill';return;}
    S.checks++;
-   if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(chosen,target,combat,'09-combat-engine-transform');else combat.combat(chosen);W.KVPV_COMBO_POLICY?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
+   if(castVerify()?.cast)castVerify().cast(chosen,target,combat,'09-combat-engine-transform');else combat.combat(chosen);comboPolicy()?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
   }catch(e){S.reason='error';S.error=errStr(e);}
   finally{
    try{if(!movementOwner||!canBoostMove(moveRole))restoreMove();}

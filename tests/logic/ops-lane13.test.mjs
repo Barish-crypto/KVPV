@@ -2223,3 +2223,74 @@ test('round282 audit: host heartbeat', () => {
   const b = fs.readFileSync(new URL('../../edge-addon/native/host.cjs', import.meta.url), 'utf8');
   assert.ok(b.includes('heartbeat'));
 });
+
+test('round283 audit: checkGit', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/native/host.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('checkGit'));
+});
+
+test('round284 audit: emitFull', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/native/host.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('emitFull'));
+});
+
+test('round285 audit: background alarms', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('alarms'));
+});
+
+test('round286 audit: background debugger', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('debugger'));
+});
+
+test('round287 audit: connectNative', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('connectNative'));
+});
+
+test('round288 audit: background storage', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('storage.local'));
+});
+
+test('round289 audit: badge text', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('setBadgeText'));
+});
+
+test('round290 summary: health summary', () => {
+  const { opsHealthSummary } = require('../../live/ops-state.cjs');
+  assert.equal(typeof opsHealthSummary, 'function');
+});
+
+test('round291 audit: runtime reload', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('runtime.reload'));
+});
+
+test('round292 audit: page reload', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('Page.reload'));
+});
+
+test('round293 audit: keepAwake lifecycle', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../live/core.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('Page.setWebLifecycleState'));
+});
+
+test('round294 audit: idle override', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../live/core.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('Emulation.setIdleOverride'));
+});

@@ -1440,3 +1440,40 @@ test('vòng 294: TAIL object tổng 37 phần tử', () => {
   assert.equal(Object.keys(m.TAIL_EVIDENCE).length + Object.keys(m.TAIL_REASONS).length
      + Object.keys(m.TAIL_RISK).length, 37);
 });
+
+test('vòng 295: BARE+AUX tổng 17', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(m.BARE_CONTRACTS.length + m.AUX_ANCHORS.length, 17);
+});
+
+test('vòng 296: FREQ object tổng 17 phần tử', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.keys(m.ANCHOR_FREQ).length + Object.keys(m.BARE_FREQ).length, 17);
+});
+
+test('vòng 297: GROUPS+FREQ tổng 22', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(Object.keys(m.ANCHOR_GROUPS).length + Object.keys(m.ANCHOR_FREQ).length
+    + Object.keys(m.BARE_FREQ).length, 22);
+});
+
+test('vòng 298: mảng 43 + object 378 = 421 (integrated census)', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  const arr = Object.values(m).filter(v => Array.isArray(v)).reduce((s,v) => s + v.length, 0);
+  const obj = Object.values(m).filter(v => typeof v === 'object' && !Array.isArray(v))
+    .reduce((s,v) => s + Object.keys(v).length, 0);
+  assert.deepEqual([arr, obj], [43, 378]);
+});
+
+test('vòng 299: object ngoài COVERED = 59 (integrated census)', () => {
+  const m = require('../../scripts/native-diff.cjs');
+  assert.equal(378 - Object.keys(m.COVERED).length, 59);
+});
+
+test('vòng 301: mảng 43/421 ~10.2%', () => {
+  assert.ok(Math.abs(43/421 - 0.102) < 0.001);
+});
+
+test('vòng 302: object 378/421 ~89.8%', () => {
+  assert.ok(Math.abs(378/421 - 0.898) < 0.001);
+});

@@ -146,7 +146,7 @@ test('transform adopts a late actor, dedupes native rows, and checks TQ scope', 
   globalThis.KVPV_SKILL_PACKAGE_PLAYER.sync = () => { throw new Error('package sync boom'); };
   assert.doesNotThrow(() => intervals[0].fn(), 'a throwing package sync must not kill the transform tick');
   assert.match(api.status().lastError, /package sync boom/);
-  assert.deepEqual(api.status().activationStats, { owner: 'transform', lane: 'transform', kind: 'activation', requests: 0, confirmed: 0, ackTimeouts: 0, rate: null, grade: 'ok' });
+  assert.deepEqual(api.status().activationStats, { owner: 'transform', lane: 'transform', kind: 'activation', version: 1, requests: 0, confirmed: 0, ackTimeouts: 0, rate: null, grade: 'ok' });
   api.stop();
 });
 
@@ -476,7 +476,7 @@ test('low confirm-rate skill is deprioritized when alternative exists', async ()
   const before = calls.length;
   api.sync(false); advance(10000); api.sync(false);
   assert.ok(!calls.slice(before).includes(9201), 'pick avoids low-rate 9201');
-  assert.deepEqual(api.status().approachStats.pet, { kind: 'approachStats', lane: 'pet', moves: 0, throttled: 0, moverRunning: 0, timeouts: 0, effectiveMaxWaitMs: 3000 });
+  assert.deepEqual(api.status().approachStats.pet, { kind: 'approachStats', lane: 'pet', version: 1, moves: 0, throttled: 0, moverRunning: 0, timeouts: 0, effectiveMaxWaitMs: 3000 });
 });
 
 test('skillStats decay on scene change lets deprioritized skill recover', async () => {
@@ -537,7 +537,7 @@ test('remainingWork fields for planner', async () => {
 });
 
 test('transform remainingWork source pin', () => {
-  assert.match(transformSrc, /remainingWork:\[\{key:'transform',lane:'transform',kind:'remainingWork',rank:20/);
+  assert.match(transformSrc, /remainingWork:\[\{key:'transform',lane:'transform',kind:'remainingWork',version:1,rank:20/);
   assert.match(transformSrc, /owner:'transform'/);
   assert.match(transformSrc, /actionable:!/);
 });
@@ -778,7 +778,7 @@ test('transform summary grade2 pin', () => {
 
 test('contextDiag summary grade pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',silent:.*healthy:.*grade:\['pet'/);
+  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',version:1,silent:.*healthy:.*grade:\['pet'/);
 });
 
 test('laneHealth grade pin', () => {
@@ -802,12 +802,12 @@ test('transform remainingWork grade pin', () => {
 
 test('contextDiag summary healthy pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',silent:.*healthy:!\['pet'/);
+  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',version:1,silent:.*healthy:!\['pet'/);
 });
 
 test('laneHealth healthy pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,silent,healthy:worst\[1\]>=60/);
+  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,schema:1,silent,healthy:worst\[1\]>=60/);
 });
 
 test('approachSummary healthy pin', () => {
@@ -826,7 +826,7 @@ test('transform remainingWork healthy pin', () => {
 
 test('contextDiag summary silent pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',silent:\['pet'/);
+  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',version:1,silent:\['pet'/);
 });
 
 test('laneHealth silent pin', () => {
@@ -841,16 +841,16 @@ test('approachSummary silent pin', () => {
 
 test('remainingWork lane pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /lane:k,kind:'remainingWork',rank:20/);
+  assert.match(src, /lane:k,kind:'remainingWork',version:1,rank:20/);
 });
 
 test('transform remainingWork lane pin', () => {
-  assert.match(transformSrc, /lane:'transform',kind:'remainingWork',rank:20/);
+  assert.match(transformSrc, /lane:'transform',kind:'remainingWork',version:1,rank:20/);
 });
 
 test('status summary silent pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,silent,healthy:worst/);
+  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,schema:1,silent,healthy:worst/);
 });
 
 test('approachSummary owner pin', () => {
@@ -860,7 +860,7 @@ test('approachSummary owner pin', () => {
 
 test('contextDiag summary owner pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',silent:\['pet'/);
+  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',version:1,silent:\['pet'/);
 });
 
 test('laneHealth owner pin', () => {
@@ -873,12 +873,12 @@ test('transform summary owner pin', () => {
 });
 
 test('activationStats owner pin', () => {
-  assert.match(transformSrc, /activationStats:\{owner:'transform',lane:'transform',kind:'activation',requests:/);
+  assert.match(transformSrc, /activationStats:\{owner:'transform',lane:'transform',kind:'activation',version:1,requests:/);
 });
 
 test('status summary owner pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,silent,healthy:worst/);
+  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,schema:1,silent,healthy:worst/);
 });
 
 test('transform summary lane pin', () => {
@@ -886,7 +886,7 @@ test('transform summary lane pin', () => {
 });
 
 test('activationStats lane pin', () => {
-  assert.match(transformSrc, /activationStats:\{owner:'transform',lane:'transform',kind:'activation',requests:/);
+  assert.match(transformSrc, /activationStats:\{owner:'transform',lane:'transform',kind:'activation',version:1,requests:/);
 });
 
 test('approachSummary lane pin', () => {
@@ -901,17 +901,17 @@ test('laneHealth lane pin', () => {
 
 test('status summary lane pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',silent:/);
+  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',version:1,silent:/);
 });
 
 test('contextDiag summary kind pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',silent:/);
+  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',version:1,silent:/);
 });
 
 test('status summary kind pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,silent,healthy:/);
+  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,schema:1,silent,healthy:/);
 });
 
 test('approachSummary kind pin', () => {
@@ -929,26 +929,26 @@ test('transform summary kind pin', () => {
 });
 
 test('activationStats kind pin', () => {
-  assert.match(transformSrc, /activationStats:\{owner:'transform',lane:'transform',kind:'activation',requests:/);
+  assert.match(transformSrc, /activationStats:\{owner:'transform',lane:'transform',kind:'activation',version:1,requests:/);
 });
 
 test('transform remainingWork kind pin', () => {
-  assert.match(transformSrc, /remainingWork:\[\{key:'transform',lane:'transform',kind:'remainingWork',rank:/);
+  assert.match(transformSrc, /remainingWork:\[\{key:'transform',lane:'transform',kind:'remainingWork',version:1,rank:/);
 });
 
 test('companion remainingWork kind pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /\{key:'companion:'\+k,lane:k,kind:'remainingWork',rank:20/);
+  assert.match(src, /\{key:'companion:'\+k,lane:k,kind:'remainingWork',version:1,rank:20/);
 });
 
 test('approachStats kind pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /approachStats:Object\.fromEntries\(\['pet','fuwa'\]\.map\(k=>\[k,\{kind:'approachStats',lane:k,moves:/);
+  assert.match(src, /approachStats:Object\.fromEntries\(\['pet','fuwa'\]\.map\(k=>\[k,\{kind:'approachStats',lane:k,version:1,moves:/);
 });
 
 test('status summary version pin', () => {
   const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
-  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,silent,/);
+  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,schema:1,silent,/);
 });
 
 test('approachSummary version pin', () => {
@@ -963,4 +963,32 @@ test('laneHealth version pin', () => {
 
 test('transform summary version pin', () => {
   assert.match(transformSrc, /summary:\{owner:'transform',lane:'transform',kind:'transform',version:1,healthy:/);
+});
+
+test('activationStats version pin', () => {
+  assert.match(transformSrc, /activationStats:\{owner:'transform',lane:'transform',kind:'activation',version:1,requests:/);
+});
+
+test('transform remainingWork version pin', () => {
+  assert.match(transformSrc, /remainingWork:\[\{key:'transform',lane:'transform',kind:'remainingWork',version:1,rank:/);
+});
+
+test('companion remainingWork version pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /\{key:'companion:'\+k,lane:k,kind:'remainingWork',version:1,rank:20/);
+});
+
+test('approachStats version pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /\{kind:'approachStats',lane:k,version:1,moves:/);
+});
+
+test('contextDiag summary version pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /summary:\{owner:'companion',lane:'companion',kind:'contextDiag',version:1,silent:/);
+});
+
+test('status summary schema pin', () => {
+  const src = readFileSync(new URL('../../esm/modules/50-companion-combat.mjs', import.meta.url), 'utf8');
+  assert.match(src, /return \{owner:'companion',lane:'companion',kind:'status',version:1,schema:1,silent,/);
 });

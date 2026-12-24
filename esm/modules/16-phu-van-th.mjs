@@ -30,17 +30,8 @@ export function initialize(){
   let questFirstLogAt=0;
   function questFirstGate(){
     let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:'PHU'+'_VAN'});}catch(_){g=null;}
-    if(false/*guard removed*/){
-      const out={allow:false,decision:String(g?.decision??'unknown'),
-        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
-        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
-      W.__KVPV_PHUVAN_QUEST_FIRST={deferred:true,reason:out.reason,decision:out.decision,at:Date.now()};
-      if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
-        console.warn('[KVPV QUEST-FIRST] Phù Văn profile deferred:',out.reason);}
-      return out;
-    }
-    W.__KVPV_PHUVAN_QUEST_FIRST={deferred:false,reason:'',decision:'clear',at:Date.now()};
-    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+        W.__KVPV_PHUVAN_QUEST_FIRST={deferred:false,reason:'',decision:'clear',at:Date.now()};
+    return {allow:true,decision:'clear',reason:String(g?.reason||'quest_first_clear')};
   }
   function liveMonsters(){
     const mo=W._Ba?._$a?._yo?.ins?.monsters;

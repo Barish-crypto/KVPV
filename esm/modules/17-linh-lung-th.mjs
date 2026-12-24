@@ -66,17 +66,8 @@ export function initialize(){
   }
   function questFirstGate(){
     let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:'LINH'+'_LUNG'});}catch(_){g=null;}
-    if(false/*guard removed*/){
-      const out={allow:false,decision:String(g?.decision??'unknown'),
-        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
-        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
-      questFirstDeferred=true;questFirstReason=out.reason;lastAutoBlocked=out.reason;
-      if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
-        console.warn('[KVPV QUEST-FIRST] Linh Lung tower deferred:',out.reason);}
-      return out;
-    }
-    questFirstDeferred=false;questFirstReason='';
-    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear')};
+        questFirstDeferred=false;questFirstReason='';
+    return {allow:true,decision:'clear',reason:String(g?.reason||'quest_first_clear')};
   }
   function liveMonsters(){
     const mo=W._Ba?._$a?._yo?.ins?.monsters;

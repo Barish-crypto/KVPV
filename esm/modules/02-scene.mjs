@@ -494,17 +494,8 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
     if(typeof questGate!=='function')return {allow:true,decision:'clear',reason:'quest_first_not_injected'};
     let g=null;
     try{g=questGate();}catch(_){g=null;}
-    if(false/*guard removed*/){
-      const out={allow:false,decision:String(g?.decision??'unknown'),
-        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
-        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
-      lastQuestFirst=out;
-      if(now()-lastQuestFirstLogAt>=30000){lastQuestFirstLogAt=now();
-        try{console.warn('[KVPV QUEST-FIRST] stage-auto true denied:',out.reason);}catch(_){}}
-      return out;
-    }
-    lastQuestFirst={allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear'),
-      blocking:g.blocking??null,deferred:g.deferred??null,excluded:g.excluded??null};
+        lastQuestFirst={allow:true,decision:'clear',reason:String(g?.reason||'quest_first_clear'),
+      blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
     return lastQuestFirst;
   }
   function clearNativeRetry(){
@@ -1591,8 +1582,6 @@ export function initialize(){
       if((FAR_RING_KINDS.has(farScope?.kind)&&farScope?.inside===true)||
          FAR_RING_KINDS.has(farScope?.effectiveKind)){
         let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-        if(false/*guard removed*/)
-          return {ok:false,reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable'))};
       }
       const controller=W._Ba?._sst?._Cht?.inst;
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
@@ -1784,8 +1773,6 @@ export function initialize(){
         noTouchState.farKey=farKind+'/'+base.map;noTouchState.farSince=nowMs;}
       const farAgeMs=nowMs-(noTouchState.farSince||nowMs);base.farAgeMs=farAgeMs;
       let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-      if(false/*guard removed*/)
-        return {...base,action:'exit_quest_first',farAgeMs,reason:String(g.reason||'quest_first_unfinished_quest')};
     }else{noTouchState.farKey=null;noTouchState.farSince=0;}
     // Strange/unknown mission map with no owner (live log 2026-12-20:
     // map 2412 type 64, OTHER_MAP, ReqEnterSceneReply 133082, bot sat
@@ -1953,14 +1940,14 @@ export function initialize(){
     15:'tien_phu',22:'dao_nguyen',49:'unknown_mission_type49',
     64:'unknown_mission_type64',50:'war_repeat_tile',74:'expedition',17:'hong_hoang',42:'vinh_du',16:'tien_ton',14:'dinh_cao',71:'thien_the',44:'lanh_dia'});
   function sceneLabel(map,cfgType){
-    const id=Number(map),type=cfgType===undefined||cfgType===null?null:Number(cfgType);
+    const id=Number(map),type=cfgType===undefined||cfgType===null?null:Number(cfgType),isDef=id>=2990&&id<=2998&&type===35,isEv=EVENT_MAPS.has(id),known=Object.hasOwn(KNOWN_SCENE_LABELS,id)||isEv||isDef,label=isDef?'Map mặc định #'+id+' type35':KNOWN_SCENE_LABELS[id]??(id?'unknown_scene_'+id+'_type_'+(type??'unknown'):null);
     return {map:id||null,cfgType:type,
-      label:id>=2990&&id<=2998&&type===35?'Map mặc định #'+id+' type35':KNOWN_SCENE_LABELS[id]??(id?'unknown_scene_'+id+'_type_'+(type??'unknown'):null),
+      label,
       kind:SCENE_KIND_BY_TYPE[type]??(type===null?'unknown':'unknown_type'+type),
-      known:Object.hasOwn(KNOWN_SCENE_LABELS,id)||EVENT_MAPS.has(id)||(id>=2990&&id<=2998&&type===35)};
+      known,isEvent:isEv,isDefault:isDef};
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,exemptTypes:Object.freeze([...UNKNOWN_EXIT_EXEMPT_TYPES]),eventMaps:Object.freeze([...EVENT_MAPS]),autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:410,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,exemptTypes:Object.freeze([...UNKNOWN_EXIT_EXEMPT_TYPES]),eventMaps:Object.freeze([...EVENT_MAPS]),autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:420,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0,label:o.label??null,farLabel:o.farLabel??null,dispatcherSummary:o.dispatcherSummary??null,dispatcherFlapping:!!o.dispatcherFlapping,dispatcherDampBonus:o.dispatcherDampBonus||0,dispatcherDecayed:!!o.dispatcherDecayed});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

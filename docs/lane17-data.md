@@ -460,3 +460,9 @@ Vòng 272–273: pack v70; label số bị loại.
 Vòng 274–275: pack v71; noTouch số bị loại.
 Vòng 276–277: pack v72; liveDebt label số bị loại (sửa thật).
 Vòng 278–279: pack v73; liveDebt số trần bị loại.
+Vòng 280–281: pack v74; liveDebt since số chưa rõ (sửa thật).
+Vòng 282–283: pack v75; liveDebt since boolean chưa rõ.
+Vòng 284–285: pack v76; liveDebt status số hạ local.
+Vòng 286–287: pack v77; liveDebt status boolean hạ local.
+Vòng 288–289: pack v78; quiz fileConnected số chưa backedUp.
+Vòng 290–291: pack v79; quiz confirmed boolean chưa rõ.

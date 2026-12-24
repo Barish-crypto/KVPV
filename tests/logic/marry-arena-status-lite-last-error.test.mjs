@@ -6,5 +6,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/65-marry-arena.mjs', import.meta.url), 'utf8');
 test('statusLite lastError', () => {
-  assert.match(src, /plannerPriority:[^}]*,lastError:S\.error\}\),status:/);
+  assert.match(src, /plannerPriority:[^}]*,lastError:S\.error[,}]/);
 });

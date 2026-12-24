@@ -852,9 +852,15 @@ export function initialize(){
   }
   // Temporary melee/dodge trial. Every far-ring gate reads the shared toggle
   // (or the raw flag in standalone mode) so no controller is left behind.
-  function farStandoffOff(){return (W.KVPV_FAR_STANDOFF?.off??(W.__KVPV_FAR_STANDOFF_OFF===true))===true;}
-  function farRingMin(){return numOf(W.KVPV_FAR_STANDOFF?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
-  function farRingMax(){return numOf(W.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
+  function farStandoff(){return W.KVPV_FAR_STANDOFF;}
+  function moveAttack(){return W.KVPV_MOVE_ATTACK;}
+  function castVerify(){return W.KVPV_SKILL_CAST_VERIFY;}
+  function thCooldownZero(){return W.KVPV_TH_COOLDOWN_ZERO===true;}
+  function transformApi(){return W.KVPV_TRANSFORM10;}
+  function playerAskAt(){return numOf(W.KVPV_PLAYER_ASK_AT??-Infinity);}
+  function farStandoffOff(){return (farStandoff()?.off??(W.__KVPV_FAR_STANDOFF_OFF===true))===true;}
+  function farRingMin(){return numOf(farStandoff()?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
+  function farRingMax(){return numOf(farStandoff()?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
   const FAR_RING_SCOPES=freezeObj(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   function isFarRingKind(kind){const k=strOf(kind);
     return k==='THIEN'+'_QUAN'||k==='LINH'+'_LUNG'||k==='PHU'+'_VAN';}
@@ -959,7 +965,7 @@ export function initialize(){
   const towerBasicScope=__captureESMFunction((()=>isTowerKind(currentFarKind())),"towerBasicScope");
   // All three far-ring scopes now use the fixed-waypoint/cast-band split that
   // Thiên Quan introduced, so standing still also applies to Linh Lung / Phù Văn.
-  const tqStandStill=__captureESMFunction(((__k)=>isFarRingKind(__k??currentFarKind())&&W.KVPV_MOVE_ATTACK?.standStill?.()===true),"tqStandStill");
+  const tqStandStill=__captureESMFunction(((__k)=>isFarRingKind(__k??currentFarKind())&&moveAttack()?.standStill?.()===true),"tqStandStill");
   const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&scopeStatus()?.kind===STAGE_KIND)),"tqDistanceOnly");
   const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=numOf(p?.distance);return p?.enabled===false&&scopeStatus()?.kind===STAGE_KIND&&isFiniteNum(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
   const stageOcc=__captureESMFunction((__esmLocal37=((kind=strOf(scopeStatus()?.kind))=>{if(kind===TOWER_KIND||kind===RUNE_KIND||kind==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?numOf(prop(t,'occ')):null;}try{const lv=numOf(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?numOf(W._ft._h$.ins.occ(c,lv)):NaN;return isSafeInt(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
@@ -977,7 +983,7 @@ export function initialize(){
   // offset and no clamp may move it (the old CFG.min+4 clamp forced 309).
   function farGoalForCurrent(){
     const kind=currentFarKind();
-    return numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(farStandoffOff()?FAR_MELEE_GOAL:FAR_RING_GOAL));
+    return numOf(farStandoff()?.goalFor?.(kind)??(farStandoffOff()?FAR_MELEE_GOAL:FAR_RING_GOAL));
   }
   const farRingGoal=__captureESMFunction((()=>farStandoffOff()?FAR_MELEE_GOAL:farGoalForCurrent()),"farRingGoal");
 
@@ -1797,8 +1803,8 @@ __esmLocal126=attachDispatch;
     const pending={id:numOf(args[0]),targetId:identity(self.target),signaled:false,events:[]};dispatch.pending=pending;dispatch.calls++;
 
     try{
-      return W.KVPV_SKILL_CAST_VERIFY?.track
-        ? W.KVPV_SKILL_CAST_VERIFY.track(pending.id,self.target,()=>animationCall(native,self,args),'08-range-evidence')
+      return castVerify()?.track
+        ? castVerify().track(pending.id,self.target,()=>animationCall(native,self,args),'08-range-evidence')
         : animationCall(native,self,args);
     }finally{
 
@@ -1965,7 +1971,7 @@ __esmLocal157=candidate;
     }
     // OFF by default since 2026-12-14; only an explicit `true` (console A/B)
     // zeroes the rows. The real rows stay readable for thCooldownLeft().
-    if(W.KVPV_TH_COOLDOWN_ZERO!==true)return;
+    if(!thCooldownZero())return;
     // Do NOT write Date.now() into row[1]. thCooldownLeft() treats a past due
     // stamp as "we cast this at <stamp>" and applies TH_MIN_DUR_MS (7 s) when
     // row[2] carries no duration, so a per-tick now stamp made every Tuyet Hoc
@@ -2211,7 +2217,7 @@ __esmLocal175=tqActiveExtraIds;
     // KVPV_SKILL_PACKAGE_PLAYER.thGate {readyCount:0, minDurMs:7000, thRealDur:null} while
     // every row read [id,~1000,0]; thReadyCount 0 means the sweep had no ult to
     // offer at all. One switch, both halves.
-    if(W.KVPV_TH_COOLDOWN_ZERO===true)return 0;
+    if(thCooldownZero())return 0;
     return nonNeg(castAt+durEff-now);
   }
   function thReadyGate(rows,now){
@@ -2381,7 +2387,7 @@ __esmLocal175=tqActiveExtraIds;
     if(tqStandStill()){gapRetreat.until=0;return false;}
     if(!gapRetreat.until||nowMs()>gapRetreat.until){gapRetreat.until=0;return false;}
     const d=gapDistance(),goal=farRetreatGoal(),close=farRingBoss()?farRingMin():300;
-    if(W.KVPV_MOVE_ATTACK?.allow?.(d,goal)===true){gapRetreat.until=0;W.KVPV_MOVE_ATTACK?.hold?.();return false;}
+    if(moveAttack()?.allow?.(d,goal)===true){gapRetreat.until=0;moveAttack()?.hold?.();return false;}
     if(isFiniteNum(d)&&d<close)gapRetreat.sawClose=true;
     if(nowMs()-gapRetreat.armed<400)return true;
     const settle=farRingBoss()&&!farStandoffOff()?FAR_SETTLE_EPSILON:8;
@@ -2441,7 +2447,7 @@ __esmLocal175=tqActiveExtraIds;
   function guardedNative(native,ctx,args){
     const now=nowMs();
     const reserved=W.KVPV_PLAYER_ASK_OPEN===true;
-    if(!reserved&&playerAskDepth===0&&now-numOf(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap())return -1;
+    if(!reserved&&playerAskDepth===0&&now-playerAskAt()<askGap())return -1;
     if(!reserved&&playerAskDepth===0)W.KVPV_PLAYER_ASK_AT=now;
     playerAskDepth++;
     try{
@@ -2449,8 +2455,8 @@ __esmLocal175=tqActiveExtraIds;
       return applyFn(native,ctx,pass);
     }finally{playerAskDepth--;}
   }
-  function formTransformed(){const api=W.KVPV_TRANSFORM10;return api?.isEnabled?.()===true&&api?.transformed?.()===true;}
-  function formSkillId(id){return formTransformed()&&W.KVPV_TRANSFORM10?.has?.(numOf(id))===true;}
+  function formTransformed(){const api=transformApi();return api?.isEnabled?.()===true&&api?.transformed?.()===true;}
+  function formSkillId(id){return formTransformed()&&transformApi()?.has?.(numOf(id))===true;}
   W.KVPV_FORM_SKILL=formSkillId;
   // Strongest PvE combo: order basic skills by confirmed damage when available,
   // otherwise by the observed single-target preference 8005>8004>8002>8003>8001, then jump 8006.
@@ -3220,7 +3226,7 @@ __esmLocal175=tqActiveExtraIds;
     comboCaptureRows(selector);
     if(formTransformed()){
       if(pace.pending&&formSkillId(pace.pending.id)&&now-pace.pending.at<=askDedupe())return pace.pending.id;
-      if(now-numOf(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap())return -1;
+      if(now-playerAskAt()<askGap())return -1;
       const model=W._Ba?._s3?._ZJ?.ins?.getTransformingSkills?.();
       const variety=tqSkillVariety;
       const rows=[];
@@ -3815,7 +3821,7 @@ __esmLocal175=tqActiveExtraIds;
   const skillDown=newSet();
   const hotkeySweep={pending:null,lastAt:0};
   function resolveSkillByCode(code){
-    const formSkills=W.KVPV_TRANSFORM10?.transformed?.()===true?(W.KVPV_TRANSFORM10.skills?.()||[]):[];
+    const formSkills=transformApi()?.transformed?.()===true?(transformApi().skills?.()||[]):[];
     if(lenOf(formSkills)){
       const index=code==='KeyQ'?lenOf(formSkills)-1:numOf(strRaw(code).slice(-1))-1;
       const id=numOf(formSkills[index]?.id);
@@ -3834,7 +3840,7 @@ __esmLocal175=tqActiveExtraIds;
   // currently offering (form skills while transformed, otherwise a live row),
   // so a stale or invented id cannot be forced through the native selector.
   function resolveSkillById(skillId){
-    const formSkills=W.KVPV_TRANSFORM10?.transformed?.()===true?(W.KVPV_TRANSFORM10.skills?.()||[]):[];
+    const formSkills=transformApi()?.transformed?.()===true?(transformApi().skills?.()||[]):[];
     if(lenOf(formSkills))return hasSkillId(formSkills,skillId)?{id:skillId,form:true}:null;
     const s=role().s,rows=concatRows(s?._rtt,s?._wet);
     if(!hasRowId(rows,skillId))return null;
@@ -3892,7 +3898,7 @@ __esmLocal175=tqActiveExtraIds;
     W.__KVPV_MANUAL_ASK_AT=now;W.__KVPV_PLAYER_ASK_AT=now;
     hotkeyState.lastAt=now;hotkeyState.lastSkill=picked.id;hotkeyState.sent++;hotkeyState.reason='cast_'+picked.id;hotkeyState.lastVia=via;
     try{
-      if(picked.form&&W.KVPV_TRANSFORM10?.cast)W.KVPV_TRANSFORM10.cast(r.c,picked.id);
+      if(picked.form&&transformApi()?.cast)transformApi().cast(r.c,picked.id);
       else if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(picked.id,target,r.c,'08-skill-hotkey');
       else r.c.combat(picked.id);
       thAnimConfirm(picked.id);
@@ -4075,7 +4081,7 @@ __esmLocal175=tqActiveExtraIds;
       }
       return {enabled:hotkeyState.enabled,keys:hotkeyState.keyEnabled,auto:autoState.on,autoIntervalMs:autoState.intervalMs,autoAttempts:autoState.attempts,gapMs:hotkeyState.gapMs};
     },
-    status(){return mergeObj(hotkeyState,{auto:mergeObj(autoState,{timer:autoState.timer!==null}),heldSkills:copyList(skillDown),map:copyObj(HOTKEY_MAP),manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:W.KVPV_TRANSFORM10?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; keyboard off by default (configure({keys:true})); no WSAD movement binding'});}
+    status(){return mergeObj(hotkeyState,{auto:mergeObj(autoState,{timer:autoState.timer!==null}),heldSkills:copyList(skillDown),map:copyObj(HOTKEY_MAP),manualLane:W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.manual??null,transformed:transformApi()?.transformed?.()===true,note:'API trigger: press("Digit1".."Digit5"|"KeyQ") or cast(id); configure({auto:true}) lets the same chain fire itself every autoIntervalMs; keyboard off by default (configure({keys:true})); no WSAD movement binding'});}
   });
   function setTianQuanMpackExtras(enabled=true){
     tqMpack.enabled=enabled===true;
@@ -4824,7 +4830,7 @@ __esmLocal237=fastCast;
       reason('dungeon_finish_waiting_basic_ready');return false;
     }
     const id=numOf(learned[ST.finishCursor%lenOf(learned)][0]);
-    if(nowMs()-numOf(W.KVPV_PLAYER_ASK_AT??-Infinity)<askGap()){reason('dungeon_finish_waiting_pace');return false;}
+    if(nowMs()-playerAskAt()<askGap()){reason('dungeon_finish_waiting_pace');return false;}
     // Claim first: losing the lane must not burn the shared ask window.
     if(!castBudgetOk(false)){reason('cast_rate_cap');return false;}
     if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){reason('combat_dispatch_wait');return true;}
@@ -6717,7 +6723,7 @@ __esmLocal299=status;
       // window, thRealDur the client's own cooldown length captured before we
       // zeroed it -- that last one is the proof for "is the backoff capped
       // correctly", and the only field that can contradict our readyCount.
-      cooldownZero:W.KVPV_TH_COOLDOWN_ZERO===true,
+      cooldownZero:thCooldownZero(),
       thRejectBaseMs:thRejectBaseMs(),thRejectHeld:num0(ST.thRejectHeld),thSelfHeld:num0(ST.thSelfHeld),
       thRejectLevelById:copyObj(ST.thRejectLevel),
       thColdSkips:num0(ST.thColdSkips),

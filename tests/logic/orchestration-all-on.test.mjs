@@ -646,8 +646,8 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  // 05:12 2026-12-24 integration: 109 ids (+5179-5196 sweep lane4; 23:12: 93)
-  assert.ok(ids.size <= 109, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  // 08:12 2026-12-24 integration: 116 ids (+5197-5201/5206/5207 sweep lane4; 05:12: 109)
+  assert.ok(ids.size <= 116, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -799,8 +799,8 @@ test('notify listener sites bounded against broadcast cap', () => {
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  // 05:12 2026-12-24: 127 sites (+16 sweep lane4; 23:12: 111)
-  assert.ok(sites <= 127, `notify.on sites ${sites}`);
+  // 08:12 2026-12-24: 134 sites (+7 sweep lane4; 05:12: 127)
+  assert.ok(sites <= 134, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -1879,7 +1879,7 @@ test('guard removal: cast filter guards gone, spend/smelt kept', () => {
 
 test('guard removal: stageGuard lock no longer blocks quest/context', () => {
   for (const f of ['29-quest-goals.mjs','43-context-brain.mjs'])
-    assert.ok(read('esm/modules/'+f).includes('false/*guard removed*/'), f);
+    assert.ok(!read('esm/modules/'+f).includes('stageGuard?.isLocked'), f);
 });
 
 test('guard removal: stageGuard lock gone from red-dot', () => {
@@ -1970,4 +1970,39 @@ test('planner: auto smelt rank 1', () => {
 
 test('planner: smelt order pins updated', () => {
   assert.ok(read('esm/modules/00-bot-manager.mjs').includes('smelt: 1'));
+});
+
+test('guard removal: event hold returns trimmed', () => {
+  assert.ok(!read('esm/modules/79-mathan-rage.mjs').includes("S.reason='event_priority'"));
+});
+
+test('guard removal: resume stage hold throw gone', () => {
+  assert.ok(!read('esm/modules/62-resume-stage.mjs').includes('higher-priority event'));
+});
+
+test('manual-only far gate kept at integration (unlock vs manual-only unresolved)', () => {
+  assert.ok(read('esm/modules/43-context-brain.mjs').includes('manual_overlay_wait_exit'));
+  assert.ok(read('esm/modules/43-context-brain.mjs').includes('function farRingGate(options)'));
+});
+
+test('clean: if(false guard) blocks removed', () => {
+  const files=moduleFiles.filter(f=>read(`esm/modules/${f}`).includes('if(false/*guard removed*/)'));
+  assert.ok(files.length<=1, files.join(','));
+});
+
+test('clean: quest wrappers null-safe', () => {
+  assert.ok(read('esm/modules/11-auto-tianquan.mjs').includes('g?.reason'));
+});
+
+test('clean: unrelated g replacements reverted', () => {
+  assert.ok(!read('esm/modules/01-red-dot-module.mjs').includes('svipPending?.reason ='));
+});
+
+test('clean: 04 capture blocks kept', () => {
+  assert.ok(read('esm/modules/04-engine.mjs').includes('if(false/*guard removed*/)'));
+});
+
+test('clean: only 04 keeps if(false) blocks', () => {
+  const files=moduleFiles.filter(f=>read(`esm/modules/${f}`).includes('if(false/*guard removed*/)'));
+  assert.deepEqual(files,['04-engine.mjs']);
 });

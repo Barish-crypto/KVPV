@@ -1535,3 +1535,43 @@ test('arbitrate: smelt rank1 pulls progressing event', () => {
   const r=bm.arbitrateWork({signal:'smelt',currentKind:'event',hasTarget:true,progressAgeMs:1000});
   assert.equal(r.rank,1); assert.equal(r.action,'yield');
 });
+
+test('context: safety rank0 above smelt rank1', () => {
+  const work=[{id:'smelt',rank:35},{id:'safety',rank:0}];
+  assert.equal(bm.contextSummary({remainingWork:work}).next.id,'safety');
+});
+
+test('arbitrate: smelt does not pull safety current', () => {
+  const r=bm.arbitrateWork({signal:'smelt',currentRank:0,hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});
+
+test('context: smelt above trial', () => {
+  const work=[{id:'trial',rank:6},{id:'smelt',rank:35}];
+  assert.equal(bm.contextSummary({remainingWork:work}).next.id,'smelt');
+});
+
+test('arbitrate: trial does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'daily_trial',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.currentRank,1); assert.equal(r.action,'hold');
+});
+
+test('arbitrate: event does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'event',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});
+
+test('arbitrate: farm does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'farm_rest',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});
+
+test('arbitrate: daily does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'daily',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});
+
+test('arbitrate: quest does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'quest',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold');
+});

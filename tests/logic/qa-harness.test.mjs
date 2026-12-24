@@ -4230,3 +4230,143 @@ test('qa round262: panel first version clean is fine', () => {
     assert.ok(!kinds.includes('panel_first_version_regrow'), kinds.join(','));
   }
 });
+
+test('qa round263: event hold exits own is caught', () => {
+  for (const lastReason of ['event_hold_exits_own_map', 'inside_event_map_miss_2141', 'unknown_mission_exits_event_hold']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('event_hold_exits_own'), kinds.join(','));
+  }
+});
+
+test('qa round263: event hold stays is fine', () => {
+  for (const lastReason of ['event_hold_stays_inside', 'inside_event_map_2141', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('event_hold_exits_own'), kinds.join(','));
+  }
+});
+
+test('qa round264: tq freeze wave gap is caught', () => {
+  for (const lastReason of ['tq_freeze_wave_gap', 'tq_shuttle_no_target', 'tq_stall_no_recover2']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('tq_freeze_wave_gap'), kinds.join(','));
+  }
+});
+
+test('qa round264: tq hold recover is fine', () => {
+  for (const lastReason of ['tq_wave_gap_hold', 'tq_stall_recover', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('tq_freeze_wave_gap'), kinds.join(','));
+  }
+});
+
+test('qa round265: auto smelt not running is caught', () => {
+  for (const lastReason of ['auto_smelt_not_rank1', 'smelt_killed_by_reddot_off', 'smelt_waits_safe_context']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('auto_smelt_not_running'), kinds.join(','));
+  }
+});
+
+test('qa round265: auto smelt rank1 is fine', () => {
+  for (const lastReason of ['auto_smelt_rank1_independent', 'smelt_inplace_rpc', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('auto_smelt_not_running'), kinds.join(','));
+  }
+});
+
+test('qa round266: panel toggle broken is caught', () => {
+  for (const lastReason of ['panel_toggle_no_stop', 'panel_off_timer_runs', 'panel_saved_off_reapply']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('panel_toggle_broken'), kinds.join(','));
+  }
+});
+
+test('qa round266: panel toggle works is fine', () => {
+  for (const lastReason of ['panel_off_stops_timer', 'panel_tick_real2', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('panel_toggle_broken'), kinds.join(','));
+  }
+});
+
+test('qa round267: chien tuyen no entry is caught', () => {
+  for (const lastReason of ['chien_tuyen_no_entry', 'frontline_own_hold_blocks', 'yield_stage_no_exit_tq']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('chien_tuyen_no_entry'), kinds.join(','));
+  }
+});
+
+test('qa round267: chien tuyen entry is fine', () => {
+  for (const lastReason of ['chien_tuyen_auto_entry', 'frontline_own_hold_ok', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('chien_tuyen_no_entry'), kinds.join(','));
+  }
+});
+
+test('qa round268: all on lag flood is caught', () => {
+  for (const lastReason of ['all_on_timer_flood', 'all_on_callback_lag', 'all_on_duplicate_flood']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('all_on_lag_flood'), kinds.join(','));
+  }
+});
+
+test('qa round268: all on bounded is fine', () => {
+  for (const lastReason of ['all_on_timers_bounded', 'all_on_p95_ok', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('all_on_lag_flood'), kinds.join(','));
+  }
+});
+
+test('qa round269: tq no cast at ring is caught', () => {
+  for (const lastReason of ['tq_no_cast_at_ring', 'tq_policy_blocks_cast', 'tq_cast_owner_dead2']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('tq_no_cast_at_ring'), kinds.join(','));
+  }
+});
+
+test('qa round269: tq cast in place is fine', () => {
+  for (const lastReason of ['tq_cast_in_place_305', 'tq_cast_rearm_15s', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('tq_no_cast_at_ring'), kinds.join(','));
+  }
+});
+
+test('qa round270: farm stall wrong is caught', () => {
+  for (const lastReason of ['farm_stall_no_heal2', 'stall_cuts_hp_dropping', 'casting_counts_progress']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('farm_stall_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round270: farm stall correct is fine', () => {
+  for (const lastReason of ['farm_stall_heal_30s', 'boss_hp_dropping_hold', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('farm_stall_wrong'), kinds.join(','));
+  }
+});
+
+test('qa round271: bo bai weak2 is caught', () => {
+  for (const lastReason of ['bo_bai_mandatory_rest', 'bo_bai_boss_eta', 'bo_bai_ui_lease']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('bo_bai_weak2'), kinds.join(','));
+  }
+});
+
+test('qa round271: farm hold progressing is fine', () => {
+  for (const lastReason of ['farm_hold_progressing', 'yield_big_event5', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('bo_bai_weak2'), kinds.join(','));
+  }
+});
+
+test('qa round272: event exit early2 is caught', () => {
+  for (const lastReason of ['event_exit_1_2s', 'event_map_unrecognised_exit', 'scene_exit_unknown_event']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(kinds.includes('event_exit_early2'), kinds.join(','));
+  }
+});
+
+test('qa round272: event hold inside is fine', () => {
+  for (const lastReason of ['event_hold_inside2', 'delegated_map_recognised', 'casting']) {
+    const kinds = plannerClassify({ __combat: { lastReason } });
+    assert.ok(!kinds.includes('event_exit_early2'), kinds.join(','));
+  }
+});

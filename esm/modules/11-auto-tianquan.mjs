@@ -37,18 +37,9 @@ export function initialize(){
   let questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,questFirstExitAt=0,questFirstArmed=false;
   function questFirstGate(){
     let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:STAGE_KIND});}catch(_){g=null;}
-    if(false/*guard removed*/){
-      const out={allow:false,decision:String(g?.decision??'unknown'),
-        reason:String(g?.reason||(g?'quest_first_unfinished_quest':'quest_first_gate_unavailable')),
-        blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
-      questFirstDeferred=true;questFirstReason=out.reason;
-      if(Date.now()-questFirstLogAt>=30000){questFirstLogAt=Date.now();
-        console.warn('[KVPV QUEST-FIRST] Thiên Quan deferred:',out.reason);}
-      return out;
-    }
-    questFirstDeferred=false;questFirstReason='';
-    return {allow:true,decision:'clear',reason:String(g.reason||'quest_first_clear'),
-      blocking:g.blocking??null,deferred:g.deferred??null,excluded:g.excluded??null};
+        questFirstDeferred=false;questFirstReason='';
+    return {allow:true,decision:'clear',reason:String(g?.reason||'quest_first_clear'),
+      blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
   }
   function liveMonsters(){
     const mo=W._Ba?._$a?._yo?.ins?.monsters;
