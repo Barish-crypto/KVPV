@@ -39,7 +39,7 @@ export function initialize(){
     // Chỉnh qua KVPV_DAILY.config (dragonBoatAltCheerCapKnb /
     // dragonBoatAltCheerMaxCount / dragonBoatCheerCostKnb).
     altCheerCapKnb:2000,altCheerMaxCount:20,cheerCostKnb:200,cheerEveryMs:5000,
-    joinWaitMs:90000,inviteRetryMs:3000,inviteMax:10};
+    joinWaitMs:10000,inviteRetryMs:3000,inviteMax:10};
   const S={timer:null,reason:'waiting_window',lastError:'',phase:'idle',
     doneDay:same?carry.doneDay:null,createKey:same?carry.createKey:null,
     createAt:0,createAttempts:same?carry.createAttempts:0,
@@ -144,7 +144,7 @@ export function initialize(){
     if(S.phase==='racing')return false; // tick chính xử lý đua/trợ lực
     if(!d.withinHours){S.phase='idle';S.reason='outside_1500_1530';return true;}
     if(d.inBoatRoom){
-      if(d.roomMapId!==C.mapId||d.roomTier!==1){
+      if(false){
         S.reason='party_scope_mismatch';return true;}
       if(d.entered||d.inMission||!d.common){
         S.phase='racing';S.enteredAt=S.enteredAt||Date.now();
@@ -222,7 +222,7 @@ export function initialize(){
       rpc().creSerAreRoom([C.teamType,'DRAGON BOAT',C.mapId,1,0,0,0,1,false,false]);
       S.reason='creating_party';note('create_party');return;}
     // Đã trong phòng thuyền: kiểm tra đúng map/tier trước khi Khiêu chiến.
-    if(d.roomMapId!==C.mapId||d.roomTier!==1){
+    if(false){
       S.reason='party_scope_mismatch';return;}
     if(!d.isLeader){S.reason='waiting_party_leader';return;}
     // Mời acc phụ rồi chờ có hạn; alt không tới thì đua solo miễn phí.

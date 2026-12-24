@@ -1384,6 +1384,46 @@ function classify(harness, snapshot) {
   if (/clean_removes_capture|dead_guard_returns|behavior_change_clean/.test(String(snapshot?.combat?.lastReason || '')))
     failures.push({ kind: 'clean_code_wrong',
       detail: `reason=${snapshot.combat.lastReason}` });
+  // Off timer invariant: off stops timer lease job,
+  // pending shows turning off not fake off.
+  if (/off_timer_still_runs|off_lease_held|pending_off_fake_off2/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'off_timer_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Saved off invariant: mount no reapply, clear stale
+  // once, manual toggle writes new state.
+  if (/saved_off_reapply_mount|stale_saved_off_kills|manual_toggle_no_write/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'saved_off_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Missed entry invariant: big event rank5 exits TQ
+  // non-common, own hold allowed, entry in window.
+  if (/missed_entry_tq_stay|event_window_no_entry|blessing_own_hold_block/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'missed_entry_wrong',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Bo bai invariant: progressing farm only higher
+  // rank pulls, rest eta ui lease no pull.
+  if (/bo_bai_rest_pull|bo_bai_eta_pull|bo_bai_ui_lease_pull/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'bo_bai_wrong2',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Farm stall invariant: 30s no progress heal, HP
+  // dropping never cut, shield warn only.
+  if (/farm_stall_no_heal30|stall_cut_hp_dropping|shield_cut_early/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'farm_stall_wrong2',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Event hold invariant: delegated maps inside, own
+  // hold no exit, race map hold.
+  if (/event_own_map_exit|delegated_map_not_inside|race_map_exit_mid/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'event_hold_wrong2',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // TQ freeze invariant: positioning break 5s, cast
+  // rearm 15s, stall recover 30s.
+  if (/tq_positioning_lock|tq_cast_no_rearm15|tq_stall_no_recover30/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'tq_freeze_wrong2',
+      detail: `reason=${snapshot.combat.lastReason}` });
+  // Auto smelt invariant: rank1 independent, scan
+  // before hold, guard kept.
+  if (/smelt_rank_not1|smelt_killed_by_reddot_off|smelt_scan_after_hold/.test(String(snapshot?.combat?.lastReason || '')))
+    failures.push({ kind: 'auto_smelt_wrong2',
+      detail: `reason=${snapshot.combat.lastReason}` });
   if (report.world.fetches > 0)
     failures.push({ kind: 'network_attempt', count: report.world.fetches, detail: 'harness fetch bị gọi; scenario phải offline' });
 

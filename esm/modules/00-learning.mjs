@@ -93,6 +93,7 @@ export function initialize(){
  const armAgeCount=pred=>Object.values(S.arms).filter(a=>pred(serverNow()-(a.lastAt||0))).length;
  const evAges=jobs=>jobs.map(j=>j.learnedAgeDays).filter(v=>v!=null);
  const evStaleRatioOf=jobs=>{const vs=evAges(jobs);return vs.length?vs.filter(v=>v>14).length/vs.length:null;};
+ const trustLabelOf=t=>t>=0.8?'high':t>=0.5?'medium':'low';
  // Currency ids seen in client getMoneyById calls: 90140001 gold
  // (goldNotEnghAlert), 90530001 skill-up currency.
  const CURRENCY_IDS={'90140001':'gold','90530001':'skillCurrency'};
@@ -685,6 +686,8 @@ export function initialize(){
    return Math.max(0,t);};
  const plannerFeed=(tasks)=>{
    const now=serverNow();
+   const goals=goalReport();
+   const stuckList=diagnose();
    const jobs=(Array.isArray(tasks)?tasks:[]).map(t=>{
      const learned=S.arms[armKey('daily-order','default',keyOf(t?.id))];
      const ev=S.events[keyOf(t?.id)]?predictEvent(t.id,now):null;
@@ -698,8 +701,12 @@ export function initialize(){
        // xa dần về 0 — planner cộng vào điểm xếp việc.
        urgency:ev&&ev.windowStart?Math.max(0,Math.min(1,1-(ev.windowStart-now)/1800000)):0};
    });
-   return {v:1,at:now,jobs,goals:goalReport(),staleGoals:goalReport().filter(g=>g.stale).map(g=>g.id),
-     divergence:divergenceReport(),signalHealth:signalHealthNow(),
+   const percStale=perceptionStaleNow();
+   const metaShift=metaShiftNow(),contradiction=contradictionNow(),evStale=evStaleNow(),evFlap=evStaleFlapNow(),skewHigh=skewHighOf(jobs),evVals=evValues(jobs);
+   const sigHealth=signalHealthNow();
+   const trust=trustOf(jobs);
+   return {v:1,at:now,jobs,goals:goals,staleGoals:goals.filter(g=>g.stale).map(g=>g.id),
+     divergence:divergenceReport(),signalHealth:sigHealth,
      // Việc kế tiếp gợi ý (vòng 48): job giá trị học cao nhất chưa
      // tới cửa sổ sự kiện — planner quyết cuối, đây chỉ là gợi ý đo.
      // Điểm gợi ý (vòng 50): giá trị học nhân độ khẩn, planner vẫn
@@ -707,40 +714,40 @@ export function initialize(){
      // Tình huống (vòng 59): job giá trị cao nhưng đang kẹt (id xuất
      // hiện trong mẫu stuck) thì gợi ý nó là vòng lặp kẹt — phạt
      // điểm 10 lần, planner vẫn thấy stuck để quyết.
-     nextSuggested:(()=>{const stuckIds=new Set(diagnose().flatMap(d=>[d.module,d.reason]));
+     nextSuggested:(()=>{const stuckIds=new Set(stuckList.flatMap(d=>[d.module,d.reason]));
        // Tình huống event chồng nhau (vòng 60): urgency bằng nhau,
        // giá trị cao nhưng tin cậy thấp không thắng chắc chắn —
        // điểm nhân (0.5+0.5*confidence).
        const score=j=>j.learnedValue*(1+j.urgency)*(0.5+0.5*(j.valueConfidence||0))/(stuckIds.has(keyOf(j.id))?10:1);
        // Tín hiệu mâu thuẫn (vòng 64): signalHealth noisy thì
        // không gợi ý — số học đang bẩn, planner dùng rank mặc định.
-       if(signalHealthNow()==='noisy')return null;
+       if(sigHealth==='noisy')return null;
        // Mẫu quá ít (vòng 76): mọi job confidence<0.1 thì không gợi ý.
        if(jobs.every(j=>j.learnedValue===null||j.valueConfidence<0.1))return null;
        // Meta shift (vòng 78): số học cũ không còn tin, không gợi ý.
-       if(metaShiftNow())return null;
+       if(metaShift)return null;
        // Stale (vòng 85): học cũ >7 ngày không gợi ý.
        if(staleLearningNow())return null;
        // Đổi acc (vòng 93): tick đầu sau đổi không gợi ý.
        if((S.perception?.anomalies||[]).includes('actor_changed'))return null;
        // Perception stale (vòng 229): context cũ >3 phút không gợi ý.
-       if(perceptionStaleNow())return null;
+       if(percStale)return null;
        // Mâu thuẫn (vòng 103): tín hiệu lạ như 2616/TQ không vào,
        // không gợi ý dựa trên số cũ.
-       if(contradictionNow())return null;
+       if(contradiction)return null;
        // Trust gộp thấp (vòng 107): nhiều tín hiệu xấu cùng lúc.
-       if(trustOf(jobs)<0.5)return null;
+       if(trust<0.5)return null;
        if(flapOf('trust_changed'))return null;
        if(flapOf('ev_quality_changed'))return null;
        if(flapOf('perception_stale_changed'))return null;
-       if(evStaleNow())return null;
-       if(evStaleFlapNow())return null;
-       if(skewHighOf(jobs))return null;
+       if(evStale)return null;
+       if(evFlap)return null;
+       if(skewHigh)return null;
        return jobs.filter(j=>j.learnedValue!==null).sort((a,b)=>score(b)-score(a))[0]?.id||null;})(),
      perception:S.perception,unknownDiscoveries:unknownCount(),
      // Mẫu kẹt hiện tại (vòng 51): planner tránh/deprioritize việc
      // thuộc module đang kẹt, kèm chiến lược thoát đã học.
-     stuck:diagnose(),
+     stuck:stuckList,
      // Goal xung đột rank (vòng 65): goalPressure 0-1 từ goal stale/
      // ETA dài — planner cân nhưng rank cứng (event/thí luyện/dung
      // luyện) vẫn thắng, goal không tự vượt rank.
@@ -759,14 +766,14 @@ export function initialize(){
      driftArms:volatileCount(),
      // Meta đổi sau update (vòng 77): >30% arm drift = metaShift,
      // không có version marker trong client nên suy từ reward.
-     metaShift:metaShiftNow(),
+     metaShift:metaShift,
      // Feed health (vòng 80): một nhãn cho planner/monitor.
      // Dữ liệu cũ (vòng 84): arm mới nhất >7 ngày = stale.
      newestArmAt:newestArmAt(),
      networkSkips:S.networkSkips||0,
      actorChanged:!!(S.perception?.anomalies||[]).includes('actor_changed'),
      anomalies:S.perception?.anomalies||[],
-     contradiction:contradictionNow(),
+     contradiction:contradiction,
      trustChanges:journalCount('trust_changed'),
      evQualityChanges:journalCount('ev_quality_changed'),
      evQualityFlapping:flapOf('ev_quality_changed'),
@@ -815,16 +822,16 @@ export function initialize(){
      perceptionAt:S.perception?.at??null,
      sceneType:S.perception?.sceneType??null,
      perceptionAgeMs:S.perception?.at!=null?Math.max(0,serverNow()-S.perception.at):null,
-     perceptionStale:perceptionStaleNow(),
+     perceptionStale:percStale,
      perceptionStaleChanges:journalCount('perception_stale_changed'),
      perceptionStaleFlapping:flapOf('perception_stale_changed'),
      trustFlapping:flapOf('trust_changed'),
      volatileArms:volatileCount(),
-     evSpread:(()=>{const vs=evValues(jobs);
+     evSpread:(()=>{const vs=evVals;
        return vs.length>1?Math.max(...vs)-Math.min(...vs):0;})(),
-     evMean:(()=>{const vs=evValues(jobs);
+     evMean:(()=>{const vs=evVals;
        return vs.length?meanOf(vs):0;})(),
-     evOutlier:(()=>{const vs=evValues(jobs);
+     evOutlier:(()=>{const vs=evVals;
        if(vs.length<3)return false;const m=meanOf(vs);
        return Math.max(...vs)>m*5;})(),
      evJobs:jobs.filter(j=>j.learnedValue!==undefined).length,
@@ -836,38 +843,38 @@ export function initialize(){
      evFreshJobs:jobs.filter(j=>j.learnedAgeDays!=null&&j.learnedAgeDays<=1).length,
      evStaleRatio:evStaleRatioOf(jobs),
      evStaleChanges:journalCount('ev_stale_changed'),
-     evStaleFlapping:evStaleFlapNow(),
-     evMedian:medianOf(evValues(jobs)),
-     evMedianOutlier:(()=>{const vs=evValues(jobs);
+     evStaleFlapping:evFlap,
+     evMedian:medianOf(evVals),
+     evMedianOutlier:(()=>{const vs=evVals;
        if(vs.length<3)return false;const med=medianOf(vs);
        return med>0&&Math.max(...vs)>med*10;})(),
      evSkew:skewOf(jobs),
-     evSkewHigh:skewHighOf(jobs),
-     evQuality:evValues(jobs).length<3?'few':skewHighOf(jobs)?'skewed':'ok',
-     trustLabel:(()=>{const t=trustOf(jobs);return t>=0.8?'high':t>=0.5?'medium':'low';})(),
-     trustScore:trustOf(jobs),
+     evSkewHigh:skewHigh,
+     evQuality:evVals.length<3?'few':skewHigh?'skewed':'ok',
+     trustLabel:trustLabelOf(trust),
+     trustScore:trust,
      // Anomaly lặp (vòng 96): đếm trong history, lặp nhiều = bình thường mới.
      anomalyCounts:(()=>{const c={};for(const h of S.perceptionHistory)for(const a of h.anomalies||[])c[a]=(c[a]||0)+1;return c;})(),
      // Bài học hết hạn (vòng 97): arm >30 ngày chưa cập nhật.
      expiredArms:armAgeCount(ms=>ms>30*86400000),
      freshArms:armAgeCount(ms=>ms<=86400000),
      armAgeDays:(()=>{const as=Object.values(S.arms);return as.length?as.reduce((s,a)=>s+Math.max(0,(serverNow()-(a.lastAt||0))/86400000),0)/as.length:0;})(),
-     feedHealth:contradictionNow()?'contradiction':(perceptionStaleNow())?'perception-stale':(evStaleNow())?'ev-stale':evStaleFlapNow()?'ev-flap':signalHealthNow()==='noisy'?'noisy':(metaShiftNow())?'meta-shift':(staleLearningNow())?'stale':skewHighOf(jobs)?'skewed':'ok',
+     feedHealth:contradiction?'contradiction':(percStale)?'perception-stale':(evStale)?'ev-stale':evFlap?'ev-flap':sigHealth==='noisy'?'noisy':(metaShift)?'meta-shift':(staleLearningNow())?'stale':skewHigh?'skewed':'ok',
      // Alert gộp (vòng 72): planner đọc một mảng thay vì nhiều cờ.
      alerts:[...(S.perception?.bagFree!==undefined&&S.perception.bagFree<=5?['bag']:[]),
        ...(S.perception?.hpMax>0&&S.perception.hp/S.perception.hpMax<0.2?['hp']:[]),
        ...(volatileCount()>0?['drift']:[]),
-       ...(metaShiftNow()?['meta']:[]),
+       ...(metaShift?['meta']:[]),
        ...((S.perception?.anomalies||[]).includes('currency_decrease')?['currency']:[]),
-       ...(contradictionNow()?['contradiction']:[]),
-       ...(skewHighOf(jobs)?['skew']:[]),
+       ...(contradiction?['contradiction']:[]),
+       ...(skewHigh?['skew']:[]),
        ...(flapOf('ev_quality_changed')?['flap']:[]),
        ...(armsCount()>=3600?['cap']:[]),
-       ...(perceptionStaleNow()?['perception-stale']:[]),
+       ...(percStale?['perception-stale']:[]),
        ...(flapOf('perception_stale_changed')?['perception-flap']:[]),
        ...((evStaleRatioOf(jobs)||0)>0.5?['ev-stale']:[]),
-       ...(evStaleFlapNow()?['ev-flap']:[])],
-     goalPressure:(()=>{const gs=goalReport();if(!gs.length)return 0;
+       ...(evFlap?['ev-flap']:[])],
+     goalPressure:(()=>{const gs=goals;if(!gs.length)return 0;
        return Math.min(1,gs.filter(g=>g.stale).length/gs.length);})(),
      // Tình huống túi đầy + daily chưa xong (vòng 61): bagAlert để
      // planner chèn dung luyện rank7 trước job thường.
@@ -915,6 +922,7 @@ export function initialize(){
    add('flap_bool_all',typeof plannerFeed([]).trustFlapping==='boolean'&&typeof plannerFeed([]).perceptionStaleFlapping==='boolean');
    add('signal_health_valid',['unknown','clean','mixed','noisy'].includes(plannerFeed([]).signalHealth));
    add('newest_arm_finite',Number.isFinite(plannerFeed([]).newestArmAt));
+   add('trust_score_valid',plannerFeed([]).trustScore>=0&&plannerFeed([]).trustScore<=1);
    add('counts_valid',plannerFeed([]).eventsCount>=0&&plannerFeed([]).reasonsCount>=0);
    return {ok:checks.every(c=>c.ok),checks,failed:checks.filter(c=>!c.ok).map(c=>c.name)};
  };

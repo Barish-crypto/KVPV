@@ -5,7 +5,7 @@
   "topHooks": [
     {
       "path": "_Ba._rJ._O$",
-      "refs": 365,
+      "refs": 341,
       "files": [
         "00-account-policy.mjs",
         "00-bot-manager.mjs",
@@ -249,42 +249,6 @@
       ]
     },
     {
-      "path": "_Ba._Co._Mo",
-      "refs": 86,
-      "files": [
-        "00-far-scope.mjs",
-        "00-native-adapter.mjs",
-        "00-thienquan-scope.mjs",
-        "01-quest-priority.mjs",
-        "01-red-dot-module.mjs",
-        "02-scene.mjs",
-        "03-daily-core.mjs",
-        "04-engine.mjs",
-        "06-range.mjs",
-        "07-tuyet-hoc.mjs",
-        "08-range-evidence.mjs",
-        "09-modes.mjs",
-        "11-auto-tianquan.mjs",
-        "12-basic-outside.mjs",
-        "14-eight-floor.mjs",
-        "16-strongest-team.mjs",
-        "19-account-features.mjs",
-        "20-daily-trial.mjs",
-        "23-beast-island.mjs",
-        "24-summon-boss.mjs",
-        "29-quest-goals.mjs",
-        "38-reborn-executors.mjs",
-        "43-context-brain.mjs",
-        "47-boss-team.mjs",
-        "48-guild-boss.mjs",
-        "62-event-priority.mjs",
-        "65-marry-arena.mjs",
-        "72-desktop-control.mjs",
-        "88-lilian-team-rewards.mjs",
-        "93-freeze-heal.mjs"
-      ]
-    },
-    {
       "path": "_C._Mn._Cn",
       "refs": 84,
       "files": [
@@ -361,6 +325,42 @@
         "52-item-trace.mjs",
         "68-festival-free.mjs",
         "72-bag-open-session.mjs"
+      ]
+    },
+    {
+      "path": "_Ba._Co._Mo",
+      "refs": 81,
+      "files": [
+        "00-far-scope.mjs",
+        "00-native-adapter.mjs",
+        "00-thienquan-scope.mjs",
+        "01-quest-priority.mjs",
+        "01-red-dot-module.mjs",
+        "02-scene.mjs",
+        "03-daily-core.mjs",
+        "04-engine.mjs",
+        "06-range.mjs",
+        "07-tuyet-hoc.mjs",
+        "08-range-evidence.mjs",
+        "09-modes.mjs",
+        "11-auto-tianquan.mjs",
+        "12-basic-outside.mjs",
+        "14-eight-floor.mjs",
+        "16-strongest-team.mjs",
+        "19-account-features.mjs",
+        "20-daily-trial.mjs",
+        "23-beast-island.mjs",
+        "24-summon-boss.mjs",
+        "29-quest-goals.mjs",
+        "38-reborn-executors.mjs",
+        "43-context-brain.mjs",
+        "47-boss-team.mjs",
+        "48-guild-boss.mjs",
+        "62-event-priority.mjs",
+        "65-marry-arena.mjs",
+        "72-desktop-control.mjs",
+        "88-lilian-team-rewards.mjs",
+        "93-freeze-heal.mjs"
       ]
     },
     {
@@ -654,20 +654,6 @@
       ]
     },
     {
-      "path": "_ft._tY",
-      "refs": 20,
-      "files": [
-        "00-far-scope.mjs",
-        "00-native-adapter.mjs",
-        "04-engine.mjs",
-        "06-range.mjs",
-        "08-range-evidence.mjs",
-        "12-basic-outside.mjs",
-        "15-honor-targets.mjs",
-        "23-beast-island.mjs"
-      ]
-    },
-    {
       "path": "_Ba._cm._vJ",
       "refs": 19,
       "files": [
@@ -696,17 +682,17 @@
       ]
     },
     {
-      "path": "_Ba._s3._ZJ",
-      "refs": 18,
+      "path": "_ft._tY",
+      "refs": 17,
       "files": [
+        "00-far-scope.mjs",
         "00-native-adapter.mjs",
-        "01-red-dot-module.mjs",
         "04-engine.mjs",
+        "06-range.mjs",
         "08-range-evidence.mjs",
-        "09-combat-engine.mjs",
-        "09-tq-ma-than.mjs",
-        "13-transform-skills.mjs",
-        "50-companion-combat.mjs"
+        "12-basic-outside.mjs",
+        "15-honor-targets.mjs",
+        "23-beast-island.mjs"
       ]
     },
     {
@@ -733,6 +719,20 @@
       ]
     },
     {
+      "path": "_Ba._s3._ZJ",
+      "refs": 16,
+      "files": [
+        "00-native-adapter.mjs",
+        "01-red-dot-module.mjs",
+        "04-engine.mjs",
+        "08-range-evidence.mjs",
+        "09-combat-engine.mjs",
+        "09-tq-ma-than.mjs",
+        "13-transform-skills.mjs",
+        "50-companion-combat.mjs"
+      ]
+    },
+    {
       "path": "_Ba._cm._u3t",
       "refs": 16,
       "files": [
@@ -756,18 +756,6 @@
         "28-appearance-auto.mjs",
         "37-reborn-goals.mjs",
         "57-free-daily-bag.mjs"
-      ]
-    },
-    {
-      "path": "_ft._nY",
-      "refs": 16,
-      "files": [
-        "00-native-adapter.mjs",
-        "01-red-dot-module.mjs",
-        "08-range-evidence.mjs",
-        "13-transform-skills.mjs",
-        "32-xa-menh-lv2-cd0.mjs",
-        "90-self-invincibility.mjs"
       ]
     },
     {
@@ -902,7 +890,19 @@
         "38-reborn-executors.mjs",
         "46-team-coordinator.mjs"
       ]
+    },
+    {
+      "path": "_ft._nY",
+      "refs": 10,
+      "files": [
+        "00-native-adapter.mjs",
+        "01-red-dot-module.mjs",
+        "08-range-evidence.mjs",
+        "13-transform-skills.mjs",
+        "32-xa-menh-lv2-cd0.mjs",
+        "90-self-invincibility.mjs"
+      ]
     }
   ],
-  "totalRefs": 3122
+  "totalRefs": 3081
 }

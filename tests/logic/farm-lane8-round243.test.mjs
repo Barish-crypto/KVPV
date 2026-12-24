@@ -1,0 +1,13 @@
+/* Lane 8 round 243: lane8HealthGradeEdge into lane8 aggregate.
+ *   node --test tests/logic/farm-lane8-round243.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), 'utf8');
+test('lane8 aggregate has lane8HealthGradeEdge', () => {
+  assert.match(farm, /lane8:\{lane8HealthGradeZone:lane8Health\(\)>=90\?'top':lane8Health\(\)>=70\?'stable':lane8Health\(\)>=50\?'weak':'critical',lane8HealthGradeStable:lane8Health\(\)>=70&&lane8Health\(\)<90,lane8HealthGradeEdge:lane8Health\(\)<50\|\|lane8Health\(\)>=90,lane8HealthGradeMid:/);
+});

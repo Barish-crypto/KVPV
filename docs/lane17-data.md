@@ -472,3 +472,9 @@ Vòng 296–297: pack v82; mapId boolean thiếu.
 Vòng 298–299: pack v83; serverTime boolean thiếu.
 Vòng 300–301: pack v84; learning confirmed boolean thiếu.
 Vòng 302–303: pack v85; rank boolean xếp cuối.
+Vòng 304–305: pack v86; attemptsLeft boolean giữ việc.
+Vòng 306–307: pack v87; capturedAt boolean chưa rõ độ tươi.
+Vòng 308–309: pack v88; build boolean chưa rõ.
+Vòng 310–311: pack v89; mapType boolean thiếu.
+Vòng 312–313: pack v90; lease boolean thiếu.
+Vòng 314–315: pack v91; reason boolean null.

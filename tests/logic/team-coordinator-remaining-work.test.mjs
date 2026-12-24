@@ -182,4 +182,10 @@ test('remainingWork reports active boat session', () => {
   assert.ok(coord.status().summaryLine.includes(' admin='), 'summary admin');
   assert.ok(coord.status().summaryLine.includes(' stranger='), 'summary stranger');
   assert.ok(coord.status().summaryLine.includes(' kick='), 'summary kick');
+  assert.ok(coord.status().summaryLine.includes(' leave='), 'summary leave');
+  assert.ok(coord.status().summaryLine.includes(' yield='), 'summary yield');
+  assert.ok(coord.status().summaryLine.includes(' popup='), 'summary popup');
+  assert.ok(coord.status().summaryLine.includes(' room='), 'summary room');
+  assert.ok(coord.status().summaryLine.includes(' invite='), 'summary invite');
+  assert.ok(coord.status().summaryLine.includes(' accept='), 'summary accept');
 });

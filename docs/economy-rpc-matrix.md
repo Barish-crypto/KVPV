@@ -1216,3 +1216,51 @@ Phúc oa: mảnh thường.
 ## Tình huống 316
 
 Gia viên: nguyên liệu thường.
+
+## Tình huống 317
+
+Trận pháp thức tỉnh: Abigail quyết.
+
+## Tình huống 318
+
+Kinh mạch: Abigail quyết.
+
+## Tình huống 319
+
+Cảnh giới: Abigail quyết.
+
+## Tình huống 320
+
+Kỹ năng: sách thường.
+
+## Tổng kết 320 vòng
+
+Pin 54/54.
+
+## Tình huống 322
+
+Tẩy điểm: không tự.
+
+## Tình huống 323
+
+Chuyển phái: Abigail quyết.
+
+## Tình huống 324
+
+Đổi tên: không tự dùng.
+
+## Tình huống 325
+
+Chuyển giới: Abigail quyết.
+
+## Tình huống 326
+
+Slot nhân vật: không mua.
+
+## Tình huống 327
+
+Xóa nhân vật: không tự.
+
+## Tình huống 328
+
+Chuyển server: Abigail quyết.

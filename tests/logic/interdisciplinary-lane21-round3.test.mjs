@@ -1605,3 +1605,43 @@ test('arbitrate: ui_lease does not pull smelt current', () => {
   const r=bm.arbitrateWork({signal:'ui_lease',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
   assert.equal(r.action,'hold');
 });
+
+test('arbitrate: unknown signal does not pull smelt current', () => {
+  const r=bm.arbitrateWork({signal:'zzz_unknown',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.rank,50); assert.equal(r.action,'hold');
+});
+
+test('arbitrate: panel pauses smelt in place', () => {
+  const r=bm.arbitrateWork({signal:'panel',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'yield'); assert.equal(r.reason,'user_owns_screen_pause_in_place');
+});
+
+test('arbitrate: user_ui pauses smelt in place', () => {
+  const r=bm.arbitrateWork({signal:'user_ui',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'yield'); assert.equal(r.reason,'user_owns_screen_pause_in_place');
+});
+
+test('arbitrate: no signal holds smelt', () => {
+  const r=bm.arbitrateWork({signal:'',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
+  assert.equal(r.action,'hold'); assert.equal(r.reason,'no_candidate_work');
+});
+
+test('arbitrate: smelt stall yields to daily', () => {
+  const r=bm.arbitrateWork({signal:'daily',currentKind:'smelt',hasTarget:true,progressAgeMs:31000});
+  assert.equal(r.action,'yield'); assert.equal(r.reason,'stall_30s_no_progress');
+});
+
+test('arbitrate: smelt no target yields', () => {
+  const r=bm.arbitrateWork({signal:'daily',currentKind:'smelt',hasTarget:false});
+  assert.equal(r.action,'yield'); assert.equal(r.reason,'no_target');
+});
+
+test('contextSummary: smelt next in summary', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'event',rank:5,ev:99},{id:'smelt',rank:35,ev:1}]});
+  assert.equal(r.next.id,'smelt'); assert.ok(r.summary.includes('next=smelt'));
+});
+
+test('contextSummary: smelt ev counted', () => {
+  const r=bm.contextSummary({remainingWork:[{id:'smelt',rank:35,ev:7}]});
+  assert.equal(r.evTotal,7); assert.equal(r.actionableCount,1);
+});

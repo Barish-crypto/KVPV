@@ -47,6 +47,7 @@ export function initialize(){
  const liveActorId=()=>strRaw(combatIns()?.actorId??'');
  const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
  const ownActorId=()=>strRaw(W.__KVPV_OWN_ACTOR_ID??'');
+ const curScene=()=>Number(W._Ba?._$a?.SceneUtil?.curScene);
  const W=window,previous=__getKVPV0();previous?.stop?.();
  const actor=ownActorId();
  const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false,modeRestarts:0,lastRestartAt:0};
@@ -128,7 +129,7 @@ __esmLocal4=tick;
  function start(mode='BOSS'){
    if(!hasOwn(modes,mode))throwErr('Unknown unified boss combat mode');
    if(!valid())throwErr('Actor not ready');
-   const scene=Number(W._Ba?._$a?.SceneUtil?.curScene);
+   const scene=curScene();
    const scope=__getKVPV1()?.status?.();
    if(scene===74){
      if(scope?.inside!==true||scope.kind!=='EXPEDITION'||!isFn(__getKVPV1()?.eligible))

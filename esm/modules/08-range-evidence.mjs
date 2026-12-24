@@ -866,6 +866,23 @@ export function initialize(){
   function skillPackage(){return W.KVPV_SKILL_PACKAGE;}
   function hookChain(){return W.KVPV_HOOK_CHAIN;}
   function botManager(){return W.KVPV_BOT_MANAGER;}
+  function mapSweep(a,b,c){return numOf(W.KVPV_MAP_SKILL_SWEEP?.(a,b,c)??-1);}
+  function sweepCommit(a,b){return W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(a,b)===true;}
+  function farAskGapMs(){return numOf(W.KVPV_FAR_ASK_GAP_MS??10);}
+  function maxCastsPerSec(){return W.KVPV_MAX_CASTS_PER_SEC;}
+  function combatVisual(){return W.KVPV_COMBAT_VISUAL;}
+  function tqScopeApi(){return W.KVPV_TQ_SCOPE;}
+  function askOpen(){return W.KVPV_PLAYER_ASK_OPEN;}
+  function setAskOpen(v){W.KVPV_PLAYER_ASK_OPEN=v;}
+  function setPlayerAskAt(v){W.KVPV_PLAYER_ASK_AT=v;}
+  function askGapCfg(){return numOf(W.KVPV_ASK_GAP_MS??25);}
+  function hpGateOver(){return W.KVPV_HP_GATE;}
+  function combatIns(){return W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins;}
+  function actorDead(){return combatIns()?.isDead===true;}
+  function liveActorId(){return strRaw(combatIns()?.actorId??'');}
+  function tqModel(){return W._Ba?._Co?._Mo?.ins;}
+  function skillCfgIns(){return W._ft?._nY?.ins;}
+  function occCfgIns(){return W._ft?._tY?.ins;}
   function farStandoffOff(){return (farStandoff()?.off??(W.__KVPV_FAR_STANDOFF_OFF===true))===true;}
   function farRingMin(){return numOf(farStandoff()?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
   function farRingMax(){return numOf(farStandoff()?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
@@ -878,11 +895,11 @@ export function initialize(){
   function scopeStatus(){const now=nowMs();
     if(scopeCache&&now-scopeCacheAt<25)return scopeCache;
     scopeCache=__getKVPV4()?.status?.()??null;scopeCacheAt=now;return scopeCache;}
-  const askGap=(kind)=>{const n=numOf(W.KVPV_ASK_GAP_MS??25);
+  const askGap=(kind)=>{const n=askGapCfg();
     // Far-ring ask gap is authoritative so it can also be raised above the
     // shared value; the shared value still applies on every other map and in
     // KVPV_SKILL_PACING.status(), so existing profiles/dashboards keep meaning.
-    const far=numOf(W.KVPV_FAR_ASK_GAP_MS??10);
+    const far=farAskGapMs();
     if(isFarRingKind(kind??scopeStatus()?.kind)&&
        isFiniteNum(far)&&far>=1&&far<=5000)return far;
     return isFiniteNum(n)&&n>=1&&n<=5000?n:50;};
@@ -928,7 +945,7 @@ export function initialize(){
   // Memoise the kind lookup; the explicit override is still read on every call.
   let capAt=0,capValue=CAST_RATE_OTHER;
   const castRateCap=()=>{
-    const n=numOf(W.KVPV_MAX_CASTS_PER_SEC);
+    const n=numOf(maxCastsPerSec());
     if(isFiniteNum(n)&&n>=1&&n<=CAST_RATE_CEIL)return n;
     const now=nowMs();
     if(now-capAt<250)return capValue;
@@ -976,7 +993,7 @@ export function initialize(){
   const tqStandStill=__captureESMFunction(((__k)=>isFarRingKind(__k??currentFarKind())&&moveAttack()?.standStill?.()===true),"tqStandStill");
   const tqDistanceOnly=__captureESMFunction((__esmLocal35=(()=>__getKVPV16()?.enabled===true&&scopeStatus()?.kind===STAGE_KIND)),"tqDistanceOnly");
   const tqConfiguredGoal=__captureESMFunction((__esmLocal36=(()=>{const p=__getKVPV16(),d=numOf(p?.distance);return p?.enabled===false&&scopeStatus()?.kind===STAGE_KIND&&isFiniteNum(d)&&d>280&&d<=600?d:null;})),"tqConfiguredGoal");
-  const stageOcc=__captureESMFunction((__esmLocal37=((kind=strOf(scopeStatus()?.kind))=>{if(kind===TOWER_KIND||kind===RUNE_KIND||kind==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?numOf(prop(t,'occ')):null;}try{const lv=numOf(W._Ba?._Co?._Mo?.ins?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?numOf(W._ft._h$.ins.occ(c,lv)):NaN;return isSafeInt(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
+  const stageOcc=__captureESMFunction((__esmLocal37=((kind=strOf(scopeStatus()?.kind))=>{if(kind===TOWER_KIND||kind===RUNE_KIND||kind==='TRU_TIEN'){const t=role().c?.target;return __callKVPV1(t)?numOf(prop(t,'occ')):null;}try{const lv=numOf(tqModel()?.curLv),c=W._ft?._h$?.ins?.getCfgByLv?.(lv);const n=c?numOf(W._ft._h$.ins.occ(c,lv)):NaN;return isSafeInt(n)&&n>0?n:null;}catch(_){return null;}})),"stageOcc");
   let statusReentrant=false;
 
   const scopedCombat=__captureESMFunction((__esmLocal34=(()=>__getKVPV3()?.scopeProfile?.(scopeStatus()?.kind)??null)),"scopedCombat");
@@ -1442,7 +1459,7 @@ __esmLocal62=pilot4100Status;
   // Observed Boss 4100 single-target preference; real matched-hit ranking takes over.
   const basicSolo4100Prior=freezeObj(SKILL_CATALOG_DEFAULT_BASIC_ORDER);
   const basicSolo4100Active=__captureESMFunction((__esmLocal63=(()=>basicSolo4100.enabled&&
-    numOf(W._Ba?._Co?._Mo?.ins?.curLv)===4100&&tqDistanceOnly()&&
+    numOf(tqModel()?.curLv)===4100&&tqDistanceOnly()&&
     tqFive?.active()&&luoFengActive()&&!transforming())),"basicSolo4100Active");
   function setTianQuan4100BasicSolo(enabled=true){
     basicSolo4100.enabled=enabled===true;
@@ -1453,7 +1470,7 @@ __esmLocal64=setTianQuan4100BasicSolo;
 
   function basicSolo4100Status(){
     return {enabled:basicSolo4100.enabled,active:basicSolo4100Active(),
-      stage:numOr(W._Ba?._Co?._Mo?.ins?.curLv,null),
+      stage:numOr(tqModel()?.curLv,null),
       skillIds:copyList(SKILL_CATALOG_DEFAULT_BASIC_ORDER),startupPreference:copyList(basicSolo4100Prior),blockedTH:basicSolo4100.blockedTH,
       configuredDistance:CFG.goal,nativeCooldownPreserved:true,
       note:'Basic attacks only while stage 4100 Tian Quan is active. Native cooldown is preserved; range/hits still require confirmation.'};
@@ -1711,7 +1728,7 @@ __esmLocal117=restoreSpeedClips;
   function animationCall(native,self,args){
     // Single global owner for combat visuals; local factors apply only when
     // the global visual controller is disabled (legacy/A-B fallback).
-    if(W.KVPV_COMBAT_VISUAL?.enabled?.())return applyFn(native,self,args);
+    if(combatVisual()?.enabled?.())return applyFn(native,self,args);
     const id=numOf(args[0]),avatar=self?._Qrt,
       // Keep the legacy local visual fallback alive when the global controller
       // is disabled. These scope flags were lost in an earlier refactor, which
@@ -1924,8 +1941,8 @@ __esmLocal135=key;
       if(isArr(v)){const out=[];const n=minNum(lenOf(v),96);
         for(let i=0;i<n;i++)pushTo(out,pack(v[i],depth+1));return out;}
       return null;};
-    const r=read(__captureESMFunction((__esmLocal141=(()=>role())),"")),learned=read(__captureESMFunction((__esmLocal142=(()=>(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.skills)),"")),row=learnedEntry(learned,1008),level=numOf(row?.[1]);
-    const native=read(__captureESMFunction((__esmLocal144=(()=>r?.c?._mvt?.(1008))),"")),table=isFiniteNum(level)&&level>0?read(__captureESMFunction((__esmLocal145=(()=>W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(1008,level))),"")):null;
+    const r=read(__captureESMFunction((__esmLocal141=(()=>role())),"")),learned=read(__captureESMFunction((__esmLocal142=(()=>combatIns()?.skills)),"")),row=learnedEntry(learned,1008),level=numOf(row?.[1]);
+    const native=read(__captureESMFunction((__esmLocal144=(()=>r?.c?._mvt?.(1008))),"")),table=isFiniteNum(level)&&level>0?read(__captureESMFunction((__esmLocal145=(()=>skillCfgIns()?.getCfgBySkillIdAndLv?.(1008,level))),"")):null;
     const selectorRows=[];
     for(const rows of [r?.s?._rtt,r?.s?._wet])if(isArr(rows))
       for(const x of rows)if(numOf(x?.[0])===1008)pushTo(selectorRows,pack(x));
@@ -1960,7 +1977,7 @@ __esmLocal157=candidate;
   // an ordinary map - native isValidRange instead of the 310 band, and let
   // the sweep fire even though the scope gate rejects the mob as "the boss".
   const bosslessTq=()=>{
-    const s=W.KVPV_TQ_SCOPE?.status?.();
+    const s=tqScopeApi()?.status?.();
     return s?.inside===true&&numOf(s?.type)===35&&s?.stageBossMatches===false;
   };
   function forceThCooldownZero(selector){
@@ -2058,9 +2075,9 @@ __esmLocal168=updateTuyetHocCalibration;
       for(const row of list)if(numOf(row?.[0])===numOf(id))return row;
     return null;}
   const hangMaSkillName=__captureESMFunction((__esmLocal170=(id=>{
-    const learned=((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.skills??[]),level=numOf(learnedEntry(learned,id)?.[1]);
+    const learned=(combatIns()?.skills??[]),level=numOf(learnedEntry(learned,id)?.[1]);
     if(!isSafeInt(level)||level<1)return false;
-    let name='';try{name=strRaw(W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(numOf(id),level)?.[2]??'');}catch(_){}
+    let name='';try{name=strRaw(skillCfgIns()?.getCfgBySkillIdAndLv?.(numOf(id),level)?.[2]??'');}catch(_){}
     const normalized=normName(name);
     return includesStr(normalized,'hang ma chan quyet');
   })),"hangMaSkillName");
@@ -2073,13 +2090,13 @@ __esmLocal168=updateTuyetHocCalibration;
     // Real native _c7t() builds selector rows from _vX.ins.skills, not
     // the parallel player model which can be incomplete or stale.
     const nativeList=(typeof _vX!=='undefined'?_vX?.ins?.skills:null)??W._vX?.ins?.skills;
-    const playerList=(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.skills;
+    const playerList=combatIns()?.skills;
     const learned=isArr(nativeList)?nativeList:playerList;
     const entry=learnedEntry(learned,id);
     const lv=numOf(entry?.[1]);
     if(!entry||!isSafeInt(lv)||lv<1)return false;
     let cfg;
-    try{cfg=W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,lv);}catch(_){return false;}
+    try{cfg=skillCfgIns()?.getCfgBySkillIdAndLv?.(id,lv);}catch(_){return false;}
     if(!isArr(cfg)||numOf(cfg[1])!==id||numOf(cfg[4])!==1||
        /chủ động\s*$/i.test(strRaw(cfg[2]??'')))return false;
     const maps=cfg[17];
@@ -2160,7 +2177,7 @@ __esmLocal175=tqActiveExtraIds;
     const n=numOf(id);
     const hit=getFrom(varietyMemo,n);
     if(hit!==undefined)return hit;
-    let value=0;try{value=num0(W._ft?._nY?.ins?.getSkillVariety?.(n));}catch(_){value=0;}
+    let value=0;try{value=num0(skillCfgIns()?.getSkillVariety?.(n));}catch(_){value=0;}
     setIn(varietyMemo,n,value);
     return value;
   }
@@ -2326,9 +2343,9 @@ __esmLocal175=tqActiveExtraIds;
     if(id>=3901&&id<=3925||id>=7700&&id<=7799)return false;
     const variety=tqSkillVariety(id);if(variety===2||variety===3)return false;
     // TH pool cfg gate: type1 + scene whitelist when cfg publishes them.
-    try{const learned=(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.skills??[];
+    try{const learned=combatIns()?.skills??[];
       const lv=numOr(learnedEntry(learned,id)?.[1],1);
-      const cfg=W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,lv);
+      const cfg=skillCfgIns()?.getCfgBySkillIdAndLv?.(id,lv);
       if(cfg){if(numOf(cfg[4])!==1)return false;
         const maps=cfg[17];
         if(isArr(maps)&&lenOf(maps)&&!hasMap(maps))return false;}
@@ -2340,7 +2357,7 @@ __esmLocal175=tqActiveExtraIds;
   let tqLearnedCache=null,tqLearnedSig='';
   function tqLearnedTuyetHocIds(){
     const rows=role().s?._rtt??[];
-    const learned=(typeof _vX!=='undefined'?_vX?.ins?.skills:null)??W._vX?.ins?.skills??(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.skills??[];
+    const learned=(typeof _vX!=='undefined'?_vX?.ins?.skills:null)??W._vX?.ins?.skills??combatIns()?.skills??[];
     const sig=scene()+'|'+rowIdsSig(rows)+'|'+(isArr(learned)?rowIdsSig(learned):'');
     if(tqLearnedCache&&sig===tqLearnedSig)return copyList(tqLearnedCache);
     const fromRows=[];for(const row of (isArr(rows)?rows:[]))if(tqTuyetHocOwned(row))pushTo(fromRows,numOf(row[0]));
@@ -2454,9 +2471,9 @@ __esmLocal175=tqActiveExtraIds;
   let playerAskDepth=0;
   function guardedNative(native,ctx,args){
     const now=nowMs();
-    const reserved=W.KVPV_PLAYER_ASK_OPEN===true;
+    const reserved=askOpen()===true;
     if(!reserved&&playerAskDepth===0&&now-playerAskAt()<askGap())return -1;
-    if(!reserved&&playerAskDepth===0)W.KVPV_PLAYER_ASK_AT=now;
+    if(!reserved&&playerAskDepth===0)setPlayerAskAt(now);
     playerAskDepth++;
     try{
       const pass=isArr(args)&&args[2]===1?[compressedRows(args[0],now),compressedRows(args[1],now),args[2]]:args;
@@ -3145,7 +3162,7 @@ __esmLocal175=tqActiveExtraIds;
   // sweep behaves exactly as before (TH-first weave untouched at high HP).
   const HP_GATE_DEFAULTS=freezeObj({enabled:true,hpPct:5,holdCapMs:1200,basicKillFactor:0.9,companionStrongCdMs:10000});
   function hpGateConfig(){
-    const pkg=skillPackage()?.hpGate,over=W.KVPV_HP_GATE;
+    const pkg=skillPackage()?.hpGate,over=hpGateOver();
     const src=mergeObj(mergeObj(HP_GATE_DEFAULTS,isObj(pkg)?pkg:null),isObj(over)?over:null);
     const num=(v,d,lo,hi)=>{const n=numOf(v);return isFiniteNum(n)?maxNum(lo,minNum(hi,n)):d;};
     return {enabled:src.enabled!==false,hpPct:num(src.hpPct,5,0,50),holdCapMs:num(src.holdCapMs,1200,0,30000),
@@ -3283,7 +3300,7 @@ __esmLocal175=tqActiveExtraIds;
     const thuongId=id=>catalogBasicId(id)&&varietyAllowed(id)&&(!towerBasic||hasIn(TOWER_BASIC_SET,numOf(id)));
     const active=isArr(selector._rtt)?selector._rtt:[];
     const common=isArr(selector._wet)?selector._wet:[];
-    const learned=W._vX?.ins?.skills??(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.skills??[];
+    const learned=W._vX?.ins?.skills??combatIns()?.skills??[];
     // 2026-12-14 final order: the package owns the roster. Without this the
     // native rows still offered nine basics (8007/8008/8009/8006 included) and
     // the entire catalog as ults, so "5 + 8" was only a comment. Filter BEFORE
@@ -3544,8 +3561,8 @@ __esmLocal175=tqActiveExtraIds;
     let id=-1,tries=0;
     // One ask window must cover the whole fallback chain: the shared ask gate
     // lives inside guardedNative and would otherwise reject attempt #2.
-    const askOpenBefore=W.KVPV_PLAYER_ASK_OPEN;
-    W.KVPV_PLAYER_ASK_OPEN=true;W.KVPV_PLAYER_ASK_AT=now;
+    const askOpenBefore=askOpen();
+    setAskOpen(true);setPlayerAskAt(now);
     try{
       if(sweep){
         // The basic branch below walks from the head so the damage ordering is
@@ -3703,7 +3720,7 @@ __esmLocal175=tqActiveExtraIds;
           pace.cdBlocked=false;
         }
       }else{basicSlotSat.empty++;pace.pending=null;return -1;}
-    }finally{W.KVPV_PLAYER_ASK_OPEN=askOpenBefore;}
+    }finally{setAskOpen(askOpenBefore);}
     addTo('askTries',tries);
     if(tries>1)bump('askFallbacks');else bump('askFirstHit');
     // Inter-cast gap: the floor is the cast animation, so a mean well above the
@@ -3860,8 +3877,8 @@ __esmLocal175=tqActiveExtraIds;
     // Gói skill đang xả = một sender duy nhất. Không được có một lần press()/cast()
     // nào từ API hotkey chen vào cùng slot (user order 2026-12-14: ưu tiên đầu).
     if(hotkeyState.enabled!==true)return 'disabled';
-    if(strRaw((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return 'wrong_actor';
-    if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return 'safe_context';
+    if(liveActorId()!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return 'wrong_actor';
+    if(actorDead()||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return 'safe_context';
     if(entryManual()||eventHold())return 'manual_or_event';
     return '';
   }
@@ -3885,12 +3902,12 @@ __esmLocal175=tqActiveExtraIds;
     if(!picked.form){
       const selector=r.s,pickFn=selector?._f7t;
       if(!isFn(pickFn))return {ok:false,reason:'no_selector'};
-      const askOpenBefore=W.KVPV_PLAYER_ASK_OPEN;
-      W.KVPV_PLAYER_ASK_OPEN=true;W.KVPV_PLAYER_ASK_AT=now;
+      const askOpenBefore=askOpen();
+      setAskOpen(true);setPlayerAskAt(now);
       let accepted=false;
       try{accepted=numOf(sweepPick(pickFn,selector,[[numOf(picked.id),0,0]],[],1))===numOf(picked.id);}
       catch(e){return {ok:false,reason:'native_pick_error',error:errStr(e)};}
-      finally{W.KVPV_PLAYER_ASK_OPEN=askOpenBefore;}
+      finally{setAskOpen(askOpenBefore);}
       if(!accepted){
         if(r.c?.isValidTarget?.()===false)return {ok:false,reason:'target_invalid'};
         if(r.c?.isValidRange?.()===false)return {ok:false,reason:'out_of_range'};
@@ -4104,7 +4121,7 @@ __esmLocal180=setTianQuanMpackExtras;
   function occRange(occ){
     const id=numOf(occ);
     if(hasIn(occRangeCache,id))return getFrom(occRangeCache,id);
-    const v=numOf(W._ft?._tY?.ins?.getCfgById?.(id)?.[3]);
+    const v=numOf(occCfgIns()?.getCfgById?.(id)?.[3]);
     if(isFiniteNum(v)&&v>0){setIn(occRangeCache,id,v);boundMap(occRangeCache,64);}
     return v;
   }
@@ -4173,7 +4190,7 @@ __esmLocal184=towerFinish;
     return canFightMemo;
   }
   function canFightInner(){
-    if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true)return false;
+    if(actorDead())return false;
     const r=role();
     // anyMap: the three far rings are not the only place a fight happens. This
     // used to return false whenever inside() was false, which is ALWAYS true on a
@@ -4553,7 +4570,7 @@ __esmLocal215=castReady;
     const entryGuard=__captureESMFunction((__esmLocal217=(()=>{const hr=combatOwner(),hp=prop(r.a,'hp');return ST.running&&
 
 
-      (W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead!==true&&isArr(hp)&&numOf(hp[1])>0&&numOf(hp[0])/numOf(hp[1])*100>35;})),"entryGuard");
+      !actorDead()&&isArr(hp)&&numOf(hp[1])>0&&numOf(hp[0])/numOf(hp[1])*100>35;})),"entryGuard");
 
     for(const method of ['moveTo','moveToCoordinate','moveByPath']){
 
@@ -4792,8 +4809,8 @@ __esmLocal236=thGapCast;
 
     if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){setReason('combat_dispatch_wait');return;}
     if(!ST.playerSweep)ST.playerSweep={cursor:0,basicCursor:0,weave:false,basicStreak:0,cdBlocked:false,lastAt:-Infinity,pending:null};
-    const skill=numOf(W.KVPV_MAP_SKILL_SWEEP?.(r.s,ST.playerSweep)??-1);
-    if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(ST.playerSweep,skill)!==true){
+    const skill=mapSweep(r.s,ST.playerSweep);
+    if(skill<=0||!sweepCommit(ST.playerSweep,skill)){
       if(options.recovering!==true)setReason('waiting_ready_skill_thuong_or_tuyet_hoc');
       return;
     }
@@ -4847,7 +4864,7 @@ __esmLocal237=fastCast;
     const selected=numOf(r.s?.selectSkill?.());
     if(selected!==id){setReason('dungeon_finish_native_selector_mismatch');return true;}
     if(!castBudgetOk()){setReason('cast_rate_cap');return false;}
-    W.KVPV_PLAYER_ASK_AT=nowMs();
+    setPlayerAskAt(nowMs());
     ST.finishCursor=(ST.finishCursor+1)%5;
     const signalsBefore=dispatch.signals+dispatch.unverifiable;
     r.c.combat(id); // through the existing native finish combat wrapper
@@ -5211,7 +5228,7 @@ __esmLocal257=selectBasic;
       if(W.KVPV_SKILL_SWEEP_CALL===true)return applyFn(native,this,arguments);
       if(ST.running&&this===r.s&&(__getKVPV4()??__getKVPV17())?.inside?.()!==false&&!basicSolo4100Active()&&!thGap.picking&&!(towerFinish()&&canFight())){
         if(!ST.playerSweep)ST.playerSweep={cursor:0,basicCursor:0,weave:false,basicStreak:0,cdBlocked:false,lastAt:-Infinity,pending:null};
-        return numOf(W.KVPV_MAP_SKILL_SWEEP?.(this,ST.playerSweep,native)??-1);
+        return mapSweep(this,ST.playerSweep,native);
       }
       if(tqFive?.active()&&ST.running&&this===r.s&&!transforming()){
         if(gapHolding())return -1;
@@ -5749,7 +5766,7 @@ __esmLocal266=bind;
     // playing (or the cap has not expired), and release the flag here when it is
     // not, so the watchdog comes back as soon as the animation ends.
     if(thAnimHolding(now,r?.c))return false;
-    if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true)return false;
+    if(actorDead())return false;
     const target=r?.c?.target;
     if(!target||numOf(prop(target,'type'))===4)return false;
     if(isFn(r.c.isValidTarget)&&r.c.isValidTarget()!==true)return false;
@@ -5875,7 +5892,7 @@ __esmLocal266=bind;
     const now=nowMs();
     if(task?.kind==='status')return {ok:true,status:castStallBotStatus()};
     castStallBot.triggers++;castStallBot.lastAt=now;
-    if(entryManual()||W.__KVPV_UNIVERSAL_HALTED===true||(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true){
+    if(entryManual()||W.__KVPV_UNIVERSAL_HALTED===true||actorDead()){
       return {ok:false,reason:'safety_gate'};
     }
     const actions=[];
@@ -5912,7 +5929,7 @@ __esmLocal266=bind;
     // in place keeping the timer, like keeper310/combat-engine: stop() here
     // deleted the timer and unbound hooks, so the cast owner never resumed
     // when the same actor read back. No cast/move happens while paused.
-    if(strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED){setReason('waiting_actor');tickAt();return;}
+    if(liveActorId()!==actorId||W.__KVPV_UNIVERSAL_HALTED){setReason('waiting_actor');tickAt();return;}
     if(ST.errorRetryAt&&nowMs()-ST.errorRetryAt>60000){ST.errorStreak=0;ST.errorRetryAt=0;}
     ensureScanMates();localLogCleanupSync();
     ensureTianQuanRotation();
@@ -6073,10 +6090,10 @@ __esmLocal266=bind;
             if(!isFarRingKind(strRaw(scope?.kind??''))){
               bump('graceStreak');
               if(ST.graceStreak>=6&&nowMsV>=numOf(ST.graceReacquireAt||0)&&
-                 (W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead!==true&&nowMsV>=numOf(W.__KVPV_USER_UI_UNTIL||0)&&
+                 !actorDead()&&nowMsV>=numOf(W.__KVPV_USER_UI_UNTIL||0)&&
                  !W.__KVPV_UNIVERSAL_HALTED){
                 ST.graceReacquireAt=nowMsV+10000;ST.graceStreak=0;
-                const user=(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins);
+                const user=combatIns();
                 try{
                   if(isFn(user?.selectTar)){
                     user.selectTar(1,-1);bump('graceReacquires');
@@ -6106,10 +6123,10 @@ __esmLocal266=bind;
         // double-send; far rings keep 09-modes.reacquireFarTarget as owner.
         if(!isFarRingKind(strRaw(scope?.kind??''))&&!r.c.target&&
            nowMs()>=numOf(ST.graceReacquireAt||0)&&
-           (W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead!==true&&nowMs()>=numOf(W.__KVPV_USER_UI_UNTIL||0)&&
+           !actorDead()&&nowMs()>=numOf(W.__KVPV_USER_UI_UNTIL||0)&&
            !W.__KVPV_UNIVERSAL_HALTED){
           ST.graceReacquireAt=nowMs()+10000;
-          const user=(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins);
+          const user=combatIns();
           try{
             if(isFn(user?.selectTar)){
               user.selectTar(1,-1);
@@ -6641,10 +6658,10 @@ __esmLocal293=tick;
       return copySkillNames(skillNamesCache);
     }
     const ids=candidateIds(active,common),out=[];
-    const arr=(W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.skills||[];
+    const arr=combatIns()?.skills||[];
     for(const id of ids){let name='';
       try{const level=numOr(learnedEntry(arr,id)?.[1],1);
-        name=strRaw(W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(id,level)?.[2]||'');}
+        name=strRaw(skillCfgIns()?.getCfgBySkillIdAndLv?.(id,level)?.[2]||'');}
       catch(_){__getKVPV20()?.diagnostics?.record(_);}
       pushTo(out,{id,name});}
     return out;
@@ -6808,7 +6825,7 @@ __esmLocal299=status;
 
       positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerFailStreak:ST.ownerFailStreak??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:nonNeg(num0(ST.stallNextAt)-nowMs()),ownerNextInMs:nonNeg(num0(ST.ownerNextAt)-nowMs()),dispatchAgeMs:ST.lastDispatchAt?nowMs()-numOf(ST.lastDispatchAt):null,silentDispatches:num0(ST.silentDispatches),silentStreak:dispatch.silentStreak,silentStreakMax:dispatch.silentStreakMax,realSignals:dispatch.signals},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
 
-      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:copyObj(ST.centerTap),centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,reissueMs:CENTRE_TAP_REISSUE_MS,probeMax:CENTRE_PROBE_MAX,probeCooldownMs:CENTRE_PROBE_COOLDOWN_MS,scopes:copyList(FAR_RING_SCOPES)},centreTapReissues:num0(ST.centreTapReissues),hookRebinds:num0(ST.hookRebinds),lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?copyObj(ST.lastBossPos):null,lastGoodTargetKey:ST.lastGoodTargetKey??null,graceLeftMs:ST.graceUntil?nonNeg(ST.graceUntil-nowMs()):0,farRecoveries:ST.farRecoveries||0,farRecoveryHealthy:num0(ST.farRecoveryHealthy),farRecoveryIdle:num0(ST.farRecoveryIdle),radialFallbacks:num0(ST.radialFallbacks),approachFallbacks:num0(ST.approachFallbacks),nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:finiteNum(W.KVPV_MAX_CASTS_PER_SEC)?numOf(W.KVPV_MAX_CASTS_PER_SEC):null},farAskGapMs:numOf(W.KVPV_FAR_ASK_GAP_MS??10),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,steeringReleased:num0(ST.steeringReleased),
+      positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:copyObj(ST.centerTap),centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,reissueMs:CENTRE_TAP_REISSUE_MS,probeMax:CENTRE_PROBE_MAX,probeCooldownMs:CENTRE_PROBE_COOLDOWN_MS,scopes:copyList(FAR_RING_SCOPES)},centreTapReissues:num0(ST.centreTapReissues),hookRebinds:num0(ST.hookRebinds),lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?copyObj(ST.lastBossPos):null,lastGoodTargetKey:ST.lastGoodTargetKey??null,graceLeftMs:ST.graceUntil?nonNeg(ST.graceUntil-nowMs()):0,farRecoveries:ST.farRecoveries||0,farRecoveryHealthy:num0(ST.farRecoveryHealthy),farRecoveryIdle:num0(ST.farRecoveryIdle),radialFallbacks:num0(ST.radialFallbacks),approachFallbacks:num0(ST.approachFallbacks),nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:finiteNum(maxCastsPerSec())?numOf(maxCastsPerSec()):null},farAskGapMs:farAskGapMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,steeringReleased:num0(ST.steeringReleased),
 
       castAttempts:ST.castAttempts,confirmedCastHitPairs:ST.confirmedPairs,blockedOtherSkills:ST.blocked,
 
@@ -6831,7 +6848,7 @@ __esmLocal300=statusImpl;
 
   function start(mode='STRICT'){if(mode!=='STRICT'&&mode!=='SCAN')throwErr('Use STRICT or SCAN');
 
-    const liveActor=strRaw((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'');
+    const liveActor=liveActorId();
     if(liveActor!==''&&liveActor!==actorId)throwErr('wrong actor');
 
     if(CFG.goal>600)throwErr('Boss danger range exceeds the bounded far-skill trial');
@@ -6875,7 +6892,7 @@ __esmLocal316=start;
 
     if(!ST.running||W.document?.hidden===true||W.__KVPV_UNIVERSAL_HALTED||
 
-      strRaw((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')!==actorId)return false;
+      liveActorId()!==actorId)return false;
 
     if(ST.timer!=null&&ST.lastTickAt!==null&&nowMs()-ST.lastTickAt<2500)return false;
 
@@ -6902,7 +6919,7 @@ __esmLocal317=repairPolling;
     // user reported on Thiên Quan / Linh Lung / Phù Văn (order 2026-12-13).
     if(ST.centerTap.active===true)
       return {active:false,reason:'centre_tap_owner',actions:[]};
-    if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true||W.document?.hidden===true||
+    if(actorDead()||W.document?.hidden===true||
        entryManual()||eventHold()||
        W.__KVPV_UNIVERSAL_HALTED===true)
       return {active:false,reason:'gated',actions:[]};
@@ -7078,7 +7095,7 @@ __esmLocal398=recoverFarRing;
     const kind=strRaw(scope?.effectiveKind??scope?.kind??'');
     if(kind==='PHU'+'_VAN'||kind==='LINH'+'_LUNG'){
       const occ=numOf(prop(target,'occ'));
-      if(isFiniteNum(occ)&&occ>0&&isFn(W._ft?._tY?.ins?.isBoss)){
+      if(isFiniteNum(occ)&&occ>0&&isFn(occCfgIns()?.isBoss)){
         let nativeBoss=false;
         try{nativeBoss=W._ft._tY.ins.isBoss(occ)===true;}catch(_){__getKVPV20()?.diagnostics?.record?.(_);}
         if(!nativeBoss)return;
@@ -7099,8 +7116,8 @@ __esmLocal398=recoverFarRing;
     // start while the form is active. The wave-scoped probe budget is kept
     // intact for when the form ends.
     return !transforming()&&(scope?.inside===true||!!scope?.physical)&&isFarRingKind(kind)&&
-      strRaw((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')===actorId&&
-      (W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead!==true&&W.document?.hidden!==true&&
+      liveActorId()===actorId&&
+      !actorDead()&&W.document?.hidden!==true&&
       !entryManual()&&!eventHold()&&
       W.__KVPV_UNIVERSAL_HALTED!==true;
   }
@@ -7113,7 +7130,7 @@ __esmLocal398=recoverFarRing;
     // Include the wave counter: the same TQ level can hold several waves, and
     // a stale core waypoint inherited across them used to walk the actor into
     // melee before the radial exit could run.
-    if(kind==='THIEN'+'_QUAN')return strRaw(W._Ba?._Co?._Mo?.ins?.curLv??'')+'/'+strRaw(W._Ba?._Co?._Mo?.ins?.curWare??'');
+    if(kind==='THIEN'+'_QUAN')return strRaw(tqModel()?.curLv??'')+'/'+strRaw(tqModel()?.curWare??'');
     if(kind==='LINH'+'_LUNG')return strRaw(W._Ba?._tQ?._$Y?.ins?.finishLevel??'');
     if(kind==='PHU'+'_VAN')return strRaw(W._Ba?._IH?._ZY?.inst?.currLv??'');
     return strRaw(scope?.floor??scope?.current??'');
@@ -7383,12 +7400,12 @@ __esmLocal326=performance;
         pushTo(out,isPrimitive(v)?v:null);}
       return out;};
     const r=read(__captureESMFunction((__esmLocal333=(()=>role())),"")),boss=r?.c?.target,bossId=identity(boss),occ=numOf(prop(boss,'occ'));
-    const nativeBoss=read(__captureESMFunction((__esmLocal334=(()=>W._ft?._tY?.ins?.isBoss?.(occ))),""));
+    const nativeBoss=read(__captureESMFunction((__esmLocal334=(()=>occCfgIns()?.isBoss?.(occ))),""));
     if(!boss||boss.isValid===false||!bossId||numOf(prop(boss,'type'))!==1||!hasId([true,1],nativeBoss)){
       const result={at:nowMs(),available:false,reason:'no_selected_native_boss'};
       if(show)logConsole('[Boss]',result);return result;
     }
-    const cfg=read(__captureESMFunction((__esmLocal335=(()=>W._ft?._tY?.ins?.getCfgById?.(occ))),""));
+    const cfg=read(__captureESMFunction((__esmLocal335=(()=>occCfgIns()?.getCfgById?.(occ))),""));
     const bc=read(__captureESMFunction((__esmLocal336=(()=>boss.getComponent?.(Combat))),"")),selector=read(__captureESMFunction((__esmLocal337=(()=>boss.getComponent?.(Skill))),""));
     const cast=read(__captureESMFunction((__esmLocal338=(()=>__getKVPV12()?.status?.(false))),"")),impact=read(__captureESMFunction((__esmLocal339=(()=>__getKVPV11()?.status?.(false))),""));
     const castModel=strRaw(cast?.bossId??'')===bossId?cast:null;
@@ -7402,7 +7419,7 @@ __esmLocal326=performance;
       add(numOf(castModel?.pending?.skillId));}
     const skills=[];
     for(const skillId of ids){
-      const live=read(()=>bc?._mvt?.(skillId)),fallback=live?null:read(()=>W._ft?._nY?.ins?.getCfgBySkillIdAndLv?.(skillId,1)),config=live??fallback;
+      const live=read(()=>bc?._mvt?.(skillId)),fallback=live?null:read(()=>skillCfgIns()?.getCfgBySkillIdAndLv?.(skillId,1)),config=live??fallback;
       const nativeRows=[];for(const row of rows)if(numOf(row?.[0])===skillId)pushTo(nativeRows,raw(row));
       let trainedRow=null;for(const row of trained)if(numOf(row.skillId)===skillId){trainedRow=row;break;}
       pushTo(skills,{skillId,name:isStr(config?.[2])?config[2]:null,configSource:live?'boss_native_config':fallback?'level_1_fallback_not_confirmed_boss_level':'unavailable',nativeRows,configRaw:raw(config),observedCastToDamageMs:snapshot(trainedRow?.castToImpactMs??[])});}
@@ -7631,7 +7648,7 @@ __esmLocal361=releaseOutsideScope;
       recommendations.push('Boss HP A/B selected '+pilot.selectedMode+'; improvement is observed, not guaranteed on the next Boss.');
     if(!lenOf(recommendations))
       pushTo(recommendations,'Need more confirmed Boss-HP and cast-hit observations before choosing a safe acceleration.');
-    const out={stage:numOr(W._Ba?._Co?._Mo?.ins?.curLv,null),scope:scopeStatus()?.kind??null,
+    const out={stage:numOr(tqModel()?.curLv,null),scope:scopeStatus()?.kind??null,
       distance:radius(role().a,role().c?.target),configuredBossRange:bossRange(),
       elapsedMs,topTimeCosts:headList(rows,8),directMatchedDps:current?.summary?.matchedDps??null,
       rolling10sMatchedDps:current?.summary?.rolling10sMatchedDps??null,

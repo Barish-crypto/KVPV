@@ -2365,3 +2365,74 @@ test('round306 audit: tabs onUpdated', () => {
   const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
   assert.ok(!b.includes('onUpdated')); // rediscover via alarm/pump, not tabs.onUpdated
 });
+
+test('round307 audit: onAlarm', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('onAlarm'));
+});
+
+test('round308 audit: debugger onDetach', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('onDetach'));
+});
+
+test('round309 audit: debugger onEvent', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('onEvent'));
+});
+
+test('round310 summary: recovery health', () => {
+  const { recoveryHealth } = require('../../live/ops-state.cjs');
+  assert.equal(typeof recoveryHealth, 'function');
+});
+
+test('round311 audit: pump', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('pump'));
+});
+
+test('round312 audit: sync', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('sync'));
+});
+
+test('round313 audit: debugger attach', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('debugger.attach'));
+});
+
+test('round314 audit: debugger detach', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('debugger.detach'));
+});
+
+test('round315 audit: sendCommand', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('sendCommand'));
+});
+
+test('round316 audit: Runtime.evaluate', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('Runtime.evaluate'));
+});
+
+test('round317 audit: Page.enable', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../edge-addon/background.js', import.meta.url), 'utf8');
+  assert.ok(b.includes('Page.enable'));
+});
+
+test('round318 audit: Target in core', () => {
+  const fs = require('node:fs');
+  const b = fs.readFileSync(new URL('../../live/core.cjs', import.meta.url), 'utf8');
+  assert.ok(b.includes('Target.'));
+});

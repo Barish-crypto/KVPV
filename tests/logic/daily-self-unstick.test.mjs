@@ -1200,7 +1200,47 @@ test('tình huống thí luyện mọi map: status medianRank', () => {
 
 test('summary thêm medrank', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /medsucc=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.successRate-b\.successRate\)\[Math\.floor\(rwItems\.length\/2\)\]\.successRate\.toFixed\(2\):'none'\} medrank=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.rank-b\.rank\)\[Math\.floor\(rwItems\.length\/2\)\]\.rank:'none'\}`/);
+  assert.match(fn, /medsucc=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.successRate-b\.successRate\)\[Math\.floor\(rwItems\.length\/2\)\]\.successRate\.toFixed\(2\):'none'\} medrank=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.rank-b\.rank\)\[Math\.floor\(rwItems\.length\/2\)\]\.rank:'none'\} medwin=/);
+});
+
+test('tình huống reset 05:00: status medianWindowMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medianWindowMs:rwItems\.length\?\(\(i\)=>i\.deadlineAt-i\.releaseAt\)\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>\(a\.deadlineAt-a\.releaseAt\)-\(b\.deadlineAt-b\.releaseAt\)\)\[Math\.floor\(rwItems\.length\/2\)\]\):null,/);
+});
+
+test('summary thêm medwin', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medrank=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.rank-b\.rank\)\[Math\.floor\(rwItems\.length\/2\)\]\.rank:'none'\} medwin=\$\{rwItems\.length\?Math\.round\(\(\(i\)=>i\.deadlineAt-i\.releaseAt\)\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>\(a\.deadlineAt-a\.releaseAt\)-\(b\.deadlineAt-b\.releaseAt\)\)\[Math\.floor\(rwItems\.length\/2\)\]\)\/60000\):'none'\}m meddead=/);
+});
+
+test('tình huống lease scene: status medianDeadlineMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medianDeadlineMs:rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[Math\.floor\(rwItems\.length\/2\)\]\.deadlineAt-now\(\):null,/);
+});
+
+test('summary thêm meddead', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medwin=\$\{rwItems\.length\?Math\.round\(\(\(i\)=>i\.deadlineAt-i\.releaseAt\)\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>\(a\.deadlineAt-a\.releaseAt\)-\(b\.deadlineAt-b\.releaseAt\)\)\[Math\.floor\(rwItems\.length\/2\)\]\)\/60000\):'none'\}m meddead=\$\{rwItems\.length\?Math\.round\(\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[Math\.floor\(rwItems\.length\/2\)\]\.deadlineAt-now\(\)\)\/60000\):'none'\}m medrel=/);
+});
+
+test('tình huống quest kẹt: status medianReleaseMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medianReleaseMs:rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.releaseAt-b\.releaseAt\)\[Math\.floor\(rwItems\.length\/2\)\]\.releaseAt-now\(\):null,/);
+});
+
+test('tổng kết 220 vòng: summary thêm medrel', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /meddead=\$\{rwItems\.length\?Math\.round\(\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.deadlineAt-b\.deadlineAt\)\[Math\.floor\(rwItems\.length\/2\)\]\.deadlineAt-now\(\)\)\/60000\):'none'\}m medrel=\$\{rwItems\.length\?Math\.round\(\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.releaseAt-b\.releaseAt\)\[Math\.floor\(rwItems\.length\/2\)\]\.releaseAt-now\(\)\)\/60000\):'none'\}m q1sl=/);
+});
+
+test('tình huống thí luyện mọi map: status q1SlackMs', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /q1SlackMs:rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.slackMs-b\.slackMs\)\[Math\.floor\(rwItems\.length\/4\)\]\.slackMs:null,/);
+});
+
+test('summary thêm q1sl', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medrel=\$\{rwItems\.length\?Math\.round\(\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.releaseAt-b\.releaseAt\)\[Math\.floor\(rwItems\.length\/2\)\]\.releaseAt-now\(\)\)\/60000\):'none'\}m q1sl=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.slackMs-b\.slackMs\)\[Math\.floor\(rwItems\.length\/4\)\]\.slackMs\/60000\):'none'\}m`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

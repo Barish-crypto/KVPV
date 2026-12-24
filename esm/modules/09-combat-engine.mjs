@@ -373,7 +373,7 @@ __esmLocal7=recordReason;
    if(stale){
      const now=nowMs();
      if(scope?.kind!=='EXPEDITION'&&now-S.lastTargetSearchAt>=1000&&isFn(combatIns()?.selectTar)){
-       S.lastTargetSearchAt=now;W._Ba._rJ._O$.ins.selectTar(1,-1);S.targetSearches++;
+       S.lastTargetSearchAt=now;combatIns().selectTar(1,-1);S.targetSearches++;
      }
      S.reason='waiting_native_boss_target';return;
    }

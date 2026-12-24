@@ -553,7 +553,7 @@ function tick(){
    }else if(isFn(combatIns()?.selectTar)){
     // Last resort: re-arm the client's own scan. It cannot invent a boss the
     // client dropped, so this only helps when the table lookup missed a spawn.
-    W._Ba._rJ._O$.ins.selectTar(1,-1);
+    combatIns().selectTar(1,-1);
     const got=combat.target;
     if(got&&targetEligible(scope,got)){target=got;S.retargets=(numOf(S.retargets)||0)+1;}
     else S.reacquireMisses=(numOf(S.reacquireMisses)||0)+1;

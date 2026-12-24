@@ -48,9 +48,11 @@ export function initialize(){
     const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
     const ownActorId=()=>strRaw(W.__KVPV_OWN_ACTOR_ID??'');
     const actorDead=()=>combatIns()?.isDead===true;
+    const maThanModel=()=>W._Ba?._s3?._ZJ?.ins;
+    const maThanRpc=()=>W._Ba?._s3?._Kyt?.ins;
     const W = window, old = __getKVPV2(), carry = old?._handoff?.(); old?.stop?.('reload');
     const actor = ownActorId();
-    const modelNow = W._Ba?._s3?._ZJ?.ins;
+    const modelNow = maThanModel();
     const carryLive = carry?.actor === actor && (modelNow?.sendTrans === true || numOf(modelNow?.curShowId) > 0);
     const S = { enabled: true, timer: null, lastAt: carry?.actor === actor ? carry.lastAt : 0, pending: carryLive ? carry.pending : null, lastStrength: carry?.actor === actor ? carry.lastStrength : null, requests: carry?.actor === actor ? carry.requests : 0, ackTimeouts: carry?.actor === actor ? numOf(carry.ackTimeouts) || 0 : 0, reason: 'armed', lastError: '',
       reasonSince: nowMs(), sendSince: 0, moveSince: 0, retryAt: 0, staleResets: 0, strengthKnown: false };
@@ -85,7 +87,7 @@ __esmLocal1=scope;
             if (!scope()) { say('actor_mismatch'); return; }
             if (__getKVPV1()?.manual === true) { say('manual_combat'); return; }
             const now = nowMs();
-            const m = W._Ba?._s3?._ZJ?.ins, need = needNow(), energy = numOf(m?.curStrength);
+            const m = maThanModel(), need = needNow(), energy = numOf(m?.curStrength);
             S.lastStrength = energy;
             S.strengthKnown = isFiniteNum(need) && need > 0 && isFiniteNum(energy);
             if (m?.isTransforming?.() === true || numOf(m?.curShowId) > 0) {
@@ -133,7 +135,7 @@ __esmLocal1=scope;
             // the native Transforming() button validates locally (sendTrans
             // stays false when the map/state forbids it) and the bounded
             // LOCAL_RETRY_MS backoff below retries until it accepts.
-            const rpc = W._Ba?._s3?._Kyt?.ins; if (!isFn(rpc?.Transforming)) { say('native_rpc_unavailable'); return; }
+            const rpc = maThanRpc(); if (!isFn(rpc?.Transforming)) { say('native_rpc_unavailable'); return; }
             rpc.Transforming();
             if (m?.sendTrans === true) { S.requests++; S.lastAt = now; S.sendSince = now; S.pending = { at: now, strength: energy, sent: true }; say(S.strengthKnown ? 'native_transform_requested' : 'native_transform_requested_unknown_strength'); }
             else { S.retryAt = now + LOCAL_RETRY_MS; say('native_locally_blocked_retry'); }
@@ -193,8 +195,8 @@ __esmLocal3=stop;
         return 'đang chờ: ' + S.reason;
     }
     function status() {
-        const m = W._Ba?._s3?._ZJ?.ins, need = needNow(), energy = numOf(m?.curStrength);
-        return { enabled: S.enabled, scope: scope(), energy, need, strengthKnown: S.strengthKnown, full: S.strengthKnown && energy >= need, transforming: m?.isTransforming?.() === true, reason: S.reason, diagnosis: diagnosis(), reasonMs: nowMs() - numOf(S.reasonSince || nowMs()), requests: S.requests, pending: S.pending, ackTimeouts: S.ackTimeouts, staleResets: S.staleResets, retryInMs: maxNum(0, numOf(S.retryAt || 0) - nowMs()), modelFound: !!m, rpcFound: isFn(W._Ba?._s3?._Kyt?.ins?.Transforming), lastError: S.lastError, allowKNB: false };
+        const m = maThanModel(), need = needNow(), energy = numOf(m?.curStrength);
+        return { enabled: S.enabled, scope: scope(), energy, need, strengthKnown: S.strengthKnown, full: S.strengthKnown && energy >= need, transforming: m?.isTransforming?.() === true, reason: S.reason, diagnosis: diagnosis(), reasonMs: nowMs() - numOf(S.reasonSince || nowMs()), requests: S.requests, pending: S.pending, ackTimeouts: S.ackTimeouts, staleResets: S.staleResets, retryInMs: maxNum(0, numOf(S.retryAt || 0) - nowMs()), modelFound: !!m, rpcFound: isFn(maThanRpc()?.Transforming), lastError: S.lastError, allowKNB: false };
     }
 __esmLocal4=status;
 

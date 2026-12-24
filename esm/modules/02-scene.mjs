@@ -1938,14 +1938,14 @@ export function initialize(){
     15:'tien_phu',22:'dao_nguyen',49:'unknown_mission_type49',
     64:'unknown_mission_type64',50:'war_repeat_tile',74:'expedition',17:'hong_hoang',42:'vinh_du',16:'tien_ton',14:'dinh_cao',71:'thien_the',44:'lanh_dia'});
   function sceneLabel(map,cfgType){
-    const id=Number(map),type=cfgType===undefined||cfgType===null?null:Number(cfgType),isDef=id>=2990&&id<=2998&&type===35,isEv=EVENT_MAPS.has(id),known=Object.hasOwn(KNOWN_SCENE_LABELS,id)||isEv||isDef,label=isDef?'Map mặc định #'+id+' type35':KNOWN_SCENE_LABELS[id]??(id?'unknown_scene_'+id+'_type_'+(type??'unknown'):null),kind=SCENE_KIND_BY_TYPE[type]??(type===null?'unknown':'unknown_type'+type);
+    const id=Number(map),type=cfgType===undefined||cfgType===null?null:Number(cfgType),isDef=id>=2990&&id<=2998&&type===35,isEv=EVENT_MAPS.has(id),known=Object.hasOwn(KNOWN_SCENE_LABELS,id)||isEv||isDef,label=isDef?'Map mặc định #'+id+' type35':KNOWN_SCENE_LABELS[id]??(id?'unknown_scene_'+id+'_type_'+(type??'unknown'):null),kind=SCENE_KIND_BY_TYPE[type]??(type===null?'unknown':'unknown_type'+type),summary=(label||'no_map')+'|'+kind+'|'+(known?'known':'unknown');
     return Object.freeze({map:id||null,cfgType:type,
       label,
       kind,
-      known,isKnown:known,isUnknown:!known,isEvent:isEv,isDefault:isDef,summary:(label||'no_map')+'|'+kind+'|'+(known?'known':'unknown')});
+      known,isKnown:known,isUnknown:!known,isEvent:isEv,isDefault:isDef,summary,toString:()=>summary,valueOf:()=>summary,json:()=>({map:id||null,cfgType:type,label,kind,known,summary})});
   }
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
-    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,exemptTypes:Object.freeze([...UNKNOWN_EXIT_EXEMPT_TYPES]),eventMaps:Object.freeze([...EVENT_MAPS]),autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:440,outcomes:()=>sceneOutcomes.slice(),
+    plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,exemptTypes:Object.freeze([...UNKNOWN_EXIT_EXEMPT_TYPES]),eventMaps:Object.freeze([...EVENT_MAPS]),autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:460,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
       const b=by[o.action]??(by[o.action]={n:0,ok:0,waiting:0,ms:0,label:o.label??null,farLabel:o.farLabel??null,dispatcherSummary:o.dispatcherSummary??null,dispatcherFlapping:!!o.dispatcherFlapping,dispatcherDampBonus:o.dispatcherDampBonus||0,dispatcherDecayed:!!o.dispatcherDecayed});
       b.n++;if(o.ok)b.ok++;if(o.waiting)b.waiting++;b.ms+=o.durationMs;}

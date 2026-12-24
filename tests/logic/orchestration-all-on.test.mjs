@@ -646,8 +646,8 @@ test('notify listener inventory stays bounded and known', () => {
   for (const f of moduleFiles)
     for (const m of read(`esm/modules/${f}`).matchAll(/notify\??\.on\??\.\((\d+)|notify\.on\((\d+)/g))
       ids.add(m[1] || m[2]);
-  // 11:12 2026-12-24 integration: 123 ids (+5208/5209/5211/5212/5213/5214/5215/5216 sweep lane4; 08:12: 116)
-  assert.ok(ids.size <= 123, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
+  // 14:12 2026-12-24 integration: 131 ids (+5217-5224 evt5224 sweep lane4; 11:12: 123)
+  assert.ok(ids.size <= 131, `notify ids ${[...ids]}`); // integrated tree 2026-12-23 11:12: 67 ids (+5146-5149 smelt ACK sweep lane4); 08:12: 63 ids (+5137-5140/5143/5144 guide sweep lane4) (+5129-5136 smelt/actOpen ACK sweep lane4) (+5121-5128 smelt ACK sweep lane4) (+5113-5120 smelt ACK sweep lane4) (+5107/5109/5111 smelt ACK lane4) (+5095 pet refine, +5099/5104/5105 ACK sweeps lane4; reddot ACK 5074-5088, chest 5038, arena/event 5108-5112/5213/5225/5410/5411/5453/5464/5475/5601/5764/5827/5978)
   assert.ok(ids.has('5038'));
 });
 
@@ -799,8 +799,8 @@ test('notify listener sites bounded against broadcast cap', () => {
   // stay cheap or events drop silently.
   let sites = 0;
   for (const f of moduleFiles) sites += (read(`esm/modules/${f}`).match(/notify[^\n]*\.on\(/g) || []).length;
-  // 11:12 2026-12-24: 142 sites (+8 sweep lane4; 08:12: 134)
-  assert.ok(sites <= 142, `notify.on sites ${sites}`);
+  // 14:12 2026-12-24: 150 sites (+8 evt5224 sweep lane4; 11:12: 142)
+  assert.ok(sites <= 150, `notify.on sites ${sites}`);
 });
 
 test('netStatus socket recovery surface pinned', () => {
@@ -2044,4 +2044,44 @@ test('clean: qfGate wrappers inventory in 04', () => {
 
 test('clean: qfGate wrappers clear', () => {
   assert.ok(read('esm/modules/04-engine.mjs').includes('qfGate'));
+});
+
+test('clean: questFirstDeferred inventory', () => {
+  const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/questFirstDeferred/g)||[]).length,0);
+  assert.equal(n,41);
+});
+
+test('clean: questFirstReason inventory', () => {
+  const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/questFirstReason/g)||[]).length,0);
+  assert.ok(n>0);
+});
+
+test('clean: questFirstReason count', () => {
+  const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/questFirstReason/g)||[]).length,0);
+  assert.equal(n,49);
+});
+
+test('clean: qfGateDeferred count', () => {
+  const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/qfGate[A-Za-z0-9]*Deferred/g)||[]).length,0);
+  assert.equal(n,41);
+});
+
+test('clean: farRingGate/stageGuard inventory', () => {
+  const c=s=>moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(new RegExp(s,'g'))||[]).length,0);
+  assert.equal(c('farRingGate'),27); assert.equal(c('stageGuard'),4);
+});
+
+test('clean: manualPause inventory', () => {
+  const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/manualPause/g)||[]).length,0);
+  assert.equal(n,4);
+});
+
+test('clean: EVENT_PRIORITY/isLocked inventory', () => {
+  const c=s=>moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(new RegExp(s,'g'))||[]).length,0);
+  assert.equal(c('EVENT_PRIORITY'),95); assert.equal(c('isLocked'),3);
+});
+
+test('clean: eventHold inventory', () => {
+  const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/eventHold/g)||[]).length,0);
+  assert.equal(n,37);
 });

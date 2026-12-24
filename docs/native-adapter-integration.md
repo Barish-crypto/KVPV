@@ -243,3 +243,8 @@ bundle phụ (đủ 6/6 trên bundle thật).
 
 - Tổng phần tử dữ liệu pin test.
 - Trạng thái: test 843/843, chưa live-verified, khoan push.
+
+## Cập nhật vòng 300–309
+
+- Tỉ lệ dữ liệu pin test.
+- Trạng thái: test 852/852, chưa live-verified, khoan push.

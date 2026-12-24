@@ -799,3 +799,25 @@ test('plannerJobs aggregates scene+far (lane5 r88)', () => {
 // r442 audit isUnknown
 
 // r444 pin summary
+
+// r445 audit summary
+
+// r447 pin summary var
+
+// r448 audit summary var
+
+// r451 pin toString
+
+// r452 audit toString
+
+// r454 pin valueOf
+
+// r455 audit valueOf
+
+// r457 pin json
+
+// r458 audit json
+
+// r461 pin json summary
+
+// r462 audit json summary
