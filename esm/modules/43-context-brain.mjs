@@ -2102,8 +2102,6 @@ __esmLocal2=plan;
   }catch(_){}}
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
     mount:modulePanelMount,state:modulePanelState});
-  try{const CORE=new Set(['KVPV_SKILL_PACKAGE_PLAYER','KVPV_COMPANION_COMBAT','KVPV_DAILY','KVPV_QUEST_PRIORITY','KVPV_DAILY_TRIAL','KVPV_RED_DOT_MODULE','KVPV_CONFIRM_POPUPS','KVPV_CONTEXT_BRAIN','KVPV_EVENT_PRIORITY','KVPV_BOSS_TEAM','KVPV_TQ_AUTO_CONTROL','KVPV_MAIL_AUTO','KVPV_QUICK_USE','KVPV_GUILD_BOSS','KVPV_SPENDING_POLICY','KVPV_SMELT_GUARD','KVPV_ITEM_USE_GUARD','KVPV_SCENE_ENTRY_GUARD','KVPV_BOT_MANAGER','KVPV_MODULE_PANEL']);
-  for(const n of Object.keys(W))if(n.startsWith('KVPV_')&&!CORE.has(n)){try{W[n]?.stop?.();}catch(_){}}}catch(_){}
   modulePanelMount();
   initializeAutoPve();startFarOverlay();
 
