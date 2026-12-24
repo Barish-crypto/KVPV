@@ -2085,7 +2085,7 @@ __esmLocal2=plan;
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
         const box=W.document.createElement('input');box.type='checkbox';
         box.checked=m.locked?true:state[m.name]!==false;
-        box.disabled=m.locked||m.manual||m.unsupported;
+        box.disabled=false;
         box.addEventListener('change',()=>modulePanelToggle(m.name,box.checked));
         const label=W.document.createElement('span');
         label.textContent=m.name.replace(/^KVPV_/,'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ)':'');
