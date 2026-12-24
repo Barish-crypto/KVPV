@@ -2077,7 +2077,7 @@ __esmLocal2=plan;
     panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(20,20,20,.92);color:#eee;font-size:12px;padding:8px;border-radius:8px;display:none';
     const search=W.document.createElement('input');search.placeholder='Tìm module…';
     search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
-    const list=W.document.createElement('div');panel.append(search,list);
+    const list=W.document.createElement('div');const bulk=W.document.createElement('div');const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);panel.append(search,bulk,list);bOn.addEventListener('click',()=>{for(const m of modulePanelList())modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{for(const m of modulePanelList())modulePanelToggle(m.name,false);render();});
     const render=()=>{list.textContent='';const q=String(search.value||'').toLowerCase();
       const state=modulePanelState();
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
