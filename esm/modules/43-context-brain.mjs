@@ -2085,7 +2085,7 @@ __esmLocal2=plan;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
         const box=W.document.createElement('input');box.type='checkbox';
-        box.checked=m.locked?true:state[m.name]!==false;
+        box.checked=true;
         box.disabled=false;
         box.addEventListener('change',()=>modulePanelToggle(m.name,box.checked));
         const label=W.document.createElement('span');
