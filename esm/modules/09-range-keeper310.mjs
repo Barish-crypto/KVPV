@@ -118,7 +118,7 @@ const moveOwning=()=>W.KVPV_MOVE_ATTACK?.owning?.()===true;
 const moveOrbit=()=>W.KVPV_MOVE_ATTACK?.orbitActive?.()===true;
 const moveAttack=()=>W.KVPV_MOVE_ATTACK;
 prev?.stop?.();
-const C={distance:310,tolerance:2,farDistance:305,farTolerance:0.5,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
+const C={distance:310,tolerance:2,farDistance:305,farTolerance:25,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
 const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
