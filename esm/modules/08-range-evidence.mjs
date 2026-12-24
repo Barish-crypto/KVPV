@@ -2998,7 +2998,7 @@ __esmLocal175=tqActiveExtraIds;
   function axisFb(){return AXIS_FB[num0(ST.moves)%4];}
   function bump(k){ST[k]=num0(ST[k])+1;}
   function addTo(k,v){ST[k]=num0(ST[k])+v;}
-  function reason(r){ST.lastReason=r;}
+  function setReason(r){ST.lastReason=r;}
   function lastErr(v){ST.lastError=v;}
   function tickAt(){ST.lastTickAt=nowMs();}
   const singularity=()=>W.KVPV_SINGULARITY!==0&&W.KVPV_SINGULARITY!==false;
@@ -4674,13 +4674,13 @@ __esmLocal227=tqBasicDispatchReady;
 
   function burstCast(r){
 
-    const now=nowMs(),batchGap=maxNum(100,CFG.scanMs);if(now<burst.nextAt){reason('waiting_burst_gap');return;}
+    const now=nowMs(),batchGap=maxNum(100,CFG.scanMs);if(now<burst.nextAt){setReason('waiting_burst_gap');return;}
 
-    if(!nativeReady(r.c)){reason('waiting_native_cooldown');return;}
+    if(!nativeReady(r.c)){setReason('waiting_native_cooldown');return;}
 
     
 
-    if(r.c.isValidTarget?.()!==true){reason('native_target_invalid');return;}
+    if(r.c.isValidTarget?.()!==true){setReason('native_target_invalid');return;}
 
     const selectorRows=[];
     for(const rows of [r.s?._rtt,r.s?._wet])if(isArr(rows))for(const row of rows)pushTo(selectorRows,row);
@@ -4695,7 +4695,7 @@ __esmLocal227=tqBasicDispatchReady;
     for(const x of skillNames())if(hasIn(readySet,x.id))pushTo(roster,x.id);
       offset=lenOf(roster)?ST.skillCursor%lenOf(roster):0,
       ids=rotate(roster,offset);
-    if(!lenOf(ids)){reason('waiting_ready_tuyet_hoc');burst.lastPass={at:now,readyIds:[],attempted:[],selectorRejected:[],blockedBy:'no_native_ready_rows'};burst.nextAt=now+batchGap;return;}
+    if(!lenOf(ids)){setReason('waiting_ready_tuyet_hoc');burst.lastPass={at:now,readyIds:[],attempted:[],selectorRejected:[],blockedBy:'no_native_ready_rows'};burst.nextAt=now+batchGap;return;}
 
     const group={serial:burst.serial+1,at:now,bossId:identity(r.c.target),scene:scene(),readyIds:copyList(ids),attempted:[],selectorRejected:[],confirmed:[],matchedDamage:0};
 
@@ -4709,13 +4709,13 @@ __esmLocal227=tqBasicDispatchReady;
 
         if(!castReady()||!eligible(r.c.target)||identity(r.c.target)!==group.bossId||scene()!==group.scene)break;
 
-        if(!castBudgetOk(false)){reason('cast_rate_cap');break;}
+        if(!castBudgetOk(false)){setReason('cast_rate_cap');break;}
 
-        if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){reason('combat_dispatch_wait');break;}
+        if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){setReason('combat_dispatch_wait');break;}
         burst.desired=id;const selected=numOf(r.s.selectSkill?.());
 
         if(selected!==id){pushTo(group.selectorRejected,{id,selected:isFiniteNum(selected)?selected:null});continue;}
-        if(!castBudgetOk()){reason('cast_rate_cap');break;}
+        if(!castBudgetOk()){setReason('cast_rate_cap');break;}
         const before=dispatch.signals+dispatch.unverifiable;r.c.combat(id);
 
         if(dispatch.signals+dispatch.unverifiable>before){pushTo(group.attempted,id);bump('fastCasts');}
@@ -4729,7 +4729,7 @@ __esmLocal227=tqBasicDispatchReady;
 
     let burstWaiting=false;for(const c of ST.casts)
       if(!c.used&&c.targetId===identity(r.c.target)&&c.scene===scene()){burstWaiting=true;break;}
-    reason(group.attempted.length?'burst_dispatched':burstWaiting?'burst_waiting_results':'waiting_ready_tuyet_hoc');
+    setReason(group.attempted.length?'burst_dispatched':burstWaiting?'burst_waiting_results':'waiting_ready_tuyet_hoc');
 
   }
 __esmLocal228=burstCast;
@@ -4739,25 +4739,25 @@ __esmLocal228=burstCast;
 
   function thGapCast(r){
     if(basicSolo4100Active()||pilot4100THOnly()||!thGapActive(r.c))return false;
-    if(!thGapNativeReady(r.c)){thGap.blockedCooldown++;reason('th_gap_native_cooldown');return true;}
-    if(r.c.isValidTarget?.()!==true){reason('native_target_invalid');return true;}
-    if(!castBudgetOk(false)){reason('cast_rate_cap');return true;}
-    if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){reason('combat_dispatch_wait');return true;}
+    if(!thGapNativeReady(r.c)){thGap.blockedCooldown++;setReason('th_gap_native_cooldown');return true;}
+    if(r.c.isValidTarget?.()!==true){setReason('native_target_invalid');return true;}
+    if(!castBudgetOk(false)){setReason('cast_rate_cap');return true;}
+    if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){setReason('combat_dispatch_wait');return true;}
     thGap.picking=true;
     try{
       const id=numOf(r.s.selectSkill?.()),occ=numOf(prop(r.c.target,'occ')),d=radius(r.a,r.c.target);
-      if(!isBasic(id)||id>8013||!allowed(id,occ,d)){reason('th_gap_no_ready_basic');return true;}
-      if(!castBudgetOk()){reason('cast_rate_cap');return true;}
+      if(!isBasic(id)||id>8013||!allowed(id,occ,d)){setReason('th_gap_no_ready_basic');return true;}
+      if(!castBudgetOk()){setReason('cast_rate_cap');return true;}
       const before=dispatch.signals+dispatch.unverifiable;r.c.combat(id);
-      if(dispatch.signals+dispatch.unverifiable>before){thGap.attempts++;bump('fastCasts');reason('th_gap_basic_native_attempt');}
-      else reason('th_gap_basic_blocked');
+      if(dispatch.signals+dispatch.unverifiable>before){thGap.attempts++;bump('fastCasts');setReason('th_gap_basic_native_attempt');}
+      else setReason('th_gap_basic_blocked');
       return true;
     }finally{thGap.picking=false;}
   }
 __esmLocal236=thGapCast;
 
   function fastCast(r,options={}){
-    if(!castBudgetOk(false)){reason('cast_rate_cap');return;}
+    if(!castBudgetOk(false)){setReason('cast_rate_cap');return;}
 
     // Ring recovery used to return before this call, so Linh Lung / Phù Văn
     // stood outside the 5-unit band with the skill package never asked.
@@ -4779,24 +4779,24 @@ __esmLocal236=thGapCast;
 
     if(thGapCast(r))return;
 
-    if(!isFn(r.c.isValidTarget)||r.c.isValidTarget()!==true){reason('native_target_invalid');return;}
+    if(!isFn(r.c.isValidTarget)||r.c.isValidTarget()!==true){setReason('native_target_invalid');return;}
 
-    if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){reason('combat_dispatch_wait');return;}
+    if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){setReason('combat_dispatch_wait');return;}
     if(!ST.playerSweep)ST.playerSweep={cursor:0,basicCursor:0,weave:false,basicStreak:0,cdBlocked:false,lastAt:-Infinity,pending:null};
     const skill=numOf(W.KVPV_MAP_SKILL_SWEEP?.(r.s,ST.playerSweep)??-1);
     if(skill<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(ST.playerSweep,skill)!==true){
-      if(options.recovering!==true)reason('waiting_ready_skill_thuong_or_tuyet_hoc');
+      if(options.recovering!==true)setReason('waiting_ready_skill_thuong_or_tuyet_hoc');
       return;
     }
-    if(!castBudgetOk()){reason('cast_rate_cap');return;}
+    if(!castBudgetOk()){setReason('cast_rate_cap');return;}
     W.KVPV_SKILL_SWEEP_CAST=true;
     const signalsBefore=dispatch.signals+dispatch.unverifiable;
     try{r.c.combat(skill);
       // fastCasts counts REAL dispatches (1039 signal), not attempts: a
       // combat() swallowed by the HitRun phase guard must read as no cast.
       if(dispatch.signals+dispatch.unverifiable>signalsBefore){
-        bump('fastCasts');reason('casting_native_skill');
-      }else reason('cast_silent_dispatch');
+        bump('fastCasts');setReason('casting_native_skill');
+      }else setReason('cast_silent_dispatch');
       if(W.KVPV_MOVE_ATTACK?.enabled?.()===true&&r.m?.running?.()===true)W.KVPV_MOVE_ATTACK?.cast?.();
     }catch(e){mapSkillSweepAbort(skill);throw e;}
     finally{W.KVPV_SKILL_SWEEP_CAST=false;}
@@ -4811,38 +4811,38 @@ __esmLocal237=fastCast;
   function dungeonFinishBasic(r){
     if(!towerFinish()||!canFight()||!eligible(r.c?.target))return false;
     if(isFn(r.c?.isValidTarget)&&r.c.isValidTarget()!==true){
-      reason('dungeon_finish_invalid_target');return false;
+      setReason('dungeon_finish_invalid_target');return false;
     }
     if(isFn(r.c?.isValidRange)&&r.c.isValidRange()!==true){
-      reason('dungeon_finish_out_of_native_range');return false;
+      setReason('dungeon_finish_out_of_native_range');return false;
     }
     const now=nowMs();
     if(now-ST.lastInvocation<maxNum(1,currentPace())){
-      reason('dungeon_finish_waiting_pace');return false;
+      setReason('dungeon_finish_waiting_pace');return false;
     }
     if(!nativeReady(r.c)){
-      reason('dungeon_finish_waiting_native_ready');return false;
+      setReason('dungeon_finish_waiting_native_ready');return false;
     }
     const learned=[];
     for(const rows of [r.s?._rtt,r.s?._wet])if(isArr(rows))for(const row of rows)
       if(isArr(row)&&safeInt(row[0])&&numOf(row[0])>=8001&&numOf(row[0])<=8013&&selectedBasic(numOf(row[0]))&&finiteNum(row[1])&&numOf(row[1])<now)pushTo(learned,row);
     if(!lenOf(learned)){
-      reason('dungeon_finish_waiting_basic_ready');return false;
+      setReason('dungeon_finish_waiting_basic_ready');return false;
     }
     const id=numOf(learned[ST.finishCursor%lenOf(learned)][0]);
-    if(nowMs()-playerAskAt()<askGap()){reason('dungeon_finish_waiting_pace');return false;}
+    if(nowMs()-playerAskAt()<askGap()){setReason('dungeon_finish_waiting_pace');return false;}
     // Claim first: losing the lane must not burn the shared ask window.
-    if(!castBudgetOk(false)){reason('cast_rate_cap');return false;}
-    if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){reason('combat_dispatch_wait');return true;}
+    if(!castBudgetOk(false)){setReason('cast_rate_cap');return false;}
+    if(W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80)!==true){setReason('combat_dispatch_wait');return true;}
     const selected=numOf(r.s?.selectSkill?.());
-    if(selected!==id){reason('dungeon_finish_native_selector_mismatch');return true;}
-    if(!castBudgetOk()){reason('cast_rate_cap');return false;}
+    if(selected!==id){setReason('dungeon_finish_native_selector_mismatch');return true;}
+    if(!castBudgetOk()){setReason('cast_rate_cap');return false;}
     W.KVPV_PLAYER_ASK_AT=nowMs();
     ST.finishCursor=(ST.finishCursor+1)%5;
     const signalsBefore=dispatch.signals+dispatch.unverifiable;
     r.c.combat(id); // through the existing native finish combat wrapper
     if(dispatch.signals+dispatch.unverifiable>signalsBefore)bump('fastCasts');
-    reason('dungeon_finish_basic_cast');
+    setReason('dungeon_finish_basic_cast');
     return true;
   }
 __esmLocal238=dungeonFinishBasic;
@@ -5759,7 +5759,7 @@ __esmLocal266=bind;
         ST.mode='SCAN';ST.strictStallSince=0;
         bump('strictFallbacks');
         ST.stallLast={at:now,reason:'strict_fallback_scan',castBlock:strRaw(ST.castBlock||'')};
-        reason('strict_fallback_scan');
+        setReason('strict_fallback_scan');
         note('STRICT-FALLBACK',{reason:'no verified skill at any distance'});
       }
       return false;
@@ -5789,7 +5789,7 @@ __esmLocal266=bind;
           bump('stallRecoveries');
           ST.stallLast={at:now,reason:'hitrun_phase_stuck_'+phase,idleMs:now-sincePhase,
             silentStreak:dispatch.silentStreak,recovered:recovered?.ok===true};
-          reason('hitrun_phase_recovered_'+phase);
+          setReason('hitrun_phase_recovered_'+phase);
           note('HITRUN-PHASE-RECOVERY',ST.stallLast);
           if(canFight())fastCast(r,{recovering:true});
         }
@@ -5852,7 +5852,7 @@ __esmLocal266=bind;
     bump('stallRecoveries');
     ST.stallLast={at:now,reason,castBlock:blocked,idleMs:now-since,pause:hadPause,ring:hadRing};
     ST.stallNextAt=now+maxNum(200,numOr(CFG.stallRetryMs,1000));
-    reason('stall_recovery');
+    setReason('stall_recovery');
     W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'cast-stall.recover',reason,castBlock:blocked,idleMs:now-since,scope:scope?.kind??null});
     note('STALL-RECOVERY',ST.stallLast);
     fastCast(r,{recovering:true});
@@ -5904,7 +5904,7 @@ __esmLocal266=bind;
     // in place keeping the timer, like keeper310/combat-engine: stop() here
     // deleted the timer and unbound hooks, so the cast owner never resumed
     // when the same actor read back. No cast/move happens while paused.
-    if(strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED){reason('waiting_actor');tickAt();return;}
+    if(strRaw(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED){setReason('waiting_actor');tickAt();return;}
     if(ST.errorRetryAt&&nowMs()-ST.errorRetryAt>60000){ST.errorStreak=0;ST.errorRetryAt=0;}
     ensureScanMates();localLogCleanupSync();
     ensureTianQuanRotation();
@@ -5974,11 +5974,11 @@ __esmLocal266=bind;
           // releaseOutsideScope() re-reads inside(): if the scope recovered
           // between the two probes it declines, and this tick must continue
           // instead of reporting an exit that did not happen.
-          if(!live&&releaseOutsideScope()){reason('outside_tianquan_native_combat');return;}
+          if(!live&&releaseOutsideScope()){setReason('outside_tianquan_native_combat');return;}
         }
       }
 
-      const r=role();if(!r.a||!r.s||!r.c||!r.m){reason('missing_components');return;}
+      const r=role();if(!r.a||!r.s||!r.c||!r.m){setReason('missing_components');return;}
       forceThCooldownZero(r.s);
 
       if(stallWatchdog(r,scope))return;
@@ -6007,7 +6007,7 @@ __esmLocal266=bind;
 
       ST.lastOwnerPhase=owner?.phase??'OFF';
 
-      if(!bind(r)){reason('hook_failed');return;}
+      if(!bind(r)){setReason('hook_failed');return;}
 
       const targetEligible=eligible(r.c.target,scope);
       // During a Tian Quan wave the native target is a mob, not the promoted
@@ -6055,7 +6055,7 @@ __esmLocal266=bind;
                 centreTapTick(r,scope,null,centreProbeKey(scope)+'#'+(ct.probeAttempts+1),{pos:ST.lastBossPos,probe:true});
               }
             }
-            bump('targetGraceHits');reason('target_lost_grace');
+            bump('targetGraceHits');setReason('target_lost_grace');
             // A grace that re-arms forever is not recovery: on the main account
             // it looped 4848 times with r.c.target=null while HitRun sat in FIGHT,
             // and casting only resumed after a manual click reselected a monster.
@@ -6072,7 +6072,7 @@ __esmLocal266=bind;
                 try{
                   if(isFn(user?.selectTar)){
                     user.selectTar(1,-1);bump('graceReacquires');
-                    reason('grace_target_reacquire');
+                    setReason('grace_target_reacquire');
                   }
                 }catch(error){lastErr(errStr(error));}
               }
@@ -6106,7 +6106,7 @@ __esmLocal266=bind;
             if(isFn(user?.selectTar)){
               user.selectTar(1,-1);
               bump('graceReacquires');
-              reason('no_target_reselect');
+              setReason('no_target_reselect');
             }
           }catch(error){lastErr(errStr(error));}
         }
@@ -6145,10 +6145,10 @@ __esmLocal266=bind;
         if(ST.preCastKey!==preKey){ST.preCastKey=preKey;ST.preCastAt=nowMs();}
         if(ST.centerTap.doneKey!==preKey&&nowMs()-num0(ST.preCastAt)>10000){
           ST.centerTap.doneKey=preKey;ST.centerTap.active=false;ST.centerTap.phase='idle';
-          bump('precastCentreTimeouts');reason('precast_centre_timeout_cast');
+          bump('precastCentreTimeouts');setReason('precast_centre_timeout_cast');
         }else if(ST.centerTap.doneKey!==preKey&&
            centreTapTick(r,scope,r.c.target,preKey)){
-          reason('precast_centre_'+strRaw(ST.centerTap.phase||'in'));
+          setReason('precast_centre_'+strRaw(ST.centerTap.phase||'in'));
           return;
         }
       }
@@ -6170,7 +6170,7 @@ __esmLocal266=bind;
           ST.finishLastMove=-Infinity;ST.finishMoveAttempts=0;
         }
         if(!a||!b||!isFiniteNum(d)||!(isFiniteNum(nativeRange)&&nativeRange>0)){
-          reason('dungeon_finish_waiting_position_or_native_range');return;
+          setReason('dungeon_finish_waiting_position_or_native_range');return;
         }
         ST.lastDistance=fixed2(d);
         const validRange=isFn(r.c.isValidRange)?r.c.isValidRange()===true:true;
@@ -6183,7 +6183,7 @@ __esmLocal266=bind;
             return;
           }
           const nextGoal=!validRange&&d<=goal+CFG.tolerance?maxNum(1,d-20):goal;
-          if(!isFn(r.m.moveTo)){reason('dungeon_finish_no_mover');return;}
+          if(!isFn(r.m.moveTo)){setReason('dungeon_finish_no_mover');return;}
           ST.ownMove=true;
           try{
             r.m.stop?.();
@@ -6191,7 +6191,7 @@ __esmLocal266=bind;
                        b.y+(a.y-b.y)/maxNum(d,1)*nextGoal);
             bump('moves');bump('finishMoveAttempts');ST.finishLastMove=now;
           }finally{ST.ownMove=false;}
-          reason('dungeon_finish_approaching');return;
+          setReason('dungeon_finish_approaching');return;
         }
         dungeonFinishBasic(r);return;
       }
@@ -6209,8 +6209,8 @@ __esmLocal266=bind;
       if(scope?.kind==='TRU_TIEN'||!ringScope(scope?.kind)||(stageWave&&r.c?.isValidRange?.()!==true)){
         W.KVPV_MOVE_ATTACK?.owner?.(false);
         ST.positioning=false;ST.moveGoal=null;ST.lastDistance=radius(r.a,r.c.target);
-        if(!canFight()){reason('trutien_hitrun_wait');return;}
-        if(atPosition(r)){reason('trutien_native_range');fastCast(r);}
+        if(!canFight()){setReason('trutien_hitrun_wait');return;}
+        if(atPosition(r)){setReason('trutien_native_range');fastCast(r);}
         else {
           // HitRun may enter FIGHT without requesting a native chase.
           // Issue a bounded waypoint only when idle; never override user UI or recovery.
@@ -6270,23 +6270,23 @@ __esmLocal266=bind;
                 ST.lastMove=now;bump('moves');
                 reason(d<goal*0.5?'trutien_backoff_too_close':d>goal+5?'trutien_chase_commanded':'trutien_deadzone_to_goal');}
             finally{ST.ownMove=false;}
-          }else reason('trutien_native_approach');
+          }else setReason('trutien_native_approach');
         }
         return;
       }
       const goal=targetDistance();
 
-      if(goal===null){reason('waiting_verified_skill');return;}
+      if(goal===null){setReason('waiting_verified_skill');return;}
 
-      if(goal<CFG.min){reason('goal_inside_boss_range');return;}
+      if(goal<CFG.min){setReason('goal_inside_boss_range');return;}
 
       const hr=owner;
 
       
 
-      if(!hr?.running||hr.phase!=='FIGHT'){ST.basicImpactSerial=null;ST.positioning=false;reason('hitrun_'+(hr?.phase||'off'));return;}
+      if(!hr?.running||hr.phase!=='FIGHT'){ST.basicImpactSerial=null;ST.positioning=false;setReason('hitrun_'+(hr?.phase||'off'));return;}
 
-      if(!canFight()){ST.positioning=false;reason('low_hp_or_disabled');return;}
+      if(!canFight()){ST.positioning=false;setReason('low_hp_or_disabled');return;}
 
       if(stageWave){
         // No radial recovery against a wave mob: that would walk the actor
@@ -6294,7 +6294,7 @@ __esmLocal266=bind;
         // native isValidRange() remains the final range authority.
         if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
         resetRingRecovery();ST.positioning=false;ST.moveGoal=null;
-        reason('stage_wave_target');fastCast(r);return;
+        setReason('stage_wave_target');fastCast(r);return;
       }
 
       
@@ -6315,7 +6315,7 @@ __esmLocal266=bind;
 
       }
 
-      if(W.document?.hidden&&__getKVPV0()?.config?.pauseWhenHidden===true){reason('hidden_tab');return;}
+      if(W.document?.hidden&&__getKVPV0()?.config?.pauseWhenHidden===true){setReason('hidden_tab');return;}
 
       // Lease movement with the resolved goal itself. The old CFG.min+4 /
       // CFG.max-3 clamp manufactured a 307 orbit goal on the far rings.
@@ -6325,7 +6325,7 @@ __esmLocal266=bind;
 
       ST.lastDistance=d==null?null:fixed2(d);
 
-      if(!a||!b||d==null){reason('unknown_position');return;}
+      if(!a||!b||d==null){setReason('unknown_position');return;}
 
       
 
@@ -6365,7 +6365,7 @@ __esmLocal266=bind;
         if(ST.positioning&&ST.moveGoal&&W.KVPV_MOVE_ATTACK?.allow?.(d,goal)!==true){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
 
         resetRingRecovery();
-        ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;reason('holding_far');fastCast(r);return;
+        ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;setReason('holding_far');fastCast(r);return;
 
       }
 
@@ -6383,7 +6383,7 @@ __esmLocal266=bind;
           if(ST.positioning&&ST.moveGoal&&!nudge){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
           resetRingRecovery();
           ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
-          ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;reason('standing_still');
+          ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;setReason('standing_still');
           if(nudge){
             const a=loc(r.a),b=loc(r.c?.target);
             if(a&&b&&isFn(r.m.moveTo)){
@@ -6413,7 +6413,7 @@ __esmLocal266=bind;
         const recoverCast=()=>{if(farRecover)fastCast(r,{recovering:true});};
         W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
-        if(!a||!b){reason('unknown_position');recoverCast();return;}
+        if(!a||!b){setReason('unknown_position');recoverCast();return;}
         let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
         if(zeroVec(ux,uy)){const fb=axisFb();ux=fb[0];uy=fb[1];bump('radialFallbacks');}
         // A radial waypoint can land on an unwalkable THIEN_QUAN boundary and
@@ -6453,7 +6453,7 @@ __esmLocal266=bind;
             ST.ringRecoveryAt=recoveryNow;ST.ringRecoveryFrom={ax:a.x,ay:a.y};ST.ringRecoveryDistance=d;
           }
           const stalled=!firstRecovery&&recoveryNow-ST.ringRecoveryAt>=1200;
-          if(!stalled&&!firstRecovery){reason('ring_recovery_in_progress');recoverCast();return;}
+          if(!stalled&&!firstRecovery){setReason('ring_recovery_in_progress');recoverCast();return;}
           if(firstRecovery){
             // Stop any inward native path before issuing outward below.
             ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
@@ -6471,15 +6471,15 @@ __esmLocal266=bind;
             // would put it back on the blocked boundary waypoint.
             if(farRecover)resetRingRecovery();else ST.ringRecoveryRetries=1;
             ST.moveGoal=null;ST.lastMove=-Infinity;
-            reason('ring_recovery_reissue');
+            setReason('ring_recovery_reissue');
           }
           }
         }
-        if(nowMs()-ST.lastMove<CFG.moveWaitMs){reason('move_wait');recoverCast();return;}
-        if(!isFn(r.m.moveTo)){reason('no_mover');recoverCast();return;}
+        if(nowMs()-ST.lastMove<CFG.moveWaitMs){setReason('move_wait');recoverCast();return;}
+        if(!isFn(r.m.moveTo)){setReason('no_mover');recoverCast();return;}
         ST.positioning=true;ST.ownMove=true;try{r.m.moveTo(x,y);}finally{ST.ownMove=false;}
         ST.moveGoal={x,y};bump('moves');ST.positionCommands=1;ST.lastMove=nowMs();
-        reason('ring_recovery_to_goal');
+        setReason('ring_recovery_to_goal');
         recoverCast();
         return;
       }
@@ -6522,7 +6522,7 @@ __esmLocal266=bind;
 
         ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
 
-        ST.positionPause={x:b.x,y:b.y,at:nowMs(),reason:'position_oscillation_bounded'};reason('position_oscillation_bounded');
+        ST.positionPause={x:b.x,y:b.y,at:nowMs(),reason:'position_oscillation_bounded'};setReason('position_oscillation_bounded');
 
         note('POSITION-OSCILLATION-PAUSED',{distance:d,goal,commands:ST.positionCommands});return;
 
@@ -6567,7 +6567,7 @@ __esmLocal266=bind;
 
         }
 
-        ST.positionPause={x:b.x,y:b.y,at:nowMs(),reason:'position_stalled_bounded'};reason('position_stalled_bounded');return;
+        ST.positionPause={x:b.x,y:b.y,at:nowMs(),reason:'position_stalled_bounded'};setReason('position_stalled_bounded');return;
 
       }
 
@@ -6587,17 +6587,17 @@ __esmLocal266=bind;
 
       if(isFn(r.m.running)&&r.m.running()&&ST.moveGoal&&nowMs()-ST.lastMove<4500&&
 
-         near(d,goal,CFG.tolerance)&&distXY(ST.moveGoal.x,ST.moveGoal.y,x,y)<15){reason('positioning_in_progress');return;}
+         near(d,goal,CFG.tolerance)&&distXY(ST.moveGoal.x,ST.moveGoal.y,x,y)<15){setReason('positioning_in_progress');return;}
 
-      if(nowMs()-ST.lastMove<CFG.moveWaitMs){reason('move_wait');return;}
+      if(nowMs()-ST.lastMove<CFG.moveWaitMs){setReason('move_wait');return;}
 
-      if(!isFn(r.m.moveTo)){reason('no_mover');return;}
+      if(!isFn(r.m.moveTo)){setReason('no_mover');return;}
 
       ST.ownMove=true;try{r.m.moveTo(x,y);}finally{ST.ownMove=false;}
 
-      ST.moveGoal={x,y};bump('positionCommands');bump('moves');ST.lastMove=nowMs();reason('positioning_far');
+      ST.moveGoal={x,y};bump('positionCommands');bump('moves');ST.lastMove=nowMs();setReason('positioning_far');
 
-    }catch(e){lastErr(errStr(e));reason('error');
+    }catch(e){lastErr(errStr(e));setReason('error');
       bump('errorStreak');
       ST.errorRetryAt=nowMs()+minNum(30000,1000*2**minNum(ST.errorStreak-1,5));}
 
@@ -6851,7 +6851,7 @@ __esmLocal300=statusImpl;
     // scoped like a per-fight one.
     if(ST.zeroOwner!==actorId){ST.zeroById={};ST.zeroByIdCount=0;ST.unconfirmedById={};ST.zeroOwner=actorId;}
 
-    resetRingRecovery();ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;reason('starting');lastErr('');
+    resetRingRecovery();ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;if(mode==='SCAN'){thCalibration.autoLocked=false;thCalibration.skillId=null;thCalibration.completedAt=null;thCalibration.reason='measuring_confirmed_damage';}ST.mode=mode;ST.running=true;ST.positioning=true;ST.moveGoal=null;ST.lastMove=-Infinity;ST.lastOwnerPhase=null;setReason('starting');lastErr('');
 
     if(ST.timer==null)restartScanTimer();ensureScanMates();tick();return status(false);
 
@@ -6975,11 +6975,11 @@ __esmLocal317=repairPolling;
 
     const movementOwned=W.KVPV?.core?.scene?.combat?.forceClaim?.('08-far-ring-recovery',90,'movement')===true;
     try{
-      if(!movementOwned){reason('movement_dispatch_wait');return {active:false,reason:'movement_dispatch_wait',actions};}
+      if(!movementOwned){setReason('movement_dispatch_wait');return {active:false,reason:'movement_dispatch_wait',actions};}
       if(!inBand){
         const a=loc(r.a),b=loc(target);
         if(!a||!b||!isFn(r.m.moveTo)){
-          reason('no_mover');return {active:false,reason:'no_mover',actions};
+          setReason('no_mover');return {active:false,reason:'no_mover',actions};
         }
         W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
         let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
@@ -7001,7 +7001,7 @@ __esmLocal317=repairPolling;
         ST.ownMove=true;
         try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
         ST.moveGoal={x,y};bump('moves');ST.lastMove=nowMs();
-        reason('watchdog_radial_recovery');pushTo(actions,'radial_waypoint');
+        setReason('watchdog_radial_recovery');pushTo(actions,'radial_waypoint');
       }else{
         pushTo(actions,'cast_attempt');
         try{fastCast(r,{recovering:true});}catch(error){lastErr(errStr(error));pushTo(actions,'cast_error');}
@@ -7141,7 +7141,7 @@ __esmLocal398=recoverFarRing;
         W.KVPV_MOVE_ATTACK?.endCenterTap?.();resetRingRecovery();
         assignObj(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,probe:false});
       }
-      reason('centre_tap_gated');return false;
+      setReason('centre_tap_gated');return false;
     }
     // If the form activates while a tap is already inbound, retire the core
     // waypoint on this tick instead of walking the transformed actor closer.
@@ -7150,7 +7150,7 @@ __esmLocal398=recoverFarRing;
     const livePos=loc(target);
     const pos=livePos||options.pos||ST.lastBossPos,a=loc(r.a),goal=targetDistance();
     if(ct.active&&livePos)ct.pos={x:livePos.x,y:livePos.y}; // moving boss: refresh anchor
-    if(!pos||!a||goal===null){reason('centre_tap_no_position');return true;}
+    if(!pos||!a||goal===null){setReason('centre_tap_no_position');return true;}
     const d=distXY(a.x,a.y,pos.x,pos.y);
     const tapTimedOut=ct.active&&((ct.phase==='in'&&nowMs()-ct.at>=CENTRE_TAP_IN_MS)||(ct.phase==='out'&&nowMs()-ct.at>=CENTRE_TAP_OUT_MS));
     if(r.m?.running?.()===true&&!forceExit&&!tapTimedOut){
@@ -7163,16 +7163,16 @@ __esmLocal398=recoverFarRing;
       if(now-ct.runAt>=CENTRE_TAP_STALL_MS&&moved<0.5){
         ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
         ct.runAt=0;ct.runX=null;ct.runY=null;
-        reason('centre_tap_stalled_native_move_stopped');return true;
+        setReason('centre_tap_stalled_native_move_stopped');return true;
       }
-      reason('centre_tap_native_move_in_flight');return true;
+      setReason('centre_tap_native_move_in_flight');return true;
     }
     ct.runAt=0;ct.runX=null;ct.runY=null;
     if(!ct.active){
-      if(!probe&&ct.doneKey===key){reason('centre_tap_done');return true;}
-      if(!centreTapAllowed(scope)){reason('centre_tap_gated');return false;}
+      if(!probe&&ct.doneKey===key){setReason('centre_tap_done');return true;}
+      if(!centreTapAllowed(scope)){setReason('centre_tap_gated');return false;}
       if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-centre-tap',90,'movement')!==true){
-        reason('centre_tap_dispatch_wait');return true;
+        setReason('centre_tap_dispatch_wait');return true;
       }
       try{
         W.KVPV_MOVE_ATTACK?.beginCenterTap?.(pos,CENTRE_TAP_IN_MS);
@@ -7188,7 +7188,7 @@ __esmLocal398=recoverFarRing;
     if(ct.phase==='in'){
       if(forceExit||d<=CENTRE_TAP_RADIUS||nowMs()-ct.at>=CENTRE_TAP_IN_MS){
         if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-centre-tap-exit',90,'movement')!==true){
-          reason('centre_tap_exit_dispatch_wait');return true;
+          setReason('centre_tap_exit_dispatch_wait');return true;
         }
         try{
           W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
@@ -7220,7 +7220,7 @@ __esmLocal398=recoverFarRing;
           bump('moves');ST.lastMove=nowMs();
           bump('centreTapReissues');
         }
-        reason('centre_tap_in_progress');
+        setReason('centre_tap_in_progress');
       }
       return true;
     }
@@ -7264,7 +7264,7 @@ __esmLocal398=recoverFarRing;
           ST.moveGoal={x,y};bump('moves');ST.lastMove=nowMs();
           bump('centreTapReissues');
         }
-        reason('centre_tap_out_progress');
+        setReason('centre_tap_out_progress');
       }
       return true;
     }
