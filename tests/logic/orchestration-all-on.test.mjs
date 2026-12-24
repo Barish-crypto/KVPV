@@ -890,7 +890,7 @@ test('scenario: dead lease holder frees peers within 60s cap', () => {
   assert.equal(bm.release('progression', '03-daily-core.js', got.generation), true);
 });
 
-test('scenario: smelt1 above event5 trial6 timed10', () => {
+test('scenario: event1 above smelt2 trial6 timed10 (event-first global)', () => {
   const now = Date.UTC(2026, 11, 20, 5, 0, 0);
   const planned = bm.planRemainingWork({
     blocking: [{source:'timed',id:'t'},{source:'smelt',id:'s'},
@@ -898,7 +898,7 @@ test('scenario: smelt1 above event5 trial6 timed10', () => {
     deferred: [], excluded: [],
   }, {now});
   assert.deepEqual(planned.plannedOrder,
-    ['smelt:s','event:e','trial:l','timed:t']);
+    ['event:e','smelt:s','trial:l','timed:t']);
 });
 
 test('scenario: unknown source huge EV never jumps daily rank', () => {
@@ -1380,7 +1380,7 @@ test('scenario: five bands full order planner', () => {
     deferred: [], excluded: [],
   }, {now});
   assert.deepEqual(planned.plannedOrder,
-    ['smelt:s','event:e','trial:t','daily:d','farm:f']);
+    ['event:e','smelt:s','trial:t','daily:d','farm:f']);
 });
 
 test('scenario: safety supervisor misc order planner', () => {
@@ -1420,7 +1420,7 @@ test('scenario: all eleven bands full order planner', () => {
     deferred: [], excluded: [],
   }, {now});
   assert.deepEqual(planned.plannedOrder,
-    ['safety:safety','smelt:smelt','event:event','trial:trial','timed:timed',
+    ['safety:safety','event:event','smelt:smelt','trial:trial','timed:timed',
      'cast:cast','daily:daily','red_dot:red_dot','farm:farm',
      'supervisor:supervisor','misc:misc']);
 });
@@ -1963,9 +1963,9 @@ test('guard removal: farm yield pin cleaned', () => {
   assert.ok(!read('esm/modules/12-basic-outside.mjs').includes("return 'user_ui'"));
 });
 
-test('planner: auto smelt rank 1', () => {
+test('planner: event rank 1 before auto smelt rank 2 (event-first global)', () => {
   const r=bm.planRemainingWork({blocking:[{source:'event',id:'e'},{source:'smelt',id:'s'}],deferred:[],excluded:[]},{now:Date.UTC(2026,11,20,5,0,0)});
-  assert.equal(r.next,'smelt:s');
+  assert.equal(r.next,'event:e');
 });
 
 test('planner: smelt order pins updated (event first: smelt rank 2)', () => {

@@ -1526,9 +1526,9 @@ test('context: getter full stable', () => {
   assert.deepEqual(bm.contextSummary(c),bm.contextSummary(c));
 });
 
-test('context: smelt rank1 beats event even bag not full', () => {
+test('context: event rank1 beats smelt even bag not full (event-first global)', () => {
   const work=[{id:'event',rank:5,ev:100},{id:'smelt',rank:35,ev:1}];
-  assert.equal(bm.contextSummary({character:{bagFree:20},remainingWork:work}).next.id,'smelt');
+  assert.equal(bm.contextSummary({character:{bagFree:20},remainingWork:work}).next.id,'event');
 });
 
 test('arbitrate: smelt rank2 does not pull progressing event rank1 (event first)', () => {
@@ -1636,9 +1636,9 @@ test('arbitrate: smelt no target yields', () => {
   assert.equal(r.action,'yield'); assert.equal(r.reason,'no_target');
 });
 
-test('contextSummary: smelt next in summary', () => {
+test('contextSummary: event next in summary (event-first global)', () => {
   const r=bm.contextSummary({remainingWork:[{id:'event',rank:5,ev:99},{id:'smelt',rank:35,ev:1}]});
-  assert.equal(r.next.id,'smelt'); assert.ok(r.summary.includes('next=smelt'));
+  assert.equal(r.next.id,'event'); assert.ok(r.summary.includes('next=event'));
 });
 
 test('contextSummary: smelt ev counted', () => {

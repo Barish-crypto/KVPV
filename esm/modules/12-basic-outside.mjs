@@ -601,7 +601,7 @@ __esmLocal23=syncRoadSelector;
     try{d=W.KVPV_BOT_MANAGER?.arbitrateWork?.({signal,hasTarget:F.hasTarget,
       progressAgeMs,stallMs:30000});}catch(_){}
     if(!d){const progressing=F.hasTarget&&progressAgeMs<30000;
-      const rank={event:5,daily_trial:6,quest:30,daily:30,scene_lease:30,beast_reward:30,red_dot:35}[signal]??50;
+      const rank={event:1,smelt:2,smelt_bag_full:2,daily_trial:6,quest:30,daily:30,scene_lease:30,beast_reward:30,red_dot:35}[signal]??50;
       d={action:progressing&&rank>=40?'hold':'yield',signal,rank,progressing,
         reason:progressing&&rank>=40?'progressing_target_hold_bai':'fallback_yield'};}
     F.plannerDecision=d;

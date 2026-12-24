@@ -34,3 +34,28 @@ test('red-dot urgent probe bypasses dispatch hold, guard intact', () => {
   assert.match(red, /KVPV_SMELT_GUARD/);
   assert.match(red, /guard\.filter\(list\)/);
 });
+test('event-first global: event rank 1 before smelt rank 2 on all paths', () => {
+  // arbitrateWork: event signal preempts a progressing smelt spot,
+  // smelt signal does not preempt a progressing event spot.
+  const ev = bm.arbitrateWork({signal: 'event', currentKind: 'smelt',
+    hasTarget: true, progressAgeMs: 1000});
+  assert.equal(ev.rank, 1);
+  assert.equal(ev.action, 'yield');
+  const sm = bm.arbitrateWork({signal: 'smelt_bag_full', currentKind: 'event',
+    hasTarget: true, progressAgeMs: 1000});
+  assert.equal(sm.rank, 2);
+  assert.equal(sm.action, 'hold');
+  // shadow/live remainingWork: event planned before smelt even when
+  // the owner item carries a stale rank 5.
+  const r = bm.livePlanRemainingWork({blocking: [
+    {source: 'smelt_bag_full', id: 's'},
+    {source: 'event', id: 'e', rank: 5}], deferred: [], excluded: []}, {now: 0});
+  assert.deepEqual(r.plannedOrder, ['event:e', 'smelt_bag_full:s']);
+  assert.equal(r.plan[0].rank, 1);
+  assert.equal(r.plan[1].rank, 2);
+  // contextSummary: next is the event, not smelt.
+  const ctx = bm.contextSummary({remainingWork: [
+    {id: 'smelt', rank: 2, ev: 99}, {id: 'event', rank: 5, ev: 1}]});
+  assert.equal(ctx.next.id, 'event');
+  assert.equal(ctx.next.rank, 1);
+});
