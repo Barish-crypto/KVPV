@@ -484,7 +484,7 @@ __esmLocal7=recordReason;
    if(nowMs()-playerAskAt()<askGap()){S.reason='ask_gap';return;}
    W.KVPV_PLAYER_ASK_AT=nowMs();W.KVPV_PLAYER_ASK_OPEN=true;
    let nativeId=-1;
-   try{nativeId=numOf(skill.selectSkill?.());}
+   try{W.__KVPV_LAST_CAST_AT=Date.now();nativeId=numOf(skill.selectSkill?.());}
    finally{W.KVPV_PLAYER_ASK_OPEN=false;}
    S.lastNativeSelectedSkill=nativeId||null;
    if(nativeId!==selection.id){S.reason='native_selection_changed';return;}
