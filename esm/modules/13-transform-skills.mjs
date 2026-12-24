@@ -4,7 +4,7 @@
  * Vẫn tôn trọng đồng hồ hỏi KVPV_ASK_GAP_MS của người chơi. Hết biến thì bộ skill chung nhận lại.
  * Không tiêu KNB để giữ dạng.
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DINH_CAO_BASIC_COMBO as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_KIEM_KHIEU_BASIC as __getKVPV4,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_TRANSFORM10 as __getKVPV10,getKVPV_V1 as __getKVPV13,getKVPV_TQ_MA_THAN as __getKVPV14} from '../api.mjs';
+import {getKVPV_DINH_CAO_BASIC_COMBO as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_KIEM_KHIEU_BASIC as __getKVPV4,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_TRANSFORM10 as __getKVPV10,getKVPV_V1 as __getKVPV13,getKVPV_TQ_MA_THAN as __getKVPV14} from '../api.mjs';
 export function call_KVPV_TRANSFORM10_has(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["has"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.has is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TRANSFORM10_skills(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["skills"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.skills is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TRANSFORM10_select(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["select"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.select is not available");return Reflect.apply(fn,target,args);}
@@ -109,7 +109,6 @@ export function initialize(){
   const wanted=names.map(normalize),ready=new Map();let enabled=true,cursor=0,selections=0,lastError='',timer=null,lastForm='',lastSkillActor='',cachedSkills=[],cachedSkillIds=new Set(),skillsCachedAt=-Infinity,moveSince=0;
   // A continuous orbit keeps the native mover busy on every frame. Waiting for a
   // still window would stall the transformation forever, so the wait is bounded.
-  const MOVE_WAIT_MS=1500;
 
   const transformed=__captureESMFunction((__esmLocal2=(()=>{refreshActor();return !!actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED&&Number(W._Ba?._s3?._ZJ?.ins?.curShowId)>0;})),"transformed");
   const basicOnlyCombat=__captureESMFunction((__esmLocal3=(()=>{

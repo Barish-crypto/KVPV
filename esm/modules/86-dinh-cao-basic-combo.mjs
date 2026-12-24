@@ -134,17 +134,6 @@ export function initialize(){
   sample.attempts++;adaptive.pending=adaptive.pending.filter(c=>now-c.at<=adaptive.ttlMs);
   adaptive.pending.push({key:profile.key,id,at:now});if(adaptive.pending.length>adaptive.maxPending)adaptive.pending.shift();
  }
- function rankAdaptive(rows,fallback,target){
-  const profile=adaptiveProfile(target);if(!profile)return rows.sort(fallback);
-  const explore=profile.casts>0&&profile.casts%adaptive.exploreEvery===0;if(explore)profile.explorations++;
-  return rows.sort((a,b)=>{
-   const aid=Number(a?.[0]),bid=Number(b?.[0]),ah=profile.skills.get(aid)?.hits||0,bh=profile.skills.get(bid)?.hits||0;
-   if(explore&&ah!==bh)return ah-bh;
-   const as=ah>=adaptive.minHits?profile.skills.get(aid).damage/ah:null,bs=bh>=adaptive.minHits?profile.skills.get(bid).damage/bh:null;
-   if(as!==null||bs!==null){if(as===null)return 1;if(bs===null)return -1;if(as!==bs)return bs-as;}
-   return fallback(a,b);
-  });
- }
  function adaptiveStatus(){
   const profile=adaptive.contexts.get(adaptive.key);
   adaptive.pending=adaptive.pending.filter(c=>Date.now()-c.at<=adaptive.ttlMs);

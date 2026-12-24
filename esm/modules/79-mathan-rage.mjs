@@ -4,7 +4,7 @@
  * MỌI map, liên tục (Abigail 2026-12-20): không nhường sự kiện/UI. Đang chờ ACK thì không gọi lần hai.
  * Chỉ nhường chết, manual-off, halt toàn cục. Khóa chu kỳ tự mở khi trạng thái rời ready.
  */
-import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_MATHAN_RAGE as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV3} from '../api.mjs';
+import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_MATHAN_RAGE as __getKVPV1} from '../api.mjs';
 export function call_KVPV_MATHAN_RAGE_start(...args){const target=globalThis["KVPV_MATHAN_RAGE"];const fn=globalThis["KVPV_MATHAN_RAGE"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_MATHAN_RAGE.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MATHAN_RAGE_stop(...args){const target=globalThis["KVPV_MATHAN_RAGE"];const fn=globalThis["KVPV_MATHAN_RAGE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_MATHAN_RAGE.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MATHAN_RAGE_sync(...args){const target=globalThis["KVPV_MATHAN_RAGE"];const fn=globalThis["KVPV_MATHAN_RAGE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_MATHAN_RAGE.sync is not available");return Reflect.apply(fn,target,args);}

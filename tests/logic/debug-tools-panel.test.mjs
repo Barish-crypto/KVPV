@@ -1,0 +1,31 @@
+/* Debug tools (Abigail 2026-12-24): Eruda + Chii in the Module panel,
+ * default OFF, bulk on/off must not touch it, nothing loads until toggled. */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
+const src = fs.readFileSync(path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
+
+test('debug tools default off, no autostart', () => {
+  assert.match(src, /const debugState=\{enabled:false/);
+  assert.ok(!/debugStart\(\)\s*;/.test(src.replace('async function debugStart()', '')),
+    'debugStart must only run from the panel toggle');
+});
+
+test('eruda pinned, chii url configurable with localhost default', () => {
+  assert.match(src, /eruda@3\.4\.3\/eruda\.js/);
+  assert.match(src, /kvpv_debug_chii_url/);
+  assert.match(src, /127\.0\.0\.1:8080\/target\.js/);
+});
+
+test('panel bulk on/off skips debug, checkbox reflects debug state', () => {
+  assert.equal((src.match(/m\.name!=='KVPV_DEBUG_TOOLS'/g) || []).length, 2);
+  assert.match(src, /box\.checked=m\.name==='KVPV_DEBUG_TOOLS'\?debugState\.enabled:true/);
+});
+
+test('debug api exposed with start/stop/status/configure', () => {
+  assert.match(src, /W\.KVPV_DEBUG_TOOLS=Object\.freeze\(\{start:debugStart,stop:debugStop/);
+  assert.match(src, /status:debugStatus,configure:debugConfigure/);
+});

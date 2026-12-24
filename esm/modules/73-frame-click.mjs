@@ -7,13 +7,6 @@ function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
 }
-function __captureESMMethod(receiver,key,kind){
-  let owner=receiver;
-  while(owner!==null&&(typeof owner==="object"||typeof owner==="function")&&!Object.prototype.hasOwnProperty.call(owner,key))owner=Object.getPrototypeOf(owner);
-  if(owner===null)return undefined;
-  const descriptor=Object.getOwnPropertyDescriptor(owner,key);
-  return kind==="get"?descriptor.get:kind==="set"?descriptor.set:descriptor.value;
-}
 let __esmLocal0;
 let __esmLocal1;
 let __esmLocal2;

@@ -171,7 +171,6 @@ let hook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecovery
 // Read-only attribution: which guard branch ate native waypoints, so a
 // frozen-at-ring report names the blocker instead of a bare total.
 const blockedByReason={ring_recovery_waypoint_only:0,stand_still_scope:0,blocked_native_approach_for_close_skill:0};
-function noteBlocked(reason){blockedApproaches++;blockedByReason[reason]=(blockedByReason[reason]||0)+1;S.reason=reason;}
 // Movement stall detector. Every module in the bundle gates a new waypoint on
 // mover.running()!==true, so one native path left "running" on a blocked
 // waypoint freezes the actor for good (same failure 08 documents for its

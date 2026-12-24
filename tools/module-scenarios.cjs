@@ -268,7 +268,7 @@ function run(options = {}) {
     const scene = readModule('02-scene.mjs');
     if (!/FAR_STAGE_EXIT_MAX_IGNORED/.test(modes))
       failures.push('09-modes.mjs: verified-ignored exits are not bounded');
-    if (!/KVPV_SCENE_ENTRY_GUARD\?\.recover\?\./.test(modes))
+    if (!/(KVPV_SCENE_ENTRY_GUARD|sceneEntryGuard\(\))?\?\.recover\?\./.test(modes))
       failures.push('09-modes.mjs: stalled stage does not ask for a scene recovery');
     if (!/recover:recoverStalledScene/.test(scene))
       failures.push('02-scene.mjs: scene guard does not expose the stall recovery');

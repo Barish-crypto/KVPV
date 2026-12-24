@@ -9,7 +9,7 @@
  * auto-entry (replay/challenge/revisit) goes only through the 04 power gate
  * (power >= cfg[floor][6] recommended) with a logged linh_lung_power_gate reason when blocked.
  */
-import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_LINHLUNG_TH as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
+import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_MODE as __getKVPV3,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_LINHLUNG_TH_start(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_LINHLUNG_TH_stop(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_LINHLUNG_TH_status(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.status is not available");return Reflect.apply(fn,target,args);}

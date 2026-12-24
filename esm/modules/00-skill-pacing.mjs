@@ -219,9 +219,6 @@ const FAR_MELEE_MAX=260;
 // epsilon absorbs Math.hypot float noise; FAR_SETTLE_EPSILON is the small
 // arrival deadband that prevents native-path jitter around that point.
 const TQ_GOAL_EPSILON=0.001;
-function tqAtGoal(distance,goal=305){
-  return Number.isFinite(distance)&&Number.isFinite(goal)&&Math.abs(distance-goal)<=TQ_GOAL_EPSILON;
-}
 // Scopes that want a stationary fight. All three far-ring Bosses belong here:
 // 305 is the ordered standing point, so circling cannot buy any more
 // damage, while every step costs a real risk. Walking the ring is a chord,

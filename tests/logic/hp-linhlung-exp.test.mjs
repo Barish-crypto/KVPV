@@ -53,8 +53,9 @@ test('RETREAT is not forced back to FIGHT until HP>=80 or laps exhausted', () =>
   assert.match(engine, /\[KVPV HP\] RETREAT->FIGHT/);
   assert.match(engine, /\[KVPV HP\] FIGHT->RETREAT/);
   assert.match(engine, /measureOrbit\(p,b\)/);
-  // Far-ring FIGHT ring goal untouched: keeper still exactly 305.
-  assert.match(keeper, /farDistance:305,farTolerance:0\.5/);
+  // Far-ring FIGHT ring goal untouched: keeper goal still 305
+  // (correction tolerance 25 since c747e5026 TQ move once).
+  assert.match(keeper, /farDistance:305,farTolerance:25/);
 });
 
 test('04 death transition logs once, status exposes lastDeath, no revive', () => {

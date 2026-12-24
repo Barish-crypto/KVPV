@@ -7,7 +7,7 @@
  * Engine daily không tự vào scene 48 khi handlesInfinite() đã true.
  * Bảng Thần Thú đi theo notify 6304, 6305 và 6306, rồi gọi tick sau khi game ghi xong.
  */
-import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_DAILY_CLOCK as __getKVPV3,getKVPV_ENTRY_POLICY as __getKVPV4,getKVPV_EVENT_PRIORITY as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_QUEST_PRIORITY as __getKVPV7,getKVPV_RED_DOT as __getKVPV8,getKVPV_RED_DOT_MODULE as __getKVPV9,getKVPV_V1 as __getKVPV10} from '../api.mjs';
+import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_DAILY_CLOCK as __getKVPV3,getKVPV_ENTRY_POLICY as __getKVPV4,getKVPV_EVENT_PRIORITY as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_RED_DOT as __getKVPV8,getKVPV_RED_DOT_MODULE as __getKVPV9,getKVPV_V1 as __getKVPV10} from '../api.mjs';
 export function call_KVPV_BEAST_ISLAND_start(...args){const target=globalThis["KVPV_BEAST_ISLAND"];const fn=globalThis["KVPV_BEAST_ISLAND"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_BEAST_ISLAND.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BEAST_ISLAND_stop(...args){const target=globalThis["KVPV_BEAST_ISLAND"];const fn=globalThis["KVPV_BEAST_ISLAND"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BEAST_ISLAND.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BEAST_ISLAND_sync(...args){const target=globalThis["KVPV_BEAST_ISLAND"];const fn=globalThis["KVPV_BEAST_ISLAND"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_BEAST_ISLAND.sync is not available");return Reflect.apply(fn,target,args);}

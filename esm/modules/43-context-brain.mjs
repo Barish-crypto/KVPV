@@ -2051,8 +2051,6 @@ __esmLocal2=plan;
   // a searchable list of KVPV_* modules with start/stop; state persists in
   // localStorage and applies immediately. Safety modules stay locked on;
   // Linh Lung/Phu Van stay manual-overlay-only (toggle disabled).
-  const modulePanelKey=()=>{try{const a=String(W.__KVPV_OWN_ACTOR_ID||'').trim();
-    return a?'kvpv_module_panel_v1_'+a:'kvpv_module_panel_v1';}catch(_){return 'kvpv_module_panel_v1';}};
   const MODULE_PANEL_KEY='kvpv_module_panel_v1';
   const modulePanelLocked=name=>false;
   const modulePanelManual=name=>false;
@@ -2078,14 +2076,14 @@ __esmLocal2=plan;
     panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(20,20,20,.92);color:#eee;font-size:12px;padding:8px;border-radius:8px;display:none';
     const search=W.document.createElement('input');search.placeholder='Tìm module…';
     search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
-    const list=W.document.createElement('div');const bulk=W.document.createElement('div');const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);panel.append(search,bulk,list);bOn.addEventListener('click',()=>{for(const m of modulePanelList())modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{for(const m of modulePanelList())modulePanelToggle(m.name,false);render();});
+    const list=W.document.createElement('div');const bulk=W.document.createElement('div');const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);panel.append(search,bulk,list);bOn.addEventListener('click',()=>{for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);render();});
     const render=()=>{list.textContent='';const q=String(search.value||'').toLowerCase();
       const state=modulePanelState();
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
         const box=W.document.createElement('input');box.type='checkbox';
-        box.checked=true;
+        box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:true;
         box.disabled=false;
         box.addEventListener('change',()=>modulePanelToggle(m.name,box.checked));
         const label=W.document.createElement('span');
@@ -2101,6 +2099,60 @@ __esmLocal2=plan;
     // preset off-states in localStorage killed cast/movement/scene on
     // every load. Manual toggle in this panel is the only off switch.
   }catch(_){}}
+
+  // Debug tools (Abigail 2026-12-24): Eruda in-page console + Chii remote
+  // DevTools target, both MIT (liriliri/eruda, liriliri/chii). Default OFF:
+  // nothing loads until toggled on in the Module panel (bulk on/off skips
+  // it). Eruda loads pinned from jsDelivr; Chii target loads from the
+  // configured chii server URL (localStorage kvpv_debug_chii_url, default
+  // http://127.0.0.1:8080/target.js). See docs/debug-tools.md.
+  const debugState={enabled:false,eruda:'off',chii:'off',error:''};
+  const DEBUG_ERUDA_SRC='https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js';
+  function debugChiiUrl(){try{return String(W.localStorage?.getItem('kvpv_debug_chii_url')||'').trim()||'http://127.0.0.1:8080/target.js';}catch(_){return 'http://127.0.0.1:8080/target.js';}}
+  function debugLoadScript(id,src){return new Promise((resolve,reject)=>{
+    try{
+      W.document.getElementById(id)?.remove();
+      const el=W.document.createElement('script');el.id=id;el.src=src;el.async=true;
+      el.onload=()=>resolve(true);
+      el.onerror=()=>reject(new Error('load_failed:'+src));
+      (W.document.head||W.document.body).append(el);
+    }catch(e){reject(e);}});}
+  async function debugStart(){
+    if(debugState.enabled)return debugStatus();
+    debugState.enabled=true;debugState.error='';
+    try{
+      if(W.eruda?.init){W.eruda.init();debugState.eruda='on';}
+      else{debugState.eruda='loading';await debugLoadScript('kvpv-debug-eruda',DEBUG_ERUDA_SRC);
+        if(!debugState.enabled)return debugStatus();
+        W.eruda?.init?.();debugState.eruda=W.eruda?'on':'load_failed';}
+    }catch(e){debugState.eruda='load_failed';debugState.error=String(e?.message??e).slice(0,160);}
+    try{
+      debugState.chii='loading';
+      await debugLoadScript('kvpv-debug-chii',debugChiiUrl());
+      if(debugState.enabled)debugState.chii='on';
+    }catch(e){debugState.chii='load_failed';
+      debugState.error=(debugState.error?debugState.error+'; ':'')+String(e?.message??e).slice(0,160);}
+    return debugStatus();
+  }
+  function debugStop(){
+    debugState.enabled=false;
+    try{W.eruda?.destroy?.();}catch(_){}
+    try{W.document.getElementById('kvpv-debug-eruda')?.remove();}catch(_){}
+    // Chii target keeps its websocket until page reload; removing the tag
+    // stops re-injection but cannot close the live session from here.
+    try{W.document.getElementById('kvpv-debug-chii')?.remove();}catch(_){}
+    debugState.eruda='off';
+    debugState.chii=debugState.chii==='on'?'off_reload_to_close':'off';
+    return debugStatus();
+  }
+  function debugStatus(){return {enabled:debugState.enabled,eruda:debugState.eruda,
+    chii:debugState.chii,chiiUrl:debugChiiUrl(),error:debugState.error};}
+  function debugConfigure(opts={}){
+    try{if(opts?.chiiUrl)W.localStorage?.setItem('kvpv_debug_chii_url',String(opts.chiiUrl).trim());}catch(_){}
+    return debugStatus();
+  }
+  W.KVPV_DEBUG_TOOLS=Object.freeze({start:debugStart,stop:debugStop,
+    status:debugStatus,configure:debugConfigure});
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
     mount:modulePanelMount,state:modulePanelState});
   modulePanelMount();

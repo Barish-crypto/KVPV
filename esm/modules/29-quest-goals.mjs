@@ -4,7 +4,6 @@
  * Đủ tầng hoặc nhiệm vụ state 2 thì dừng tháp đang sở hữu và chờ thưởng gốc, không tự nhận thay.
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_LINHLUNG922 as __getKVPV4,getKVPV_LINHLUNG_TH as __getKVPV5,getKVPV_QUEST_GOALS as __getKVPV6,getKVPV_REBORN_GOALS as __getKVPV7,getKVPV_TIENVI_GOALS as __getKVPV8,getKVPV_UPGRADES as __getKVPV9,getKVPV_V1 as __getKVPV10,getKVPV_V864 as __getKVPV11,getKVPV_V866 as __getKVPV12} from '../api.mjs';
-import {call_KVPV_LINHLUNG_TH_start as __callKVPV0} from "./17-linh-lung-th.mjs";
 export function call_KVPV_QUEST_GOALS_start(...args){const target=globalThis["KVPV_QUEST_GOALS"];const fn=globalThis["KVPV_QUEST_GOALS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_QUEST_GOALS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_QUEST_GOALS_stop(...args){const target=globalThis["KVPV_QUEST_GOALS"];const fn=globalThis["KVPV_QUEST_GOALS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_QUEST_GOALS.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_QUEST_GOALS_sync(...args){const target=globalThis["KVPV_QUEST_GOALS"];const fn=globalThis["KVPV_QUEST_GOALS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_QUEST_GOALS.sync is not available");return Reflect.apply(fn,target,args);}

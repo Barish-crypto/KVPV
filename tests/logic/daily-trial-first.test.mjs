@@ -1,7 +1,9 @@
 /* Daily trial first (Abigail 2026-12-21): rank 6, only timed big events
  * (rank 5) above; above popup/cast/daily/red-dot/farm. Farm yields even
- * with a progressing target; trial exits auto far-ring train, yields to
- * big-event hold and manual overlay; red tick syncs trial before its
+ * with a progressing target; trial exits auto far-ring train but never
+ * yanks a big-event hold/manual overlay, and in a common scene entry is
+ * unblocked (de5ea1a74: no yield_big_timed_event/busy/preflight gate);
+ * red tick syncs trial before its
  * dispatch hold; scene conflict no longer masked by a daily job. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -46,7 +48,9 @@ test('farm signal, trial exit/yield, red sync order, scene conflict pins', () =>
   const trial = read('20-daily-trial.mjs');
   assert.match(trial, /first_below_big_timed_events/);
   assert.match(trial, /DAILY-TRIAL-FIRST-EXIT-TRAIN/);
-  assert.match(trial, /yield_big_timed_event/);
+  assert.doesNotMatch(trial, /yield_big_timed_event/);
+  assert.match(trial, /const preflight=\{state:'clear'\};/);
+  assert.match(trial, /inside\?\.\(\)===true&&!manualKind&&!eventHold/);
   assert.match(trial, /manualFarStatus/);
   const red = read('01-red-dot-module.mjs');
   assert.ok(red.indexOf('daily_trial_priority_') < red.indexOf('const holdReason = dispatchHoldReason();'),

@@ -144,8 +144,6 @@ export function initialize(){
     if(S.phase==='racing')return false; // tick chính xử lý đua/trợ lực
     if(!d.withinHours){S.phase='idle';S.reason='outside_1500_1530';return true;}
     if(d.inBoatRoom){
-      if(false){
-        S.reason='party_scope_mismatch';return true;}
       if(d.entered||d.inMission||!d.common){
         S.phase='racing';S.enteredAt=S.enteredAt||Date.now();
         S.reason='racing_auto';return false;}
@@ -221,9 +219,7 @@ export function initialize(){
       S.createAt=Date.now();S.createAttempts++;S.phase='creating_team';S.roomSince=0;
       rpc().creSerAreRoom([C.teamType,'DRAGON BOAT',C.mapId,1,0,0,0,1,false,false]);
       S.reason='creating_party';note('create_party');return;}
-    // Đã trong phòng thuyền: kiểm tra đúng map/tier trước khi Khiêu chiến.
-    if(false){
-      S.reason='party_scope_mismatch';return;}
+    // Đã trong phòng thuyền: kiểm tra leader trước khi Khiêu chiến.
     if(!d.isLeader){S.reason='waiting_party_leader';return;}
     // Mời acc phụ rồi chờ có hạn; alt không tới thì đua solo miễn phí.
     const clone=cloneId();

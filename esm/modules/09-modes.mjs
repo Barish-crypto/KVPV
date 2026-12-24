@@ -179,7 +179,6 @@ export function initialize(){
   // A lost/dead native target used to freeze all three far rings: Skill Package waits
   // on `not_tianquan_boss`, HitRun yields to Skill Package, and the only native target
   // search lived in the Tru Tien branch. Keep one bounded re-acquire path.
-  const FAR_RING_KINDS=freezeObj(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   function isFarRingKind(kind){return kind==='THIEN'+'_QUAN'||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN';}
   function isSkillMode(mode){return mode===MODE.BOSS_SKILL||mode===MODE.BOSS_SKILL_SCAN;}
   function isTowerKind(kind){return kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN'||kind==='TRU_TIEN';}

@@ -1801,21 +1801,6 @@ export function initialize(){
       !hasTargetEvidence;
     const leaseStale=!!base.leaseOwner&&base.leaseOwner!=='combat'&&unknownAgeMs>=120000&&
       !hasTargetEvidence;
-    if(false&&unknownBase&&unknownAgeMs>=30000&&(!base.leaseOwner||combatLeaseStale||leaseStale)){
-      // Scene cfg type is static per map: cache the last lookup so
-      // plan polls on an unknown mission map probe cfg once, not /poll.
-      let cfgType=null;
-      if(noTouchState.cfgTypeMap===base.map)cfgType=noTouchState.cfgTypeValue;
-      else{
-        try{const cfg=W._ft?._po?.ins?.getCfgById?.(base.map);
-          cfgType=cfg?Number(cfg[7]):null;}catch(_){cfgType=null;}
-        if(cfgType!==null&&!Number.isNaN(cfgType)){
-          noTouchState.cfgTypeMap=base.map;noTouchState.cfgTypeValue=cfgType;}
-      }
-      if(cfgType!==null&&!Number.isNaN(cfgType)&&!UNKNOWN_EXIT_EXEMPT_TYPES.has(cfgType))
-        return {...base,action:'exit_unknown_mission',unknownAgeMs,unknownExitInMs:0,
-          reason:combatLeaseStale?'unknown_mission_combat_lease_stale':leaseStale?'unknown_mission_lease_stale':'unknown_mission_no_owner',cfgType};
-    }
     // Native pending gate self-expires at 20s; past 25s with no reply the
     // request is lost (disconnect) — recover instead of staying forever.
     if(base.nativePendingMs!==null&&((base.nativePendingMs>=25000&&!base.leaseOwner)||base.nativePendingMs>=60000))

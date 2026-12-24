@@ -1531,9 +1531,9 @@ test('context: smelt rank1 beats event even bag not full', () => {
   assert.equal(bm.contextSummary({character:{bagFree:20},remainingWork:work}).next.id,'smelt');
 });
 
-test('arbitrate: smelt rank1 pulls progressing event', () => {
+test('arbitrate: smelt rank2 does not pull progressing event rank1 (event first)', () => {
   const r=bm.arbitrateWork({signal:'smelt',currentKind:'event',hasTarget:true,progressAgeMs:1000});
-  assert.equal(r.rank,1); assert.equal(r.action,'yield');
+  assert.equal(r.rank,2); assert.equal(r.currentRank,1); assert.equal(r.action,'hold');
 });
 
 test('context: safety rank0 above smelt rank1', () => {
@@ -1553,12 +1553,12 @@ test('context: smelt above trial', () => {
 
 test('arbitrate: trial does not pull smelt current', () => {
   const r=bm.arbitrateWork({signal:'daily_trial',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
-  assert.equal(r.currentRank,1); assert.equal(r.action,'hold');
+  assert.equal(r.currentRank,2); assert.equal(r.action,'hold');
 });
 
-test('arbitrate: event does not pull smelt current', () => {
+test('arbitrate: event rank1 pulls smelt current rank2 (event first)', () => {
   const r=bm.arbitrateWork({signal:'event',currentKind:'smelt',hasTarget:true,progressAgeMs:1000});
-  assert.equal(r.action,'hold');
+  assert.equal(r.rank,1); assert.equal(r.currentRank,2); assert.equal(r.action,'yield');
 });
 
 test('arbitrate: farm does not pull smelt current', () => {

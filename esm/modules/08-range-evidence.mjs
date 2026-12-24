@@ -982,7 +982,6 @@ export function initialize(){
   // gated by towerJump/gapRetreat below.
   const TOWER_BASIC_IDS=freezeObj(copyList(SKILL_CATALOG_DEFAULT_BASIC_ORDER));
   const TOWER_BASIC_SET=newSet(TOWER_BASIC_IDS);
-  const TOWER_BASIC_SCOPES=freezeObj(['LINH'+'_LUNG','PHU'+'_VAN']);
   const farKindOf=(sc)=>strOf(sc?.effectiveKind??sc?.kind);
   const currentFarKind=()=>farKindOf(scopeStatus());
   function isTowerKind(kind){const k=strOf(kind);
@@ -1104,7 +1103,6 @@ __esmLocal43=setScanInterval;
   // put 1008 (2s lock, worst dmg/lock-second) first and delayed 1001's 7s
   // cycle. Score is damage per lock-second; short-CD TH also finisher-exempt
   // in hpGate below.
-  const TH_CD_MS=freezeObj({1001:7000,1002:10000,1003:13000,1004:15000,1005:17000,1006:24000,1007:30000,1008:20000,1009:20000,1010:20000});
   const TH_LOCK_MS=freezeObj({1001:1000,1002:1000,1003:1000,1004:1100,1005:1200,1006:1200,1007:1267,1008:2000,1009:2000,1010:2000});
   // A skill that has been asked TH_COLD.attempts times on this target without a
   // single confirmed hit is dead weight for this fight, whatever the give-up

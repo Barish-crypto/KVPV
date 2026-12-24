@@ -3,7 +3,7 @@
  * Chỉ gọi KVPV_DAILY.tuVuotStart() khi không halt, đúng actor, và EVENT_PRIORITY.hold() không đang giữ chỗ.
  * Không mở một ải mới ngoài đường Tự Vượt đang có. Có sự kiện giữ chỗ thì không resume.
  */
-import {getKVPV_DAILY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_QUEST_PRIORITY as __getKVPV2} from '../api.mjs';
+import {getKVPV_DAILY as __getKVPV0,getKVPV_QUEST_PRIORITY as __getKVPV2} from '../api.mjs';
 import {call_KVPV_DAILY_tuVuotStart as __callKVPV0} from "./04-engine.mjs";
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});

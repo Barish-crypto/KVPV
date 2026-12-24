@@ -1,7 +1,9 @@
 /* Continuous far-ring distance keeping (Abigail 2026-12-16): Thien Quan,
  * Linh Lung and Phu Van stand at exactly 305 only. Cast acceptance may be
  * wider while correcting, but every movement waypoint/settle condition is
- * the single 305 point (0.5 arrival epsilon), never 309/310 or a band. */
+ * the single 305 point, never 309/310 or a band. Keeper correction
+ * tolerance widened to 25 by c747e5026 (TQ move once): goal stays 305,
+ * keeper only re-moves when |d-305|>25. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -39,8 +41,8 @@ test('orbit standstill falls through to hard standoff when off goal', () => {
   assert.match(pacing, /Standstill scopes never orbit/);
 });
 
-test('keeper corrects both sides of 305 with no dead zone', () => {
-  assert.match(keeper, /farDistance:305,farTolerance:0\.5/);
+test('keeper corrects both sides of 305 outside 25 tolerance (TQ move once)', () => {
+  assert.match(keeper, /farDistance:305,farTolerance:25/);
   assert.match(keeper, /if\(absNum\(d-hold\)>C\.farTolerance\)\{/);
   assert.doesNotMatch(keeper, /d<hold-5|d<hold-2|d>hold\+5/);
   assert.match(keeper, /ringRecoveryFixAt\|\|0\)>700/);

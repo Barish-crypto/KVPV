@@ -601,7 +601,6 @@ export function initialize(){
   const MOUNT_ILLUSION_SKILL_ORDER=Object.freeze([5420,5421,5422]);
   const MOUNT_SKILL_ORDER=Object.freeze([...MOUNT_BASIC_SKILL_ORDER,...MOUNT_ILLUSION_SKILL_ORDER]);
   const RIDE_SKILL_ORDER=Object.freeze([...THAN_THU_SKILL_ORDER,...MOUNT_SKILL_ORDER]);
-  const RIDE_SKILL_IDS=new Set(RIDE_SKILL_ORDER);
   const MOUNT_SKILL_IDS=new Set(MOUNT_SKILL_ORDER);
   // Client bundle evidence (modo.bin, rideContext creation): the type-7
   // context gets selector _Eet with common=[] and filter
@@ -613,7 +612,6 @@ export function initialize(){
   // waited forever with waiting_native_*_skills.
   const RIDE_NATIVE_SKILL_ORDER=Object.freeze([3614,
     ...Array.from({length:74},(_,i)=>3801+i).filter(id=>id!==3807&&id!==3811)]);
-  const RIDE_NATIVE_SKILL_IDS=new Set(RIDE_NATIVE_SKILL_ORDER);
   const RIDE_LANE_SKILL_IDS=new Set([...MOUNT_SKILL_ORDER,...RIDE_NATIVE_SKILL_ORDER]);
   const RIDE_FORCE_COOLDOWN=true;
   function rotateRideSkill(selector,family='ride'){
@@ -793,7 +791,6 @@ export function initialize(){
     const gate=Math.max(1,Math.round(cd*scale));
     return Math.max(0,gate-(Date.now()-(Number(companionCooldown.lastAt[id])||0)));
   }
-  function cooldownReady(id){return cooldownWaitMs(id)<=0;}
   function cooldownObserve(id){companionCooldown.lastAt[id]=Date.now();}
 
   // Adaptive ceiling (2026-12-15 speed order): start at 18/s, each reject

@@ -1968,8 +1968,11 @@ test('planner: auto smelt rank 1', () => {
   assert.equal(r.next,'smelt:s');
 });
 
-test('planner: smelt order pins updated', () => {
-  assert.ok(read('esm/modules/00-bot-manager.mjs').includes('smelt: 1'));
+test('planner: smelt order pins updated (event first: smelt rank 2)', () => {
+  const bmSrc=read('esm/modules/00-bot-manager.mjs');
+  assert.ok(bmSrc.includes('smelt: 2'));
+  assert.ok(bmSrc.includes('event:1'));
+  assert.ok(!bmSrc.includes('smelt: 1'));
 });
 
 test('guard removal: event hold returns trimmed', () => {
@@ -2078,7 +2081,7 @@ test('clean: manualPause inventory', () => {
 
 test('clean: EVENT_PRIORITY/isLocked inventory', () => {
   const c=s=>moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(new RegExp(s,'g'))||[]).length,0);
-  assert.equal(c('EVENT_PRIORITY'),95); assert.equal(c('isLocked'),3);
+  assert.equal(c('EVENT_PRIORITY'),91); assert.equal(c('isLocked'),3);
 });
 
 test('clean: eventHold inventory', () => {
