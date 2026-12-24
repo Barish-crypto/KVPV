@@ -6111,7 +6111,7 @@ __esmLocal266=bind;
           }catch(error){lastErr(errStr(error));}
         }
         if(ST.lastReason!=='no_target_reselect')
-          reason(scope?.kind==='TRU_TIEN'?'trutien_waiting_native_monster_target':'not_tianquan_boss');
+          setReason(scope?.kind==='TRU_TIEN'?'trutien_waiting_native_monster_target':'not_tianquan_boss');
         return;
       }
       ST.targetLostAt=0;
@@ -6179,7 +6179,7 @@ __esmLocal266=bind;
         if(d>goal+CFG.tolerance||!validRange){
           const now=nowMs(),moving=r.m.running?.()===true;
           if(moving||now-ST.finishLastMove<600||ST.finishMoveAttempts>=6){
-            reason(moving?'dungeon_finish_approaching':ST.finishMoveAttempts>=6?'dungeon_finish_approach_paused':'dungeon_finish_move_wait');
+            setReason(moving?'dungeon_finish_approaching':ST.finishMoveAttempts>=6?'dungeon_finish_approach_paused':'dungeon_finish_move_wait');
             return;
           }
           const nextGoal=!validRange&&d<=goal+CFG.tolerance?maxNum(1,d-20):goal;
@@ -6268,7 +6268,7 @@ __esmLocal266=bind;
             ST.ownMove=true;
             try{r.m.moveTo(b.x+ux*goal,b.y+uy*goal);
                 ST.lastMove=now;bump('moves');
-                reason(d<goal*0.5?'trutien_backoff_too_close':d>goal+5?'trutien_chase_commanded':'trutien_deadzone_to_goal');}
+                setReason(d<goal*0.5?'trutien_backoff_too_close':d>goal+5?'trutien_chase_commanded':'trutien_deadzone_to_goal');}
             finally{ST.ownMove=false;}
           }else setReason('trutien_native_approach');
         }
@@ -6396,7 +6396,7 @@ __esmLocal266=bind;
                 ST.ownMove=true;
                 try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
                 ST.moveGoal={x,y};bump('moves');ST.lastMove=nowMs();
-                reason(d<goal?'radial_outward_nudge':'radial_inward_nudge');
+                setReason(d<goal?'radial_outward_nudge':'radial_inward_nudge');
               }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-range-evidence','movement');}}
             }
           }
@@ -6490,7 +6490,7 @@ __esmLocal266=bind;
       // band so castReady() can pass instead of staying sticky-true forever.
       if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){
         ST.positioning=!outside(d);ST.moveGoal=null;
-        reason(ST.positioning?'move_attack_orbit_reposition':'move_attack_orbit_owner');
+        setReason(ST.positioning?'move_attack_orbit_reposition':'move_attack_orbit_owner');
         if(!ST.positioning)fastCast(r);
         return;
       }
@@ -6504,7 +6504,7 @@ __esmLocal266=bind;
           // Clear the cast gate, keep the movement pause, and cast from the
           // paused spot when the target is natively in range and in target.
           ST.positioning=false;ST.moveGoal=null;
-          reason(ST.positionPause.reason+'_casting');
+          setReason(ST.positionPause.reason+'_casting');
           if(canFight()&&isFn(r.c?.isValidTarget)&&r.c.isValidTarget()===true&&
             (!isFn(r.c?.isValidRange)||r.c.isValidRange()===true))fastCast(r,{recovering:true}); // recovering gate owns range authority
           return;
@@ -7181,7 +7181,7 @@ __esmLocal398=recoverFarRing;
       assignObj(ct,{active:true,phase:'in',key,pos:{x:pos.x,y:pos.y},goal,
         at:nowMs(),taps:(ct.taps||0)+1,probe,
         probeAt:probe?nowMs():ct.probeAt});
-      bump('moves');ST.lastMove=nowMs();reason(probe?'centre_probe_enter':'centre_tap_enter');
+      bump('moves');ST.lastMove=nowMs();setReason(probe?'centre_probe_enter':'centre_tap_enter');
       note(probe?'CENTRE-PROBE-ENTER':'CENTRE-TAP-ENTER',{key,distance:fixed2(d),goal});
       return true;
     }
@@ -7208,7 +7208,7 @@ __esmLocal398=recoverFarRing;
           ST.moveGoal={x,y};bump('moves');ST.lastMove=nowMs();
           assignObj(ct,{phase:'out',at:nowMs(),moveAt:nowMs()});
         }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-centre-tap-exit','movement');}
-        reason(ct.probe?'centre_probe_exit':'centre_tap_exit');
+        setReason(ct.probe?'centre_probe_exit':'centre_tap_exit');
         note(ct.probe?'CENTRE-PROBE-EXIT':'CENTRE-TAP-EXIT',{key,distance:fixed2(d),goal});
       }else{
         // Keep walking IN until the core is actually reached. The old 8 ms
@@ -7242,7 +7242,7 @@ __esmLocal398=recoverFarRing;
           ct.probeAttempts=0;
           ct.probeAt=nowMs();
         }
-        ST.positioning=false;ST.moveGoal=null;reason(wasProbe?'centre_probe_done':'centre_tap_done');
+        ST.positioning=false;ST.moveGoal=null;setReason(wasProbe?'centre_probe_done':'centre_tap_done');
         note(wasProbe?'CENTRE-PROBE-DONE':'CENTRE-TAP-DONE',{key,distance:fixed2(d)});
       }else{
         // The outbound leg is the "chạy ra xa" half: keep the radial waypoint
