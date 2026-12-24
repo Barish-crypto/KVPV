@@ -1485,6 +1485,7 @@ export function initialize(){
       const user=W._Ba?._rJ?._O$?.ins;
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
       if(user?.isDead===true)return {ok:false,reason:'dead'};
+      const castAge=Date.now()-Number(W.__KVPV_LAST_CAST_AT||0); if(castAge<8000&&!/manual|finished|complete|close|window_end/.test(String(reason||'')))return {ok:false,reason:'combat_active_no_exit',castAge};
       
       
       
