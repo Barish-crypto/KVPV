@@ -2063,7 +2063,7 @@ __esmLocal2=plan;
     if(!name.startsWith('KVPV_'))continue;const mod=W[name];
     if(!mod||typeof mod!=='object')continue;
     out.push({name,locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:typeof mod.start!=='function'&&typeof mod.stop!=='function'});}}catch(_){}
-    for(const f of ALL_MODULE_FILES)if(!out.some(m=>m.name.includes(f)))out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});return out;}
+    for(const f of ALL_MODULE_FILES)if(!out.some(m=>m.name.includes(f)))out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});const rank=n=>/SMELT|DUNG/.test(n)?1:/EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:/TRIAL/.test(n)?6:/POPUP|CONFIRM/.test(n)?10:/COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:/DAILY|QUEST/.test(n)?30:/RED_DOT/.test(n)?35:/FARM|TRAIN/.test(n)?40:50;return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));}
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
     try{const mod=W[name];if(on&&typeof mod?.start==='function')mod.start();
       if(!on&&typeof mod?.stop==='function')mod.stop();
