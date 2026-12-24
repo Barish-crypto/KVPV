@@ -1170,7 +1170,37 @@ test('tình huống reset 05:00: status medianDurationMs', () => {
 
 test('summary thêm meddur', () => {
   const fn = slice(core, 'function status(print=false) {', 'function check() {');
-  assert.match(fn, /medsl=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.slackMs-b\.slackMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.slackMs\/60000\):'none'\}m meddur=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.durationMs-b\.durationMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.durationMs\/60000\):'none'\}m`/);
+  assert.match(fn, /medsl=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.slackMs-b\.slackMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.slackMs\/60000\):'none'\}m meddur=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.durationMs-b\.durationMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.durationMs\/60000\):'none'\}m medev=/);
+});
+
+test('tình huống lease scene: status medianEv', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medianEv:rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.ev-b\.ev\)\[Math\.floor\(rwItems\.length\/2\)\]\.ev:null,/);
+});
+
+test('summary thêm medev', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /meddur=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.durationMs-b\.durationMs\)\[Math\.floor\(rwItems\.length\/2\)\]\.durationMs\/60000\):'none'\}m medev=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.ev-b\.ev\)\[Math\.floor\(rwItems\.length\/2\)\]\.ev\.toFixed\(1\):'none'\} medsucc=/);
+});
+
+test('tình huống quest kẹt: status medianSuccess', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medianSuccess:rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.successRate-b\.successRate\)\[Math\.floor\(rwItems\.length\/2\)\]\.successRate:null,/);
+});
+
+test('summary thêm medsucc', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medev=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.ev-b\.ev\)\[Math\.floor\(rwItems\.length\/2\)\]\.ev\.toFixed\(1\):'none'\} medsucc=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.successRate-b\.successRate\)\[Math\.floor\(rwItems\.length\/2\)\]\.successRate\.toFixed\(2\):'none'\} medrank=/);
+});
+
+test('tình huống thí luyện mọi map: status medianRank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medianRank:rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.rank-b\.rank\)\[Math\.floor\(rwItems\.length\/2\)\]\.rank:null,/);
+});
+
+test('summary thêm medrank', () => {
+  const fn = slice(core, 'function status(print=false) {', 'function check() {');
+  assert.match(fn, /medsucc=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.successRate-b\.successRate\)\[Math\.floor\(rwItems\.length\/2\)\]\.successRate\.toFixed\(2\):'none'\} medrank=\$\{rwItems\.length\?\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.rank-b\.rank\)\[Math\.floor\(rwItems\.length\/2\)\]\.rank:'none'\}`/);
 });
 
 test('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {

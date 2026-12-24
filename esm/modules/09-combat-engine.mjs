@@ -102,6 +102,7 @@ export function initialize(){
  const sweepCommit=(a,b)=>W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(a,b)===true;
  const sweepAbort=a=>W.KVPV_MAP_SKILL_SWEEP_ABORT?.(a);
  const sweepCasted=a=>W.KVPV_MAP_SKILL_SWEEP_CASTED?.(a);
+ const gapRetreat=(a,b,c)=>W.KVPV_GAP_SKILL_RETREAT?.(a,b,c);
  const nullObj=()=>Object.create(null);
  const actor=ownActorId();
  const catalog=W.KVPV_SKILL_CATALOG;
@@ -446,7 +447,7 @@ __esmLocal7=recordReason;
     if(!sweepCommit(S.sweep,chosen)){S.reason='sweep_not_committed';return;}
     if(combat.target!==target){sweepAbort(chosen);S.reason='target_changed_after_commit';return;}
     S.checks++;S.lastNativeSelectedSkill=chosen;S.lastNativeSelectionPreview=chosen;
-    if(castVerify()?.cast)castVerify().cast(chosen,target,combat,'09-combat-engine');else combat.combat(chosen);sweepCasted(chosen);W.KVPV_GAP_SKILL_RETREAT?.(a,target,chosen);comboPolicy()?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
+    if(castVerify()?.cast)castVerify().cast(chosen,target,combat,'09-combat-engine');else combat.combat(chosen);sweepCasted(chosen);gapRetreat(a,target,chosen);comboPolicy()?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
     return;
    }
    if(cooldownFinal!==false){S.reason=cooldownFinal===true?'native_cooldown':'native_cooldown_unknown';return;}

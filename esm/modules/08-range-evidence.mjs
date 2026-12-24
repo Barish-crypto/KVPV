@@ -858,6 +858,14 @@ export function initialize(){
   function thCooldownZero(){return W.KVPV_TH_COOLDOWN_ZERO===true;}
   function transformApi(){return W.KVPV_TRANSFORM10;}
   function playerAskAt(){return numOf(W.KVPV_PLAYER_ASK_AT??-Infinity);}
+  function entryManual(){return W.KVPV_ENTRY_POLICY?.manual===true;}
+  function eventHold(){return !!W.KVPV_EVENT_PRIORITY?.hold?.();}
+  function moveOwning(){return W.KVPV_MOVE_ATTACK?.owning?.()===true;}
+  function thPolicyApi(){return W.KVPV_TH_POLICY;}
+  function comboPolicyApi(){return W.KVPV_COMBO_POLICY;}
+  function skillPackage(){return W.KVPV_SKILL_PACKAGE;}
+  function hookChain(){return W.KVPV_HOOK_CHAIN;}
+  function botManager(){return W.KVPV_BOT_MANAGER;}
   function farStandoffOff(){return (farStandoff()?.off??(W.__KVPV_FAR_STANDOFF_OFF===true))===true;}
   function farRingMin(){return numOf(farStandoff()?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
   function farRingMax(){return numOf(farStandoff()?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
@@ -2677,7 +2685,7 @@ __esmLocal175=tqActiveExtraIds;
       if(!isSafeInt(value)||value<min||value>max)throwErr('Combo '+key+' must be an integer '+min+'..'+max);
       strict[key]=value;strictCount++;comboPolicy[key]=value;
     }
-    if(strictCount>0)W.KVPV_SKILL_CAST_VERIFY?.configureChain?.(strict);
+    if(strictCount>0)castVerify()?.configureChain?.(strict);
     return comboStatus();
   }
   function towerJumpStatus(){
@@ -2771,7 +2779,7 @@ __esmLocal175=tqActiveExtraIds;
     holyProcTag:holyTagStatus(),
     strictChain:comboPolicy.strictChain,chainTimeoutMs:comboPolicy.chainTimeoutMs,
     chainMaxMisses:comboPolicy.chainMaxMisses,chainBackoffMs:comboPolicy.chainBackoffMs,
-    chain:W.KVPV_SKILL_CAST_VERIFY?.chainStatus?.()??{enabled:false,available:false},
+    chain:castVerify()?.chainStatus?.()??{enabled:false,available:false},
     holyRelicProcs:{parentIds:copyList(HOLY_RELIC_PROC.parentIds),childIds:copyList(HOLY_RELIC_PROC.childIds),
       childVariety:HOLY_RELIC_PROC.childVariety,excludedFromCombo:HOLY_RELIC_PROC.excludedFromCombo,
       nativeMayDisplay:HOLY_RELIC_PROC.nativeMayDisplay,reason:HOLY_RELIC_PROC.reason},
@@ -3137,7 +3145,7 @@ __esmLocal175=tqActiveExtraIds;
   // sweep behaves exactly as before (TH-first weave untouched at high HP).
   const HP_GATE_DEFAULTS=freezeObj({enabled:true,hpPct:5,holdCapMs:1200,basicKillFactor:0.9,companionStrongCdMs:10000});
   function hpGateConfig(){
-    const pkg=W.KVPV_SKILL_PACKAGE?.hpGate,over=W.KVPV_HP_GATE;
+    const pkg=skillPackage()?.hpGate,over=W.KVPV_HP_GATE;
     const src=mergeObj(mergeObj(HP_GATE_DEFAULTS,isObj(pkg)?pkg:null),isObj(over)?over:null);
     const num=(v,d,lo,hi)=>{const n=numOf(v);return isFiniteNum(n)?maxNum(lo,minNum(hi,n)):d;};
     return {enabled:src.enabled!==false,hpPct:num(src.hpPct,5,0,50),holdCapMs:num(src.holdCapMs,1200,0,30000),
@@ -3214,8 +3222,8 @@ __esmLocal175=tqActiveExtraIds;
     // strictChain is for heavy Tuyet Hoc confirmations. A pending basic token
     // (or the profile's strictChain:true) must not stall the zero-ms basic
     // cycle; basic casts reset the chain instead of arming it below.
-    const chainPendingId=numOf(W.KVPV_SKILL_CAST_VERIFY?.chainStatus?.().pending?.id||0);
-    if(!catalogBasicId(chainPendingId)&&W.KVPV_SKILL_CAST_VERIFY?.chainGate?.()===true){basicLatency.chainHoldMs+=dt;return -1;}
+    const chainPendingId=numOf(castVerify()?.chainStatus?.().pending?.id||0);
+    if(!catalogBasicId(chainPendingId)&&castVerify()?.chainGate?.()===true){basicLatency.chainHoldMs+=dt;return -1;}
     if(!selector||!pace)return -1;
     const pick=isFn(nativePick)?nativePick:(isFn(selector._f7t)?selector._f7t.bind(selector):null);
     if(!pick)return -1;
@@ -3281,7 +3289,7 @@ __esmLocal175=tqActiveExtraIds;
     // the entire catalog as ults, so "5 + 8" was only a comment. Filter BEFORE
     // ranking; every candidate still goes through the native selector, so this
     // narrows the offer list and never forces a cast.
-    const rotation=W.KVPV_SKILL_PACKAGE?.rotation;
+    const rotation=skillPackage()?.rotation;
     const rotStrict=rotation?.strict===true;
     const rotBasic=rotStrict&&isArr(rotation.basicIds)?numberIds(rotation.basicIds):null;
     const rotTh=rotStrict&&isArr(rotation.thIds)?numberIds(rotation.thIds):null;
@@ -3428,7 +3436,7 @@ __esmLocal175=tqActiveExtraIds;
     }
     const basicStreak=num0(pace.basicStreak);
     const cadence=maxNum(1,numOr(pace.cadence,comboPolicy.cadence||12));
-    const thPolicy=W.KVPV_TH_POLICY;
+    const thPolicy=thPolicyApi();
     const thAllowed=!thPolicy||thPolicy.allow?.(now)===true;
     // Exposed in status(): with the package policy at basicStreak 0 this must
     // stay true, i.e. the policy itself never withholds a Tuyet Hoc.
@@ -3508,7 +3516,7 @@ __esmLocal175=tqActiveExtraIds;
     // 2026-12-14 final order: strict 1-basic/1-ult alternation. The measured
     // worth promotion used to let a strong ult take extra consecutive slots and
     // break the pattern, so the package can pin it off.
-    const strictAlt=W.KVPV_SKILL_PACKAGE?.rotation?.strict===true;
+    const strictAlt=skillPackage()?.rotation?.strict===true;
     const thWorthSlot=!strictAlt&&thSlotValue>0&&basicSlotValue>0&&thSlotValue>=basicSlotValue*3;
     if(thWorthSlot&&pace.weave!==true)bump('thValuePromotions');
     // User order 2026-12-09: "Tuyet Hoc phai uu tien xa truoc". With
@@ -3777,7 +3785,7 @@ __esmLocal175=tqActiveExtraIds;
   function mapSkillSweepCommit(pace,id){
     const pending=pace?.pending;
     if(!pending||numOf(pending.id)!==numOf(id)||nowMs()-pending.at>maxNum(40,numOr(CFG.commitWindowMs,120)))return false;
-    W.KVPV_TH_POLICY?.record?.(numOf(id));
+    thPolicyApi()?.record?.(numOf(id));
     // Start the Tuyet Hoc cooldown here: the client will not stamp the row
     // for us, and this stamp is the anti-spam gate. The animation hold
     // stamped alongside it is provisional until dispatch/hit confirms it
@@ -3801,7 +3809,7 @@ __esmLocal175=tqActiveExtraIds;
     // damage before the next ask costs 500ms (or a 1500ms backoff after two
     // misses) and reads as a stall after a Tuyet Hoc burst. Direct PvP callers
     // still use chainArm(); the escort/tower owners keep their own gates.
-    W.KVPV_SKILL_CAST_VERIFY?.resetChain?.();
+    castVerify()?.resetChain?.();
     pace.lastAt=nowMs();pace.pending=null;return true;
   }
   W.KVPV_MAP_SKILL_SWEEP=mapSkillSweep;
@@ -3854,6 +3862,7 @@ __esmLocal175=tqActiveExtraIds;
     if(hotkeyState.enabled!==true)return 'disabled';
     if(strRaw((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.actorId??'')!==actorId||W.__KVPV_UNIVERSAL_HALTED===true)return 'wrong_actor';
     if((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins)?.isDead===true||now<numOf(W.__KVPV_USER_UI_UNTIL||0))return 'safe_context';
+    if(entryManual()||eventHold())return 'manual_or_event';
     return '';
   }
   // One cast, whichever trigger asked for it. The claim/commit/cast order and
@@ -3899,10 +3908,10 @@ __esmLocal175=tqActiveExtraIds;
     hotkeyState.lastAt=now;hotkeyState.lastSkill=picked.id;hotkeyState.sent++;hotkeyState.reason='cast_'+picked.id;hotkeyState.lastVia=via;
     try{
       if(picked.form&&transformApi()?.cast)transformApi().cast(r.c,picked.id);
-      else if(W.KVPV_SKILL_CAST_VERIFY?.cast)W.KVPV_SKILL_CAST_VERIFY.cast(picked.id,target,r.c,'08-skill-hotkey');
+      else if(castVerify()?.cast)castVerify().cast(picked.id,target,r.c,'08-skill-hotkey');
       else r.c.combat(picked.id);
       thAnimConfirm(picked.id);
-      W.KVPV_COMBO_POLICY?.holyProcTagCast?.();
+      comboPolicyApi()?.holyProcTagCast?.();
     }catch(e){mapSkillSweepAbort(picked.id);hotkeyState.reason='cast_error:'+strRaw(e);return {ok:false,reason:'cast_error',error:strRaw(e)};}
     finally{dispatcher.withdraw?.('08-manual-hotkey','manual');}
     return {ok:true,id:picked.id,via};
@@ -4360,7 +4369,7 @@ __esmLocal209=note;
   function restore(h){if(!h)return;const {obj,k,fn,own}=h;
     // Chain removal splices this guard out from under any later wrapper;
     // identity-only restore used to abandon it installed (resurrection).
-    if(W.KVPV_HOOK_CHAIN?.remove?.(obj,k,'KVPV_SKILL_PACKAGE_PLAYER'))return;
+    if(hookChain()?.remove?.(obj,k,'KVPV_SKILL_PACKAGE_PLAYER'))return;
     if(obj[k]!==fn){const owner=strRaw(obj[k]?.__KVPV_HOOK_OWNER||'unknown');lastErr('Hook replaced by '+owner+': '+k);return;}try{if(own)defineProp(obj,k,own);else delete obj[k];}catch(e){lastErr(strRaw(e));}}
 __esmLocal210=restore;
 
@@ -4415,7 +4424,7 @@ __esmLocal210=restore;
     // the handler in place; removal splices correctly under later wrappers.
     // mk(next) preserves the exact native call: selector runs at most once
     // and its result goes straight to combat with no async boundary.
-    const token=W.KVPV_HOOK_CHAIN?.install?.(obj,k,'KVPV_SKILL_PACKAGE_PLAYER',
+    const token=hookChain()?.wrap?.(obj,k,'KVPV_SKILL_PACKAGE_PLAYER',
       (next,self,args)=>mk((...a)=>next(...a)).apply(self,args));
     if(token)return {obj,k,fn:obj[k],own};
 
@@ -4576,7 +4585,7 @@ __esmLocal215=castReady;
       // live, or while positioning actually issued a move in the last 2.5 s.
       const ownMovement=ST.moveGoal!=null||(ST.positioning===true&&nowMs()-numOf(ST.lastMove||0)<2500);
       const suppress=ST.running&&scope?.kind!=='TRU_TIEN'&&(canFight()||entryGuard())&&
-        (eligible(r.c?.target)||stageHold)&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true;
+        (eligible(r.c?.target)||stageHold)&&!towerFinish()&&!ST.ownMove&&!moveOwning();
       if(suppress){
         if(ownMovement){bump('blockedSteering');return undefined;}
         // Nothing of ours is moving, so let the game move instead of freezing.
@@ -4599,7 +4608,7 @@ __esmLocal215=castReady;
       const stopHook=hook(r.m,'stop',__captureESMFunction((__esmLocal220=(native=>__captureESMFunction((__esmLocal221=(function(...args){
 
         let kind;
-        if(ST.running&&(kind=scopeStatus()?.kind)!=='TRU_TIEN'&&ST.positioning&&canFight()&&!towerFinish()&&!ST.ownMove&&W.KVPV_MOVE_ATTACK?.owning?.()!==true&&!atPosition(r,kind)){bump('blockedSteering');return undefined;}
+        if(ST.running&&(kind=scopeStatus()?.kind)!=='TRU_TIEN'&&ST.positioning&&canFight()&&!towerFinish()&&!ST.ownMove&&!moveOwning()&&!atPosition(r,kind)){bump('blockedSteering');return undefined;}
 
         return applyFn(native,this,args);
 
@@ -4798,6 +4807,7 @@ __esmLocal236=thGapCast;
         bump('fastCasts');setReason('casting_native_skill');
       }else setReason('cast_silent_dispatch');
       if(W.KVPV_MOVE_ATTACK?.enabled?.()===true&&r.m?.running?.()===true)W.KVPV_MOVE_ATTACK?.cast?.();
+      thAnimConfirm(skill);
     }catch(e){mapSkillSweepAbort(skill);throw e;}
     finally{W.KVPV_SKILL_SWEEP_CAST=false;}
 
@@ -5718,8 +5728,8 @@ __esmLocal266=bind;
     const ms=maxNum(300,numOr(CFG.stallMs,1500));
     // Run on both foreground and background tabs so a second account tab
     // never stays frozen without automatic cast-stall-bot recovery.
-    if(W.KVPV_ENTRY_POLICY?.manual===true)return false;
-    if(W.KVPV_EVENT_PRIORITY?.hold?.())return false;
+    if(entryManual())return false;
+    if(eventHold())return false;
     if(W.__KVPV_UNIVERSAL_HALTED===true)return false;
     // A centre tap is a deliberate bounded walk in then out. The stall watchdog
     // would wipe positioning/moveGoal and force a cast halfway through it,
@@ -5848,7 +5858,7 @@ __esmLocal266=bind;
     gapRetreat.until=0;
     const sweep=ST.playerSweep;
     if(sweep){sweep.cdBlocked=false;sweep.pending=null;sweep.weave=false;sweep.basicStreak=0;}
-    W.KVPV_SKILL_CAST_VERIFY?.resetChain?.();
+    castVerify()?.resetChain?.();
     bump('stallRecoveries');
     ST.stallLast={at:now,reason,castBlock:blocked,idleMs:now-since,pause:hadPause,ring:hadRing};
     ST.stallNextAt=now+maxNum(200,numOr(CFG.stallRetryMs,1000));
@@ -5878,7 +5888,7 @@ __esmLocal266=bind;
     if(rNow?.m?.running?.()===true&&now-ST.lastMove>=2000){
       ST.ownMove=true;try{rNow.m.stop?.();pushTo(actions,'stop_wedged_mover');}finally{ST.ownMove=false;}
     }
-    W.KVPV_SKILL_CAST_VERIFY?.resetChain?.();pushTo(actions,'reset_chain');
+    castVerify()?.resetChain?.();pushTo(actions,'reset_chain');
     castStallBot.recoveries++;
     const entry={at:now,reason:strRaw(task?.reason??ST.lastReason??''),castBlock:strRaw(task?.castBlock??ST.castBlock??''),idleMs:num0(task?.idleMs),scope:task?.scope??scopeStatus()?.kind??null,actions};
     castStallBot.last=entry;
@@ -5893,8 +5903,8 @@ __esmLocal266=bind;
   // out-of-role, and `??` never fires on that rejection object, so the dashboard
   // trigger was a no-op. Fall back to the local handler unless the manager
   // actually accepted the task.
-  W.KVPV_CAST_STALL_BOT={status:castStallBotStatus,trigger:(reason='manual')=>{const delegated=W.KVPV_BOT_MANAGER?.delegate?.('cast-stall',{kind:'cast-stall.recover',reason});return delegated?.ok===true?delegated:handleCastStallBot({kind:'recover',reason});}};
-  try{W.KVPV_BOT_MANAGER?.register?.({id:'cast-stall-bot',role:'cast-stall',owns:['cast-stall.detect','cast-stall.recover','cast-stall.status'],capacity:1,minIntervalMs:1500,handle:handleCastStallBot});}catch(_){}
+  W.KVPV_CAST_STALL_BOT={status:castStallBotStatus,trigger:(reason='manual')=>{const delegated=botManager()?.delegate?.('cast-stall',{kind:'cast-stall.recover',reason});return delegated?.ok===true?delegated:handleCastStallBot({kind:'recover',reason});}};
+  try{botManager()?.register?.({id:'cast-stall-bot',role:'cast-stall',owns:['cast-stall.detect','cast-stall.recover','cast-stall.status'],capacity:1,minIntervalMs:1500,handle:handleCastStallBot});}catch(_){}
 
   function tick(){if(!ST.running)return;
     // Bounded error backoff: a persistently throwing tick must not
@@ -6159,7 +6169,7 @@ __esmLocal266=bind;
 
 
       if(towerFinish()&&canFight()){
-        W.KVPV_MOVE_ATTACK?.owner?.(false);
+        moveAttack()?.owner?.(false);
         ST.positioning=false;ST.moveGoal=null;
         const kind=scope?.kind,
           targetKey=kind+'/'+scene()+'/'+identity(r.c.target),
@@ -6207,7 +6217,7 @@ __esmLocal266=bind;
       // pass castReady() for it, and nothing else moved the actor (measured:
       // 15 min frozen at d 307.35 with lastBasicCastAt stale).
       if(scope?.kind==='TRU_TIEN'||!ringScope(scope?.kind)||(stageWave&&r.c?.isValidRange?.()!==true)){
-        W.KVPV_MOVE_ATTACK?.owner?.(false);
+        moveAttack()?.owner?.(false);
         ST.positioning=false;ST.moveGoal=null;ST.lastDistance=radius(r.a,r.c.target);
         if(!canFight()){setReason('trutien_hitrun_wait');return;}
         if(atPosition(r)){setReason('trutien_native_range');fastCast(r);}
@@ -6319,7 +6329,7 @@ __esmLocal266=bind;
 
       // Lease movement with the resolved goal itself. The old CFG.min+4 /
       // CFG.max-3 clamp manufactured a 307 orbit goal on the far rings.
-      W.KVPV_MOVE_ATTACK?.owner?.(true,goal);
+      moveAttack()?.owner?.(true,goal);
 
       const a=loc(r.a),b=loc(r.c.target),d=radius(r.a,r.c.target);
 
@@ -6362,7 +6372,7 @@ __esmLocal266=bind;
 
         // Stop our remaining path before casting so it cannot carry us past it.
 
-        if(ST.positioning&&ST.moveGoal&&W.KVPV_MOVE_ATTACK?.allow?.(d,goal)!==true){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
+        if(ST.positioning&&ST.moveGoal&&moveAttack()?.allow?.(d,goal)!==true){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
 
         resetRingRecovery();
         ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;ST.positionRecovery=0;setReason('holding_far');fastCast(r);return;
@@ -6392,7 +6402,7 @@ __esmLocal266=bind;
                 let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
                 if(zeroVec(ux,uy)){const fb=axisFb();ux=fb[0];uy=fb[1];bump('radialFallbacks');}
                 const x=b.x+ux*goal,y=b.y+uy*goal;
-                W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+                moveAttack()?.beginRingRecovery?.();
                 ST.ownMove=true;
                 try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
                 ST.moveGoal={x,y};bump('moves');ST.lastMove=nowMs();
@@ -6411,7 +6421,7 @@ __esmLocal266=bind;
         // Waiting for the exact band is what left those two maps silent.
         const farRecover=isFarRingKind(farKindOf(scope));
         const recoverCast=()=>{if(farRecover)fastCast(r,{recovering:true});};
-        W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+        moveAttack()?.beginRingRecovery?.();
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
         if(!a||!b){setReason('unknown_position');recoverCast();return;}
         let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
@@ -6488,7 +6498,7 @@ __esmLocal266=bind;
       // Keep casting alive while the orbit drives: native combat() never checks
       // the mover, so only the range band matters. Clear positioning inside the
       // band so castReady() can pass instead of staying sticky-true forever.
-      if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true){
+      if(moveAttack()?.orbitActive?.()===true){
         ST.positioning=!outside(d);ST.moveGoal=null;
         setReason(ST.positioning?'move_attack_orbit_reposition':'move_attack_orbit_owner');
         if(!ST.positioning)fastCast(r);
@@ -6956,7 +6966,7 @@ __esmLocal317=repairPolling;
       return {active:false,reason:castable?'healthy':'healthy_not_castable',distance:fixed2(d),goal,actions};
     }
     // Every map and every recovery path uses the one canonical package.
-    const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(strRaw(scope.kind),goal);
+    const applied=skillPackage()?.applyToScope?.(strRaw(scope.kind),goal);
     if(applied?.applied===false)
       return {active:false,reason:'skill_package_'+applied.reason,actions};
     pushTo(actions,'skill_package');
@@ -6981,7 +6991,7 @@ __esmLocal317=repairPolling;
         if(!a||!b||!isFn(r.m.moveTo)){
           setReason('no_mover');return {active:false,reason:'no_mover',actions};
         }
-        W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+        moveAttack()?.beginRingRecovery?.();
         let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
         // d === 0 means the Boss is standing on the actor, so (a-b) is the zero
         // vector: ux/uy came out 0 and the waypoint collapsed to x=b.x, y=b.y -
@@ -7138,7 +7148,7 @@ __esmLocal398=recoverFarRing;
     if(!centreTapAllowed(scope)){
       if(ct.active){
         ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
-        W.KVPV_MOVE_ATTACK?.endCenterTap?.();resetRingRecovery();
+        moveAttack()?.endCenterTap?.();resetRingRecovery();
         assignObj(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,probe:false});
       }
       setReason('centre_tap_gated');return false;
@@ -7175,7 +7185,7 @@ __esmLocal398=recoverFarRing;
         setReason('centre_tap_dispatch_wait');return true;
       }
       try{
-        W.KVPV_MOVE_ATTACK?.beginCenterTap?.(pos,CENTRE_TAP_IN_MS);
+        moveAttack()?.beginCenterTap?.(pos,CENTRE_TAP_IN_MS);
         ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(pos.x,pos.y);}finally{ST.ownMove=false;}
       }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-centre-tap','movement');}
       assignObj(ct,{active:true,phase:'in',key,pos:{x:pos.x,y:pos.y},goal,
@@ -7191,7 +7201,7 @@ __esmLocal398=recoverFarRing;
           setReason('centre_tap_exit_dispatch_wait');return true;
         }
         try{
-          W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+          moveAttack()?.beginRingRecovery?.();
           // d === 0 means the actor is standing exactly on the core, so the
           // radial direction is the zero vector and the exit waypoint would
           // collapse onto the spot the actor already occupies. Step out along a
@@ -7226,7 +7236,7 @@ __esmLocal398=recoverFarRing;
     }
     if(ct.phase==='out'){
       if(atFarGoal(d,goal)||nowMs()-ct.at>=CENTRE_TAP_OUT_MS){
-        W.KVPV_MOVE_ATTACK?.endCenterTap?.();
+        moveAttack()?.endCenterTap?.();
         resetRingRecovery();
         const wasProbe=ct.probe===true;
         assignObj(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key,probe:false});
@@ -7252,7 +7262,7 @@ __esmLocal398=recoverFarRing;
         // radial recovery uses.
         if(r.m?.running?.()!==true&&nowMs()-numOf(ct.moveAt||0)>=CENTRE_TAP_REISSUE_MS){
           ct.moveAt=nowMs();
-          W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+          moveAttack()?.beginRingRecovery?.();
           let ux=(a.x-pos.x)/(d>1e-6?d:1),uy=(a.y-pos.y)/(d>1e-6?d:1);
           if(zeroVec(ux,uy)){
             const fallback=axisFb();
@@ -7283,7 +7293,7 @@ __esmLocal398=recoverFarRing;
       autoState.on=false;autoState.reason='off';W.__KVPV_SKILL_AUTO_TIMER=null;
 
       restoreSpeedClips();
-      W.KVPV_MOVE_ATTACK?.endCenterTap?.();
+      moveAttack()?.endCenterTap?.();
 
       if(ST.c && ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Release guarded far-skill hook');
 
