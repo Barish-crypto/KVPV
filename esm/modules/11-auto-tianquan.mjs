@@ -349,6 +349,7 @@ export function initialize(){
     // blocked: gate flapping otherwise left lastLiveAt stale and the
     // quest_first exit fired seconds after real casting (live 09:29 VN).
     if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0)autoVuot.lastLiveAt=Date.now();
+    if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0&&!W._Ba?._rJ?._O$?.ins?.target){try{W._Ba._rJ._O$.ins.selectTar?.(1,-1);}catch(_){}}
     // Singularity: native client casts. Keep stage auto ON and target
     // selected every tick; other paths clearing auto must not freeze cast.
     if(W.KVPV_SINGULARITY!==0&&W.KVPV_SINGULARITY!==false&&String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0){
