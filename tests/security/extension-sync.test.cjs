@@ -99,24 +99,42 @@ test('duplicate same-actor tab never receives FULL (claim before inject)', async
   assert.equal(a.bridge.injected, 1, 'first tab injected once through the gate');
 });
 
-test('build mismatch reloads tab once to re-inject (no manual F5, no loop)', async () => {
+test('build mismatch hot-swaps in place, no tab reload (no F5)', async () => {
   const sends = [];
   const logs = [];
   const cdp = { on() {}, async send(method, params, sessionId) { sends.push({ method, sessionId }); return {}; } };
   const bridge = new GameBridge(cdp, (t) => logs.push(t));
   const context = { sessionId: 's1', id: 1, uniqueId: 'u1', auxData: { frameId: 'f1', isDefault: true } };
   bridge.contexts.set('s1/1', context);
-  bridge.evaluate = async () => ({
-    ready: true, actor: '12345', hasRuntime: true,
-    loaded: 'a'.repeat(12), runtimeModules: []
-  });
-  const payload = { build: 'b'.repeat(12), full: '', modules: [] };
+  bridge.evaluate = async (ctx, expr) => {
+    if (String(expr).includes('KVPV_LIVE_FULL')) return { ready: true, loaded: 'b'.repeat(12) };
+    return { ready: true, actor: '12345', hasRuntime: true, loaded: 'a'.repeat(12), runtimeModules: [] };
+  };
+  const payload = { build: 'b'.repeat(12), full: 'window.KVPV_V1={};', modules: [] };
+  await bridge.scanContext(context, 's1/1', payload, [], '');
+  assert.equal(sends.filter((x) => x.method === 'Page.reload').length, 0, 'hot swap must not reload');
+  assert.ok(logs.some((l) => l.includes('HOT SWAP')));
+  assert.deepEqual(bridge.statusBuilds(), [{ actor: '12345', build: 'b'.repeat(12) }]);
+});
+
+test('failed hot swap falls back to one bounded reload (no loop)', async () => {
+  const sends = [];
+  const logs = [];
+  const cdp = { on() {}, async send(method, params, sessionId) { sends.push({ method, sessionId }); return {}; } };
+  const bridge = new GameBridge(cdp, (t) => logs.push(t));
+  const context = { sessionId: 's1', id: 1, uniqueId: 'u1', auxData: { frameId: 'f1', isDefault: true } };
+  bridge.contexts.set('s1/1', context);
+  bridge.evaluate = async (ctx, expr) => {
+    if (String(expr).includes('KVPV_LIVE_FULL')) throw Error('swap boom');
+    return { ready: true, actor: '12345', hasRuntime: true, loaded: 'a'.repeat(12), runtimeModules: [] };
+  };
+  const payload = { build: 'b'.repeat(12), full: 'x', modules: [] };
   await bridge.scanContext(context, 's1/1', payload, [], '');
   await bridge.scanContext(context, 's1/1', payload, [], '');
   const reloads = sends.filter((x) => x.method === 'Page.reload');
   assert.equal(reloads.length, 1, 'exactly one bounded reload');
+  assert.ok(logs.some((l) => l.includes('HOT SWAP ERROR')));
   assert.ok(logs.some((l) => l.includes('BUILD UPDATE')));
-  assert.deepEqual(bridge.statusBuilds(), [{ actor: '12345', build: 'a'.repeat(12) }]);
 });
 
 test('host emits on update and watches disk build (source contract)', () => {

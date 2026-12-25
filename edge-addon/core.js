@@ -1,4 +1,4 @@
-/* KVPV_EDGE_CORE_STAMP 8feae5063dbe */
+/* KVPV_EDGE_CORE_STAMP 58423db0d1f1 */
 function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
@@ -241,15 +241,40 @@ class GameBridge{
       if(!state?.ready){this.nextProbeAt.set(key,Date.now()+5000);return;}
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
 
-      // Approved update delivered a newer build: re-inject it without manual
-      // F5. Injecting over the old runtime would duplicate timers/heap, so
-      // reload the tab once (bounded per session+from->to, 60 s cooldown);
-      // the fresh context then takes the new bundle on the next pump.
+      // Approved update delivered a newer build: hot-swap it over the
+      // running runtime WITHOUT reloading the tab (Abigail 2026-12-25:
+      // "thay đổi code live luôn không cần F5"). The bundle's prepareUpdate
+      // stops the old controllers, clears old API timers when the build
+      // differs, and module guards are build-stamped with prev-stop, so the
+      // new modules replace the old in place and game state survives.
+      // One hot attempt per from->to; only a failed swap falls back to the
+      // old bounded tab reload.
       if(runtime.build&&state.loaded&&String(state.loaded)!==String(runtime.build)){
         this.attempts.delete(context.uniqueId||key);
-        const reloadKey=String(state.actor||key)+'|'+String(state.loaded)+'->'+String(runtime.build);
+        const swapKey=String(state.actor||key)+'|'+String(state.loaded)+'->'+String(runtime.build);
+        if(!this.hotSwapAttempts)this.hotSwapAttempts=new Map();
+        if(this.hotSwapAttempts.get(swapKey)!==runtime.build){
+          this.hotSwapAttempts.set(swapKey,runtime.build);
+          if(this.hotSwapAttempts.size>64)this.hotSwapAttempts.clear();
+          try{
+            const result=await queueInjection(async()=>{
+              if(this.contexts.get(key)!==context)return null;
+              refreshActorClaim(String(state.actor),key);
+              return this.evaluate(context,injection(runtime.full,runtime.build));
+            });
+            if(result?.loaded===runtime.build){
+              this.attempts.set(context.uniqueId||key,runtime.build);
+              this.contextBuilds.set(key,{actor:String(state.actor),build:String(runtime.build),at:Date.now()});
+              this.log('HOT SWAP '+String(state.loaded)+' → '+String(runtime.build)+' actor '+state.actor+' (không F5)');
+              this.nextProbeAt.set(key,Date.now()+2000);return;
+            }
+            this.log('HOT SWAP NOT READY '+String(state.loaded)+' → '+String(runtime.build)+' (fallback reload)');
+          }catch(error){
+            this.log('HOT SWAP ERROR '+String(error?.message||error).slice(0,200)+' (fallback reload)');
+          }
+        }
         const now=Date.now();
-        if(this.reloadAllowed(this.buildReloads,reloadKey,now)){
+        if(this.reloadAllowed(this.buildReloads,swapKey,now)){
           this.log('BUILD UPDATE '+String(state.loaded)+' → '+String(runtime.build)+' (tự tải lại tab để nạp bản mới)');
           try{await this.cdp.send('Page.reload',{ignoreCache:false},context.sessionId);}
           catch(error){this.log('BUILD UPDATE RELOAD ERROR: '+String(error?.message||error));}
@@ -494,4 +519,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"8feae5063dbe"};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"58423db0d1f1"};

@@ -195,11 +195,19 @@ const controlSchemaText=JSON.stringify(fullControlSchema);
 const auxStopSchemaText=JSON.stringify(require('./live/desktop-controls.cjs').auxStopSchema);
 const runtimeCode=compileModuleRuntime(root,null,catalog).code;
 
-const prepareUpdate=`
+const prepareUpdateFor=(id)=>`
 const W=window;
 if(!W.KVPV_V1){console.warn("[KVPV] Live update skipped: V1 session unavailable");return;}
 if(W._Ba?._rJ?._O$?.ins?.isDead===true)throw Error("Hồi sinh nhân vật trước khi chạy bản vá");
 if(String(W.__KVPV_OWN_ACTOR_ID)!==String(W._Ba?._rJ?._O$?.ins?.actorId)||W.__KVPV_UNIVERSAL_HALTED)throw Error("Actor/session mismatch");
+// Hot-reload without F5: only a DIFFERENT build tears the old runtime down.
+// Same-build re-inject keeps timers (module guards early-return on same
+// build, clearing would leave them dead). clearAll exists from the first
+// hot-reload-capable runtime onward; older tabs rely on prev-stop guards.
+if(W.__KVPV_PREV_BUNDLE_BUILD&&W.__KVPV_PREV_BUNDLE_BUILD!==${JSON.stringify(id)}){
+  try{const n=W.KVPV_V1.timers?.clearAll?.();if(n)console.log("[KVPV] Hot-reload: cleared "+n+" old timers");}
+  catch(e){console.warn("[KVPV] Hot-reload timer clear failed:",e);}
+}
 W.KVPV_TQ_SINGLE_STRONGEST_TH=false;W.KVPV_SKILL_PACKAGE_PLAYER?.setBasicOnly?.(false);W.KVPV_SKILL_PACKAGE_PLAYER?.setTianQuanTuyetHoc?.(false);W.KVPV_SKILL_PACKAGE_PLAYER?.setTianQuanFiveBasics?.(false);W.KVPV_SKILL_PACKAGE_PLAYER?.stop?.('user');
 try{W.KVPV_MODE?.stop?.("Custom skill controllers removed");}catch(e){console.warn("[KVPV] Previous combat mode stop failed during reload:",e);}
 W.KVPV_COMBAT_ENGINE?.stop?.();W.KVPV_BASIC310_UNIVERSAL?.stop?.();W.KVPV_TQ_8001_CD?.stop?.('native combat restored');W.KVPV_BEAST_ISLAND?.stop?.();W.KVPV_COMPANION_COMBAT?.stop?.();W.KVPV_KIEM_KHIEU_BASIC?.stop?.();W.KVPV_TRUTIEN_PVP?.stop?.();W.KVPV_STRONGEST_PVP?.stop?.();W.KVPV_TIENMA_PVP?.stop?.();W.KVPV_TRANH_BA_TU_PHUONG?.stop?.();W.KVPV_LE_HOI_KHU_THU?.stop?.();W.KVPV_PVP_LUOFENG?.stop?.();W.KVPV_STRONGEST_TEAM?.stop?.();W.KVPV_HONOR_TARGET?.stop?.();W.KVPV_BASIC10?.stop?.();W.KVPV_STAND281?.stop?.();
@@ -208,12 +216,12 @@ W.KVPV_COMBAT_ENGINE?.stop?.();W.KVPV_BASIC310_UNIVERSAL?.stop?.();W.KVPV_TQ_800
 function makeBundle(id,esmFormat){
   const buildMetadata=JSON.stringify({...JSON.parse(metadata),id,...(esmFormat?{format:'esm'}:{})});
   return '/* KVPV V1 / generated from esm/; edit esm/modules/, not this file. */\n(()=>{\n'+
-    'const __KVPV_V1_BUILD=Object.freeze('+buildMetadata+');window.__KVPV_BUNDLE_BUILD='+JSON.stringify(id)+';\n'+
+    'const __KVPV_V1_BUILD=Object.freeze('+buildMetadata+');window.__KVPV_PREV_BUNDLE_BUILD=window.__KVPV_BUNDLE_BUILD||null;window.__KVPV_BUNDLE_BUILD='+JSON.stringify(id)+';\n'+
     'if(window.KVPV_V1){\n'+rustBootstrap+
     'const actor=String(window._Ba?._rJ?._O$?.ins?.actorId??\'\');\n'+
     'if(/^[1-9]\\d{4,24}$/.test(actor)&&!window.__KVPV_OWN_ACTOR_ID&&typeof window._ft!==\'undefined\'&&typeof window._Sa!==\'undefined\')Object.defineProperty(window,\'__KVPV_OWN_ACTOR_ID\',{value:actor,enumerable:false,writable:false,configurable:false});\n'+
     'if(!actor||actor!==String(window.__KVPV_OWN_ACTOR_ID??\'\')||window.__KVPV_UNIVERSAL_HALTED){console.error(\'[KVPV V1] Reload blocked: actor changed or session halted.\');return;}\n'+
-    prepareUpdate+
+    prepareUpdateFor(id)+
     '}else{\n'+prelude+'\nif(!__KVPV_V1_READY)return;\n'+rustBootstrap+'}\n'+
     'window.__KVPV_CONTROL_SCHEMA=Object.freeze('+controlSchemaText+');window.__KVPV_AUX_STOP_SCHEMA=Object.freeze('+auxStopSchemaText+');\n'+
     'window.__KVPV_CONTROL_PROFILE_VERSION='+CONTROL_PROFILE_VERSION+';\n'+
@@ -227,7 +235,8 @@ const extensionBuildId=crypto.createHash('sha256').update(buildId+'\n'+runtimeCo
 const extensionBundle=makeBundle(extensionBuildId,true);
 const patch='/* Paste into the existing game Console; no refresh required. */\n(()=>{\n'+
   'if(!window.KVPV_V1){console.warn("[KVPV] Live update skipped: V1 session unavailable");return;}\n'+
-  rustBootstrap+prepareUpdate+
+  'window.__KVPV_PREV_BUNDLE_BUILD=window.__KVPV_BUNDLE_BUILD||null;\n'+
+  rustBootstrap+prepareUpdateFor(buildId)+
   'const __KVPV_V1_BUILD=Object.freeze('+metadata+');window.__KVPV_BUNDLE_BUILD='+JSON.stringify(buildId)+';\n'+
   'window.__KVPV_CONTROL_SCHEMA=Object.freeze('+controlSchemaText+');window.__KVPV_AUX_STOP_SCHEMA=Object.freeze('+auxStopSchemaText+');\n'+
   'window.__KVPV_CONTROL_PROFILE_VERSION='+CONTROL_PROFILE_VERSION+';\n'+

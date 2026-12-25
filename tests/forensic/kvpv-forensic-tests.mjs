@@ -378,7 +378,7 @@ test('LIFE-STATIC-2', 'REAL-SOURCE', '31-map-task-radar and 00-skill-async-obser
 
 test('LIFE-STATIC-3', 'REAL-SOURCE', 'build.cjs prepareUpdate stop-list omits the five audited controllers', () => {
   const text = src('build.cjs');
-  const start = text.indexOf('const prepareUpdate=');
+  const start = text.indexOf('const prepareUpdateFor=');
   const body = text.slice(start, text.indexOf('function makeBundle', start));
   assert.match(body, /W\.KVPV_SKILL_PACKAGE_PLAYER\?\.stop\?\.\('user'\)/);
   for (const name of ['KVPV_TQ_AUTO_CONTROL', 'KVPV_LINHLUNG_TH', 'KVPV_MAP_TASK_RADAR', 'KVPV_SKILL_ASYNC_OBSERVER', 'KVPV_CONTEXT_BRAIN'])

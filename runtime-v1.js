@@ -186,6 +186,17 @@ const __KVPV_V1_READY = (() => {
 
     },
 
+    // Hot-reload (no F5): a newer bundle injected over this runtime clears
+    // every timer registered through this API before its modules init, so
+    // old module ticks cannot run beside the new ones. Native timers a
+    // module created outside this API are its own prev-stop guard's job.
+    clearAll() {
+      let cleared = 0;
+      for (const handle of [...intervals.keys()]) { timerAPI.clearInterval(handle); cleared++; }
+      for (const handle of [...timeouts.keys()]) { timerAPI.clearTimeout(handle); cleared++; }
+      return cleared;
+    },
+
     status() {
 
       return {intervals:intervals.size,timeouts:timeouts.size,coalescedSkips,
