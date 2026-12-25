@@ -12,7 +12,9 @@ game, nạp bản ghim `eruda@3.4.3` từ jsDelivr khi bật) và
 ## Bật Eruda
 
 Bấm ⚙ Module → tick `DEBUG_TOOLS`. Nút Eruda hiện trong tab game; bấm vào để
-xem console/network/storage. Bỏ tick là gỡ.
+xem console/network/storage. Bỏ tick là gỡ. Dòng `DEBUG_TOOLS` hiện trạng
+thái `eruda:… chii:…` và có ô nhập Chii URL ngay dưới, dán URL tunnel vào đó
+là đủ, không cần mở console.
 
 ## Nối Chii (Muse đọc console live)
 
@@ -24,12 +26,10 @@ xem console/network/storage. Bỏ tick là gỡ.
 
 2. Nếu server không nằm trên chính máy chạy game, mở tunnel HTTPS tới cổng
    8080 (trang game HTTPS sẽ chặn script HTTP thường, trừ `127.0.0.1`).
-3. Trong console tab game, trỏ bot tới server rồi bật debug:
-
-   ```js
-   KVPV_DEBUG_TOOLS.configure({chiiUrl:'https://<tunnel>/target.js'})
-   KVPV_DEBUG_TOOLS.start()
-   ```
+3. Trong panel ⚙ Module, dán `https://<tunnel>/target.js` vào ô Chii URL dưới
+   dòng `DEBUG_TOOLS`, rồi tick `DEBUG_TOOLS`. (Hoặc trong console:
+   `KVPV_DEBUG_TOOLS.configure({chiiUrl:'https://<tunnel>/target.js'})` rồi
+   `KVPV_DEBUG_TOOLS.start()`; đổi URL lúc đang bật sẽ nạp lại Chii target.)
 
    URL được lưu ở `localStorage` khóa `kvpv_debug_chii_url`; mặc định
    `http://127.0.0.1:8080/target.js` khi server chạy cùng máy với game.

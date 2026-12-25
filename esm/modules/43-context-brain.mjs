@@ -2063,9 +2063,11 @@ __esmLocal2=plan;
     out.push({name,locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:typeof mod.start!=='function'&&typeof mod.stop!=='function'});}}catch(_){}
     for(const f of ALL_MODULE_FILES)if(!out.some(m=>m.name.includes(f)))out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});const rank=n=>/SMELT|DUNG/.test(n)?1:/EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:/TRIAL/.test(n)?6:/POPUP|CONFIRM/.test(n)?10:/COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:/DAILY|QUEST/.test(n)?30:/RED_DOT/.test(n)?35:/FARM|TRAIN/.test(n)?40:50;return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));}
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
-    try{const mod=W[name];if(on&&typeof mod?.start==='function')mod.start();
-      if(!on&&typeof mod?.stop==='function')mod.stop();
-      const state=modulePanelState();state[name]=on===true;modulePanelSave(state);return true;}
+    try{const mod=W[name];let p=null;
+      if(on&&typeof mod?.start==='function')p=mod.start();
+      if(!on&&typeof mod?.stop==='function')p=mod.stop();
+      const state=modulePanelState();state[name]=on===true;modulePanelSave(state);
+      return p&&typeof p.then==='function'?p.then(()=>true,()=>true):true;}
     catch(_){return false;}}
   function modulePanelMount(){try{
     if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
@@ -2085,10 +2087,17 @@ __esmLocal2=plan;
         const box=W.document.createElement('input');box.type='checkbox';
         box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:true;
         box.disabled=false;
-        box.addEventListener('change',()=>modulePanelToggle(m.name,box.checked));
+        box.addEventListener('change',()=>{const r=modulePanelToggle(m.name,box.checked);
+          if(r&&typeof r.then==='function')r.then(render);});
         const label=W.document.createElement('span');
-        label.textContent=m.name.replace(/^KVPV_/,'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ)':'');
-        row.append(box,label);list.append(row);}};
+        label.textContent=m.name.replace(/^KVPV_/,'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ)':'')
+          +(m.name==='KVPV_DEBUG_TOOLS'&&debugState.enabled?` (eruda:${debugState.eruda} chii:${debugState.chii})`:'');
+        row.append(box,label);list.append(row);
+        if(m.name==='KVPV_DEBUG_TOOLS'){const u=W.document.createElement('input');
+          u.value=debugChiiUrl();u.placeholder='Chii target.js URL';
+          u.style.cssText='width:100%;box-sizing:border-box;margin:2px 0 6px';
+          u.addEventListener('change',()=>{debugConfigure({chiiUrl:u.value});render();});
+          list.append(u);}}};
     search.addEventListener('input',render);
     const togglePanel=()=>{panel.style.display=panel.style.display==='none'?'block':'none';
       if(panel.style.display==='block')render();};
@@ -2107,48 +2116,63 @@ __esmLocal2=plan;
   // configured chii server URL (localStorage kvpv_debug_chii_url, default
   // http://127.0.0.1:8080/target.js). See docs/debug-tools.md.
   const debugState={enabled:false,eruda:'off',chii:'off',error:''};
+  let debugGen=0;
   const DEBUG_ERUDA_SRC='https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js';
   function debugChiiUrl(){try{return String(W.localStorage?.getItem('kvpv_debug_chii_url')||'').trim()||'http://127.0.0.1:8080/target.js';}catch(_){return 'http://127.0.0.1:8080/target.js';}}
   function debugLoadScript(id,src){return new Promise((resolve,reject)=>{
     try{
       W.document.getElementById(id)?.remove();
       const el=W.document.createElement('script');el.id=id;el.src=src;el.async=true;
-      el.onload=()=>resolve(true);
-      el.onerror=()=>reject(new Error('load_failed:'+src));
+      const timer=setTimeout(()=>reject(new Error('load_timeout:'+src)),8000);
+      el.onload=()=>{clearTimeout(timer);resolve(true);};
+      el.onerror=()=>{clearTimeout(timer);reject(new Error('load_failed:'+src));};
       (W.document.head||W.document.body).append(el);
     }catch(e){reject(e);}});}
-  async function debugStart(){
-    if(debugState.enabled)return debugStatus();
-    debugState.enabled=true;debugState.error='';
+  function debugErr(e){const m=String(e?.message??e).slice(0,160);
+    debugState.error=debugState.error?debugState.error+'; '+m:m;}
+  async function debugLoadEruda(gen){
     try{
-      if(W.eruda?.init){W.eruda.init();debugState.eruda='on';}
-      else{debugState.eruda='loading';await debugLoadScript('kvpv-debug-eruda',DEBUG_ERUDA_SRC);
-        if(!debugState.enabled)return debugStatus();
-        W.eruda?.init?.();debugState.eruda=W.eruda?'on':'load_failed';}
-    }catch(e){debugState.eruda='load_failed';debugState.error=String(e?.message??e).slice(0,160);}
+      if(W.eruda?.init){W.eruda.init();}
+      else{debugState.eruda='loading';
+        await debugLoadScript('kvpv-debug-eruda',DEBUG_ERUDA_SRC);
+        if(gen!==debugGen)return;
+        W.eruda?.init?.();}
+      if(gen===debugGen)debugState.eruda=W.eruda?'on':'load_failed';
+    }catch(e){if(gen===debugGen){debugState.eruda='load_failed';debugErr(e);}}
+  }
+  async function debugLoadChii(gen){
     try{
       debugState.chii='loading';
       await debugLoadScript('kvpv-debug-chii',debugChiiUrl());
-      if(debugState.enabled)debugState.chii='on';
-    }catch(e){debugState.chii='load_failed';
-      debugState.error=(debugState.error?debugState.error+'; ':'')+String(e?.message??e).slice(0,160);}
+      // Script arrived = target connected, even if toggled off meanwhile;
+      // only a page reload closes that websocket.
+      debugState.chii=gen===debugGen&&debugState.enabled?'on':'off_reload_to_close';
+    }catch(e){if(gen===debugGen){debugState.chii='load_failed';debugErr(e);}}
+  }
+  async function debugStart(){
+    if(debugState.enabled)return debugStatus();
+    debugState.enabled=true;debugState.error='';
+    const gen=++debugGen;
+    await Promise.all([debugLoadEruda(gen),debugLoadChii(gen)]);
     return debugStatus();
   }
   function debugStop(){
-    debugState.enabled=false;
+    debugState.enabled=false;debugGen++;
     try{W.eruda?.destroy?.();}catch(_){}
     try{W.document.getElementById('kvpv-debug-eruda')?.remove();}catch(_){}
     // Chii target keeps its websocket until page reload; removing the tag
     // stops re-injection but cannot close the live session from here.
     try{W.document.getElementById('kvpv-debug-chii')?.remove();}catch(_){}
     debugState.eruda='off';
-    debugState.chii=debugState.chii==='on'?'off_reload_to_close':'off';
+    if(debugState.chii==='on'||debugState.chii==='loading')debugState.chii='off_reload_to_close';
+    else if(debugState.chii!=='off_reload_to_close')debugState.chii='off';
     return debugStatus();
   }
   function debugStatus(){return {enabled:debugState.enabled,eruda:debugState.eruda,
     chii:debugState.chii,chiiUrl:debugChiiUrl(),error:debugState.error};}
   function debugConfigure(opts={}){
     try{if(opts?.chiiUrl)W.localStorage?.setItem('kvpv_debug_chii_url',String(opts.chiiUrl).trim());}catch(_){}
+    if(opts?.chiiUrl&&debugState.enabled)debugLoadChii(debugGen);
     return debugStatus();
   }
   W.KVPV_DEBUG_TOOLS=Object.freeze({start:debugStart,stop:debugStop,

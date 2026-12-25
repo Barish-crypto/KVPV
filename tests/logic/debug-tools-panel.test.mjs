@@ -29,3 +29,14 @@ test('debug api exposed with start/stop/status/configure', () => {
   assert.match(src, /W\.KVPV_DEBUG_TOOLS=Object\.freeze\(\{start:debugStart,stop:debugStop/);
   assert.match(src, /status:debugStatus,configure:debugConfigure/);
 });
+
+test('eruda and chii load in parallel with timeout, stop race guarded', () => {
+  assert.match(src, /Promise\.all\(\[debugLoadEruda\(gen\),debugLoadChii\(gen\)\]\)/);
+  assert.match(src, /load_timeout:/);
+  assert.match(src, /off_reload_to_close/);
+});
+
+test('panel has chii url input, configure reloads chii while enabled', () => {
+  assert.match(src, /Chii target\.js URL/);
+  assert.match(src, /if\(opts\?\.chiiUrl&&debugState\.enabled\)debugLoadChii\(debugGen\)/);
+});
