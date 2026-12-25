@@ -91,3 +91,24 @@ test('extension stamp covers chii-relay, unverified hint names git pull + chrome
   assert.match(src, /git pull trong thư mục repo extension/);
   assert.match(src, /chrome:\/\/extensions/);
 });
+
+test('chii relay transport is CustomEvent, never postMessage echo loop', () => {
+  // Live 2026-12-25 round 5: game iframe logs every postMessage
+  // ("收到数据2：" + payload); relay frames became console entries,
+  // Chii captured and re-sent them through the relay, game logged
+  // again — 3605 frames/7.7MB in 1.26s, 116712 console messages,
+  // zero real log lines. Transport must be DOM CustomEvents (shared
+  // DOM crosses isolated world, game message listener never sees it)
+  // and the shim must drop console frames mentioning the relay.
+  assert.match(src, /kvpv-chii-relay-page/);
+  assert.match(src, /kvpv-chii-relay-ext/);
+  assert.match(src, /frame\.includes\(DEBUG_RELAY_TAG\)/);
+  assert.ok(!/W\.postMessage\(\{\[DEBUG_RELAY_TAG\]/.test(src),
+    'page side must not postMessage relay frames');
+  const relay = fs.readFileSync(path.join(ROOT, 'edge-addon/chii-relay.js'), 'utf8');
+  assert.match(relay, /document\.addEventListener\(PAGE_EVT/);
+  assert.match(relay, /new CustomEvent\(EXT_EVT/);
+  assert.ok(!/window\.postMessage\(/.test(relay),
+    'content script must not postMessage relay frames');
+  assert.ok(!/console\.log/.test(relay), 'relay must never log frames');
+});

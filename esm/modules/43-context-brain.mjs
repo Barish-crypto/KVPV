@@ -2165,21 +2165,32 @@ __esmLocal2=plan;
   // No site permission for Abigail to hunt down. Status only says
   // connected_relay once that socket really opens.
   const DEBUG_RELAY_TAG='__kvpvChiiRelay';
+  // Transport is a DOM CustomEvent with a JSON-string detail, NOT
+  // window.postMessage (live 2026-12-25: the game iframe logs every
+  // postMessage it receives — "收到数据2：" + payload — so each relay
+  // frame became a console entry, Chii captured it and sent it back
+  // through the relay, and the game logged that too: 3605 frames /
+  // 7.7MB in 1.26s of pure echo, zero real log lines). The content
+  // script shares the DOM, so CustomEvents cross the isolated-world
+  // boundary without touching the game's message listener.
+  const DEBUG_RELAY_PAGE_EVT='kvpv-chii-relay-page',DEBUG_RELAY_EXT_EVT='kvpv-chii-relay-ext';
   let debugNativeWebSocket=null,debugRelaySocks=new Map(),debugRelaySeq=0,debugRelayListener=null;
-  function debugRelayPost(m){try{W.postMessage({[DEBUG_RELAY_TAG]:1,dir:'page',...m},W.location.origin);}catch(_){}}
+  function debugRelayPost(m){try{W.document.dispatchEvent(new W.CustomEvent(DEBUG_RELAY_PAGE_EVT,
+    {detail:JSON.stringify({[DEBUG_RELAY_TAG]:1,dir:'page',...m})}));}catch(_){}}
+  function debugRelayParse(e){try{const d=JSON.parse(e.detail);
+    return d?.[DEBUG_RELAY_TAG]===1&&d.dir==='ext'?d:null;}catch(_){return null;}}
   function debugRelayProbe(){return new Promise(resolve=>{
     const id='ping'+(++debugRelaySeq);let done=false;
-    const onMsg=e=>{if(e.source!==W||e.data?.[DEBUG_RELAY_TAG]!==1||e.data.dir!=='ext'||e.data.type!=='pong'||e.data.id!==id)return;
-      if(!done){done=true;W.removeEventListener('message',onMsg);resolve(true);}};
-    try{W.addEventListener('message',onMsg);debugRelayPost({type:'ping',id});}catch(_){resolve(false);return;}
-    setTimeout(()=>{if(!done){done=true;W.removeEventListener('message',onMsg);resolve(false);}},1200);
+    const onMsg=e=>{const d=debugRelayParse(e);if(!d||d.type!=='pong'||d.id!==id)return;
+      if(!done){done=true;W.document.removeEventListener(DEBUG_RELAY_EXT_EVT,onMsg);resolve(true);}};
+    try{W.document.addEventListener(DEBUG_RELAY_EXT_EVT,onMsg);debugRelayPost({type:'ping',id});}catch(_){resolve(false);return;}
+    setTimeout(()=>{if(!done){done=true;W.document.removeEventListener(DEBUG_RELAY_EXT_EVT,onMsg);resolve(false);}},1200);
   });}
   function debugRelayInstall(gen){
     if(debugNativeWebSocket)return;
     debugNativeWebSocket=W.WebSocket;
     debugRelayListener=e=>{
-      if(e.source!==W||e.data?.[DEBUG_RELAY_TAG]!==1||e.data.dir!=='ext')return;
-      const d=e.data;
+      const d=debugRelayParse(e);if(!d)return;
       if(d.type==='relay_down'){for(const s of [...debugRelaySocks.values()])s._fail('relay_down');return;}
       const s=debugRelaySocks.get(d.sock);if(!s)return;
       if(d.type==='open')s._open();
@@ -2187,7 +2198,7 @@ __esmLocal2=plan;
       else if(d.type==='error')s._fail(d.error||'ws_error');
       else if(d.type==='close')s._closed(d.code,d.reason);
     };
-    W.addEventListener('message',debugRelayListener);
+    W.document.addEventListener(DEBUG_RELAY_EXT_EVT,debugRelayListener);
     const Native=debugNativeWebSocket;
     class RelayWebSocket extends EventTarget{
       constructor(url,protocols){
@@ -2225,7 +2236,12 @@ __esmLocal2=plan;
         this._emit('close',new CloseEvent('close',{code:code||1006,reason:reason||''}));}
       send(data){if(this._real)return this._real.send(data);
         if(this.readyState!==1)throw new Error('WebSocket not open');
-        debugRelayPost({type:'send',sock:this._sock,data:String(data)});}
+        const frame=String(data);
+        // Echo breaker (defense in depth, live 2026-12-25 loop above):
+        // a console frame that itself mentions the relay or the game's
+        // postMessage logger must never go back through the relay.
+        if(frame.includes(DEBUG_RELAY_TAG)||frame.includes('收到数据'))return;
+        debugRelayPost({type:'send',sock:this._sock,data:frame});}
       close(){if(this._real)return this._real.close();
         if(this.readyState===3)return;this.readyState=2;
         debugRelayPost({type:'close',sock:this._sock});this._closed(1000,'');}
@@ -2238,7 +2254,7 @@ __esmLocal2=plan;
   function debugRelayTeardown(){
     for(const s of [...debugRelaySocks.values()])try{s.close();}catch(_){}
     debugRelaySocks.clear();
-    if(debugRelayListener){try{W.removeEventListener('message',debugRelayListener);}catch(_){}debugRelayListener=null;}
+    if(debugRelayListener){try{W.document.removeEventListener(DEBUG_RELAY_EXT_EVT,debugRelayListener);}catch(_){}debugRelayListener=null;}
     if(debugNativeWebSocket){try{W.WebSocket=debugNativeWebSocket;}catch(_){}debugNativeWebSocket=null;}
   }
   async function debugLoadChii(gen){

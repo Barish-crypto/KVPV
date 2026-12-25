@@ -50,7 +50,14 @@ là đủ, không cần mở console.
    và bị chặn). Cần extension bản mới (tự reload khi
    file trên đĩa đổi) và **tải lại tab game một lần** để content script
    relay được gắn. Tắt `DEBUG_TOOLS` là đóng socket relay thật, không
-   cần tải lại trang.
+   cần tải lại trang. Frame relay đi qua DOM CustomEvent, **không** qua
+   `window.postMessage`: iframe game log mọi postMessage nhận được
+   (`收到数据2：` + payload), nên frame relay từng bị console.log lại,
+   Chii bắt console gửi ngược qua relay, game log tiếp — đệ quy vô hạn
+   (live 25/12/2026: 3605 frame/7,7MB trong 1,26 giây, console
+   116.712 messages, không một dòng log thật). Shim còn chặn frame
+   console nào nhắc tới marker relay để cắt vòng lặp nếu game log
+   thêm đường khác.
 5. Mở trang Chii (`http://localhost:8080` hoặc URL tunnel), chọn tab game,
    bấm inspect để vào DevTools từ xa. Trạng thái trên panel phân biệt rõ:
    `chii:connected_relay` = websocket đã nối thật, target phải hiện;
