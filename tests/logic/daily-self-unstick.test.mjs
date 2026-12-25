@@ -443,9 +443,9 @@ test('tình huống: begin timed còn <2p trong slot thì không vào futile', (
   assert.match(fn, /if\(TIMED_SLOTS\[type\]\)\{const c=vnClock\(\),minute=c\.h\*60\+c\.min\+c\.sec\/60;if\(TIMED_SLOTS\[type\]\.some\(\(\[a,b\]\)=>minute>=a&&b-minute<2\)\)return false;\}/);
 });
 
-test('item planner: rank big timed 5, daily thường 30', () => {
+test('item planner: rank EXP 3, big timed 5, daily thường 30', () => {
   const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
-  assert.match(fn, /rank:slots\?5:30,/);
+  assert.match(fn, /rank:id==='exp'\?3:slots\?5:30,/);
 });
 
 test('tình huống hai timed chồng: status timedOverlap + nextTimedId EDF', () => {

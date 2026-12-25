@@ -17,7 +17,7 @@ test('590 summary: central guard sizes hold', async () => {
   try {
     const st = globalThis.KVPV_NO_TOUCH_SCENE?.status?.();
     assert.ok(st, 'status missing');
-    assert.equal(st.guardSizes?.purchase, 56);
+    assert.equal(st.guardSizes?.purchase, 54);
     assert.equal(st.guardSizes?.destructive, 65);
     assert.equal(st.guardSizes?.auction, 3);
   } finally {

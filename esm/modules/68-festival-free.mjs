@@ -61,7 +61,7 @@ export function initialize(){
 
 'use strict';const W=window,old=__getKVPV2(),c=old?._handoff?.();old?.stop?.();const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
 
-const S={timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),attempts:new Map(same&&Array.isArray(c.attempts)?c.attempts:[]),queries:new Set(),last:-Infinity,requests:same?c.requests:0,confirmed:same?c.confirmed:0,reason:'waiting',error:''};
+const S={enabled:true,timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),attempts:new Map(same&&Array.isArray(c.attempts)?c.attempts:[]),queries:new Set(),last:-Infinity,requests:same?c.requests:0,confirmed:same?c.confirmed:0,reason:'waiting',error:''};
 
 const ns=__captureESMFunction((__esmLocal1=(()=>W._Ba?.__1)),"ns"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._IY?._WRt?.ins)),"rpc"),actModel=__captureESMFunction((__esmLocal3=(()=>W._Ba?._IY?._BY?.ins)),"actModel");
 

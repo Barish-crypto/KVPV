@@ -78,6 +78,7 @@ test('all-on globals: multi-writer KVPV_* globals are an explicit allowlist', ()
     KVPV_TD925: '03 core vs 04 override, same build-stamp guard',
     KVPV_TH_COOLDOWN_ZERO: '50 writes profile flag, 08 reads (comment mention)',
     KVPV_TULA27: '03 core vs 04 override, same build-stamp guard',
+    __KVPV_DAILY_TRIAL_SWEEP: 'exact-cost sweep token, 20 trial + 02 scene stamp, watchdog excuse only',
     __KVPV_FAR_MODE_REARM_AT: 'shared rearm stamp 11 + 72, one rearm per stop',
     __KVPV_TQ_FOCUS_ON_HOOKS: 'shared hook registry array 16/17/25 push-only',
     __KVPV_HALT_REASON: '02 spend halt vs 04 actor_changed, 09 heals only actor_changed',
@@ -707,7 +708,7 @@ test('rqEtScene caller inventory and bypass set stay pinned', () => {
   // arbiter mirrors windows + bypass 2241/2281. 27 caller files.
   const files = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('rqEtScene'));
   assert.ok(files.length <= 28, `rqEtScene files ${files.length}`);
-  assert.ok(read('esm/modules/02-scene.mjs').includes('new Set([2241,2281])'));
+  assert.ok(read('esm/modules/02-scene.mjs').includes('new Set([2241,2281,...BIG_EVENT_ENTRY_MAPS])'));
 });
 
 test('planJobs direct caller is timeline; live consumer is arbitrateWork in farm', () => {
@@ -2061,7 +2062,7 @@ test('clean: questFirstReason inventory', () => {
 
 test('clean: questFirstReason count', () => {
   const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/questFirstReason/g)||[]).length,0);
-  assert.equal(n,49);
+  assert.equal(n,50);
 });
 
 test('clean: qfGateDeferred count', () => {
@@ -2081,7 +2082,7 @@ test('clean: manualPause inventory', () => {
 
 test('clean: EVENT_PRIORITY/isLocked inventory', () => {
   const c=s=>moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(new RegExp(s,'g'))||[]).length,0);
-  assert.equal(c('EVENT_PRIORITY'),91); assert.equal(c('isLocked'),3);
+  assert.equal(c('EVENT_PRIORITY'),93); assert.equal(c('isLocked'),3);
 });
 
 test('clean: eventHold inventory', () => {

@@ -16,7 +16,7 @@ test('perf/leak guards',()=>{
  assert.match(read('edge-addon/background.js'),/tabs\.delete\(tabId\)/);
 });
 test('frontline no-touch reward guard',()=>{
- assert.match(read('esm/modules/01-red-dot-module.mjs'),/frontline_no_touch_reward/);
+ assert.doesNotMatch(read('esm/modules/01-red-dot-module.mjs'),/frontline_no_touch_reward/); // guard removed, client-first blacklist pins absence
  assert.match(read('esm/modules/03-daily-core.mjs'),/frontlineRewardBlocked/);
 });
 

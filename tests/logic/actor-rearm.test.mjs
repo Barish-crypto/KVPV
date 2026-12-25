@@ -113,7 +113,7 @@ test('25 rune boss: actor mismatch pauses, owned actor resumes', async () => {
   resetActor();
   // Manual-only (2026-12-21): phiên overlay Phù Văn đang active.
   globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () => ({ allow: true, decision: 'clear', reason: 'manual_overlay_phu_van', blocking: [] }),
-    manualFarStatus: () => ({ kind: 'PHU_VAN' }) };
+    manualFarStatus: () => ({ kind: 'PHU_VAN', kinds: ['PHU_VAN'] }) };
   let syncMaps = 0;
   globalThis.KVPV_MODE = { syncMap: () => { syncMaps++; }, armTianQuan: () => {},
     status: () => ({ mode: 'OFF' }) };

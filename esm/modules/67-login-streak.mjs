@@ -40,7 +40,7 @@ export function initialize(){
 
 'use strict';const W=window,old=__getKVPV1(),c=old?._handoff?.();old?.stop?.();const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
 
-const S={timer:null,pending:new Map(same?c.pending:[]),sent:new Set(same?c.sent:[]),retries:new Map(same?c.retries:[]),confirmed:same?c.confirmed:0,requests:same?c.requests:0,lastQueryAt:0,last:-Infinity,reason:'waiting_model',error:''};
+const S={enabled:true,timer:null,pending:new Map(same?c.pending:[]),sent:new Set(same?c.sent:[]),retries:new Map(same?c.retries:[]),confirmed:same?c.confirmed:0,requests:same?c.requests:0,lastQueryAt:0,last:-Infinity,reason:'waiting_model',error:''};
 
 const ns=__captureESMFunction((__esmLocal1=(()=>W._Ba?.__1?.sea_contue_login)),"ns"),m=__captureESMFunction((__esmLocal2=(()=>ns()?._k1?.instance)),"m"),r=__captureESMFunction((__esmLocal3=(()=>W._Ba?._IY?._WRt?.ins)),"r");
 
