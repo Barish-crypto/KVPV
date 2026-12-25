@@ -320,6 +320,10 @@ function schedulePump(delay=PROFILE_PUMP_DEBOUNCE_MS){
  * reloading, a changed stamp reloads once, and a busy FULL transfer/sync
  * defers the reload until it settles. Desired tabs + consent persist in
  * storage.local, so the fresh service worker restores attachments itself.
+ * The stamp also covers native-host code (host.cjs, git-autoupdate.cjs,
+ * ...): reloading drops the native port, the old host process exits, and
+ * the reconnect spawns a fresh host, so host-side update fixes apply
+ * without a manual reload (2026-12-26).
  * Mirrors extensionReloadDecision in live/ops-state.cjs. */
 let pendingExtensionStamp=null,extensionReloadTimer=null,pendingStampAt=0,recovery=null;
 async function stampRecovery(patch){

@@ -6,7 +6,13 @@ const crypto = require('node:crypto');
 
 /* Files whose change means the running extension code is stale. core.js is
  * generated from live/core.cjs by build, but on the user machine it is the
- * file the extension actually loads, so it belongs in the stamp. */
+ * file the extension actually loads, so it belongs in the stamp.
+ * Native-host code belongs here too (2026-12-26): the host process caches
+ * host.cjs/git-autoupdate.cjs/etc. in require() for its whole lifetime, so a
+ * merged host-side fix never took effect until a manual extension reload.
+ * A stamp change reloads the extension, the native port drops, the old host
+ * exits on stdin end, and the reconnected background spawns a fresh host
+ * running the new code. */
 const EXTENSION_FILES = [
   'edge-addon/background.js',
   'edge-addon/core.js',
@@ -16,7 +22,17 @@ const EXTENSION_FILES = [
   'edge-addon/popup.html',
   'edge-addon/popup.css',
   'edge-addon/popup.js',
-  'edge-addon/manifest.json'
+  'edge-addon/manifest.json',
+  'edge-addon/native/host.cjs',
+  'edge-addon/native/protocol.cjs',
+  'live/git-autoupdate.cjs',
+  'live/update-approval.cjs',
+  'live/ops-state.cjs',
+  'live/project.cjs',
+  'live/runtime-bundles.cjs',
+  'live/module-dashboard.cjs',
+  'live/desktop-controls.cjs',
+  'live/console-log.cjs'
 ];
 
 function extensionStampFromContents(entries) {

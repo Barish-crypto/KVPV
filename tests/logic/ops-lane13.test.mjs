@@ -577,7 +577,7 @@ test('round35: git-autoupdate scratch/ff-only/quarantine invariants', () => {
   assert.ok(src.includes("'--test','tests/logic/','tests/security/'"));
   assert.ok(src.includes('worktree remove') || src.includes("'worktree','remove','--force'"));
   assert.ok(!src.includes("'reset','--hard'"));
-  assert.ok(!src.includes('push'));
+  assert.ok(!src.includes("'push'")); // never pushes; the word may appear in comments
 });
 
 test('round36: auto-pull diverged/rollback invariants', () => {
@@ -660,8 +660,8 @@ test('round40: quarantine counts failures, clears cleanly', () => {
 
 test('round41: host relay/heartbeat/checkGit cadence invariants', () => {
   const host = read('edge-addon/native/host.cjs');
-  assert.ok(host.includes('updateTimer=setInterval(checkGit,300000)'));
-  assert.ok(host.includes('setTimeout(checkGit,15000)'));
+  assert.ok(host.includes('updateTimer=setInterval(checkGit,30000)')); // near-runtime cadence (Abigail 2026-12-25)
+  assert.ok(host.includes('setTimeout(checkGit,5000)'));
   assert.ok(host.includes("heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000)"));
   assert.ok(host.includes('relayDue=Date.now()-lastRelayBuildAt>=60000||disk!==lastRelayDisk'));
   assert.ok(host.includes('}},3000);'));

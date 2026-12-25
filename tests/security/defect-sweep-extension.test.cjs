@@ -19,7 +19,7 @@ test('bridge rotate live, CSP, GET token forbidden, journal cap',()=>{
 });
 test('git-sync test before merge, PID strict; verified ESM sha; doctor sha',()=>{
  const s=read('git-sync/auto-pull.cjs');
- assert.ok(s.indexOf('pre-merge test')<s.indexOf("git(['merge'"));
+ assert.ok(s.indexOf('pre-merge gate')<s.indexOf("git(['merge'"));
  assert.match(s,/\/\^\[1-9\]\\d\*\$\/\.test\(parts\[0\]\)/);
  assert.match(read('live/verified.cjs'),/extensionSha256/);
  assert.match(read('live/doctor.cjs'),/sha LỆCH/);

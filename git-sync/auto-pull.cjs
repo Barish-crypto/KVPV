@@ -4,15 +4,17 @@
 'use strict';
 const fs=require('node:fs');
 const path=require('node:path');
-const {execFileSync}=require('node:child_process');
+const crypto=require('node:crypto');
+const {execFileSync,spawn}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const stateDir=path.join(root,'.kvpv-live');
 const processLock=path.join(stateDir,'git-auto-sync.pid');
 const maintenance=path.join(stateDir,'maintenance.lock');
 const statusFile=path.join(stateDir,'git-auto-sync-status.json');
 const logFile=path.join(stateDir,'git-auto-sync.log');
-const intervalMs=Number(process.env.KVPV_GIT_SYNC_MS)||60000;
+const intervalMs=Number(process.env.KVPV_GIT_SYNC_MS)||30000; // near-runtime (Abigail 2026-12-25), same cadence as the native host
 const {blockingTrackedChanges}=require('./generated-changes.cjs');
+const {readArtifact}=require('../live/project.cjs');
 const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,rollbackDecision,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval,readAutoOptIn,readSyncState}=require('../live/update-approval.cjs');
 const {buildOpsStatus,maintenanceLockDecision}=require('../live/ops-state.cjs');
 fs.mkdirSync(stateDir,{recursive:true});
@@ -55,9 +57,35 @@ function acquireInstance(){
  }
 }
 function release(){try{if(fs.readFileSync(processLock,'utf8').trim().split('@')[0]===String(process.pid))fs.unlinkSync(processLock);}catch(_){}}
+/* Self-restart when the updater's own code changes on disk (2026-12-26):
+ * this poller is a long-lived process, so a merged fix to auto-pull.cjs (or
+ * the modules it require()s) never took effect until a manual restart --
+ * the old slow full-test gate kept quarantining new SHAs even after the
+ * near-runtime fix was pushed. Hash the loaded files at startup; when they
+ * change, hand over to a fresh process running the new code. */
+const SELF_FILES=[__filename,path.join(__dirname,'generated-changes.cjs'),
+ path.join(root,'live','update-approval.cjs'),path.join(root,'live','ops-state.cjs'),
+ path.join(root,'live','project.cjs')];
+function selfDigest(){
+ const hash=crypto.createHash('sha256');
+ for(const file of SELF_FILES){hash.update(file+'\0');try{hash.update(fs.readFileSync(file));}catch(_){hash.update('missing');}hash.update('\0');}
+ return hash.digest('hex');
+}
+const selfDigestAtStart=selfDigest();
+function restartIfSelfChanged(){
+ if(process.argv.includes('--once'))return false;
+ if(selfDigest()===selfDigestAtStart)return false;
+ writeStatus('restarting','Code auto-pull trên đĩa đã đổi; khởi động lại để chạy bản mới');
+ release(); // free the pid lock before the fresh process claims it
+ const child=spawn(process.execPath,[__filename,...process.argv.slice(2)],
+  {cwd:root,detached:true,stdio:'ignore',windowsHide:true});
+ child.unref();
+ process.exit(0);
+}
 let checking=false,closed=false;
 function check(){
  if(checking||closed)return;
+ restartIfSelfChanged();
  checking=true;
  let ownedMaintenance=false,releaseUpdateLock=null;
  try{
@@ -110,17 +138,27 @@ function check(){
     writeStatus('pending_approval',`commit ${remote.slice(0,12)} đang chờ phê duyệt (kill switch đang tắt tự cập nhật); chạy BAT_BAT_TU_CAP_NHAT.bat để bật lại tự động, hoặc DUYET_CAP_NHAT.bat để duyệt riêng commit này`);
     return;
   }
-  // Test the approved commit in a scratch worktree BEFORE merging it onto
-  // this machine (same gate as live/git-autoupdate.cjs).
+  // Gate the approved commit in a scratch worktree BEFORE merging it onto
+  // this machine (same gate as live/git-autoupdate.cjs). Near-runtime
+  // (Abigail 2026-12-25/26): fixes are tested before push, so the gate is
+  // build + artifact validation only. This poller previously re-ran the
+  // full logic/security suite here AND again after merge, holding the
+  // shared update.lock for 10+ minutes per SHA; a timeout/failure then
+  // quarantined that SHA, so pushed builds never reached the live tab.
+  // KVPV_UPDATE_FULL_TEST=1 restores the slow gate.
   try{
     const scratch=path.join(stateDir,'scratch-'+remote.slice(0,12));
     try{git(['worktree','remove','--force',scratch]);}catch(_){}
     git(['worktree','add','--detach','--quiet',scratch,remote],{timeout:60000});
-    try{execFileSync(process.execPath,['--test','tests/logic/','tests/security/'],{cwd:scratch,encoding:'utf8',timeout:300000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe']});}
+    try{
+      execFileSync(process.execPath,['build.cjs'],{cwd:scratch,encoding:'utf8',timeout:180000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe'],env:{...process.env,NODE_PATH:path.join(root,'node_modules')}});
+      readArtifact(scratch);
+      if(process.env.KVPV_UPDATE_FULL_TEST==='1')execFileSync(process.execPath,['--test','tests/logic/','tests/security/'],{cwd:scratch,encoding:'utf8',timeout:600000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe']});
+    }
     finally{try{git(['worktree','remove','--force',scratch]);}catch(_){}}
   }catch(e){
     const detail=String(e.stderr||e.message).slice(-800);
-    recordFailedUpdate(root,{sha:remote,reason:'pre-merge test: '+detail.slice(0,400)});
+    recordFailedUpdate(root,{sha:remote,reason:'pre-merge gate: '+detail.slice(0,400)});
     consumeApproval(root,remote);
     writeStatus('quarantined',`${remote.slice(0,12)} test truoc merge fail, da quarantine; ${detail}`);
     return;
@@ -145,9 +183,10 @@ function check(){
   fs.unlinkSync(maintenance);ownedMaintenance=false;
   writeStatus('pulled',`branch=${branch}; ${head.slice(0,12)} -> ${remote.slice(0,12)}; checking`);
   try{const result=node([path.join(root,'live','verify.cjs')]);
-   // Same gate as the native-host updater: logic/security tests must pass
-   // before the update counts as verified; failure rolls back + quarantines.
-   node(['--test','tests/logic/','tests/security/'],300000);
+   // Near-runtime: verify (build + artifact) is the post-merge gate; the
+   // full suite only runs with KVPV_UPDATE_FULL_TEST=1 (see pre-merge gate).
+   // Failure still rolls back + quarantines.
+   if(process.env.KVPV_UPDATE_FULL_TEST==='1')node(['--test','tests/logic/','tests/security/'],600000);
    clearPending(root);clearFailedUpdate(root);consumeApproval(root,remote);writeStatus('verified',`${remote.slice(0,12)}: ${result.slice(-500)}`);}
   catch(e){
     // Verify failed: roll the tree back to the previous commit so the broken

@@ -37,11 +37,27 @@ async function update(){
   if(!gitCandidates.some(x=>x!=='git'&&fs.existsSync(x))&&process.platform==='win32'){
     // PATH may still contain git; distinguish missing Git via the first command error.
   }
-  const GENERATED=new Set(['KVPV_V1_FULL.js','KVPV_V1_ESM.js','MANIFEST.json','edge-addon/core.js','android/KVPV_ANDROID.user.js','android/KVPV_ANDROID.zip','edge-addon/manifest.json']);
-  const dirty=(await run('git',['status','--porcelain'])).split('\n').filter(Boolean)
-   .map(l=>l.slice(3).replace(/^"|"$/g,''));
-  if(dirty.some(p=>!GENERATED.has(p)))return {status:'local_edits_preserved',files:dirty.filter(p=>!GENERATED.has(p)).slice(0,8)};
-  if(dirty.length)await run('git',['checkout','--',...dirty]);
+  const GENERATED=new Set(['KVPV_V1_FULL.js','KVPV_V1_ESM.js','KVPV_FULL_THIEN_QUAN.js','KVPV_PB_BOSS_DAILY.js','KVPV_SCAN_LIVE_PATCH.js','MANIFEST.json','edge-addon/core.js','android/KVPV_ANDROID.user.js','android/KVPV_ANDROID.zip','edge-addon/manifest.json']);
+  // Tracked changes only, NUL-separated (no quoting surprises): an untracked
+  // file dropped in the repo folder must not block updates forever
+  // (2026-12-26; git-sync/auto-pull.cjs already used --untracked-files=no).
+  // Only an unstaged modification of a known generated output is safe to
+  // discard; staged/deleted/renamed/source edits still block.
+  const trackedEntries=async()=>{
+    const fields=(await run('git',['status','--porcelain=v1','-z','--untracked-files=no'])).split('\0').filter(Boolean);
+    const entries=[];
+    for(let i=0;i<fields.length;i++){
+      const entry=fields[i];
+      entries.push(entry);
+      if(/[RC]/.test(entry.slice(0,2)))i++; // rename/copy carries the source path as the next NUL field
+    }
+    return entries;
+  };
+  const blockingEntries=entries=>entries.filter(e=>!(e.slice(0,2)===' M'&&GENERATED.has(e.slice(3))));
+  const dirty=await trackedEntries();
+  const blocking=blockingEntries(dirty);
+  if(blocking.length)return {status:'local_edits_preserved',files:blocking.map(e=>e.slice(3)).slice(0,8)};
+  if(dirty.length)await run('git',['checkout','--',...dirty.map(e=>e.slice(3))]);
   const branch=await run('git',['branch','--show-current']);
   if(branch!=='main')return {status:'not_main'};
   const remote=await run('git',['remote','get-url','origin']);
@@ -80,7 +96,9 @@ async function update(){
   // landing during the run, aborted/quarantined updates so the live tab
   // never received new code. KVPV_UPDATE_FULL_TEST=1 restores the slow gate.
   if(process.env.KVPV_UPDATE_FULL_TEST==='1')await run(process.execPath,['--test','tests/logic/','tests/security/'],scratch,600000);
-  if(await run('git',['status','--porcelain'])!=='')return {status:'changed_during_build'};
+  // Same tracked-only rule as the pre-check: untracked files (or a generated
+  // output rebuilt by the host meanwhile) must not abort every update.
+  if(blockingEntries(await trackedEntries()).length)return {status:'changed_during_build'};
   if(await run('git',['rev-parse','HEAD'])!==local)return {status:'head_changed'};
   // Kill switch flipped during the long scratch test wins: re-check
   // approval right before merge, not only before the test.
