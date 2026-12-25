@@ -23,3 +23,10 @@ test('expected hitrun stops log info deduped, faults stay error', () => {
   // Stop behaviour identical for every catch path.
   assert.match(src, /stop\('Safety stop: '\+S\.lastError\);/);
 });
+
+test('routine OFF warn deduped, boss defeated not warn spam', () => {
+  // Live 2026-12-25: OFF: Boss defeated x18 in ~2 min, warnings 5->26.
+  assert.match(src, /routineOff=\/\^OFF: \(Boss defeated\|Target generation changed\)\//);
+  assert.match(src, /S\._noteWarnAt\[message\]/);
+  assert.match(src, />=60000/);
+});

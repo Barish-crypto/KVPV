@@ -35251,7 +35251,12 @@ __esmLocal2000=traceBoss;
 
     traceBoss(type,message);
 
-    if(type==='warn')console.warn(TAG,message);
+    // Routine stops (boss defeated / handoff) repeat every wave; warn spam
+    // flooded console (~18 in 2 min live). Dedupe identical warn 60s and
+    // downgrade routine OFF reasons to info (history still records all).
+    const routineOff=/^OFF: (Boss defeated|Target generation changed)/.test(message);
+    if(type==='warn'&&!routineOff){const now=Date.now();S._noteWarnAt??={};
+      if(now-(S._noteWarnAt[message]||0)>=60000){S._noteWarnAt[message]=now;console.warn(TAG,message);}}
 
     else if(type==='info'&&C.logRoutineInfo)console.info(TAG,message);
 
