@@ -9,7 +9,12 @@
  * loopback URLs only and forwards frames here via postMessage; this
  * content script bridges them to the service worker over a runtime
  * port, and the worker owns the real WebSocket to the local Chii
- * server. Idle until the page pings: nothing connects while the
+ * server. The bundle/panel run in the game iframe
+ * (kvpv-tjqy-center.choingay.vn/client/main), so the manifest matches
+ * that origin with all_frames — matching only the top
+ * play.choingay.vn/1046 frame left the ping unanswered (live
+ * 2026-12-25, code_loaded_ws_unverified). Idle until the page pings:
+ * nothing connects while the
  * DEBUG_TOOLS module is off. Loopback-only is enforced again in the
  * service worker, so the page can never use this as an open proxy. */
 (function () {

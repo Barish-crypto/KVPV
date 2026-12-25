@@ -2250,7 +2250,15 @@ __esmLocal2=plan;
       // goes to the configured (usually loopback) chii server.
       try{W.ChiiServerUrl=debugChiiServerUrl();}catch(_){}
       const loopback=/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//.test(debugChiiServerUrl());
-      const relay=loopback?await debugRelayProbe():false;
+      // The bundle + panel run in the game IFRAME
+      // (kvpv-tjqy-center.choingay.vn/client/main), not the top
+      // play.choingay.vn/1046 page — live 2026-12-25 the relay content
+      // script only matched the top frame, so the ping never met it and
+      // the target opened ws://127.0.0.1 direct (LNA-blocked). Manifest
+      // now matches the iframe origin with all_frames; probe a few times
+      // so a just-reloaded frame whose relay is still attaching counts.
+      let relay=false;
+      for(let i=0;loopback&&!relay&&i<3;i++)relay=await debugRelayProbe();
       if(gen!==debugGen||!debugState.enabled)return;
       if(relay)debugRelayInstall(gen);
       try{await debugLoadScript('kvpv-debug-chii',DEBUG_CHII_SRC);}

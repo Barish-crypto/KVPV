@@ -42,7 +42,12 @@ là đủ, không cần mở console.
    Module debug shim `WebSocket` cho URL loopback và chuyển frame qua
    content script `edge-addon/chii-relay.js` tới service worker, nơi giữ
    socket thật tới server Chii trên máy — không cần cấp quyền Local
-   Network Access cho trang game. Cần extension bản mới (tự reload khi
+   Network Access cho trang game. Relay phải gắn vào **iframe game**
+   `kvpv-tjqy-center.choingay.vn` (nơi bundle/panel chạy), không chỉ
+   frame trên cùng `play.choingay.vn/1046`: manifest khai cả hai origin
+   với `all_frames: true` (live 25/12/2026 vòng 4, relay chỉ khớp frame
+   trên cùng nên ping không gặp nhau, target mở `ws://127.0.0.1` thẳng
+   và bị chặn). Cần extension bản mới (tự reload khi
    file trên đĩa đổi) và **tải lại tab game một lần** để content script
    relay được gắn. Tắt `DEBUG_TOOLS` là đóng socket relay thật, không
    cần tải lại trang.

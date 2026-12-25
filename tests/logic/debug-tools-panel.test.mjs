@@ -72,6 +72,14 @@ test('chii ws relays through extension, status only connected when socket opens'
   assert.deepEqual(manifest.host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
   assert.equal(manifest.content_scripts[0].js[0], 'chii-relay.js');
   assert.match(manifest.content_scripts[0].matches[0], /play\.choingay\.vn\/1046/);
+  // Live 2026-12-25 round 4: bundle/panel run in the game iframe
+  // (kvpv-tjqy-center.choingay.vn/client/main, seen in the target ws
+  // url= param), relay only matched the top frame, ping never met it,
+  // target opened ws://127.0.0.1 direct and LNA blocked it.
+  assert.ok(manifest.content_scripts[0].matches.some(m => /kvpv-tjqy-center\.choingay\.vn/.test(m)),
+    'relay must match the game iframe origin');
+  assert.equal(manifest.content_scripts[0].all_frames, true);
+  assert.match(bg, /kvpv-tjqy-center\.choingay\.vn/);
 });
 
 test('extension stamp covers chii-relay, unverified hint names git pull + chrome://extensions', () => {

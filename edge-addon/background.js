@@ -615,7 +615,11 @@ chrome.runtime.onInstalled.addListener(()=>{chrome.alarms.create('kvpv-restore-t
  * page (the content script is idle otherwise). */
 chrome.runtime.onConnect.addListener(port=>{
   if(port.name!=='kvpv-chii-relay')return;
-  if(!core.gameURL(port.sender?.tab?.url||'')){try{port.disconnect();}catch(_){}return;}
+  // Sender frame is the game iframe (kvpv-tjqy-center) inside the
+  // play.choingay.vn/1046 tab; both must match, loopback-only below.
+  let frameOk=false;try{const fu=new URL(port.sender?.url||'');
+    frameOk=fu.protocol==='https:'&&['play.choingay.vn','kvpv-tjqy-center.choingay.vn'].includes(fu.hostname);}catch(_){}
+  if(!frameOk||!core.gameURL(port.sender?.tab?.url||'')){try{port.disconnect();}catch(_){}return;}
   const socks=new Map();
   const send=m=>{try{port.postMessage(m);}catch(_){}};
   port.onMessage.addListener(m=>{

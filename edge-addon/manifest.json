@@ -20,8 +20,12 @@
   },
   "content_scripts": [
     {
-      "matches": ["https://play.choingay.vn/1046*"],
+      "matches": [
+        "https://play.choingay.vn/1046*",
+        "https://kvpv-tjqy-center.choingay.vn/*"
+      ],
       "js": ["chii-relay.js"],
+      "all_frames": true,
       "run_at": "document_idle"
     }
   ],
