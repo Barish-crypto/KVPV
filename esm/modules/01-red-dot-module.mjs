@@ -2324,7 +2324,11 @@ export function initialize() {
       const state = expeditionTaskSnapshot(redId);
       if (T.blocked) {
         const blockedRow = state.rows?.find(task => task.id === T.blocked.id);
-        if (!state.modelReady || !state.active || blockedRow?.state === 1) {
+        // Manual-claim evidence 2026-12-26 (Nhiem Vu Mai row claimable in
+        // panel): a stale ACK-timeout block must not lock a still-claimable
+        // free row forever; retry once after 10 minutes.
+        const blockedExpired = Date.now() - Number(T.blocked.at || 0) > 600000;
+        if (!blockedExpired && (!state.modelReady || !state.active || blockedRow?.state === 1)) {
           T.reason = T.blocked.reason || 'task_ack_timeout_no_retry'; return;
         }
         T.blocked = null;
@@ -2388,7 +2392,8 @@ export function initialize() {
       }
       const state = expeditionMilestoneSnapshot();
       if (T.blocked) {
-        if (!state.modelReady || !state.active || state.signature === T.blocked.before) {
+        const blockedExpired = Date.now() - Number(T.blocked.at || 0) > 600000;
+        if (!blockedExpired && (!state.modelReady || !state.active || state.signature === T.blocked.before)) {
           T.reason = T.blocked.reason || 'milestone_ack_timeout_no_retry'; return;
         }
         T.blocked = null;
@@ -8347,7 +8352,9 @@ export function initialize() {
         1043: 'claim GetFshRkBfRwd/TadT không tham số, model canGetAward namespace chưa xác minh (biến thể TdSt của 1042) — catalog-only để không gửi nhầm biến thể',
         1477: 'cùng RPC getParkourLevelReward/TzbR với lane parkour rp1493 (claim khi awardState==1) — catalog-only ở đây, nhánh fight không tự vào',
         1479: 'nhánh pass-level đã có lane passGift rp1492 (TXhU); nhánh gatecrashers TXho chưa xác minh model — catalog-only ở đây',
-        1562: 'đã có lane riêng esm/89-free-daily-sign.mjs (reqSignAwd chỉ ô free hôm nay) — catalog-only ở đây; nhánh pay không bao giờ tự nhận'
+        1562: 'đã có lane riêng esm/89-free-daily-sign.mjs (reqSignAwd chỉ ô free hôm nay) — catalog-only ở đây; nhánh pay không bao giờ tự nhận',
+        8011: 'rp key dãy 80xx trùng dãy skill id, trigger/RPC chưa xác minh (live 2026-12-26) — catalog-only, không tự dispatch, hết spam unknown',
+        8013: 'rp key dãy 80xx trùng dãy skill id, trigger/RPC chưa xác minh (live 2026-12-26) — catalog-only, không tự dispatch, hết spam unknown'
       };
       for (const [cls, ids] of [
       ['free-claim', [35,40,52,55,56,60,66,68,69,70,71,72,80,83,113,130,131,132,134,137,165,185,278,281,282,284,285,286,287,297,298,299,300,301,302,303,304,305,310,311,313,314,315,317,319,324,350,391,392,393,399,400,401,410,414,433,434,468,473,474,484,554,602,624,632,640,665,667,670,671,672,673,784,786,816,822,824,844,851,864,869,982,983,984,1004,1007,1010,1039,1042,1043,1047,1062,1063,1412,1413,1425,1426,1428,1429,1431,1432,1435,1438,1441,1444,1447,1450,1463,1464,1465,1467,1475,1476,1477,1479,1494,1500,1550,1562,1563,1566,1569]],
@@ -8356,7 +8363,7 @@ export function initialize() {
       ['KNB-or-ticket', [67,120,122,162,164,268,269,270,271,272,273,274,275,280,307,390,454,455,639,666,681,1045,1419,1460,1478,1490]],
       ['seasonal-dead', [59,126,323,402,469,472,475,683,694,848,863,867,1427,1430,1433,1436,1437,1439,1440,1442,1446,1448,1449,1452,1458,1474,1480,1568]],
       ['item-use', [39,61,63,128,140,191,192,194,212,213,215,216,227,277,330,344,412,697,783,827,849,981,1002,1411]],
-      ['unknown', [18,157,170,254,312,327,405,477,478,557,684,685,696,866,895,896,1006,1009,1434,1451]],
+      ['unknown', [18,157,170,254,312,327,405,477,478,557,684,685,696,866,895,896,1006,1009,1434,1451,8011,8013,8014,8015,8016,8017,8018,8019,8020,8021,8022,8023,8024,8025,8026,8027,8028,8029,8030,8031,8032]],
       ]) {
         for (const id of ids) {
           if (redCatalog.has(id) || registeredHandlers.has(id)) continue;

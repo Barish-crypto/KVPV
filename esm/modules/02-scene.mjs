@@ -1387,7 +1387,20 @@ export function initialize(){
     for(const manager of liveManagers){
       opened=wrapNative(manager,'openByActionId',args=>{
         const a=auctionVerdict('feature',args[0]);
-        return a.blocked?a:noTouchFeature(args[0]);
+        if(a.blocked)return a;
+        const verdict=noTouchFeature(args[0]);
+        // Daily-trial exception (live 2026-12-26: Pho Ban Ca Nhan panel
+        // rendered black): opening a roster system's feature panel while
+        // a trial entry/sweep for that exact map is live/pending is panel
+        // navigation for the authorized sweep, not upgrade/breeding --
+        // those RPCs stay guarded. Bot opens with no trial context stay
+        // no-touch.
+        if(verdict.blocked){
+          const trialMap={679:2721,25:2071,24:2081,219:2301,222:2331,221:2321,220:2311}[Number(args[0])];
+          if(trialMap&&dailyTrialEntryAllowed(trialMap))
+            return {blocked:false,feature:Number(args[0]),system:verdict.system,reason:'daily_trial_panel_allowed'};
+        }
+        return verdict;
       },'openByActionId')&&opened;
       auctionOpened=wrapNative(manager,'open',
         args=>auctionVerdict('panel',args[0]),'auction_open')&&auctionOpened;

@@ -16204,7 +16204,9 @@ __esmLocal520=featureEnabled;
 
     const live=context(),ids=redIds();
 
-    const known=new Set([...Object.keys(KNOWN_RED).map(Number),
+    const catalogIds=(()=>{try{return (__getKVPV58()?.catalog?.()||[]).map(x=>Number(x?.id)).filter(Number.isSafeInteger);}catch(_){return [];}})();
+
+    const known=new Set([...Object.keys(KNOWN_RED).map(Number),...catalogIds,
 
       ...[...plugins.values()].flatMap(__captureESMFunction((__esmLocal522=(p=>p.redIds)),""))]);
 
