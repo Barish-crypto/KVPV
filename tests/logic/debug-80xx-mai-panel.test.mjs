@@ -25,6 +25,17 @@ test('daily-trial panel exception scoped to live trial map, no-touch otherwise',
   const s = read('02-scene.mjs');
   assert.match(s, /daily_trial_panel_allowed/);
   assert.match(s, /\{679:2721,25:2071,24:2081,219:2301,222:2331,221:2321,220:2311\}/);
-  assert.match(s, /if\(trialMap&&dailyTrialEntryAllowed\(trialMap\)\)/);
+  assert.match(s, /manual_panel_allowed/);
+  assert.match(s, /dailyTrialPanelContext\(\)/);
+  assert.match(s, /if\(trialMap&&\(dailyTrialEntryAllowed\(trialMap\)\|\|dailyTrialPanelContext\(\)\)\)/);
   assert.match(s, /DAILY_TRIAL_SWEEP_MAPS=new Set\(\[2051,2061,2721,2071,2081,2301,2331,2321,2311,2341\]\)/);
+});
+
+test('stale hot-swap guard wrapper is spliced, sweep/manual panel pass', () => {
+  const s = read('02-scene.mjs');
+  assert.match(s, /GUARD_VERSION=3/);
+  assert.match(s, /__KVPV_GUARD_VERSION===GUARD_VERSION/);
+  assert.match(s, /parent\.__KVPV_ORIGINAL=next/);
+  assert.match(s, /daily_trial_sweep_authorized/);
+  assert.match(s, /'TBhw'/);
 });

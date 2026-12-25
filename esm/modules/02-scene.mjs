@@ -1270,19 +1270,41 @@ export function initialize(){
     };
     bigEventRetry[target]=W.setTimeout(step,500);
   }
+  // Guard wrapper version: hot-swap stacks a fresh module instance over
+  // the running one, and the OLD guard wrapper stays in the native
+  // chain. Install used to see any same-via wrapper and report
+  // installed, so the stale check closure (e.g. pre-sweep-exception
+  // swpCpy, pre-panel-exception openByActionId) kept denying live
+  // 2026-12-26 even on build 26b90202d897. Version the wrapper and
+  // splice a stale one out before wrapping with the current check.
+  const GUARD_VERSION=3;
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
-    // Fast path for the 1s poll: our guard already on top needs no
-    // chain walk (Set alloc + __KVPV_ORIGINAL reads ~7x/second).
+    // Fast path for the 1s poll: our current guard already on top
+    // needs no chain walk (Set alloc + __KVPV_ORIGINAL reads ~7x/s).
     if(owner[key].__KVPV_NO_TOUCH_GUARD===true&&
-       owner[key].__KVPV_GUARD_VIA===via)return true;
+       owner[key].__KVPV_GUARD_VIA===via&&
+       owner[key].__KVPV_GUARD_VERSION===GUARD_VERSION)return true;
     // A foreign wrapper whose __KVPV_ORIGINAL cycles (self or mutual) used
     // to spin this walk forever inside the 1s poll; stop at a repeat.
     const seen=new Set();
-    for(let f=owner[key];typeof f==='function'&&!seen.has(f);f=f.__KVPV_ORIGINAL){
+    let parent=null;
+    for(let f=owner[key];typeof f==='function'&&!seen.has(f);){
       seen.add(f);
-      if(f.__KVPV_NO_TOUCH_GUARD===true&&f.__KVPV_GUARD_VIA===via)return true;
+      const next=f.__KVPV_ORIGINAL;
+      if(f.__KVPV_NO_TOUCH_GUARD===true&&f.__KVPV_GUARD_VIA===via){
+        if(f.__KVPV_GUARD_VERSION===GUARD_VERSION)return true;
+        // Stale guard from a previous hot-swapped instance: splice it
+        // out so its old check can never deny again, then wrap fresh.
+        try{
+          if(parent)parent.__KVPV_ORIGINAL=next;
+          else Object.defineProperty(owner,key,{value:next,writable:true,configurable:true});
+        }catch(_){return false;}
+        break;
+      }
+      parent=f;f=next;
     }
+    if(typeof owner[key]!=='function')return false;
     const original=owner[key];
     const wrapped=function(...args){
       const verdict=check(args);
@@ -1314,7 +1336,7 @@ export function initialize(){
       if(via==='openByActionId'){
         const decision=panelOpen.decide(args[0],{
           uiLease:W.KVPV_BOT_MANAGER?.holder?.('ui')??null,
-          trustedInputAt:(()=>{try{if(W.KVPV_EVENT_PRIORITY?.hold?.())return Date.now();}catch(_){}return Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);})()});
+          trustedInputAt:(()=>{try{if(W.KVPV_EVENT_PRIORITY?.hold?.())return Date.now();}catch(_){}try{if(manualPanelInput()||dailyTrialPanelContext())return Date.now();}catch(_){}return Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);})()});
         if(decision.action!=='pass'){
           panelOpen.note(decision.action);
           try{attr?.record?.({kind:'panel.open_'+decision.action,
@@ -1335,7 +1357,7 @@ export function initialize(){
         result:String(result),before,after:attr.snapshot?.()??null});}catch(_){}
       return result;
     };
-    wrapped.__KVPV_NO_TOUCH_GUARD=true;wrapped.__KVPV_GUARD_VIA=via;wrapped.__KVPV_ORIGINAL=original;
+    wrapped.__KVPV_NO_TOUCH_GUARD=true;wrapped.__KVPV_GUARD_VIA=via;wrapped.__KVPV_GUARD_VERSION=GUARD_VERSION;wrapped.__KVPV_ORIGINAL=original;
     try{owner[key]=wrapped;}catch(_){return false;}
     return owner[key]===wrapped;
   }
@@ -1348,6 +1370,25 @@ export function initialize(){
     if(flag&&Number(flag.id)===id&&Date.now()<Number(flag.until||0))return true;
     try{const pending=W.KVPV_DAILY_TRIAL?.statusLite?.()?.pending;
       return !!pending&&Number(pending.id)===id;}catch(_){return false;}
+  }
+  // Live 2026-12-26 04:21 (build 26b90202d897): clicking the Pho Ban Ca
+  // Nhan tab twice never left the EXP panel -- the roster feature opens
+  // behind that tab/list were denied because no exact-map trial entry
+  // was live yet (the list is how you reach the trial), and the panel
+  // arbiter deferred behind the bot ui lease. Panel navigation is not
+  // upgrade/breeding: a trusted hand click / active user-UI window, or
+  // any live daily-trial entry/pending on a roster map, may open roster
+  // feature panels. Scene entry, upgrade/breeding and purchase/
+  // destructive RPC guards are unchanged.
+  function manualPanelInput(){
+    const now=Date.now(),last=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
+    return (last>0&&now-last<15000)||now<Number(W.__KVPV_USER_UI_UNTIL||0);
+  }
+  function dailyTrialPanelContext(){
+    const flag=W.__KVPV_DAILY_TRIAL_ENTRY;
+    if(flag&&DAILY_TRIAL_SWEEP_MAPS.has(Number(flag.id))&&Date.now()<Number(flag.until||0))return true;
+    try{const pending=W.KVPV_DAILY_TRIAL?.statusLite?.()?.pending;
+      return !!pending&&DAILY_TRIAL_SWEEP_MAPS.has(Number(pending.id));}catch(_){return false;}
   }
   function installNoTouchGuard(){
     const controller=W._Ba?._sst?._Cht?.inst;
@@ -1397,7 +1438,9 @@ export function initialize(){
         // no-touch.
         if(verdict.blocked){
           const trialMap={679:2721,25:2071,24:2081,219:2301,222:2331,221:2321,220:2311}[Number(args[0])];
-          if(trialMap&&dailyTrialEntryAllowed(trialMap))
+          if(trialMap&&manualPanelInput())
+            return {blocked:false,feature:Number(args[0]),system:verdict.system,reason:'manual_panel_allowed'};
+          if(trialMap&&(dailyTrialEntryAllowed(trialMap)||dailyTrialPanelContext()))
             return {blocked:false,feature:Number(args[0]),system:verdict.system,reason:'daily_trial_panel_allowed'};
         }
         return verdict;
