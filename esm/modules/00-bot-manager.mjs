@@ -1136,6 +1136,20 @@ function waiterStatus() {
 const ATTR_MAX=300;
 let attrSeq=0, attrRing=[], attrCurrent=null;
 const attrLogSeen=new Map();
+// console.table spam guard (live 2026-12-25: status() pollers printed
+// (index)/Value tables ~1/s). Identical table at most once/60s, any table
+// at most once/5s; first/manual table still prints.
+if(!W.__KVPV_TABLE_GUARD&&typeof W.console?.table==='function'){
+  W.__KVPV_TABLE_GUARD=true;const origTable=W.console.table.bind(W.console);
+  const seen=new Map();let lastTableAt=0;
+  W.console.table=(...args)=>{const now=Date.now();
+    let sig='';try{sig=JSON.stringify(args)?.slice(0,512)||'';}catch(_){sig='unserializable';}
+    if(now-lastTableAt<5000)return;
+    if(seen.has(sig)&&now-seen.get(sig)<60000)return;
+    seen.set(sig,now);lastTableAt=now;
+    if(seen.size>128)for(const k of [...seen.keys()].slice(0,64))seen.delete(k);
+    return origTable(...args);};
+}
 function attrTrunc(v,n=120){return v==null?null:String(v).slice(0,n);}
 function panelManager(){try{return W._ft?._Y4n?.ins||W._j?.ins||null;}catch(_){return null;}}
 function attrSnapshot(){
@@ -1175,7 +1189,7 @@ function attrRecord(entry={}){
     // Global floor too: many distinct keys each under their own 60s dedupe
     // still summed to ~1 ATTR line/s live. Ring keeps every event.
     if((!attrLogSeen.has(logKey)||ev.at-attrLogSeen.get(logKey)>=60000)&&
-       ev.at-(attrLogSeen.get('__last')||0)>=5000){
+       ev.at-(attrLogSeen.get('__last')||0)>=10000){
       attrLogSeen.set(logKey,ev.at);attrLogSeen.set('__last',ev.at);
       if(attrLogSeen.size>256)for(const k of [...attrLogSeen.keys()].slice(0,128))attrLogSeen.delete(k);
       try{W.console?.info?.('[KVPV ATTR]',ev.kind,ev.module||'native_unknown',ev.reason||'',ev.target||'',ev.result||'');}catch(_){}

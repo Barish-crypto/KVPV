@@ -129,3 +129,12 @@ test('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a outside 
   const comp = fs.readFileSync(path.join(ROOT, 'esm/modules/50-companion-combat.mjs'), 'utf8');
   assert.match(comp, /than_thu_no_77xx_rows_in_player_selector/);
 });
+
+test('death unconfirmed transient + console.table guard pins', () => {
+  const basic = fs.readFileSync(new URL('../../esm/modules/84-basic310-universal.mjs', import.meta.url), 'utf8');
+  assert.match(basic, /death_unconfirmed/);
+  assert.match(basic, /deadFlag&&hpZero/);
+  const mgr = fs.readFileSync(new URL('../../esm/modules/00-bot-manager.mjs', import.meta.url), 'utf8');
+  assert.match(mgr, /__KVPV_TABLE_GUARD/);
+  assert.match(mgr, /attrLogSeen\.get\('__last'\)\|\|0\)>=10000/);
+});

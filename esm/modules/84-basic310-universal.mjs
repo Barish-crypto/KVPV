@@ -49,7 +49,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,old=__getKVPV0();old?.stop?.('reload');
 const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
-const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,wasDead:false,lastDeath:null,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
+const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,wasDead:false,lastDeath:null,deathCandidateAt:0,lastMap:null,mapChangedAt:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const BASIC_IDS=Object.freeze(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]),CRYSTAL_MAP=2992,CRYSTAL_SCENE=35;
 const G={combat:null,wrapper:null,descriptor:null,chain:false};
 const own=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
@@ -100,10 +100,24 @@ function tick(){try{
  const crystal=crystalScope();
  if(!crystal)releaseCrystalGuard();
  S.hpPct=ownHpPct();
- if(W._Ba?._rJ?._O$?.ins?.isDead===true||(S.hpPct!==null&&S.hpPct<=0)){
+ const curMap=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+ if(Number.isFinite(curMap)&&curMap!==S.lastMap){if(S.lastMap!==null)S.mapChangedAt=Date.now();S.lastMap=curMap;}
+ const deadFlag=W._Ba?._rJ?._O$?.ins?.isDead===true;
+ const hpZero=S.hpPct!==null&&S.hpPct<=0;
+ // Live 2026-12-25: [KVPV DEATH] hpPct=0 fired twice while CONTEXT showed
+ // HP 96-100% during ReqEnterScene repeats - a transient single signal
+ // (stale role hp / isDead flicker across scene change) is not death.
+ // Confirm: both signals together, or one signal sustained 1.5s with a
+ // stable map. Unconfirmed candidate still stops casting (safe side).
+ if(deadFlag||hpZero){
+  const nowMs=Date.now();
+  if(!S.deathCandidateAt)S.deathCandidateAt=nowMs;
+  const confirmed=(deadFlag&&hpZero&&nowMs-S.mapChangedAt>=500)||
+   (nowMs-S.deathCandidateAt>=1500&&nowMs-S.mapChangedAt>=1500);
+  if(!confirmed){releaseCrystalGuard();scheduleTick(100);S.reason='death_unconfirmed';return;}
   // Death transition log once; no revive click (unverified API, may spend KNB).
   if(!S.wasDead){S.wasDead=true;
-   const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+   const map=curMap;
    const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
    const target=get(role,'_Het')?.target;
    S.lastDeath={at:Date.now(),map:Number.isFinite(map)?map:null,hpPct:S.hpPct,
@@ -112,7 +126,7 @@ function tick(){try{
   }
   releaseCrystalGuard();scheduleTick(100);S.reason='dead';return;
  }
- S.wasDead=false;
+ S.wasDead=false;S.deathCandidateAt=0;
  if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseCrystalGuard();scheduleTick(100);S.reason='manual_ui';return;}
  // Priority first: on the far ring (Thien Quan/Linh Lung/Phu Van) this module
  // is not the caster, so its HP gate stopping nothing while logging

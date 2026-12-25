@@ -20611,7 +20611,8 @@ if(S.timer)__KVPV29.cancel(S.timer);config.enabled=true;S.stopped=false;
 
     _Ba?._$a?.SceneUtil?.isCommonScene!==true || _Ba?._$a?._yo?.ins?.isInMission===true;})),"busy");
 
-  const log=__captureESMFunction((__esmLocal924=((...a)=>console.log('[V8.6.8]',...a))),"log");
+  const __v868Seen=new Map();
+  const log=__captureESMFunction((__esmLocal924=((...a)=>{const k=a.map(x=>typeof x==='string'?x:'').join('|').slice(0,200);const n=Date.now();if(k&&__v868Seen.has(k)&&n-__v868Seen.get(k)<60000)return;if(k)__v868Seen.set(k,n);console.log('[V8.6.8]',...a);})),"log");
 
   const validId=__captureESMFunction((__esmLocal925=(x=>typeof x==='number'&&Number.isSafeInteger(x)&&x>0 ||
 
