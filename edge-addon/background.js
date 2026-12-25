@@ -606,6 +606,46 @@ chrome.alarms.onAlarm.addListener(alarm=>{if(alarm.name==='kvpv-restore-tabs')sc
 chrome.runtime.onStartup.addListener(()=>{chrome.alarms.create('kvpv-restore-tabs',{periodInMinutes:0.5});scheduleDesiredTabRestore(0);});
 chrome.runtime.onInstalled.addListener(()=>{chrome.alarms.create('kvpv-restore-tabs',{periodInMinutes:0.5});scheduleDesiredTabRestore(0);});
 
+/* Chii websocket relay (Abigail live 2026-12-25): the HTTPS game page
+ * cannot open ws://127.0.0.1:8080 (Chrome Local Network Access), so the
+ * page-side debug module shims WebSocket for loopback URLs and forwards
+ * frames page -> chii-relay.js content script -> this port; the service
+ * worker owns the real WebSocket to the local Chii server. Loopback
+ * only, game tab only, and only while DEBUG_TOOLS is toggled on in the
+ * page (the content script is idle otherwise). */
+chrome.runtime.onConnect.addListener(port=>{
+  if(port.name!=='kvpv-chii-relay')return;
+  if(!core.gameURL(port.sender?.tab?.url||'')){try{port.disconnect();}catch(_){}return;}
+  const socks=new Map();
+  const send=m=>{try{port.postMessage(m);}catch(_){}};
+  port.onMessage.addListener(m=>{
+    try{
+      if(m?.type==='open'&&typeof m.sock==='string'){
+        let u=null;try{u=new URL(String(m.url||''));}catch(_){}
+        if(!u||u.protocol!=='ws:'||!['127.0.0.1','localhost','[::1]'].includes(u.hostname)){
+          send({type:'error',sock:m.sock,error:'relay_loopback_only'});return;
+        }
+        socks.get(m.sock)?.close();
+        const ws=new WebSocket(u.href);socks.set(m.sock,ws);
+        ws.onopen=()=>send({type:'open',sock:m.sock});
+        ws.onmessage=e=>send({type:'message',sock:m.sock,data:typeof e.data==='string'?e.data:String(e.data)});
+        ws.onerror=()=>send({type:'error',sock:m.sock,error:'ws_error'});
+        ws.onclose=e=>{if(socks.get(m.sock)===ws)socks.delete(m.sock);send({type:'close',sock:m.sock,code:e.code||1006,reason:String(e.reason||'').slice(0,120)});};
+      }else if(m?.type==='send'&&typeof m.sock==='string'){
+        const ws=socks.get(m.sock);
+        if(ws&&ws.readyState===1)ws.send(String(m.data??''));
+      }else if(m?.type==='close'&&typeof m.sock==='string'){
+        const ws=socks.get(m.sock);socks.delete(m.sock);
+        try{ws?.close(1000);}catch(_){}
+      }
+    }catch(e){send({type:'error',sock:m?.sock,error:String(e?.message||e).slice(0,120)});}
+  });
+  port.onDisconnect.addListener(()=>{
+    for(const ws of socks.values())try{ws.close(1000);}catch(_){}
+    socks.clear();
+  });
+});
+
 chrome.runtime.onMessage.addListener((m,sender,reply)=>{
 
   if(sender.id!==chrome.runtime.id||sender.tab||!sender.url?.startsWith(chrome.runtime.getURL('')))return false;

@@ -2,7 +2,7 @@
 
 Module `KVPV_DEBUG_TOOLS` (trong `esm/modules/43-context-brain.mjs`), mặc định
 **TẮT**. Bật/tắt ở panel **⚙ Module** (dòng `DEBUG_TOOLS`); nút Bật/Tắt tất cả
-không đụng vào nó. Tắt là gỡ Eruda và thẻ script Chii; phiên Chii đang nối chỉ
+không đụng vào nó. Tắt là gỡ Eruda, đóng socket relay Chii và gỡ thẻ script; phiên Chii trực tiếp (không relay) chỉ
 đóng hẳn khi tải lại trang.
 
 Cả hai đều MIT: [Eruda](https://github.com/liriliri/eruda) (console trong tab
@@ -36,12 +36,25 @@ là đủ, không cần mở console.
    đang bật sẽ nạp lại Chii target.
 
    URL được lưu ở `localStorage` khóa `kvpv_debug_chii_url`.
-4. Mở trang Chii (`http://localhost:8080` hoặc URL tunnel), chọn tab game,
-   bấm inspect để vào DevTools từ xa. Trạng thái `chii:on_check_target_list`
-   nghĩa là code target đã nạp; nếu trang Chii vẫn 0 Target thì websocket
-   tới server bị chặn (quyền local-network của Chrome) hoặc server chưa
-   chạy. `chii:blocked_or_timeout` kèm `loi:…` trên panel là nạp code thất
-   bại hẳn.
+4. Websocket tới server loopback đi qua **relay của extension** (live
+   25/12/2026: code nạp được nhưng trang Chii vẫn 0 Target vì Chrome
+   Local Network Access chặn trang HTTPS mở `ws://127.0.0.1` trực tiếp).
+   Module debug shim `WebSocket` cho URL loopback và chuyển frame qua
+   content script `edge-addon/chii-relay.js` tới service worker, nơi giữ
+   socket thật tới server Chii trên máy — không cần cấp quyền Local
+   Network Access cho trang game. Cần extension bản mới (tự reload khi
+   file trên đĩa đổi) và **tải lại tab game một lần** để content script
+   relay được gắn. Tắt `DEBUG_TOOLS` là đóng socket relay thật, không
+   cần tải lại trang.
+5. Mở trang Chii (`http://localhost:8080` hoặc URL tunnel), chọn tab game,
+   bấm inspect để vào DevTools từ xa. Trạng thái trên panel phân biệt rõ:
+   `chii:connected_relay` = websocket đã nối thật, target phải hiện;
+   `chii:code_loaded_ws_connecting` = code đã nạp, đang nối;
+   `chii:ws_failed` kèm `loi:…` = relay không nối được server (kiểm tra
+   `npx chii` còn chạy ở cổng 8080);
+   `chii:code_loaded_ws_unverified` = không thấy relay (extension cũ
+   hoặc tab chưa tải lại) — panel hiện hướng dẫn 1 bước ngay dưới ô URL;
+   `chii:blocked_or_timeout` = nạp code thất bại hẳn.
 
 Kiểm tra trạng thái: `KVPV_DEBUG_TOOLS.status()` trả
 `{enabled, eruda, chii, chiiUrl, error}`.

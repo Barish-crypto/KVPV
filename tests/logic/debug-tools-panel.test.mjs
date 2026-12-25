@@ -48,5 +48,28 @@ test('chii target code loads from https cdn, ws server via ChiiServerUrl', () =>
   assert.match(src, /cdn\.jsdelivr\.net\/npm\/chii@1\.15\.5\/public\/target\.js/);
   assert.match(src, /W\.ChiiServerUrl=debugChiiServerUrl\(\)/);
   assert.match(src, /blocked_or_timeout/);
-  assert.match(src, /on_check_target_list/);
+});
+
+test('chii ws relays through extension, status only connected when socket opens', () => {
+  // Live 2026-12-25 round 2: code loaded, panel said on, Chii page
+  // still 0 Target — Chrome Local Network Access blocks the HTTPS page
+  // opening ws://127.0.0.1. Loopback sockets must shim through the
+  // extension relay, and status must not claim connected before the
+  // real socket opens.
+  assert.match(src, /__kvpvChiiRelay/);
+  assert.match(src, /debugRelayProbe/);
+  assert.match(src, /connected_relay/);
+  assert.match(src, /code_loaded_ws_connecting/);
+  assert.match(src, /code_loaded_ws_unverified/);
+  assert.match(src, /ws_failed/);
+  assert.ok(!/chii='on_check_target_list'/.test(src), 'no fake-on status');
+  const relay = fs.readFileSync(path.join(ROOT, 'edge-addon/chii-relay.js'), 'utf8');
+  assert.match(relay, /kvpv-chii-relay/);
+  const bg = fs.readFileSync(path.join(ROOT, 'edge-addon/background.js'), 'utf8');
+  assert.match(bg, /onConnect\.addListener/);
+  assert.match(bg, /relay_loopback_only/);
+  const manifest = JSON.parse(fs.readFileSync(path.join(ROOT, 'edge-addon/manifest.json'), 'utf8'));
+  assert.deepEqual(manifest.host_permissions, ['http://127.0.0.1/*', 'http://localhost/*']);
+  assert.equal(manifest.content_scripts[0].js[0], 'chii-relay.js');
+  assert.match(manifest.content_scripts[0].matches[0], /play\.choingay\.vn\/1046/);
 });

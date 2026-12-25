@@ -2097,7 +2097,17 @@ __esmLocal2=plan;
           u.value=debugChiiUrl();u.placeholder='Chii target.js URL';
           u.style.cssText='width:100%;box-sizing:border-box;margin:2px 0 6px';
           u.addEventListener('change',()=>{debugConfigure({chiiUrl:u.value});render();});
-          list.append(u);}}};
+          list.append(u);
+          if(debugState.enabled&&debugState.chii==='code_loaded_ws_unverified'){
+            const hint=W.document.createElement('div');
+            hint.style.cssText='margin:0 0 6px;color:#ffb74d';
+            hint.textContent='Chii chưa nối: reload extension KVPV rồi tải lại tab game (relay qua extension), hoặc bấm ổ khóa cạnh địa chỉ trang game → Quyền của trang web → Local Network Access → Cho phép, rồi bật lại DEBUG_TOOLS.';
+            list.append(hint);}
+          if(debugState.enabled&&debugState.chii==='ws_failed'){
+            const hint=W.document.createElement('div');
+            hint.style.cssText='margin:0 0 6px;color:#ffb74d';
+            hint.textContent='Chii relay không nối được server: kiểm tra npx chii đang chạy ở cổng 8080, rồi bỏ tick và tick lại DEBUG_TOOLS.';
+            list.append(hint);}}}};
     search.addEventListener('input',render);
     const togglePanel=()=>{panel.style.display=panel.style.display==='none'?'block':'none';
       if(panel.style.display==='block')render();};
@@ -2146,20 +2156,112 @@ __esmLocal2=plan;
     }catch(e){if(gen===debugGen){debugState.eruda='load_failed';debugErr(e);}}
   }
   function debugChiiServerUrl(){return debugChiiUrl().replace(/target\.js(?:\?.*)?$/,'');}
+  // Chii websocket relay (Abigail live 2026-12-25: code loaded from the
+  // CDN, panel said on_check_target_list, Chii page still 0 Target).
+  // Chrome Local Network Access blocks the HTTPS game page from opening
+  // ws://127.0.0.1 itself, so loopback WebSockets are shimmed here and
+  // relayed page -> extension content script (edge-addon/chii-relay.js)
+  // -> service worker, which owns the real socket to the local server.
+  // No site permission for Abigail to hunt down. Status only says
+  // connected_relay once that socket really opens.
+  const DEBUG_RELAY_TAG='__kvpvChiiRelay';
+  let debugNativeWebSocket=null,debugRelaySocks=new Map(),debugRelaySeq=0,debugRelayListener=null;
+  function debugRelayPost(m){try{W.postMessage({[DEBUG_RELAY_TAG]:1,dir:'page',...m},W.location.origin);}catch(_){}}
+  function debugRelayProbe(){return new Promise(resolve=>{
+    const id='ping'+(++debugRelaySeq);let done=false;
+    const onMsg=e=>{if(e.source!==W||e.data?.[DEBUG_RELAY_TAG]!==1||e.data.dir!=='ext'||e.data.type!=='pong'||e.data.id!==id)return;
+      if(!done){done=true;W.removeEventListener('message',onMsg);resolve(true);}};
+    try{W.addEventListener('message',onMsg);debugRelayPost({type:'ping',id});}catch(_){resolve(false);return;}
+    setTimeout(()=>{if(!done){done=true;W.removeEventListener('message',onMsg);resolve(false);}},1200);
+  });}
+  function debugRelayInstall(gen){
+    if(debugNativeWebSocket)return;
+    debugNativeWebSocket=W.WebSocket;
+    debugRelayListener=e=>{
+      if(e.source!==W||e.data?.[DEBUG_RELAY_TAG]!==1||e.data.dir!=='ext')return;
+      const d=e.data;
+      if(d.type==='relay_down'){for(const s of [...debugRelaySocks.values()])s._fail('relay_down');return;}
+      const s=debugRelaySocks.get(d.sock);if(!s)return;
+      if(d.type==='open')s._open();
+      else if(d.type==='message')s._message(d.data);
+      else if(d.type==='error')s._fail(d.error||'ws_error');
+      else if(d.type==='close')s._closed(d.code,d.reason);
+    };
+    W.addEventListener('message',debugRelayListener);
+    const Native=debugNativeWebSocket;
+    class RelayWebSocket extends EventTarget{
+      constructor(url,protocols){
+        super();
+        this.url=String(url);this.readyState=0;this.bufferedAmount=0;
+        this.binaryType='blob';this.protocol='';this.extensions='';
+        this.onopen=null;this.onmessage=null;this.onclose=null;this.onerror=null;
+        let loopback=false;
+        try{const u=new URL(this.url);loopback=u.protocol==='ws:'&&['127.0.0.1','localhost','[::1]'].includes(u.hostname);}catch(_){}
+        if(!loopback){ // tunnel/public wss goes direct, untouched
+          const real=new Native(url,protocols);this._real=real;
+          real.addEventListener('open',()=>this._open());
+          real.addEventListener('message',ev=>this._message(ev.data));
+          real.addEventListener('error',()=>this._fail('ws_error'));
+          real.addEventListener('close',ev=>this._closed(ev.code,ev.reason));
+          return;
+        }
+        this._sock='s'+(++debugRelaySeq);
+        debugRelaySocks.set(this._sock,this);
+        debugRelayPost({type:'open',sock:this._sock,url:this.url});
+        this._timer=setTimeout(()=>this._fail('ws_timeout_server_chua_chay'),10000);
+      }
+      _emit(type,ev){try{this.dispatchEvent(ev);}catch(_){}
+        const h=this['on'+type];if(typeof h==='function')try{h.call(this,ev);}catch(_){}}
+      _open(){if(this.readyState!==0)return;this.readyState=1;clearTimeout(this._timer);
+        if(gen===debugGen&&debugState.enabled)debugState.chii='connected_relay';
+        this._emit('open',new Event('open'));}
+      _message(data){this._emit('message',new MessageEvent('message',{data}));}
+      _fail(error){if(this.readyState===3)return;
+        if(gen===debugGen&&debugState.enabled&&debugState.chii!=='connected_relay'){
+          debugState.chii='ws_failed';debugErr(new Error('chii_ws:'+error));}
+        this._emit('error',new Event('error'));this._closed(1006,'');}
+      _closed(code,reason){if(this.readyState===3)return;this.readyState=3;clearTimeout(this._timer);
+        if(this._sock){debugRelaySocks.delete(this._sock);}
+        this._emit('close',new CloseEvent('close',{code:code||1006,reason:reason||''}));}
+      send(data){if(this._real)return this._real.send(data);
+        if(this.readyState!==1)throw new Error('WebSocket not open');
+        debugRelayPost({type:'send',sock:this._sock,data:String(data)});}
+      close(){if(this._real)return this._real.close();
+        if(this.readyState===3)return;this.readyState=2;
+        debugRelayPost({type:'close',sock:this._sock});this._closed(1000,'');}
+    }
+    RelayWebSocket.CONNECTING=0;RelayWebSocket.OPEN=1;RelayWebSocket.CLOSING=2;RelayWebSocket.CLOSED=3;
+    RelayWebSocket.prototype.CONNECTING=0;RelayWebSocket.prototype.OPEN=1;
+    RelayWebSocket.prototype.CLOSING=2;RelayWebSocket.prototype.CLOSED=3;
+    try{W.WebSocket=RelayWebSocket;}catch(_){}
+  }
+  function debugRelayTeardown(){
+    for(const s of [...debugRelaySocks.values()])try{s.close();}catch(_){}
+    debugRelaySocks.clear();
+    if(debugRelayListener){try{W.removeEventListener('message',debugRelayListener);}catch(_){}debugRelayListener=null;}
+    if(debugNativeWebSocket){try{W.WebSocket=debugNativeWebSocket;}catch(_){}debugNativeWebSocket=null;}
+  }
   async function debugLoadChii(gen){
     try{
       debugState.chii='loading';
+      for(const s of [...debugRelaySocks.values()])try{s.close();}catch(_){}
       // Target reads window.ChiiServerUrl before the script element, so
       // the code can come from the HTTPS CDN while the websocket still
       // goes to the configured (usually loopback) chii server.
       try{W.ChiiServerUrl=debugChiiServerUrl();}catch(_){}
+      const loopback=/^https?:\/\/(127\.0\.0\.1|localhost|\[::1\])(?::\d+)?\//.test(debugChiiServerUrl());
+      const relay=loopback?await debugRelayProbe():false;
+      if(gen!==debugGen||!debugState.enabled)return;
+      if(relay)debugRelayInstall(gen);
       try{await debugLoadScript('kvpv-debug-chii',DEBUG_CHII_SRC);}
       catch(_){await debugLoadScript('kvpv-debug-chii',debugChiiUrl());}
-      // Script arrived = target connecting, even if toggled off
-      // meanwhile; only a page reload closes that websocket. If the
-      // chii page still shows 0 Target, the ws to the server is being
-      // blocked (private-network permission) or the server is down.
-      debugState.chii=gen===debugGen&&debugState.enabled?'on_check_target_list':'off_reload_to_close';
+      if(gen!==debugGen||!debugState.enabled){debugState.chii='off_reload_to_close';return;}
+      // Truthful status: code in the page is not a connection. With the
+      // relay, _open/_fail above move this to connected_relay/ws_failed
+      // when the real socket settles; without it the direct ws is
+      // unverified and the panel hint names the one Chrome setting.
+      if(debugState.chii==='loading')
+        debugState.chii=relay?'code_loaded_ws_connecting':'code_loaded_ws_unverified';
     }catch(e){if(gen===debugGen){debugState.chii='blocked_or_timeout';debugErr(e);}}
   }
   async function debugStart(){
@@ -2173,12 +2275,16 @@ __esmLocal2=plan;
     debugState.enabled=false;debugGen++;
     try{W.eruda?.destroy?.();}catch(_){}
     try{W.document.getElementById('kvpv-debug-eruda')?.remove();}catch(_){}
-    // Chii target keeps its websocket until page reload; removing the tag
-    // stops re-injection but cannot close the live session from here.
+    // Relay sockets close for real here (service worker drops the
+    // loopback socket); a direct (non-relay) target keeps its websocket
+    // until page reload, removing the tag only stops re-injection.
+    const hadRelay=!!debugNativeWebSocket;
+    debugRelayTeardown();
     try{W.document.getElementById('kvpv-debug-chii')?.remove();}catch(_){}
     try{delete W.ChiiServerUrl;}catch(_){}
     debugState.eruda='off';
-    if(debugState.chii==='on'||debugState.chii==='loading')debugState.chii='off_reload_to_close';
+    if(hadRelay)debugState.chii='off';
+    else if(debugState.chii==='loading'||debugState.chii.startsWith('code_loaded'))debugState.chii='off_reload_to_close';
     else if(debugState.chii!=='off_reload_to_close')debugState.chii='off';
     return debugStatus();
   }
