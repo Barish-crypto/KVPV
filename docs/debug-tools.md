@@ -25,16 +25,23 @@ là đủ, không cần mở console.
    ```
 
 2. Nếu server không nằm trên chính máy chạy game, mở tunnel HTTPS tới cổng
-   8080 (trang game HTTPS sẽ chặn script HTTP thường, trừ `127.0.0.1`).
-3. Trong panel ⚙ Module, dán `https://<tunnel>/target.js` vào ô Chii URL dưới
-   dòng `DEBUG_TOOLS`, rồi tick `DEBUG_TOOLS`. (Hoặc trong console:
-   `KVPV_DEBUG_TOOLS.configure({chiiUrl:'https://<tunnel>/target.js'})` rồi
-   `KVPV_DEBUG_TOOLS.start()`; đổi URL lúc đang bật sẽ nạp lại Chii target.)
+   8080.
+3. Trong panel ⚙ Module, dán URL server vào ô Chii URL dưới dòng
+   `DEBUG_TOOLS` (mặc định `http://127.0.0.1:8080/target.js` khi server chạy
+   cùng máy với game), rồi tick `DEBUG_TOOLS`. Code target nạp từ jsDelivr
+   HTTPS (`chii@1.15.5/public/target.js`) vì trang game HTTPS chặn script
+   `http://127.0.0.1` trực tiếp (CSP/private-network, gặp live 25/12/2026:
+   Eruda qua CDN chạy, Chii kẹt `loading`, trang Chii báo 0 Target);
+   `window.ChiiServerUrl` trỏ websocket về server đã cấu hình. Đổi URL lúc
+   đang bật sẽ nạp lại Chii target.
 
-   URL được lưu ở `localStorage` khóa `kvpv_debug_chii_url`; mặc định
-   `http://127.0.0.1:8080/target.js` khi server chạy cùng máy với game.
+   URL được lưu ở `localStorage` khóa `kvpv_debug_chii_url`.
 4. Mở trang Chii (`http://localhost:8080` hoặc URL tunnel), chọn tab game,
-   bấm inspect để vào DevTools từ xa.
+   bấm inspect để vào DevTools từ xa. Trạng thái `chii:on_check_target_list`
+   nghĩa là code target đã nạp; nếu trang Chii vẫn 0 Target thì websocket
+   tới server bị chặn (quyền local-network của Chrome) hoặc server chưa
+   chạy. `chii:blocked_or_timeout` kèm `loi:…` trên panel là nạp code thất
+   bại hẳn.
 
 Kiểm tra trạng thái: `KVPV_DEBUG_TOOLS.status()` trả
 `{enabled, eruda, chii, chiiUrl, error}`.

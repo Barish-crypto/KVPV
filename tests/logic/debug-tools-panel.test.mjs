@@ -40,3 +40,13 @@ test('panel has chii url input, configure reloads chii while enabled', () => {
   assert.match(src, /Chii target\.js URL/);
   assert.match(src, /if\(opts\?\.chiiUrl&&debugState\.enabled\)debugLoadChii\(debugGen\)/);
 });
+
+test('chii target code loads from https cdn, ws server via ChiiServerUrl', () => {
+  // Live 2026-12-25: HTTPS game page blocks http://127.0.0.1/target.js
+  // script (CSP/private-network); Eruda HTTPS CDN passes. Target code
+  // must come from jsDelivr, server URL passed via window.ChiiServerUrl.
+  assert.match(src, /cdn\.jsdelivr\.net\/npm\/chii@1\.15\.5\/public\/target\.js/);
+  assert.match(src, /W\.ChiiServerUrl=debugChiiServerUrl\(\)/);
+  assert.match(src, /blocked_or_timeout/);
+  assert.match(src, /on_check_target_list/);
+});

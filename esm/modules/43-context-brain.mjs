@@ -2091,7 +2091,7 @@ __esmLocal2=plan;
           if(r&&typeof r.then==='function')r.then(render);});
         const label=W.document.createElement('span');
         label.textContent=m.name.replace(/^KVPV_/,'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ)':'')
-          +(m.name==='KVPV_DEBUG_TOOLS'&&debugState.enabled?` (eruda:${debugState.eruda} chii:${debugState.chii})`:'');
+          +(m.name==='KVPV_DEBUG_TOOLS'&&debugState.enabled?` (eruda:${debugState.eruda} chii:${debugState.chii}${debugState.error?' loi:'+debugState.error:''})`:'');
         row.append(box,label);list.append(row);
         if(m.name==='KVPV_DEBUG_TOOLS'){const u=W.document.createElement('input');
           u.value=debugChiiUrl();u.placeholder='Chii target.js URL';
@@ -2112,12 +2112,17 @@ __esmLocal2=plan;
   // Debug tools (Abigail 2026-12-24): Eruda in-page console + Chii remote
   // DevTools target, both MIT (liriliri/eruda, liriliri/chii). Default OFF:
   // nothing loads until toggled on in the Module panel (bulk on/off skips
-  // it). Eruda loads pinned from jsDelivr; Chii target loads from the
-  // configured chii server URL (localStorage kvpv_debug_chii_url, default
-  // http://127.0.0.1:8080/target.js). See docs/debug-tools.md.
+  // it). Eruda loads pinned from jsDelivr. Chii target code ALSO loads
+  // pinned from jsDelivr (live 2026-12-25: the HTTPS game page blocks a
+  // direct http://127.0.0.1/target.js script via CSP/private-network
+  // rules, Eruda's HTTPS CDN script passes), and window.ChiiServerUrl
+  // points it at the configured chii server (localStorage
+  // kvpv_debug_chii_url, default http://127.0.0.1:8080/target.js) for
+  // its websocket. See docs/debug-tools.md.
   const debugState={enabled:false,eruda:'off',chii:'off',error:''};
   let debugGen=0;
   const DEBUG_ERUDA_SRC='https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js';
+  const DEBUG_CHII_SRC='https://cdn.jsdelivr.net/npm/chii@1.15.5/public/target.js';
   function debugChiiUrl(){try{return String(W.localStorage?.getItem('kvpv_debug_chii_url')||'').trim()||'http://127.0.0.1:8080/target.js';}catch(_){return 'http://127.0.0.1:8080/target.js';}}
   function debugLoadScript(id,src){return new Promise((resolve,reject)=>{
     try{
@@ -2140,14 +2145,22 @@ __esmLocal2=plan;
       if(gen===debugGen)debugState.eruda=W.eruda?'on':'load_failed';
     }catch(e){if(gen===debugGen){debugState.eruda='load_failed';debugErr(e);}}
   }
+  function debugChiiServerUrl(){return debugChiiUrl().replace(/target\.js(?:\?.*)?$/,'');}
   async function debugLoadChii(gen){
     try{
       debugState.chii='loading';
-      await debugLoadScript('kvpv-debug-chii',debugChiiUrl());
-      // Script arrived = target connected, even if toggled off meanwhile;
-      // only a page reload closes that websocket.
-      debugState.chii=gen===debugGen&&debugState.enabled?'on':'off_reload_to_close';
-    }catch(e){if(gen===debugGen){debugState.chii='load_failed';debugErr(e);}}
+      // Target reads window.ChiiServerUrl before the script element, so
+      // the code can come from the HTTPS CDN while the websocket still
+      // goes to the configured (usually loopback) chii server.
+      try{W.ChiiServerUrl=debugChiiServerUrl();}catch(_){}
+      try{await debugLoadScript('kvpv-debug-chii',DEBUG_CHII_SRC);}
+      catch(_){await debugLoadScript('kvpv-debug-chii',debugChiiUrl());}
+      // Script arrived = target connecting, even if toggled off
+      // meanwhile; only a page reload closes that websocket. If the
+      // chii page still shows 0 Target, the ws to the server is being
+      // blocked (private-network permission) or the server is down.
+      debugState.chii=gen===debugGen&&debugState.enabled?'on_check_target_list':'off_reload_to_close';
+    }catch(e){if(gen===debugGen){debugState.chii='blocked_or_timeout';debugErr(e);}}
   }
   async function debugStart(){
     if(debugState.enabled)return debugStatus();
@@ -2163,6 +2176,7 @@ __esmLocal2=plan;
     // Chii target keeps its websocket until page reload; removing the tag
     // stops re-injection but cannot close the live session from here.
     try{W.document.getElementById('kvpv-debug-chii')?.remove();}catch(_){}
+    try{delete W.ChiiServerUrl;}catch(_){}
     debugState.eruda='off';
     if(debugState.chii==='on'||debugState.chii==='loading')debugState.chii='off_reload_to_close';
     else if(debugState.chii!=='off_reload_to_close')debugState.chii='off';
