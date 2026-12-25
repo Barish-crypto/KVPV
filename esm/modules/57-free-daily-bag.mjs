@@ -133,7 +133,8 @@ __esmLocal10=stop;
 
   _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,pending:S.pending,confirmed:S.confirmed,attemptDay:S.attemptDay,attempts:S.attempts}))),"_handoff")});
 
- S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)(sync,1000);sync();
+ S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)(sync,30000);sync();
+ try{W.KVPV_RED_DOT_BUS?.subscribe?.(()=>{try{sync();}catch(_ ){}});}catch(_ ){} // red-dot-driven wake (Abigail 2026-12-25); 30s timer is resync fallback only
 
 })),""))();
 

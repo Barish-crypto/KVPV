@@ -1427,6 +1427,32 @@ export function initialize() {
       meta.route = 'tắt cứng theo chính sách người dùng — không động vào hệ này';
     }
     let redAt = -Infinity, redActive = new Set(), redAudit = [], cloakRpRefreshAt = -Infinity, thanhVanRedRefreshAt = -Infinity;
+    // Red-dot-driven architecture (Abigail 2026-12-25): the game already
+    // signals change via red dots, so modules sleep until their dot
+    // changes. inspectRed diffs each scan and publishes added/removed on
+    // KVPV_RED_DOT_BUS; subscribers wake only then, with a slow resync
+    // fallback for state that changes without a dot. Event/boss/TQ
+    // schedule modules, safety and in-combat cast keep running: red dots
+    // do not announce timed windows or combat state.
+    const redBus = { version: 0, lastChangeAt: 0, subscribers: new Set(), wakeIds: new Set(),
+      lastDispatchAt: new Map(), resyncAt: 0, dispatched: 0, skippedSleeping: 0 };
+    const redResyncMs = 60000, redRewakeMs = 15000;
+    function publishRedChange(added, removed, at) {
+      if (!added.length && !removed.length) return;
+      redBus.version++; redBus.lastChangeAt = at;
+      for (const id of added) redBus.wakeIds.add(id);
+      const event = { version: redBus.version, at, added, removed, active: [...redActive] };
+      for (const fn of [...redBus.subscribers]) { try { fn(event); } catch (_) {} }
+    }
+    W.KVPV_RED_DOT_BUS = Object.freeze({
+      subscribe(fn) { if (typeof fn !== 'function') return () => {};
+        redBus.subscribers.add(fn); return () => redBus.subscribers.delete(fn); },
+      active: () => [...redActive], version: () => redBus.version,
+      lastChangeAt: () => redBus.lastChangeAt,
+      status: () => ({ version: redBus.version, lastChangeAt: redBus.lastChangeAt,
+        subscribers: redBus.subscribers.size, wakePending: redBus.wakeIds.size,
+        dispatched: redBus.dispatched, skippedSleeping: redBus.skippedSleeping,
+        resyncMs: redResyncMs, rewakeMs: redRewakeMs }) });
     // Client knows ~1452 rpIds, bot catalog ~247 (RED_DOT_CLIENT_MAP): a lit
     // parent icon after bot work is usually an uncovered child id, not a
     // stuck bot. Record active ids outside the catalog (deduped, capped) so
@@ -1633,8 +1659,11 @@ export function initialize() {
         // feature-gate walk) for the ~700 registered-but-dark ids and
         // only verify the lit ones. inspectRed runs every dispatch tick.
         const lit = typeof u.keys === 'function' ? keys : keys.filter(id => u[id] === true);
+        const prevRedActive = redActive;
         redActive = new Set(lit.slice(0, 4096).map(Number).filter(__captureESMFunction((__esmLocal6 = (id => Number.isSafeInteger(id) && id >= 0 && rp.getRpKeyState(id) === true)), "")));
         redScanReady = true; redScanEverOk = true;
+        publishRedChange([...redActive].filter(id => !prevRedActive.has(id)),
+          [...prevRedActive].filter(id => !redActive.has(id)), scanAt);
         try { learnerObserve(scanAt); } catch (_) {}
         for (const id of redActive) {
           if (redCatalog.has(id)) continue;
@@ -7718,9 +7747,18 @@ export function initialize() {
       // native fallback below): poll-all used to probe ~159 handlers per
       // tick, most returning red_dot_clear. Pending ACKs are reconciled
       // separately in processPendingAcks, so nothing is starved by this.
+      // Wake gating: a handler runs when its dot newly lit, when the 60s
+      // resync is due, or 15s after its last run while still lit (chains
+      // like compose/smelt keep progressing without 10s poll-all probes).
+      const dispatchNow = Date.now(), resyncDue = dispatchNow >= redBus.resyncAt;
+      if (resyncDue) redBus.resyncAt = dispatchNow + redResyncMs;
       const ids = withPriorityOrderMemo(() => [...registeredHandlers.keys()]
         .filter(id => !navigatorIds.has(id) && redCatalog.get(id)?.automatic === true && isDirectActionEnabled(id) && api.isActive(id))
+        .filter(id => { const awake = resyncDue || redBus.wakeIds.has(id) ||
+            dispatchNow - (redBus.lastDispatchAt.get(id) || 0) >= redRewakeMs;
+          if (!awake) redBus.skippedSleeping++; return awake; })
         .sort(compareRegisteredDispatchPriority));
+      for (const id of ids) { redBus.wakeIds.delete(id); redBus.lastDispatchAt.set(id, dispatchNow); redBus.dispatched++; }
       const otherRedDotReady = ids.some(id => id !== 892 && api.isActive(id) && !(redDotFailureQueue.get(id)?.retryAt > Date.now()));
       const quanHungDeferred = Number(redDotWaitQueue.get(892)?.deferOrder) > 0;
       if (!quanHungDeferred || !otherRedDotReady) {
@@ -7952,6 +7990,10 @@ export function initialize() {
       try {
         const confirmedBefore = S.confirmed;
         processPendingAcks(Date.now());
+        // A server ACK is a change event: wake lit handlers for the next
+        // chain step instead of waiting out the rewake window.
+        if (S.confirmed !== confirmedBefore)
+          for (const id of redActive) redBus.wakeIds.add(id);
         if (S.mailEventDue && !dispatchHoldReason()) {
           S.mailEventDue = false;
           pendingStep('mailEvent', S.mail, () => { if (mailModel()?.hasEml) runMail(); });

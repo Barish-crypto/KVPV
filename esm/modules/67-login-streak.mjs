@@ -48,7 +48,7 @@ const own=__captureESMFunction((__esmLocal4=(()=>actor&&actor===String(W._Ba?._r
 
 function tick(){try{
 
-if(!own()||!m()||!r())return;
+if(!S.enabled||!own()||!m()||!r())return;
 
 for(const [key,p]of S.pending){
 if(m().getAwardState?.(p.act,p.id)===2){S.pending.delete(key);S.retries.delete(key);S.confirmed++;}
@@ -86,13 +86,14 @@ S.reason=S.pending.size?'waiting_server_state2_no_retry':'no_ready_milestone';
 __esmLocal5=tick;
 
 
-function stop(){if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
+function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
 __esmLocal7=stop;
 
 
 W.KVPV_LOGIN_STREAK=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal8=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:[...S.pending.values()],allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal9=(()=>({actor,pending:[...S.pending],sent:[...S.sent].slice(-200),retries:[...S.retries].slice(-200),requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 
-S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,2000);tick();
+S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,30000);tick();
+ try{W.KVPV_RED_DOT_BUS?.subscribe?.(()=>{try{tick();}catch(_ ){}});}catch(_ ){} // red-dot-driven wake (Abigail 2026-12-25); 30s timer is resync fallback only
 
 })),""))();
 

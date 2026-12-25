@@ -93,7 +93,8 @@ __esmLocal6=restore;
   }
 __esmLocal7=tick;
 
-  function start(){if(S.timer!==null)return status();S.enabled=true;S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,5000);tick();return status();}
+  function start(){if(S.timer!==null)return status();S.enabled=true;S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,30000);tick();return status();}
+ try{W.KVPV_RED_DOT_BUS?.subscribe?.(()=>{try{tick();}catch(_ ){}});}catch(_ ){} // red-dot-driven wake (Abigail 2026-12-25); 30s timer is resync fallback only
 __esmLocal9=start;
 
   function stop(reason='manual'){S.enabled=false;S.reason=reason;if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}

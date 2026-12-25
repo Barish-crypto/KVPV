@@ -116,7 +116,8 @@ __esmLocal10=stop;
 
 W.KVPV_EIGHT_CHEST=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal11=(()=>({enabled:S.enabled,inside:inside(),reason:S.reason,lastError:S.error,pending:S.pending,clicks:S.clicks,confirmed:S.confirmed,doneToday:S.claimed.has(day()+'/eight-floor9'),npcSelection:'native_nearest_chest_name_verified'}))),"status"),_handoff:__captureESMFunction((__esmLocal12=(()=>({actor,pending:S.pending,claimed:[...S.claimed],clicks:S.clicks,confirmed:S.confirmed}))),"_handoff")});
 
-S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,500);tick();
+S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,30000);tick();
+ try{W.KVPV_RED_DOT_BUS?.subscribe?.(()=>{try{tick();}catch(_ ){}});}catch(_ ){} // red-dot-driven wake (Abigail 2026-12-25); 30s timer is resync fallback only
 
 })),""))();
 
