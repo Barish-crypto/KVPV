@@ -13,7 +13,7 @@ test('guard sizes hold at 360 rounds', () => {
     const m = s.match(new RegExp('const ' + name + '[^=]*=new Set\\(\\[([\\s\\S]*?)\\]\\)'));
     return m ? [...m[1].matchAll(/'[^']+'/g)].length : -1;
   };
-  assert.equal(count('PURCHASE_RPC'), 56);
+  assert.equal(count('PURCHASE_RPC'), 54);
   assert.equal(count('DESTRUCTIVE_RPC'), 65);
 });
 test('scrubber drops howieiteBalance keys', () => {

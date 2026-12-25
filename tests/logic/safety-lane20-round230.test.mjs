@@ -16,7 +16,7 @@ test('230-round guard sizes stay 56/65', () => {
     assert.ok(m, name);
     return (m[1].match(/'[A-Za-z0-9]{4}'/g) || []).length;
   };
-  assert.equal(count('PURCHASE_RPC'), 56);
+  assert.equal(count('PURCHASE_RPC'), 54);
   assert.equal(count('DESTRUCTIVE_RPC'), 65);
 });
 test('scrubber drops ioliteBalance keys', () => {

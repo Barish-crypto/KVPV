@@ -17,7 +17,7 @@ test('guard sizes at round 40', async () => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
   const api = globalThis.KVPV_NO_TOUCH_SCENE;
-  assert.ok(api.purchaseRpc.length >= 56, `purchase ${api.purchaseRpc.length}`);
+  assert.ok(api.purchaseRpc.length >= 54, `purchase ${api.purchaseRpc.length}`);
   assert.ok(api.destructiveRpc.length >= 65, `destructive ${api.destructiveRpc.length}`);
   assert.equal(api.auctionRpc.length, 3);
 });

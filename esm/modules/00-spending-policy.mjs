@@ -20,7 +20,9 @@ export {__esmLocal0 as local_anonymous_5_1_0};
 export {__esmLocal1 as local_canDailyInspireKNB_1};
 export function initialize(){
 
-/* General KNB spending stays disabled. Paid sweeps and KNB inspiration stay off. */
+/* General KNB spending stays disabled (allowKNB:false). Single exception
+ * (Abigail 2026-12-25 16:57): normal daily-trial sweep KNB. KNB
+ * inspiration and one-key AI quick sweep stay off. */
 
 (__captureESMFunction((__esmLocal0=(() => {
 
@@ -29,7 +31,7 @@ export function initialize(){
   // Policy dùng chung. Module tiêu tiền phải đọc object này trước khi gửi.
   // writable:false — phép gán thường không đè được policy/guard; initialize
   // lại (hot-reload) thay qua defineProperty configurable.
-  Object.defineProperty(window,'KVPV_SPENDING_POLICY',{value:Object.freeze({allowKNB:false,
+  Object.defineProperty(window,'KVPV_SPENDING_POLICY',{value:Object.freeze({allowKNB:false,trialSweepKNB:true,
 
     dailyInspireKNBMaps:inspireMaps,
 
@@ -55,7 +57,7 @@ export function initialize(){
           protectedUids:cfg.protectedUids.size}:null};
       // Planner (làn 21) đọc ràng buộc kinh tế tại đây: không việc nào
       // được xếp nếu cần KNB/tiền thật; reset ngày 05:00 giờ server.
-      out.plannerHints={allowKNB:false,freeClaimOnly:true,
+      out.plannerHints={allowKNB:false,trialSweepKNB:true,freeClaimOnly:true,
         noChoiceBoxOpen:true,noFireworksUse:true,dayResetHour:5,
         smeltMaxStage:cfg?.maxStage??null,smeltMaxStar:cfg?.maxStar??null,
         costApis:['getCostMoney','checkCostEnougth','getCostListByIdAndLv','getCostByIdStepAndStar'],
@@ -68,7 +70,7 @@ export function initialize(){
       out.sources=['smelt','itemUse','quickUse','materialReserve','bagOpen']
         .filter(k=>out[k]!==null).length;
       return out;},
-    reason:'No KNB spending. Paid dungeon sweeps and KNB inspiration are off.'}),writable:false,configurable:true});
+    reason:'No KNB spending except normal daily-trial sweep (Abigail 2026-12-25). KNB inspiration and AI quick sweep are off.'}),writable:false,configurable:true});
 
   // Smelt guard (2026-12-14 live session): the game's auto-selected fusion
   // list included Bậc 14 gear and thần thú items. Never trust that list raw.

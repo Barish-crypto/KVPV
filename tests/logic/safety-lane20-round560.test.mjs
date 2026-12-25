@@ -15,7 +15,7 @@ test('560-round summary: central block sizes hold', () => {
     assert.ok(m, name);
     return (m[1].match(/'/g) || []).length / 2;
   };
-  assert.equal(count('PURCHASE_RPC'), 56);
+  assert.equal(count('PURCHASE_RPC'), 54);
   assert.equal(count('DESTRUCTIVE_RPC'), 65);
 });
 test('scrubber drops wairakite19Balance keys', () => {

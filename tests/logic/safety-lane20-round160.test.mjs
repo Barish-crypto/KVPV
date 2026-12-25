@@ -16,7 +16,7 @@ test('central block still 56 purchase + 65 destructive', () => {
     const m = s.match(new RegExp(name + '\\s*=\\s*new Set\\(\\[([\\s\\S]*?)\\]\\)'));
     return m ? (m[1].match(/'[^']+'/g) || []).length : -1;
   };
-  assert.equal(count('PURCHASE_RPC'), 56);
+  assert.equal(count('PURCHASE_RPC'), 54);
   assert.equal(count('DESTRUCTIVE_RPC'), 65);
 });
 

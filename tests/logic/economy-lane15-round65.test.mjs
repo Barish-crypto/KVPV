@@ -10,6 +10,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 test('status exposes planner economy constraints', () => {
   const src = fs.readFileSync(path.join(ROOT,
     'esm/modules/00-spending-policy.mjs'), 'utf8');
-  assert.match(src, /plannerHints=\{allowKNB:false,freeClaimOnly:true/);
+  assert.match(src, /plannerHints=\{allowKNB:false,trialSweepKNB:true,freeClaimOnly:true/);
   assert.match(src, /dayResetHour:5/);
 });

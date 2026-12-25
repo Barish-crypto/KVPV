@@ -12,5 +12,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 test('guardHealth size thresholds current', () => {
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(s, /guardSizes\?\.purchase>=56&&noTouchState\.guardSizes\?\.destructive>=65/);
+  assert.match(s, /guardSizes\?\.purchase>=54&&noTouchState\.guardSizes\?\.destructive>=65/);
 });

@@ -757,6 +757,25 @@ export function initialize(){
   const NO_TOUCH_FEATURES=new Map([
     [219,'than_binh'],[220,'linh_duc'],[221,'thoi_trang'],[222,'linh_ti'],
     [679,'phi_phong'],[24,'linh_thu'],[25,'ngu_thu']]);
+  // Abigail 2026-12-25 16:57: normal daily-trial sweep (swpCpy) is the
+  // ONLY KNB exception -- sweep every trial dungeon. The roster maps
+  // overlap the no-touch systems (Phi Phong 2721, Thu Cuoi 2071, Linh
+  // Thu 2081, Than Binh 2301, Linh Ti 2331, Thoi Trang 2321, Linh Duc
+  // 2311), and the swpCpy wrapper had no trial exception (unlike
+  // rqEtScene), so the sweep button stayed silently locked even after
+  // Tbex/TadH left the purchase block. Sweep-only: entry/upgrade/
+  // breeding in these systems stays no-touch; one-key quick sweep
+  // TBhw (AI assistant) stays purchase-blocked.
+  const DAILY_TRIAL_SWEEP_MAPS=new Set([2051,2061,2721,2071,2081,2301,2331,2321,2311,2341]);
+  function armTrialSweepSpend(map){
+    // Exact-cost token so the spend watchdog excuses the authorized
+    // sweep deduction (bot-sent sweeps have no trusted manual input).
+    let cost=NaN;
+    try{const row=W._Ba?._sst?._ist?.inst?.timesTab?.[map];
+      cost=Number(W._Ba?._B_t?._KLt?.ins?.getNum?.(map,Number(row?.[10]),Number(row?.[7]))?.[0]);}catch(_){}
+    W.__KVPV_DAILY_TRIAL_SWEEP={map:Number(map),
+      cost:Number.isFinite(cost)&&cost>=0?cost:null,until:Date.now()+30000};
+  }
   const NO_TOUCH_SYSTEMS=[
     ['than_binh',/than binh/],['thoi_trang',/thoi trang/],
     ['linh_duc',/linh duc/],['linh_ti',/linh ti\b/],
@@ -1136,15 +1155,26 @@ export function initialize(){
           else spendState.cheerAllowed+=drop;
         }
       }
+      // Authorized daily-trial sweep: exact-cost token armed by the
+      // swpCpy wrapper / 20-daily-trial before sending. Any other KNB
+      // drop (wrong amount, expired, other currency) still halts.
+      let trialSweep=false;
+      if(key==='ingot'){
+        const tok=W.__KVPV_DAILY_TRIAL_SWEEP;
+        if(tok&&Date.now()<Number(tok.until||0)&&tok.cost!=null&&drop===Number(tok.cost)){
+          trialSweep=true;delete W.__KVPV_DAILY_TRIAL_SWEEP;}
+      }
       spendState[key]=after;
       const attr=W.KVPV_ATTRIBUTION;
-      if(manual||dragon){
+      if(manual||dragon||trialSweep){
         const exc=noTouchState.spendExcused??(noTouchState.spendExcused={manualCount:0,manualTotal:0,dragonCount:0,dragonTotal:0});
         if(manual){exc.manualCount++;exc.manualTotal+=drop;}
+        else if(trialSweep){exc.trialSweepCount=(exc.trialSweepCount||0)+1;
+          exc.trialSweepTotal=(exc.trialSweepTotal||0)+drop;}
         else{exc.dragonCount++;exc.dragonTotal+=drop;}
         try{attr?.record?.({kind:'spend.knb_decrease',
-          module:manual?'manual_user':'75-dragon-boat-auto',
-          reason:(manual?'manual_ui_recent':'dragon_alt_cheer_cap')+'_'+key,
+          module:manual?'manual_user':trialSweep?'20-daily-trial':'75-dragon-boat-auto',
+          reason:(manual?'manual_ui_recent':trialSweep?'daily_trial_sweep_authorized':'dragon_alt_cheer_cap')+'_'+key,
           target:String(drop),result:'explained_no_halt',
           before:{[key]:before},after:{[key]:after}});}catch(_){}
         continue;
@@ -1298,8 +1328,11 @@ export function initialize(){
       }
       return {blocked:false,reason:'scene_allowed'};
     },'rqEtScene');
-    noTouchState.installed.swpCpy=wrapNative(controller,'swpCpy',
-      args=>noTouchScene(args[0]),'swpCpy');
+    noTouchState.installed.swpCpy=wrapNative(controller,'swpCpy',args=>{
+      const id=Number(args[0]);
+      if(DAILY_TRIAL_SWEEP_MAPS.has(id)){armTrialSweepSpend(id);
+        return {blocked:false,map:id,reason:'daily_trial_sweep_authorized'};}
+      return noTouchScene(args[0]);},'swpCpy');
     const managers=[W._ft?._Y4n?.ins,
       (typeof _j!=='undefined'?_j?.ins:null),W._j?.ins,W.window_WinMgr];
     // Recomputed from the CURRENT manager instances every install: a
@@ -1426,7 +1459,7 @@ export function initialize(){
       guardHealth:(noTouchState.installed.auctionRpc===true?40:0)+
         (noTouchState.spendWatch?.ingotSeen?20:0)+
         (noTouchState.spendWatch?.xjSeen?20:0)+
-        (noTouchState.guardSizes?.purchase>=56&&noTouchState.guardSizes?.destructive>=65?20:0)})});
+        (noTouchState.guardSizes?.purchase>=54&&noTouchState.guardSizes?.destructive>=65?20:0)})});
   installNoTouchGuard();
   // Periodic inside-check: entry can also arrive via server invite /
   // native replay that never called a wrapped method. 1s poll, exit

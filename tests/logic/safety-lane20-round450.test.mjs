@@ -14,7 +14,7 @@ test('450 rounds: central block sizes hold 56/65', () => {
     const m = s.match(new RegExp('const ' + name + '=new Set\\(\\[([\\s\\S]*?)\\]\\)'));
     return (m[1].match(/'/g) || []).length / 2;
   };
-  assert.equal(count('PURCHASE_RPC'), 56);
+  assert.equal(count('PURCHASE_RPC'), 54);
   assert.equal(count('DESTRUCTIVE_RPC'), 65);
 });
 test('scrubber drops levyne7Balance keys', () => {

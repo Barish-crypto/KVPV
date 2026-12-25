@@ -120,8 +120,26 @@ __esmLocal3=task;
   }
 __esmLocal4=levelGoal;
 
+  // Live 2026-12-25 18:48: quest m1539 Ho Tong Tien Nu (actionId 145,
+  // progress 6/9, 0 escort attempts left today) has NO verified
+  // executor, yet quest-first blocked TQ/Linh Lung/Phu Van and
+  // progression indefinitely with progress frozen >3min. A quest the
+  // bot cannot execute must not block work it can: defer it to the
+  // next daily reset (05:00 VN) and let everything else run. No RPC
+  // is invented for it; when an executor is verified, remove this.
+  function noExecutorQuest(q){
+    return !!q&&(String(q.id)==='1539'||
+      (Number(q.action)===145&&/ho tong tien nu/.test(norm(q.name))));
+  }
+  function nextDailyResetAt(now=Date.now()){
+    // 05:00 Asia/Saigon (UTC+7) strictly after now.
+    const vn=new Date(now+7*3600000);
+    let reset=Date.UTC(vn.getUTCFullYear(),vn.getUTCMonth(),vn.getUTCDate(),5)-7*3600000;
+    if(reset<=now)reset+=86400000;
+    return reset;
+  }
   function hasPriority(){if(!S.enabled||!owned())return false;
-    const q=task();return !!(q&&[0,1,2,3].includes(q.state))||!!__getKVPV9()?.goal?.();
+    const q=task();return !!(q&&[0,1,2,3].includes(q.state)&&!noExecutorQuest(q))||!!__getKVPV9()?.goal?.();
   }
 __esmLocal5=hasPriority;
 
@@ -192,7 +210,7 @@ __esmLocal11=sync;
   // a guessed clear. Empty task row with a live model means no main quest.
   function remainingWork(){
     const at=Date.now(),items=[];
-    const item=(id,label,state,reason)=>items.push({id,label,state,reason,nextAt:null,owner:'quest'});
+    const item=(id,label,state,reason,nextAt=null)=>items.push({id,label,state,reason,nextAt,owner:'quest'});
     const slice=(quality,unknownReason)=>({source:'quest',actor,at,ttlMs:3000,
       enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items});
     if(!S.enabled){item('quest','Nhiệm vụ chính','excluded','manual_off');return slice('ok',null);}
@@ -224,6 +242,9 @@ __esmLocal11=sync;
           /than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu|pho ban linh thu|pho ban thu cuoi|pho server/.test(norm(label))&&
           /pho|server|hu khong|pho ban|thu cuoi|linh thu|ngu thu/.test(norm(label)));
         if(noTouchQuest)item('quest:'+String(row[0]),label,'excluded','no_touch_scene_quest');
+        else if(noExecutorQuest({id:String(row[0]),action,name:label}))
+          item('quest:'+String(row[0]),label,'deferred',
+            'quest_no_verified_executor_wait_next_day',nextDailyResetAt(at));
         else item('quest:'+String(row[0]),label,'actionable',
           goal&&goal.current<goal.target?'quest_level_goal_unmet':'quest_state_'+state);
       }
