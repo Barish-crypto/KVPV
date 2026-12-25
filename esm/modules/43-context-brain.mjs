@@ -580,7 +580,7 @@ __esmLocal1=activity;
    * console.info khi signature đổi hoặc mỗi 30 s. Tắt: contextEngine.enabled
    * (toàn bộ) hoặc heartbeat.setEnabled(false) (chỉ lấy mẫu/log).
    */
-  const contextEngine={enabled:true,heartbeat:true,sampleMs:5000,logMs:30000,maxSamples:60};
+  const contextEngine={enabled:true,heartbeat:true,sampleMs:5000,logMs:60000,minLogMs:20000,maxSamples:60};
   const contextCache={at:0,actor:'',value:null};
   let panelsCache={at:0,actor:'',value:null,firstSeen:{}};
   const heartbeatRing=[];
@@ -653,7 +653,9 @@ __esmLocal1=activity;
       t.present===false?'không có':unk(t.unknownReason||'target_unknown')));
     seg.push('Bản thân: '+(ctx.self.dead===true?'ĐÃ CHẾT':
       ctx.self.hpPct!==null?'HP '+ctx.self.hpPct+'%':'HP '+unk('self_hp_unknown')));
-    seg.push('Vòng: '+(ctx.ring.goal!==null?ctx.ring.goal:unk(ctx.ring.goalReason||'ring_goal_unknown'))+
+    seg.push('Vòng: '+(ctx.ring.goal!==null?ctx.ring.goal:
+      ctx.ring.goalReason==='not_far_ring_scope'?'n/a (ngoài far-ring)':
+      unk(ctx.ring.goalReason||'ring_goal_unknown'))+
       (ctx.ring.distance!==null?' (đang '+Math.round(ctx.ring.distance)+')':''));
     const castSeg=(label,skill,extra)=>{
       if(!skill||skill.unknownReason)return label+' '+unk(skill?.unknownReason||'skill_unknown');
@@ -678,7 +680,7 @@ __esmLocal1=activity;
         // row for this family; print the actual row ids so the live log
         // itself shows which skill ids the game exposes (2026-12-19:
         // Thần Thú/Ngự Thú stuck, ids unknown, console not readable).
-        (/waiting_native_\w+_skills/.test(lane.reason||'')&&Array.isArray(lane.selectorRowIds)?
+        (/waiting_native_\w+_skills|than_thu_no_77xx/.test(lane.reason||'')&&Array.isArray(lane.selectorRowIds)?
           ' · rows['+lane.selectorRowIds.slice(0,16).join(',')+']':''));
     }
     seg.push('Panel: '+(ctx.panels.open?ctx.panels.open.length?ctx.panels.open.join(','):'không mở':
@@ -811,7 +813,10 @@ __esmLocal1=activity;
       goalReason:diag?(diag.ring?.goalReason||null):'skill_package_context_diag_unavailable',
       farRing:diag?diag.ring?.farRing===true:null,distance,
       positioning:diag?diag.positioning===true:null};
-    if(ring.goal===null)miss('ring.goal',ring.goalReason||'ring_goal_unknown');
+    // Outside a far-ring scope there is no ring goal by design (generic boss
+    // map 2101 live 2026-12-25): not missing data, do not flag it.
+    if(ring.goal===null&&ring.goalReason!=='not_far_ring_scope')
+      miss('ring.goal',ring.goalReason||'ring_goal_unknown');
     const skillUnknown=reason=>({lastId:null,lastCastAt:null,reasonNotCast:null,unknownReason:reason});
     let skills;
     if(!diag)skills={basic:skillUnknown('skill_package_context_diag_unavailable'),
@@ -948,7 +953,7 @@ __esmLocal1=activity;
     value.signature=JSON.stringify([map.id,kind,value.activity?.kind,daily.job,
       quest.task?.id||null,target.present,target.id,ring.goal,
       skills.basic.reasonNotCast,skills.tuyetHoc.readyCount??null,
-      skills.tuyetHoc.reasonNotCast,skills.phiPhong.reasonNotCast,
+      String(skills.tuyetHoc.reasonNotCast||'').replace(/_next_\d+ms/,''),skills.phiPhong.reasonNotCast,
       ...COMPANION_KEYS.map(k=>companions[k].reason),
       leases.scene?.owner||null,
       ...Object.values(leases.combatLanes).map(r=>r.owner),
@@ -1315,8 +1320,13 @@ __esmLocal1=activity;
     const cap=Math.max(1,Math.min(600,Number(contextEngine.maxSamples)||60));
     if(heartbeatRing.length>cap)heartbeatRing.splice(0,heartbeatRing.length-cap);
     heartbeatState.samples++;
-    if(ctx.signature!==heartbeatState.lastSignature||
-       at-heartbeatState.lastLogAt>=Math.max(1000,Number(contextEngine.logMs)||30000)){
+    // Live 2026-12-25: signature churn (cooldown ms, lane reasons, panels)
+    // logged ~1 line/s through Chii, costing main-thread + console time.
+    // Change logs are floored at minLogMs; periodic log at logMs. The ring
+    // still samples every sampleMs, so debug history is not lost.
+    if((ctx.signature!==heartbeatState.lastSignature&&
+        at-heartbeatState.lastLogAt>=Math.max(1000,Number(contextEngine.minLogMs)||20000))||
+       at-heartbeatState.lastLogAt>=Math.max(1000,Number(contextEngine.logMs)||60000)){
       heartbeatState.lastSignature=ctx.signature;heartbeatState.lastLogAt=at;
       try{console.info('[KVPV CONTEXT] '+ctx.line);}catch(_){}
     }

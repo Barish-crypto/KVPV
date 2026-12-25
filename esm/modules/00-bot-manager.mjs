@@ -1172,8 +1172,11 @@ function attrRecord(entry={}){
     // still records every event). Spammy scene.request repeats were
     // flooding the console and costing main-thread time.
     const logKey=ev.kind+'|'+(ev.module||'')+'|'+(ev.reason||''); // target excluded: auction_rpc ids are random per call
-    if(!attrLogSeen.has(logKey)||ev.at-attrLogSeen.get(logKey)>=60000){
-      attrLogSeen.set(logKey,ev.at);
+    // Global floor too: many distinct keys each under their own 60s dedupe
+    // still summed to ~1 ATTR line/s live. Ring keeps every event.
+    if((!attrLogSeen.has(logKey)||ev.at-attrLogSeen.get(logKey)>=60000)&&
+       ev.at-(attrLogSeen.get('__last')||0)>=5000){
+      attrLogSeen.set(logKey,ev.at);attrLogSeen.set('__last',ev.at);
       if(attrLogSeen.size>256)for(const k of [...attrLogSeen.keys()].slice(0,128))attrLogSeen.delete(k);
       try{W.console?.info?.('[KVPV ATTR]',ev.kind,ev.module||'native_unknown',ev.reason||'',ev.target||'',ev.result||'');}catch(_){}
     }

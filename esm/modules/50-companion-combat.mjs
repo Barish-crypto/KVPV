@@ -1272,7 +1272,10 @@ __esmLocal17=dispatchRoad;
     // skill families and separate rate lanes now.
     if((key==='ride'||key==='than_thu')&&selector){
       const own=rotateRideSkill(selector,key);
-      if(!own){S.reason='waiting_native_'+key+'_skills';return;}
+      if(!own){S.reason=key==='than_thu'?
+        // 77xx rows live in the player selector, never rideContext (live
+        // rows[3832] only): name that instead of implying a native wait.
+        'than_thu_no_77xx_rows_in_ride_selector':'waiting_native_'+key+'_skills';return;}
       try{
         if(rttRestore===null)rttRestore=selector._rtt;
         selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];

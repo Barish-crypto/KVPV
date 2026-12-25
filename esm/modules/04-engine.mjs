@@ -6946,7 +6946,13 @@ __esmLocal13=status;
     fn.call(owner);return true;
   })),"exitDungeon");
 
-  const log = __captureESMFunction((__esmLocal80=(msg => { if (msg !== lastMsg) console.log('[KVPV V7.5.16]', msg); lastMsg = msg; })),"log");
+  const logSeenAt=new Map();
+  const log = __captureESMFunction((__esmLocal80=(msg => { const at=Date.now();
+    // Start/stop alternation defeated consecutive dedupe live (~1 line/s
+    // with CONTEXT/ATTR); same message at most once a minute.
+    if(msg!==lastMsg&&at-(logSeenAt.get(msg)||0)>=60000){console.log('[KVPV V7.5.16]', msg);logSeenAt.set(msg,at);
+      if(logSeenAt.size>128)for(const k of [...logSeenAt.keys()].slice(0,64))logSeenAt.delete(k);}
+    lastMsg = msg; })),"log");
 
 
 
@@ -31902,7 +31908,13 @@ __esmLocal1794=__captureESMMethod(this,"stop","init");
     };
 
 
-    console.log('[KVPV FAST 926]',out);return out;
+    // status() is polled by monitors; log only on change / once a minute.
+    const fastKey=JSON.stringify([out.running,out.currentJob,out.currentStep,out.scene,out.towerMode]);
+    const fastAt=Date.now();
+    if(fastKey!==W.__KVPV_FAST926_LOG_KEY||fastAt-(W.__KVPV_FAST926_LOG_AT||0)>=60000){
+      W.__KVPV_FAST926_LOG_KEY=fastKey;W.__KVPV_FAST926_LOG_AT=fastAt;
+      console.log('[KVPV FAST 926]',out);}
+    return out;
 
   }
 __esmLocal1798=status;

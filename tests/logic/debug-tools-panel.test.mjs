@@ -112,3 +112,20 @@ test('chii relay transport is CustomEvent, never postMessage echo loop', () => {
     'content script must not postMessage relay frames');
   assert.ok(!/console\.log/.test(relay), 'relay must never log frames');
 });
+
+test('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a outside far-ring', () => {
+  // Live 2026-12-25 11:06 via Chii: ~1 message/s (13->101 in a minute)
+  // from CONTEXT signature churn, ATTR distinct keys, FAST status polls
+  // and Auto Daily start/stop alternation. Ring goal null on generic
+  // boss map 2101 is by design, not missing data.
+  assert.match(src, /logMs:60000,minLogMs:20000/);
+  assert.match(src, /n\/a \(ngoài far-ring\)/);
+  assert.match(src, /ring\.goalReason!=='not_far_ring_scope'/);
+  const bm = fs.readFileSync(path.join(ROOT, 'esm/modules/00-bot-manager.mjs'), 'utf8');
+  assert.match(bm, /attrLogSeen\.get\('__last'\)/);
+  const eng = fs.readFileSync(path.join(ROOT, 'esm/modules/04-engine.mjs'), 'utf8');
+  assert.match(eng, /__KVPV_FAST926_LOG_KEY/);
+  assert.match(eng, /logSeenAt\.get\(msg\)/);
+  const comp = fs.readFileSync(path.join(ROOT, 'esm/modules/50-companion-combat.mjs'), 'utf8');
+  assert.match(comp, /than_thu_no_77xx_rows_in_ride_selector/);
+});
