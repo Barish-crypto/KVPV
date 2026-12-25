@@ -93,3 +93,12 @@ test('holy tag key single stringify', () => {
 test('attr ring splice trim', () => {
   assert.ok(read('00-bot-manager.mjs').includes('attrRing.splice'));
 });
+test('keeper low-hp branch has a real threshold (live 2026-12-25 TQ HP 15%)', () => {
+  const s = read('09-range-keeper310.mjs');
+  assert.ok(s.includes("S.hpPct<=35&&d<hold"));
+  assert.ok(!s.includes("S.hpPct!=null&&d<hold"));
+});
+test('basic310 hp gate yields to far-ring owner before logging stop-cast', () => {
+  const s = read('84-basic310-universal.mjs');
+  assert.ok(s.indexOf('const blocked=priority()') < s.indexOf("S.reason='hp_low_stop_cast'"));
+});

@@ -674,7 +674,12 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
  const hp=role?.property?.get?.('hp');
  if(isArr(hp)&&numOf(hp[1])>0)S.hpPct=numOf(hp[0])*100/numOf(hp[1]);
  const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
- if(S.hpPct!=null&&d<hold){S.reason='low_hp_keep_fighting';return;}
+ // Live 2026-12-25 TQ: this branch fired for ANY hpPct (no threshold), so
+ // whenever the actor drifted inside the ring the keeper refused to walk
+ // back out and the boss kept hitting at close range while HP fell to 15%.
+ // Only a genuinely low HP keeps fighting in place; otherwise fall through
+ // to the radial waypoint that restores the ring.
+ if(S.hpPct!=null&&S.hpPct<=35&&d<hold){S.reason='low_hp_keep_fighting';return;}
  if(absNum(d-hold)<=tol){
   // Old Hit & Run handoff: stop only the remaining path started by our keeper.
   if(ownPath&&ownPath.mover===mover&&ownPath.target===target){

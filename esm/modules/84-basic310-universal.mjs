@@ -113,6 +113,12 @@ function tick(){try{
   releaseCrystalGuard();scheduleTick(100);S.reason='dead';return;
  }
  S.wasDead=false;
+ if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseCrystalGuard();scheduleTick(100);S.reason='manual_ui';return;}
+ // Priority first: on the far ring (Thien Quan/Linh Lung/Phu Van) this module
+ // is not the caster, so its HP gate stopping nothing while logging
+ // hp_low_stop_cast (live 2026-12-25, HP 15%) hid the real owner. The gate
+ // below only speaks when this module would actually cast.
+ const blocked=priority();if(blocked){releaseCrystalGuard();scheduleTick(100);S.hpGateActive=false;S.reason=blocked;return;}
  // HP escape gate: at/below 35% stop casting (and stop approaching) instead
  // of farming until death. Retreat movement stays with HitRun/keeper.
  if(S.hpPct!==null&&S.hpPct<=35){
@@ -121,8 +127,6 @@ function tick(){try{
   releaseCrystalGuard();scheduleTick(100);S.reason='hp_low_stop_cast';return;
  }
  S.hpGateActive=false;
- if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseCrystalGuard();scheduleTick(100);S.reason='manual_ui';return;}
- const blocked=priority();if(blocked){releaseCrystalGuard();scheduleTick(100);S.reason=blocked;return;}
  scheduleTick(16);
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=get(role,'_Het'),selector=get(role,'_Eet'),mover=get(role,'_zet'),target=combat?.target;
  if(crystal&&!installCrystalGuard(combat)){S.reason='crystal_guard_unavailable';return;}

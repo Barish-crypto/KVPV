@@ -6689,7 +6689,7 @@ __esmLocal294=skillNames;
         nextReadyInMs:ST.thNextReadyAt?nonNeg(numOf(ST.thNextReadyAt)-now):0,
         animWait:numOf(ST.thAnimAt)>0,animSkillId:numOr(ST.thAnimId,null),
         cooldownSkips:num0(ST.thCooldownSkips),animationSkips:num0(ST.thAnimationSkips)},
-      phiPhong:{enabled:cloakIllusion.enabled===true,ids:copyList(cloakIllusion.ids),
+      phiPhong:{enabled:cloakIllusion.enabled===true,ids:copyList(refreshCloakIllusion()),
         idsSource:'phi_phong_skillLst_3901_3925',lastId:numOr(ST.lastCloakId,null),
         lastCastAt:numOr(ST.lastCloakAt,null),
         lastAttemptId:numOr(ST.lastCloakAttemptId,null),
