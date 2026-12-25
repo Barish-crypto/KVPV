@@ -73,3 +73,13 @@ test('chii ws relays through extension, status only connected when socket opens'
   assert.equal(manifest.content_scripts[0].js[0], 'chii-relay.js');
   assert.match(manifest.content_scripts[0].matches[0], /play\.choingay\.vn\/1046/);
 });
+
+test('extension stamp covers chii-relay, unverified hint names git pull + chrome://extensions', () => {
+  // Live 2026-12-25 round 3: relay file missing from EXTENSION_FILES meant
+  // a relay-only change would never trigger extension self-reload, and the
+  // panel hint did not name git pull / new-permission check.
+  const ops = fs.readFileSync(path.join(ROOT, 'live/ops-state.cjs'), 'utf8');
+  assert.match(ops, /'edge-addon\/chii-relay\.js'/);
+  assert.match(src, /git pull trong thư mục repo extension/);
+  assert.match(src, /chrome:\/\/extensions/);
+});

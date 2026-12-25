@@ -52,8 +52,12 @@ là đủ, không cần mở console.
    `chii:code_loaded_ws_connecting` = code đã nạp, đang nối;
    `chii:ws_failed` kèm `loi:…` = relay không nối được server (kiểm tra
    `npx chii` còn chạy ở cổng 8080);
-   `chii:code_loaded_ws_unverified` = không thấy relay (extension cũ
-   hoặc tab chưa tải lại) — panel hiện hướng dẫn 1 bước ngay dưới ô URL;
+   `chii:code_loaded_ws_unverified` = không thấy relay (extension cũ,
+   tab chưa tải lại, hoặc Chrome giữ extension chờ chấp nhận quyền
+   loopback mới) — panel hiện hướng dẫn ngay dưới ô URL: chạy `git pull`
+   trong thư mục repo extension, vào `chrome://extensions` kiểm tra cảnh
+   báo quyền mới/lỗi đỏ ở extension KVPV (chấp nhận quyền nếu có), tải
+   lại extension, tải lại tab game, bật lại `DEBUG_TOOLS`;
    `chii:blocked_or_timeout` = nạp code thất bại hẳn.
 
 Kiểm tra trạng thái: `KVPV_DEBUG_TOOLS.status()` trả

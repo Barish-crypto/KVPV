@@ -12,6 +12,7 @@ const EXTENSION_FILES = [
   'edge-addon/core.js',
   'edge-addon/input-click.js',
   'edge-addon/console-bridge.js',
+  'edge-addon/chii-relay.js',
   'edge-addon/popup.html',
   'edge-addon/popup.css',
   'edge-addon/popup.js',

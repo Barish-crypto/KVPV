@@ -2101,7 +2101,7 @@ __esmLocal2=plan;
           if(debugState.enabled&&debugState.chii==='code_loaded_ws_unverified'){
             const hint=W.document.createElement('div');
             hint.style.cssText='margin:0 0 6px;color:#ffb74d';
-            hint.textContent='Chii chưa nối: reload extension KVPV rồi tải lại tab game (relay qua extension), hoặc bấm ổ khóa cạnh địa chỉ trang game → Quyền của trang web → Local Network Access → Cho phép, rồi bật lại DEBUG_TOOLS.';
+            hint.textContent='Chii chưa nối (không thấy relay): chạy git pull trong thư mục repo extension, vào chrome://extensions kiểm tra extension KVPV có cảnh báo quyền mới hoặc lỗi đỏ không (chấp nhận quyền nếu có), bấm tải lại extension, tải lại tab game, rồi bật lại DEBUG_TOOLS. Cách khác: ổ khóa cạnh địa chỉ trang game → Quyền của trang web → Local Network Access → Cho phép.';
             list.append(hint);}
           if(debugState.enabled&&debugState.chii==='ws_failed'){
             const hint=W.document.createElement('div');
