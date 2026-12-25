@@ -11,7 +11,7 @@ const src = readFileSync(path.join(ROOT, 'esm/modules/50-companion-combat.mjs'),
 test('all five companion lanes dispatched with types', () => {
   assert.match(src, /\['pet',2,/);
   assert.match(src, /\['fuwa',9,/);
-  assert.match(src, /\['ride',7,rideOn\],\['than_thu',7,thanThuOn\],\['mansion',12,mansionOn\]/);
+  assert.match(src, /\['ride',7,rideOn\],\['than_thu',4,thanThuOn\],\['mansion',12,mansionOn\]/);
 });
 test('ride/than_thu only cast rows present in _rtt or _wet, never fabricated', () => {
   assert.match(src, /selector\?\._wet/);

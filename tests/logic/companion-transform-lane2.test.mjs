@@ -45,7 +45,7 @@ function cfgRow(targetKind = 0) {
   return row;
 }
 
-function installCompanionWorld({ pet = null, ride = null, mansion = null } = {}) {
+function installCompanionWorld({ pet = null, ride = null, mansion = null, playerSelector = null, playerCalls = null } = {}) {
   timeouts = [];
   intervals = [];
   delete globalThis.KVPV_TRANSFORM10;
@@ -60,11 +60,13 @@ function installCompanionWorld({ pet = null, ride = null, mansion = null } = {})
     inside: () => true,
   };
   const target = entity({ id: 999, type: 1, hp: [1000, 1000], position: { x: 100, y: 0 } });
-  const roleCombat = { target, isValidTarget: () => true };
+  const roleCombat = { target, isValidTarget: () => true, _jh: { isPlaying: false },
+    setTarget(dest) { this.target = dest; }, isValidRange: () => true, isCooldown: () => false,
+    combat(id) { playerCalls?.push(id); return undefined; } };
   const role = entity(
     { id: Number(ACTOR), type: 4, hp: [1000, 1000], position: { x: 0, y: 0 },
       petContext: pet, fuwaContext: null, rideContext: ride, mansionContext: mansion, cloakContext: null },
-    { combat: roleCombat },
+    { combat: roleCombat, ...(playerSelector ? { selector: playerSelector } : {}) },
   );
   globalThis._C = { _Ba: { instance: { getRole: () => role } }, _Mn: { _Cn: { currentID: 3001 } } };
   globalThis._Ba = {
@@ -212,7 +214,8 @@ test('contextDiag shadow-lists unknown native rows without casting them', async 
     selectSkill() { return this._rtt[0][0]; },
   };
   const ride = companionContext(7, selector, calls);
-  const { api } = await initCompanion({ ride });
+  const playerSelector = { _rtt: [[5423, 0, 1300], [8888, 0, 5000], [7704, 0, 5000]], _wet: [], onlyCommon: false, _Tet: -1, selectSkill() { return this._rtt[0][0]; } };
+  const { api } = await initCompanion({ ride, playerSelector });
   api.configure({ pet: false, fuwa: false, ride: true, than_thu: false, mansion: false });
   api.sync(false);
   assert.deepEqual(calls, [5423], 'unknown candidate rows are diagnostic only');
@@ -318,6 +321,24 @@ test('ride lane casts native action-2 rows from rideContext selector', async () 
   assert.deepEqual(diag.ride.candidateRowIds, []);
   assert.equal(diag.ride.noRowsReason, null);
   assert.equal(diag.than_thu.noRowsReason, 'no_rows_for_family');
+});
+
+test('than_thu casts 77xx through the player selector (Abigail 2026-12-25)', async () => {
+  const playerCalls = [];
+  const playerSelector = {
+    _rtt: [[1001, 0, 7000], [7701, 0, 30000]], _wet: [], onlyCommon: false, _Tet: -1,
+    selectSkill() { return this._rtt[0][0]; },
+  };
+  const ride = companionContext(7, { _rtt: [[3832, 0, 30000]], _wet: [], onlyCommon: false, _Tet: -1, selectSkill() { return 3832; } }, []);
+  const { api } = await initCompanion({ ride, playerSelector, playerCalls });
+  api.configure({ pet: false, fuwa: false, ride: false, than_thu: true, mansion: false });
+  api.sync(false);
+  assert.deepEqual(playerCalls, [7701], '77xx must cast via player selector, not rideContext');
+  assert.equal(playerSelector._rtt[0][0], 1001, 'player selector rows restored after cast');
+  const diag = api.contextDiag().lanes;
+  assert.equal(diag.than_thu.type, 4);
+  assert.equal(diag.than_thu.noRowsReason, null);
+  assert.equal(diag.than_thu.lastSkill, 7701);
 });
 
 test('configure is atomic: invalid late field leaves earlier fields unchanged', async () => {

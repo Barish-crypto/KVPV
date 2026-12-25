@@ -417,7 +417,7 @@ export function initialize(){
     const rideOn=forceAll||S.sources.ride!==false;
     const thanThuOn=forceAll||S.sources.than_thu!==false;
     const mansionOn=forceAll||S.sources.mansion!==false||p.mansionFollow===true;
-    const base=[['pet',2,forceAll||S.sources.pet!==false],['fuwa',9,forceAll||S.sources.fuwa!==false],['ride',7,rideOn],['than_thu',7,thanThuOn],['mansion',12,mansionOn]];
+    const base=[['pet',2,forceAll||S.sources.pet!==false],['fuwa',9,forceAll||S.sources.fuwa!==false],['ride',7,rideOn],['than_thu',4,thanThuOn],['mansion',12,mansionOn]];
     const turn=((Number(S.companionTurn)||0)%base.length+base.length)%base.length;
     S.companionTurn=(turn+1)%base.length;
     return [...base.slice(turn),...base.slice(0,turn)];
@@ -1185,8 +1185,12 @@ __esmLocal17=dispatchRoad;
     let diagInRange=null,diagCooldownWaitMs=null;
     try{
 
-    const context=(key==='ride'||key==='than_thu')?prop(role,'rideContext'):(key==='mansion'?prop(role,'mansionContext'):prop(role,key+'Context'));
-    if(key==='ride'||key==='than_thu')setRide(context);else if(key==='mansion')setMansion(context);
+    // Abigail 2026-12-25: Than Thu 77xx casts through the PLAYER selector
+    // (role itself, type 4) - the only place 77xx rows exist. 08 excludes
+    // 77xx from its Tuyet Hoc pool, so this lane is the single 77xx sender;
+    // the scene combat claim below arbitrates against the skill package.
+    const context=key==='than_thu'?role:key==='ride'?prop(role,'rideContext'):(key==='mansion'?prop(role,'mansionContext'):prop(role,key+'Context'));
+    if(key==='ride')setRide(context);else if(key==='mansion')setMansion(context);
 
     if(!context||!live(context)||Number(prop(context,'type'))!==type){S.reason='waiting_native_'+key;return;}
 
@@ -1273,9 +1277,9 @@ __esmLocal17=dispatchRoad;
     if((key==='ride'||key==='than_thu')&&selector){
       const own=rotateRideSkill(selector,key);
       if(!own){S.reason=key==='than_thu'?
-        // 77xx rows live in the player selector, never rideContext (live
-        // rows[3832] only): name that instead of implying a native wait.
-        'than_thu_no_77xx_rows_in_ride_selector':'waiting_native_'+key+'_skills';return;}
+        // 77xx rows live in the player selector; absent there means not
+        // learned / scene-filtered, name that instead of a native wait.
+        'than_thu_no_77xx_rows_in_player_selector':'waiting_native_'+key+'_skills';return;}
       try{
         if(rttRestore===null)rttRestore=selector._rtt;
         selector._rtt=[own.row,...(rttRestore??[]).filter(row=>row!==own.row)];
@@ -1428,12 +1432,12 @@ __esmLocal19=unbind;
   function contextDiag(){
     const lanes={};
     for(const [key,type,ctxKey] of [['pet',2,'petContext'],['fuwa',9,'fuwaContext'],
-        ['ride',7,'rideContext'],['than_thu',7,'rideContext'],['mansion',12,'mansionContext']]){
+        ['ride',7,'rideContext'],['than_thu',4,null],['mansion',12,'mansionContext']]){
       let present=null;
-      try{const ctx=prop(S.role,ctxKey);present=S.role?live(ctx)&&Number(prop(ctx,'type'))===type:null;}
+      try{const ctx=ctxKey?prop(S.role,ctxKey):S.role;present=S.role?live(ctx)&&Number(prop(ctx,'type'))===type:null;}
       catch(_){present=null;}
       let selectorRowIds=null,familyIds=null,candidateRowIds=null;
-      try{const ctx=prop(S.role,ctxKey),sel=component(ctx,'_Eet');
+      try{const ctx=ctxKey?prop(S.role,ctxKey):S.role,sel=component(ctx,'_Eet');
         selectorRowIds=[...new Set([...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].map(r=>Number(r?.[0])).filter(id=>id>0))].slice(0,32);
         familyIds=key==='fuwa'?[...PHUCOA_SKILL_IDS]:key==='ride'?[...RIDE_LANE_SKILL_IDS]:
           key==='than_thu'?[...THAN_THU_SKILL_IDS]:key==='pet'?[8012,4001]:selectorRowIds;
@@ -1744,7 +1748,7 @@ attempts:lanes.reduce((a,k)=>a+Object.values(S.attemptsBySkillByCompanion?.[k]||
 silentLanes:lanes.filter(k=>silentLane(k)),silentCount:lanes.filter(k=>silentLane(k)).length,confirmRate:(()=>{const c=lanes.reduce((a,k)=>a+Object.values(S.skillCastsByCompanion?.[k]||{}).reduce((x,y)=>x+(Number(y)||0),0),0);const t=lanes.reduce((a,k)=>a+Object.values(S.attemptsBySkillByCompanion?.[k]||{}).reduce((x,y)=>x+(Number(y)||0),0),0);return t?Math.round(c/t*1000)/1000:null;})()};})(),
     remainingWork:(()=>{const lanes=['pet','fuwa','ride','than_thu','mansion'];return lanes.map(k=>({key:'companion:'+k,lane:k,kind:'remainingWork',version:1,schema:1,rank:20,state:laneHealthScore(k)>=60&&!silentLane(k)?'ready':'degraded',health:laneHealthScore(k),ev:silentLane(k)?Math.min(2,Math.round(laneHealthScore(k)/10)):Math.round(laneHealthScore(k)/10),durationMs:1000,nextAt:Date.now()+((laneHealthScore(k)>=30&&!silentLane(k))?0:60000),actionable:laneHealthScore(k)>=30&&!silentLane(k),silent:silentLane(k),grade:silentLane(k)?'weak':(laneHealthScore(k)>=60?'ok':'critical'),healthy:!silentLane(k)&&laneHealthScore(k)>=60,owner:'companion'}));})(),
     laneHealth:(()=>{const lanes=['pet','fuwa','ride','than_thu','mansion'].map(k=>[k,laneHealthScore(k)]);const worst=lanes.reduce((a,b)=>b[1]<a[1]?b:a);return {owner:'companion',lane:'companion',kind:'laneHealth',version:1,schema:1,silent:lanes.some(([k])=>silentLane(k)),healthy:worst[1]>=60&&!lanes.some(([k])=>silentLane(k)),grade:lanes.some(([k])=>silentLane(k))?'weak':(worst[1]>=60?'ok':'critical'),worst:worst[0],worstScore:worst[1],silentCount:lanes.filter(([k])=>silentLane(k)).length,avg:Math.round(lanes.reduce((a,b)=>a+b[1],0)/lanes.length)};})(),
-    companions:Object.fromEntries([['pet',2,'petContext'],['fuwa',9,'fuwaContext'],['ride',7,'rideContext'],['than_thu',7,'rideContext'],['mansion',12,'mansionContext']].map(([key,type,ctxKey])=>{const ctx=prop(S.role,ctxKey),sel=component(ctx,'_Eet');const rows=[...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].map(r=>Number(r?.[0])).filter(id=>id>0&&!HOLY_RELIC_NON_CAST.has(id)&&!COMPANION_PASSIVE_NON_CAST.has(id));return [key,{type,present:live(ctx)&&Number(prop(ctx,'type'))===type,enabled:S.sources[key]!==false,casts:S.perCompanion[key]||0,rejected:S.rejectedByCompanion[key]||0,rejectedBySkill:{...S.rejectedBySkillByCompanion[key]},skillStats:Object.fromEntries(Object.entries(S.attemptsBySkillByCompanion[key]).map(([id,attempts])=>{const confirmed=Number(S.skillCastsByCompanion[key]?.[id])||0;return [id,{attempts,confirmed,rate:attempts?Math.round(confirmed/attempts*1000)/1000:null}];})),selectionMismatches:S.selectionMismatchesByCompanion[key]||0,errors:S.errorsByCompanion[key]||0,healthScore:laneHealthScore(key),lastSelectionMismatch:S.lastSelectionMismatchByCompanion[key]?{...S.lastSelectionMismatchByCompanion[key]}:null,lastSkill:S.lastSkillByCompanion[key],reason:S.reasonByCompanion[key],skillIds:[...new Set(rows)].slice(0,32)}];})),
+    companions:Object.fromEntries([['pet',2,'petContext'],['fuwa',9,'fuwaContext'],['ride',7,'rideContext'],['than_thu',4,null],['mansion',12,'mansionContext']].map(([key,type,ctxKey])=>{const ctx=ctxKey?prop(S.role,ctxKey):S.role,sel=component(ctx,'_Eet');const rows=[...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].map(r=>Number(r?.[0])).filter(id=>id>0&&!HOLY_RELIC_NON_CAST.has(id)&&!COMPANION_PASSIVE_NON_CAST.has(id));return [key,{type,present:live(ctx)&&Number(prop(ctx,'type'))===type,enabled:S.sources[key]!==false,casts:S.perCompanion[key]||0,rejected:S.rejectedByCompanion[key]||0,rejectedBySkill:{...S.rejectedBySkillByCompanion[key]},skillStats:Object.fromEntries(Object.entries(S.attemptsBySkillByCompanion[key]).map(([id,attempts])=>{const confirmed=Number(S.skillCastsByCompanion[key]?.[id])||0;return [id,{attempts,confirmed,rate:attempts?Math.round(confirmed/attempts*1000)/1000:null}];})),selectionMismatches:S.selectionMismatchesByCompanion[key]||0,errors:S.errorsByCompanion[key]||0,healthScore:laneHealthScore(key),lastSelectionMismatch:S.lastSelectionMismatchByCompanion[key]?{...S.lastSelectionMismatchByCompanion[key]}:null,lastSkill:S.lastSkillByCompanion[key],reason:S.reasonByCompanion[key],skillIds:[...new Set(rows)].slice(0,32)}];})),
     contexts:['pet','fuwa','ride','mansion'].map(__captureESMFunction((__esmLocal22=(key=>{const ctx=prop(S.role,key+'Context'),sel=component(ctx,'_Eet'),cc=component(ctx,'_Het');return {kind:key,present:live(ctx),target:identity(cc?.target),onlyCommon:sel?.onlyCommon===true,position:actorPosition(ctx),mover:typeof component(ctx,'_zet')?.moveTo==='function',skills:[...(Array.isArray(sel?._rtt)?sel._rtt:[]),...(Array.isArray(sel?._wet)?sel._wet:[])].slice(0,12).map(__captureESMFunction((__esmLocal23=(r=>Array.isArray(r)?r.slice(0,3):[Number(r?.[0])||0])),""))};})),"")),otherCompanions:'independent_native_basics_and_skills'};}
 __esmLocal21=status;
 

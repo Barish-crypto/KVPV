@@ -127,5 +127,5 @@ test('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a outside 
   assert.match(eng, /__KVPV_FAST926_LOG_KEY/);
   assert.match(eng, /logSeenAt\.get\(msg\)/);
   const comp = fs.readFileSync(path.join(ROOT, 'esm/modules/50-companion-combat.mjs'), 'utf8');
-  assert.match(comp, /than_thu_no_77xx_rows_in_ride_selector/);
+  assert.match(comp, /than_thu_no_77xx_rows_in_player_selector/);
 });
