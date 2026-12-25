@@ -3575,10 +3575,10 @@ __esmLocal168=yeuData;
       map:kind === 'tientuyen' ? (ready === states[1] ? 2152 : 2151) : 2164};
   }
 __esmLocal170=timedData;
-  function frontlineRewardBlocked(){try{const m=boss(),reward=_Ba?._XLt?._YLt?.inst;
-    for(const type of [21,68]){const st=m?.getCpSceneStateByType?.(type);const ids=_ft?._q6i?.ins?.getOccAll?.(st?.[8])||[];
-      for(const id of ids)if(window.KVPV_REWARD_GUARD?.check?.(0,reward?.getCfgByid?.(id))?.blocked)return true;}
-  }catch(_){}return false;}
+  // Abigail 2026-12-25: frontline rewards sit on the server unclaimed;
+  // stone ids in the reward table are not client stones and must not
+  // lock entry/sweep. Bag guards protect stones once received.
+  function frontlineRewardBlocked(){return false;}
 
 
 

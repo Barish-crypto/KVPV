@@ -415,9 +415,14 @@ __esmLocal8=attach;
       // Reward-choice popup (choose upgrade stone, default Linh Dực live):
       // never auto-agree; X-close semantics are the user's, claim already
       // committed server-side before the popup appeared.
-      const noTouchChoice=/chon.*da|da.*tu chon|da tang cap/.test(content)||
+      // Abigail 2026-12-25: stones still on the server (sweep/result
+      // reward listing, unclaimed) must be claimable -- only stones
+      // already in the client bag are no-touch. A mere "da tang cap" /
+      // "phi phong" mention in a reward listing is NOT a choice; block
+      // only an actual choose-one decision.
+      const noTouchChoice=/chon.*da|da.*tu chon|tu chon.*da|chon 1|chon mot/.test(content)||
         /(?:than binh|thoi trang|linh duc|linh ti|phi phong|boi duong linh thu|boi duong ngu thu)/.test(content)&&
-        /(?:chon|da|phan thuong|reward|tang cap)/.test(content);
+        /chon/.test(content);
       if(noTouchChoice&&id!==675){rememberSkip('no_touch_reward_choice');continue;}
 
       // Native battle-result family (client): 22 win (_EVn), 23 lose

@@ -142,13 +142,21 @@ test('order follow-up: 16 retry, 43 defer autoPve, 72 settings-before-start/stop
   assert.match(d, /stopEnabledModules/);
 });
 
-test('reward-choice blacklist: week card pre-claim gate, mail, inventory, confirm skip', () => {
+test('server stones claimable, client stones no-touch (Abigail 2026-12-25)', () => {
   const r = mod('01-red-dot-module.mjs');
-  assert.match(r, /no_touch_reward_choice_week_card/);
+  // Server-side unclaimed rewards (week card, mail, frontline) must not
+  // be blanket-locked by stone name; client bag use stays guarded.
+  assert.doesNotMatch(r, /no_touch_reward_choice_week_card/);
+  assert.doesNotMatch(r, /no_touch_reward_choice_mail/);
+  assert.doesNotMatch(r, /frontline_no_touch_reward/);
   assert.match(r, /getCfgById\?\.\(234001\)/);
-  assert.match(r, /no_touch_reward_choice_mail/);
   assert.match(r, /noTouchRewardChoice/);
-  assert.match(mod('22-confirm-popups.mjs'), /no_touch_reward_choice/);
+  assert.match(r, /upgrade_stone_reserved/);
+  assert.match(mod('03-daily-core.mjs'), /function frontlineRewardBlocked\(\)\{return false;\}/);
+  const c = mod('22-confirm-popups.mjs');
+  assert.match(c, /no_touch_reward_choice/);
+  // Mere stone mention in a reward listing is not a choice.
+  assert.doesNotMatch(c, /da\.\*tu chon\|da tang cap/);
 });
 
 test('reward-choice exact ID guard + quick-use/confirm panel blacklist', () => {

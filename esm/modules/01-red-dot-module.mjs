@@ -2940,17 +2940,17 @@ export function initialize() {
       const m = W._Ba?._MJ?._xJ?.ins, r = W._Ba?._MJ?._O0n?.ins, card = m?.getCardInfo?.();
       if (!Array.isArray(card) || typeof m?.hasWeekCard !== 'function' || typeof r?.GetWeekCardReward !== 'function') return { ready: false, reason: 'waiting_week_card_data' };
       const count = Number(card[4] || 0), active = m.hasWeekCard() === true;
-      // Pre-claim reward-choice gate: client panel1243 reward item is
-      // cfg234001[2][0]; live claim opened choose-stone default Linh Dực
-      // and X-close did not undo it. Unknown item/name fails closed.
+      // Abigail 2026-12-25: this reward is still on the server, unclaimed
+      // -- claiming it is receiving, not touching client stones. The
+      // choose-stone popup it may open stays untouched (22-confirm skips
+      // actual choice popups; bag guards block using the box). Do not
+      // blanket-lock the claim by reward name.
       const rewardItemId = Number(W._ft?._gY?.ins?.getCfgById?.(234001)?.[2]?.[0]);
       const rewardName = rewardItemName(rewardItemId);
-      const choiceBlocked = !rewardName || noTouchRewardChoice(rewardName, rewardItemId);
-      return { ready: api.isActive(606) && active && count > 0 && !choiceBlocked,
-        reason: choiceBlocked && count > 0 ? 'no_touch_reward_choice_week_card'
-          : !active ? 'week_card_inactive' : count > 0 ? 'ready' : 'no_accumulated_reward',
+      return { ready: api.isActive(606) && active && count > 0,
+        reason: !active ? 'week_card_inactive' : count > 0 ? 'ready' : 'no_accumulated_reward',
         active, count, rewardItemId: Number.isSafeInteger(rewardItemId) ? rewardItemId : null,
-        rewardName: rewardName || null, excluded: choiceBlocked && count > 0,
+        rewardName: rewardName || null, excluded: false,
         signature: JSON.stringify(card) };
     }
     __esmLocal117 = weekWelfareState;
@@ -4536,8 +4536,11 @@ export function initialize() {
         if (!Array.isArray(row?.[6]) || row[6].length === 0 || (state !== 0 && state !== 1)) continue;
         for (const item of row[6]) {
           const id = Number(item?.[0]), count = Number(item?.[1]) || 0;
-          if (noTouchRewardChoice(rewardItemName(id), id))
-            return { reason: 'no_touch_reward_choice_mail', itemId: id };
+          // Abigail 2026-12-25: mail attachments are server-side unclaimed
+          // stones/items -- claim them into the bag. Once in the client,
+          // inventoryUseExclude + KVPV_ITEM_USE_GUARD keep upgrade stones
+          // and choice boxes untouched. Name-based blanket block here
+          // locked all mail claiming.
           let type = Number(W._et?.getTypeById?.(id));
           if (!Number.isFinite(type) || type <= 0) type = Math.trunc(id / 1e7);
           if (type in needed) needed[type] += type === 11 ? count : 1;
@@ -5487,9 +5490,9 @@ export function initialize() {
       const ready = states.find(__captureESMFunction((__esmLocal296 = (s => s && Number(s[2]) === 2 && Boolean(s[7]))), ""));
       if (!ready || !Number.isFinite(Number(reward?.remainTimes)) || Number(reward.remainTimes) <= 0) { F.reason = 'frontline_not_open_or_no_attempts'; return; }
       const map = ready === states[1] ? 2152 : 2151, entry = W._Ba?._sst?._Cht?.inst;
-      try { const ids = W._ft?._q6i?.ins?.getOccAll?.(ready?.[8]) || [];
-        for (const id of ids) if (W.KVPV_REWARD_GUARD?.check?.(0, reward?.getCfgByid?.(id))?.blocked) { F.reason = 'frontline_no_touch_reward'; return; }
-      } catch (_) {}
+      // Abigail 2026-12-25: frontline rewards are server-side unclaimed;
+      // stone ids in the reward table must not lock event entry. Client
+      // bag guards protect the stones once received.
       if (typeof entry?.rqEtScene !== 'function') { F.reason = 'native_frontline_entry_unavailable'; return; }
       if (W._Ba?._Co?._Mo?.ins?.auto === true) { F.reason = 'waiting_stage_stop'; return; }
       F.pending = { kind: 'enter', key: clock.key, map, at: Date.now() }; F.blocking = true; F.reason = 'waiting_frontline_entry'; S.sent++; F.attempts++;
@@ -8486,8 +8489,7 @@ export function initialize() {
         if (levelUpOff.has(id)) { items.push(rwItem(id, label, 'excluded', 'no_touch', owner)); continue; }
         if (id === 606) {
           const st = weekWelfareState();
-          if (st.excluded) items.push(rwItem(id, label, 'excluded', 'no_touch_reward_choice_week_card', owner));
-          else if (st.ready) items.push(rwItem(id, label, 'actionable', 'week_card_reward_ready', owner));
+          if (st.ready) items.push(rwItem(id, label, 'actionable', 'week_card_reward_ready', owner));
           else items.push(rwItem(id, label, 'unknown', st.reason || 'week_card_unknown', owner));
           continue;
         }
