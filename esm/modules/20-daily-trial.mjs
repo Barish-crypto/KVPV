@@ -4,7 +4,10 @@
  * (2051,2061,2721,2071,2081,2301,2331,2321,2311,2341), không chỉ 2-3 map.
  * Ngoại lệ này chỉ cho vào/đánh phó bản thí luyện; nâng cấp/bồi dưỡng/
  * ảo hoá bảy hệ appearance vẫn no-touch ở các module khác.
- * Không quét trả phí và không cổ vũ bằng KNB. Cổ vũ tiền đồng vẫn được xét.
+ * Abigail 2026-12-25: mở mua hết lượt càn quét thí luyện bằng KNB
+ * (50 KNB/lượt live) theo đường thường; càn quét nhanh/khiêu chiến nhanh
+ * bị cổng AI Trợ Lý thì KHÔNG kích hoạt AI Trợ Lý, bot đi thí luyện thường.
+ * Cổ vũ KNB vẫn tắt, chi tiêu KNB mục khác vẫn cấm.
  * Nút tự cổ vũ KNB của client ở cảnh loại 4 và 10 bị tắt khi đang bật.
  * Poll 1 giây, làm mới sổ 30 giây, timeout vào 25 giây. Vào phó bản đi qua model _sst._ist và rpc _sst._Cht, có lease cảnh.
  * Ưu tiên đầu (Abigail 2026-12-21): rank 6, chỉ dưới sự kiện lớn có giờ
@@ -170,7 +173,7 @@ export function initialize(){
     return false;
   }
 
-  const C={enabled:true,paidSweep:false,pollMs:1000,refreshMs:30000,entryTimeoutMs:25000,sweepTimeoutMs:15000,
+  const C={enabled:true,paidSweep:true,pollMs:1000,refreshMs:30000,entryTimeoutMs:25000,sweepTimeoutMs:15000,
     exitRetryMs:15000,exitMaxTries:6,returnTimeoutMs:60000};
 
   const S={timer:null,pending:previous?.actorId===actor&&previous?.pending?{...previous.pending}:null,phase:previous?.phase??'WAITING',reason:'starting',day:handoff?.day??'',sent:new Set(handoff?.sent??[]),history:[],
@@ -767,8 +770,6 @@ __esmLocal40=hasPriority;
 
     if(!d){S.phase='WAITING';S.reason=firstExcluded?'no_available_challenge:'+firstExcluded.id+':'+firstExcluded.excludeReason:'no_available_challenge_or_affordable_sweep';release();return;}
 
-    if(kind!=='challenge'){S.phase='WAITING';S.reason='paid_sweep_disabled';release();return;}
-
     const native=rpc();if(typeof native?.rqEtScene!=='function'||kind==='sweep'&&typeof native.swpCpy!=='function'){S.reason='missing_native_api';release();return;}
 
     const preflight={state:'clear'};
@@ -778,7 +779,7 @@ __esmLocal40=hasPriority;
 
     const attempt=Number(S.entryAttempts[requestKey]||0)+1;
 
-    note('CHALLENGE-REQUEST',{id:d.id,level:d.level,cost,attempt});
+    note(kind==='sweep'?'SWEEP-REQUEST':'CHALLENGE-REQUEST',{id:d.id,level:d.level,costKNB:cost,confirmedSweepCostKNB:S.confirmedSweepCost,attempt});
 
     // Client rqEtScene returns true only when the request was actually
     // sent; false is a silent native refusal (scene check, fusion tip or
@@ -787,7 +788,7 @@ __esmLocal40=hasPriority;
 
     S.lastEntrySendAt=Date.now();
     W.__KVPV_DAILY_TRIAL_ENTRY={id:d.id,until:Date.now()+30000};
-    try{sentOk=(d.id===2051||d.id===2061)?native.rqEtScene(d.id):native.rqEtScene(d.id,d.level);}
+    try{sentOk=kind==='sweep'?native.swpCpy(d.id)!==false:(d.id===2051||d.id===2061)?native.rqEtScene(d.id):native.rqEtScene(d.id,d.level);if(kind==='sweep')S.sweepRequests++;}
 
     catch(e){sendError=String(e?.message||e);S.lastError=sendError;}
     if(sentOk!==true)delete W.__KVPV_DAILY_TRIAL_ENTRY;
@@ -820,7 +821,7 @@ __esmLocal40=hasPriority;
 
     S.pending={kind,id:d.id,level:d.level,at:Date.now(),entered:false,beforeSweeps:d.sweeps,beforeSpent:d.spentSweeps,cost,key:requestKey,attempt};
 
-    S.phase='WAIT_ENTRY';S.reason='request_sent_not_yet_confirmed';
+    S.phase=kind==='sweep'?'WAIT_SWEEP_ACK':'WAIT_ENTRY';S.reason=kind==='sweep'?'sweep_request_sent_cost_'+cost+'_knb':'request_sent_not_yet_confirmed';
 
   }catch(e){S.lastError=String(e?.message||e);S.reason='error';if(!S.pending)release();}}
 __esmLocal41=tick;
@@ -839,7 +840,7 @@ __esmLocal41=tick;
     nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,firstExcluded:planned.firstExcluded,dungeons,remainingMaps:dungeons.filter(d=>d.remaining>0).length,remainingTotal:dungeons.reduce((a,d)=>a+(Number.isFinite(d.remaining)&&d.remaining>0?d.remaining:0),0),history:S.history.slice(),
 
     allowedMaps:[...ALLOWED_MAPS],forbiddenMaps:[...FORBIDDEN_MAPS],
-    note:'Paid sweep and KNB inspire are off. Daily trial enters every roster map with attempts left (Abigail 2026-12-22); appearance upgrade/breeding stays no-touch elsewhere. Copper inspire can still be used.'};}
+    note:'Paid trial sweep ON (Abigail 2026-12-25, normal path only, no AI assistant activation); KNB inspire off. Daily trial enters every roster map with attempts left (Abigail 2026-12-22); appearance upgrade/breeding stays no-touch elsewhere. Copper inspire can still be used.'};}
 __esmLocal42=status;
 
 

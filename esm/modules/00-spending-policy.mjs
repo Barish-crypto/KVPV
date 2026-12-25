@@ -230,6 +230,14 @@ export function initialize(){
       const label=normName(raw??'');
       if(/(que|hop) diem|diem le|phao (hoa|bong|tet|sang)/.test(label))
         return recordUse({blocked:true,itemId:n,reason:'fireworks_match_reserved'});
+      // Abigail 2026-12-25 stone-accumulation strategy: today's dungeon
+      // stones are saved for tomorrow's accumulation quest (choose the
+      // stone type matching that day, e.g. Phi Phong stones on Phi Phong
+      // day). Upgrade/refine stones are never auto-used same-day through
+      // any path; the red-dot inventory handler already reserved them,
+      // this closes the shared quick-use/bag-opener path too.
+      if(label.includes('da tang cap')||label.includes('da luyen tinh'))
+        return recordUse({blocked:true,itemId:n,reason:'upgrade_stone_reserved_for_accumulation'});
       if(label.includes('tu chon')||label.includes('chon 1')||label.includes('nguyen bao')||label.includes('tien ngoc')||label.includes('knb')||/(qua|goi|hop) nap|the (thang|quy|tuan)|nhan cuoi|ve quay|lenh quay/.test(label)||
         /(hop|tui|ruong|qua|goi|li xi|the|ve|bua|phu|lenh|sach|dan|cam nang)[^a-z]*([a-z]+ )*chon|chon ([a-z]+ )*(hop|tui|ruong|qua|goi|li xi|the|ve|bua|phu|lenh|sach|dan|cam nang)/.test(label))
         return recordUse({blocked:true,itemId:n,reason:'choice_or_ingot_item_needs_decision'});
