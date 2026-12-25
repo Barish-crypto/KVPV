@@ -202,7 +202,7 @@ __esmLocal9=stop;
   // Manual-only (Abigail, 2026-12-21): chỉ phiên overlay Phù Văn (43)
   // mới bật được module này; init/reload/focus/map-radar tự gọi đều tắt.
   function manualSession(){
-    try{return W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kind==='PHU'+'_VAN';}
+    try{return W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kinds?.includes('PHU'+'_VAN');}
     catch(_){return false;}
   }
   function start(){if(!manualSession()){S.enabled=false;S.focusPaused=false;

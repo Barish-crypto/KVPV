@@ -112,15 +112,39 @@ test('source pins: overlay góc trên, 17/25 start chỉ khi có phiên overlay'
   assert.match(ll, /manual_overlay_required/);
   assert.match(ll, /let enabled=false,manualStopped=readOff\(\)/,
     'Linh Lung mặc định tắt, không kế thừa enabled cũ');
-  assert.match(ll, /manualFarStatus\?\.\(\)\?\.kind==='LINH'\+'_LUNG'/);
+  assert.match(ll, /manualFarStatus\?\.\(\)\?\.kinds\?\.includes\('LINH'\+'_LUNG'\)/);
 
   const rune = read('esm/modules/25-rune-boss.mjs');
   assert.match(rune, /const S=\{enabled:false/);
   assert.match(rune, /manual_overlay_required/);
-  assert.match(rune, /manualFarStatus\?\.\(\)\?\.kind==='PHU'\+'_VAN'/);
+  assert.match(rune, /manualFarStatus\?\.\(\)\?\.kinds\?\.includes\('PHU'\+'_VAN'\)/);
   assert.doesNotMatch(rune, /enabled:same\?carry\.enabled:true/,
     'Phù Văn không tự bật lại sau reload');
 
   const pv = read('esm/modules/16-phu-van-th.mjs');
   assert.match(pv, /manualPhu/);
+});
+
+test('Thien Quan 3/3 stack xuyen phien manual Linh Lung (live 2026-12-25 18:53)', () => {
+  globalThis.KVPV_LINHLUNG_TH = { start: () => {}, stop: () => {} };
+  brain.requestFarRing('LINH_LUNG');
+  stageModel.curWare = 3;
+  const gate = brain.farRingGate({ force: true, kind: 'THIEN_QUAN' });
+  assert.equal(gate.allow, true, 'TQ du stack khong bi phien manual chan');
+  assert.equal(gate.reason, 'tu_vuot_stack_ready_over_manual');
+  brain.requestFarRing('LINH_LUNG');
+  stageModel.curWare = 0;
+});
+
+test('Linh Lung va Phu Van giu phien doc lap, khong loai tru nhau', () => {
+  globalThis.KVPV_LINHLUNG_TH = { start: () => {}, stop: () => {} };
+  globalThis.KVPV_RUNE_BOSS = { start: () => {}, stop: () => {} };
+  brain.requestFarRing('LINH_LUNG');
+  brain.requestFarRing('PHU_VAN');
+  assert.deepEqual([...brain.manualFarStatus().kinds].sort(), ['LINH_LUNG','PHU_VAN']);
+  assert.equal(brain.farRingGate({force:true,kind:'LINH_LUNG'}).allow, true);
+  assert.equal(brain.farRingGate({force:true,kind:'PHU_VAN'}).allow, true);
+  brain.requestFarRing('LINH_LUNG');
+  assert.deepEqual(brain.manualFarStatus().kinds, ['PHU_VAN']);
+  brain.requestFarRing('PHU_VAN');
 });

@@ -61,7 +61,7 @@ export function initialize(){
   // overlay (phiên manualFar ở 43). Mọi đường tự động (autoArm trong map,
   // quest-goals, progress-planner, map radar) gọi start() đều bị từ chối.
   function manualSession(){
-    try{return W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kind==='LINH'+'_LUNG';}
+    try{return W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kinds?.includes('LINH'+'_LUNG');}
     catch(_){return false;}
   }
   function questFirstGate(){

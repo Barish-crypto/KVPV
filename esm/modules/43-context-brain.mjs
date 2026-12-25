@@ -1166,25 +1166,32 @@ __esmLocal1=activity;
   // quest clear / đủ 3 stack không còn tự mở hai map này. Thiên Quan giữ
   // nguyên: không cần click, đủ 3 stack tự bấm Tự Vượt, trong map 305.
   // Click lại nút đang active = tắt phiên train tay.
-  const manualFar={kind:'',at:0,until:0};
+  // Live 2026-12-25 18:55: clicking Phu Van reset Linh Lung to
+  // "bam train" and vice versa -- one shared session made the two
+  // trains mutually exclusive. Each kind now holds its own session;
+  // both stay armed, entry runs one map at a time.
+  const manualFar={sessions:{}};
   function manualFarStatus(){
     const now=Date.now();
-    if(manualFar.kind&&now>manualFar.until){manualFar.kind='';manualFar.at=0;manualFar.until=0;}
-    return {kind:manualFar.kind||null,at:manualFar.at||null,
-      until:manualFar.until||null,stack:tuVuotStack()};
+    for(const k of Object.keys(manualFar.sessions))
+      if(now>manualFar.sessions[k].until)delete manualFar.sessions[k];
+    const kinds=Object.keys(manualFar.sessions);
+    const first=kinds[0]?manualFar.sessions[kinds[0]]:null;
+    return {kind:kinds[0]||null,kinds,at:first?.at||null,
+      until:first?.until||null,sessions:manualFar.sessions,stack:tuVuotStack()};
   }
   function requestFarRing(kind){
     kind=String(kind??'');
     if(kind!=='LINH'+'_LUNG'&&kind!=='PHU'+'_VAN')return manualFarStatus();
     const now=Date.now();
-    if(manualFar.kind===kind&&now<=manualFar.until){
-      manualFar.kind='';manualFar.at=0;manualFar.until=0;
+    if(manualFar.sessions[kind]&&now<=manualFar.sessions[kind].until){
+      delete manualFar.sessions[kind];
       try{if(kind==='LINH'+'_LUNG')W.KVPV_LINHLUNG_TH?.stop?.();
         else W.KVPV_RUNE_BOSS?.stop?.();}catch(_){}
       return manualFarStatus();
     }
-    manualFar.kind=kind;manualFar.at=now;manualFar.until=now+600000;
-    try{if(kind==='LINH'+'_LUNG')W.KVPV_LINHLUNG_TH?.start?.({force:true});
+    manualFar.sessions[kind]={at:now,until:now+600000};
+    try{if(kind==='LINH'+'_LUNG')W.KVPV_LINHLUNG_TH?.start?.({force:true,manualOverlay:true});
       else W.KVPV_RUNE_BOSS?.start?.();}catch(_){}
     return manualFarStatus();
   }
@@ -1198,7 +1205,7 @@ __esmLocal1=activity;
         (inside?' · trong map 305':s?.ready?' · Tự Vượt!':' · tự vượt khi đủ 3');
     }
     const name=kind==='LINH'+'_LUNG'?'Linh Lung':'Phù Văn';
-    return name+(inside?' · đang train 305':st.kind===kind?' · đang vào… (bấm tắt)':' · bấm train');
+    return name+(inside?' · đang train 305':st.kinds.includes(kind)?' · đang vào… (bấm tắt)':' · bấm train');
   }
   function overlayTick(){
     try{
@@ -1219,7 +1226,7 @@ __esmLocal1=activity;
             if(kind==='THIEN'+'_QUAN'){
               // Thiên Quan: click chỉ bật lại bộ tự vượt; vào map vẫn chờ
               // đủ 3 stack, trong map keeper giữ vòng 305.
-              try{W.KVPV_TQ_AUTO_CONTROL?.start?.();}catch(_){}
+              try{W.KVPV_TQ_AUTO_CONTROL?.start?.({manual:true});}catch(_){}
             }else requestFarRing(kind);
             overlayTick();
           });
@@ -1230,7 +1237,7 @@ __esmLocal1=activity;
       for(const kind of Object.keys(overlay.buttons)){
         const b=overlay.buttons[kind],label=overlayLabel(kind);
         if(b.textContent!==label)b.textContent=label;
-        const active=manualFarStatus().kind===kind;
+        const active=manualFarStatus().kinds.includes(kind);
         b.style.background=active?'rgba(120,72,0,.92)':'rgba(20,16,8,.82)';
       }
     }catch(_){}
@@ -1245,22 +1252,33 @@ __esmLocal1=activity;
     try{
       const work=remainingWork(options);
       const manual=manualFarStatus();
-      if(manual.kind){
+      if(manual.kinds.length){
         const now=Date.now(),scope=readScope();
         const insideKind=scope.inside===true?(scope.kind||scope.effectiveKind):null;
-        if(insideKind===manual.kind)manualFar.until=now+300000;
+        if(insideKind&&manualFar.sessions[insideKind])
+          manualFar.sessions[insideKind].until=now+300000;
         const want=options?.kind?String(options.kind):null;
-        const base={...work,manualKind:manual.kind,stack:tuVuotStack()};
-        if(want===manual.kind&&(!insideKind||insideKind===manual.kind))
+        // TQ at full stack always passes a manual session; a session
+        // for the wanted kind passes; being inside a far map finishes
+        // that map. Other kinds wait only while actually inside one.
+        if(want==='THIEN'+'_QUAN'&&tuVuotStack()?.ready===true)
+          return {...work,decision:'clear',allow:true,
+            reason:'tu_vuot_stack_ready_over_manual',manualKind:manual.kind,
+            manualKinds:manual.kinds,stack:tuVuotStack(),questFirstReason:work.reason};
+        const base={...work,manualKind:manual.kind,manualKinds:manual.kinds,stack:tuVuotStack()};
+        if(want&&manual.kinds.includes(want)&&(!insideKind||insideKind===want))
           return {...base,decision:'clear',allow:true,
-            reason:'manual_overlay_'+manual.kind.toLowerCase(),
-            questFirstReason:work.reason};
+            reason:'manual_overlay_'+want.toLowerCase(),questFirstReason:work.reason};
         if(insideKind&&want===insideKind)
           return {...base,decision:'clear',allow:true,
             reason:'manual_overlay_finish_current',questFirstReason:work.reason};
-        return {...base,decision:'blocked',allow:false,
-          reason:insideKind&&want===manual.kind?'manual_overlay_wait_exit'
-            :'manual_overlay_'+manual.kind.toLowerCase()+'_active'};
+        if(insideKind&&want)
+          return {...base,decision:'blocked',allow:false,
+            reason:'manual_overlay_wait_exit'};
+        if(!want)return {...base,decision:'blocked',allow:false,
+          reason:'manual_overlay_'+manual.kind.toLowerCase()+'_active'};
+        // Wanted kind has no session and we are not inside: fall
+        // through to manual_overlay_required below.
       }
       // Manual-only (Abigail, 2026-12-21): no overlay session above means
       // Linh Lung / Phù Văn never open on their own — not on quest-first

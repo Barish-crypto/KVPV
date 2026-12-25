@@ -624,8 +624,15 @@ export function initialize(){
     if(gate)pressStageAuto(gate.m,gate.scene,'pressed','pressed');
   }
   const control=Object.freeze({
-    start(){
+    start(options={}){
       requested=true;armTimer();
+      // Live 2026-12-25 18:55: clicking Thien Quan 3/3 changed nothing
+      // for 60s -- a stale entry backoff/pending press from an earlier
+      // failed entry silently ate the click. A manual click is a fresh
+      // order: clear backoff and pending so entry presses now.
+      if(options?.manual===true){autoVuot.loop.entryBackoffUntil=0;
+        autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts=0;
+        autoVuot.lastReason='manual_tq_click';}
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,get distance(){return farStandoffGoal();},heal:false});
       const qf=questFirstGate();
       const scope0=W.KVPV_FAR_SCOPE?.status?.();
