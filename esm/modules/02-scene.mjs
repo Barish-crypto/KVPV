@@ -268,15 +268,23 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
 // names the holder), exit (0) and the native bypass scenes always pass.
 // It never queues/replays a stale entry and adds no new blocking: every
 // decision is one native would have made anyway.
+// Big timed-event entry maps (Abigail 2026-12-25 19:48 live: Vinh Du
+// panel "Vao" clicked twice, no scene change, no error popup -- the
+// entry arbiter silently deferred behind an in-flight farm/train
+// request). Rank-1 events pierce every guard/lease/manual session:
+// known maps here, dynamic maps (Tu La server mapId) via event hold.
+export const BIG_EVENT_ENTRY_MAPS=Object.freeze([2141,2151,2152,2161,2162,2164,2171,2181,2641,3101,3102,7101,8501]);
 export function createSceneEntryArbiter({now=Date.now}={}){
   if(typeof now!=='function')throw new TypeError('Invalid scene entry arbiter options');
-  const BYPASS=new Set([2241,2281]);
+  const BYPASS=new Set([2241,2281,...BIG_EVENT_ENTRY_MAPS]);
   let last=null; // {target,mode,at,inflight}
   const counters={sent:0,deduped:0,deferred:0};
-  function decide(args,currentSceneId=null){
+  function decide(args,currentSceneId=null,opts={}){
     const target=Number(args?.[0]??0),mode=Number(args?.[1]??1);
+    if(opts?.bigEvent===true&&Number.isSafeInteger(target)&&target!==0)
+      return {action:'pass',reason:'big_event_rank1'};
     if(!Number.isSafeInteger(target)||target===0||BYPASS.has(target))
-      return {action:'pass',reason:target===0?'exit':'native_bypass'};
+      return {action:'pass',reason:target===0?'exit':BIG_EVENT_ENTRY_MAPS.includes(target)?'big_event_rank1':'native_bypass'};
     const at=now();
     if(last&&currentSceneId!=null&&Number(currentSceneId)===last.target)
       last.inflight=false; // arrived: native reply cleared the window
@@ -1232,6 +1240,36 @@ export function initialize(){
       verdict.reason+' via '+via+' '+(verdict.map??verdict.feature??verdict.occ??''));}catch(_){}
     return false;
   }
+  const BIG_EVENT_MAP_SET=new Set(BIG_EVENT_ENTRY_MAPS);
+  function bigEventEntry(args){
+    const target=Number(args?.[0]??0);
+    if(!Number.isSafeInteger(target)||target===0)return false;
+    if(BIG_EVENT_MAP_SET.has(target))return true;
+    // Dynamic event maps (Tu La) + any entry while a big-event hold is
+    // live, and the player's own trusted click, are rank-1 entry.
+    try{if(W.KVPV_EVENT_PRIORITY?.hold?.())return true;}catch(_){}
+    const trusted=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
+    return trusted>0&&Date.now()-trusted<15000;
+  }
+  const bigEventRetry=noTouchState.bigEventRetry??(noTouchState.bigEventRetry={});
+  function scheduleBigEventRetry(owner,original,args){
+    const target=Number(args?.[0]??0);
+    if(bigEventRetry[target])return;
+    let attempts=0;
+    const step=()=>{
+      delete bigEventRetry[target];
+      const current=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+      if(current===target||W.__KVPV_UNIVERSAL_HALTED===true||
+         W._Ba?._rJ?._O$?.ins?.isDead===true||attempts>=40)return;
+      attempts++;
+      let result;try{result=original.apply(owner,args);}catch(_){result=false;}
+      if(result===true){sceneEntry.record(args,true);
+        try{log('big-event-entry','scene','retry vao map '+target+' lan '+attempts);}catch(_){}
+        return;}
+      bigEventRetry[target]=W.setTimeout(step,500);
+    };
+    bigEventRetry[target]=W.setTimeout(step,500);
+  }
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our guard already on top needs no
@@ -1260,9 +1298,11 @@ export function initialize(){
           result:gatherVia?'denied_no_touch_chest':'denied_no_touch',before,after:before});}catch(_){}
         return denyNoTouch(verdict,via);}
       if(verdict?.reason==='scene_cfg_name_unknown')noTouchState.unknown++;
+      const isBigEvent=via==='rqEtScene'&&bigEventEntry(args);
       if(via==='rqEtScene'){
         const decision=sceneEntry.decide(args,
-          W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??null);
+          W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??null,
+          {bigEvent:isBigEvent});
         if(decision.action!=='pass'){
           sceneEntry.note(decision.action);
           try{attr?.record?.({kind:'scene.entry_'+decision.action,
@@ -1274,7 +1314,7 @@ export function initialize(){
       if(via==='openByActionId'){
         const decision=panelOpen.decide(args[0],{
           uiLease:W.KVPV_BOT_MANAGER?.holder?.('ui')??null,
-          trustedInputAt:Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0)});
+          trustedInputAt:(()=>{try{if(W.KVPV_EVENT_PRIORITY?.hold?.())return Date.now();}catch(_){}return Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);})()});
         if(decision.action!=='pass'){
           panelOpen.note(decision.action);
           try{attr?.record?.({kind:'panel.open_'+decision.action,
@@ -1285,6 +1325,10 @@ export function initialize(){
       }
       const result=original.apply(this,args);
       if(via==='rqEtScene')sceneEntry.record(args,result);
+      // Native pending gate (_Wot) can still refuse a rank-1 entry that
+      // pierced our arbiter; retry until the window clears so a click
+      // on "Vao" (or the bot's event entry) always lands in-scene.
+      if(isBigEvent&&result===false)scheduleBigEventRetry(this,original,args);
       if(via==='openByActionId')panelOpen.record(args[0]);
       try{attr?.record?.({kind:via==='openByActionId'?'panel.open':gatherVia?'gather.request':'scene.request',
         reason:attr.current?.()?.reason||via,target:String(args[1]??args[0]??''),
@@ -1509,6 +1553,8 @@ export function initialize(){
   function entryDecision(map){
     installNoTouchGuard();
     if(map===undefined)return {allow:true,reason:'no_target'};
+    if(BIG_EVENT_MAP_SET.has(Number(map)))
+      return {allow:true,reason:'big_event_rank1',map:Number(map)};
     const verdict=noTouchScene(map);
     return {allow:!verdict.blocked,reason:verdict.reason,...verdict};
   }
@@ -1844,7 +1890,7 @@ export function initialize(){
       return {...base,action:'recover_pending',reason:'native_pending_stuck'};
     if(targetMap!==undefined&&Number(targetMap)===base.map)
       return {...base,action:'stay',reason:'already_on_map',target:base.map};
-    if(targetMap!==undefined&&base.nativePending)
+    if(targetMap!==undefined&&base.nativePending&&!BIG_EVENT_MAP_SET.has(Number(targetMap)))
       return {...base,action:'wait',target:Number(targetMap)||null,
         reason:base.nativeLastTarget&&base.nativeLastTarget!==Number(targetMap)?'native_pending_other_target':'native_pending'};
     if(targetMap!==undefined){
