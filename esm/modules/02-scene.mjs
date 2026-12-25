@@ -870,14 +870,18 @@ export function initialize(){
     // freshStoreHome Tqjz is ingot-checked in the client and
     // refreshFairy TzAn answers goldNotEnghAlert, so both are priced;
     // refreshMonsterNow TrWk, onRrefreshCardNow TWDB, resetEnterCD
-    // TucS, c2sSweep Tbex, onCopySweep TadH, c2sStartLottery ToKM,
+    // TucS, c2sStartLottery ToKM,
+    // Abigail 2026-12-25: c2sSweep Tbex + onCopySweep TadH REMOVED from
+    // this block -- normal daily-trial sweep (50 KNB/turn, balance 130k)
+    // is authorized, guard was locking the sweep button. One-key quick
+    // sweep TBhw stays blocked (AI assistant gate, not activated).
     // c2sRollGoldDice TypY, c2sRollDice TMAq, DoFightLuckyDraw TrkF,
     // FightLuckyDrawNextLoop TzoH, hundredXunBao Tucv (100-draw),
     // c2sOpenEgg Ttrq (egg panel close auto-opens all), withdrawCash
     // TuKu and exchangeCashRedPacket T0zT (real money), ExchangeCdkey
     // TMAQ. ShOper/ZhOper stay allowed: material progression verified
     // in client (item-count cost, no premium currency).
-    'Tqjz','TzAn','TrWk','TWDB','TucS','Tbex','TadH','ToKM','TypY','TMAq','TrkF','TzoH','Tucv','Ttrq','TuKu','T0zT','TMAQ',
+    'Tqjz','TzAn','TrWk','TWDB','TucS','ToKM','TypY','TMAq','TrkF','TzoH','Tucv','Ttrq','TuKu','T0zT','TMAQ',
     // Round 10 (lane 20): oneKeySwpSlCp TBhw, KNB paid sweep
     // (client checks ingot >= cost before sending).
     'TBhw',

@@ -23,8 +23,7 @@ const ROUND2_PURCHASE = [
   'TrWk', // refreshMonsterNow
   'TWDB', // onRrefreshCardNow
   'TucS', // resetEnterCD
-  'Tbex', // c2sSweep
-  'TadH', // onCopySweep
+  // Tbex/TadH normal trial sweep opened by Abigail 2026-12-25
   'ToKM', // c2sStartLottery
   'TypY', // c2sRollGoldDice
   'TMAq', // c2sRollDice (consumes event item)
