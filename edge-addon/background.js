@@ -339,7 +339,7 @@ async function maybeExtensionReload(stamp){
   const storedState=await chrome.storage.local.get(['kvpvExtensionStamp','kvpvExtensionReloadAt']);
   const stored=String(storedState.kvpvExtensionStamp||'').trim().toLowerCase();
   const sinceReload=Date.now()-(storedState.kvpvExtensionReloadAt||0);
-  if(stored&&stored!==stamp&&sinceReload>=0&&sinceReload<60000){
+  if(stored&&stored!==stamp&&sinceReload>=0&&sinceReload<10000){
     pendingExtensionStamp=stamp;
     if(extensionReloadTimer===null)extensionReloadTimer=setTimeout(()=>{extensionReloadTimer=null;const s=pendingExtensionStamp;pendingExtensionStamp=null;void maybeExtensionReload(s);},5000);
     return;

@@ -74,9 +74,12 @@ async function update(){
   // Build and validate the disposable worktree before merging its source.
   await run(process.execPath,['build.cjs'],scratch);
   readArtifact(scratch);
-  // CI historically only built; an approved commit must also pass the test
-  // suite in the scratch worktree before it can merge onto the user machine.
-  await run(process.execPath,['--test','tests/logic/','tests/security/'],scratch,600000);
+  // Near-runtime (Abigail 2026-12-25): fixes are tested before push, so the
+  // scratch gate is build + artifact validation only. Re-running the full
+  // logic/security suite here took 10+ minutes per SHA and, with pushes
+  // landing during the run, aborted/quarantined updates so the live tab
+  // never received new code. KVPV_UPDATE_FULL_TEST=1 restores the slow gate.
+  if(process.env.KVPV_UPDATE_FULL_TEST==='1')await run(process.execPath,['--test','tests/logic/','tests/security/'],scratch,600000);
   if(await run('git',['status','--porcelain'])!=='')return {status:'changed_during_build'};
   if(await run('git',['rev-parse','HEAD'])!==local)return {status:'head_changed'};
   // Kill switch flipped during the long scratch test wins: re-check

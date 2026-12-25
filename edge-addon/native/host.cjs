@@ -201,7 +201,8 @@ function cleanStaleTmp(){try{for(const f of fs.readdirSync(path.join(root,'.kvpv
 function start(){cleanStaleTmp();if(active){if(current&&!building)emitFull();return;}active=true;hostStartAt=Date.now();hostBootMs=null;repairHostManifestFile();repairRegistry();repairNodePath();
 
  watchers=AUTO_REBUILD_ON_FILE_CHANGE?watchSources(root,changed):[];
- updateTimer=setInterval(checkGit,300000);setTimeout(checkGit,15000);relayTimer=setInterval(()=>{try{
+ updateTimer=setInterval(checkGit,30000);setTimeout(checkGit,5000); // near-runtime: Abigail 2026-12-25 thao tác gần như phải là runtime
+ relayTimer=setInterval(()=>{try{
   /* Path A (git-sync poller) merges+builds on disk without telling the host.
      Poll the disk MANIFEST: a new disk build must reach the running tab. */
   emitExtensionStamp();
