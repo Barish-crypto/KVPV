@@ -518,7 +518,8 @@ function shadowRemainingWork(remaining, options = {}) {
   const estimates = options.estimates && typeof options.estimates === 'object'
     ? options.estimates : {};
   // Full all-P1 rank bands by source: safety/context 0, big timed
-  // event/boss/Thien Quan 1, smelt 2, daily trial 6, timed/popup 10,
+  // event/boss/Thien Quan 1, smelt 2, EXP daily dungeon 3 (Abigail
+  // 2026-12-26: exp pb ngay len tren luon), daily trial 6, timed/popup 10,
   // cast 20, quest/daily 30, red-dot/mail 35, farm 40, supervisors 45.
   // Event-first is global (Abigail 2026-12-24): a big timed event
   // always precedes smelt here, in arbitrateWork and in
@@ -526,6 +527,7 @@ function shadowRemainingWork(remaining, options = {}) {
   // lilian (Lịch Luyện rewards) stays daily band 30; its items carry
   // their own rank which shadowRemainingWork honors first.
   const rankBySource = {daily_trial: 6, trial: 6, smelt_bag_full: 2, smelt: 2,
+    exp: 3, exp_daily: 3,
     quest: 30, daily: 30, parallel: 30, lilian: 30,
     context: 0, safety: 0, event: 1, boss: 1, thien_quan: 1,
     timed: 10, popup: 10, cast: 20,
@@ -579,6 +581,7 @@ function shadowRemainingWork(remaining, options = {}) {
       // owner opinion; a stale owner rank must not invert them.
       const jobRank = ['event', 'boss', 'thien_quan'].includes(source) ? 1
         : ['smelt', 'smelt_bag_full'].includes(source) ? 2
+        : (['exp', 'exp_daily'].includes(source) || ['exp', 'exp_daily'].includes(id)) ? 3
         : (typeof rawRank === 'number' && Number.isFinite(rawRank))
         ? Math.max(0, Math.min(50, rawRank)) : (rankBySource[source] ?? 50);
       jobs.push({
@@ -624,7 +627,7 @@ function shadowRemainingWork(remaining, options = {}) {
 // pull a progressing bot off its bai. No target, or >=30s without
 // progress, yields/rest as before. Panel/user-UI pause in place (user
 // owns the screen) but do not count as leaving the spot.
-const FARM_SIGNAL_RANK={event:1,daily_trial:6,smelt:2,smelt_bag_full:2,quest:30,daily:30,scene_lease:30,
+const FARM_SIGNAL_RANK={event:1,daily_trial:6,smelt:2,smelt_bag_full:2,exp:3,exp_daily:3,quest:30,daily:30,scene_lease:30,
   beast_reward:30,red_dot:35,beast_eta:45,team_eta:45,ui_lease:50,
   farm_rest:40,panel:0,user_ui:0};
 let plannerLive={decisions:0,holds:0,yields:0,last:null,holdBySignal:{}};
@@ -637,7 +640,7 @@ function arbitrateWork(input={}){
   const rank=FARM_SIGNAL_RANK[signal]??50;
   // Far-ring timed content (Thien Quan inside, casting, progressing)
   // passes its real rank (5) so daily30/red-dot35 cannot pull it out.
-  const KIND_RANK={thien_quan:1,event:1,boss:1,daily_trial:6,smelt:2,smelt_bag_full:2,pair:30,farm:40};
+  const KIND_RANK={thien_quan:1,event:1,boss:1,daily_trial:6,smelt:2,smelt_bag_full:2,exp:3,exp_daily:3,pair:30,farm:40};
   const currentRank=Number.isFinite(Number(input.currentRank))?clampInt(input.currentRank,0,50,40):(KIND_RANK[String(input.currentKind??'')]??40);
   let action,reason;
   if(!signal){action='hold';reason='no_candidate_work';}
@@ -740,7 +743,7 @@ function contextSummary(ctx={}){try{
   // Event-first global, same bands as arbitrateWork/shadow: big
   // timed event/boss/Thien Quan 1 < smelt 2, whatever rank the
   // owner item carries.
-  const workRank=w=>{const k=String(w?.source??w?.id??'').trim().toLowerCase();return ['event','boss','thien_quan'].includes(k)?1:['smelt','smelt_bag_full'].includes(k)?2:Number.isFinite(w?.rank)?Math.max(0,Math.min(50,w.rank)):50;};
+  const workRank=w=>{const k=String(w?.source??w?.id??'').trim().toLowerCase();const i=String(w?.id??'').trim().toLowerCase();return ['event','boss','thien_quan'].includes(k)?1:['smelt','smelt_bag_full'].includes(k)?2:(['exp','exp_daily'].includes(k)||['exp','exp_daily'].includes(i))?3:Number.isFinite(w?.rank)?Math.max(0,Math.min(50,w.rank)):50;};
   const next=[...actionable].sort((a,b)=>(workRank(a)-workRank(b))||(Number.isFinite(b.ev)?b.ev:0)-(Number.isFinite(a.ev)?a.ev:0))[0]||null;
   return {layers:[...CONTEXT_LAYERS],layerCount:CONTEXT_LAYERS.length,present,presentCount:present.length,missing,missingCount:missing.length,complete:missing.length===0,coverage:Math.round(present.length/CONTEXT_LAYERS.length*100)/100,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',ageMs:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:null,stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?(ctx.now-ctx.capturedAt<0||ctx.now-ctx.capturedAt>60000):null,actionableCount:actionable.length,waitingCount:work.filter(w=>w.actionable===false).length,evTotal:Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100,learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null,trust:(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low',
     next:next?{id:next.id??null,rank:workRank(next),ev:next.ev??null}:null,

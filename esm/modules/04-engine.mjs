@@ -13464,36 +13464,7 @@ __esmLocal293=dispatchFixedWindowV102;
 
     
 
-    if (C.redFirst && t >= redGate.retryAfter) {
-
-      if (t>=redGate.cachedUntil) {
-
-        redGate.active=__getKVPV93()?.hasReadyClaims?.() === true;
-
-        redGate.cachedUntil=t+5000;
-
-      }
-
-      if (redGate.active) {
-
-        if (!redGate.holdFrom) redGate.holdFrom = t;
-
-        if (t - redGate.holdFrom < 90000) {
-
-          log('🎁 Ưu tiên nhận thưởng có sẵn (Tiên Vị/Tiên Phủ)');
-
-          return;
-
-        }
-
-        redGate.holdFrom = 0;
-
-        redGate.retryAfter = t + 60000;
-
-      } else redGate.holdFrom = 0;
-
-    }
-
+    
 
 
     
@@ -13537,14 +13508,7 @@ __esmLocal293=dispatchFixedWindowV102;
 
     
 
-    if(C.enableTuyetHoc && t>=due.tuyethoc && !blocked('tuyethoc')) {
-
-      due.tuyethoc=t+C.tuyetHocCheckMs;
-
-      if(startTuyetHoc())return;
-
-    }
-
+    
 
 
     
@@ -13559,7 +13523,7 @@ __esmLocal293=dispatchFixedWindowV102;
 
     }
 
-    // 2. EXP
+    // EXP pb ngay (rank 3, sau dung luyen rank 2)
 
     if (C.enableExp && t >= due.exp && !blocked('exp')) {
 
@@ -13590,6 +13554,46 @@ __esmLocal293=dispatchFixedWindowV102;
       }
 
     }
+    // EXP pb ngay rank 3 (Abigail 2026-12-26): smelt 2 -> EXP 3 ->
+    // red-dot claim gate/tuyet hoc/daily con lai. Pair flow giu nguyen.
+    if (C.redFirst && t >= redGate.retryAfter) {
+
+      if (t>=redGate.cachedUntil) {
+
+        redGate.active=__getKVPV93()?.hasReadyClaims?.() === true;
+
+        redGate.cachedUntil=t+5000;
+
+      }
+
+      if (redGate.active) {
+
+        if (!redGate.holdFrom) redGate.holdFrom = t;
+
+        if (t - redGate.holdFrom < 90000) {
+
+          log('🎁 Ưu tiên nhận thưởng có sẵn (Tiên Vị/Tiên Phủ)');
+
+          return;
+
+        }
+
+        redGate.holdFrom = 0;
+
+        redGate.retryAfter = t + 60000;
+
+      } else redGate.holdFrom = 0;
+
+    }
+
+    if(C.enableTuyetHoc && t>=due.tuyethoc && !blocked('tuyethoc')) {
+
+      due.tuyethoc=t+C.tuyetHocCheckMs;
+
+      if(startTuyetHoc())return;
+
+    }
+
 
     
 

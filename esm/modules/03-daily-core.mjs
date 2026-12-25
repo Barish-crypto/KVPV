@@ -4755,22 +4755,7 @@ __esmLocal242=dispatchFixedWindowV102;
     if(inMission())return;
     
     
-    if (C.redFirst && t >= redGate.retryAfter) {
-      if (t>=redGate.cachedUntil) {
-        redGate.active=__getKVPV11()?.hasReadyClaims?.() === true;
-        redGate.cachedUntil=t+5000;
-      }
-      if (redGate.active) {
-        if (!redGate.holdFrom) redGate.holdFrom = t;
-        if (t - redGate.holdFrom < 90000) {
-          log('🎁 Ưu tiên nhận thưởng có sẵn (Tiên Vị/Tiên Phủ)');
-          return;
-        }
-        redGate.holdFrom = 0;
-        redGate.retryAfter = t + 60000;
-      } else redGate.holdFrom = 0;
-    }
-
+    
     
     // event reservations, Tien Duyen, Tinh Than, BEFORE slow routine jobs.
     // Uses EXISTING tuVuotIdle(): no raw RPC, no extra attempts and retains
@@ -4791,18 +4776,14 @@ __esmLocal242=dispatchFixedWindowV102;
     }
 
     
-    if(C.enableTuyetHoc && t>=due.tuyethoc && !blocked('tuyethoc')) {
-      due.tuyethoc=t+C.tuyetHocCheckMs;
-      if(startTuyetHoc())return;
-    }
-
+    
     
     const b = smeltData();
     if (t >= due.smelt && !blocked('smelt')) {
       due.smelt = t + C.smeltMs;
       if (startSmelt(b)) return;
     }
-    // 2. EXP
+    // EXP pb ngay (rank 3, sau dung luyen rank 2)
     if (C.enableExp && t >= due.exp && !blocked('exp')) {
       due.exp = t + C.expMs;
       const s = expData();
@@ -4818,6 +4799,29 @@ __esmLocal242=dispatchFixedWindowV102;
         log(`⚡ EXP 4 ACC tao phong; con ${s.n} luot, cho 3 clone`); return;
       }
     }
+    // EXP pb ngay rank 3 (Abigail 2026-12-26): smelt 2 -> EXP 3 ->
+    // red-dot claim gate/tuyet hoc/daily con lai. Pair flow giu nguyen.
+    if (C.redFirst && t >= redGate.retryAfter) {
+      if (t>=redGate.cachedUntil) {
+        redGate.active=__getKVPV11()?.hasReadyClaims?.() === true;
+        redGate.cachedUntil=t+5000;
+      }
+      if (redGate.active) {
+        if (!redGate.holdFrom) redGate.holdFrom = t;
+        if (t - redGate.holdFrom < 90000) {
+          log('🎁 Ưu tiên nhận thưởng có sẵn (Tiên Vị/Tiên Phủ)');
+          return;
+        }
+        redGate.holdFrom = 0;
+        redGate.retryAfter = t + 60000;
+      } else redGate.holdFrom = 0;
+    }
+
+    if(C.enableTuyetHoc && t>=due.tuyethoc && !blocked('tuyethoc')) {
+      due.tuyethoc=t+C.tuyetHocCheckMs;
+      if(startTuyetHoc())return;
+    }
+
     
     
     if (C.enableCrystal && t>=due.crystal && !blocked('crystal')) {
@@ -5233,7 +5237,7 @@ __esmLocal271=reset;
         const learned=learnedDuration.get(id);if(learned)durationMs=Math.min(Math.max(learned.ms,60000),durationMs*1.5);
         const sr=successRate.get(id);if(sr)ev=Math.round(ev*(0.5+0.5*sr.rate)*10)/10;
         const releaseAt=nextAt??at,deadlineAt=at+Math.max(0,endMinute-minute)*60000,slackMs=Math.round(deadlineAt-releaseAt-durationMs);
-        return {rank:slots?5:30,releaseAt,deadlineAt,slackMs,feasible:slackMs>=0,durationMs:Math.round(durationMs),durationSamples:learned?.n||0,ev,successRate:sr?Math.round(sr.rate*100)/100:null,successSamples:sr?.n||0};};
+        return {rank:id==='exp'?3:slots?5:30,releaseAt,deadlineAt,slackMs,feasible:slackMs>=0,durationMs:Math.round(durationMs),durationSamples:learned?.n||0,ev,successRate:sr?Math.round(sr.rate*100)/100:null,successSamples:sr?.n||0};};
       items.push({id,label,state,reason,nextAt,owner:'daily',...plan()});};
     const slice=(quality,unknownReason)=>({source:'daily',actor,at,ttlMs:3000,
       enabled:true,manualOff:false,quality,unknownReason,items});
