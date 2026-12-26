@@ -85,7 +85,7 @@ export function initialize(){
     // "exit" per real departure from a TQ instance, one "enter" per accepted
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
-    loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},
+    loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,pendingEntryMap:0,entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},flip:{last:null,times:[],until:0,trips:0},
     autoLatch:{key:'',since:0,at:0,clears:0},tqStall:{key:'',bestHp:null,progressAt:0,at:0,recovers:0,softAt:0,castRecovers:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -531,6 +531,41 @@ export function initialize(){
     // Linh Lung/Phu Van, so farm map-hopping cannot re-land the
     // actor on a stage map between exit and direct entry.
     W.__KVPV_TQ_MANUAL_FREEZE_UNTIL=autoVuot.manualForceUntil;}
+  // One pending-entry owner: every press/direct publishes UNTIL plus
+  // FROM (the map it was sent from) together, every clear drops both.
+  // 00-thienquan-scope entry_press proof requires current!==FROM, so
+  // a refused press standing on its origin map can never read inside
+  // (live 2026-12-26 10:14 overlay/scene dien dao qua lai).
+  function setEntryPending(scope){
+    autoVuot.loop.pendingEntryAt=Date.now();
+    autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
+    W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
+    W.__KVPV_TQ_ENTRY_PENDING_FROM=autoVuot.loop.pendingEntryMap;}
+  function clearEntryPending(){
+    autoVuot.loop.pendingEntryAt=0;
+    W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;
+    W.__KVPV_TQ_ENTRY_PENDING_FROM=0;}
+  // Inside-flip circuit breaker: verified-inside flipping >=4 times in
+  // 30s is two owners (entry vs exit/maintain, or a false proof)
+  // fighting over the actor. Stop entry/exit for 60s -- one owner,
+  // hysteresis -- instead of dien dao qua lai; maintain inside a
+  // verified stage keeps running, a manual overlay click is a fresh
+  // order and resets the breaker in start().
+  function noteInsideFlip(scope){
+    const now=Date.now(),inside=verifiedInsideTQ(scope),F=autoVuot.flip;
+    if(F.last!==null&&F.last!==inside){
+      F.times=F.times.filter(t=>now-t<30000);F.times.push(now);
+      if(F.times.length>=4&&now>=F.until){
+        F.until=now+60000;F.trips++;F.times=[];
+        autoVuot.loop.entryBackoffUntil=Math.max(autoVuot.loop.entryBackoffUntil,F.until);
+        clearEntryPending();
+        autoVuot.manualForceUntil=0;publishManualForce();
+        autoVuot.manualRetryExitFirst=false;autoVuot.manualDirectNext=false;
+        autoVuot.manualGiveUpReason='tq_inside_flip_guard_backoff';
+        autoVuot.lastReason='tq_inside_flip_guard_backoff';
+        try{console?.warn?.('[KVPV TQ] inside flip guard: entry/exit paused 60s');}catch(_){}}}
+    F.last=inside;
+    return now<F.until;}
   // Abigail 2026-12-26 09:56: "no la tu vuot do, dung co vao panel
   // nay nua, dong lai di" -- Thien Quan is Tu Vuot (auto challenge /
   // direct entry); the native fc46 panel is never an entry path.
@@ -560,7 +595,7 @@ export function initialize(){
     // Preserve the named reject cond: exit-first/direct routing in
     // the same tick overwrites lastReason/lastDeny, and the live
     // give-up was the only place still_foreign ever surfaced.
-    autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;
+    clearEntryPending();
     autoVuot.entryArmed=false;
     if(Date.now()>=autoVuot.manualForceUntil){
       autoVuot.loop.entryBackoffUntil=Date.now()+30000;
@@ -812,6 +847,7 @@ export function initialize(){
     if((scope?.inside===true||FAR_SCOPES.includes(String(scope?.kind??'')))&&!manualForce)return false;
     if(autoVuot.loop.pendingEntryAt){autoVuot.lastReason='entry_pending';return false;}
     if(Date.now()<autoVuot.loop.entryBackoffUntil){autoVuot.lastReason='entry_backoff';return false;}
+    if(Date.now()<autoVuot.flip.until){autoVuot.lastReason='tq_inside_flip_guard_backoff';return false;}
     // Press only from verified common/non-mission. A manual press
     // inside a foreign instance is refused silently by the client;
     // route back through exit-first instead of sending it.
@@ -945,22 +981,26 @@ export function initialize(){
       // not resurrect awaiting_map_change after it (live 10:05).
       autoVuot.manualExit.awaitingSince=0;
       autoVuot.manualDirectEntries++;autoVuot.manualForceAttempts++;
-      autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();
-      autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
-      autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
+      autoVuot.loop.enters++;setEntryPending(scope);
+      autoVuot.loop.lastAt=Date.now();
       autoVuot.lastReason='manual_tq_direct_entry_sent:'+autoVuot.manualDirectArgs+
         (futileStage?':from_futile_stage:'+liveMapId(scope):'');
       return true;
     }
     if(!pressStageAuto(gate.m,gate.scene,'entries',manualForce?'manual_tq_force_entry_press_sent':'entry_pressed',true))return false;
     if(manualForce)autoVuot.manualForceAttempts++;
-    autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
+    autoVuot.loop.enters++;setEntryPending(scope);autoVuot.loop.lastAt=Date.now();
     return true;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
     publishManualForce();closeNativeTqPanel();
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
+    // Dien dao breaker (live 10:14): while tripped and not verifiably
+    // inside, no entry press, no exit-first, no maintain fight -- the
+    // actor stands still under farm/combat ownership for 60s.
+    if(noteInsideFlip(scope)&&!verifiedInsideTQ(scope)){
+      autoVuot.lastReason='tq_inside_flip_guard_backoff';return;}
     // Track last live wave on EVERY tick, not only while quest gate is
     // blocked: gate flapping otherwise left lastLiveAt stale and the
     // quest_first exit fired seconds after real casting (live 09:29 VN).
@@ -1022,7 +1062,7 @@ export function initialize(){
       // inside scope confirms the pending entry press. An unverified
       // inside claim (generic boss map misread as TQ) must not confirm
       // or clear the pending press -- that was the 2026-12-26 no-op.
-      if(autoVuot.loop.pendingEntryAt&&verifiedInsideTQ(scope)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;publishManualForce();autoVuot.manualRetryExitFirst=false;autoVuot.manualExit.awaitingSince=0;autoVuot.manualGiveUpReason='';}
+      if(autoVuot.loop.pendingEntryAt&&verifiedInsideTQ(scope)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();clearEntryPending();autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;publishManualForce();autoVuot.manualRetryExitFirst=false;autoVuot.manualExit.awaitingSince=0;autoVuot.manualGiveUpReason='';}
       // Inside a DIFFERENT far ring after a TQ press is rejection,
       // not confirmation. Live 2026-12-26 07:44 this confirmed on
       // Linh Lung inside, cleared manualForce and reset attempts/
@@ -1061,7 +1101,7 @@ export function initialize(){
             :'no_verified_entry');
     }
     if(!verifiedInsideTQ(scope)&&autoVuot.loop.pendingEntryAt&&Date.now()-autoVuot.loop.pendingEntryAt>=30000){
-      autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts++;
+      clearEntryPending();autoVuot.loop.entryTimeouts++;
       // Repeated unconfirmed entries back off exponentially (30s,60s,
       // 120s... cap 300s) instead of pressing into a broken entry loop.
       // A manual overlay click bounds this differently: up to 3 forced
@@ -1095,7 +1135,7 @@ export function initialize(){
       // Stale auto pendingEntryAt (att 0, no manual press ever sent)
       // must not swallow the expiry: live 07:54 head force off att 0
       // with no giveUp after waiting_target_spawn/stage_auto denies.
-      if(autoVuot.manualForceAttempts===0)autoVuot.loop.pendingEntryAt=0;
+      if(autoVuot.manualForceAttempts===0)clearEntryPending();
       autoVuot.manualForceUntil=0;
       autoVuot.manualGiveUpReason='manual_tq_force_window_expired:'+
         (autoVuot.manualLastDeny||autoVuot.lastReason||'unknown')+
@@ -1254,7 +1294,7 @@ export function initialize(){
         // mapEntries/loop.enters, so the loop counters claimed re-entry
         // progress while the actor never moved.
         autoVuot.mapEntries++;
-        autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
+        autoVuot.loop.enters++;setEntryPending(scope);autoVuot.loop.lastAt=Date.now();
       }
       return;
     }
@@ -1348,7 +1388,8 @@ export function initialize(){
       // failed entry silently ate the click. A manual click is a fresh
       // order: clear backoff and pending so entry presses now.
       if(options?.manual===true){autoVuot.loop.entryBackoffUntil=0;
-        autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts=0;
+        clearEntryPending();autoVuot.loop.entryTimeouts=0;
+        autoVuot.flip.times=[];autoVuot.flip.until=0;autoVuot.flip.last=null;
         autoVuot.commonExit.since=0;
         // Click is a fresh order to enter unless verifiably inside real
         // Thien Quan (then it only re-arms; no re-entry spam). Force
@@ -1440,7 +1481,7 @@ export function initialize(){
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,
         loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,scopeChanges:autoVuot.loop.scopeChanges||0,enters:autoVuot.loop.enters,confirmedEnters:autoVuot.loop.confirmedEnters,pendingEntryAgeMs:autoVuot.loop.pendingEntryAt?Date.now()-autoVuot.loop.pendingEntryAt:0,entryTimeouts:autoVuot.loop.entryTimeouts,entryBackoffRemainingMs:Math.max(0,autoVuot.loop.entryBackoffUntil-Date.now()),
-          inside:autoVuot.loop.wasInside,insideKey:autoVuot.loop.insideKey||'',
+          inside:autoVuot.loop.wasInside,insideKey:autoVuot.loop.insideKey||'',flipGuard:{remainingMs:Math.max(0,autoVuot.flip.until-Date.now()),trips:autoVuot.flip.trips,flips:autoVuot.flip.times.length},
           lastAt:autoVuot.loop.lastAt||null,stageKey:autoVuot.loop.key||null},
         maintain:{rewrites:autoVuot.maintain.rewrites,key:autoVuot.maintain.key||null},
         autoLatch:{clears:autoVuot.autoLatch.clears,ms:autoLatchMs(),

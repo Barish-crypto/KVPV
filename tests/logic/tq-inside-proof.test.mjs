@@ -23,6 +23,7 @@ const roleWith = occ => ({ isValid: true,
 async function loadTqScope(mutate) {
   globalThis.__KVPV_OWN_ACTOR_ID = 'me';
   delete globalThis.__KVPV_TQ_ENTRY_PENDING_UNTIL;
+  delete globalThis.__KVPV_TQ_ENTRY_PENDING_FROM;
   globalThis._Ba = {
     _Co: { _Mo: { ins: { curLv: 5, curWare: 3 } } },
     _$a: { _yo: { ins: { intoSce: [2998], isInMission: true } },
@@ -88,6 +89,7 @@ test('entry press landing bossless on non-common mission map proves inside', asy
   const api = await loadTqScope(g => {
     g._Ba._$a.SceneUtil.isCommonScene = false;
     g.__KVPV_TQ_ENTRY_PENDING_UNTIL = Date.now() + 30000;
+    g.__KVPV_TQ_ENTRY_PENDING_FROM = 1002; // pressed from common, landed 2998
   });
   const st = api.status();
   assert.equal(st.inside, true);
@@ -239,7 +241,32 @@ test('type-0 stage-cycle map: boss+wave proves, full stack does not, pending ent
     g._Ba._$a._yo.ins.intoSce = [2011];
     g._ft._po.ins.getCfgById = id => [id, 'Map', 0, 0, 0, 0, 0, 0];
     g.__KVPV_TQ_ENTRY_PENDING_UNTIL = Date.now() + 30000;
+    g.__KVPV_TQ_ENTRY_PENDING_FROM = 1002; // direct sent from common
   });
   assert.equal(api.status().inside, true, 'pending direct landing 2994 mission');
   assert.equal(api.status().proof, 'entry_press');
+});
+
+/* Live 2026-12-26 10:14 Abigail: "thay khong, no dien dao qua lai
+ * kia" -- overlay flipped Tu Vuot <-> trong map 305, scene flipped
+ * with it. Pending press standing on its ORIGIN map (2994 mission,
+ * repeat intoSce=2011, full 3/3 stack) is a refused press, never
+ * entry_press proof; no FROM fails closed too. */
+test('pending on origin map is not inside (dien dao qua lai 10:14)', async () => {
+  const base = g => {
+    g._C._Mn._Cn.currentID = 2994;
+    g._Ba._$a._yo.ins.intoSce = [2011];
+    g._ft._po.ins.getCfgById = id => [id, 'Map', 0, 0, 0, 0, 0, 0];
+    g.__KVPV_TQ_ENTRY_PENDING_UNTIL = Date.now() + 30000;
+  };
+  let api = await loadTqScope(g => { base(g);
+    g.__KVPV_TQ_ENTRY_PENDING_FROM = 2994; });
+  assert.equal(api.status().inside, false, 'same-map pending is not proof');
+  assert.equal(api.status().proof, null);
+  assert.equal(api.status().inside, false, 'no latch flip on re-read');
+  assert.equal(api.status().proof, null);
+
+  api = await loadTqScope(base); // no FROM published
+  assert.equal(api.status().inside, false, 'pending without origin fails closed');
+  assert.equal(api.status().proof, null);
 });

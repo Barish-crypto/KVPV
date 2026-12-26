@@ -163,8 +163,25 @@ export function initialize(){
     // stage-boss proof once the stack is consumed (wave<needed),
     // never at full stack where generic stages reuse the occ.
     const stageCycle=current>=2990&&current<=2999;
+    // Live 2026-12-26 10:14 Abigail: "thay khong, no dien dao qua lai
+    // kia" -- overlay flipped Tu Vuot <-> trong map 305 and the scene
+    // flipped with it. Root: entryProvenance fired on the SAME map the
+    // press was sent from (pending + mission + stage-cycle + repeat
+    // intoSce=2011 while standing on generic 2994), latched
+    // confirmedMap, verifiedInside confirmed/cleared the pending
+    // press, then proof expired and entry pressed again -- one owner
+    // fighting itself. Entry provenance now needs a real transition:
+    // current !== the map the press/direct was sent from
+    // (__KVPV_TQ_ENTRY_PENDING_FROM, published by 11 at every pending
+    // site), or independent in-stage evidence (stack consumed,
+    // wave<needed). Pending on the origin map at full stack is a
+    // refused press, never inside; no FROM (stale/foreign pending)
+    // fails closed the same way. Stage-boss proof is unaffected.
+    const pendingFrom=Number(W.__KVPV_TQ_ENTRY_PENDING_FROM||0);
+    const entryTransitioned=pendingFrom>0&&current!==pendingFrom;
     const entryProvenance=Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0)&&
-      mission&&((type===35&&sceneNow===35&&!commonScene)||
+      mission&&(entryTransitioned||waveInStage)&&
+      ((type===35&&sceneNow===35&&!commonScene)||
         (type===0&&stageCycle));
     // Live 2026-12-26 07:32 lava boss map and 07:34 tower stage
     // 10103 both read inside TQ. A stage-boss occ template is reused
@@ -204,7 +221,7 @@ export function initialize(){
        (!commonScene&&stamp-insideAt<=60000));
     const inside=proven||stickyInside;
 
-    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,proof:proven?proof:(stickyInside?'sticky':null),common:commonScene,entryProvenance,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
+    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,proof:proven?proof:(stickyInside?'sticky':null),common:commonScene,entryProvenance,pendingFrom:pendingFrom||null,entryTransitioned,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
 
   }catch(e){return {inside:false,error:String(e)};}}
 __esmLocal1=status;
