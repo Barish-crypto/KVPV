@@ -1,7 +1,8 @@
 /* ===== KVPV SRC =====
  * Giữ nhân vật ở vòng 305 trên Thiên Quan/Linh Lung/Phù Văn; map thường vẫn 310. KVPV_RANGE_KEEP310 (tên API cũ).
- * Hook mover.moveTo. Waypoint far-ring phải đúng bán kính 305; lệch quá 0.5 thì sửa liên tục về 305.
- * Map thường mục tiêu 310, dung sai 2, poll 250 ms, mỗi lệnh di chuyển cách nhau ít nhất 800 ms.
+ * Hook mover.moveTo. Waypoint far-ring đúng bán kính 305 một lần rồi latch đứng cast (Abigail 2026-12-26);
+ * chỉ di chuyển lại lệch lớn (<goal-25 hoặc >goal+15), đổi mục tiêu/map, kẹt/chết.
+ * Map thường 310 latch tương tự, poll 1000 ms, lệnh di chuyển cách nhau ít nhất 3000 ms.
  * Map tinh thể 2992 scene 35 và đoạn kết tháp cận chiến không bị chặn cả loạt. Skill Package SCAN khi bắt đầu vẫn được phép stop keeper. Vị trí trong tháp lúc scan thuộc Skill Package.
  * Không gọi claim(). Không giả tầm skill.
  */
@@ -10,7 +11,7 @@
  *   nhường đường cho ring recovery, orbit và event.
  * Never: không gọi claim(), không giả tầm skill, không override input tay hay
  *   moveTo của ring recovery.
- * Watch: C={distance:310,tolerance:2,pollMs:250,minMoveMs:800,stallMs:1200,
+ * Watch: C={distance:310,tolerance:2,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000,stallMs:1200,
  *   stallEpsilon:0.5,stallDetourRad:PI/6,resyncMs:15000}; S.ownMovePending;
  *   ringRecoveryPasses/ringRecoveryHolds/blockedApproaches;
  *   S.stallStops/stallRetries/stallAngle/stallLast;
@@ -118,8 +119,8 @@ const moveOwning=()=>W.KVPV_MOVE_ATTACK?.owning?.()===true;
 const moveOrbit=()=>W.KVPV_MOVE_ATTACK?.orbitActive?.()===true;
 const moveAttack=()=>W.KVPV_MOVE_ATTACK;
 prev?.stop?.();
-const C={distance:310,tolerance:2,farDistance:305,farTolerance:25,pollMs:250,minMoveMs:800,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
+const C={distance:310,tolerance:2,farDistance:305,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
+const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,ringLatchTarget:null,ringLatchMap:null,ringLatchGoal:null,ringLatchAt:0,ringLatchHolds:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
 const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
 function isKeeperKind(kind){return isFarKind(kind)||kind==='EXPEDITION'||kind==='ALL_BOSS';}
@@ -432,6 +433,18 @@ function resyncExit(mover,role,target,now){
  return true;
 }
 
+// Move-once latch (Abigail 2026-12-26 "di chuyển 1 lần ra xa rồi cast,
+// đừng di chuyển nhiều"): arriving within latchSettle of the goal latches
+// standing-cast for this target+map; drift inside [goal-25,goal+15] never
+// re-moves. Only large drift, target/map change, stuck or death re-moves.
+function ringLatched(target,d,hold){
+ if(!target||!isFiniteNum(d)||!isFiniteNum(hold))return false;
+ const map=liveMapId();
+ if(absNum(d-hold)<=C.latchSettle){S.ringLatchTarget=target;S.ringLatchMap=map;S.ringLatchGoal=hold;S.ringLatchAt=nowMs();}
+ if(S.ringLatchTarget!==target||S.ringLatchMap!==map||S.ringLatchGoal!==hold)return false;
+ if(d<hold-C.latchIn||d>hold+C.latchOut)return false;
+ S.ringLatchHolds=(numOf(S.ringLatchHolds)||0)+1;return true;
+}
 // Radial self-move shared by the eligible-boss path and the live wave-mob
 // fallback: exact-goal waypoint, armed window whitelists it in both guards.
 function tryRingSelfMove(mover,target,a,b,d,hold){
@@ -441,7 +454,7 @@ function tryRingSelfMove(mover,target,a,b,d,hold){
  // never pulled out and cast stayed locked. Track off-band age through the
  // tap; past 5s it is a positioning deadlock: end the tap and force the
  // exact-goal radial waypoint. Normal taps finish well inside 5s.
- if(absNum(d-hold)<=C.farTolerance){S.offBandSince=0;return false;}
+ if(ringLatched(target,d,hold)){S.offBandSince=0;S.reason='ring_latched_cast';return false;}
  if(!S.offBandSince)S.offBandSince=nowMs();
  const offBandAge=nowMs()-S.offBandSince;
  if(centreTapActive&&offBandAge<5000)return false;
@@ -606,7 +619,7 @@ function tick(){
     // reset offBandSince every 250 ms poll, so the gate never matured and
     // stopOwnPath() cancelled the very path this fallback issued. Keep the
     // timer and the path; only the on-band/absent cases fall through.
-    if(holdFb!=null&&Math.abs(dFb-holdFb)>C.farTolerance){
+    if(holdFb!=null&&!ringLatched(target,dFb,holdFb)){
      S.reason=W.KVPV_MOVE_ATTACK?.centerTap?.()?'wave_mob_centre_tap_owner'
       :(dFb<holdFb?'wave_mob_too_close_waiting_recovery':'wave_mob_too_far_waiting_recovery');
      return;
@@ -631,7 +644,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
  if(moveOrbit()){
   // Orbit lease must not lock positioning forever either: off-band >=5s
   // with no arrival hands movement back to the keeper radial waypoint.
-  if(Math.abs(d-hold)>C.farTolerance){
+  if(!ringLatched(target,d,hold)){
    if(!S.offBandSince)S.offBandSince=Date.now();
    if(Date.now()-S.offBandSince>=5000&&tryRingSelfMove(mover,target,a,b,d,hold))return;
   }else S.offBandSince=0;
@@ -661,9 +674,9 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
   // issue the exact radial waypoint under that window, and tryRingSelfMove
   // above is the bounded fallback if they are gated. Stop only an inward
   // path when too close; an overshoot correction may already be moving in.
-  if(absNum(d-hold)>C.farTolerance){
+  if(!ringLatched(target,d,hold)){
    const now=nowMs();
-   if(now-numOf(S.ringRecoveryFixAt||0)>700){
+   if(now-numOf(S.ringRecoveryFixAt||0)>3000){
     S.ringRecoveryFixAt=now;S.ringRecoveryFixes=(numOf(S.ringRecoveryFixes)||0)+1;
     if(d<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=errStr(e);}}
     beginRingRecovery();
@@ -671,7 +684,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
    }
    S.reason=d<hold?'too_close_waiting_recovery':'too_far_waiting_recovery';return;
   }
-  stopOwnPath();S.reason='stand_still_scope';return;
+  stopOwnPath();S.reason='stand_still_latched_cast';return;
  }
  if(ownPath&&(ownPath.mover!==mover||ownPath.target!==target))stopOwnPath();
  // A new target invalidates both the stall sample and the wall detour.
@@ -679,13 +692,10 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
  const hp=role?.property?.get?.('hp');
  if(isArr(hp)&&numOf(hp[1])>0)S.hpPct=numOf(hp[0])*100/numOf(hp[1]);
  const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
- // Live 2026-12-25 TQ: this branch fired for ANY hpPct (no threshold), so
- // whenever the actor drifted inside the ring the keeper refused to walk
- // back out and the boss kept hitting at close range while HP fell to 15%.
- // Only a genuinely low HP keeps fighting in place; otherwise fall through
- // to the radial waypoint that restores the ring.
- if(S.hpPct!=null&&S.hpPct<=35&&d<hold){S.reason='low_hp_keep_fighting';return;}
- if(absNum(d-hold)<=tol){
+ // Abigail 2026-12-26: low HP never blocks the one move out to the ring
+ // (and never waits to heal); fall through to the radial waypoint, then
+ // stand and cast at the ring whatever the HP.
+ if(ringLatched(target,d,hold)||absNum(d-hold)<=tol){
   // Old Hit & Run handoff: stop only the remaining path started by our keeper.
   if(ownPath&&ownPath.mover===mover&&ownPath.target===target){
    if(isFn(mover.stop)){mover.stop();S.arrivalStops++;}
@@ -694,7 +704,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
   // Arrival is progress: a wall detour kept for the previous approach must not
   // bend the next one.
   S.stallRetries=0;S.stallAngle=0;stall.bestDistance=null;stall.at=0;
-  S.reason='holding_far';return;
+  S.reason='holding_far_latched_cast';return;
  }
  if(d+tol<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=errStr(e);}}
  if(nowMs()-S.lastMoveAt<C.minMoveMs&&!(d+tol<hold)){S.reason='moving_or_throttled';return;}
@@ -749,7 +759,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
 }
 __esmLocal6=tick;
 
-function status(){const scope=__getKVPV3()?.status?.();const far=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?farGoal(scope.effectiveKind??scope.kind,C.farDistance):(isFiniteNum(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&!farStandoffOff()?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?nowMs()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?nowMs()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:degOf(numOf(S.stallAngle)||0),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?nowMs()-S.resyncTouchedAt:null,moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?nowMs()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
+function status(){const scope=__getKVPV3()?.status?.();const far=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?farGoal(scope.effectiveKind??scope.kind,C.farDistance):(isFiniteNum(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&!farStandoffOff()?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?nowMs()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?nowMs()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:degOf(numOf(S.stallAngle)||0),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?nowMs()-S.resyncTouchedAt:null,ringLatch:{latched:S.ringLatchTarget!=null,map:S.ringLatchMap,goal:S.ringLatchGoal,at:S.ringLatchAt||null,holds:S.ringLatchHolds,latchIn:C.latchIn,latchOut:C.latchOut},moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?nowMs()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
 __esmLocal7=status;
 
 function stop(){releaseHook();stopOwnPath();endResyncTap();S.resyncTouchedAt=0;S.enabled=false;if(S.timer!==null){clearTimer(S.timer);S.timer=null;}S.reason='stopped';return status();}

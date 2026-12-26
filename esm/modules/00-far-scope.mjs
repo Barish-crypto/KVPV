@@ -529,6 +529,10 @@ __esmLocal11=expeditionFinalBoss;
   // as an explicit opt-in: KVPV_FAR_STANDOFF.configure({enabled:false}).
   const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;
   const FAR_SETTLE_EPSILON=0.5;
+  // Abigail 2026-12-26: move once out to the ring, then stand and cast.
+  // Latch after arriving within 10 of goal; re-move only on large drift
+  // (<goal-25 or >goal+15), target/map change, stuck or death.
+  const FAR_LATCH_SETTLE=10,FAR_LATCH_IN=25,FAR_LATCH_OUT=15;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   W.__KVPV_FAR_STANDOFF_OFF=typeof farState.standoffOff==='boolean'?farState.standoffOff:farStateFresh?false:W.__KVPV_FAR_STANDOFF_OFF===true; // melee opt-in survives hot-reload
   // Single-map focus is opt-in for short tests only. The normal profile runs
@@ -602,6 +606,10 @@ __esmLocal11=expeditionFinalBoss;
     get max(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MAX:FAR_STANDOFF_MAX;},
     get distance(){return this.goal;},
     get settleEpsilon(){return FAR_SETTLE_EPSILON;},
+    get latchSettle(){return FAR_LATCH_SETTLE;},
+    get latchIn(){return FAR_LATCH_IN;},
+    get latchOut(){return FAR_LATCH_OUT;},
+    inLatchBand(d,kind){const g=this.goalFor(kind);return Number.isFinite(Number(d))&&Number(d)>=g-FAR_LATCH_IN&&Number(d)<=g+FAR_LATCH_OUT;},
     goalFor,
     configure(config={}){
       // Validate everything before mutating: {enabled:false,goal:310}
@@ -621,7 +629,7 @@ __esmLocal11=expeditionFinalBoss;
     },
     // One shape for old and new callers. A kind argument is accepted so
     // status(kind) cannot fall back to a stale global band on tower maps.
-    status(kind){return {enabled:this.enabled,off:this.off,kind:String(kind??''),goal:this.goalFor(kind),min:this.min,max:this.max,distance:this.goalFor(kind),settleEpsilon:FAR_SETTLE_EPSILON};}
+    status(kind){return {enabled:this.enabled,off:this.off,kind:String(kind??''),goal:this.goalFor(kind),min:this.min,max:this.max,distance:this.goalFor(kind),settleEpsilon:FAR_SETTLE_EPSILON,latchSettle:FAR_LATCH_SETTLE,latchIn:FAR_LATCH_IN,latchOut:FAR_LATCH_OUT};}
   });
 
   // Shared owner check for every force-enabled module. A PvP/event sender must

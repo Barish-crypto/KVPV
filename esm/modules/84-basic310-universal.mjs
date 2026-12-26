@@ -49,7 +49,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,old=__getKVPV0();old?.stop?.('reload');
 let actor=String(W.__KVPV_OWN_ACTOR_ID??'');
-const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,wasDead:false,lastDeath:null,deathCandidateAt:0,lastMap:null,mapChangedAt:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
+const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,wasDead:false,lastDeath:null,deathCandidateAt:0,lastMap:null,mapChangedAt:0,ringLatchTarget:null,ringLatchMap:null,ringLatchHolds:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const BASIC_IDS=Object.freeze(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]),CRYSTAL_MAP=2992,CRYSTAL_SCENE=35;
 const G={combat:null,wrapper:null,descriptor:null,chain:false};
 const own=__captureESMFunction((__esmLocal1=(()=>{const live=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
@@ -131,17 +131,10 @@ function tick(){try{
  S.wasDead=false;S.deathCandidateAt=0;
  if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseCrystalGuard();scheduleTick(100);S.reason='manual_ui';return;}
  // Priority first: on the far ring (Thien Quan/Linh Lung/Phu Van) this module
- // is not the caster, so its HP gate stopping nothing while logging
- // hp_low_stop_cast (live 2026-12-25, HP 15%) hid the real owner. The gate
- // below only speaks when this module would actually cast.
+ // is not the caster and yields to the ring owner.
  const blocked=priority();if(blocked){releaseCrystalGuard();scheduleTick(100);S.hpGateActive=false;S.reason=blocked;return;}
- // HP escape gate: at/below 35% stop casting (and stop approaching) instead
- // of farming until death. Retreat movement stays with HitRun/keeper.
- if(S.hpPct!==null&&S.hpPct<=35){
-  if(!S.hpGateActive){S.hpGateActive=true;
-   console.warn('[KVPV HP] hp_low_stop_cast hpPct='+S.hpPct.toFixed(1)+' threshold=35');}
-  releaseCrystalGuard();scheduleTick(100);S.reason='hp_low_stop_cast';return;
- }
+ // Abigail 2026-12-26 "bỏ cái thấp máu chờ hồi đi": no low-HP stop-cast.
+ // Keep casting/fighting in place at any HP above death (death gate above).
  S.hpGateActive=false;
  scheduleTick(16);
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=get(role,'_Het'),selector=get(role,'_Eet'),mover=get(role,'_zet'),target=combat?.target;
@@ -162,7 +155,12 @@ function tick(){try{
  const a=pos(role),b=pos(target);if(!a||!b){S.reason='waiting_positions';return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
  if(d<1){S.reason='overlap';return;}
- if(Math.abs(d-310)>5&&!(W.KVPV_MOVE_ATTACK?.standStill?.()===true&&d>=295)){
+ // Move-once latch (Abigail 2026-12-26): arrive 310±10 -> stand cast;
+ // re-move only on large drift (<285 or >325) or target/map change.
+ if(Math.abs(d-310)<=10){S.ringLatchTarget=target;S.ringLatchMap=curMap;}
+ const ringLatched=S.ringLatchTarget===target&&S.ringLatchMap===curMap&&d>=285&&d<=325;
+ if(ringLatched)S.ringLatchHolds++;
+ if(!ringLatched&&Math.abs(d-310)>10&&!(W.KVPV_MOVE_ATTACK?.standStill?.()===true&&d>=295)){
   const standStill=W.KVPV_MOVE_ATTACK?.standStill?.()===true;
   // Thiên Quan stand-still policy: never issue a recovery moveTo here.
   // Live 2026-12-23: keeper holds exactly 305 (d=304) but this controller
@@ -176,7 +174,7 @@ function tick(){try{
   if(W.KVPV?.core?.scene?.combat?.claim?.('84-basic310-universal',50,'movement')!==true){S.reason='movement_dispatch_wait';return;}
   // The active orbit owns the ring path; let it walk the character back in.
   if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
-  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMoveAt>=800&&mover.running?.()!==true){
+  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMoveAt>=3000&&mover.running?.()!==true){
    const x=b.x+(a.x-b.x)*310/d,y=b.y+(a.y-b.y)*310/d;
    if(Number.isFinite(x)&&Number.isFinite(y)){mover.moveTo(x,y);S.moves++;S.lastMoveAt=Date.now();}
   }
@@ -199,7 +197,7 @@ __esmLocal10=tick;
 function stop(reason='stop'){S.enabled=false;releaseCrystalGuard();const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;if(S.timer!==null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal13=stop;
 
-function status(){return {enabled:S.enabled,hpPct:S.hpPct,hpGate:{threshold:35,active:S.hpGateActive,reason:S.hpGateActive?'hp_low_stop_cast':null},lastDeath:S.lastDeath,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:S.pollMs||16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
+function status(){return {enabled:S.enabled,hpPct:S.hpPct,hpGate:{threshold:0,active:false,reason:'low_hp_wait_removed'},lastDeath:S.lastDeath,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:S.pollMs||16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
 __esmLocal14=status;
 
 function start(){S.enabled=true;S.reason='waiting';const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;if(S.timer===null&&typeof W.setInterval==='function'&&typeof schedule==='function'){S.pollMs=16;S.timer=schedule(tick,16);}tick();return status();}

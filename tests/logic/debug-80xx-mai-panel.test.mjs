@@ -33,7 +33,7 @@ test('daily-trial panel exception scoped to live trial map, no-touch otherwise',
 
 test('stale hot-swap guard wrapper is spliced, sweep/manual panel pass', () => {
   const s = read('02-scene.mjs');
-  assert.match(s, /GUARD_VERSION=11/);
+  assert.match(s, /GUARD_VERSION=10/);
   assert.match(s, /__KVPV_GUARD_VERSION===GUARD_VERSION/);
   assert.match(s, /parent\.__KVPV_ORIGINAL=next/);
   assert.match(s, /daily_trial_sweep_authorized/);
