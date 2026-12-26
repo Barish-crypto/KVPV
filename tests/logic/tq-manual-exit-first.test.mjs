@@ -1448,3 +1448,49 @@ test('live chain 2996 futile: direct false exhaust never exits again', async () 
     assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
   } finally { Date.now = realNow; }
 });
+
+/* Live 2026-12-26 10:34-10:36 build 33bf3e6b3546: att 0 exit 1
+ * direct 0/1/r2 futile 2993 nativePanel disabled range/basic310 on,
+ * direct_entry_rejected -> direct_entry_native_denied:2011:1, never
+ * entered. checkEnterScene(2011) is false by construction on a
+ * futile stage map; counting it as a direct reject burned cycles
+ * at att 0. Native denied there routes to the Tu Vuot challenge
+ * press instead; pending reject re-arms, attempts bound at 3. */
+test('live chain 2993 futile native_denied: challenge press, att progresses', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const panelOrder = mockNativePanel();
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 2993, proof: null },
+      mission: false, common: true, mapTypes: { 2993: 135 },
+      checkEnter: () => false,
+      exitImpl: () => ({ ok: true, reason: 'requested' }), // never moves
+    });
+    ctl.start({ manual: true });
+    now += 11000; tick(); // futile exit -> direct gate denied -> challenge
+    assert.deepEqual(order,
+      ['exit:tq_manual_force_exit_first', 'refresh', 'challenge'],
+      'native_denied on futile stage presses Tu Vuot challenge, no rqEtScene send');
+    assert.match(ctl.status().reason,
+      /manual_tq_force_entry_press_sent:native_denied_direct:2011:1/);
+    assert.equal(ctl.status().manualForce.attempts, 1, 'att progresses, not stuck 0');
+    assert.equal(ctl.status().manualForce.directEntries, 0);
+    assert.equal(ctl.status().manualForce.directRejects, 0,
+      'native_denied on futile stage is not a direct reject');
+    assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2993);
+    now += 11000; tick(); // pending reject -> re-arm direct -> denied -> challenge att2
+    assert.equal(order.filter(x => x === 'challenge').length, 2);
+    assert.equal(ctl.status().manualForce.attempts, 2);
+    now += 11000; tick(); // att3
+    assert.equal(order.filter(x => x === 'challenge').length, 3);
+    assert.equal(ctl.status().manualForce.attempts, 3);
+    now += 11000; tick(); // exhausted -> loud give-up, no panel
+    assert.match(ctl.status().manualForce.giveUpReason || '',
+      /manual_tq_press_rejected:.*_give_up/);
+    assert.deepEqual(order.filter(x => x.startsWith('exit:')),
+      ['exit:tq_manual_force_exit_first'], 'exactly one exit');
+    assert.deepEqual(panelOrder, [], 'native panel never opened');
+    assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
+    delete globalThis._j; delete globalThis._Sa;
+  } finally { Date.now = realNow; }
+});

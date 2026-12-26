@@ -1007,10 +1007,35 @@ export function initialize(){
         try{nativeAllowed=rpc.checkEnterScene(mapId,false);}catch(_){nativeAllowed=undefined;}}
       let result=false;autoVuot.manualDirectLastAt=Date.now();
       if(nativeAllowed===false){
+        // Live 2026-12-26 10:34-10:36 build 33bf3e6b3546: att 0
+        // exit 1 direct 0/1/r2 futile 2993, direct_entry_rejected ->
+        // direct_entry_native_denied:2011:1, never entered, panel
+        // disabled. On a futile stage map checkEnterScene(2011) is
+        // false by construction (actor still in the stage instance),
+        // so counting it as a direct reject burned reject/rearm
+        // cycles with att stuck at 0 and no entry ever sent. The
+        // rqEtScene path is closed there; Tu Vuot is the native
+        // challenge path -- clear/write stage auto (real transition)
+        // + manager.challenge(cfg) via pressStageAuto. A silent
+        // challenge refusal lands in the 10s pending reject, which
+        // re-arms direct; attempts bound the cycle at 3. No fc46.
+        autoVuot.manualLastDeny='manual_tq_direct_entry_native_denied:'+
+          autoVuot.manualDirectArgs;
+        if(futileStage&&autoVuot.manualForceAttempts<3){
+          autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+          autoVuot.manualExit.awaitingSince=0;
+          if(pressStageAuto(gate.m,gate.scene,'entries',
+              'manual_tq_force_entry_press_sent:native_denied_direct:'+
+              autoVuot.manualDirectArgs,true)){
+            autoVuot.manualForceAttempts++;autoVuot.loop.enters++;
+            setEntryPending(scope);autoVuot.loop.lastAt=Date.now();
+            return true;}
+          autoVuot.manualDirectRejects++;
+          directRejectExhausted(futileStage);
+          return false;}
         gate.scene?.release?.('stage');
         autoVuot.manualDirectRejects++;
-        autoVuot.lastReason='manual_tq_direct_entry_native_denied:'+autoVuot.manualDirectArgs;
-        autoVuot.manualLastDeny=autoVuot.lastReason;
+        autoVuot.lastReason=autoVuot.manualLastDeny;
         directRejectExhausted(futileStage);
         return false;
       }
