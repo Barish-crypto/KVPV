@@ -261,7 +261,7 @@ test('stage.auto: release restore setter throw keeps holder for retry (lane5)', 
 test('scene guards: exit native-check first, spend manual OR, frozen verdict (lane5)', () => {
   const src = read('esm/modules/02-scene.mjs');
   const exitAt = src.indexOf("reason:'native_denied'");
-  const killAutoAt = src.indexOf("'02-scene-exit'");
+  const killAutoAt = src.indexOf("request?.(model,'02-scene-exit'");
   assert.ok(exitAt > 0 && killAutoAt > exitAt,
     'checkEnterScene denial happens before stage.auto is killed');
   // Lane 20 round 6: manual excuse is trusted-click <8s only; panel

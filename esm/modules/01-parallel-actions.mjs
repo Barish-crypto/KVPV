@@ -194,9 +194,14 @@ __esmLocal3=rewardPolicy;
       return ids;
     } catch (_) { return null; }
   }
+  // Cheap locked-panel signal for 11 manual TQ: '' = stale grace after
+  // the panel closed, non-empty = a locked panel is really open.
+  function publishPanelLockIds() {
+    try { W.__KVPV_PANEL_LOCK_IDS = S.panelLock.lockedIds.join(','); } catch (_) { }
+  }
   function panelLockTick() {
     try {
-      const now = Date.now(), ids = openPanelIds(); if (!ids) return;
+      const now = Date.now(), ids = openPanelIds(); if (!ids) { publishPanelLockIds(); return; }
       const L = S.panelLock;
       if (L.lockedIds.length) {
         const still = L.lockedIds.filter(id => ids.includes(id));
@@ -209,14 +214,14 @@ __esmLocal3=rewardPolicy;
             W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
             W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
           }
-          return;
+          publishPanelLockIds(); return;
         }
         L.lockedIds = []; L.since = 0; L.baseline = ids;
         W.__KVPV_PANEL_LOCK_UNTIL = now + PANEL_LOCK_GRACE_MS;
         W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + PANEL_LOCK_GRACE_MS);
-        return;
+        publishPanelLockIds(); return;
       }
-      if (L.baseline === null) { L.baseline = ids; L.preOpen = ids; L.preOpenAt = now; return; }
+      if (L.baseline === null) { L.baseline = ids; L.preOpen = ids; L.preOpenAt = now; publishPanelLockIds(); return; }
       // Pre-open panel (bot reload while user panel open): it entered the
       // baseline unproven. Input before a quiet confirmation locks it;
       // 15s quiet confirms it as HUD/bot baseline.
@@ -233,9 +238,10 @@ __esmLocal3=rewardPolicy;
         L.lockedIds = lockIds; L.since = now; L.preOpen = [];
         W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
         W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
-        return;
+        publishPanelLockIds(); return;
       }
       if (now - L.lastInputAt > PANEL_LOCK_INPUT_MS) L.baseline = ids;
+      publishPanelLockIds();
     } catch (_) { }
   }
   
@@ -554,7 +560,7 @@ __esmLocal31=tick;
     // so a later start() re-arbitrates instead of assuming ownership.
     try{for(const d of S.definitions.values())S.v8?.toggle?.call(S.v8.object,d.id,d.enabled===true);}catch(_){}
     S.pending.clear(); S.taken=false; S.reason='stopped';
-    S.panelLock.lockedIds=[]; S.panelLock.since=0; delete W.__KVPV_PANEL_LOCK_UNTIL;
+    S.panelLock.lockedIds=[]; S.panelLock.since=0; delete W.__KVPV_PANEL_LOCK_UNTIL; delete W.__KVPV_PANEL_LOCK_IDS;
     for (const undo of S.hooks.reverse()) undo(); S.hooks = [];
   }
 __esmLocal36=stop;

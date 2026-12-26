@@ -21,13 +21,15 @@ const loadMod = async name => import(pathToFileURL(
   path.join(ROOT, 'esm/modules/' + name)).href + '?tqexit=' + (++seq));
 
 async function loadCtl({ scope, mission, common, exitImpl,
-    userUiUntil = 0, panelLockUntil = 0, dead = false,
-    sceneReason = () => null }) {
+    userUiUntil = 0, panelLockUntil = 0, panelLockIds, dead = false,
+    sceneReason = () => null, stageAuto = null }) {
   globalThis.__KVPV_TQ_AUTO_VUOT_SETTLE_MS = 0;
   if (userUiUntil) globalThis.__KVPV_USER_UI_UNTIL = userUiUntil;
   else delete globalThis.__KVPV_USER_UI_UNTIL;
   if (panelLockUntil) globalThis.__KVPV_PANEL_LOCK_UNTIL = panelLockUntil;
   else delete globalThis.__KVPV_PANEL_LOCK_UNTIL;
+  if (panelLockIds !== undefined) globalThis.__KVPV_PANEL_LOCK_IDS = panelLockIds;
+  else delete globalThis.__KVPV_PANEL_LOCK_IDS;
   const order = [];
   const model = { curLv: 100, curWare: 3, auto: false };
   const scene = { monsters: [{}], isInMission: mission };
@@ -56,7 +58,7 @@ async function loadCtl({ scope, mission, common, exitImpl,
     ({ allow: true, decision: 'clear', reason: 'tu_vuot_stack_ready', blocking: [] }) };
   globalThis.KVPV = { core: { scene: { reason: sceneReason,
     acquire: () => true, release() {} } } };
-  globalThis.KVPV_STAGE_AUTO = { request: (m, owner, on) =>
+  globalThis.KVPV_STAGE_AUTO = stageAuto ?? { request: (m, owner, on) =>
     { model.auto = on; return { ok: true }; } };
   globalThis.KVPV_EVENT_PRIORITY = { hold: () => false };
   globalThis.KVPV_ENTRY_POLICY = { manual: false };
@@ -67,7 +69,7 @@ async function loadCtl({ scope, mission, common, exitImpl,
   } };
   const mod = await loadMod('11-auto-tianquan.mjs');
   mod.initialize();
-  return { ctl: globalThis.KVPV_TQ_AUTO_CONTROL, order,
+  return { ctl: globalThis.KVPV_TQ_AUTO_CONTROL, order, model,
     tick: () => tickCb && tickCb() };
 }
 
@@ -89,7 +91,8 @@ test('manual 3/3 from boss instance: exit-first, then press in same window', asy
     'press follows exit in the same manualForce window');
   assert.match(ctl.status().reason, /manual_tq_force_entry_press_sent/);
   assert.equal(ctl.status().manualForce.attempts, 1);
-  assert.equal(ctl.status().manualForce.exitFirst.count, 1);
+  assert.equal(ctl.status().manualForce.exitFirst.count, 0,
+    'count charges failed exits only; this exit moved the map');
 });
 
 test('common-looking map press rejected silently: retry exit-first, then press; bounded 3, give up with reason', async () => {
@@ -116,7 +119,8 @@ test('common-looking map press rejected silently: retry exit-first, then press; 
       'rejected press on common-looking map retries exit-first, not same-spot press');
     assert.ok(exitOpts.every(o => o?.tqManualForce === true),
       'exit carries tqManualForce so 02 does not refuse not_in_mission');
-    assert.equal(ctl.status().manualForce.exitFirst.count, 2);
+    assert.equal(ctl.status().manualForce.exitFirst.count, 0,
+      'successful exit-first retries do not eat the failure budget');
     assert.equal(ctl.status().manualForce.attempts, 3);
     assert.equal(ctl.status().manualForce.active, false, 'window closed');
     assert.match(ctl.status().manualForce.giveUpReason, /entry_rejected_give_up/);
@@ -144,6 +148,34 @@ test('exit denied: bounded 3 exits, no press, give up with reason', async () => 
       'never presses challenge from inside the instance');
     assert.equal(ctl.status().manualForce.active, false);
     assert.match(ctl.status().manualForce.giveUpReason, /manual_tq_exit_first_timeout_give_up/);
+  } finally { Date.now = realNow; }
+});
+
+test('exit sent but map never changes: waiting reason names condition, 3 failed exits give up', async () => {
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+      mission: true, common: false,
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    ctl.start({ manual: true });
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first']);
+    now += 1000; tick();
+    assert.match(ctl.status().reason,
+      /manual_tq_exit_first_waiting:awaiting_map_change/,
+      'waiting names what it waits for');
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
+      'no exit spam while awaiting map change');
+    for (let i = 0; i < 3; i++) { now += 11000; tick(); }
+    assert.equal(order.filter(x => x.startsWith('exit:')).length, 3,
+      'retry after each 10s no-map-change failure, bounded 3');
+    assert.equal(ctl.status().manualForce.active, false);
+    assert.match(ctl.status().manualForce.giveUpReason,
+      /manual_tq_exit_first_timeout_give_up/);
+    assert.equal(order.filter(x => x === 'challenge').length, 0);
   } finally { Date.now = realNow; }
 });
 
@@ -269,6 +301,120 @@ test('scene_busy held whole window: give up with holder reason, att 0', async ()
     assert.match(ctl.status().manualForce.giveUpReason,
       /manual_tq_force_window_expired:manual_tq_force_entry_denied:scene_busy:reserved by stage/);
   } finally { Date.now = realNow; }
+});
+
+/* Live 2026-12-26 07:38-07:39: build 95a55ebc489a in tab, module
+ * panel closed >6s, click denied waiting_user_panel (01 renews lock
+ * +6s/tick while a false-locked game panel stays open); 15s later
+ * click denied stage_auto_held_by_02-scene-exit (exit holder prio100
+ * ttl60s vs entry press prio60). */
+test('panel-lock stale grace (panel closed): manual exit-first passes at once', async () => {
+  const { ctl, order, tick } = await loadCtl({
+    scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+    mission: true, common: false,
+    panelLockUntil: Date.now() + 60000, panelLockIds: '',
+    exitImpl: ({ scene, util }) => {
+      scene.isInMission = false; util.isCommonScene = true;
+      return { ok: true, reason: 'requested' };
+    },
+  });
+  ctl.start({ manual: true });
+  assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
+    'stale panel-lock grace does not block the explicit order');
+  tick();
+  assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge']);
+});
+
+test('panel really open: blocked bounded 10s with reason, then rank-1 click wins', async () => {
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+      mission: true, common: false,
+      panelLockUntil: now + 600000, panelLockIds: '903',
+      exitImpl: ({ scene, util }) => {
+        scene.isInMission = false; util.isCommonScene = true;
+        return { ok: true, reason: 'requested' };
+      },
+    });
+    ctl.start({ manual: true });
+    tick();
+    assert.deepEqual(order, [], 'open user panel blocks first, no spam exit');
+    assert.match(ctl.status().reason,
+      /manual_tq_exit_first_denied:waiting_user_panel/);
+    assert.equal(ctl.status().manualForce.active, true, 'window stays armed');
+    now += 11000; tick();
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
+      'bounded panel block expires inside the manual window');
+    assert.equal(ctl.status().manualForce.panelPreempt,
+      'waiting_user_panel:903');
+    tick();
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge'],
+      'entry press follows in same window');
+  } finally { Date.now = realNow; }
+});
+
+test('stage_auto held by 02-scene-exit: manual entry preempts, presses', async () => {
+  const scene = await loadMod('02-scene.mjs');
+  const gate = scene.createStageAutoGate();
+  const seed = { curLv: 100, curWare: 3, auto: true };
+  assert.equal(gate.request(seed, '02-scene-exit', false,
+    { priority: 100, ttlMs: 60000 }).ok, true);
+  const { ctl, order, model } = await loadCtl({
+    scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+    mission: false, common: true, stageAuto: gate,
+    exitImpl: () => ({ ok: true, reason: 'requested' }),
+  });
+  // The exit holder was taken on the live stage model.
+  gate.request(model, '02-scene-exit', false, { priority: 100, ttlMs: 60000 });
+  ctl.start({ manual: true });
+  assert.deepEqual(order, ['challenge'],
+    'system exit holder does not block manual TQ entry press');
+  assert.equal(model.auto, true);
+  assert.equal(ctl.status().manualForce.attempts, 1);
+  assert.equal(ctl.status().manualForce.stagePreempt, '02-scene-exit');
+  assert.match(ctl.status().reason, /manual_tq_force_entry_press_sent/);
+});
+
+test('stage_auto held by activity pause whole window: give up with holder', async () => {
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    const scene = await loadMod('02-scene.mjs');
+    const gate = scene.createStageAutoGate({ now: () => now });
+    const { ctl, order, tick, model } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+      mission: false, common: true, stageAuto: gate,
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    gate.request(model, '19-pause-stage', false,
+      { priority: 90, ttlMs: 600000 });
+    ctl.start({ manual: true });
+    assert.deepEqual(order, [], 'activity pause holder still blocks');
+    assert.match(ctl.status().manualForce.lastDeny,
+      /stage_auto_held_by_19-pause-stage/);
+    now += 121000; tick();
+    assert.deepEqual(order, []);
+    assert.equal(ctl.status().manualForce.active, false);
+    assert.equal(ctl.status().manualForce.attempts, 0);
+    assert.match(ctl.status().manualForce.giveUpReason,
+      /manual_tq_force_window_expired:manual_tq_force_entry_denied:stage_auto_held_by_19-pause-stage/);
+  } finally { Date.now = realNow; }
+});
+
+test('source pins: 01 publishes locked panel ids; 02 system-exit preempt narrow', () => {
+  const par01 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/01-parallel-actions.mjs'), 'utf8');
+  assert.match(par01, /__KVPV_PANEL_LOCK_IDS = S\.panelLock\.lockedIds\.join/,
+    '01 publishes cheap locked-panel signal');
+  const scene02 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
+  assert.match(scene02, /SYSTEM_EXIT_OWNERS=new Set\(\['02-scene-exit','02-no-touch-exit','02-auto-clear'\]\)/,
+    'preempt limited to transient system exit/clear holders');
+  assert.match(scene02, /preemptSystemExit===true/);
 });
 
 test('source pins: panel/overlay show build + TQ manualForce reason; 02 exit allowance', () => {

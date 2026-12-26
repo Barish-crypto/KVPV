@@ -558,7 +558,16 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
     return holder;
   };
 
-  function request(model,owner,value,{priority=50,ttlMs=15000,force=false}={}){
+  // Transient system exit/clear pauses: they exist so a scene exit is
+  // not fought by native auto re-entry. They are not user/event intent,
+  // so an explicit manual Thien Quan entry (11, rank-1 overlay order,
+  // preemptSystemExit) may take the flag back once the exit has landed
+  // instead of waiting out the 60s ttl (live 2026-12-26 07:39:
+  // manual_tq_force_entry_denied:stage_auto_held_by_02-scene-exit on a
+  // common farm map, exit already done). Activity/event/manual-off
+  // holders are never preempted this way.
+  const SYSTEM_EXIT_OWNERS=new Set(['02-scene-exit','02-no-touch-exit','02-auto-clear']);
+  function request(model,owner,value,{priority=50,ttlMs=15000,force=false,preemptSystemExit=false}={}){
     if(!model||typeof model!=='object'||!validOwner(owner)||typeof value!=='boolean')
       return {ok:false,reason:'invalid_stage_auto_request'};
     const prio=Number.isFinite(priority)?Math.max(0,Math.min(100,priority)):50;
@@ -577,7 +586,9 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
     // A fresh false request must not flicker auto=true via orphan expiry
     // restore first: the native setter can arm a challenge retry in between.
     const current=live(value===false);
-    if(current&&current.owner!==owner&&prio<=current.priority){
+    const systemExitPreempt=value===true&&preemptSystemExit===true&&
+      current&&current.owner!==owner&&SYSTEM_EXIT_OWNERS.has(current.owner);
+    if(current&&current.owner!==owner&&prio<=current.priority&&!systemExitPreempt){
       // Same value: agree without stealing the holder, so the pause owner's
       // later release/restore still matches. The agreement is tracked with
       // its own ttl (see liveAgreers) instead of being forgotten.

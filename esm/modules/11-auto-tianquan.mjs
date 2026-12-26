@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelSince:0,manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -139,7 +139,29 @@ export function initialize(){
   // (__KVPV_PANEL_LOCK_UNTIL) and death still block, with reason.
   function userUiBlockReason(manualForce=false){
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return 'waiting_user_or_revive';
-    if(Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0))return 'waiting_user_panel';
+    if(Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0)){
+      if(!manualForce)return 'waiting_user_panel';
+      // Live 2026-12-26 07:38: module panel closed >6s, click still
+      // denied waiting_user_panel in Linh Lung train. 01 renews the
+      // lock +6s every 1s tick while a locked game panel stays open
+      // (a bot panel opening within 15s of a click false-locks), and
+      // trusted input renews the 10min cap, so waiting out the lock
+      // can eat the whole 120s manual window. Distinguish stale grace
+      // (01 publishes __KVPV_PANEL_LOCK_IDS='' once the panel closed)
+      // from a really-open panel: stale grace never blocks the
+      // explicit order; a really-open panel blocks bounded 10s with
+      // reason (retry each tick, no spam), then the rank-1 click wins.
+      const ids=W.__KVPV_PANEL_LOCK_IDS;
+      if(ids===''){autoVuot.manualPanelSince=0;return null;}
+      const now=Date.now();
+      if(!autoVuot.manualPanelSince)autoVuot.manualPanelSince=now;
+      if(now-autoVuot.manualPanelSince>=10000){
+        autoVuot.manualPanelPreempt='waiting_user_panel:'+(ids||'unknown');
+        return null;
+      }
+      return 'waiting_user_panel';
+    }
+    autoVuot.manualPanelSince=0;
     if(!manualForce&&Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))
       return 'waiting_user_or_revive';
     return null;
@@ -218,8 +240,17 @@ export function initialize(){
   function pressStageAuto(m,scene,counter,reason,entry=false){
     const qf=questFirstGate();
     if(!qf.allow){scene?.release?.('stage');clearStageAuto(qf.reason);return false;}
-    const press=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:60,ttlMs:30000,force:true});
+    // Manual entry preempts only the transient system exit/clear
+    // stage-auto holder (02-scene-exit prio100 ttl60s): the exit-first
+    // path itself creates that holder, then the entry press prio60 was
+    // denied stage_auto_held_by_02-scene-exit and renewals could eat
+    // the 120s window (live 2026-12-26 07:39). Event/activity/
+    // manual-off holders still deny and retry/give up with holder.
+    const manualEntry=entry&&Date.now()<autoVuot.manualForceUntil;
+    const press=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,
+      {priority:60,ttlMs:30000,force:true,preemptSystemExit:manualEntry});
     if(press?.ok!==true){scene?.release?.('stage');autoVuot.lastReason=press?.reason??'native_write_error';return false;}
+    if(manualEntry&&press.preempted)autoVuot.manualStagePreempt=String(press.preempted);
     // Native `_Eit()` only calls challenge(mapId) when curWare === cfg[2].
     // Entering from a common map after a reset can leave curWare below that
     // (live: 2/3), so the auto flag alone spins forever. Call the same native
@@ -415,10 +446,21 @@ export function initialize(){
     if(uiBlock){autoVuot.lastReason='manual_tq_exit_first_denied:'+uiBlock;return true;}
     const now=Date.now(),ex=autoVuot.manualExit;
     const cur=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
+    // Live 2026-12-26 07:40-07:41 chain: waiting_user_panel ->
+    // stage_auto_held_by_02-scene-exit -> manual_tq_exit_first_waiting
+    // -> entry_pending -> manual_tq_exit_first_timeout_give_up, no real
+    // exit/entry. Two flaws: waiting hid its condition (awaiting map
+    // change vs 3s send throttle), and ex.count charged EVERY exit
+    // sent, including exits that moved the map and presses that were
+    // sent, so farm map-hopping + a rejected press ate all 3 exits.
+    // Count only failed exits (denied, or 10s awaiting with no map
+    // change); map-change progress and a sent press reset the count.
+    // The 120s window + 3-press bound still cap the loop.
     if(ex.awaitingSince&&cur&&cur!==ex.fromMap){
-      ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;return false;}
+      ex.awaitingSince=0;ex.count=0;autoVuot.manualRetryExitFirst=false;return false;}
     if(ex.awaitingSince&&now-ex.awaitingSince<10000){
-      autoVuot.lastReason='manual_tq_exit_first_waiting';return true;}
+      autoVuot.lastReason='manual_tq_exit_first_waiting:awaiting_map_change';return true;}
+    if(ex.awaitingSince){ex.awaitingSince=0;ex.count++;}
     if(ex.count>=3){
       autoVuot.manualForceUntil=0;ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
       autoVuot.lastReason='manual_tq_exit_first_timeout_give_up';autoVuot.manualGiveUpReason=autoVuot.lastReason;
@@ -426,12 +468,13 @@ export function initialize(){
       try{console?.warn?.('[KVPV TQ] exit-first failed 3x, giving up manual force');}catch(_){}
       return true;
     }
-    if(now-ex.lastAt<3000){autoVuot.lastReason='manual_tq_exit_first_waiting';return true;}
-    ex.lastAt=now;ex.count++;ex.fromMap=cur;
+    if(now-ex.lastAt<3000){
+      autoVuot.lastReason='manual_tq_exit_first_waiting:exit_throttle';return true;}
+    ex.lastAt=now;ex.fromMap=cur;
     const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('tq_manual_force_exit_first',{tqManualForce:true});
     if(exit?.ok===true){ex.awaitingSince=now;
       autoVuot.lastReason=forced?'manual_tq_retry_exit_first_sent':'manual_tq_exit_first_sent';}
-    else{ex.awaitingSince=0;
+    else{ex.awaitingSince=0;ex.count++;
       autoVuot.lastReason='manual_tq_exit_first_denied:'+String(exit?.reason||'exit_unavailable');}
     __getKVPV9()?.diagnostics?.record?.({type:'tq_manual_exit_first',
       ok:exit?.ok===true,reason:String(exit?.reason||''),exits:ex.count,map:cur,forced,at:now});
@@ -445,7 +488,7 @@ export function initialize(){
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
     if(!pressStageAuto(gate.m,gate.scene,'entries',manualForce?'manual_tq_force_entry_press_sent':'entry_pressed',true))return false;
-    if(manualForce)autoVuot.manualForceAttempts++;
+    if(manualForce){autoVuot.manualForceAttempts++;autoVuot.manualExit.count=0;}
     autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
     return true;
   }
@@ -801,6 +844,8 @@ export function initialize(){
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
           autoVuot.manualExit={count:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
+          autoVuot.manualPanelSince=0;autoVuot.manualPanelPreempt='';
+          autoVuot.manualStagePreempt='';
           autoVuot.lastReason='manual_tq_force_entry';
         }}
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,get distance(){return farStandoffGoal();},heal:false});
@@ -845,6 +890,8 @@ export function initialize(){
           retryExitFirst:autoVuot.manualRetryExitFirst===true,
           lastDeny:autoVuot.manualLastDeny||null,
           scenePreempt:autoVuot.manualScenePreempt||null,
+          stagePreempt:autoVuot.manualStagePreempt||null,
+          panelPreempt:autoVuot.manualPanelPreempt||null,
           giveUpReason:autoVuot.manualGiveUpReason||null,
           exitFirst:{count:autoVuot.manualExit.count,
             awaiting:autoVuot.manualExit.awaitingSince>0,
