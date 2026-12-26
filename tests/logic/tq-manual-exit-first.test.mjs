@@ -22,7 +22,7 @@ const loadMod = async name => import(pathToFileURL(
 
 async function loadCtl({ scope, mission, common, exitImpl,
     userUiUntil = 0, panelLockUntil = 0, panelLockIds, dead = false,
-    sceneReason = () => null, stageAuto = null, settleMs = 0 }) {
+    sceneReason = () => null, stageAuto = null, settleMs = 0, mapTypes = {} }) {
   globalThis.__KVPV_TQ_AUTO_VUOT_SETTLE_MS = settleMs;
   globalThis.__KVPV_AUTO_VUOT_READY_KEY = '';
   globalThis.__KVPV_AUTO_VUOT_READY_AT = 0;
@@ -43,7 +43,8 @@ async function loadCtl({ scope, mission, common, exitImpl,
     _$a: { _yo: { ins: scene }, SceneUtil: util },
   };
   globalThis._C = { _Mn: { _Cn: { currentID: scope.current } } };
-  globalThis._ft = { _h$: { ins: { getCfgByLv: () => [2011, 0, 3] } } };
+  globalThis._ft = { _h$: { ins: { getCfgByLv: () => [2011, 0, 3] } },
+    _po: { ins: { getCfgById: id => [0,0,0,0,0,0,0,mapTypes[id]||0] } } };
   globalThis.KVPV_FAR_SCOPE = { status: () => scope };
   globalThis.KVPV_TQ_SCOPE = { status: () =>
     ({ stageBossMatches: scope.proof === 'stage_boss' }) };
@@ -741,4 +742,50 @@ test('source pins: 02 defers foreign entries in manual TQ window, guard v4', () 
   const brain43 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
   assert.match(brain43, /landing:/, 'panel head shows last exit landing');
+});
+
+/* Live 2026-12-26 08:04-08:07: build 5d6c04b896cd, press_sent ->
+ * landing 2993/common att 1 exit 3, retry giveUp
+ * exit_first_no_map_change:2993 att 1 exit 5. 2993 is a type-35
+ * stage map (TQ inside map 2993 on Eruda 25/12) the client calls
+ * common; press rejected no_verified_entry routed forced exit-first
+ * and exit from common never moves the map. */
+test('press reject on 2993/common: futile exit once, then bounded re-press', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 2993, proof: null },
+      mission: false, common: true, mapTypes: { 2993: 35 },
+      exitImpl: () => ({ ok: true, reason: 'requested' }), // map never moves
+    });
+    ctl.start({ manual: true });
+    assert.deepEqual(order, ['challenge'], 'press from common 2993');
+    now += 11000; tick();
+    assert.deepEqual(order, ['challenge', 'exit:tq_manual_force_exit_first'],
+      'first reject still tries exit-first (village classification case)');
+    now += 11000; tick();
+    assert.deepEqual(order,
+      ['challenge', 'exit:tq_manual_force_exit_first', 'challenge'],
+      'no_map_change from common routes to re-press same tick, no exit loop');
+    assert.equal(ctl.status().manualForce.attempts, 2);
+    assert.equal(ctl.status().manualForce.exitFirst.count, 0,
+      'futile common exit does not eat failed-exit budget');
+    assert.equal(ctl.status().manualForce.exitFirst.landing.map, 2993);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.common, true);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.type, 35,
+      'landing names map type for panel head');
+    now += 11000; tick();
+    assert.deepEqual(order,
+      ['challenge', 'exit:tq_manual_force_exit_first', 'challenge', 'challenge'],
+      'second reject re-presses directly, exit proven futile on 2993');
+    assert.match(ctl.status().manualForce.lastDeny,
+      /manual_tq_press_rejected:no_verified_entry_retry_press:2993/);
+    assert.equal(ctl.status().manualForce.attempts, 3);
+    now += 11000; tick();
+    assert.equal(ctl.status().manualForce.active, false);
+    assert.match(ctl.status().manualForce.giveUpReason,
+      /manual_tq_press_rejected:no_verified_entry_give_up/);
+    assert.equal(order.filter(x => x.startsWith('exit:')).length, 1,
+      'exactly one futile exit, never exit 5 into give-up');
+  } finally { Date.now = realNow; }
 });

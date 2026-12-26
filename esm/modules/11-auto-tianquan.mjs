@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -433,6 +433,8 @@ export function initialize(){
   // 03 tuVuotIdle also refuses in team; 11 never checked, so a team
   // refusal looked like a silent no-op. Report it; do not leave the
   // team (pair content owns it).
+  function mapType(id){
+    try{return Number(W._ft?._po?.ins?.getCfgById?.(id)?.[7])||0;}catch(_){return 0;}}
   function inTeam(){
     try{return W._Ba?._cm?._q3t?.ins?.getHasTeams?.()===true;}catch(_){return false;}
   }
@@ -454,8 +456,21 @@ export function initialize(){
       autoVuot.loop.entryBackoffUntil=Date.now()+30000;
       autoVuot.lastReason='entry_rejected:'+cond;return false;}
     if(autoVuot.manualForceAttempts<3){
-      autoVuot.manualRetryExitFirst=true;
-      autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_exit_first';
+      // Live 2026-12-26 08:04-08:07: press from landing 2993/common
+      // rejected no_verified_entry, forced exit-first then exited 5x
+      // from that common map with no map change into give-up. 2993 is
+      // a type-35 stage map the client calls common (Eruda 25/12 TQ
+      // inside map 2993); exit checkEnterScene(0) from common goes
+      // nowhere. Once an exit proves futile on this map, retry is a
+      // bounded re-press from common, never another exit.
+      const cur=Number(W._C?._Mn?._Cn?.currentID)||0;
+      if(!foreignInstance()&&cur&&autoVuot.manualExit.futileMap===cur){
+        autoVuot.manualRetryExitFirst=false;
+        autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_press:'+cur;
+      }else{
+        autoVuot.manualRetryExitFirst=true;
+        autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_exit_first';
+      }
     }else{
       autoVuot.manualForceUntil=0;publishManualForce();
       // No immediate auto re-press after manual give-up.
@@ -486,7 +501,7 @@ export function initialize(){
       const ex0=autoVuot.manualExit;
       if(ex0.awaitingSince){
         const cur0=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
-        if(cur0)ex0.landing={map:cur0,mission:false,common:true,at:Date.now()};
+        if(cur0)ex0.landing={map:cur0,mission:false,common:true,type:mapType(cur0),at:Date.now()};
       }
       ex0.awaitingSince=0;return false;}
     if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='manual_tq_exit_first_denied:event_hold';return true;}
@@ -516,7 +531,7 @@ export function initialize(){
       // Dung Lu Thanh, exits then cycled foreign boss maps att 2
       // exit 8 with no landing evidence to diagnose from.
       ex.landing={map:cur,mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
-        common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,at:now};
+        common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,type:mapType(cur),at:now};
       if(!foreignInstance()){
         ex.awaitingSince=0;ex.count=0;autoVuot.manualRetryExitFirst=false;return false;}
       ex.awaitingSince=0;ex.count++;
@@ -525,7 +540,23 @@ export function initialize(){
     }
     if(ex.awaitingSince&&now-ex.awaitingSince<10000){
       autoVuot.lastReason='manual_tq_exit_first_waiting:awaiting_map_change:'+ex.fromMap;return true;}
-    if(ex.awaitingSince){ex.awaitingSince=0;ex.count++;
+    if(ex.awaitingSince){ex.awaitingSince=0;
+      // Forced exit from a verified common map that does not move
+      // proves exit futile here (live 08:07 landing 2993/common,
+      // exit 5 no_map_change give-up, att 1): route to a bounded
+      // re-press from common this same tick instead of repeating
+      // the exit into the failed-exit budget.
+      if(forced&&!foreignInstance()){
+        ex.futileMap=ex.fromMap;
+        ex.landing={map:ex.fromMap,mission:false,common:true,
+          type:mapType(ex.fromMap),at:now};
+        autoVuot.manualRetryExitFirst=false;
+        autoVuot.lastReason='manual_tq_exit_first_no_map_change:'+
+          ex.fromMap+'_retry_press';
+        autoVuot.manualLastDeny=autoVuot.lastReason;
+        return false;
+      }
+      ex.count++;
       // Name the no-change map as the cause: the waiting reason must
       // not become the give-up cause (live 08:01 giveUp ended
       // :awaiting_map_change with the real landing unknown).
@@ -958,7 +989,7 @@ export function initialize(){
         }else{
           autoVuot.manualForceUntil=Date.now()+120000;
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
-          autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';
+          autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.manualPanelPreempt='';
           autoVuot.manualStagePreempt='';
