@@ -39,11 +39,30 @@ test('stall, dead target, same-map and stage entry pass', () => {
   assert.equal(decide([0, 1], { ...fighting, farRing: false }).hold, false);
 });
 
-test('wrapper + freeze status wiring pinned, guard v11', () => {
+test('verified inside TQ: no exit except dead/complete/event (10:47)', () => {
+  const inside = { ...fighting, verifiedTqInside: true, targetLive: false,
+    progressIdleMs: 99999 };
+  assert.equal(decide([0, 1], inside).hold, true);
+  assert.equal(decide([0, 1], inside).reason, 'tq_verified_inside_no_exit');
+  assert.equal(decide([1006, 1], inside).hold, true, 'foreign steal held');
+  assert.equal(decide([0, 1], { ...inside, manualTqForce: true }).hold, true,
+    'manual TQ force does not exit verified inside');
+  assert.equal(decide([0, 1], { ...inside, trustedAgeMs: 100 }).hold, true);
+  assert.equal(decide([0, 1], { ...inside, dead: true }).hold, false);
+  assert.equal(decide([0, 1], { ...inside, stageComplete: true }).hold, false,
+    'qua ai: complete+empty exit passes');
+  assert.equal(decide([0, 1], { ...inside, eventHold: true }).hold, false,
+    'rank-1 event passes');
+  assert.equal(decide([2011, 1], inside).hold, false, 'stage entry passes');
+});
+
+test('wrapper + freeze status wiring pinned, guard v12', () => {
   const s02 = read('esm/modules/02-scene.mjs');
-  assert.match(s02, /GUARD_VERSION=11/);
+  assert.match(s02, /GUARD_VERSION=12/);
   assert.match(s02, /combatProgressHoldDecision\(args,\{/);
   assert.match(s02, /deferred_combat_progress/);
+  assert.match(s02, /tq_verified_inside_no_exit/);
+  assert.match(s02, /verifiedTqInside,stageComplete,/);
   const s93 = read('esm/modules/93-freeze-heal.mjs');
   assert.match(s93, /S\.targetLive = targetLive; S\.targetHp = scene\.hp;/);
   assert.match(s93, /targetLive: S\.targetLive, targetHp: S\.targetHp,/);

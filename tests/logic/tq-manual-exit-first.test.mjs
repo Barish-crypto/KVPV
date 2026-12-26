@@ -110,7 +110,7 @@ function mockNativePanel() {
 
 test('manual 3/3 from boss instance: exit-first, then press in same window', async () => {
   const { ctl, order, tick } = await loadCtl({
-    scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+    scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
     mission: true, common: false,
     exitImpl: ({ scene, util, setMap }) => {
       scene.isInMission = false; util.isCommonScene = true; setMap(1002);
@@ -188,7 +188,7 @@ test('exit denied: bounded 3 exits, no press, give up no native panel', async ()
   try {
     const panelOrder = mockNativePanel();
     const { ctl, order, tick } = await loadCtl({
-      scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
       mission: true, common: false,
       exitImpl: () => ({ ok: false, reason: 'native_denied' }),
     });
@@ -205,7 +205,7 @@ test('exit denied: bounded 3 exits, no press, give up no native panel', async ()
     delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
-test('exit sent but map never changes on stage-cycle: futile arms direct', async () => {
+test('stage-cycle map: never exit, direct entry in place (10:47 tu thoat)', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
@@ -216,18 +216,12 @@ test('exit sent but map never changes on stage-cycle: futile arms direct', async
       exitImpl: () => ({ ok: true, reason: 'requested' }),
     });
     ctl.start({ manual: true });
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first']);
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
+      'stage-cycle 2998: direct in place, no exit (vao xong tu thoat)');
     now += 1000; tick();
-    assert.match(ctl.status().reason,
-      /manual_tq_exit_first_waiting:awaiting_map_change/,
-      'waiting names what it waits for');
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
-      'no exit spam while awaiting map change');
-    now += 11000; tick();
-    assert.equal(order.filter(x => x.startsWith('exit:')).length, 1,
-      'one futile exit on stage-cycle map, no exit spam');
-    assert.ok(order.includes('direct:2011,1'),
-      'futile stage-cycle exit arms direct entry same tick');
+    assert.equal(order.filter(x => x.startsWith('exit:')).length, 0,
+      'no exit from stage-cycle map, ever');
+    assert.equal(ctl.status().manualForce.exitFirst.sent, 0);
     assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2998);
     assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
   } finally { Date.now = realNow; }
@@ -251,7 +245,7 @@ test('verified inside real TQ: no exit, no press', async () => {
  * input and renews __KVPV_USER_UI_UNTIL itself. */
 test('alive + recent-input window (own click): manual exit-first passes', async () => {
   const { ctl, order, tick } = await loadCtl({
-    scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+    scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
     mission: true, common: false,
     userUiUntil: Date.now() + 60000,
     exitImpl: ({ scene, util, setMap }) => {
@@ -271,7 +265,7 @@ test('alive + recent-input window (own click): manual exit-first passes', async 
 
 test('dead: manual exit-first still blocked with reason', async () => {
   const { ctl, order, tick } = await loadCtl({
-    scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+    scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
     mission: true, common: false, dead: true,
     exitImpl: () => ({ ok: true, reason: 'requested' }),
   });
@@ -289,7 +283,7 @@ test('dead: manual exit-first still blocked with reason', async () => {
  * fired: lock flicker gaps + re-click reset manualPanelSince. */
 test('panel-lock renewing continuously: explicit click preempts at once, ids named', async () => {
   const { ctl, order, tick } = await loadCtl({
-    scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+    scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
     mission: true, common: false,
     userUiUntil: Date.now() + 60000,
     panelLockUntil: Date.now() + 60000, panelLockIds: '903,904',
@@ -389,7 +383,7 @@ test('scene_busy held whole window: give up with holder reason, att 0', async ()
  * ttl60s vs entry press prio60). */
 test('panel-lock stale grace (panel closed): manual exit-first passes at once', async () => {
   const { ctl, order, tick } = await loadCtl({
-    scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+    scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
     mission: true, common: false,
     panelLockUntil: Date.now() + 60000, panelLockIds: '',
     exitImpl: ({ scene, util, setMap }) => {
@@ -411,7 +405,7 @@ test('re-click after give-up under renewing panel-lock: crosses at once, no re-w
   try {
     let exitOk = false;
     const { ctl, order, tick } = await loadCtl({
-      scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
       mission: true, common: false,
       panelLockUntil: now + 600000, panelLockIds: '903',
       exitImpl: ({ scene, util, setMap }) => {
@@ -531,7 +525,7 @@ test('source pins: panel/overlay show build + TQ manualForce reason; 02 exit all
 test('exit lands Linh Lung instance: no press, retry exit, then press', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
-    const scope = { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null };
+    const scope = { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null };
     let exits = 0;
     const { ctl, order, tick } = await loadCtl({
       scope, mission: true, common: false,
@@ -625,7 +619,7 @@ test('manual press unconfirmed 10s: press_rejected, direct entry same tick', asy
 });
 
 test('press lands verified TQ: confirmed, att/exit kept for panel', async () => {
-  const scope = { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null };
+  const scope = { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null };
   const { ctl, order, tick } = await loadCtl({
     scope, mission: true, common: false,
     exitImpl: ({ scene, util, setMap }) => {
@@ -732,7 +726,7 @@ test('native_throttled exit: no budget eaten, retry then press', async () => {
   try {
     let exits = 0;
     const { ctl, order, tick } = await loadCtl({
-      scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
       mission: true, common: false,
       exitImpl: ({ scene, util, setMap }) => {
         exits++;
@@ -764,25 +758,25 @@ test('exit lands foreign boss map: reason + landing name the map', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
     const { ctl, tick } = await loadCtl({
-      scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
       mission: true, common: false,
-      exitImpl: ({ setMap }) => { setMap(2614); return { ok: true }; },
+      exitImpl: ({ setMap }) => { setMap(2616); return { ok: true }; },
     });
     ctl.start({ manual: true });
     tick();
     assert.match(ctl.status().manualForce.lastDeny,
-      /manual_tq_exit_first_landed_foreign_instance:2614/);
-    assert.equal(ctl.status().manualForce.exitFirst.landing.map, 2614);
+      /manual_tq_exit_first_landed_foreign_instance:2616/);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.map, 2616);
     assert.equal(ctl.status().manualForce.exitFirst.landing.common, false);
     assert.equal(ctl.status().manualForce.exitFirst.count, 1);
   } finally { Date.now = realNow; }
 });
 
-test('source pins: 02 defers foreign entries in manual TQ window, guard v11, direct 2011 + same-map reset exempt', () => {
+test('source pins: 02 defers foreign entries in manual TQ window, guard v12, direct 2011 + same-map reset exempt', () => {
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(scene02, /GUARD_VERSION=11/,
-    'hot-swap splices v9 closure');
+  assert.match(scene02, /GUARD_VERSION=12/,
+    'hot-swap splices v11 closure');
   assert.match(scene02, /tq_native_panel_disabled/,
     'fc46 native TQ panel open blocked centrally');
   assert.match(scene02, /Number\(args\[0\]\)!==2011/,
@@ -804,7 +798,7 @@ test('source pins: 02 defers foreign entries in manual TQ window, guard v11, dir
  * stage map (TQ inside map 2993 on Eruda 25/12) the client calls
  * common; press rejected no_verified_entry routed forced exit-first
  * and exit from common never moves the map. */
-test('stage map 2993/common/t35: freeze, exit to true-common, then direct', async () => {
+test('stage map 2993/common/t35: freeze, direct in place, reject backoff, challenge', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
     const scope = { kind: 'COMMON', inside: false, current: 2993, proof: null };
@@ -814,21 +808,20 @@ test('stage map 2993/common/t35: freeze, exit to true-common, then direct', asyn
         return { ok: true, reason: 'requested' }; },
     });
     ctl.start({ manual: true });
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
-      'no challenge/direct press from a stage map');
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
+      'stage map 2993: direct in place, never exit');
     assert.equal(ctl.status().manualForce.freeze, true);
     assert.ok(globalThis.__KVPV_TQ_MANUAL_FREEZE_UNTIL > now,
       'freeze window published for 02 entry hold');
-    tick();
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge'],
-      'exit lands true-common 1002, press sent there');
-    assert.equal(ctl.status().manualForce.trueCommon, true);
-    assert.equal(ctl.status().manualForce.exitFirst.landing.map, 1002);
-    assert.equal(ctl.status().manualForce.exitFirst.landing.trueCommon, true);
-    now += 11000; tick();
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'challenge', 'refresh', 'direct:2011,1'],
-      'challenge reject on true-common routes to direct rqEtScene(2011,1)');
+    assert.equal(ctl.status().manualForce.trueCommon, false);
+    assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2993);
+    now += 11000; tick(); // direct reject on stage: stay + backoff
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
+      'reject on stage map: no exit, no immediate re-entry');
+    assert.match(ctl.status().reason, /manual_tq_entry_reject_backoff:/);
+    now += 6000; tick();
+    assert.deepEqual(order, ['refresh', 'direct:2011,1', 'challenge'],
+      'after backoff, Tu Vuot challenge in place');
     assert.equal(ctl.status().manualForce.attempts, 2);
     assert.equal(ctl.status().manualForce.directEntries, 1);
   } finally { Date.now = realNow; }
@@ -848,22 +841,18 @@ test('direct entry lands verified TQ: confirmed, att kept', async () => {
         return { ok: true, reason: 'requested' }; },
     });
     ctl.start({ manual: true });
-    tick();
-    now += 11000; tick();
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'challenge', 'refresh', 'direct:2011,1'],
-      'stage map 2996/t135 exits to true-common before press/direct');
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
+      'stage map 2996/t135: direct in place, never exit');
     scope.kind = 'THIEN_QUAN'; scope.inside = true; scope.proof = 'stage_boss';
     globalThis._Ba._$a._yo.ins.isInMission = true;
     globalThis._Ba._$a.SceneUtil.isCommonScene = false;
     tick();
     assert.equal(ctl.status().manualForce.active, false, 'order complete');
-    assert.equal(ctl.status().manualForce.attempts, 2);
+    assert.equal(ctl.status().manualForce.attempts, 1);
     assert.equal(ctl.status().loop.confirmedEnters, 1);
     tick();
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'challenge', 'refresh', 'direct:2011,1'],
-      'verified inside: no retry');
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
+      'verified inside: no retry, no exit');
   } finally { Date.now = realNow; }
 });
 
@@ -914,7 +903,6 @@ test('live chain att1 direct rejects exhausted: no native panel', async () => {
       exitImpl: () => ({ ok: true, reason: 'requested' }),
     });
     ctl.start({ manual: true });
-    now += 11000; tick();
     now += 3000; tick(); now += 3000; tick();
     // 10:17 chain: exhaustion on futile stage re-arms direct
     // (rejects reset, one rearm counted), never exit/panel.
@@ -956,7 +944,7 @@ test('event holder blocks direct entry: no rqEtScene sent', async () => {
 test('live chain 1007/common: exit awaiting, press reject foreign, direct sent', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
-    const scope = { kind: 'THIEN_QUAN', inside: true, current: 2996, proof: null };
+    const scope = { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null };
     const { ctl, order, tick } = await loadCtl({
       scope, mission: true, common: false, mapTypes: { 1007: 1007 },
       exitImpl: ({ scene, util, setMap }) => {
@@ -1001,16 +989,14 @@ test('direct native denied: named reject, no send, refresh once, args in status'
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
     const { ctl, order, tick } = await loadCtl({
-      scope: { kind: 'COMMON', inside: false, current: 2997, proof: null },
-      mission: false, common: true, mapTypes: { 2997: 135 },
+      scope: { kind: 'COMMON', inside: false, current: 1006, proof: null },
+      mission: false, common: true,
       checkEnter: () => false,
       exitImpl: ({ setMap }) => { setMap(1002); return { ok: true }; },
     });
     ctl.start({ manual: true });
-    tick();
     now += 11000; tick();
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'challenge', 'refresh'],
+    assert.deepEqual(order, ['challenge', 'refresh'],
       'copy refresh once, native gate denies before any rqEtScene');
     assert.match(ctl.status().reason,
       /manual_tq_direct_entry_native_denied:2011:1/);
@@ -1046,7 +1032,7 @@ test('source pins: direct mode arg, refresh, native gate, head directArgs', () =
  * ReqEnterScene 0 1 -> direct ReqEnterScene 2011 1 -> game
  * 'mapId:2011 is repeat' -> ReqEnterScene 0 1 -> CONTEXT still
  * 2999 -> give_up. Entry state intoSce/_hut=2011, live 2999. */
-test('live chain 2999/t35 repeat: freeze, exit true-common, reset, direct verified', async () => {
+test('live chain 2999/t35 repeat: freeze, reset in place, direct verified, no exit', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
     const scope = { kind: 'COMMON', inside: false, current: 2999, proof: null };
@@ -1054,9 +1040,9 @@ test('live chain 2999/t35 repeat: freeze, exit true-common, reset, direct verifi
       scope, mission: false, common: true, mapTypes: { 2999: 35 },
       entryId: 2011, lastTarget: 2011,
       directImpl: a => {
-        if (a === 1002) { // reset reenter clears repeat entry state
-          globalThis._Ba._$a._yo.ins.intoSce = [1002];
-          globalThis._Ba._sst._Cht.inst._hut = 1002;
+        if (a === 2999) { // reset reenter clears repeat entry state
+          globalThis._Ba._$a._yo.ins.intoSce = [2999];
+          globalThis._Ba._sst._Cht.inst._hut = 2999;
         }
         return true;
       },
@@ -1064,25 +1050,15 @@ test('live chain 2999/t35 repeat: freeze, exit true-common, reset, direct verifi
         return { ok: true, reason: 'requested' }; },
     });
     ctl.start({ manual: true });
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
-      'no press/direct from stage map 2999, freeze exit-first');
+    assert.deepEqual(order, ['direct:2999,1'],
+      'stage map 2999: repeat reset in place, never exit');
     assert.equal(ctl.status().manualForce.freeze, true);
-    assert.equal(ctl.status().manualForce.entryState.repeat, 2011);
-    tick(); // lands 1002 true-common, challenge press
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge']);
-    assert.equal(ctl.status().manualForce.trueCommon, true);
-    now += 11000; tick(); // reject -> direct armed, repeat -> reset
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'challenge', 'direct:1002,1'],
-      'repeat entry state reset by reentering true-common map, no 2011 repeat send');
     assert.match(ctl.status().reason,
-      /manual_tq_entry_state_reset:1002:repeat:2011/);
+      /manual_tq_entry_state_reset:2999:repeat:2011/);
     assert.equal(ctl.status().manualForce.directResets, 1);
     assert.equal(ctl.status().manualForce.entryState.repeat, null);
     tick(); // direct now sends
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'challenge', 'direct:1002,1',
-       'refresh', 'direct:2011,1']);
+    assert.deepEqual(order, ['direct:2999,1', 'refresh', 'direct:2011,1']);
     assert.match(ctl.status().reason, /manual_tq_direct_entry_sent:2011:1/);
     scope.kind = 'THIEN_QUAN'; scope.inside = true; scope.proof = 'stage_boss';
     scope.current = 2999;
@@ -1143,12 +1119,11 @@ test('socket closed: wait + bounded reconnect, no budget, exit after open', asyn
     now += 7000; tick();
     assert.equal(socket.reconnects, 2, 'bounded reconnect retry in window');
     socket.readyState = 1; tick();
-    assert.deepEqual(order.filter(x => x.startsWith('exit:')),
-      ['exit:tq_manual_force_exit_first'], 'exit sends once socket open');
+    assert.deepEqual(order.filter(x => x.startsWith('exit:')), [],
+      'stage map: no exit once socket open, entry in place');
     assert.equal(ctl.status().manualForce.socket.open, true);
-    tick();
-    assert.deepEqual(order.filter(x => x === 'challenge'), ['challenge'],
-      'press after exit lands true-common');
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
+      'direct in place after socket opens');
   } finally { Date.now = realNow; }
 });
 
@@ -1159,8 +1134,8 @@ test('exit throws WebSocket not open: waiting, no budget eaten', async () => {
       reconnect() { this.reconnects++; this.readyState = 0; } };
     let exits = 0;
     const { ctl, tick } = await loadCtl({
-      scope: { kind: 'THIEN_QUAN', inside: true, current: 2999, proof: null },
-      mission: false, common: true, mapTypes: { 2999: 35 }, socket,
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
+      mission: true, common: false, socket,
       exitImpl: ({ scene, util, setMap }) => {
         exits++;
         if (exits === 1) { socket.readyState = 3;
@@ -1189,7 +1164,7 @@ test('source pin: panel head shows socket state', () => {
  * awaiting_map_change:2999 -> give_up no_map_change:2999,
  * att 0 exit 3 direct 0/0, landing 2999/common/135. Exit from the
  * stage map never moves it; direct waiting true-common never arms. */
-test('live chain 2999/t135 socket open: exit no_map_change -> direct sent', async () => {
+test('live chain 2999/t135 socket open: direct in place, no exit', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
     const socket = { readyState: 1, reconnect() {} };
@@ -1199,19 +1174,14 @@ test('live chain 2999/t135 socket open: exit no_map_change -> direct sent', asyn
       exitImpl: () => ({ ok: true, reason: 'requested' }), // never moves
     });
     ctl.start({ manual: true });
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
-      'exit-first from stage map, no press/direct yet');
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
+      'stage map: direct in place at once, no exit');
     assert.equal(ctl.status().manualForce.socket.open, true);
     assert.equal(ctl.status().manualForce.trueCommon, false);
-    now += 11000; tick(); // awaiting timeout, still 2999 -> direct
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'refresh', 'direct:2011,1'],
-      'futile stage exit arms direct same tick, no second exit');
     assert.match(ctl.status().reason,
       /manual_tq_direct_entry_sent:2011:1:from_futile_stage:2999/);
     assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2999);
-    assert.equal(ctl.status().manualForce.exitFirst.landing.map, 2999);
-    assert.equal(ctl.status().manualForce.exitFirst.landing.type, 135);
+    assert.equal(ctl.status().manualForce.exitFirst.sent, 0);
     assert.equal(ctl.status().manualForce.directEntries, 1);
     assert.equal(ctl.status().manualForce.attempts, 1);
   } finally { Date.now = realNow; }
@@ -1234,15 +1204,12 @@ test('futile stage + repeat: reset reenters stage map, then direct', async () =>
       exitImpl: () => ({ ok: true, reason: 'requested' }),
     });
     ctl.start({ manual: true });
-    now += 11000; tick();
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'direct:2999,1'],
-      'repeat reset reenters futile stage map, no 2011 repeat send');
+    assert.deepEqual(order, ['direct:2999,1'],
+      'repeat reset reenters futile stage map, no exit, no 2011 repeat send');
     assert.match(ctl.status().reason,
       /manual_tq_entry_state_reset:2999:repeat:2011/);
     tick(); // direct owns tick, no exit again on futile map
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'direct:2999,1', 'refresh',
-       'direct:2011,1']);
+    assert.deepEqual(order, ['direct:2999,1', 'refresh', 'direct:2011,1']);
     assert.match(ctl.status().reason,
       /manual_tq_direct_entry_sent:2011:1:from_futile_stage:2999/);
   } finally { Date.now = realNow; }
@@ -1264,9 +1231,7 @@ test('stale _hut only (repeat:-): no reset, direct sends from futile stage', asy
       exitImpl: () => ({ ok: true, reason: 'requested' }),
     });
     ctl.start({ manual: true });
-    now += 11000; tick(); // futile exit -> direct, no reset detour
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'refresh', 'direct:2011,1'],
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
       'stale _hut is not repeat state: direct 2011 sends, no reset');
     assert.equal(ctl.status().manualForce.entryState.repeat, null);
     assert.match(ctl.status().reason,
@@ -1333,7 +1298,7 @@ test('range 300-310 restored in panel, native panel disabled (Abigail 09:27+09:5
   assert.match(brain43, /basic310:/, 'head shows basic310 state');
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(scene02, /GUARD_VERSION=11/, 'guard v11 splices stale v10');
+  assert.match(scene02, /GUARD_VERSION=12/, 'guard v12 splices stale v11');
   assert.match(scene02, /tq_native_panel_disabled/,
     'fc46 open blocked centrally');
   assert.doesNotMatch(scene02, /TQ_NATIVE_PANEL_CLICK/,
@@ -1357,9 +1322,12 @@ test('live chain 2994/t0/mission/common: reject re-arms direct, not press', asyn
     assert.deepEqual(order, ['challenge'], 'press from true-common 1007');
     globalThis._C._Mn._Cn.currentID = 2994;
     globalThis._Ba._$a._yo.ins.isInMission = true;
-    now += 11000; tick();
+    now += 11000; tick(); // reject on stage map: stay + backoff
+    assert.match(ctl.status().reason, /manual_tq_entry_reject_backoff:/);
+    assert.ok(!order.includes('direct:2011,1'), 'no immediate re-entry');
+    now += 6000; tick();
     assert.ok(order.includes('direct:2011,1'),
-      'direct re-armed from futile stage-cycle map');
+      'direct re-armed from futile stage-cycle map after backoff');
     assert.match(ctl.status().reason,
       /manual_tq_direct_entry_sent:2011:1:from_futile_stage:2994/);
     assert.equal(ctl.status().manualForce.trueCommon, false,
@@ -1399,19 +1367,17 @@ test('live chain 2997 futile: direct reject re-arms, never exits again', async (
       exitImpl: () => ({ ok: true, reason: 'requested' }), // never moves
     });
     ctl.start({ manual: true });
-    now += 11000; tick(); // exit no-change -> futile -> direct att1
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'refresh', 'direct:2011,1']);
-    now += 11000; tick(); // direct reject on futile -> challenge att2
-    now += 11000; tick(); // challenge reject -> direct att3
-    assert.deepEqual(order.filter(x => x.startsWith('exit:')),
-      ['exit:tq_manual_force_exit_first'],
-      'exactly one exit; futile map never exited again');
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
+      'direct in place att1, no exit');
+    now += 11000; tick(); now += 6000; tick(); // reject+backoff -> challenge att2
+    now += 11000; tick(); now += 6000; tick(); // reject+backoff -> direct att3
+    assert.deepEqual(order.filter(x => x.startsWith('exit:')), [],
+      'zero exits; stage map never exited');
     assert.equal(order.filter(x => x === 'direct:2011,1').length, 2,
       'direct/challenge alternate, not direct x3 (live 10:40 b947dccc8d63)');
     assert.equal(order.filter(x => x === 'challenge').length, 1);
     assert.equal(ctl.status().manualForce.attempts, 3);
-    assert.equal(ctl.status().manualForce.exitFirst.sent, 1);
+    assert.equal(ctl.status().manualForce.exitFirst.sent, 0);
     now += 11000; tick(); // attempts exhausted -> loud give-up
     assert.match(ctl.status().manualForce.giveUpReason || '',
       /manual_tq_press_rejected:.*_give_up/);
@@ -1438,12 +1404,11 @@ test('live chain 2996 futile: direct false exhaust never exits again', async () 
     for (let i = 0; i < 40 && ctl.status().manualForce.active; i++) {
       now += 4000; tick();
     }
-    assert.deepEqual(order.filter(x => x.startsWith('exit:')),
-      ['exit:tq_manual_force_exit_first'],
-      'exactly one exit; futile 2996 never exited again');
+    assert.deepEqual(order.filter(x => x.startsWith('exit:')), [],
+      'zero exits; stage 2996 never exited');
     assert.ok(order.filter(x => x === 'direct:2011,1').length > 3,
       'direct re-armed past first 3 false rejects');
-    assert.equal(ctl.status().manualForce.exitFirst.sent, 1);
+    assert.equal(ctl.status().manualForce.exitFirst.sent, 0);
     assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2996);
     assert.match(ctl.status().manualForce.giveUpReason || '',
       /manual_tq_direct_entry_rejected_give_up:2996/);
@@ -1469,9 +1434,7 @@ test('live chain 2993 futile native_denied: challenge press, att progresses', as
       exitImpl: () => ({ ok: true, reason: 'requested' }), // never moves
     });
     ctl.start({ manual: true });
-    now += 11000; tick(); // futile exit -> direct gate denied -> challenge
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'refresh', 'challenge'],
+    assert.deepEqual(order, ['refresh', 'challenge'],
       'native_denied on futile stage presses Tu Vuot challenge, no rqEtScene send');
     assert.match(ctl.status().reason,
       /manual_tq_force_entry_press_sent:native_denied_direct:2011:1/);
@@ -1480,17 +1443,17 @@ test('live chain 2993 futile native_denied: challenge press, att progresses', as
     assert.equal(ctl.status().manualForce.directRejects, 0,
       'native_denied on futile stage is not a direct reject');
     assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2993);
-    now += 11000; tick(); // pending reject -> re-arm direct -> denied -> challenge att2
+    now += 11000; tick(); now += 6000; tick(); // reject+backoff -> challenge att2
     assert.equal(order.filter(x => x === 'challenge').length, 2);
     assert.equal(ctl.status().manualForce.attempts, 2);
-    now += 11000; tick(); // att3
+    now += 11000; tick(); now += 6000; tick(); // att3
     assert.equal(order.filter(x => x === 'challenge').length, 3);
     assert.equal(ctl.status().manualForce.attempts, 3);
     now += 11000; tick(); // exhausted -> loud give-up, no panel
     assert.match(ctl.status().manualForce.giveUpReason || '',
       /manual_tq_press_rejected:.*_give_up/);
-    assert.deepEqual(order.filter(x => x.startsWith('exit:')),
-      ['exit:tq_manual_force_exit_first'], 'exactly one exit');
+    assert.deepEqual(order.filter(x => x.startsWith('exit:')), [],
+      'zero exits');
     assert.deepEqual(panelOrder, [], 'native panel never opened');
     assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
     delete globalThis._j; delete globalThis._Sa;
@@ -1517,31 +1480,30 @@ test('live chain 2997 futile direct refused: alternates challenge, att bound 3',
       exitImpl: () => ({ ok: true, reason: 'requested' }), // never moves
     });
     ctl.start({ manual: true });
-    now += 11000; tick(); // futile exit -> direct from futile stage
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'refresh', 'direct:2011,1'],
-      'direct sent from futile 2997');
+    assert.deepEqual(order, ['refresh', 'direct:2011,1'],
+      'direct sent from futile 2997, no exit');
     assert.equal(ctl.status().manualForce.attempts, 1);
     assert.equal(ctl.status().manualForce.pendingKind, 'direct');
     assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2997);
-    now += 11000; tick(); // direct pending reject -> challenge, not direct
-    assert.deepEqual(order,
-      ['exit:tq_manual_force_exit_first', 'refresh', 'direct:2011,1',
-       'challenge'],
+    now += 11000; tick(); // direct reject: stay + backoff, no exit
+    assert.match(ctl.status().reason, /manual_tq_entry_reject_backoff:/);
+    assert.deepEqual(order, ['refresh', 'direct:2011,1']);
+    now += 6000; tick(); // backoff over -> challenge, not direct
+    assert.deepEqual(order, ['refresh', 'direct:2011,1', 'challenge'],
       'direct reject alternates to Tu Vuot challenge press');
     assert.match(ctl.status().reason,
       /manual_tq_force_entry_press_sent:direct_rejected_challenge:2997/);
     assert.equal(ctl.status().manualForce.attempts, 2);
     assert.equal(ctl.status().manualForce.pendingKind, 'challenge');
-    now += 11000; tick(); // challenge reject -> direct att3
+    now += 11000; tick(); now += 6000; tick(); // challenge reject+backoff -> direct att3
     assert.equal(order.filter(x => x === 'direct:2011,1').length, 2);
     assert.equal(ctl.status().manualForce.attempts, 3);
     assert.equal(ctl.status().manualForce.pendingKind, 'direct');
     now += 11000; tick(); // exhausted -> loud give-up, no panel
     assert.match(ctl.status().manualForce.giveUpReason || '',
       /manual_tq_press_rejected:landed_stage_unverified:2997\/t35\/from2997.*_give_up/);
-    assert.deepEqual(order.filter(x => x.startsWith('exit:')),
-      ['exit:tq_manual_force_exit_first'], 'exactly one exit');
+    assert.deepEqual(order.filter(x => x.startsWith('exit:')), [],
+      'zero exits');
     assert.deepEqual(panelOrder, [], 'native panel never opened');
     assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
     delete globalThis._j; delete globalThis._Sa;

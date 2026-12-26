@@ -283,14 +283,22 @@ export const BIG_EVENT_ENTRY_MAPS=Object.freeze([2141,2151,2152,2161,2162,2164,2
 // explicit manual TQ force window, death, or Abigail's own trusted
 // click passes; a stall (HP flat >=15s, farm-stall exit at 30s), a dead
 // target (next floor / floor-complete exit) and same-map reenter pass.
+// Verified-inside Thien Quan hold (Abigail live 2026-12-26 10:47
+// "thien quan sao cu vao xong tu thoat vay"): once TQ scope proof is
+// real (not sticky), exit/foreign entry is held outright -- manual TQ
+// force and trusted bot clicks do NOT pass -- except death, stage
+// complete (qua ai, empty at wave>=needed) or a rank-1 event hold.
 export function combatProgressHoldDecision(args,sig={}){
   const target=Number(args?.[0]??0);
   if(!Number.isSafeInteger(target))return {hold:false,reason:'bad_target'};
   if(target!==0&&(target===2011||target===Number(sig.currentSceneId)))
     return {hold:false,reason:'same_scene_or_stage'};
   if(sig.bigEvent===true||sig.eventHold===true)return {hold:false,reason:'event_rank1'};
-  if(sig.manualTqForce===true)return {hold:false,reason:'manual_tq_force'};
   if(sig.dead===true)return {hold:false,reason:'dead'};
+  if(sig.stageComplete===true)return {hold:false,reason:'stage_complete'};
+  if(sig.verifiedTqInside===true)
+    return {hold:true,reason:'tq_verified_inside_no_exit'};
+  if(sig.manualTqForce===true)return {hold:false,reason:'manual_tq_force'};
   if(Number(sig.trustedAgeMs)>=0&&Number(sig.trustedAgeMs)<5000)
     return {hold:false,reason:'trusted_input'};
   if(sig.farRing!==true||sig.targetLive!==true)
@@ -1328,7 +1336,7 @@ export function initialize(){
   // entry state (intoSce/_hut=2011, live stage map, 'mapId:2011 is
   // repeat' 2026-12-26 08:28) by re-entering the current
   // true-common map; that is not a farm hop. Bump splices v5 out.
-  const GUARD_VERSION=11; // v11: splice v10; combat-progress hold, no exit/scene-steal mid progressing far-ring fight (Abigail 2026-12-26 tu thoat)
+  const GUARD_VERSION=12; // v12: splice v11; verified-inside TQ no-exit hold + combat-progress hold (Abigail 2026-12-26 tu thoat)
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top
@@ -1395,6 +1403,19 @@ export function initialize(){
         // death or an event hold the same call passes.
         let freeze=null;try{freeze=W.KVPV_FREEZE_HEAL?.status?.()||null;}catch(_){}
         let eventHold=false;try{eventHold=W.KVPV_EVENT_PRIORITY?.hold?.()===true;}catch(_){}
+        let tqScope=null;try{tqScope=W.KVPV_TQ_SCOPE?.status?.()||null;}catch(_){}
+        const tqLiveId=Number(W._C?._Mn?._Cn?.currentID);
+        const verifiedTqInside=tqScope?.inside===true&&!!tqScope?.proof&&
+          tqScope.proof!=='sticky'&&
+          !(tqLiveId>0&&Number(tqScope.current)>0&&tqLiveId!==Number(tqScope.current));
+        let stageComplete=false;
+        if(verifiedTqInside)try{
+          const sm=W._Ba?._Co?._Mo?.ins;
+          const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(sm?.curLv)?.[2]);
+          const mo=W._Ba?._$a?._yo?.ins?.monsters;
+          const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+          stageComplete=needed>0&&Number(sm?.curWare)>=needed&&alive===0;
+        }catch(_){}
         const trustedAt=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
         const hold=combatProgressHoldDecision(args,{
           currentSceneId:W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??null,
@@ -1403,6 +1424,7 @@ export function initialize(){
           dead:W._Ba?._rJ?._O$?.ins?.isDead===true,
           trustedAgeMs:trustedAt>0?Date.now()-trustedAt:-1,
           farRing:freeze?.farRing===true,targetLive:freeze?.targetLive===true,
+          verifiedTqInside,stageComplete,
           progressIdleMs:freeze?.farm?.idleMs});
         if(hold.hold){
           try{attr?.record?.({kind:'scene.entry_defer',
@@ -1717,9 +1739,25 @@ export function initialize(){
       const user=W._Ba?._rJ?._O$?.ins;
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
       if(user?.isDead===true)return {ok:false,reason:'dead'};
-      
-      
-      
+      // Verified-inside TQ: no exit except death (above), stage
+      // complete, or rank-1 event hold. Named denial so 11 does not
+      // read it as native_throttled and retry exit-enter (10:47).
+      try{
+        const tqSt=W.KVPV_TQ_SCOPE?.status?.();
+        const liveNow=Number(W._C?._Mn?._Cn?.currentID);
+        const verified=tqSt?.inside===true&&!!tqSt?.proof&&
+          tqSt.proof!=='sticky'&&
+          !(liveNow>0&&Number(tqSt.current)>0&&liveNow!==Number(tqSt.current));
+        if(verified&&W.KVPV_EVENT_PRIORITY?.hold?.()!==true){
+          const sm=W._Ba?._Co?._Mo?.ins;
+          const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(sm?.curLv)?.[2]);
+          const mo=W._Ba?._$a?._yo?.ins?.monsters;
+          const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+          if(!(needed>0&&Number(sm?.curWare)>=needed&&alive===0))
+            return {ok:false,reason:'tq_verified_inside_no_exit',map:liveNow||null};
+        }
+      }catch(_){}
+
       const scene=W._Ba?._$a?._yo?.ins;
       // Narrow exception: a type-35 Thiên Quan instance can lose its native
       // mission flag while the client still reports the common scene. The

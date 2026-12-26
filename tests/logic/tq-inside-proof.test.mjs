@@ -212,7 +212,7 @@ async function loadTqControl(scope) {
 
 test('manual click 3/3 on misclassified boss map forces entry press', async () => {
   const { ctl, direct, tick } = await loadTqControl(
-    { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null });
+    { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null });
   ctl.start({ manual: true });
   assert.equal(direct(), 0, 'no challenge press while still in mission');
   assert.match(ctl.status().reason, /manual_tq_exit_first_sent/);

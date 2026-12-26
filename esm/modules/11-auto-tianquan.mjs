@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualChallengeNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualEntryBackoffUntil:0,manualDirectNext:false,manualChallengeNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -646,6 +646,13 @@ export function initialize(){
       // instead, whatever the cond prefix; bounded by attempts<3 and
       // the per-window re-arm cap in manualExitFirst.
       const onFutile=cur>0&&autoVuot.manualExit.futileMap===cur;
+      // Abigail live 2026-12-26 10:47 "thien quan sao cu vao xong tu
+      // thoat vay": a reject on a stage/futile map stays put and
+      // backs off 5s before the next in-place entry attempt -- no
+      // exit-enter dien dao. Common/foreign rejects keep their
+      // immediate direct/exit-first routing.
+      if(stageCycleMap(cur)||onFutile)
+        autoVuot.manualEntryBackoffUntil=Date.now()+5000;
       // Live 2026-12-26 10:40-10:42 build b947dccc8d63: att 1 exit 3
       // direct 1/0 futile 2997, direct_entry_sent:2011:1:
       // from_futile_stage:2997, landing 2997/common/135, give-up
@@ -748,6 +755,16 @@ export function initialize(){
     // the manual rank-1 order carries tqManualForce; native
     // checkEnterScene(0) in 02 stays final authority.
     const forced=autoVuot.manualRetryExitFirst===true;
+    // Verified inside TQ: absolutely no exit (Abigail 10:47). Death,
+    // stage-complete and rank-1 event exits are owned elsewhere and
+    // pass the 02 central hold; manual force ends here.
+    if(verifiedInsideTQ(scope)){
+      autoVuot.manualForceUntil=0;publishManualForce();
+      autoVuot.manualRetryExitFirst=false;
+      autoVuot.manualDirectNext=false;autoVuot.manualChallengeNext=false;
+      autoVuot.manualExit.awaitingSince=0;
+      autoVuot.lastReason='manual_tq_inside_verified_no_exit';
+      return true;}
     // Stage maps the client calls common (2999/t35, 2996/t135) are
     // not a press/direct origin: exit until verified true-common.
     if(trueCommon(scope)&&!forced){
@@ -772,14 +789,21 @@ export function initialize(){
     // Live 2026-12-26 10:05 build 8f96e689a185: direct from futile
     // 2997 rejected/false-exhausted, retryExitFirst then exited the
     // same futile map again (awaiting_map_change:2997, exit 6) into
-    // exit_first_timeout give-up att 2/3. Exit on a proven-futile map
-    // is never sent again this window: re-arm direct instead, cap 3
-    // re-arms/window so direct-false cannot loop, attempts<3 bounds
-    // sent entries; stale awaiting from the pre-direct exit clears.
-    if(cur&&ex.futileMap===cur){
+    // exit_first_timeout give-up att 2/3. Live 10:45-10:47 build
+    // b552611d6180: click on stage map, exit 1, landing futile 2992,
+    // direct rejected -- Abigail: "thien quan sao cu vao xong tu
+    // thoat vay". Exit from a stage-cycle map (2990-2999) only ever
+    // lands on another stage map or does not move; futileMap reset
+    // per click made every click pay that exit again. Never exit
+    // from stage-cycle/futile: mark futile immediately and enter in
+    // place (direct/challenge alternate, att bound 3, reject
+    // backoff in manualPressRejected).
+    if(cur&&(stageCycleMap(cur)||ex.futileMap===cur)){
+      ex.futileMap=cur;
       if(autoVuot.manualForceAttempts>=3||autoVuot.manualDirectRearms>=3){
         ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
-        autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+        autoVuot.manualDirectNext=false;autoVuot.manualChallengeNext=false;
+        autoVuot.manualDirectTried=true;
         autoVuot.manualForceUntil=0;publishManualForce();
         autoVuot.loop.entryBackoffUntil=Date.now()+120000;
         autoVuot.manualGiveUpReason='manual_tq_direct_entry_rejected_give_up:'+cur+
@@ -787,11 +811,13 @@ export function initialize(){
         autoVuot.lastReason=autoVuot.manualGiveUpReason;
         autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
       ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
+      if(autoVuot.manualDirectNext||autoVuot.manualChallengeNext)return false;
       if(now-autoVuot.manualDirectLastAt<3000&&
          autoVuot.manualDirectRejects>0){
         autoVuot.lastReason='manual_tq_direct_entry_waiting_retry';
         autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-      autoVuot.manualDirectRearms++;
+      if(autoVuot.manualDirectTried||autoVuot.manualForceAttempts>0)
+        autoVuot.manualDirectRearms++;
       autoVuot.manualDirectTried=false;autoVuot.manualDirectResets=0;
       autoVuot.manualDirectRejects=0;autoVuot.manualDirectNext=true;
       autoVuot.lastReason='manual_tq_exit_futile_rearm_direct:'+cur;
@@ -1142,7 +1168,8 @@ export function initialize(){
       if(insideTQ&&Date.now()-Number(autoVuot.lastLiveAt||0)<20000){autoVuot.lastReason='tq_hold_recent_live_wave';W.__KVPV_TQ_HOLD_UNTIL=Number(autoVuot.lastLiveAt||0)+20000;return;}
       // Outside, or inside at safe settle/no target: no entry, no next wave.
       clearStageAuto(qfTick.reason);
-      if(insideTQ&&Date.now()-questFirstExitAt>=15000){
+      if(insideTQ&&!verifiedInsideTQ(scope)&&
+         Date.now()-questFirstExitAt>=15000){
         questFirstExitAt=Date.now();
         const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('quest_first_defer');
         autoVuot.lastReason=exit?.ok===true?'quest_first_exit_sent':qfTick.reason;
@@ -1274,6 +1301,10 @@ export function initialize(){
           // reject path above owns what happens after it.
           autoVuot.lastReason='manual_tq_waiting_entry_pending';
           return;}
+        if(Date.now()<autoVuot.manualEntryBackoffUntil){
+          autoVuot.lastReason='manual_tq_entry_reject_backoff:'+
+            Math.max(0,autoVuot.manualEntryBackoffUntil-Date.now());
+          return;}
         // Direct armed on true-common: exit-first must not eat the
         // tick/window before rqEtScene sends (live 08:15). Direct
         // armed on a stage map: exit-first owns the tick until a
@@ -1356,7 +1387,8 @@ export function initialize(){
       // to prove it is not a wave gap, then use the existing exit API with
       // the narrow commonStage allowance and let the normal OUTSIDE entry
       // path bring us back. Bounded by 60s cooldown and 02-scene's own gates.
-      if(W._Ba?._$a?.SceneUtil?.isCommonScene===true&&!tqBossProof(scope)){
+      if(W._Ba?._$a?.SceneUtil?.isCommonScene===true&&!tqBossProof(scope)&&
+         !verifiedInsideTQ(scope)){
         const now=Date.now();
         // Verify the commonStage exit the same way 09 verifies stage exits.
         // A request the client ACKs but ignores must escalate to the existing
@@ -1514,7 +1546,7 @@ export function initialize(){
           autoVuot.lastReason='manual_tq_click_inside_verified';
         }else{
           autoVuot.manualForceUntil=Date.now()+120000;
-          autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
+          autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;autoVuot.manualEntryBackoffUntil=0;
           autoVuot.manualDirectNext=false;autoVuot.manualChallengeNext=false;autoVuot.manualDirectTried=false;
           autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;autoVuot.manualDirectRearms=0;autoVuot.manualDirectLastAt=0;
           autoVuot.manualDirectArgs='';autoVuot.manualDirectRefreshed=false;
@@ -1594,7 +1626,7 @@ export function initialize(){
             fromMap:autoVuot.manualExit.fromMap||null,
             futileMap:autoVuot.manualExit.futileMap||null,
             landing:autoVuot.manualExit.landing?{...autoVuot.manualExit.landing}:null},
-          remainingMs:Math.max(0,autoVuot.manualForceUntil-Date.now())},
+          entryBackoffMs:Math.max(0,autoVuot.manualEntryBackoffUntil-Date.now()),remainingMs:Math.max(0,autoVuot.manualForceUntil-Date.now())},
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,
         loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,scopeChanges:autoVuot.loop.scopeChanges||0,enters:autoVuot.loop.enters,confirmedEnters:autoVuot.loop.confirmedEnters,pendingEntryAgeMs:autoVuot.loop.pendingEntryAt?Date.now()-autoVuot.loop.pendingEntryAt:0,entryTimeouts:autoVuot.loop.entryTimeouts,entryBackoffRemainingMs:Math.max(0,autoVuot.loop.entryBackoffUntil-Date.now()),
