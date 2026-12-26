@@ -192,13 +192,21 @@ test('common press rejected: direct, exit-first, bounded 3, then native panel fl
       /manual_tq_native_panel_click_sent:Thử thách/);
     assert.equal(ctl.status().manualForce.nativePanel.clicks, 1);
     assert.equal(ctl.status().manualForce.nativePanel.panelId, 612);
-    now += 11000; tick(); // click unconfirmed -> bounded second click
+    now += 11000; tick(); // click unconfirmed -> reopen for click 2
     assert.equal(ctl.status().manualForce.active, true, 'second click window');
+    assert.match(ctl.status().reason,
+      /manual_tq_native_panel_reopen_for_click:612/);
+    assert.equal(ctl.status().manualForce.nativePanel.clickState.panelClosedAfter,
+      false, 'panel stayed open after click 1: handler not reached');
+    tick(); // reopen fresh panel
+    assert.deepEqual(panelOrder, ['open:46', 'click:challenge', 'open:46']);
+    now += 4000; tick(); // bounded second click on fresh button
     assert.match(ctl.status().reason,
       /manual_tq_native_panel_click_sent:Thử thách/);
     assert.deepEqual(panelOrder,
-      ['open:46', 'click:challenge', 'click:challenge']);
+      ['open:46', 'click:challenge', 'open:46', 'click:challenge']);
     assert.equal(ctl.status().manualForce.nativePanel.clicks, 2);
+    assert.equal(ctl.status().manualForce.nativePanel.opens, 2);
     now += 11000; tick(); // second click unconfirmed -> give up
     assert.equal(ctl.status().manualForce.active, false, 'window closed');
     assert.match(ctl.status().manualForce.giveUpReason,
@@ -273,8 +281,8 @@ test('native panel real labels: _childs + text child, Vuot ai clicked not Treo M
     for (let i = 0; i < 4; i++) { now += 4000; tick(); }
     assert.deepEqual(panelOrder, ['open:46']);
     now += 4000; tick(); // scan + click Vuot ai container
-    assert.deepEqual(panelOrder, ['open:46', 'click:vuot'],
-      'clicks Vuot ai button container, never Treo May Nhanh/Can Cuu/text leaf');
+    assert.deepEqual(panelOrder, ['open:46', 'click:text:vuot', 'click:vuot'],
+      'dispatch chain leaf->button, never Treo May Nhanh/Can Cuu');
     assert.match(ctl.status().reason,
       /manual_tq_native_panel_click_sent:Vượt ải/);
     assert.equal(ctl.status().manualForce.nativePanel.clicks, 1);
@@ -326,8 +334,9 @@ test('native click pending: no exit-first cancels landing entry, freeze republis
       now += 11000; tick();
     } // direct, exit-first, press, reject arms panel + opens
     assert.deepEqual(panelOrder, ['open:46']);
-    now += 4000; tick(); // click 1: button container only
-    assert.deepEqual(panelOrder, ['open:46', 'click:btn']);
+    now += 4000; tick(); // click 1: full dispatch chain leaf->btn->parent
+    assert.deepEqual(panelOrder,
+      ['open:46', 'click:leaf', 'click:btn', 'click:parent']);
     assert.match(ctl.status().reason,
       /manual_tq_native_panel_click_sent:Vượt ải/);
     const cs = ctl.status().manualForce.nativePanel.clickState;
@@ -344,15 +353,21 @@ test('native click pending: no exit-first cancels landing entry, freeze republis
     assert.equal(order.filter(x => x.startsWith('exit:')).length, exitsBefore,
       'pending tick must not exit-first the landing entry back out');
     assert.match(ctl.status().reason, /manual_tq_waiting_entry_pending/);
-    // Unconfirmed 10s: bounded second click dispatches leaf+parent
-    // (manual event() does not bubble in Laya).
+    // Unconfirmed 10s: panel reopens fresh, bounded second click
+    // dispatches the chain again (manual event() does not bubble).
     sceneRef.isInMission = false; utilRef.isCommonScene = true;
     setMapRef(1002);
     scope.kind = 'COMMON'; scope.inside = false; scope.current = 1002;
-    now += 11000; tick();
+    now += 11000; tick(); // reject -> reopen close
+    assert.match(ctl.status().reason,
+      /manual_tq_native_panel_reopen_for_click:19/);
+    tick(); // reopen
+    now += 4000; tick(); // click 2 chain
     assert.deepEqual(panelOrder,
-      ['open:46', 'click:btn', 'click:btn', 'click:leaf', 'click:parent']);
+      ['open:46', 'click:leaf', 'click:btn', 'click:parent',
+       'open:46', 'click:leaf', 'click:btn', 'click:parent']);
     assert.equal(ctl.status().manualForce.nativePanel.clicks, 2);
+    assert.equal(ctl.status().manualForce.nativePanel.opens, 2);
   } finally { Date.now = realNow; delete globalThis._j; delete globalThis._Sa; }
 });
 
@@ -1496,4 +1511,73 @@ test('range 300-310 restored in panel + native panel click exempt from hold (Abi
   assert.match(scene02,/tqNativePanelClick=Date\.now\(\)<Number\(W\.__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL/);
   assert.match(scene02,/!isBigEvent&&!tqNativePanelClick/,'hold exempts native panel entry');
   assert.match(scene02,/via==='rqEtScene'&&!tqNativePanelClick/,'arbiter exempts native panel entry');
+});
+
+test('native click from common: labelled button not ancestor, auto cleared, reject cond named', async () => {
+  // Live 2026-12-26 09:42-09:44 build 7ee9071831e7: npClick
+  // 1007/t10/common, nativePanel 1/2, give-up
+  // still_foreign_instance_give_up:native_panel_clicked. Scoring
+  // let the button parent (propagated dist-1) outrank the Laya
+  // Button itself (own label + text child); auto=true left by
+  // press/direct made the handler auto write a same-value no-op;
+  // bare still_foreign named no map/type.
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    let panelOpen = false; const panelOrder = [];
+    const leaf = { visible: true, text: 'Vượt ải',
+      event: () => panelOrder.push('click:leaf') };
+    const btn = { visible: true, label: 'Vượt ải', _childs: [leaf],
+      event: () => panelOrder.push('click:btn') };
+    const parent = { visible: true, _childs: [btn],
+      event: () => panelOrder.push('click:parent') };
+    btn.parent = parent;
+    globalThis._Sa = { getWindowCfgByFcId: fc => fc === 46 ? [19] : null };
+    globalThis._j = { ins: {
+      isOpened: id => id === 19 && panelOpen,
+      openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
+      getPanelById: id => id === 19 && panelOpen
+        ? { _childs: [parent] } : null,
+      close: () => { panelOpen = false; },
+    } };
+    const scope = { kind: 'THIEN_QUAN', inside: true, current: 2993, proof: null };
+    let sceneRef = null, utilRef = null, setMapRef = null;
+    const { ctl, model, tick } = await loadCtl({
+      scope, mission: true, common: false, mapTypes: { 1007: 10 },
+      exitImpl: ({ scene, util, setMap }) => {
+        sceneRef = scene; utilRef = util; setMapRef = setMap;
+        return { ok: false, reason: 'native_denied' };
+      },
+    });
+    ctl.start({ manual: true }); // exit-first denied x3 arms panel
+    for (let i = 0; i < 4; i++) { now += 4000; tick(); }
+    assert.deepEqual(panelOrder, ['open:46']);
+    // Actor now on true-common 1007/t10, as live npClick showed.
+    sceneRef.isInMission = false; utilRef.isCommonScene = true;
+    setMapRef(1007);
+    scope.kind = 'COMMON'; scope.inside = false; scope.current = 1007;
+    model.auto = true; // press/direct left native auto on
+    now += 4000; tick(); // scan + click chain
+    assert.deepEqual(panelOrder,
+      ['open:46', 'click:btn', 'click:parent'],
+      'button itself dispatched, not only its ancestor container');
+    const cs = ctl.status().manualForce.nativePanel.clickState;
+    assert.equal(cs.live, 1007); assert.equal(cs.type, 10);
+    assert.equal(cs.common, true);
+    assert.equal(cs.autoBefore, true);
+    assert.equal(cs.autoCleared, true,
+      'auto cleared so handler write is a real transition');
+    assert.equal(model.auto, false);
+    // Reject tick: mission flipped, cond must name map/type/state.
+    sceneRef.isInMission = true; utilRef.isCommonScene = false;
+    now += 11000; tick(); // pending reject, cond named in lastDeny
+    assert.equal(
+      ctl.status().manualForce.nativePanel.clickState.rejectCond,
+      'still_foreign_instance:1007/t10/mission/foreign');
+    assert.equal(ctl.status().manualForce.nativePanel.next, false,
+      'panel click failed, tick handed back to press/direct route');
+    assert.equal(ctl.status().manualForce.nativePanel.clicks, 1,
+      'no immediate click 2 stealing the direct route');
+  } finally { Date.now = realNow; delete globalThis._j; delete globalThis._Sa; }
 });

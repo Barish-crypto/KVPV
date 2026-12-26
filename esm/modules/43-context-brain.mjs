@@ -1245,7 +1245,11 @@ __esmLocal1=activity;
           mf.nativePanel.clickState.live+'/t'+mf.nativePanel.clickState.type+
           (mf.nativePanel.clickState.mission?'/mission':'')+
           (mf.nativePanel.clickState.common?'/common':'/foreign')+
-          (mf.nativePanel.clickState.repeat?'/repeat'+mf.nativePanel.clickState.repeat:''):'')+
+          (mf.nativePanel.clickState.repeat?'/repeat'+mf.nativePanel.clickState.repeat:'')+
+          (mf.nativePanel.clickState.autoBefore?
+            (mf.nativePanel.clickState.autoCleared?'/autoCleared':'/autoStuck'):'')+
+          (mf.nativePanel.clickState.panelClosedAfter===true?'/panelClosed':
+           mf.nativePanel.clickState.panelClosedAfter===false?'/panelOpen':''):'')+
         (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
         (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
         (mf.exitFirst?.landing?' landing:'+mf.exitFirst.landing.map+
