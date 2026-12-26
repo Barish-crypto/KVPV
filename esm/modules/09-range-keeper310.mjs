@@ -59,7 +59,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{
 'use strict';
 const strRaw=v=>String(v);
-const W=window,actor=strRaw(W.__KVPV_OWN_ACTOR_ID||''),prev=__getKVPV5();
+const W=window;let actor=strRaw(W.__KVPV_OWN_ACTOR_ID||'');const prev=__getKVPV5();
 const numOf=v=>Number(v);
 const nowMs=()=>Date.now();
 const absNum=v=>Math.abs(v);
@@ -123,7 +123,12 @@ const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:
 const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
 function isKeeperKind(kind){return isFarKind(kind)||kind==='EXPEDITION'||kind==='ALL_BOSS';}
-const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===liveActorId()&&!halted())),"owned");
+const owned=__captureESMFunction((__esmLocal1=(()=>{const live=liveActorId();
+ // Hot-swap/game restart can re-claim actor after init captured a
+ // stale/empty id: keeper then never owned and ring silently died
+ // (console 2026-12-26 09:28 lease player always 08, distance 369).
+ if(live&&actor!==live&&strRaw(W.__KVPV_OWN_ACTOR_ID||'')===live)actor=live;
+ return actor&&actor===live&&!halted();})),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&isFiniteNum(numOf(p.x))&&isFiniteNum(numOf(p.y))?{x:numOf(p.x),y:numOf(p.y)}:null;})),"pos");
 function crystalMap(){const into=intoSceneMap();
  const id=numOf(liveMapRaw()??into);

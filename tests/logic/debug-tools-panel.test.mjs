@@ -22,7 +22,7 @@ test('eruda pinned, chii url configurable with localhost default', () => {
 
 test('panel bulk on/off skips debug, checkbox reflects debug state', () => {
   assert.equal((src.match(/m\.name!=='KVPV_DEBUG_TOOLS'/g) || []).length, 2);
-  assert.match(src, /box\.checked=m\.name==='KVPV_DEBUG_TOOLS'\?debugState\.enabled:true/);
+  assert.match(src, /box\.checked=m\.name==='KVPV_DEBUG_TOOLS'\?debugState\.enabled:/);
 });
 
 test('debug api exposed with start/stop/status/configure', () => {

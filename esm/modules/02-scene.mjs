@@ -1302,7 +1302,7 @@ export function initialize(){
   // entry state (intoSce/_hut=2011, live stage map, 'mapId:2011 is
   // repeat' 2026-12-26 08:28) by re-entering the current
   // true-common map; that is not a farm hop. Bump splices v5 out.
-  const GUARD_VERSION=7;
+  const GUARD_VERSION=8; // v8: native TQ panel click entry exempt from hold/arbiter
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top
@@ -1354,7 +1354,8 @@ export function initialize(){
       // Defer every non-exit, non-big-event scene entry for the
       // window; callers retry on their own ticks after it closes.
       // Exit (0) and big timed events (event-first) always pass.
-      if(via==='rqEtScene'&&Number(args[0])!==0&&Number(args[0])!==2011&&!isBigEvent&&
+      const tqNativePanelClick=Date.now()<Number(W.__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL||0);
+      if(via==='rqEtScene'&&Number(args[0])!==0&&Number(args[0])!==2011&&!isBigEvent&&!tqNativePanelClick&&
          Number(args[0])!==Number(W._C?._Mn?._Cn?.currentID)&&
          Date.now()<Number(W.__KVPV_TQ_MANUAL_FORCE_UNTIL||0)){
         try{attr?.record?.({kind:'scene.entry_defer',
@@ -1362,7 +1363,7 @@ export function initialize(){
           target:String(args[0]??''),result:'deferred_tq_manual_force'});}catch(_){}
         return false;
       }
-      if(via==='rqEtScene'){
+      if(via==='rqEtScene'&&!tqNativePanelClick){
         const decision=sceneEntry.decide(args,
           W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??null,
           {bigEvent:isBigEvent});

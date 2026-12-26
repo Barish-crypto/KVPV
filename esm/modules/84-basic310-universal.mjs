@@ -48,11 +48,13 @@ export function initialize(){
  * Every crystal map with client scene type 35 uses the same skills at native range, without a standoff goal. */
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,old=__getKVPV0();old?.stop?.('reload');
-const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
+let actor=String(W.__KVPV_OWN_ACTOR_ID??'');
 const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,wasDead:false,lastDeath:null,deathCandidateAt:0,lastMap:null,mapChangedAt:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const BASIC_IDS=Object.freeze(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]),CRYSTAL_MAP=2992,CRYSTAL_SCENE=35;
 const G={combat:null,wrapper:null,descriptor:null,chain:false};
-const own=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
+const own=__captureESMFunction((__esmLocal1=(()=>{const live=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
+ if(live&&actor!==live&&String(W.__KVPV_OWN_ACTOR_ID??'')===live)actor=live;
+ return !!actor&&actor===live&&!W.__KVPV_UNIVERSAL_HALTED;})),"own");
 const pos=__captureESMFunction((__esmLocal2=(r=>{const p=r?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);return Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;})),"pos");
 const get=__captureESMFunction((__esmLocal3=((r,k)=>{const t=W._d?._Yct?.[k];return t?r?.getComponent?.(t):null;})),"get");
 function excluded(){return false;}
@@ -200,7 +202,8 @@ __esmLocal13=stop;
 function status(){return {enabled:S.enabled,hpPct:S.hpPct,hpGate:{threshold:35,active:S.hpGateActive,reason:S.hpGateActive?'hp_low_stop_cast':null},lastDeath:S.lastDeath,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:S.pollMs||16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
 __esmLocal14=status;
 
-W.KVPV_BASIC310_UNIVERSAL=Object.freeze({status,tick,stop});
+function start(){S.enabled=true;S.reason='waiting';const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;if(S.timer===null&&typeof W.setInterval==='function'&&typeof schedule==='function'){S.pollMs=16;S.timer=schedule(tick,16);}tick();return status();}
+W.KVPV_BASIC310_UNIVERSAL=Object.freeze({status,tick,stop,start});
 const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;
 if(typeof W.setInterval==='function'&&typeof schedule==='function'){S.pollMs=16;S.timer=schedule(tick,16);}
 tick();

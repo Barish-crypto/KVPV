@@ -1247,7 +1247,12 @@ __esmLocal1=activity;
           (mf.exitFirst.landing.mission?'/mission':'')+
           (mf.exitFirst.landing.common?'/common':'/foreign')+
           (mf.exitFirst.landing.type?'/t'+mf.exitFirst.landing.type:''):'')+
-        (mf.giveUpReason?' · giveUp '+mf.giveUpReason:'');
+        (mf.giveUpReason?' · giveUp '+mf.giveUpReason:'')+
+        (()=>{try{const k=W.KVPV_RANGE_KEEP310?.statusLite?.()??W.KVPV_RANGE_KEEP310?.status?.();
+          const b=W.KVPV_BASIC310_UNIVERSAL?.status?.();
+          return ' · range310:'+(k?(k.enabled?'on':'off')+'/'+(k.scope||'?')+'/'+(k.reason||'?')+
+            (k.distance!=null?' d'+Math.round(k.distance):''):'missing')+
+            ' basic310:'+(b?(b.enabled?'on':'off'):'missing');}catch(_){return ' · range310:?';}})();
     }catch(_){return 'build '+build+' · TQ ?';}
   }
   function tqOverlayReason(){
@@ -2163,11 +2168,17 @@ __esmLocal2=plan;
   function modulePanelState(){try{return JSON.parse(W.localStorage?.getItem(MODULE_PANEL_KEY)||'{}')||{};}catch(_){return {};}}
   function modulePanelSave(state){try{W.localStorage?.setItem(MODULE_PANEL_KEY,JSON.stringify(state));}catch(_){}}
   const ALL_MODULE_FILES=["00-account-policy", "00-boss-recovery", "00-boss-session", "00-bot-manager", "00-combat-metrics", "00-daily-clock", "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter", "00-preflight", "00-skill-async-observer", "00-skill-pacing", "00-spending-policy", "00-territory-loot", "00-thienquan-scope", "00-tq-basic-profile", "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core", "03-timeline", "04-engine", "05-event-manager", "06-range", "07-hitrun-compat", "07-tuyet-hoc", "08-range-evidence", "09-boss-unified", "09-combat-engine", "09-modes", "09-range-keeper310", "09-tq-ma-than", "10-experimental-boost", "11-auto-tianquan", "12-basic-outside", "13-transform-skills", "14-eight-floor", "15-honor-targets", "16-phu-van-th", "16-strongest-team", "17-linh-lung-th", "18-supervisors", "19-account-features", "20-daily-trial", "21-quick-use", "22-confirm-popups", "23-beast-island", "24-summon-boss", "25-rune-boss", "26-fabao-fast", "27-craft-low", "28-appearance-auto", "29-quest-goals", "30-tienvi-goals", "31-cuu-tieu-lenh", "31-four-async-scans", "31-map-task-radar", "31-skill-rewards", "32-combat-stall", "32-xa-menh-lv2-cd0", "33-progress-planner", "34-co-bao-native", "34-fabao-treasure", "35-equipment-treasure", "37-reborn-goals", "38-reborn-executors", "40-soul-stone-fast", "41-season-rewards", "42-world-eye", "43-context-brain", "44-red-navigator", "45-monster-plate", "46-team-coordinator", "47-boss-team", "48-guild-boss", "49-adventure", "50-companion-combat", "51-demon-king-recovery", "52-item-trace", "55-crystal-capture", "56-free-treasure", "57-free-daily-bag", "58-idle-daily", "59-road-cadence", "60-quiz-auto", "61-peak-chest", "62-event-priority", "62-resume-stage", "63-peak-completion", "64-eight-chest", "65-marry-arena", "66-pet-travel", "67-login-streak", "68-festival-free", "69-marry-rewards", "70-four-worship", "71-kiem-khieu-basic", "71-kiem-khieu", "72-bag-open-session", "72-desktop-control", "73-frame-click", "74-tien-ton-native-auto", "75-dragon-boat-auto", "79-honghoang-map-ready", "79-mathan-rage", "80-diet-tho-hao-auto", "82-move-visual99", "83-movement-observer", "84-basic310-universal", "85-le-hoi-khu-thu-boss", "86-dinh-cao-basic-combo", "86-tien-duyen-dai-chien", "86-xianfu-tasks", "87-crossserver-achievements", "88-lilian-team-rewards", "89-free-daily-sign", "90-self-invincibility", "91-free-tq-rewards", "93-freeze-heal", "99-manual-entry", "99-z-pb-boss-daily"];
-  function modulePanelList(){const seen=new Set();for(const f of ALL_MODULE_FILES)seen.add(f);const out=[];try{for(const name of Object.keys(W).sort()){
+  // Range modules live under globals whose names do not contain the
+  // file name, so the FILE_ fallback duplicated them as unsupported
+  // rows and Abigail read that as 'range 300-310 deleted' (live
+  // 2026-12-26 09:27). Alias file->global, dedupe, label the ring.
+  const MODULE_FILE_ALIAS={'09-range-keeper310':'KVPV_RANGE_KEEP310','84-basic310-universal':'KVPV_BASIC310_UNIVERSAL'};
+  const MODULE_LABEL={'KVPV_RANGE_KEEP310':'RANGE_KEEP310 (09-range-keeper310 · vòng 305 TQ/Linh Lung/Phù Văn · 310 map thường)','KVPV_BASIC310_UNIVERSAL':'BASIC310_UNIVERSAL (84-basic310-universal · đánh vòng 310)'};
+  function modulePanelList(){const out=[];try{for(const name of Object.keys(W).sort()){
     if(!name.startsWith('KVPV_'))continue;const mod=W[name];
     if(!mod||typeof mod!=='object')continue;
     out.push({name,locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:typeof mod.start!=='function'&&typeof mod.stop!=='function'});}}catch(_){}
-    for(const f of ALL_MODULE_FILES)if(!out.some(m=>m.name.includes(f)))out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});const rank=n=>/SMELT|DUNG/.test(n)?1:/EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:/TRIAL/.test(n)?6:/POPUP|CONFIRM/.test(n)?10:/COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:/DAILY|QUEST/.test(n)?30:/RED_DOT/.test(n)?35:/FARM|TRAIN/.test(n)?40:50;return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));}
+    for(const f of ALL_MODULE_FILES)if(!out.some(m=>m.name.includes(f)||m.name===MODULE_FILE_ALIAS[f]))out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});const rank=n=>/SMELT|DUNG/.test(n)?1:/EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:/TRIAL/.test(n)?6:/POPUP|CONFIRM/.test(n)?10:/COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:/DAILY|QUEST/.test(n)?30:/RED_DOT/.test(n)?35:/FARM|TRAIN/.test(n)?40:50;return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));}
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
     try{const mod=W[name];let p=null;
       if(on&&typeof mod?.start==='function')p=mod.start();
@@ -2191,12 +2202,12 @@ __esmLocal2=plan;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
         const box=W.document.createElement('input');box.type='checkbox';
-        box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:true;
+        box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();
         box.disabled=false;
         box.addEventListener('change',()=>{const r=modulePanelToggle(m.name,box.checked);
           if(r&&typeof r.then==='function')r.then(render);});
         const label=W.document.createElement('span');
-        label.textContent=m.name.replace(/^KVPV_/,'')+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ)':'')
+        label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ)':'')
           +(m.name==='KVPV_DEBUG_TOOLS'&&debugState.enabled?` (eruda:${debugState.eruda} chii:${debugState.chii}${debugState.error?' loi:'+debugState.error:''})`:'');
         row.append(box,label);list.append(row);
         if(m.name==='KVPV_DEBUG_TOOLS'){const u=W.document.createElement('input');
@@ -2220,6 +2231,12 @@ __esmLocal2=plan;
     btn.addEventListener('click',togglePanel);
     W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();togglePanel();}});
     W.document.body.append(btn,panel);
+    // Range keeper/basic310 default ON for Linh Lung/Phu Van/Thien
+    // Quan (Abigail 2026-12-26 09:27): start unless panel state
+    // explicitly saved off. Bulk-off then reload must not kill ring.
+    try{const st=modulePanelState();
+      for(const n of Object.values(MODULE_FILE_ALIAS))
+        if(st[n]!==false&&typeof W[n]?.start==='function')W[n].start();}catch(_){}
     // No saved-off reapply at mount (lane11 audit 2026-12-23): stale
     // preset off-states in localStorage killed cast/movement/scene on
     // every load. Manual toggle in this panel is the only off switch.

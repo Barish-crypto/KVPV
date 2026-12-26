@@ -933,6 +933,11 @@ export function initialize(){
     autoVuot.manualNativePanelLastAt=now;
     autoVuot.manualNativePanelClicks++;
     autoVuot.manualNativePanelBtn=btnLabel;
+    // Native Vuot ai handler enters the stage instance (299x),
+    // not scene 2011: 02's manual-force hold + scene arbiter must
+    // not defer the very entry this click requests (live
+    // 2026-12-26 09:25 click sent, no entry, give-up clicked).
+    W.__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL=now+20000;
     try{btn.event(W.Laya?.Event?.CLICK||'click');}catch(_){}
     autoVuot.loop.enters++;
     autoVuot.loop.pendingEntryAt=now;
