@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -631,10 +631,16 @@ export function initialize(){
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
     if(manualForce&&autoVuot.manualDirectNext){
-      // Direct scene entry, Linh Lung form rqEtScene(sceneId,floor):
-      // sceneId is the stage cfg map (2011), floor is curLv. Stage
-      // gate above already applied event/scene/panel policy; 02
-      // wrapper exempts this scene from the manual-force hold.
+      // Direct scene entry rqEtScene(sceneId,1): sceneId is the
+      // stage cfg map 2011 (09-modes live proof: curSceneId 2011
+      // inside TQ, instance maps are type-35 299x), arg2 is the
+      // native mode 1 (exit form rqEtScene(0,1), arbiter default),
+      // NOT curLv. Live 2026-12-26 08:20-08:22 direct
+      // rqEtScene(2011,curLv) sent 2x rejects 0, never entered:
+      // curLv is the server copy stage level (~9984), not a floor
+      // arg like Linh Lung/Phu Van. Stage gate above already
+      // applied event/scene/panel policy; 02 wrapper exempts this
+      // scene from the manual-force hold.
       let mapId=NaN;
       try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(gate.m.curLv)?.[0]);}catch(_){}
       if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(gate.m._Vit?.[0]);
@@ -649,9 +655,32 @@ export function initialize(){
         autoVuot.lastReason='manual_tq_direct_entry_waiting_retry';
         autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
       const rpc=W._Ba?._sst?._Cht?.inst;
+      // Native panel flow refreshes copy data first (getCopyTianguan
+      // read request TApr, TXUH reply updates level/wave); challenge
+      // on stale copy data is refused silently. Once per window.
+      if(!autoVuot.manualDirectRefreshed){
+        autoVuot.manualDirectRefreshed=true;
+        try{W._Ba?._Co?._Dit?.ins?.getCopyTianguan?.();}catch(_){}}
+      autoVuot.manualDirectArgs=(mapId>0?mapId:'no_cfg')+':1';
+      // Native authority pre-check, same gate challenge() dies on
+      // (09-modes: refused by its own checkEnterScene gate while
+      // isInMission). Explicit false is a named reject, not a send.
+      let nativeAllowed;
+      if(mapId>0&&typeof rpc?.checkEnterScene==='function'){
+        try{nativeAllowed=rpc.checkEnterScene(mapId,false);}catch(_){nativeAllowed=undefined;}}
       let result=false;autoVuot.manualDirectLastAt=Date.now();
+      if(nativeAllowed===false){
+        gate.scene?.release?.('stage');
+        autoVuot.manualDirectRejects++;
+        autoVuot.lastReason='manual_tq_direct_entry_native_denied:'+autoVuot.manualDirectArgs;
+        autoVuot.manualLastDeny=autoVuot.lastReason;
+        if(autoVuot.manualDirectRejects>=3){
+          autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+          autoVuot.manualRetryExitFirst=true;}
+        return false;
+      }
       if(mapId>0&&typeof rpc?.rqEtScene==='function'){
-        try{result=rpc.rqEtScene(mapId,Number(gate.m.curLv));}catch(_){result=false;}
+        try{result=rpc.rqEtScene(mapId,1);}catch(_){result=false;}
       }
       gate.scene?.release?.('stage');
       if(result===false){
@@ -660,7 +689,7 @@ export function initialize(){
         // routes back to exit-first so a misclassified instance
         // still gets the exit path.
         autoVuot.manualDirectRejects++;
-        autoVuot.lastReason='manual_tq_direct_entry_rejected:'+(mapId||'no_cfg');
+        autoVuot.lastReason='manual_tq_direct_entry_rejected:'+autoVuot.manualDirectArgs;
         autoVuot.manualLastDeny=autoVuot.lastReason;
         if(autoVuot.manualDirectRejects>=3){
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
@@ -672,7 +701,7 @@ export function initialize(){
       autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();
       autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
       autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
-      autoVuot.lastReason='manual_tq_direct_entry_sent:'+mapId;
+      autoVuot.lastReason='manual_tq_direct_entry_sent:'+autoVuot.manualDirectArgs;
       return true;
     }
     if(!pressStageAuto(gate.m,gate.scene,'entries',manualForce?'manual_tq_force_entry_press_sent':'entry_pressed',true))return false;
@@ -1059,6 +1088,7 @@ export function initialize(){
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=false;
           autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;autoVuot.manualDirectLastAt=0;
+          autoVuot.manualDirectArgs='';autoVuot.manualDirectRefreshed=false;
           autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.manualPanelPreempt='';
@@ -1110,6 +1140,7 @@ export function initialize(){
           directEntries:autoVuot.manualDirectEntries,
           directRejects:autoVuot.manualDirectRejects,
           directTried:autoVuot.manualDirectTried===true,
+          directArgs:autoVuot.manualDirectArgs||null,
           lastDeny:autoVuot.manualLastDeny||null,
           scenePreempt:autoVuot.manualScenePreempt||null,
           stagePreempt:autoVuot.manualStagePreempt||null,
