@@ -1239,6 +1239,8 @@ __esmLocal1=activity;
         ' nativePanel:'+(mf.nativePanel?.opens??0)+'/'+
         (mf.nativePanel?.clicks??0)+'/'+
         (mf.nativePanel?.next?'next':mf.nativePanel?.tried?'tried':'-')+
+        (mf.nativePanel?.labels?.length?' npLabels:'+
+          mf.nativePanel.labels.join('|').slice(0,80):'')+
         (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
         (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
         (mf.exitFirst?.landing?' landing:'+mf.exitFirst.landing.map+

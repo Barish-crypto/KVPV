@@ -799,23 +799,69 @@ export function initialize(){
       autoVuot.lastReason='manual_tq_native_panel_open_sent:46';
       autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
     const ui=mgr.getPanelById?.(panelId)||mgr.getDialogById?.(panelId)||null;
-    const labels=[];let btn=null,btnLabel='';
-    const seen=new Set();
+    // Live 2026-12-26 08:55-08:58: panel really showed Ai 10103
+    // with a visible 'Vuot ai' button (plus 'Treo May Nhanh',
+    // 'Can Cuu', tabs) yet scan reported no_button:19 twice.
+    // Mock-shaped scan missed the real tree: children may live
+    // under _childs (42/44 pattern _children??_childs), the label
+    // may sit on a child text node (title/text, not button.label),
+    // and ui may be a logic object holding button fields
+    // (_uPn.item.rpImg) rather than the display root. Scan all
+    // child containers + ui object fields, collect every label
+    // (clickable or not) for status/head, and accept a clickable
+    // ancestor whose descendant text within 2 levels matches.
+    const labels=[];let btn=null,btnLabel='',btnScore=Infinity;
+    const seen=new Set();let scanned=0;
+    const want=/thử thách|khiêu chiến|tự vượt|vượt ải|vào ải|chiến đấu|challenge/i;
+    const ban=/nhận|thưởng|mua|nạp|quay lại|đóng|trèo mây|cần cứu|nhanh/i;
+    const labelOf=node=>{
+      for(const k of ['label','title','text','_text','txt']){
+        const v=node?.[k];
+        if(typeof v==='string'&&v.trim())
+          return v.replace(/<[^>]*>/g,'').trim().slice(0,40);}
+      return '';};
+    const kidsOf=node=>{
+      const out=[];
+      for(const k of ['_children','_childs','children','childs'])
+        if(Array.isArray(node?.[k]))out.push(...node[k]);
+      if(typeof node?.getChildAt==='function'&&
+         Number.isSafeInteger(node.numChildren))
+        for(let i=0;i<Math.min(node.numChildren,60);i++){
+          try{out.push(node.getChildAt(i));}catch(_){}}
+      return out;};
     const walk=(node,depth)=>{
-      if(!node||depth>8||seen.has(node)||labels.length>40)return;
-      seen.add(node);
-      const label=String(node.label??node.text??node.title??'').trim();
-      const clickable=typeof node.event==='function'&&node.visible!==false&&
-        node.gray!==true&&node.disabled!==true;
-      if(label&&clickable){
-        labels.push(label.slice(0,40));
-        if(!btn&&/thử thách|khiêu chiến|tự vượt|vượt ải|vào ải|chiến đấu|challenge/i.test(label)&&
-           !/nhận|thưởng|mua|nạp|quay lại|đóng/i.test(label)){
-          btn=node;btnLabel=label.slice(0,40);}}
-      const kids=node._children||node.children||node.childs||[];
-      if(Array.isArray(kids))for(const k of kids)walk(k,depth+1);
+      if(!node||typeof node!=='object'||depth>10||seen.has(node)||
+         scanned>600)return null;
+      seen.add(node);scanned++;
+      const label=labelOf(node);
+      if(label&&labels.length<40&&!labels.includes(label))labels.push(label);
+      const kids=kidsOf(node);
+      let child=null;
+      for(const k of kids){
+        const m=walk(k,depth+1);
+        if(m&&(!child||m.dist<child.dist))child=m;}
+      const clickable=typeof node.event==='function'&&
+        node.visible!==false&&node.gray!==true&&node.grayed!==true&&
+        node.disabled!==true&&node.touchable!==false;
+      const own=label&&want.test(label)&&!ban.test(label)?label:'';
+      // Match propagates up at most 2 levels: the button container
+      // holding the text child is the click target (manual
+      // event('click') on the text leaf does not bubble to the
+      // button handler), panel ancestors further up never qualify.
+      const hit=own?{label:own,dist:0}
+        :child&&child.dist<2?{label:child.label,dist:child.dist+1}:null;
+      if(clickable&&hit&&depth>0){
+        const score=(hit.dist===1?0:hit.dist===0&&kids.length?1:
+          hit.dist===2?2:3)*100+depth;
+        if(score<btnScore){btn=node;btnLabel=hit.label;btnScore=score;}}
+      return hit;
     };
-    if(ui)walk(ui,0);
+    if(ui){
+      walk(ui,0);
+      // Logic-object ui: button fields are own enumerable values.
+      if(!btn)for(const v of Object.values(ui))
+        if(v&&typeof v==='object')walk(v,1);
+    }
     autoVuot.manualNativePanelLabels=labels.slice(0,12);
     if(!btn){
       if(now-autoVuot.manualNativePanelOpenedAt>15000&&

@@ -231,6 +231,54 @@ test('exit denied: bounded 3 exits, no press, native panel armed', async () => {
   } finally { Date.now = realNow; }
 });
 
+test('native panel real labels: _childs + text child, Vuot ai clicked not Treo May Nhanh/Can Cuu', async () => {
+  // Live 2026-12-26 08:55-08:58 build c14233fe5f3f: panel showed
+  // Ai 10103, buttons 'Vuot ai' / 'Treo May Nhanh' / 'Can Cuu',
+  // tabs Thien Kiep/Co Bao/Ho Tro/Quay lai, yet no_button:19 x2,
+  // nativePanel 2/0/tried. Real tree: _childs containers, label
+  // on child text node, ui a logic object holding fields.
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    let panelOpen = false; const panelOrder = [];
+    const mkBtn = (text, tag) => ({ visible: true,
+      event: () => panelOrder.push('click:' + tag),
+      _childs: [{ visible: true, text, event: () => panelOrder.push('click:text:' + tag) }] });
+    const vuot = mkBtn('Vượt ải', 'vuot');
+    const panelUi = { _uPn: { item: { rpImg: { visible: true } } },
+      _childs: [{ _childs: [
+        mkBtn('Trèo Mây Nhanh', 'treo'), mkBtn('Cần Cứu', 'cuu'),
+        vuot, mkBtn('Quay lại', 'back')] }] };
+    globalThis._Sa = { getWindowCfgByFcId: fc => fc === 46 ? [19] : null };
+    globalThis._j = { ins: {
+      isOpened: id => id === 19 && panelOpen,
+      openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
+      getPanelById: id => id === 19 && panelOpen ? panelUi : null,
+      close: () => { panelOpen = false; },
+    } };
+    const { ctl, tick } = await loadCtl({
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2993, proof: null },
+      mission: true, common: false,
+      exitImpl: () => ({ ok: false, reason: 'native_denied' }),
+    });
+    ctl.start({ manual: true });
+    for (let i = 0; i < 4; i++) { now += 4000; tick(); }
+    assert.deepEqual(panelOrder, ['open:46']);
+    now += 4000; tick(); // scan + click Vuot ai container
+    assert.deepEqual(panelOrder, ['open:46', 'click:vuot'],
+      'clicks Vuot ai button container, never Treo May Nhanh/Can Cuu/text leaf');
+    assert.match(ctl.status().reason,
+      /manual_tq_native_panel_click_sent:Vượt ải/);
+    assert.equal(ctl.status().manualForce.nativePanel.clicks, 1);
+    assert.equal(ctl.status().manualForce.nativePanel.panelId, 19);
+    const labels = ctl.status().manualForce.nativePanel.labels;
+    for (const l of ['Vượt ải', 'Trèo Mây Nhanh', 'Cần Cứu', 'Quay lại'])
+      assert.ok(labels.includes(l), 'status labels expose real label: ' + l);
+    delete globalThis._j; delete globalThis._Sa;
+  } finally { Date.now = realNow; }
+});
+
 test('exit sent but map never changes: waiting reason names condition, 3 failed exits arm native panel', async () => {
   const realNow = Date.now;
   let now = realNow();
