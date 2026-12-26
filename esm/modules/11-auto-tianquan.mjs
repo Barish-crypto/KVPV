@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -589,20 +589,27 @@ export function initialize(){
       // still_foreign_instance / foreign check failed and direct
       // never armed; exit-first then ate the window. A manual press
       // reject arms direct regardless of landing type/foreign flag.
+      // Live 2026-12-26 10:05 build 8f96e689a185: direct sent from
+      // futile stage 2997, then retry awaiting_map_change:2997 ->
+      // exit_first_timeout give-up no_map_change:2997, att 2 exit 6.
+      // The reject fell back to exit-first on the very map where exit
+      // already proved it does not move, burning the failed-exit
+      // budget while a third attempt was still unused. A reject on
+      // the proven-futile map (or any stage-cycle map) re-arms direct
+      // instead, whatever the cond prefix; bounded by attempts<3 and
+      // the per-window re-arm cap in manualExitFirst.
+      const onFutile=cur>0&&autoVuot.manualExit.futileMap===cur;
       if((cond==='no_verified_entry'||
           cond.startsWith('still_foreign_instance')||
-          cond.startsWith('landed_stage_unverified'))&&
-         (!autoVuot.manualDirectTried||stageCycleMap(cur))){
-        // Reject landed on a stage-cycle map (2994/t0/mission/common
-        // live 10:01): press from there is refused and exit proved
-        // futile, so re-arm direct from this futile stage map instead
-        // of another press/exit cycle. Bounded by attempts<3 above;
-        // repeat-state reset re-arms with it.
-        if(stageCycleMap(cur)){
+          cond.startsWith('landed_stage_unverified')||onFutile)&&
+         (!autoVuot.manualDirectTried||stageCycleMap(cur)||onFutile)){
+        if(stageCycleMap(cur)||onFutile){
           autoVuot.manualExit.futileMap=cur;
+          autoVuot.manualExit.awaitingSince=0;
           autoVuot.manualDirectTried=false;
           autoVuot.manualDirectResets=0;
-          autoVuot.manualDirectRejects=0;}
+          autoVuot.manualDirectRejects=0;
+          autoVuot.manualDirectRearms++;}
         autoVuot.manualRetryExitFirst=false;
         autoVuot.manualDirectNext=true;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_direct_entry:'+cur;
@@ -658,6 +665,26 @@ export function initialize(){
     // Direct armed from a futile stage map owns the tick: exit here
     // already proved it does not move the map (live 08:42 below).
     if(autoVuot.manualDirectNext&&cur&&ex.futileMap===cur)return false;
+    // Live 2026-12-26 10:05 build 8f96e689a185: direct from futile
+    // 2997 rejected/false-exhausted, retryExitFirst then exited the
+    // same futile map again (awaiting_map_change:2997, exit 6) into
+    // exit_first_timeout give-up att 2/3. Exit on a proven-futile map
+    // is never sent again this window: re-arm direct instead, cap 3
+    // re-arms/window so direct-false cannot loop, attempts<3 bounds
+    // sent entries; stale awaiting from the pre-direct exit clears.
+    if(cur&&ex.futileMap===cur&&autoVuot.manualForceAttempts<3&&
+       autoVuot.manualDirectRearms<3){
+      ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
+      if(now-autoVuot.manualDirectLastAt<3000&&
+         autoVuot.manualDirectRejects>0){
+        autoVuot.lastReason='manual_tq_direct_entry_waiting_retry';
+        autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
+      autoVuot.manualDirectRearms++;
+      autoVuot.manualDirectTried=false;autoVuot.manualDirectResets=0;
+      autoVuot.manualDirectRejects=0;autoVuot.manualDirectNext=true;
+      autoVuot.lastReason='manual_tq_exit_futile_rearm_direct:'+cur;
+      autoVuot.manualLastDeny=autoVuot.lastReason;
+      return false;}
     // Live 2026-12-26 07:40-07:41 chain: waiting_user_panel ->
     // stage_auto_held_by_02-scene-exit -> manual_tq_exit_first_waiting
     // -> entry_pending -> manual_tq_exit_first_timeout_give_up, no real
@@ -717,8 +744,9 @@ export function initialize(){
       // bounded by the 3-attempt / 3-reject direct bounds.
       const futileType=mapType(ex.fromMap);
       if(cur===ex.fromMap&&(futileType===35||futileType===135||stageCycleMap(ex.fromMap))&&
-         autoVuot.manualForceAttempts<3&&autoVuot.manualDirectRejects<3){
+         autoVuot.manualForceAttempts<3&&autoVuot.manualDirectRearms<3){
         ex.futileMap=ex.fromMap;
+        autoVuot.manualDirectRejects=0;autoVuot.manualDirectRearms++;
         ex.landing={map:ex.fromMap,
           mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
           common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
@@ -913,6 +941,9 @@ export function initialize(){
         return false;
       }
       autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+      // A sent direct owns entry now; a stale exit awaitingSince must
+      // not resurrect awaiting_map_change after it (live 10:05).
+      autoVuot.manualExit.awaitingSince=0;
       autoVuot.manualDirectEntries++;autoVuot.manualForceAttempts++;
       autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();
       autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
@@ -1329,7 +1360,7 @@ export function initialize(){
           autoVuot.manualForceUntil=Date.now()+120000;
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=false;
-          autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;autoVuot.manualDirectLastAt=0;
+          autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;autoVuot.manualDirectRearms=0;autoVuot.manualDirectLastAt=0;
           autoVuot.manualDirectArgs='';autoVuot.manualDirectRefreshed=false;
           autoVuot.manualDirectResets=0;autoVuot.manualEntryResetAt=0;
           autoVuot.manualSocketReconnects=0;autoVuot.manualSocketReconnectAt=0;
@@ -1383,6 +1414,7 @@ export function initialize(){
           directNext:autoVuot.manualDirectNext===true,
           directEntries:autoVuot.manualDirectEntries,
           directRejects:autoVuot.manualDirectRejects,
+          directRearms:autoVuot.manualDirectRearms,
           directTried:autoVuot.manualDirectTried===true,
           directArgs:autoVuot.manualDirectArgs||null,
           directResets:autoVuot.manualDirectResets,

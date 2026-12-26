@@ -1354,3 +1354,35 @@ test('entry press with stale auto=true: clear then write, real transition', asyn
     'false->true transition fires native challenge setter');
   assert.deepEqual(order, ['challenge']);
 });
+
+/* Live 2026-12-26 10:05 build 8f96e689a185: direct_entry_sent:2011:1
+ * :from_futile_stage:2997 -> retry awaiting_map_change:2997 -> give-up
+ * exit_first_timeout:no_map_change:2997, att 2 exit 6 direct 1/0.
+ * Exit on the proven-futile map must never be sent again; bounded
+ * direct re-arms use the remaining attempts, then give up loudly. */
+test('live chain 2997 futile: direct reject re-arms, never exits again', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 2997, proof: null },
+      mission: false, common: true, mapTypes: { 2997: 135 },
+      exitImpl: () => ({ ok: true, reason: 'requested' }), // never moves
+    });
+    ctl.start({ manual: true });
+    now += 11000; tick(); // exit no-change -> futile -> direct att1
+    assert.deepEqual(order,
+      ['exit:tq_manual_force_exit_first', 'refresh', 'direct:2011,1']);
+    now += 11000; tick(); // pending reject on futile -> direct att2
+    now += 11000; tick(); // pending reject again -> direct att3
+    assert.deepEqual(order.filter(x => x.startsWith('exit:')),
+      ['exit:tq_manual_force_exit_first'],
+      'exactly one exit; futile map never exited again');
+    assert.equal(order.filter(x => x === 'direct:2011,1').length, 3);
+    assert.equal(ctl.status().manualForce.attempts, 3);
+    assert.equal(ctl.status().manualForce.exitFirst.sent, 1);
+    now += 11000; tick(); // attempts exhausted -> loud give-up
+    assert.match(ctl.status().manualForce.giveUpReason || '',
+      /manual_tq_press_rejected:.*_give_up/);
+    assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
+  } finally { Date.now = realNow; }
+});
