@@ -590,6 +590,18 @@ export function initialize(){
         autoVuot.manualRetryExitFirst=true;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_exit_first';
       }
+    }else if(autoVuot.manualNativePanelNext&&
+             autoVuot.manualNativePanelClicks>0&&
+             autoVuot.manualNativePanelClicks<2){
+      // First native click unconfirmed 10s (live 2026-12-26
+      // 09:31-09:33 open_sent:46 -> panel Ai10103 -> give-up
+      // native_panel_clicked): the bounded second click the flow
+      // allows never happened because pending-reject gave up here.
+      // Reopen/re-click once inside the same window.
+      publishManualForce();
+      autoVuot.manualNativePanelOpenedAt=0;
+      autoVuot.lastReason='manual_tq_press_rejected:'+cond+
+        '_retry_native_panel_click';
     }else if(armNativePanel('manual_tq_press_rejected:'+cond)){
       // Live 2026-12-26 08:44-08:47: direct rqEtScene(2011,1) sent
       // 3x rejects 0, att 3 exit 6, give-up no_verified_entry.
@@ -938,6 +950,12 @@ export function initialize(){
     // not defer the very entry this click requests (live
     // 2026-12-26 09:25 click sent, no entry, give-up clicked).
     W.__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL=now+20000;
+    // A stale pre-v8 guard wrapper stacked under a foreign wrapper
+    // never splices out and does not know the click-exempt flag: its
+    // hold defers rqEtScene(299x) while manual-force is published.
+    // Unpublish force/freeze for the click window (internal window
+    // stays; publishManualForce restores on reject/confirm).
+    W.__KVPV_TQ_MANUAL_FORCE_UNTIL=0;W.__KVPV_TQ_MANUAL_FREEZE_UNTIL=0;
     try{btn.event(W.Laya?.Event?.CLICK||'click');}catch(_){}
     autoVuot.loop.enters++;
     autoVuot.loop.pendingEntryAt=now;

@@ -1302,7 +1302,7 @@ export function initialize(){
   // entry state (intoSce/_hut=2011, live stage map, 'mapId:2011 is
   // repeat' 2026-12-26 08:28) by re-entering the current
   // true-common map; that is not a farm hop. Bump splices v5 out.
-  const GUARD_VERSION=8; // v8: native TQ panel click entry exempt from hold/arbiter
+  const GUARD_VERSION=9; // v9: splice v8; click window also unpublishes manual-force for stale guards
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top

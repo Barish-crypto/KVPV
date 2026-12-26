@@ -192,7 +192,14 @@ test('common press rejected: direct, exit-first, bounded 3, then native panel fl
       /manual_tq_native_panel_click_sent:Thử thách/);
     assert.equal(ctl.status().manualForce.nativePanel.clicks, 1);
     assert.equal(ctl.status().manualForce.nativePanel.panelId, 612);
-    now += 11000; tick(); // click unconfirmed -> give up naming panel
+    now += 11000; tick(); // click unconfirmed -> bounded second click
+    assert.equal(ctl.status().manualForce.active, true, 'second click window');
+    assert.match(ctl.status().reason,
+      /manual_tq_native_panel_click_sent:Thử thách/);
+    assert.deepEqual(panelOrder,
+      ['open:46', 'click:challenge', 'click:challenge']);
+    assert.equal(ctl.status().manualForce.nativePanel.clicks, 2);
+    now += 11000; tick(); // second click unconfirmed -> give up
     assert.equal(ctl.status().manualForce.active, false, 'window closed');
     assert.match(ctl.status().manualForce.giveUpReason,
       /manual_tq_press_rejected:no_verified_entry_give_up:native_panel_clicked/);
@@ -861,11 +868,11 @@ test('exit lands foreign boss map: reason + landing name the map', async () => {
   } finally { Date.now = realNow; }
 });
 
-test('source pins: 02 defers foreign entries in manual TQ window, guard v8, direct 2011 + same-map reset exempt', () => {
+test('source pins: 02 defers foreign entries in manual TQ window, guard v9, direct 2011 + same-map reset exempt', () => {
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(scene02, /GUARD_VERSION=8/,
-    'hot-swap splices v7 closure');
+  assert.match(scene02, /GUARD_VERSION=9/,
+    'hot-swap splices v8 closure');
   assert.match(scene02, /Number\(args\[0\]\)!==2011/,
     'manual TQ direct entry scene exempt from manual-force hold');
   assert.match(scene02, /tq_manual_force_hold/,
@@ -1402,7 +1409,9 @@ test('range 300-310 restored in panel + native panel click exempt from hold (Abi
   assert.match(brain43,/MODULE_FILE_ALIAS=\{'09-range-keeper310':'KVPV_RANGE_KEEP310','84-basic310-universal':'KVPV_BASIC310_UNIVERSAL'\}/);
   assert.match(brain43,/m\.name===MODULE_FILE_ALIAS\[f\]/,'no FILE_ duplicate unsupported range rows');
   assert.match(brain43,/vòng 305 TQ\/Linh Lung\/Phù Văn · 310 map thường/);
-  assert.match(brain43,/st\[n\]!==false&&typeof W\[n\]\?\.start==='function'/,'range default on at mount');
+  assert.match(brain43,/function rangeDefaultOn\(\)/,'range default on helper');
+  assert.match(brain43,/__rangeDefaultBuild/,'force-on once per build clears stale explicit off');
+  assert.match(brain43,/rangeDefaultOn\(\);\n    for\(const ms of \[1500,4000,10000\]\)/,'mount early-return + 43-before-84 init retries');
   const basic84 = fs.readFileSync(path.join(ROOT,'esm/modules/84-basic310-universal.mjs'),'utf8');
   assert.match(basic84,/function start\(\)\{S\.enabled=true/,'84 start() so bulk-off/on recovers');
   assert.match(basic84,/Object\.freeze\(\{status,tick,stop,start\}\)/);
@@ -1411,6 +1420,8 @@ test('range 300-310 restored in panel + native panel click exempt from hold (Abi
   assert.match(keeper09,/^start\(\);/m,'keeper auto-starts at init');
   const tq11 = fs.readFileSync(path.join(ROOT,'esm/modules/11-auto-tianquan.mjs'),'utf8');
   assert.match(tq11,/__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL=now\+20000/);
+  assert.match(tq11,/__KVPV_TQ_MANUAL_FORCE_UNTIL=0;W\.__KVPV_TQ_MANUAL_FREEZE_UNTIL=0/,'stale guard hold passes during click window');
+  assert.match(tq11,/_retry_native_panel_click/,'second bounded native click after pending reject');
   const scene02 = fs.readFileSync(path.join(ROOT,'esm/modules/02-scene.mjs'),'utf8');
   assert.match(scene02,/tqNativePanelClick=Date\.now\(\)<Number\(W\.__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL/);
   assert.match(scene02,/!isBigEvent&&!tqNativePanelClick/,'hold exempts native panel entry');

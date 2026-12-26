@@ -1252,7 +1252,7 @@ __esmLocal1=activity;
           const b=W.KVPV_BASIC310_UNIVERSAL?.status?.();
           return ' · range310:'+(k?(k.enabled?'on':'off')+'/'+(k.scope||'?')+'/'+(k.reason||'?')+
             (k.distance!=null?' d'+Math.round(k.distance):''):'missing')+
-            ' basic310:'+(b?(b.enabled?'on':'off'):'missing');}catch(_){return ' · range310:?';}})();
+            ' basic310:'+(b?(b.enabled?'on':'off')+'/'+(b.reason||'?'):'missing');}catch(_){return ' · range310:?';}})();
     }catch(_){return 'build '+build+' · TQ ?';}
   }
   function tqOverlayReason(){
@@ -2186,7 +2186,27 @@ __esmLocal2=plan;
       const state=modulePanelState();state[name]=on===true;modulePanelSave(state);
       return p&&typeof p.then==='function'?p.then(()=>true,()=>true):true;}
     catch(_){return false;}}
+  // Range default ON, really (live 2026-12-26 09:31-09:33 build
+  // 56b561782cc3: RANGE_KEEP310 checked but basic310:off). Mount
+  // start loop never ran: hot-swap keeps the old panel button so
+  // mount early-returned, 43 inits before 84 so start hit the old
+  // stopped basic310 (no start() pre-fix), and a stale explicit-off
+  // in panel state skipped it. Force-on once per build (stamp),
+  // clear stale off, retry after 84 inits; explicit off later in
+  // the same build is respected.
+  function rangeDefaultOn(){try{
+    const st=modulePanelState(),build=String(W.__KVPV_BUNDLE_BUILD||'?');
+    const fresh=st.__rangeDefaultBuild!==build;
+    for(const n of Object.values(MODULE_FILE_ALIAS)){
+      if(fresh)st[n]=true;
+      if(st[n]!==false&&typeof W[n]?.start==='function'&&
+         W[n]?.status?.()?.enabled!==true)W[n].start();}
+    if(fresh){st.__rangeDefaultBuild=build;modulePanelSave(st);}
+  }catch(_){}}
   function modulePanelMount(){try{
+    rangeDefaultOn();
+    for(const ms of [1500,4000,10000])
+      try{W.setTimeout?.(rangeDefaultOn,ms);}catch(_){}
     if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
     const btn=W.document.createElement('button');btn.id='kvpv-module-panel-btn';
     btn.textContent='⚙ Module';
@@ -2231,12 +2251,7 @@ __esmLocal2=plan;
     btn.addEventListener('click',togglePanel);
     W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();togglePanel();}});
     W.document.body.append(btn,panel);
-    // Range keeper/basic310 default ON for Linh Lung/Phu Van/Thien
-    // Quan (Abigail 2026-12-26 09:27): start unless panel state
-    // explicitly saved off. Bulk-off then reload must not kill ring.
-    try{const st=modulePanelState();
-      for(const n of Object.values(MODULE_FILE_ALIAS))
-        if(st[n]!==false&&typeof W[n]?.start==='function')W[n].start();}catch(_){}
+    rangeDefaultOn();
     // No saved-off reapply at mount (lane11 audit 2026-12-23): stale
     // preset off-states in localStorage killed cast/movement/scene on
     // every load. Manual toggle in this panel is the only off switch.
