@@ -1228,6 +1228,8 @@ __esmLocal1=activity;
         ' · force '+(mf.active?'on':'off')+' att '+(mf.attempts??0)+
         ' exit '+(mf.exitFirst?.sent??mf.exitFirst?.count??0)+
         (mf.retryExitFirst?' retryExitFirst':'')+(mf.inTeam?' inTeam':'')+
+        (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
+        (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
         (mf.giveUpReason?' · giveUp '+mf.giveUpReason:'');
     }catch(_){return 'build '+build+' · TQ ?';}
   }

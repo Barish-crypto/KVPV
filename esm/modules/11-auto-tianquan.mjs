@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelSince:0,manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -135,33 +135,32 @@ export function initialize(){
   // +5s (panel opens renew it) and the manual rank-1 order blocks
   // itself; the hand playing the tab renews it every click. A manual
   // force order therefore ignores the recent-input window while
-  // alive, but a real user panel under panel-lock
-  // (__KVPV_PANEL_LOCK_UNTIL) and death still block, with reason.
+  // alive; death still blocks, with reason.
   function userUiBlockReason(manualForce=false){
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return 'waiting_user_or_revive';
     if(Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0)){
-      if(!manualForce)return 'waiting_user_panel';
-      // Live 2026-12-26 07:38: module panel closed >6s, click still
-      // denied waiting_user_panel in Linh Lung train. 01 renews the
-      // lock +6s every 1s tick while a locked game panel stays open
-      // (a bot panel opening within 15s of a click false-locks), and
-      // trusted input renews the 10min cap, so waiting out the lock
-      // can eat the whole 120s manual window. Distinguish stale grace
-      // (01 publishes __KVPV_PANEL_LOCK_IDS='' once the panel closed)
-      // from a really-open panel: stale grace never blocks the
-      // explicit order; a really-open panel blocks bounded 10s with
-      // reason (retry each tick, no spam), then the rank-1 click wins.
+      // Live 2026-12-26 07:38-07:51, three builds: click denied
+      // waiting_user_panel with the module panel closed >6s, again
+      // after 15s no-click, again on re-click. 01 false-locks any
+      // game panel the bot opens within 15s of trusted input (the
+      // hand playing + red-dot panels renew it constantly, baseline
+      // only relearns after 15s quiet, trusted input renews the
+      // 10min cap), so lockedIds stayed non-empty and the stale-
+      // grace '' never published. The round-6 bounded-10s wait also
+      // never fired: the lock flickers expired between 01 renewals
+      // and each gap reset manualPanelSince, and every re-click
+      // reset it too, while flicker gaps sent exits that ate the
+      // failed-exit budget into exit_first_timeout_give_up. An
+      // explicit Thiên Quan overlay click is the clearest rank-1
+      // order there is: it preempts panel-lock immediately, ids
+      // recorded. Auto (no manual order) keeps the panel gate, now
+      // naming the locked panel ids.
       const ids=W.__KVPV_PANEL_LOCK_IDS;
-      if(ids===''){autoVuot.manualPanelSince=0;return null;}
-      const now=Date.now();
-      if(!autoVuot.manualPanelSince)autoVuot.manualPanelSince=now;
-      if(now-autoVuot.manualPanelSince>=10000){
+      if(!manualForce)return 'waiting_user_panel:'+(ids||'unknown');
+      if(ids!=='')
         autoVuot.manualPanelPreempt='waiting_user_panel:'+(ids||'unknown');
-        return null;
-      }
-      return 'waiting_user_panel';
+      return null;
     }
-    autoVuot.manualPanelSince=0;
     if(!manualForce&&Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))
       return 'waiting_user_or_revive';
     return null;
@@ -507,7 +506,13 @@ export function initialize(){
     if(ex.awaitingSince){ex.awaitingSince=0;ex.count++;}
     if(ex.count>=3){
       autoVuot.manualForceUntil=0;ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
-      autoVuot.lastReason='manual_tq_exit_first_timeout_give_up';autoVuot.manualGiveUpReason=autoVuot.lastReason;
+      // Give up naming the last real cause (denied:<reason> /
+      // landed_foreign / waiting_user_panel:<ids>), not a bare
+      // timeout: live 07:51 the overlay showed only
+      // exit_first_timeout_give_up after a panel-lock chain.
+      autoVuot.lastReason='manual_tq_exit_first_timeout_give_up'+
+        (autoVuot.manualLastDeny?':'+autoVuot.manualLastDeny:'');
+      autoVuot.manualGiveUpReason=autoVuot.lastReason;
       __getKVPV9()?.diagnostics?.record?.({type:'tq_manual_exit_first_timeout',exits:ex.count,map:cur,at:now});
       try{console?.warn?.('[KVPV TQ] exit-first failed 3x, giving up manual force');}catch(_){}
       return true;
@@ -687,7 +692,11 @@ export function initialize(){
         if(enterFromCommon(scope))return;
         if(autoVuot.lastReason!=='entry_pending'&&!autoVuot.lastReason.startsWith('manual_tq_press_rejected:'))
           autoVuot.lastReason='manual_tq_force_entry_denied:'+autoVuot.lastReason;
-        autoVuot.manualLastDeny=autoVuot.lastReason;
+        // entry_pending is a wait state, not a cause: it must not
+        // overwrite the last deny (live 07:49 head entry_pending
+        // masked the waiting_user_panel chain before the click).
+        if(autoVuot.lastReason!=='entry_pending')
+          autoVuot.manualLastDeny=autoVuot.lastReason;
         return;
       }
     }
@@ -912,7 +921,7 @@ export function initialize(){
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
           autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
-          autoVuot.manualPanelSince=0;autoVuot.manualPanelPreempt='';
+          autoVuot.manualPanelPreempt='';
           autoVuot.manualStagePreempt='';
           autoVuot.lastReason='manual_tq_force_entry';publishManualForce();
         }}
@@ -955,6 +964,7 @@ export function initialize(){
           attempts:autoVuot.manualForceAttempts,inTeam:inTeam(),
           dead:W._Ba?._rJ?._O$?.ins?.isDead===true,
           panelLock:Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0),
+          panelLockIds:W.__KVPV_PANEL_LOCK_IDS??null,
           retryExitFirst:autoVuot.manualRetryExitFirst===true,
           lastDeny:autoVuot.manualLastDeny||null,
           scenePreempt:autoVuot.manualScenePreempt||null,

@@ -232,20 +232,45 @@ test('dead: manual exit-first still blocked with reason', async () => {
   assert.equal(ctl.status().manualForce.dead, true);
 });
 
-test('real user panel under panel-lock: manual exit-first blocked with reason', async () => {
+/* Live 2026-12-26 07:49-07:51: build 718a66191418, click denied
+ * waiting_user_panel, 15s no-click -> exit_first_timeout_give_up,
+ * re-click denied waiting_user_panel again. Bounded-10s never
+ * fired: lock flicker gaps + re-click reset manualPanelSince. */
+test('panel-lock renewing continuously: explicit click preempts at once, ids named', async () => {
   const { ctl, order, tick } = await loadCtl({
     scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
     mission: true, common: false,
     userUiUntil: Date.now() + 60000,
-    panelLockUntil: Date.now() + 60000,
-    exitImpl: () => ({ ok: true, reason: 'requested' }),
+    panelLockUntil: Date.now() + 60000, panelLockIds: '903,904',
+    exitImpl: ({ scene, util }) => {
+      scene.isInMission = false; util.isCommonScene = true;
+      return { ok: true, reason: 'requested' };
+    },
   });
   ctl.start({ manual: true });
+  // 01 renews the lock every tick; the order must not wait it out.
+  globalThis.__KVPV_PANEL_LOCK_UNTIL = Date.now() + 60000;
   tick();
-  assert.deepEqual(order, [], 'no exit/press while user panel is open');
-  assert.match(ctl.status().reason,
-    /manual_tq_exit_first_denied:waiting_user_panel/);
+  assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge'],
+    'explicit rank-1 click crosses panel-lock immediately');
   assert.equal(ctl.status().manualForce.panelLock, true);
+  assert.equal(ctl.status().manualForce.panelLockIds, '903,904');
+  assert.equal(ctl.status().manualForce.panelPreempt,
+    'waiting_user_panel:903,904');
+});
+
+test('auto (no manual order): panel gate still blocks, ids in reason', async () => {
+  const { ctl, order, tick } = await loadCtl({
+    scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+    mission: false, common: true,
+    panelLockUntil: Date.now() + 60000, panelLockIds: '903',
+    exitImpl: () => ({ ok: true, reason: 'requested' }),
+  });
+  ctl.start({});
+  tick();
+  assert.deepEqual(order, [], 'bot auto never presses over a user panel');
+  assert.match(ctl.status().reason, /waiting_user_panel:903/);
+  assert.equal(ctl.status().manualForce.active, false);
 });
 
 /* Live 2026-12-26 07:32: build 4070dab0edeb in tab, click 3/3,
@@ -328,34 +353,42 @@ test('panel-lock stale grace (panel closed): manual exit-first passes at once', 
   assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge']);
 });
 
-test('panel really open: blocked bounded 10s with reason, then rank-1 click wins', async () => {
+test('re-click after give-up under renewing panel-lock: crosses at once, no re-wait', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
   try {
+    let exitOk = false;
     const { ctl, order, tick } = await loadCtl({
       scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
       mission: true, common: false,
       panelLockUntil: now + 600000, panelLockIds: '903',
       exitImpl: ({ scene, util }) => {
+        if (!exitOk) return { ok: false, reason: 'native_denied' };
         scene.isInMission = false; util.isCommonScene = true;
         return { ok: true, reason: 'requested' };
       },
     });
     ctl.start({ manual: true });
-    tick();
-    assert.deepEqual(order, [], 'open user panel blocks first, no spam exit');
-    assert.match(ctl.status().reason,
-      /manual_tq_exit_first_denied:waiting_user_panel/);
-    assert.equal(ctl.status().manualForce.active, true, 'window stays armed');
-    now += 11000; tick();
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
-      'bounded panel block expires inside the manual window');
+    for (let i = 0; i < 4; i++) {
+      now += 4000;
+      globalThis.__KVPV_PANEL_LOCK_UNTIL = now + 600000; // 01 renews
+      tick();
+    }
+    assert.equal(ctl.status().manualForce.active, false, 'gave up');
+    assert.match(ctl.status().manualForce.giveUpReason,
+      /manual_tq_exit_first_timeout_give_up:manual_tq_exit_first_denied:native_denied/,
+      'give-up names the last real cause');
+    exitOk = true;
+    globalThis.__KVPV_PANEL_LOCK_UNTIL = now + 600000;
+    ctl.start({ manual: true });
+    assert.equal(order.filter(x => x.startsWith('exit:')).length, 4,
+      're-click sends exit immediately under the same panel-lock');
     assert.equal(ctl.status().manualForce.panelPreempt,
       'waiting_user_panel:903');
     tick();
-    assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge'],
-      'entry press follows in same window');
+    assert.equal(order.filter(x => x === 'challenge').length, 1,
+      'entry press follows in the new window');
   } finally { Date.now = realNow; }
 });
 
@@ -426,6 +459,8 @@ test('source pins: panel/overlay show build + TQ manualForce reason; 02 exit all
   assert.match(brain43, /kvpv-module-panel-head/, 'panel head line exists');
   assert.match(brain43, /__KVPV_BUNDLE_BUILD/, 'panel head shows build id');
   assert.match(brain43, /giveUpReason/, 'giveUpReason displayed');
+  assert.match(brain43, /panelLockIds/, 'panel head names locked panel ids');
+  assert.match(brain43, /panelPreempt/, 'panel head shows panel preempt');
   assert.match(brain43, /tqOverlayReason\(\)/, 'overlay label carries TQ reason');
   assert.match(brain43, /scope\.proof==='sticky'/,
     'overlay trong map requires non-sticky TQ proof');
