@@ -58,6 +58,8 @@ export function initialize(){
     common: true,
     farRing: false,
     scope: '',
+    targetLive: false,
+    targetHp: null,
     casts: 0,
     castHeals: 0,
     mapHeals: 0,
@@ -292,6 +294,7 @@ c.companion?.enabled === true ||
         // progress evidence: never let it accumulate into a 30s stall.
         S.farm.key = ''; S.farm.idleMs = 0; S.farm.progressAt = Date.now();
         S.idleWork.key = ''; S.idleWork.since = 0;
+        S.targetLive = false; S.targetHp = null;
         return;
       }
       const now = Date.now();
@@ -320,6 +323,10 @@ c.companion?.enabled === true ||
       if (S.verify && (scene.map !== S.verify.map || S.idleMs < S.cfg.castFreezeMs)) S.verify = null;
 
       const targetLive = !!scene.target && scene.type === 1 && (scene.hp === null || scene.hp > 0);
+      // Published for the 02-scene combat-progress hold: a live far-ring
+      // target whose HP fell within the farm clock must not be exited or
+      // scene-stolen mid-fight (Abigail 2026-12-26 tu thoat).
+      S.targetLive = targetLive; S.targetHp = scene.hp;
       const stageActive = !scene.common && scene.stage?.auto === true;
       const job = dailyJob();
       const on = casterOn(controllers);
@@ -630,6 +637,7 @@ c.companion?.enabled === true ||
     return {
       enabled: S.enabled, running: S.running, state: S.state, reason: S.reason,
       actor: S.actor, map: S.map, common: S.common, farRing: S.farRing, scope: S.scope,
+      targetLive: S.targetLive, targetHp: S.targetHp,
       idleMs: Math.round(S.idleMs), casts: S.casts, classification: S.classification,
       castHeals: S.castHeals, mapHeals: S.mapHeals, exitHeals: S.exitHeals,
       recoverHeals: S.recoverHeals, softStreak: S.softStreak,
