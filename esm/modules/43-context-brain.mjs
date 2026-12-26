@@ -1236,20 +1236,8 @@ __esmLocal1=activity;
         ' repeat:'+(mf.entryState?.repeat??'-')+
         ' socket:'+(mf.socket?(mf.socket.open?'open':'closed'):'?')+
         ' futile:'+(mf.exitFirst?.futileMap??'-')+
-        ' nativePanel:'+(mf.nativePanel?.opens??0)+'/'+
-        (mf.nativePanel?.clicks??0)+'/'+
-        (mf.nativePanel?.next?'next':mf.nativePanel?.tried?'tried':'-')+
-        (mf.nativePanel?.labels?.length?' npLabels:'+
-          mf.nativePanel.labels.join('|').slice(0,80):'')+
-        (mf.nativePanel?.clickState?' npClick:'+
-          mf.nativePanel.clickState.live+'/t'+mf.nativePanel.clickState.type+
-          (mf.nativePanel.clickState.mission?'/mission':'')+
-          (mf.nativePanel.clickState.common?'/common':'/foreign')+
-          (mf.nativePanel.clickState.repeat?'/repeat'+mf.nativePanel.clickState.repeat:'')+
-          (mf.nativePanel.clickState.autoBefore?
-            (mf.nativePanel.clickState.autoCleared?'/autoCleared':'/autoStuck'):'')+
-          (mf.nativePanel.clickState.panelClosedAfter===true?'/panelClosed':
-           mf.nativePanel.clickState.panelClosedAfter===false?'/panelOpen':''):'')+
+        ' nativePanel:disabled/'+(mf.nativePanel?.open?'open':'closed')+
+        '/closes'+(mf.nativePanel?.closes??0)+
         (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
         (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
         (mf.exitFirst?.landing?' landing:'+mf.exitFirst.landing.map+

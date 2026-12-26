@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,manualNativePanelNext:false,manualNativePanelTried:false,manualNativePanelOpens:0,manualNativePanelClicks:0,manualNativePanelLastAt:0,manualNativePanelOpenedAt:0,manualNativePanelId:0,manualNativePanelBtn:'',manualNativePanelLabels:[],manualNativePanelExitDone:false,manualNativePanelResetDone:false,manualNativePanelClickState:null,manualNativePanelReopen:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -514,34 +514,25 @@ export function initialize(){
     // Linh Lung/Phu Van, so farm map-hopping cannot re-land the
     // actor on a stage map between exit and direct entry.
     W.__KVPV_TQ_MANUAL_FREEZE_UNTIL=autoVuot.manualForceUntil;}
-  // Native panel (fc 46) is the last manual entry path, armed once
-  // per manual window before any real give-up. Live 2026-12-26
-  // 08:51-08:52: att 1 exit 5 direct 1/3 futile 2992, exit timeout
-  // no_map_change give-up with nativePanel 0/0/- -- panel only armed
-  // at att 3, but direct rejects + exit timeout burned the window
-  // before att 3 ever arrived. Every mechanism-exhaustion path
-  // (press rejected att 3, exit timeout/no_map_change, direct
-  // rejects exhausted) arms it here instead of giving up.
-  function armNativePanel(cause){
-    if(autoVuot.manualNativePanelTried)return false;
-    autoVuot.manualNativePanelTried=true;
-    autoVuot.manualNativePanelNext=true;
-    autoVuot.manualRetryExitFirst=false;autoVuot.manualDirectNext=false;
-    autoVuot.manualExit.count=0;autoVuot.manualExit.awaitingSince=0;
-    // Panel click still needs a clean entry state (live 2026-12-26
-    // 09:18 hand click 'Vuot ai' Ai 10103: panel vanished, no entry,
-    // farm resumed -- native challenge dies on the same
-    // isInMission/repeat gate as press/direct). Unless exit already
-    // proved futile/exhausted on this map, nativePanelFlow exits to
-    // true-common first, then resets repeat state, then clicks.
-    autoVuot.manualNativePanelExitDone=
-      /exit_first_timeout|no_map_change/.test(cause)||
-      (autoVuot.manualExit.futileMap>0&&
-       autoVuot.manualExit.futileMap===liveMapId());
-    autoVuot.manualNativePanelResetDone=false;
-    autoVuot.manualForceUntil=Date.now()+120000;publishManualForce();
-    autoVuot.lastReason=cause+'_retry_native_panel';
-    autoVuot.manualLastDeny=autoVuot.lastReason;
+  // Abigail 2026-12-26 09:56: "no la tu vuot do, dung co vao panel
+  // nay nua, dong lai di" -- Thien Quan is Tu Vuot (auto challenge /
+  // direct entry); the native fc46 panel is never an entry path.
+  // The old native-panel open/click flow (rounds 18-25) is removed:
+  // exhaustion gives up loudly and the auto path retries after
+  // backoff. If the panel is open anyway (stale build, native
+  // replay, another module), close it every tick.
+  function closeNativeTqPanel(){
+    const mgr=W.KVPV_NATIVE?.panelManager?.()??W._j?.ins??W.window_WinMgr??null;
+    let panelId=0;
+    try{panelId=Number(W._Sa?.getWindowCfgByFcId?.(46)?.[0])||0;}catch(_){}
+    autoVuot.nativePanelId=panelId;
+    const open=panelId>0&&mgr?.isOpened?.(panelId)===true;
+    autoVuot.nativePanelOpen=open;
+    if(!open)return false;
+    try{mgr.close?.(panelId);}catch(_){}
+    autoVuot.nativePanelCloses++;
+    autoVuot.nativePanelLastCloseAt=Date.now();
+    autoVuot.nativePanelOpen=mgr?.isOpened?.(panelId)===true;
     return true;}
   // A sent press is not entry. Rejection evidence: landed inside a
   // different far ring, or no verified TQ inside 10s after a manual
@@ -552,21 +543,12 @@ export function initialize(){
     // Preserve the named reject cond: exit-first/direct routing in
     // the same tick overwrites lastReason/lastDeny, and the live
     // give-up was the only place still_foreign ever surfaced.
-    if(autoVuot.manualNativePanelClicks>0&&
-       autoVuot.manualNativePanelClickState)
-      autoVuot.manualNativePanelClickState.rejectCond=cond;
     autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;
     autoVuot.entryArmed=false;
     if(Date.now()>=autoVuot.manualForceUntil){
       autoVuot.loop.entryBackoffUntil=Date.now()+30000;
       autoVuot.lastReason='entry_rejected:'+cond;return false;}
     if(autoVuot.manualForceAttempts<3){
-      // Panel armed early (exit timeout) and its click already
-      // failed: routing back to press/direct must hand the tick
-      // back, or manualNativePanelNext keeps priority in the tick
-      // and click 2 fires immediately, direct/exit never runs.
-      if(autoVuot.manualNativePanelClicks>0)
-        autoVuot.manualNativePanelNext=false;
       // Live 2026-12-26 08:04-08:07: press from landing 2993/common
       // rejected no_verified_entry, forced exit-first then exited 5x
       // from that common map with no map change into give-up. 2993 is
@@ -604,34 +586,11 @@ export function initialize(){
         autoVuot.manualRetryExitFirst=true;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_exit_first';
       }
-    }else if(autoVuot.manualNativePanelNext&&
-             autoVuot.manualNativePanelClicks>0&&
-             autoVuot.manualNativePanelClicks<2){
-      // First native click unconfirmed 10s (live 2026-12-26
-      // 09:31-09:33 open_sent:46 -> panel Ai10103 -> give-up
-      // native_panel_clicked): the bounded second click the flow
-      // allows never happened because pending-reject gave up here.
-      // Reopen/re-click once inside the same window.
-      publishManualForce();
-      autoVuot.manualNativePanelOpenedAt=0;
-      // Live 2026-12-26 09:42-09:44: opens 1 clicks 2, panel never
-      // closed/reopened between clicks (hand click 09:18 closed
-      // it). A stale/detached button instance from the first open
-      // can swallow click 2; reopen for a fresh panel/button.
-      autoVuot.manualNativePanelReopen=true;
-      autoVuot.lastReason='manual_tq_press_rejected:'+cond+
-        '_retry_native_panel_click';
-    }else if(armNativePanel('manual_tq_press_rejected:'+cond)){
-      // Live 2026-12-26 08:44-08:47: direct rqEtScene(2011,1) sent
-      // 3x rejects 0, att 3 exit 6, give-up no_verified_entry.
-      // Challenge press and direct scene entry are both silent
-      // refusals; the untried native path is the player's own panel.
     }else{
       autoVuot.manualForceUntil=0;publishManualForce();
       // No immediate auto re-press after manual give-up.
       autoVuot.loop.entryBackoffUntil=Date.now()+120000;
       autoVuot.manualGiveUpReason='manual_tq_press_rejected:'+cond+'_give_up'+
-        (autoVuot.manualNativePanelClicks>0?':native_panel_clicked':'')+
         (inTeam()?':in_team':'');
       autoVuot.lastReason=autoVuot.manualGiveUpReason;
     }
@@ -750,13 +709,6 @@ export function initialize(){
       // :awaiting_map_change with the real landing unknown).
       autoVuot.manualLastDeny='manual_tq_exit_first_no_map_change:'+ex.fromMap;}
     if(ex.count>=3){
-      // Exit budget exhausted is not give-up yet: arm the native
-      // panel once (live 08:51 att 1 direct 1/3 exit timeout
-      // no_map_change:2992 died here, panel never tried).
-      if(armNativePanel('manual_tq_exit_first_timeout_give_up'+
-         (autoVuot.manualLastDeny?':'+autoVuot.manualLastDeny:''))){
-        __getKVPV9()?.diagnostics?.record?.({type:'tq_manual_exit_first_timeout',exits:ex.count,map:cur,at:now});
-        return true;}
       autoVuot.manualForceUntil=0;ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
       // Give up naming the last real cause (denied:<reason> /
       // landed_foreign / waiting_user_panel:<ids>), not a bare
@@ -800,252 +752,6 @@ export function initialize(){
     return true;
   }
 
-  // Native panel flow: fc 46 is the Thien Quan/Thien Kiep panel
-  // (04 thienKiepActionId, 01 coBaoThienKiepPanel: window cfg
-  // _Sa.getWindowCfgByFcId(46)[0], WinMgr isOpened/getPanelById).
-  // No button field name is in code evidence, so scan the open
-  // panel tree for a visible enabled clickable whose label reads
-  // challenge/vuot, excluding claim/buy labels; click it the way
-  // 04 click() does (btn.event(Laya.Event.CLICK)). Bounded: 2
-  // opens, 2 clicks, labels found exposed for diagnosis.
-  function nativePanelFlow(scope){
-    if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='manual_tq_native_panel_denied:event_hold';return true;}
-    if(W.KVPV_ENTRY_POLICY?.manual===true){autoVuot.lastReason='manual_tq_native_panel_denied:manual_entry_policy';return true;}
-    const uiBlock=userUiBlockReason(true);
-    if(uiBlock){autoVuot.lastReason='manual_tq_native_panel_denied:'+uiBlock;return true;}
-    if(socketWait())return true;
-    const now=Date.now();
-    // Clean entry state before open/click (hand-click proof above):
-    // exit to verified true-common first unless exit already proved
-    // futile/exhausted here; then clear a repeat 2011 entry state by
-    // re-entering the live map once, like direct entry does.
-    if(!trueCommon(scope)&&!autoVuot.manualNativePanelExitDone){
-      if(manualExitFirst(scope)){
-        if(autoVuot.manualForceUntil===0){
-          // Exit budget exhausted inside manualExitFirst: restore
-          // the panel window, click becomes the bounded last resort.
-          autoVuot.manualForceUntil=now+120000;publishManualForce();
-          autoVuot.manualNativePanelExitDone=true;
-        }else{
-          autoVuot.lastReason='manual_tq_native_panel_exit_first:'+
-            autoVuot.lastReason;
-          autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-      }else autoVuot.manualNativePanelExitDone=true;
-    }
-    let cfgMap=0;
-    try{cfgMap=Number(W._ft?._h$?.ins?.getCfgByLv?.(stageWave().m.curLv)?.[0])||0;}catch(_){}
-    if(cfgMap>0&&repeatEntry(cfgMap,scope)&&
-       !autoVuot.manualNativePanelResetDone){
-      autoVuot.manualNativePanelResetDone=true;
-      const rpc=W._Ba?._sst?._Cht?.inst,live=liveMapId(scope);
-      let reset=false;
-      if(live>0&&typeof rpc?.rqEtScene==='function'){
-        try{reset=rpc.rqEtScene(live,1);}catch(_){reset=false;}}
-      autoVuot.manualNativePanelOpens=0;
-      autoVuot.manualNativePanelLastAt=now;
-      autoVuot.lastReason='manual_tq_native_panel_entry_state_reset:'+
-        live+':repeat:'+cfgMap+(reset===false?':rejected':'');
-      autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-    const mgr=W.KVPV_NATIVE?.panelManager?.()??W._j?.ins??W.window_WinMgr??null;
-    let panelId=0;
-    try{panelId=Number(W._Sa?.getWindowCfgByFcId?.(46)?.[0])||0;}catch(_){}
-    autoVuot.manualNativePanelId=panelId;
-    const open=panelId>0&&mgr?.isOpened?.(panelId)===true;
-    // Handler-reached evidence: hand click closed the panel
-    // (09:18); bot clicks leaving it open never reached the
-    // handler, closed-but-no-entry means challenge refused.
-    if(autoVuot.manualNativePanelClicks>0&&
-       autoVuot.manualNativePanelClickState&&
-       autoVuot.manualNativePanelClickState.panelClosedAfter==null)
-      autoVuot.manualNativePanelClickState.panelClosedAfter=!open;
-    if(autoVuot.manualNativePanelReopen){
-      autoVuot.manualNativePanelReopen=false;
-      if(open){
-        try{mgr.close?.(panelId);}catch(_){}
-        autoVuot.manualNativePanelLastAt=0;
-        autoVuot.lastReason='manual_tq_native_panel_reopen_for_click:'+panelId;
-        autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-    }
-    if(!open){
-      if(autoVuot.manualNativePanelOpens>=2){
-        autoVuot.manualNativePanelNext=false;autoVuot.manualForceUntil=0;
-        publishManualForce();
-        autoVuot.manualGiveUpReason='manual_tq_native_panel_open_failed:46'+
-          (inTeam()?':in_team':'');
-        autoVuot.lastReason=autoVuot.manualGiveUpReason;
-        autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-      if(now-autoVuot.manualNativePanelLastAt<3000){
-        autoVuot.lastReason='manual_tq_native_panel_waiting_open:46';return true;}
-      if(typeof mgr?.openByActionId!=='function'){
-        autoVuot.lastReason='manual_tq_native_panel_denied:no_openByActionId';
-        autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-      autoVuot.manualNativePanelLastAt=now;
-      autoVuot.manualNativePanelOpenedAt=now;
-      autoVuot.manualNativePanelOpens++;
-      try{W._Ba?._Co?._Dit?.ins?.getCopyTianguan?.();}catch(_){}
-      try{mgr.openByActionId(46);}catch(_){}
-      autoVuot.lastReason='manual_tq_native_panel_open_sent:46';
-      autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-    const ui=mgr.getPanelById?.(panelId)||mgr.getDialogById?.(panelId)||null;
-    // Live 2026-12-26 08:55-08:58: panel really showed Ai 10103
-    // with a visible 'Vuot ai' button (plus 'Treo May Nhanh',
-    // 'Can Cuu', tabs) yet scan reported no_button:19 twice.
-    // Mock-shaped scan missed the real tree: children may live
-    // under _childs (42/44 pattern _children??_childs), the label
-    // may sit on a child text node (title/text, not button.label),
-    // and ui may be a logic object holding button fields
-    // (_uPn.item.rpImg) rather than the display root. Scan all
-    // child containers + ui object fields, collect every label
-    // (clickable or not) for status/head, and accept a clickable
-    // ancestor whose descendant text within 2 levels matches.
-    const labels=[];let btn=null,btnLabel='',btnScore=Infinity,btnLeaf=null;
-    const seen=new Set();let scanned=0;
-    const want=/thử thách|khiêu chiến|tự vượt|vượt ải|vào ải|chiến đấu|challenge/i;
-    const ban=/nhận|thưởng|mua|nạp|quay lại|đóng|trèo mây|cần cứu|nhanh/i;
-    const labelOf=node=>{
-      for(const k of ['label','title','text','_text','txt']){
-        const v=node?.[k];
-        if(typeof v==='string'&&v.trim())
-          return v.replace(/<[^>]*>/g,'').trim().slice(0,40);}
-      return '';};
-    const kidsOf=node=>{
-      const out=[];
-      for(const k of ['_children','_childs','children','childs'])
-        if(Array.isArray(node?.[k]))out.push(...node[k]);
-      if(typeof node?.getChildAt==='function'&&
-         Number.isSafeInteger(node.numChildren))
-        for(let i=0;i<Math.min(node.numChildren,60);i++){
-          try{out.push(node.getChildAt(i));}catch(_){}}
-      return out;};
-    const walk=(node,depth)=>{
-      if(!node||typeof node!=='object'||depth>10||seen.has(node)||
-         scanned>600)return null;
-      seen.add(node);scanned++;
-      const label=labelOf(node);
-      if(label&&labels.length<40&&!labels.includes(label))labels.push(label);
-      const kids=kidsOf(node);
-      let child=null;
-      for(const k of kids){
-        const m=walk(k,depth+1);
-        if(m&&(!child||m.dist<child.dist))child=m;}
-      const clickable=typeof node.event==='function'&&
-        node.visible!==false&&node.gray!==true&&node.grayed!==true&&
-        node.disabled!==true&&node.touchable!==false;
-      const own=label&&want.test(label)&&!ban.test(label)?label:'';
-      // Match propagates up at most 2 levels: the button container
-      // holding the text child is the click target (manual
-      // event('click') on the text leaf does not bubble to the
-      // button handler), panel ancestors further up never qualify.
-      const hit=own?{label:own,dist:0,node}
-        :child&&child.dist<2?{label:child.label,dist:child.dist+1,node:child.node}:null;
-      if(clickable&&hit&&depth>0){
-        // Own-label node WITH children is the Laya Button itself
-        // (label prop + internal text child): it must outrank its
-        // parent, whose propagated dist-1 hit previously won and
-        // dispatched click on a handler-less container (live
-        // 09:42 opens 1 clicks 2, panel never closed). A bare text
-        // leaf (own label, no kids) still loses to its container.
-        const score=(hit.dist===0&&kids.length?0:hit.dist===1?1:
-          hit.dist===2?2:3)*100+depth;
-        if(score<btnScore){btn=node;btnLabel=hit.label;btnScore=score;btnLeaf=hit.node;}}
-      return hit;
-    };
-    if(ui){
-      walk(ui,0);
-      // Logic-object ui: button fields are own enumerable values.
-      if(!btn)for(const v of Object.values(ui))
-        if(v&&typeof v==='object')walk(v,1);
-    }
-    autoVuot.manualNativePanelLabels=labels.slice(0,12);
-    if(!btn){
-      if(now-autoVuot.manualNativePanelOpenedAt>15000&&
-         autoVuot.manualNativePanelOpens>=2){
-        autoVuot.manualNativePanelNext=false;autoVuot.manualForceUntil=0;
-        publishManualForce();
-        autoVuot.manualGiveUpReason='manual_tq_native_panel_no_button:'+panelId;
-        autoVuot.lastReason=autoVuot.manualGiveUpReason;
-        autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-      if(now-autoVuot.manualNativePanelOpenedAt>15000){
-        // Panel open but no challenge button found: reopen once.
-        autoVuot.manualNativePanelOpenedAt=now;
-        autoVuot.manualNativePanelLastAt=0;
-        try{mgr.close?.(panelId);}catch(_){}
-        autoVuot.lastReason='manual_tq_native_panel_no_button_retry:'+panelId;
-        autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-      autoVuot.lastReason='manual_tq_native_panel_waiting_button:'+panelId;
-      return true;}
-    if(autoVuot.manualNativePanelClicks>=2){
-      autoVuot.manualNativePanelNext=false;autoVuot.manualForceUntil=0;
-      publishManualForce();
-      autoVuot.manualGiveUpReason='manual_tq_native_panel_click_no_entry:'+panelId;
-      autoVuot.lastReason=autoVuot.manualGiveUpReason;
-      autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
-    if(now-autoVuot.manualNativePanelLastAt<3000){
-      autoVuot.lastReason='manual_tq_native_panel_waiting_click';return true;}
-    autoVuot.manualNativePanelLastAt=now;
-    autoVuot.manualNativePanelClicks++;
-    autoVuot.manualNativePanelBtn=btnLabel;
-    // Native Vuot ai handler enters the stage instance (299x),
-    // not scene 2011: 02's manual-force hold + scene arbiter must
-    // not defer the very entry this click requests (live
-    // 2026-12-26 09:25 click sent, no entry, give-up clicked).
-    W.__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL=now+20000;
-    // Entry-pending BEFORE the click: farm/movement owners defer
-    // during the synchronous native handler, not after it.
-    autoVuot.loop.pendingEntryAt=now;
-    autoVuot.loop.pendingEntryMap=liveMapId(scope);
-    W.__KVPV_TQ_ENTRY_PENDING_UNTIL=now+30000;
-    const cs=entryState(scope);
-    // Native auto setter only challenges on a real false->true
-    // transition at curWare===needed (03 tuVuotIdle refuses when
-    // auto already true). Press/direct paths left auto=true, so a
-    // panel handler writing auto=true again is a same-value no-op
-    // and the click dies silently from true-common (live 09:42
-    // npClick:1007/t10/common, still no entry). Clear it first so
-    // the handler's write transitions; recorded either way.
-    const stageModel=stageWave().m;
-    const autoBefore=stageModel?.auto===true;
-    let autoCleared=false;
-    if(autoBefore){
-      try{autoCleared=W.KVPV_STAGE_AUTO?.request?.(stageModel,
-        '11-auto-tianquan',false,{priority:60,ttlMs:30000})?.ok===true;}
-      catch(_){autoCleared=false;}
-      if(autoCleared)autoVuot.nativeAuto=false;
-    }
-    autoVuot.manualNativePanelClickState={live:cs.live,type:cs.type,
-      mission:cs.mission,common:cs.common,repeat:cs.repeat,
-      click:autoVuot.manualNativePanelClicks,
-      autoBefore,autoCleared,panelClosedAfter:null};
-    // A stale pre-v8 guard wrapper stacked under a foreign wrapper
-    // never splices out and does not know the click-exempt flag: its
-    // hold defers rqEtScene(299x) while manual-force is published.
-    // Unpublish force/freeze ONLY for the synchronous dispatch --
-    // the native handler sends challenge/rqEtScene inside it -- then
-    // republish immediately: leaving them unpublished until the next
-    // 1s tick opened a floodgate where farm/daily entries (no longer
-    // deferred by the hold) could hop the actor out from under the
-    // pending entry (live 2026-12-26 09:37 click_sent -> retry
-    // exit_first -> click_no_entry, panel still 10103).
-    W.__KVPV_TQ_MANUAL_FORCE_UNTIL=0;W.__KVPV_TQ_MANUAL_FREEZE_UNTIL=0;
-    try{
-      const CLICK=W.Laya?.Event?.CLICK||'click';
-      // Manual event() does not bubble in Laya; a real mouse click
-      // bubbles leaf -> button -> container, and the handler may
-      // sit on any of them. Dispatch the whole chain on EVERY
-      // bounded click (live 09:42: click 1 container-only and
-      // click 2 chain both left the panel open, opens 1 clicks 2;
-      // waiting for click 2 to try the chain wastes a 10s pending
-      // window). A duplicate challenge is refused as repeat.
-      const chain=[];
-      for(const n of [btnLeaf,btn,btn.parent||btn._parent||null])
-        if(n&&typeof n.event==='function'&&!chain.includes(n))chain.push(n);
-      for(const n of chain)try{n.event(CLICK);}catch(_){}
-    }catch(_){}
-    publishManualForce();
-    autoVuot.loop.enters++;
-    autoVuot.lastReason='manual_tq_native_panel_click_sent:'+btnLabel;
-    autoVuot.manualLastDeny=autoVuot.lastReason;return true;
-  }
   function enterFromCommon(scope){
     const manualForce=Date.now()<autoVuot.manualForceUntil&&!verifiedInsideTQ(scope);
     if((scope?.inside===true||FAR_SCOPES.includes(String(scope?.kind??'')))&&!manualForce)return false;
@@ -1109,8 +815,7 @@ export function initialize(){
             autoVuot.manualLastDeny=autoVuot.lastReason;
             if(autoVuot.manualDirectRejects>=3){
               autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-              if(!armNativePanel(autoVuot.lastReason))
-                autoVuot.manualRetryExitFirst=true;}
+              autoVuot.manualRetryExitFirst=true;}
             return false;}
           autoVuot.manualDirectResets++;
           autoVuot.manualEntryResetAt=Date.now();
@@ -1126,8 +831,7 @@ export function initialize(){
         autoVuot.manualLastDeny=autoVuot.lastReason;
         if(autoVuot.manualDirectRejects>=3){
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-          if(!armNativePanel(autoVuot.lastReason))
-            autoVuot.manualRetryExitFirst=true;}
+          autoVuot.manualRetryExitFirst=true;}
         return false;}
       // Direct false = nothing sent (native pending gate throttle /
       // arbiter defer). Live 08:15-08:18 direct may have burned its
@@ -1161,8 +865,7 @@ export function initialize(){
         autoVuot.manualLastDeny=autoVuot.lastReason;
         if(autoVuot.manualDirectRejects>=3){
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-          if(!armNativePanel(autoVuot.lastReason))
-            autoVuot.manualRetryExitFirst=true;}
+          autoVuot.manualRetryExitFirst=true;}
         return false;
       }
       if(mapId>0&&typeof rpc?.rqEtScene==='function'){
@@ -1179,8 +882,7 @@ export function initialize(){
         autoVuot.manualLastDeny=autoVuot.lastReason;
         if(autoVuot.manualDirectRejects>=3){
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-          if(!armNativePanel(autoVuot.lastReason))
-            autoVuot.manualRetryExitFirst=true;}
+          autoVuot.manualRetryExitFirst=true;}
         return false;
       }
       autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
@@ -1198,7 +900,7 @@ export function initialize(){
     return true;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
-    publishManualForce();
+    publishManualForce();closeNativeTqPanel();
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
     // Track last live wave on EVERY tick, not only while quest gate is
@@ -1359,8 +1061,6 @@ export function initialize(){
           // reject path above owns what happens after it.
           autoVuot.lastReason='manual_tq_waiting_entry_pending';
           return;}
-        if(autoVuot.manualNativePanelNext){
-          nativePanelFlow(scope);return;}
         // Direct armed on true-common: exit-first must not eat the
         // tick/window before rqEtScene sends (live 08:15). Direct
         // armed on a stage map: exit-first owns the tick until a
@@ -1606,13 +1306,6 @@ export function initialize(){
           autoVuot.manualDirectArgs='';autoVuot.manualDirectRefreshed=false;
           autoVuot.manualDirectResets=0;autoVuot.manualEntryResetAt=0;
           autoVuot.manualSocketReconnects=0;autoVuot.manualSocketReconnectAt=0;
-          autoVuot.manualNativePanelNext=false;autoVuot.manualNativePanelTried=false;
-          autoVuot.manualNativePanelOpens=0;autoVuot.manualNativePanelClicks=0;
-          autoVuot.manualNativePanelLastAt=0;autoVuot.manualNativePanelOpenedAt=0;
-          autoVuot.manualNativePanelId=0;autoVuot.manualNativePanelBtn='';
-          autoVuot.manualNativePanelLabels=[];
-          autoVuot.manualNativePanelExitDone=false;
-          autoVuot.manualNativePanelResetDone=false;
           autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.manualPanelPreempt='';
@@ -1666,15 +1359,11 @@ export function initialize(){
           directTried:autoVuot.manualDirectTried===true,
           directArgs:autoVuot.manualDirectArgs||null,
           directResets:autoVuot.manualDirectResets,
-          nativePanel:{next:autoVuot.manualNativePanelNext===true,
-            tried:autoVuot.manualNativePanelTried===true,
-            opens:autoVuot.manualNativePanelOpens,
-            clicks:autoVuot.manualNativePanelClicks,
-            panelId:autoVuot.manualNativePanelId||null,
-            btn:autoVuot.manualNativePanelBtn||null,
-            labels:autoVuot.manualNativePanelLabels,
-            exitDone:autoVuot.manualNativePanelExitDone===true,
-            clickState:autoVuot.manualNativePanelClickState},
+          nativePanel:{disabled:true,
+            open:autoVuot.nativePanelOpen===true,
+            panelId:autoVuot.nativePanelId||null,
+            closes:autoVuot.nativePanelCloses,
+            lastCloseAt:autoVuot.nativePanelLastCloseAt||null},
           freeze:Date.now()<autoVuot.manualForceUntil,
           trueCommon:trueCommon(),
           entryState:entryState(),socket:socketState(),

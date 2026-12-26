@@ -1302,7 +1302,7 @@ export function initialize(){
   // entry state (intoSce/_hut=2011, live stage map, 'mapId:2011 is
   // repeat' 2026-12-26 08:28) by re-entering the current
   // true-common map; that is not a farm hop. Bump splices v5 out.
-  const GUARD_VERSION=9; // v9: splice v8; click window also unpublishes manual-force for stale guards
+  const GUARD_VERSION=10; // v10: splice v9; fc46 native TQ panel never opens (Abigail 2026-12-26 Tu Vuot, close panel)
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top
@@ -1354,8 +1354,7 @@ export function initialize(){
       // Defer every non-exit, non-big-event scene entry for the
       // window; callers retry on their own ticks after it closes.
       // Exit (0) and big timed events (event-first) always pass.
-      const tqNativePanelClick=Date.now()<Number(W.__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL||0);
-      if(via==='rqEtScene'&&Number(args[0])!==0&&Number(args[0])!==2011&&!isBigEvent&&!tqNativePanelClick&&
+      if(via==='rqEtScene'&&Number(args[0])!==0&&Number(args[0])!==2011&&!isBigEvent&&
          Number(args[0])!==Number(W._C?._Mn?._Cn?.currentID)&&
          Date.now()<Number(W.__KVPV_TQ_MANUAL_FORCE_UNTIL||0)){
         try{attr?.record?.({kind:'scene.entry_defer',
@@ -1363,7 +1362,7 @@ export function initialize(){
           target:String(args[0]??''),result:'deferred_tq_manual_force'});}catch(_){}
         return false;
       }
-      if(via==='rqEtScene'&&!tqNativePanelClick){
+      if(via==='rqEtScene'){
         const decision=sceneEntry.decide(args,
           W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??null,
           {bigEvent:isBigEvent});
@@ -1378,7 +1377,7 @@ export function initialize(){
       if(via==='openByActionId'){
         const decision=panelOpen.decide(args[0],{
           uiLease:W.KVPV_BOT_MANAGER?.holder?.('ui')??null,
-          trustedInputAt:(()=>{try{if(Number(args[0])===46&&Date.now()<Number(W.__KVPV_TQ_MANUAL_FORCE_UNTIL||0))return Date.now();}catch(_){}try{if(W.KVPV_EVENT_PRIORITY?.hold?.())return Date.now();}catch(_){}try{if(manualPanelInput()||dailyTrialPanelContext())return Date.now();}catch(_){}return Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);})()});
+          trustedInputAt:(()=>{try{if(W.KVPV_EVENT_PRIORITY?.hold?.())return Date.now();}catch(_){}try{if(manualPanelInput()||dailyTrialPanelContext())return Date.now();}catch(_){}return Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);})()});
         if(decision.action!=='pass'){
           panelOpen.note(decision.action);
           try{attr?.record?.({kind:'panel.open_'+decision.action,
@@ -1469,6 +1468,11 @@ export function initialize(){
     let opened=liveManagers.length>0,auctionOpened=liveManagers.length>0;
     for(const manager of liveManagers){
       opened=wrapNative(manager,'openByActionId',args=>{
+        // Abigail 2026-12-26 09:56: Thien Quan is Tu Vuot -- never
+        // open the native fc46 panel; 11 closes it if already open.
+        // Stage reward claim is direct getCpAward RPC (01/04), no panel.
+        if(Number(args[0])===46)
+          return {blocked:true,feature:46,system:'thien_quan_tu_vuot',reason:'tq_native_panel_disabled'};
         const a=auctionVerdict('feature',args[0]);
         if(a.blocked)return a;
         const verdict=noTouchFeature(args[0]);

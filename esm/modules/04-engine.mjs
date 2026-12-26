@@ -19020,7 +19020,7 @@ __esmLocal803=thienKiepRedDotVisible;
 
       else if(f.ready){
 
-        if(r)step=!thienKiepPanel().open?'openStage':thienKiepRedDotVisible()?'claimStage':'waitStageRedDot';
+        if(r)step='claimStage'; // Tu Vuot: never open fc46 panel; claim via getCpAward RPC directly (01 evidence)
         else if(i)step='use';
         else if(f.owned)step='put';
         else if(f.allPlaced)step='activate';
@@ -19096,11 +19096,8 @@ __esmLocal809=click;
 
 
   const actions=[
-    {id:'v864_open_thien_kiep',kind:'work',name:'Co Bao: Mo Thien Kiep khi co red dot',spend:'none',hourlyLimit:30,step:'openStage',
-      allow:__captureESMFunction((__esmLocal810=(()=>true)),"allow"),perform:__captureESMFunction((__esmLocal811=(()=>{
-        if(thienKiepPanel().open)return;
-        if(typeof mgr()?.openByActionId!=='function')throw Error('Khong co native openByActionId');
-        mgr().openByActionId(C.thienKiepActionId);log('MO THIEN KIEP (46), red dot=',stage()?.awardLvs?.[0]);})),"perform")},
+    {id:'v864_open_thien_kiep',kind:'work',name:'Co Bao: Thien Kiep panel disabled (Tu Vuot)',spend:'none',hourlyLimit:30,step:'openStage',
+      allow:__captureESMFunction((__esmLocal810=(()=>false)),"allow"),perform:__captureESMFunction((__esmLocal811=(()=>{throw Error('tq_native_panel_disabled');})),"perform")},
 
     {id:'v864_activate',kind:'claim',name:'Co Bao: Kich hoat khi du manh',spend:'none',hourlyLimit:12,step:'activate',
 
@@ -19163,7 +19160,6 @@ __esmLocal809=click;
       allow:__captureESMFunction((__esmLocal819=(()=>C.claimStageReward)),"allow"),perform:__captureESMFunction((__esmLocal820=(p=>{
 
         const r=p.reward;if(!r||!goodInt(r.mapId)||!goodInt(r.lv))throw Error('Khong co thuong ai');
-        if(!thienKiepRedDotVisible())throw Error('Red dot Nhap Nhan chua hien');
 
         const levels=stage()?.awardLvs||[];
 

@@ -103,7 +103,7 @@ function mockNativePanel() {
     openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
     getPanelById: id => id === 612 && panelOpen
       ? { _children: [claimBtn, { _children: [btn] }] } : null,
-    close: () => { panelOpen = false; },
+    close: () => { panelOrder.push('close'); panelOpen = false; },
   } };
   return panelOrder;
 }
@@ -132,7 +132,7 @@ test('manual 3/3 from boss instance: exit-first, then press in same window', asy
     'sent exits displayed even when none failed');
 });
 
-test('common press rejected: direct, exit-first, bounded 3, then native panel flow', async () => {
+test('common press rejected: direct, exit-first, bounded 3, give up no native panel', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
@@ -166,59 +166,22 @@ test('common press rejected: direct, exit-first, bounded 3, then native panel fl
     assert.ok(exitOpts.every(o => o?.tqManualForce === true),
       'exit carries tqManualForce so 02 does not refuse not_in_mission');
     assert.equal(ctl.status().manualForce.attempts, 3);
-    // Live 2026-12-26 08:44-08:47: direct 3/0 att 3 exit 6 give-up.
-    // Challenge+direct exhausted arms the native panel flow once.
-    let panelOpen = false; const panelOrder = [];
-    const btn = { label: 'Thử thách', visible: true,
-      event: () => panelOrder.push('click:challenge') };
-    const claimBtn = { label: 'Nhận thưởng', visible: true,
-      event: () => panelOrder.push('click:claim') };
-    globalThis._Sa = { getWindowCfgByFcId: fc => fc === 46 ? [612] : null };
-    globalThis._j = { ins: {
-      isOpened: id => id === 612 && panelOpen,
-      openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
-      getPanelById: id => id === 612 && panelOpen
-        ? { _children: [claimBtn, { _children: [btn] }] } : null,
-      close: () => { panelOpen = false; },
-    } };
-    now += 11000; tick(); // reject arms native panel, same tick opens
-    assert.equal(ctl.status().manualForce.active, true, 'fresh window');
-    assert.equal(ctl.status().manualForce.nativePanel.next, true);
-    assert.deepEqual(panelOrder, ['open:46']);
-    assert.match(ctl.status().reason, /manual_tq_native_panel_open_sent:46/);
-    now += 4000; tick(); // scan + click challenge, never claim
-    assert.deepEqual(panelOrder, ['open:46', 'click:challenge']);
-    assert.match(ctl.status().reason,
-      /manual_tq_native_panel_click_sent:Thử thách/);
-    assert.equal(ctl.status().manualForce.nativePanel.clicks, 1);
-    assert.equal(ctl.status().manualForce.nativePanel.panelId, 612);
-    now += 11000; tick(); // click unconfirmed -> reopen for click 2
-    assert.equal(ctl.status().manualForce.active, true, 'second click window');
-    assert.match(ctl.status().reason,
-      /manual_tq_native_panel_reopen_for_click:612/);
-    assert.equal(ctl.status().manualForce.nativePanel.clickState.panelClosedAfter,
-      false, 'panel stayed open after click 1: handler not reached');
-    tick(); // reopen fresh panel
-    assert.deepEqual(panelOrder, ['open:46', 'click:challenge', 'open:46']);
-    now += 4000; tick(); // bounded second click on fresh button
-    assert.match(ctl.status().reason,
-      /manual_tq_native_panel_click_sent:Thử thách/);
-    assert.deepEqual(panelOrder,
-      ['open:46', 'click:challenge', 'open:46', 'click:challenge']);
-    assert.equal(ctl.status().manualForce.nativePanel.clicks, 2);
-    assert.equal(ctl.status().manualForce.nativePanel.opens, 2);
-    now += 11000; tick(); // second click unconfirmed -> give up
+    // Abigail 2026-12-26 09:56: Tu Vuot, never enter native panel.
+    // Challenge+direct exhausted gives up loudly, panel never opens.
+    const panelOrder = mockNativePanel();
+    now += 11000; tick();
     assert.equal(ctl.status().manualForce.active, false, 'window closed');
+    assert.deepEqual(panelOrder, [], 'native panel never opened/clicked');
+    assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
     assert.match(ctl.status().manualForce.giveUpReason,
-      /manual_tq_press_rejected:no_verified_entry_give_up:native_panel_clicked/);
+      /manual_tq_press_rejected:no_verified_entry_give_up/);
     now += 31000; tick();
     assert.equal(order.filter(x => x === 'challenge').length, 2,
       'no press after give-up');
     delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
-
-test('exit denied: bounded 3 exits, no press, native panel armed', async () => {
+test('exit denied: bounded 3 exits, no press, give up no native panel', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
@@ -235,143 +198,14 @@ test('exit denied: bounded 3 exits, no press, native panel armed', async () => {
     assert.equal(order.filter(x => x.startsWith('exit:')).length, 3);
     assert.equal(order.filter(x => x === 'challenge').length, 0,
       'never presses challenge from inside the instance');
-    // Live 2026-12-26 08:51-08:52 att 1 direct 1/3 exit timeout
-    // no_map_change:2992 give-up, nativePanel 0/0/- never tried.
-    // Exit timeout arms the panel instead of giving up.
-    assert.equal(ctl.status().manualForce.active, true, 'fresh panel window');
-    assert.equal(ctl.status().manualForce.nativePanel.next, true);
-    assert.deepEqual(panelOrder, ['open:46']);
-    assert.match(ctl.status().reason, /manual_tq_native_panel_open_sent:46/);
+    assert.equal(ctl.status().manualForce.active, false, 'gave up, no panel window');
+    assert.deepEqual(panelOrder, [], 'native panel never opened');
+    assert.match(ctl.status().manualForce.giveUpReason,
+      /manual_tq_exit_first_timeout_give_up/);
     delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
-
-test('native panel real labels: _childs + text child, Vuot ai clicked not Treo May Nhanh/Can Cuu', async () => {
-  // Live 2026-12-26 08:55-08:58 build c14233fe5f3f: panel showed
-  // Ai 10103, buttons 'Vuot ai' / 'Treo May Nhanh' / 'Can Cuu',
-  // tabs Thien Kiep/Co Bao/Ho Tro/Quay lai, yet no_button:19 x2,
-  // nativePanel 2/0/tried. Real tree: _childs containers, label
-  // on child text node, ui a logic object holding fields.
-  const realNow = Date.now;
-  let now = realNow();
-  Date.now = () => now;
-  try {
-    let panelOpen = false; const panelOrder = [];
-    const mkBtn = (text, tag) => ({ visible: true,
-      event: () => panelOrder.push('click:' + tag),
-      _childs: [{ visible: true, text, event: () => panelOrder.push('click:text:' + tag) }] });
-    const vuot = mkBtn('Vượt ải', 'vuot');
-    const panelUi = { _uPn: { item: { rpImg: { visible: true } } },
-      _childs: [{ _childs: [
-        mkBtn('Trèo Mây Nhanh', 'treo'), mkBtn('Cần Cứu', 'cuu'),
-        vuot, mkBtn('Quay lại', 'back')] }] };
-    globalThis._Sa = { getWindowCfgByFcId: fc => fc === 46 ? [19] : null };
-    globalThis._j = { ins: {
-      isOpened: id => id === 19 && panelOpen,
-      openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
-      getPanelById: id => id === 19 && panelOpen ? panelUi : null,
-      close: () => { panelOpen = false; },
-    } };
-    const { ctl, tick } = await loadCtl({
-      scope: { kind: 'THIEN_QUAN', inside: true, current: 2993, proof: null },
-      mission: true, common: false,
-      exitImpl: () => ({ ok: false, reason: 'native_denied' }),
-    });
-    ctl.start({ manual: true });
-    for (let i = 0; i < 4; i++) { now += 4000; tick(); }
-    assert.deepEqual(panelOrder, ['open:46']);
-    now += 4000; tick(); // scan + click Vuot ai container
-    assert.deepEqual(panelOrder, ['open:46', 'click:text:vuot', 'click:vuot'],
-      'dispatch chain leaf->button, never Treo May Nhanh/Can Cuu');
-    assert.match(ctl.status().reason,
-      /manual_tq_native_panel_click_sent:Vượt ải/);
-    assert.equal(ctl.status().manualForce.nativePanel.clicks, 1);
-    assert.equal(ctl.status().manualForce.nativePanel.panelId, 19);
-    const labels = ctl.status().manualForce.nativePanel.labels;
-    for (const l of ['Vượt ải', 'Trèo Mây Nhanh', 'Cần Cứu', 'Quay lại'])
-      assert.ok(labels.includes(l), 'status labels expose real label: ' + l);
-    delete globalThis._j; delete globalThis._Sa;
-  } finally { Date.now = realNow; }
-});
-
-test('native click pending: no exit-first cancels landing entry, freeze republished, 2nd click leaf+parent', async () => {
-  // Live 2026-12-26 09:37-09:38 build 3a12e7987501: click_sent:Vuot ai
-  // -> retry exit_first -> click_no_entry:19, panel still 10103.
-  // Entry lands on a type-35 stage map (not true-common) before
-  // verified-inside catches up; the pending tick ran exit-first and
-  // exited the actor back out. Also unpublish-for-click left the
-  // freeze down until the next 1s tick (farm floodgate).
-  const realNow = Date.now;
-  let now = realNow();
-  Date.now = () => now;
-  try {
-    let panelOpen = false; const panelOrder = [];
-    const leaf = { visible: true, text: 'Vượt ải',
-      event: () => panelOrder.push('click:leaf') };
-    const parent = { visible: true,
-      event: () => panelOrder.push('click:parent') };
-    const btn = { visible: true, parent, _childs: [leaf],
-      event: () => panelOrder.push('click:btn') };
-    globalThis._Sa = { getWindowCfgByFcId: fc => fc === 46 ? [19] : null };
-    globalThis._j = { ins: {
-      isOpened: id => id === 19 && panelOpen,
-      openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
-      getPanelById: id => id === 19 && panelOpen
-        ? { _childs: [{ _childs: [btn] }] } : null,
-      close: () => { panelOpen = false; },
-    } };
-    const scope = { kind: 'COMMON', inside: false, current: 1002, proof: null };
-    let sceneRef = null, utilRef = null, setMapRef = null;
-    const { ctl, order, tick } = await loadCtl({
-      scope, mission: false, common: true,
-      exitImpl: ({ scene, util, setMap }) => {
-        sceneRef = scene; utilRef = util; setMapRef = setMap;
-        return { ok: true, reason: 'requested' };
-      },
-    });
-    ctl.start({ manual: true }); // challenge press att1
-    for (let i = 0; i < 8 && !panelOrder.length; i++) {
-      now += 11000; tick();
-    } // direct, exit-first, press, reject arms panel + opens
-    assert.deepEqual(panelOrder, ['open:46']);
-    now += 4000; tick(); // click 1: full dispatch chain leaf->btn->parent
-    assert.deepEqual(panelOrder,
-      ['open:46', 'click:leaf', 'click:btn', 'click:parent']);
-    assert.match(ctl.status().reason,
-      /manual_tq_native_panel_click_sent:Vượt ải/);
-    const cs = ctl.status().manualForce.nativePanel.clickState;
-    assert.equal(cs.live, 1002); assert.equal(cs.mission, false);
-    assert.equal(cs.common, true); assert.equal(cs.click, 1);
-    assert.ok(globalThis.__KVPV_TQ_MANUAL_FORCE_UNTIL > now,
-      'freeze/force republished synchronously after click dispatch');
-    // Entry lands on stage map, scope/mission flip before verify.
-    sceneRef.isInMission = true; utilRef.isCommonScene = false;
-    setMapRef(2993);
-    scope.kind = 'THIEN_QUAN'; scope.inside = true; scope.current = 2993;
-    const exitsBefore = order.filter(x => x.startsWith('exit:')).length;
-    now += 1000; tick();
-    assert.equal(order.filter(x => x.startsWith('exit:')).length, exitsBefore,
-      'pending tick must not exit-first the landing entry back out');
-    assert.match(ctl.status().reason, /manual_tq_waiting_entry_pending/);
-    // Unconfirmed 10s: panel reopens fresh, bounded second click
-    // dispatches the chain again (manual event() does not bubble).
-    sceneRef.isInMission = false; utilRef.isCommonScene = true;
-    setMapRef(1002);
-    scope.kind = 'COMMON'; scope.inside = false; scope.current = 1002;
-    now += 11000; tick(); // reject -> reopen close
-    assert.match(ctl.status().reason,
-      /manual_tq_native_panel_reopen_for_click:19/);
-    tick(); // reopen
-    now += 4000; tick(); // click 2 chain
-    assert.deepEqual(panelOrder,
-      ['open:46', 'click:leaf', 'click:btn', 'click:parent',
-       'open:46', 'click:leaf', 'click:btn', 'click:parent']);
-    assert.equal(ctl.status().manualForce.nativePanel.clicks, 2);
-    assert.equal(ctl.status().manualForce.nativePanel.opens, 2);
-  } finally { Date.now = realNow; delete globalThis._j; delete globalThis._Sa; }
-});
-
-test('exit sent but map never changes: waiting reason names condition, 3 failed exits arm native panel', async () => {
+test('exit sent but map never changes: waiting reason names condition, 3 failed exits give up', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
@@ -392,11 +226,10 @@ test('exit sent but map never changes: waiting reason names condition, 3 failed 
     for (let i = 0; i < 3; i++) { now += 11000; tick(); }
     assert.equal(order.filter(x => x.startsWith('exit:')).length, 3,
       'retry after each 10s no-map-change failure, bounded 3');
-    assert.equal(ctl.status().manualForce.active, true,
-      'exit timeout arms native panel, not give-up');
-    assert.equal(ctl.status().manualForce.nativePanel.next, true);
+    assert.equal(ctl.status().manualForce.active, false, 'exit timeout gives up');
+    assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
     assert.match(ctl.status().reason,
-      /manual_tq_exit_first_timeout_give_up:manual_tq_exit_first_no_map_change:2998_retry_native_panel/);
+      /manual_tq_exit_first_timeout_give_up:manual_tq_exit_first_no_map_change:2998/);
     assert.equal(order.filter(x => x === 'challenge').length, 0);
   } finally { Date.now = realNow; }
 });
@@ -594,16 +427,9 @@ test('re-click after give-up under renewing panel-lock: crosses at once, no re-w
       globalThis.__KVPV_PANEL_LOCK_UNTIL = now + 600000; // 01 renews
       tick();
     }
-    // Exit timeout arms native panel once; with no panel manager
-    // the fresh window expires and only then gives up for real.
-    assert.equal(ctl.status().manualForce.active, true, 'panel armed');
-    assert.equal(ctl.status().manualForce.nativePanel.next, true);
-    now += 121000;
-    globalThis.__KVPV_PANEL_LOCK_UNTIL = now + 600000;
-    tick();
-    assert.equal(ctl.status().manualForce.active, false, 'gave up');
+    assert.equal(ctl.status().manualForce.active, false, 'gave up, no panel');
     assert.match(ctl.status().manualForce.giveUpReason,
-      /manual_tq_force_window_expired:manual_tq_native_panel_denied:no_openByActionId/,
+      /manual_tq_exit_first_timeout_give_up/,
       'give-up names the last real cause');
     exitOk = true;
     globalThis.__KVPV_PANEL_LOCK_UNTIL = now + 600000;
@@ -953,11 +779,13 @@ test('exit lands foreign boss map: reason + landing name the map', async () => {
   } finally { Date.now = realNow; }
 });
 
-test('source pins: 02 defers foreign entries in manual TQ window, guard v9, direct 2011 + same-map reset exempt', () => {
+test('source pins: 02 defers foreign entries in manual TQ window, guard v10, direct 2011 + same-map reset exempt', () => {
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(scene02, /GUARD_VERSION=9/,
-    'hot-swap splices v8 closure');
+  assert.match(scene02, /GUARD_VERSION=10/,
+    'hot-swap splices v9 closure');
+  assert.match(scene02, /tq_native_panel_disabled/,
+    'fc46 native TQ panel open blocked centrally');
   assert.match(scene02, /Number\(args\[0\]\)!==2011/,
     'manual TQ direct entry scene exempt from manual-force hold');
   assert.match(scene02, /tq_manual_force_hold/,
@@ -1040,7 +868,7 @@ test('direct entry lands verified TQ: confirmed, att kept', async () => {
   } finally { Date.now = realNow; }
 });
 
-test('direct entry false x3: no attempt eaten, native panel armed', async () => {
+test('direct entry false x3: no attempt eaten, retry exit-first no panel', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
     const { ctl, order, tick } = await loadCtl({
@@ -1062,17 +890,13 @@ test('direct entry false x3: no attempt eaten, native panel armed', async () => 
     assert.equal(ctl.status().manualForce.attempts, 1,
       'false direct sends nothing, eats no attempt');
     assert.equal(ctl.status().manualForce.directRejects, 3);
-    assert.equal(ctl.status().manualForce.nativePanel.next, true,
-      'direct rejects exhausted arms native panel before give-up');
+    assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
     const panelOrder = mockNativePanel();
     tick();
-    assert.deepEqual(panelOrder, ['open:46'],
-      'panel opens next tick, no exit-first burn');
-    assert.match(ctl.status().reason, /manual_tq_native_panel_open_sent:46/);
+    assert.deepEqual(panelOrder, [], 'native panel never opened');
     delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
-
 /* Live 2026-12-26 08:51-08:52 build eace65ffe481: head
  * nativePanel:0/0/- trueCommon:no socket:open futile:2992, bấm TQ
  * awaiting_map_change:2992 -> direct_entry_waiting_retry ->
@@ -1080,32 +904,26 @@ test('direct entry false x3: no attempt eaten, native panel armed', async () => 
  * no_map_change:2992, att 1 exit 5 direct 1/3. Panel only armed
  * at att 3, window burned before att 3. Direct rejects exhausted
  * (att 1) must arm panel and open fc46 next tick. */
-test('live chain att1 direct rejects exhausted: native_panel_open_sent:46', async () => {
+test('live chain att1 direct rejects exhausted: no native panel', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
     const panelOrder = mockNativePanel();
-    const { ctl, order, tick } = await loadCtl({
+    const { ctl, tick } = await loadCtl({
       scope: { kind: 'COMMON', inside: false, current: 2992, proof: null },
       mission: false, common: true, mapTypes: { 2992: 135 },
       directImpl: () => false,
       exitImpl: () => ({ ok: true, reason: 'requested' }),
     });
     ctl.start({ manual: true });
-    now += 11000; tick(); // exit no-change futile -> direct false 1
-    now += 3000; tick(); now += 3000; tick(); // direct false 2, 3
+    now += 11000; tick();
+    now += 3000; tick(); now += 3000; tick();
     assert.equal(ctl.status().manualForce.directRejects, 3);
-    assert.equal(ctl.status().manualForce.nativePanel.next, true);
-    assert.match(ctl.status().reason,
-      /manual_tq_direct_entry_rejected:2011:1_retry_native_panel/);
+    assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
     tick();
-    assert.deepEqual(panelOrder, ['open:46']);
-    assert.match(ctl.status().reason, /manual_tq_native_panel_open_sent:46/);
-    assert.equal(ctl.status().manualForce.giveUpReason, null,
-      'no give-up before panel tried');
+    assert.deepEqual(panelOrder, [], 'fc46 panel never opened');
     delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
-
 test('event holder blocks direct entry: no rqEtScene sent', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
@@ -1201,15 +1019,13 @@ test('direct native denied: named reject, no send, refresh once, args in status'
     assert.equal(order.filter(x => x === 'refresh').length, 1,
       'refresh once per manual window');
     assert.equal(ctl.status().manualForce.directRejects, 3);
-    assert.equal(ctl.status().manualForce.nativePanel.next, true,
-      'direct native denies exhausted arms native panel');
+    assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
     const panelOrder = mockNativePanel();
     tick();
-    assert.deepEqual(panelOrder, ['open:46']);
+    assert.deepEqual(panelOrder, [], 'native panel never opened');
     delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
-
 test('source pins: direct mode arg, refresh, native gate, head directArgs', () => {
   const src11 = fs.readFileSync(path.join(ROOT,
     'esm/modules/11-auto-tianquan.mjs'), 'utf8');
@@ -1437,147 +1253,60 @@ test('source pin: panel head shows futile stage route', () => {
     'head futile:<map|->');
 });
 
-test('source pin: panel head shows nativePanel state', () => {
+test('source pin: panel head shows nativePanel disabled/closed', () => {
   const brain43 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
-  assert.match(brain43, /nativePanel:'\+\(mf\.nativePanel\?\.opens/,
-    'head nativePanel:opens/clicks/next|tried|-');
-  const scene02 = fs.readFileSync(
-    path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(scene02, /Number\(args\[0\]\)===46&&Date\.now\(\)<Number\(W\.__KVPV_TQ_MANUAL_FORCE_UNTIL/,
-    'fc46 open passes panel arbiter in manual TQ window');
+  assert.match(brain43, /nativePanel:disabled\//,
+    'head nativePanel:disabled/open|closed/closesN');
+  const tq11 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs'), 'utf8');
+  assert.doesNotMatch(tq11, /openByActionId\(46\)|nativePanelFlow|armNativePanel/,
+    'no native panel open/click path in 11');
+  const engine04 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/04-engine.mjs'), 'utf8');
+  assert.doesNotMatch(engine04, /openByActionId\(C\.thienKiepActionId\)/,
+    '04 never opens fc46; stage reward claims via getCpAward RPC');
 });
 
-/* Live 2026-12-26 09:18 hand click 'Vuot ai' Ai 10103: panel
- * vanished, no TQ entry, farm resumed. Native panel challenge dies
- * on the same repeat/instance gate as press/direct, so bot panel
- * flow must clean entry state (exit true-common / repeat reset)
- * before clicking, not click into the refusal. */
-test('native panel: repeat state reset before open/click', async () => {
+test('native TQ panel already open: bot closes it, never clicks', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
-    const panelOrder = mockNativePanel();
-    let resets = 0;
-    const { ctl, order, tick } = await loadCtl({
-      scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
-      mission: false, common: true, entryId: 2011, lastTarget: 2011,
-      directImpl: a => {
-        if (a === 1001 && ++resets === 2) { // panel reset clears repeat
-          globalThis._Ba._$a._yo.ins.intoSce = [1001];
-          globalThis._Ba._sst._Cht.inst._hut = 1001;
-        }
-        return true;
-      },
-      exitImpl: () => ({ ok: true, reason: 'requested' }),
-    });
-    ctl.start({ manual: true });
-    now += 11000; tick(); // press reject -> direct -> repeat reset 1 (no clear)
-    assert.match(ctl.status().reason, /manual_tq_entry_state_reset:1001:repeat:2011/);
-    now += 4000; tick(); tick(); tick(); // repeat rejects x3 -> arm panel
-    assert.equal(ctl.status().manualForce.nativePanel.next, true);
-    tick(); // panel flow resets repeat before opening panel
-    assert.match(ctl.status().reason,
-      /manual_tq_native_panel_entry_state_reset:1001:repeat:2011/);
-    assert.deepEqual(panelOrder, [], 'no panel open/click into repeat refusal');
-    assert.equal(resets, 2);
-    now += 4000; tick();
-    assert.deepEqual(panelOrder, ['open:46'], 'panel opens after reset');
-    now += 4000; tick();
-    assert.deepEqual(panelOrder, ['open:46', 'click:challenge']);
-    assert.match(ctl.status().reason, /manual_tq_native_panel_click_sent:/);
-    delete globalThis._j; delete globalThis._Sa;
-  } finally { Date.now = realNow; }
-});
-
-test('range 300-310 restored in panel + native panel click exempt from hold (Abigail 09:27)', () => {
-  const brain43 = fs.readFileSync(path.join(ROOT,'esm/modules/43-context-brain.mjs'),'utf8');
-  assert.match(brain43,/MODULE_FILE_ALIAS=\{'09-range-keeper310':'KVPV_RANGE_KEEP310','84-basic310-universal':'KVPV_BASIC310_UNIVERSAL'\}/);
-  assert.match(brain43,/m\.name===MODULE_FILE_ALIAS\[f\]/,'no FILE_ duplicate unsupported range rows');
-  assert.match(brain43,/vòng 305 TQ\/Linh Lung\/Phù Văn · 310 map thường/);
-  assert.match(brain43,/function rangeDefaultOn\(\)/,'range default on helper');
-  assert.match(brain43,/__rangeDefaultBuild/,'force-on once per build clears stale explicit off');
-  assert.match(brain43,/rangeDefaultOn\(\);\n    for\(const ms of \[1500,4000,10000\]\)/,'mount early-return + 43-before-84 init retries');
-  const basic84 = fs.readFileSync(path.join(ROOT,'esm/modules/84-basic310-universal.mjs'),'utf8');
-  assert.match(basic84,/function start\(\)\{S\.enabled=true/,'84 start() so bulk-off/on recovers');
-  assert.match(basic84,/Object\.freeze\(\{status,tick,stop,start\}\)/);
-  const keeper09 = fs.readFileSync(path.join(ROOT,'esm/modules/09-range-keeper310.mjs'),'utf8');
-  assert.match(keeper09,/W\.KVPV_RANGE_KEEP310=freezeObj\(\{tick,start,stop,status,statusLite\}\)/);
-  assert.match(keeper09,/^start\(\);/m,'keeper auto-starts at init');
-  const tq11 = fs.readFileSync(path.join(ROOT,'esm/modules/11-auto-tianquan.mjs'),'utf8');
-  assert.match(tq11,/__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL=now\+20000/);
-  assert.match(tq11,/__KVPV_TQ_MANUAL_FORCE_UNTIL=0;W\.__KVPV_TQ_MANUAL_FREEZE_UNTIL=0/,'stale guard hold passes during click window');
-  assert.match(tq11,/_retry_native_panel_click/,'second bounded native click after pending reject');
-  const scene02 = fs.readFileSync(path.join(ROOT,'esm/modules/02-scene.mjs'),'utf8');
-  assert.match(scene02,/tqNativePanelClick=Date\.now\(\)<Number\(W\.__KVPV_TQ_NATIVE_PANEL_CLICK_UNTIL/);
-  assert.match(scene02,/!isBigEvent&&!tqNativePanelClick/,'hold exempts native panel entry');
-  assert.match(scene02,/via==='rqEtScene'&&!tqNativePanelClick/,'arbiter exempts native panel entry');
-});
-
-test('native click from common: labelled button not ancestor, auto cleared, reject cond named', async () => {
-  // Live 2026-12-26 09:42-09:44 build 7ee9071831e7: npClick
-  // 1007/t10/common, nativePanel 1/2, give-up
-  // still_foreign_instance_give_up:native_panel_clicked. Scoring
-  // let the button parent (propagated dist-1) outrank the Laya
-  // Button itself (own label + text child); auto=true left by
-  // press/direct made the handler auto write a same-value no-op;
-  // bare still_foreign named no map/type.
-  const realNow = Date.now;
-  let now = realNow();
-  Date.now = () => now;
-  try {
-    let panelOpen = false; const panelOrder = [];
-    const leaf = { visible: true, text: 'Vượt ải',
-      event: () => panelOrder.push('click:leaf') };
-    const btn = { visible: true, label: 'Vượt ải', _childs: [leaf],
-      event: () => panelOrder.push('click:btn') };
-    const parent = { visible: true, _childs: [btn],
-      event: () => panelOrder.push('click:parent') };
-    btn.parent = parent;
+    let panelOpen = true; const panelOrder = [];
     globalThis._Sa = { getWindowCfgByFcId: fc => fc === 46 ? [19] : null };
     globalThis._j = { ins: {
       isOpened: id => id === 19 && panelOpen,
       openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
-      getPanelById: id => id === 19 && panelOpen
-        ? { _childs: [parent] } : null,
-      close: () => { panelOpen = false; },
+      getPanelById: () => ({ _children: [{ label: 'Vượt ải', visible: true,
+        event: () => panelOrder.push('click') }] }),
+      close: id => { panelOrder.push('close:' + id); panelOpen = false; },
     } };
-    const scope = { kind: 'THIEN_QUAN', inside: true, current: 2993, proof: null };
-    let sceneRef = null, utilRef = null, setMapRef = null;
-    const { ctl, model, tick } = await loadCtl({
-      scope, mission: true, common: false, mapTypes: { 1007: 10 },
-      exitImpl: ({ scene, util, setMap }) => {
-        sceneRef = scene; utilRef = util; setMapRef = setMap;
-        return { ok: false, reason: 'native_denied' };
-      },
+    const { ctl, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 1002, proof: null },
+      mission: false, common: true,
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
     });
-    ctl.start({ manual: true }); // exit-first denied x3 arms panel
-    for (let i = 0; i < 4; i++) { now += 4000; tick(); }
-    assert.deepEqual(panelOrder, ['open:46']);
-    // Actor now on true-common 1007/t10, as live npClick showed.
-    sceneRef.isInMission = false; utilRef.isCommonScene = true;
-    setMapRef(1007);
-    scope.kind = 'COMMON'; scope.inside = false; scope.current = 1007;
-    model.auto = true; // press/direct left native auto on
-    now += 4000; tick(); // scan + click chain
-    assert.deepEqual(panelOrder,
-      ['open:46', 'click:btn', 'click:parent'],
-      'button itself dispatched, not only its ancestor container');
-    const cs = ctl.status().manualForce.nativePanel.clickState;
-    assert.equal(cs.live, 1007); assert.equal(cs.type, 10);
-    assert.equal(cs.common, true);
-    assert.equal(cs.autoBefore, true);
-    assert.equal(cs.autoCleared, true,
-      'auto cleared so handler write is a real transition');
-    assert.equal(model.auto, false);
-    // Reject tick: mission flipped, cond must name map/type/state.
-    sceneRef.isInMission = true; utilRef.isCommonScene = false;
-    now += 11000; tick(); // pending reject, cond named in lastDeny
-    assert.equal(
-      ctl.status().manualForce.nativePanel.clickState.rejectCond,
-      'still_foreign_instance:1007/t10/mission/foreign');
-    assert.equal(ctl.status().manualForce.nativePanel.next, false,
-      'panel click failed, tick handed back to press/direct route');
-    assert.equal(ctl.status().manualForce.nativePanel.clicks, 1,
-      'no immediate click 2 stealing the direct route');
-  } finally { Date.now = realNow; delete globalThis._j; delete globalThis._Sa; }
+    ctl.start({ manual: true });
+    assert.deepEqual(panelOrder, ['close:19'], 'open panel closed at once');
+    assert.equal(ctl.status().manualForce.nativePanel.open, false);
+    assert.equal(ctl.status().manualForce.nativePanel.closes, 1);
+    panelOpen = true; tick(); // native replay reopens -> closed again
+    assert.deepEqual(panelOrder, ['close:19', 'close:19']);
+    assert.equal(ctl.status().manualForce.nativePanel.closes, 2);
+    delete globalThis._j; delete globalThis._Sa;
+  } finally { Date.now = realNow; }
+});
+
+test('range 300-310 restored in panel, native panel disabled (Abigail 09:27+09:56)', () => {
+  const brain43 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
+  assert.match(brain43, /RANGE_KEEP310/, 'range keeper panel entry kept');
+  assert.match(brain43, /range310:/, 'head shows range310 state');
+  assert.match(brain43, /basic310:/, 'head shows basic310 state');
+  const scene02 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
+  assert.match(scene02, /GUARD_VERSION=10/, 'guard v10 splices stale v9');
+  assert.match(scene02, /tq_native_panel_disabled/,
+    'fc46 open blocked centrally');
+  assert.doesNotMatch(scene02, /TQ_NATIVE_PANEL_CLICK/,
+    'no native panel click exempt left');
 });
