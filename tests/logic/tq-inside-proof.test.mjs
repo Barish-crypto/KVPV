@@ -1,0 +1,183 @@
+/* Thien Quan inside proof (Abigail live 2026-12-26 07:01 VN): overlay
+ * read "Thien Quan 3/3 stack - trong map 305" on the Vua Server generic
+ * boss map and clicking it was a no-op. Generic mission/type-35 boss maps
+ * are not Thien Quan; inside needs TQ-specific proof, and a manual click
+ * at full stack forces entry unless verifiably inside real Thien Quan.
+ *   node --test tests/logic/tq-inside-proof.test.mjs
+ */
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { pathToFileURL } from 'node:url';
+
+const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+globalThis.window = globalThis;
+let seq = 0;
+const loadMod = async name => import(pathToFileURL(
+  path.join(ROOT, 'esm/modules/' + name)).href + '?tqproof=' + (++seq));
+
+const roleWith = occ => ({ isValid: true,
+  getComponent: () => ({ target: { isValid: true,
+    property: { get: k => ({ type: 1, occ, hp: [100] })[k] } } }) });
+
+async function loadTqScope(mutate) {
+  globalThis.__KVPV_OWN_ACTOR_ID = 'me';
+  delete globalThis.__KVPV_TQ_ENTRY_PENDING_UNTIL;
+  globalThis._Ba = {
+    _Co: { _Mo: { ins: { curLv: 5, curWare: 3 } } },
+    _$a: { _yo: { ins: { intoSce: [2998], isInMission: true } },
+           SceneUtil: { isCommonScene: true, curScene: 35 } },
+    _rJ: { _O$: { ins: { actorId: 'me' } } },
+  };
+  const role = roleWith(999); // generic boss, not the stage boss occ
+  globalThis._C = { _Mn: { _Cn: { currentID: 2998 } },
+    _Ba: { instance: { getRole: () => role, getRoles: () => [role] } } };
+  globalThis._d = { _Yct: { _Het: {} } };
+  globalThis._ft = {
+    _h$: { ins: { getCfgByLv: () => [2011, 0, 3], occ: () => 777 } },
+    _po: { ins: { getCfgById: id => [id, 'Map', 0, 0, 0, 0, 0, 35] } },
+  };
+  if (mutate) mutate(globalThis, role);
+  const mod = await loadMod('00-thienquan-scope.mjs');
+  mod.initialize();
+  return globalThis.KVPV_TQ_SCOPE;
+}
+
+test('generic boss map 3/3 stack is not inside Thien Quan (live 2026-12-26)', async () => {
+  const api = await loadTqScope();
+  const st = api.status();
+  assert.equal(st.observedStageMap, true, 'structural type-35 shape present');
+  assert.equal(st.mission, true);
+  assert.equal(st.stageBossMatches, false);
+  assert.equal(st.inside, false, 'mission+type35 generic boss is not TQ');
+  assert.equal(st.proof, null);
+});
+
+test('real Thien Quan: mission + stage boss occ proves inside', async () => {
+  const api = await loadTqScope((g, role) => {
+    role.getComponent = () => ({ target: { isValid: true,
+      property: { get: k => ({ type: 1, occ: 777, hp: [100] })[k] } } });
+  });
+  const st = api.status();
+  assert.equal(st.inside, true);
+  assert.equal(st.proof, 'stage_boss');
+});
+
+test('entry press landing bossless on non-common mission map proves inside', async () => {
+  const api = await loadTqScope(g => {
+    g._Ba._$a.SceneUtil.isCommonScene = false;
+    g.__KVPV_TQ_ENTRY_PENDING_UNTIL = Date.now() + 30000;
+  });
+  const st = api.status();
+  assert.equal(st.inside, true);
+  assert.equal(st.proof, 'entry_press');
+});
+
+test('entry/live mismatch is not inside even with stage boss present', async () => {
+  const api = await loadTqScope((g, role) => {
+    g._Ba._$a._yo.ins.intoSce = [1001]; // stale entry from previous map
+    role.getComponent = () => ({ target: { isValid: true,
+      property: { get: k => ({ type: 1, occ: 777, hp: [100] })[k] } } });
+  });
+  assert.equal(api.status().inside, false);
+});
+
+async function loadFarScope(tqStatus) {
+  delete globalThis.KVPV_BOT_MANAGER;
+  delete globalThis.__KVPV_FAR_STATE_V1;
+  globalThis.__KVPV_OWN_ACTOR_ID = 'me';
+  globalThis._Ba = {
+    _$a: { _yo: { ins: { intoSce: [2998], isInMission: true } },
+           SceneUtil: { isCommonScene: true, curScene: 35 } },
+    _tQ: { _$Y: { ins: { finishLevel: 0 } } },
+    _IH: { _ZY: { inst: { currLv: 0, finishLv: 0 } } },
+    _rJ: { _O$: { ins: { actorId: 'me' } } },
+    _Co: { _Mo: { ins: { curLv: 5 } } },
+  };
+  globalThis._C = { _Mn: { _Cn: { currentID: 2998 } },
+    _Ba: { instance: { getRole: () => null } } };
+  globalThis._ft = {
+    _u$: { ins: { maxLv: NaN, getCfgByLv: () => null } },
+    _wZ: { ins: { getCfgByLv: () => null } },
+    _po: { ins: { getCfgById: id => [id, 'Map', 0, 0, 0, 0, 0, 35] } },
+    _h$: { ins: { getCfgByLv: () => [2011], occ: () => 777 } },
+    _tY: { ins: { isBoss: () => false } },
+  };
+  globalThis.KVPV_LINHLUNG922 = { statusLite: () => ({ pendingFloor: null }) };
+  globalThis.KVPV_TQ_SCOPE = { status: () => tqStatus };
+  const mod = await loadMod('00-far-scope.mjs');
+  mod.initialize();
+  return globalThis.KVPV_FAR_SCOPE;
+}
+
+test('far-scope: common map mission-only or boss-only is not TQ, both is', async () => {
+  let api = await loadFarScope({ inside: true, type: 35, mission: true,
+    observedStageMap: true, stageBossMatches: false, current: 2998 });
+  assert.equal(api.status().inside, false, 'mission alone on common boss map');
+  assert.notEqual(api.status().kind, 'THIEN_QUAN');
+  assert.notEqual(api.status().effectiveKind, 'THIEN_QUAN');
+
+  api = await loadFarScope({ inside: true, type: 35, mission: false,
+    observedStageMap: true, stageBossMatches: true, current: 2998 });
+  assert.equal(api.status().inside, false, 'boss occ template alone on common map');
+
+  api = await loadFarScope({ inside: true, type: 35, mission: true,
+    observedStageMap: true, stageBossMatches: true, proof: 'stage_boss',
+    current: 2998 });
+  assert.equal(api.status().inside, true, 'mission + stage boss is real TQ');
+  assert.equal(api.status().kind, 'THIEN_QUAN');
+});
+
+async function loadTqControl(scope) {
+  globalThis.__KVPV_TQ_AUTO_VUOT_SETTLE_MS = 0;
+  let direct = 0;
+  const model = { curLv: 100, curWare: 3, auto: false };
+  globalThis._Ba = {
+    _Co: { _Mo: { ins: model },
+           _Dit: { ins: { challenge() { direct++; } } } },
+    _rJ: { _O$: { ins: { actorId: '1', isDead: false, target: {} } } },
+    _$a: { _yo: { ins: { monsters: [{}], isInMission: true } },
+           SceneUtil: { isCommonScene: true } },
+  };
+  globalThis._C = { _Mn: { _Cn: { currentID: scope.current } } };
+  globalThis._ft = { _h$: { ins: { getCfgByLv: () => [2011, 0, 3] } } };
+  globalThis.KVPV_FAR_SCOPE = { status: () => scope };
+  globalThis.KVPV_TQ_SCOPE = { status: () =>
+    ({ stageBossMatches: scope.proof === 'stage_boss' }) };
+  globalThis.KVPV_DAILY = { tuVuotCanRun: () => true, tuVuotStart: () => {},
+    tuVuotStatus: () => ({ inStage: false }) };
+  globalThis.KVPV_DESKTOP_CONTROL = { status: () => ({ stageAuto: null }) };
+  globalThis.KVPV_SKILL_PACKAGE = { applyToScope: () => ({ applied: true }) };
+  globalThis.KVPV_MODE = { armTianQuan() {}, stop() {},
+    status: () => ({ mode: 'ON' }) };
+  globalThis.KVPV_V1 = { timers: { setInterval: () => 1,
+    clearInterval: () => {} } };
+  globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () =>
+    ({ allow: true, decision: 'clear', reason: 'tu_vuot_stack_ready', blocking: [] }) };
+  globalThis.KVPV = { core: { scene: { reason: () => null,
+    acquire: () => true, release() {} } } };
+  globalThis.KVPV_STAGE_AUTO = { request: (m, owner, on) =>
+    { model.auto = on; return { ok: true }; } };
+  const mod = await loadMod('11-auto-tianquan.mjs');
+  mod.initialize();
+  return { ctl: globalThis.KVPV_TQ_AUTO_CONTROL, direct: () => direct };
+}
+
+test('manual click 3/3 on misclassified boss map forces entry press', async () => {
+  const { ctl, direct } = await loadTqControl(
+    { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null });
+  ctl.start({ manual: true });
+  assert.equal(direct(), 1, 'challenge pressed instead of maintain no-op');
+  assert.equal(ctl.status().verifiedInside, false);
+  assert.equal(ctl.status().manualForce.attempts, 1);
+  assert.match(ctl.status().reason, /manual_tq_force_entry/);
+});
+
+test('manual click verifiably inside real TQ does not re-enter spam', async () => {
+  const { ctl, direct } = await loadTqControl(
+    { kind: 'THIEN_QUAN', inside: true, current: 2996, proof: 'stage_boss' });
+  ctl.start({ manual: true });
+  assert.equal(direct(), 0, 'no direct entry challenge inside real TQ');
+  assert.equal(ctl.status().verifiedInside, true);
+  assert.equal(ctl.status().manualForce.active, false);
+});

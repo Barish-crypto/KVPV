@@ -129,29 +129,38 @@ export function initialize(){
     if(target&&(!stageBossMatches))lastStageProof=null;
     const briefNativeGap=!target&&!!lastStageProof&&mission&&owned&&Date.now()-lastStageProof.at<=PROOF_GRACE_MS;
 
-    if(type===35&&stageBossMatches)confirmedMap=current;
-
     // Mission battles can expose a type-0 outer map while the selected monster
-
     // is exactly the stage Boss. Do not reject that native mission evidence.
-
     // Unlike type 35, do not latch common maps after the Boss disappears:
-
     // the native mission flag can remain true after returning to town.
-
-    
-
+    //
+    // Live 2026-12-26 07:01 VN: overlay "Thien Quan 3/3 stack - trong map
+    // 305" while the actor was on the Vua Server sea boss map fighting a
+    // generic boss, and clicking the overlay was a no-op. Root: structural
+    // proof (observedStageMap = any type-35 scene-35 map entered directly,
+    // or mission+type1) classified ANY generic boss/mission map as Thien
+    // Quan; maintain then waited for a stage-boss proof that could never
+    // appear there, so entry never pressed. Inside now needs Thien-Quan-
+    // specific proof: entry/live agreement plus (mission + stage boss occ),
+    // a confirmed-map latch earned from that proof, our own recent entry
+    // press landing on a non-common type-35 mission map (bossless first
+    // wave), or the stage cfg map itself. Ring distance/stack/generic
+    // mission never prove inside.
+    const commonScene=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
+    const entryAgrees=entry>0&&entry===current;
+    const entryProvenance=Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0)&&
+      type===35&&mission&&!commonScene;
     const missionStageBoss=mission&&stageBossMatches&&(type===0||type===1||type===35);
-
-    const nativeStage=missionStageBoss||(type===35&&stageBossMatches)||(mission&&confirmedMap===current)||briefNativeGap;
-
-    // The structural instance test must not depend on the mission flag: that
-    // flag is false for whole stretches between waves and after the last wave,
-    // and gating on it is what left the actor classified as OUTSIDE while it
-    // was still standing in the instance.
-    const proven=Number.isFinite(current)&&current>0&&(nativeStage||observedStageMap||(mission&&type===1)||
-
-      (expected>0&&current===expected&&W._Ba?._$a?.SceneUtil?.isCommonScene!==true));
+    if(entryAgrees&&(missionStageBoss||entryProvenance))confirmedMap=current;
+    const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||briefNativeGap;
+    const proof=!entryAgrees?null:missionStageBoss?'stage_boss':
+      entryProvenance?'entry_press':
+      (mission&&confirmedMap===current)?'confirmed_map':
+      briefNativeGap?'native_gap':
+      (expected>0&&current===expected&&!commonScene)?'stage_cfg_map':null;
+    const proven=Number.isFinite(current)&&current>0&&entryAgrees&&
+      (nativeStage||entryProvenance||
+      (expected>0&&current===expected&&!commonScene));
 
     const stamp=Date.now();
     if(proven&&owned){insideMap=current;insideAt=stamp;}
@@ -159,12 +168,12 @@ export function initialize(){
     // the 8s grace, but never forever -- proof lost for over a minute on
     // the same map means the stage really ended (full-automation baseline:
     // a stuck "inside" latch must self-recover without a human).
-    const stickyInside=!proven&&owned&&type===35&&current>0&&current===insideMap&&
+    const stickyInside=!proven&&owned&&entryAgrees&&type===35&&current>0&&current===insideMap&&
       (stamp-insideAt<=INSIDE_GRACE_MS||
-       (W._Ba?._$a?.SceneUtil?.isCommonScene!==true&&stamp-insideAt<=60000));
+       (!commonScene&&stamp-insideAt<=60000));
     const inside=proven||stickyInside;
 
-    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
+    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,proof:proven?proof:(stickyInside?'sticky':null),common:commonScene,entryProvenance,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
 
   }catch(e){return {inside:false,error:String(e)};}}
 __esmLocal1=status;

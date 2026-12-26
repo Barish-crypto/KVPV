@@ -46,7 +46,7 @@ const target = (id, occ, type = 1) => ({ isValid: true,
 const tqInside = g => {
   g._Ba._$a._yo.ins.isInMission = true;
   g._ft._po.ins.getCfgById = id => [id, 'Stage', 0, 0, 0, 0, 0, 35];
-  g.KVPV_TQ_SCOPE = { status: () => ({ inside: true, type: 35, mission: true, current: 2999 }) };
+  g.KVPV_TQ_SCOPE = { status: () => ({ inside: true, type: 35, mission: true, stageBossMatches: true, proof: 'stage_boss', current: 2999 }) };
 };
 
 test('tower fallback scan is capped and survives a throwing floor cfg', async () => {
@@ -165,7 +165,7 @@ test('scope transitions recorded bounded, cache hits do not duplicate (lane5 r2)
   assert.equal(api.transitions().length, 1);
   assert.equal(api.transitions()[0].kind, 'OUTSIDE');
   globalThis.KVPV_TQ_SCOPE = { status: () =>
-    ({ inside: true, type: 35, mission: true, current: 2999 }) };
+    ({ inside: true, type: 35, mission: true, stageBossMatches: true, proof: 'stage_boss', current: 2999 }) };
   globalThis._Ba._$a._yo.ins.isInMission = true;
   await new Promise(r => setTimeout(r, 60));
   api.status();
@@ -228,7 +228,7 @@ test('status cache invalidates immediately on scene change (lane5 r10)', async (
   assert.equal(api.status().kind, 'OUTSIDE');
   // Enter Thien Quan within the 50ms cache window.
   globalThis.KVPV_TQ_SCOPE = { status: () =>
-    ({ inside: true, type: 35, mission: true, current: 2999 }) };
+    ({ inside: true, type: 35, mission: true, stageBossMatches: true, proof: 'stage_boss', current: 2999 }) };
   globalThis._C._Mn._Cn.currentID = 2999;
   globalThis._Ba._$a._yo.ins.intoSce = [2999];
   globalThis._Ba._$a._yo.ins.isInMission = true;

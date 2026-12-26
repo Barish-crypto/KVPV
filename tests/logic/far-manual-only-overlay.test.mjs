@@ -136,6 +136,24 @@ test('Thien Quan 3/3 stack xuyen phien manual Linh Lung (live 2026-12-25 18:53)'
   stageModel.curWare = 0;
 });
 
+test('inside Thien Quan gia (scope lech map that) khong chan phien Linh Lung', () => {
+  // Live 2026-12-26 07:01: overlay "trong map 305" + Linh Lung "dang
+  // vao" mai khong vao vi gate tin inside gia va wait_exit vinh vien.
+  globalThis.KVPV_LINHLUNG_TH = { start: () => {}, stop: () => {} };
+  globalThis.KVPV_FAR_SCOPE = { status: () =>
+    ({ inside: true, kind: 'THIEN_QUAN', effectiveKind: 'THIEN_QUAN',
+       current: 2996, floor: null }) };
+  globalThis._C = { _Mn: { _Cn: { currentID: 2998 } } }; // map that khac scope
+  brain.requestFarRing('LINH_LUNG');
+  const gate = brain.farRingGate({ force: true, kind: 'LINH_LUNG' });
+  assert.equal(gate.allow, true, 'inside gia khong wait_exit');
+  assert.equal(gate.reason, 'manual_overlay_linh_lung');
+  brain.requestFarRing('LINH_LUNG');
+  delete globalThis._C;
+  globalThis.KVPV_FAR_SCOPE = { status: () =>
+    ({ inside: false, kind: null, current: 1, floor: null }) };
+});
+
 test('Linh Lung va Phu Van giu phien doc lap, khong loai tru nhau', () => {
   globalThis.KVPV_LINHLUNG_TH = { start: () => {}, stop: () => {} };
   globalThis.KVPV_RUNE_BOSS = { start: () => {}, stop: () => {} };

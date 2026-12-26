@@ -339,10 +339,13 @@ __esmLocal5=truTien;
     }
     // Default common cycle maps 2990-2998 type35 are NOT TQ instances
     // (Abigail live 2026-12-22 13:15 map 2998): observedStageMap alone
-    // (type35+scene35+entry===current) mislabels them. Real TQ needs
-    // mission or stage boss proof on a common map.
-    const defaultCommonStage=commonSceneFar()===true&&st?.mission!==true&&
-      st?.stageBossMatches!==true;
+    // (type35+scene35+entry===current) mislabels them. Live 2026-12-26
+    // 07:01 the Vua Server generic boss map still read "inside Thien
+    // Quan": mission alone (generic boss dungeon) or a boss-occ template
+    // match alone on a common map is not TQ proof either. A common map
+    // counts as TQ only with mission AND stage boss together.
+    const defaultCommonStage=commonSceneFar()===true&&
+      !(st?.mission===true&&st?.stageBossMatches===true);
     if(st?.inside&&!defaultCommonStage)return {...st,inside:true,kind:STAGE_KIND};
     const ex=expedition(ctx);if(ex.inside)return {...ex,kind:'EXPEDITION'};
     // Nothing resolved. Report which far-ring map is physically live so callers
@@ -350,8 +353,14 @@ __esmLocal5=truTien;
     // one tick. Without it anyMap treated a Phu Van scope flicker as a normal
     // map: the actor was dragged out of the 300..310 ring, could not get back,
     // and every cast was refused with blockedBy.positioning.
+    // Physical TQ hint needs the same TQ-specific proof as inside
+    // (mission+stage boss, entry press, confirmed latch): a generic
+    // type-35 mission boss map must not read as far-ring either, or
+    // ring/keeper gates treat the Vua Server boss map as Thien Quan.
+    const tqPhysicalProof=!defaultCommonStage&&
+      (st?.proof!=null||(st?.mission===true&&st?.stageBossMatches===true));
     const physical=ll.current>0&&ll.floor!==null?TOWER_KIND:rv.mapLive===true?RUNE_KIND:
-      (!defaultCommonStage&&st?.observedStageMap===true||(Number(st?.type)===35&&st?.mission===true))?STAGE_KIND:null;
+      tqPhysicalProof?STAGE_KIND:null;
     const base=genericBoss()??{...st,inside:false,kind:'OUTSIDE'};
     return {...base,physical,effectiveKind:base.inside===true?base.kind:(physical??base.kind)};
 

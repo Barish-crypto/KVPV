@@ -382,6 +382,7 @@ __esmLocal1=activity;
     return {inside:raw.inside===true,kind:raw.kind==null?null:textOf(raw.kind,32),
       effectiveKind:raw.effectiveKind==null?null:textOf(raw.effectiveKind,32),
       physical:raw.physical==null?null:textOf(raw.physical,32),
+      proof:raw.proof==null?null:textOf(raw.proof,32),
       current:finiteOrNull(raw.current),floor:finiteOrNull(raw.floor),
       anyMap:raw.anyMap===true?true:null,
       stageBossMatches:typeof raw.stageBossMatches==='boolean'?raw.stageBossMatches:null,
@@ -1196,9 +1197,23 @@ __esmLocal1=activity;
     return manualFarStatus();
   }
   const overlay={root:null,timer:null,buttons:{}};
+  // Verified inside: scope claim plus scope.current agreeing with the
+  // live map id. Live 2026-12-26 07:01 overlay read "trong map 305" on
+  // the Vua Server generic boss map; the context label already required
+  // this agreement (2026-12-20 map-default fix) but overlay/gate did
+  // not, so a stale/misclassified scope latched the label and blocked
+  // the Linh Lung manual session as manual_overlay_wait_exit forever.
+  function verifiedInsideKind(scope){
+    if(scope?.inside!==true)return null;
+    const kind=scope.kind||scope.effectiveKind;
+    if(!FAR_KINDS.includes(kind))return null;
+    const live=finiteOrNull(W._C?._Mn?._Cn?.currentID);
+    if(scope.current&&live&&scope.current!==live)return null;
+    return kind;
+  }
   function overlayLabel(kind){
     const st=manualFarStatus(),scope=readScope();
-    const inside=scope.inside===true&&(scope.kind||scope.effectiveKind)===kind;
+    const inside=verifiedInsideKind(scope)===kind;
     if(kind==='THIEN'+'_QUAN'){
       const s=st.stack;
       return 'Thiên Quan '+(s?Math.min(s.wave,s.gate)+'/'+s.gate+' stack':'…')+
@@ -1254,7 +1269,7 @@ __esmLocal1=activity;
       const manual=manualFarStatus();
       if(manual.kinds.length){
         const now=Date.now(),scope=readScope();
-        const insideKind=scope.inside===true?(scope.kind||scope.effectiveKind):null;
+        const insideKind=verifiedInsideKind(scope);
         if(insideKind&&manualFar.sessions[insideKind])
           manualFar.sessions[insideKind].until=now+300000;
         const want=options?.kind?String(options.kind):null;
@@ -1299,8 +1314,8 @@ __esmLocal1=activity;
           questFirstReason:work.reason};
       }
       if(stackLatch.armedAt&&now-stackLatch.armedAt<120000){
-        const scope=readScope(),kind=scope.kind||scope.effectiveKind;
-        if(scope.inside===true&&FAR_KINDS.includes(kind)){
+        const scope=readScope(),kind=verifiedInsideKind(scope);
+        if(kind){
           const key=kind+'/'+String(scope.current??'')+'/'+String(scope.floor??'');
           if(stackLatch.scopeKey!==key){
             stackLatch.scopeKey=key;stackLatch.insideDeadline=now+35000;

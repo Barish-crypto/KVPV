@@ -79,6 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
+    manualForceUntil:0,manualForceAttempts:0,
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -113,6 +114,19 @@ export function initialize(){
     if(cached?.proof===true&&cached.key===proofKey&&Date.now()-(cached.at??0)<2000)return true;
     autoVuot._tqBossProofCache={proof:false,at:Date.now(),key:proofKey};
     return false;
+  }
+  // Verifiably inside Thien Quan: scope claim on the live map with
+  // current TQ-specific proof (stage boss / entry press / confirmed
+  // latch / stage cfg map from 00-thienquan-scope), not a sticky latch
+  // or a generic boss-map classification. Live 2026-12-26 07:01 the
+  // Vua Server boss map read inside=true, maintain waited for boss
+  // proof there and the overlay click never pressed entry.
+  function verifiedInsideTQ(scope){
+    if(String(scope?.kind??'')!==STAGE_KIND||scope?.inside!==true)return false;
+    const live=Number(W._C?._Mn?._Cn?.currentID),cur=Number(scope?.current);
+    if(live>0&&cur>0&&live!==cur)return false;
+    if(scope?.proof)return scope.proof!=='sticky';
+    return tqBossProof(scope);
   }
   function stageGate(leaseOwner,settle=false,entry=false,scope=W.KVPV_FAR_SCOPE?.status?.()){
     const {m,wave,needed}=stageWave();
@@ -333,12 +347,14 @@ export function initialize(){
   // Sharing the gate keeps daily/event/manual/lease policy identical on both
   // paths; only the lease owner and status counter differ.
   function enterFromCommon(scope){
-    if(scope?.inside===true||FAR_SCOPES.includes(String(scope?.kind??'')))return false;
+    const manualForce=Date.now()<autoVuot.manualForceUntil&&!verifiedInsideTQ(scope);
+    if((scope?.inside===true||FAR_SCOPES.includes(String(scope?.kind??'')))&&!manualForce)return false;
     if(autoVuot.loop.pendingEntryAt){autoVuot.lastReason='entry_pending';return false;}
     if(Date.now()<autoVuot.loop.entryBackoffUntil){autoVuot.lastReason='entry_backoff';return false;}
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
-    if(!pressStageAuto(gate.m,gate.scene,'entries','entry_pressed',true))return false;
+    if(!pressStageAuto(gate.m,gate.scene,'entries',manualForce?'manual_tq_force_entry_pressed':'entry_pressed',true))return false;
+    if(manualForce)autoVuot.manualForceAttempts++;
     autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
     return true;
   }
@@ -402,9 +418,11 @@ export function initialize(){
     // a direct TQ -> Linh Lung handoff is also one exit, not a missing one.
     const insideFar=FAR_SCOPES.includes(String(scope?.kind??''))&&scope?.inside===true;
     if(insideFar){
-      // Press != entry (native dedupe/retry/mover wait): only an observed
-      // inside scope confirms the pending entry press.
-      if(autoVuot.loop.pendingEntryAt){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;}
+      // Press != entry (native dedupe/retry/mover wait): only a verified
+      // inside scope confirms the pending entry press. An unverified
+      // inside claim (generic boss map misread as TQ) must not confirm
+      // or clear the pending press -- that was the 2026-12-26 no-op.
+      if(autoVuot.loop.pendingEntryAt&&(verifiedInsideTQ(scope)||String(scope.kind)!==STAGE_KIND)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;autoVuot.manualForceAttempts=0;}
       if(autoVuot.loop.wasInside&&autoVuot.loop.insideKey&&autoVuot.loop.insideKey!==String(scope.kind)){
         autoVuot.loop.exits++;autoVuot.loop.scopeChanges++;autoVuot.loop.lastAt=Date.now();
       }
@@ -416,12 +434,37 @@ export function initialize(){
     // Pending entry press unconfirmed for 30s is a failed entry, not a
     // wait: clear it so enterFromCommon can press again instead of the
     // stale press masking a stuck entry forever.
-    if(!insideFar&&autoVuot.loop.pendingEntryAt&&Date.now()-autoVuot.loop.pendingEntryAt>=30000){
+    if(!verifiedInsideTQ(scope)&&autoVuot.loop.pendingEntryAt&&Date.now()-autoVuot.loop.pendingEntryAt>=30000){
       autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts++;
       // Repeated unconfirmed entries back off exponentially (30s,60s,
       // 120s... cap 300s) instead of pressing into a broken entry loop.
-      autoVuot.loop.entryBackoffUntil=Date.now()+Math.min(300000,30000*Math.pow(2,autoVuot.loop.entryTimeouts-1));
-      autoVuot.entryArmed=false;autoVuot.lastReason='entry_pending_timeout';
+      // A manual overlay click bounds this differently: up to 3 forced
+      // presses with no backoff, then give up loudly instead of silently.
+      const manualRetry=Date.now()<autoVuot.manualForceUntil&&autoVuot.manualForceAttempts<3;
+      autoVuot.loop.entryBackoffUntil=manualRetry?0:
+        Date.now()+Math.min(300000,30000*Math.pow(2,autoVuot.loop.entryTimeouts-1));
+      if(!manualRetry&&Date.now()<autoVuot.manualForceUntil)autoVuot.manualForceUntil=0;
+      autoVuot.entryArmed=false;
+      autoVuot.lastReason=manualRetry?'entry_pending_timeout_retry_manual':'entry_pending_timeout';
+      __getKVPV9()?.diagnostics?.record?.({type:'tq_entry_pending_timeout',
+        timeouts:autoVuot.loop.entryTimeouts,manualRetry,
+        attempts:autoVuot.manualForceAttempts,at:Date.now()});
+      try{console?.warn?.('[KVPV TQ] entry press unconfirmed 30s, '+
+        (manualRetry?'retrying manual force':'backing off')+
+        ' timeouts='+autoVuot.loop.entryTimeouts);}catch(_){}
+    }
+    // Manual overlay click at full stack forces an entry press unless
+    // verifiably inside real Thien Quan. Without this the tick fell
+    // into maintainStageAuto on a misclassified boss map and waited
+    // forever for stage-boss proof (live 2026-12-26 07:01).
+    if(Date.now()<autoVuot.manualForceUntil&&!verifiedInsideTQ(scope)){
+      const {wave,needed}=stageWave();
+      if(tuVuotWaveReady(wave,needed)){
+        if(enterFromCommon(scope))return;
+        if(autoVuot.lastReason!=='entry_pending')
+          autoVuot.lastReason='manual_tq_force_entry_denied:'+autoVuot.lastReason;
+        return;
+      }
     }
     if(scope?.inside!==true){
       if(enterFromCommon(scope))return;
@@ -632,7 +675,18 @@ export function initialize(){
       // order: clear backoff and pending so entry presses now.
       if(options?.manual===true){autoVuot.loop.entryBackoffUntil=0;
         autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts=0;
-        autoVuot.lastReason='manual_tq_click';}
+        autoVuot.commonExit.since=0;
+        // Click is a fresh order to enter unless verifiably inside real
+        // Thien Quan (then it only re-arms; no re-entry spam). Force
+        // window bounds silent-refusal retries to 3 presses / 120s.
+        if(verifiedInsideTQ(W.KVPV_FAR_SCOPE?.status?.())){
+          autoVuot.manualForceUntil=0;autoVuot.manualForceAttempts=0;
+          autoVuot.lastReason='manual_tq_click_inside_verified';
+        }else{
+          autoVuot.manualForceUntil=Date.now()+120000;
+          autoVuot.manualForceAttempts=0;
+          autoVuot.lastReason='manual_tq_force_entry';
+        }}
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,get distance(){return farStandoffGoal();},heal:false});
       const qf=questFirstGate();
       const scope0=W.KVPV_FAR_SCOPE?.status?.();
@@ -667,6 +721,10 @@ export function initialize(){
           ready:tuVuotWaveReady(s.wave,s.needed)};})(),
         ware:autoVuot.ware,ready:autoVuot.ready,nativeAuto:autoVuot.nativeAuto,
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
+        verifiedInside:verifiedInsideTQ(W.KVPV_FAR_SCOPE?.status?.()),
+        manualForce:{active:Date.now()<autoVuot.manualForceUntil,
+          attempts:autoVuot.manualForceAttempts,
+          remainingMs:Math.max(0,autoVuot.manualForceUntil-Date.now())},
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,
         loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,scopeChanges:autoVuot.loop.scopeChanges||0,enters:autoVuot.loop.enters,confirmedEnters:autoVuot.loop.confirmedEnters,pendingEntryAgeMs:autoVuot.loop.pendingEntryAt?Date.now()-autoVuot.loop.pendingEntryAt:0,entryTimeouts:autoVuot.loop.entryTimeouts,entryBackoffRemainingMs:Math.max(0,autoVuot.loop.entryBackoffUntil-Date.now()),
