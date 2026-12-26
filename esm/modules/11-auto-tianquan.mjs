@@ -128,6 +128,22 @@ export function initialize(){
     if(scope?.proof)return scope.proof!=='sticky';
     return tqBossProof(scope);
   }
+  // Live 2026-12-26 07:23: panel head `TQ waiting_user_or_revive`,
+  // manual click denied `manual_tq_exit_first_denied:waiting_user_or_revive`
+  // while alive fighting a boss. Root: the overlay click itself is
+  // trusted input, so 01-parallel-actions extends __KVPV_USER_UI_UNTIL
+  // +5s (panel opens renew it) and the manual rank-1 order blocks
+  // itself; the hand playing the tab renews it every click. A manual
+  // force order therefore ignores the recent-input window while
+  // alive, but a real user panel under panel-lock
+  // (__KVPV_PANEL_LOCK_UNTIL) and death still block, with reason.
+  function userUiBlockReason(manualForce=false){
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return 'waiting_user_or_revive';
+    if(Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0))return 'waiting_user_panel';
+    if(!manualForce&&Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))
+      return 'waiting_user_or_revive';
+    return null;
+  }
   function stageGate(leaseOwner,settle=false,entry=false,scope=W.KVPV_FAR_SCOPE?.status?.()){
     const {m,wave,needed}=stageWave();
     if(!m){autoVuot.lastReason='no_stage_model';return null;}
@@ -141,9 +157,8 @@ export function initialize(){
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false)return deny('daily_tu_vuot_disabled');
     if(W.KVPV_EVENT_PRIORITY?.hold?.())return deny('event_hold');
     if(W.KVPV_ENTRY_POLICY?.manual===true)return deny('manual_entry_policy');
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){
-      return deny('waiting_user_or_revive');
-    }
+    const uiBlock=userUiBlockReason(entry&&Date.now()<autoVuot.manualForceUntil);
+    if(uiBlock)return deny(uiBlock);
     autoVuot.ready=tuVuotWaveReady(wave,needed);
     // The 3-wave gate only protects the in-stage "vượt" press. Entering from
     // the common scene must never depend on the saved wave counter: after a
@@ -379,8 +394,8 @@ export function initialize(){
     if(!foreignInstance()&&!forced){autoVuot.manualExit.awaitingSince=0;return false;}
     if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='manual_tq_exit_first_denied:event_hold';return true;}
     if(W.KVPV_ENTRY_POLICY?.manual===true){autoVuot.lastReason='manual_tq_exit_first_denied:manual_entry_policy';return true;}
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){
-      autoVuot.lastReason='manual_tq_exit_first_denied:waiting_user_or_revive';return true;}
+    const uiBlock=userUiBlockReason(true);
+    if(uiBlock){autoVuot.lastReason='manual_tq_exit_first_denied:'+uiBlock;return true;}
     const now=Date.now(),ex=autoVuot.manualExit;
     const cur=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
     if(ex.awaitingSince&&cur&&cur!==ex.fromMap){
@@ -790,6 +805,8 @@ export function initialize(){
         verifiedInside:verifiedInsideTQ(W.KVPV_FAR_SCOPE?.status?.()),
         manualForce:{active:Date.now()<autoVuot.manualForceUntil,
           attempts:autoVuot.manualForceAttempts,inTeam:inTeam(),
+          dead:W._Ba?._rJ?._O$?.ins?.isDead===true,
+          panelLock:Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0),
           retryExitFirst:autoVuot.manualRetryExitFirst===true,
           giveUpReason:autoVuot.manualGiveUpReason||null,
           exitFirst:{count:autoVuot.manualExit.count,

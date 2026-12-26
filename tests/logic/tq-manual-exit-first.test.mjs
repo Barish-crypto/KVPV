@@ -20,9 +20,13 @@ let seq = 0;
 const loadMod = async name => import(pathToFileURL(
   path.join(ROOT, 'esm/modules/' + name)).href + '?tqexit=' + (++seq));
 
-async function loadCtl({ scope, mission, common, exitImpl }) {
+async function loadCtl({ scope, mission, common, exitImpl,
+    userUiUntil = 0, panelLockUntil = 0, dead = false }) {
   globalThis.__KVPV_TQ_AUTO_VUOT_SETTLE_MS = 0;
-  delete globalThis.__KVPV_USER_UI_UNTIL;
+  if (userUiUntil) globalThis.__KVPV_USER_UI_UNTIL = userUiUntil;
+  else delete globalThis.__KVPV_USER_UI_UNTIL;
+  if (panelLockUntil) globalThis.__KVPV_PANEL_LOCK_UNTIL = panelLockUntil;
+  else delete globalThis.__KVPV_PANEL_LOCK_UNTIL;
   const order = [];
   const model = { curLv: 100, curWare: 3, auto: false };
   const scene = { monsters: [{}], isInMission: mission };
@@ -30,7 +34,7 @@ async function loadCtl({ scope, mission, common, exitImpl }) {
   globalThis._Ba = {
     _Co: { _Mo: { ins: model },
            _Dit: { ins: { challenge() { order.push('challenge'); } } } },
-    _rJ: { _O$: { ins: { actorId: '1', isDead: false, target: {} } } },
+    _rJ: { _O$: { ins: { actorId: '1', isDead: dead, target: {} } } },
     _$a: { _yo: { ins: scene }, SceneUtil: util },
   };
   globalThis._C = { _Mn: { _Cn: { currentID: scope.current } } };
@@ -152,6 +156,60 @@ test('verified inside real TQ: no exit, no press', async () => {
   tick();
   assert.deepEqual(order, []);
   assert.equal(ctl.status().manualForce.active, false);
+});
+
+/* Live 2026-12-26 07:23: build 47fcf039255d in tab, panel head
+ * `TQ waiting_user_or_revive`, click denied exit-first with that
+ * reason while alive fighting a boss. The overlay click is trusted
+ * input and renews __KVPV_USER_UI_UNTIL itself. */
+test('alive + recent-input window (own click): manual exit-first passes', async () => {
+  const { ctl, order, tick } = await loadCtl({
+    scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+    mission: true, common: false,
+    userUiUntil: Date.now() + 60000,
+    exitImpl: ({ scene, util }) => {
+      scene.isInMission = false; util.isCommonScene = true;
+      return { ok: true, reason: 'requested' };
+    },
+  });
+  ctl.start({ manual: true });
+  assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
+    'recent-input window does not block the manual rank-1 order');
+  tick();
+  assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge'],
+    'entry press also passes the recent-input window');
+  assert.equal(ctl.status().manualForce.panelLock, false);
+  assert.equal(ctl.status().manualForce.dead, false);
+});
+
+test('dead: manual exit-first still blocked with reason', async () => {
+  const { ctl, order, tick } = await loadCtl({
+    scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+    mission: true, common: false, dead: true,
+    exitImpl: () => ({ ok: true, reason: 'requested' }),
+  });
+  ctl.start({ manual: true });
+  tick();
+  assert.deepEqual(order, [], 'no exit/press while dead');
+  assert.match(ctl.status().reason,
+    /manual_tq_exit_first_denied:waiting_user_or_revive/);
+  assert.equal(ctl.status().manualForce.dead, true);
+});
+
+test('real user panel under panel-lock: manual exit-first blocked with reason', async () => {
+  const { ctl, order, tick } = await loadCtl({
+    scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+    mission: true, common: false,
+    userUiUntil: Date.now() + 60000,
+    panelLockUntil: Date.now() + 60000,
+    exitImpl: () => ({ ok: true, reason: 'requested' }),
+  });
+  ctl.start({ manual: true });
+  tick();
+  assert.deepEqual(order, [], 'no exit/press while user panel is open');
+  assert.match(ctl.status().reason,
+    /manual_tq_exit_first_denied:waiting_user_panel/);
+  assert.equal(ctl.status().manualForce.panelLock, true);
 });
 
 test('source pins: panel/overlay show build + TQ manualForce reason; 02 exit allowance', () => {
