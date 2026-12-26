@@ -15,16 +15,16 @@ test('smelt config cached by snapshot, changes apply immediately', async () => {
   mod.initialize();
   const guard = globalThis.KVPV_SMELT_GUARD, use = globalThis.KVPV_ITEM_USE_GUARD;
   const ids = [30230002];
-  globalThis.KVPV_DAILY = { config: { smeltMaxStage: 5, smeltProtectedItemIds: ids } };
+  globalThis.KVPV_DAILY = { config: { smeltProtectedItemIds: ids } };
   try {
     const a = guard.config(), b = guard.config();
     assert.equal(a, b, 'unchanged config returns cached object');
     assert.equal(use.check(30230002, 'Túi EXP').blocked, true, 'protected applies');
     ids.push(30230003);
     assert.equal(use.check(30230003, 'Túi EXP').blocked, true, 'in-place array edit applies');
-    globalThis.KVPV_DAILY.config.smeltMaxStage = 3;
-    assert.equal(guard.config().maxStage, 3, 'primitive change applies');
+    globalThis.KVPV_DAILY.config.smeltProtectedUids = ['u-keep'];
+    assert.ok(guard.config().protectedUids.has('u-keep'), 'protected change applies');
     assert.notEqual(guard.config(), a, 'changed config rebuilds');
   } finally { delete globalThis.KVPV_DAILY; }
-  assert.equal(guard.config().maxStage, 10, 'config removed back to default');
+  assert.equal(guard.config().protectedItemIds.size, 0, 'config removed back to empty');
 });

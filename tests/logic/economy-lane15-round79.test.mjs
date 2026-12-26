@@ -11,13 +11,13 @@ globalThis.window = globalThis;
 const mod = await import(pathToFileURL(
   path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?r79=1');
 mod.initialize();
-test('bag-full pressure never loosens smelt/item guards', () => {
+test('bag-full: smelt all native-eligible, item guard unchanged', () => {
   const smelt = globalThis.KVPV_SMELT_GUARD;
   assert.deepEqual(smelt.filter([[101000, 5, 'stack5']]), []);
   const item = globalThis.KVPV_ITEM_USE_GUARD;
   assert.equal(item.check(39950155, 'Hộp Chọn Đồ', 'u1').blocked, true);
   const hints = globalThis.KVPV_SPENDING_POLICY.status().plannerHints;
-  assert.equal(hints.bagFullPolicy, 'smelt_guard_only_never_loosen');
+  assert.equal(hints.bagFullPolicy, 'smelt_all_native_eligible');
 });
 
 test('scenario: daily trial stuck never enables KNB inspire', () => {
@@ -34,11 +34,11 @@ test('scenario: expiring free reward claimed free, never pay to extend', () => {
   assert.equal(hints.allowKNB, false);
 });
 
-test('scenario: high-value mixed with junk, only junk smelts', () => {
+test('scenario: high-value mixed with junk, all smelt, duplicate deduped', () => {
   const smelt = globalThis.KVPV_SMELT_GUARD;
   const out = smelt.filter([[101000, 1, 'junk'], [1500000, 1, 'high-stage'],
     [101000, 1, 'junk']]);
-  assert.deepEqual(out.map(r => r[2]), ['junk']);
+  assert.deepEqual(out.map(r => r[2]), ['junk', 'high-stage']);
 });
 
 test('scenario: material short by one, farm/wait never buy', () => {

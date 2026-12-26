@@ -123,14 +123,13 @@ test('observer sweep keeps confirmed token until TTL so late server damage match
   globalThis.KVPV_COMBAT_VISUAL?.stop?.();
 });
 
-test('smelt guard config fails closed: invalid override and protected union', async () => {
+test('smelt guard: protected union holds, tier config ignored (all native-eligible smelt)', async () => {
   const mod = await load('00-spending-policy.mjs', '?lane9r1=1');
   mod.initialize();
   const guard = globalThis.KVPV_SMELT_GUARD;
   globalThis.KVPV_DAILY = { config: { smeltMaxStage: 5, smeltProtectedItemIds: [501000] } };
   globalThis.KVPV_SMELT_GUARD_CONFIG = { maxStage: 'x', protectedItemIds: [] };
-  assert.equal(guard.config().maxStage, 5, 'invalid override keeps tighter daily config');
-  assert.deepEqual(guard.filter([[701000, 1, 'u1']]), [], 'stage 7 kept when maxStage=5');
+  assert.deepEqual(guard.filter([[701000, 1, 'u1']]), [[701000, 1, 'u1']], 'stage 7 smelts: no tier gate');
   assert.deepEqual(guard.filter([[501000, 1, 'u2']]), [], 'protected id from daily config survives empty override');
   globalThis.KVPV_SMELT_GUARD_CONFIG = { protectedItemIds: '501000' };
   assert.deepEqual(guard.filter([[501000, 1, 'u2']]), [], 'string protected config does not break union');

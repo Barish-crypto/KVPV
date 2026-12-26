@@ -46,7 +46,7 @@ const load = async name => {
 // Item id encoding (client _et): stage=(id/1e5>>0)%100, star=(id/1e3>>0)%10-1
 const itemId = (stage, star) => 500000000 + stage * 100000 + (star + 1) * 1000 + 7;
 
-test('smelt guard: stage/star caps, protect list, unreadable fail-closed', async () => {
+test('smelt guard: all native-eligible smelt, protect list, unreadable fail-closed', async () => {
   delete globalThis._et;
   globalThis.KVPV_DAILY.config = {};
   await load('00-spending-policy.mjs');
@@ -56,17 +56,17 @@ test('smelt guard: stage/star caps, protect list, unreadable fail-closed', async
   const rows = [
     [itemId(9, 0), 1, 101],   // low gear: smelt
     [itemId(10, 1), 1, 102],  // at caps: smelt
-    [itemId(14, 0), 1, 103],  // Bậc 14 (live session): keep
-    [itemId(5, 3), 1, 104],   // high star: keep
+    [itemId(14, 0), 1, 103],  // Bậc 14: smelt (Abigail 2026-12-26)
+    [itemId(5, 3), 1, 104],   // high star: smelt
     [itemId(5, 0), 1, 105],   // protected uid below
     [0, 1, 106],              // unreadable id: keep
     [itemId(5, 0), 1, null],  // no uid: keep
   ];
   globalThis.KVPV_DAILY.config = { smeltProtectedUids: [105] };
-  assert.deepEqual(guard.filter(rows).map(r => r[2]), [101, 102]);
-  globalThis.KVPV_DAILY.config = { smeltMaxStage: 14, smeltProtectedItemIds: [itemId(9, 0)] };
-  assert.deepEqual(guard.filter(rows).map(r => r[2]), [102, 103, 105],
-    'config raises stage cap; protect-by-id honored');
+  assert.deepEqual(guard.filter(rows).map(r => r[2]), [101, 102, 103, 104]);
+  globalThis.KVPV_DAILY.config = { smeltProtectedItemIds: [itemId(9, 0)] };
+  assert.deepEqual(guard.filter(rows).map(r => r[2]), [102, 103, 104, 105],
+    'protect-by-id honored; no tier/star gate');
   assert.equal(guard.isFireworksItem(1, 'Que Diêm Lễ Hội'), true);
   assert.equal(guard.isFireworksItem(1, 'Pháo Hoa'), true);
   assert.equal(guard.isFireworksItem(1, 'Đá Hồn'), false);

@@ -2,10 +2,10 @@
  * Cấm tiêu KNB.
  * window.KVPV_SPENDING_POLICY.allowKNB = false.
  * Không còn ngoại lệ cổ vũ KNB. Quét trả phí và mọi đường mua khác vẫn tắt. Module tiêu tiền phải đọc policy này trước khi gửi.
- * KVPV_SMELT_GUARD: cổng dung luyện dùng chung mọi làn (red-dot + engine).
- * Mặc định chỉ dung luyện bậc <=10 và sao <=1; bậc/sao không đọc được thì giữ lại.
- * Chỉnh qua KVPV_DAILY.config: smeltMaxStage, smeltMaxStar,
- * smeltProtectedItemIds, smeltProtectedUids. Que diêm/pháo hoa không bao giờ tự dùng.
+ * KVPV_SMELT_GUARD: cổng an toàn dung luyện dùng chung (red-dot là sender chính).
+ * Abigail 2026-12-26: "cứ có dung luyện là dung luyện" — mọi món native-eligible
+ * đều dung luyện, không giữ theo bậc/sao. Chỉ chặn an toàn: uid/count/protected
+ * list/que diêm/no-touch/tiền tệ. Que diêm/pháo hoa không bao giờ tự dùng.
  * KVPV_ITEM_USE_GUARD: cổng dùng vật phẩm dùng chung — chặn KNB/choice-box/no-touch/hộp tự chọn/id-uid bảo vệ, id không đọc được thì chặn.
  */
 
@@ -52,16 +52,14 @@ export function initialize(){
           return m?{disabledTotal:m.disabledTotal??null,
             applications:m.applications??null}:null;}),
         bagOpen:safe(()=>window.KVPV_BAG_OPEN_SESSION?.status?.()?.stats),
-        smeltConfig:cfg?{maxStage:cfg.maxStage,maxStar:cfg.maxStar,
-          protectedItemIds:cfg.protectedItemIds.size,
+        smeltConfig:cfg?{protectedItemIds:cfg.protectedItemIds.size,
           protectedUids:cfg.protectedUids.size}:null};
       // Planner (làn 21) đọc ràng buộc kinh tế tại đây: không việc nào
       // được xếp nếu cần KNB/tiền thật; reset ngày 05:00 giờ server.
       out.plannerHints={allowKNB:false,trialSweepKNB:true,freeClaimOnly:true,
         noChoiceBoxOpen:true,noFireworksUse:true,dayResetHour:5,
-        smeltMaxStage:cfg?.maxStage??null,smeltMaxStar:cfg?.maxStar??null,
         costApis:['getCostMoney','checkCostEnougth','getCostListByIdAndLv','getCostByIdStepAndStar'],
-        bagFullPolicy:'smelt_guard_only_never_loosen',
+        bagFullPolicy:'smelt_all_native_eligible',
         bagApis:['getBagLeftNumById','getItemsByBagType'],
         claimDeadlinePolicy:'free_claim_before_expiry_never_pay_to_extend',
         materialShortPolicy:'farm_or_wait_never_buy_missing',
@@ -72,60 +70,26 @@ export function initialize(){
       return out;},
     reason:'No KNB spending except normal daily-trial sweep (Abigail 2026-12-25). KNB inspiration and AI quick sweep are off.'}),writable:false,configurable:true});
 
-  // Smelt guard (2026-12-14 live session): the game's auto-selected fusion
-  // list included Bậc 14 gear and thần thú items. Never trust that list raw.
-  // Stage/star are encoded in the item id (client _et.getStageById =
-  // (id/1e5>>0)%100, getStarById = (id/1e3>>0)%10-1); prefer native _et when
-  // present, fall back to the same arithmetic. Unreadable => keep the item.
-  const smeltDefaults=Object.freeze({maxStage:10,maxStar:1});
-  // Config cache (lane15 round8): keyed by a snapshot of both sources, so
-  // unchanged config skips Set construction (~31us -> target <10us/check)
-  // while any change, including in-place array edits, applies next call.
+  // Smelt safety filter: Abigail 2026-12-26 "cứ có dung luyện là dung
+  // luyện" — no tier/star value gate; every native-eligible row smelts.
+  // Only explicit protected id/uid lists (union of both config sources)
+  // plus the safety checks in filter() hold an item back.
   let smeltCacheSnap=null,smeltCacheValue=null;
   const sameList=(a,b)=>a===b||(Array.isArray(a)&&Array.isArray(b)&&
     a.length===b.length&&a.every((v,i)=>v===b[i]));
   const smeltConfig=()=>{
     const c=window.KVPV_DAILY?.config||{}, o=window.KVPV_SMELT_GUARD_CONFIG||{};
     const p=smeltCacheSnap;
-    if(p&&o.maxStage===p[0]&&c.smeltMaxStage===p[1]&&o.maxStar===p[2]&&
-      c.smeltMaxStar===p[3]&&sameList(o.protectedItemIds,p[4])&&
-      sameList(c.smeltProtectedItemIds,p[5])&&sameList(o.protectedUids,p[6])&&
-      sameList(c.smeltProtectedUids,p[7]))return smeltCacheValue;
-    const snap=[o.maxStage,c.smeltMaxStage,o.maxStar,c.smeltMaxStar,
-      Array.isArray(o.protectedItemIds)?[...o.protectedItemIds]:o.protectedItemIds,
+    if(p&&sameList(o.protectedItemIds,p[0])&&sameList(c.smeltProtectedItemIds,p[1])&&
+      sameList(o.protectedUids,p[2])&&sameList(c.smeltProtectedUids,p[3]))return smeltCacheValue;
+    const ids=(a,b)=>new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].map(String));
+    smeltCacheSnap=[Array.isArray(o.protectedItemIds)?[...o.protectedItemIds]:o.protectedItemIds,
       Array.isArray(c.smeltProtectedItemIds)?[...c.smeltProtectedItemIds]:c.smeltProtectedItemIds,
       Array.isArray(o.protectedUids)?[...o.protectedUids]:o.protectedUids,
       Array.isArray(c.smeltProtectedUids)?[...c.smeltProtectedUids]:c.smeltProtectedUids];
-    // Fail closed: an invalid override must not widen the guard back to
-    // defaults over a tighter daily config, and protected lists from both
-    // sources union (an empty/non-array override never erases protection).
-    // Present-but-invalid (negative/Infinity/boolean/garbage) must fail
-    // closed to 0, never widen back to the default; only absent/empty/null
-    // means unset. A valid tighter value from either source still wins.
-    // Lane 20 round 26: clamp absurd values to native maxima (grade 18, star 5).
-    const num=(a,b,d,hard)=>{const present=[a,b].filter(v=>v!==undefined&&v!==null&&v!=='');
-      if(!present.length)return Math.min(hard,d);
-      const vals=present.filter(v=>typeof v==='number'||typeof v==='string')
-        .map(Number).filter(n=>Number.isFinite(n)&&n>=0);
-      return vals.length?Math.min(hard,...vals):0;};
-    const ids=(a,b)=>new Set([...(Array.isArray(a)?a:[]),...(Array.isArray(b)?b:[])].map(String));
-    smeltCacheSnap=snap;
-    smeltCacheValue={maxStage:num(o.maxStage,c.smeltMaxStage,smeltDefaults.maxStage,18),
-      maxStar:num(o.maxStar,c.smeltMaxStar,smeltDefaults.maxStar,5),
-      protectedItemIds:ids(o.protectedItemIds,c.smeltProtectedItemIds),
+    smeltCacheValue={protectedItemIds:ids(o.protectedItemIds,c.smeltProtectedItemIds),
       protectedUids:ids(o.protectedUids,c.smeltProtectedUids)};
     return smeltCacheValue;
-  };
-  const itemStageStar=id=>{
-    const n=Number(id);
-    if(!Number.isSafeInteger(n)||n<=0)return null;
-    const et=window._et;
-    let stage=typeof et?.getStageById==='function'?Number(et.getStageById(n)):NaN;
-    let star=typeof et?.getStarById==='function'?Number(et.getStarById(n)):NaN;
-    if(!Number.isInteger(stage))stage=Math.floor(n/1e5)%100;
-    if(!Number.isInteger(star))star=Math.floor(n/1e3)%10-1;
-    if(!Number.isInteger(stage)||stage<0||!Number.isInteger(star)||star<-1)return null;
-    return {stage,star:Math.max(0,star)};
   };
   // Measurable guard diagnostics (lane15 round7): exact counters, copied
   // out by stats(); byReason keys are the fixed reason strings only.
@@ -148,7 +112,6 @@ export function initialize(){
     return n.includes('que diem')||n.includes('phao hoa');
   };
   Object.defineProperty(window,'KVPV_SMELT_GUARD',{value:Object.freeze({
-    defaults:smeltDefaults,
     config:smeltConfig,
     // rows: native bag rows [itemId, count, uid, ...]. Returns kept rows only.
     stats:()=>({...smeltStats}),
@@ -160,6 +123,7 @@ export function initialize(){
       const kept=rows.filter(row=>{
         if(!Array.isArray(row)||row[2]==null||row[2]===''||row[2]===0)return false;
         const id=Number(row[0]),uid=String(row[2]);
+        if(!Number.isSafeInteger(id)||id<=0)return false; // unreadable id stays
         if(seen.has(uid))return false; // same item twice in one batch
         seen.add(uid);
         const count=Number(row[1]);
@@ -174,9 +138,7 @@ export function initialize(){
         // Lane 20 round 32: currency ids pass stage arithmetic
         // (90140001 -> stage 1); money never smelts.
         if([90140001,90240001,90330001,90530001,92340001,93430001,91830001,91930001,94150001,94840001].includes(id))return false;
-        const ss=itemStageStar(id);
-        if(!ss)return false; // fail-closed: unreadable tier/star stays in bag
-        return ss.stage<=cfg.maxStage&&ss.star<=cfg.maxStar;
+        return true; // native-eligible: smelt regardless of tier/star
       });
       smeltStats.kept+=kept.length;
       smeltStats.dropped+=rows.length-kept.length;

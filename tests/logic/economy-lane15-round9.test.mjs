@@ -19,6 +19,6 @@ test('spending policy status aggregates guards in one call', async () => {
   assert.equal(st.itemUse.byReason.knb_item_never_auto_use, 1);
   assert.equal(st.smelt.kept, 1, 'stack count>1 not smelted');
   assert.equal(st.smelt.dropped, 1);
-  assert.equal(st.smeltConfig.maxStage, 10);
+  assert.equal(st.smeltConfig.maxStage, undefined, 'no tier cap');
   assert.equal(st.smeltConfig.protectedItemIds, 0, 'counts, not live sets');
 });

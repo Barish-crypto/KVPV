@@ -11,18 +11,17 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test('smelt override clamped to native maxima, can tighten', async () => {
+test('smelt tier/star config is dead: all native-eligible smelt (Abigail 2026-12-26)', async () => {
   globalThis.window = globalThis;
   globalThis._et = { getNameById: () => 'Trang bi' };
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?round26=1');
   mod.initialize?.();
   const guard = globalThis.KVPV_SMELT_GUARD;
-  globalThis.KVPV_SMELT_GUARD_CONFIG = { maxStage: 99, maxStar: 9 };
-  let cfg = guard.config();
-  assert.ok(cfg.maxStage <= 18 && cfg.maxStar <= 5, `unclamped: ${JSON.stringify(cfg)}`);
-  globalThis.KVPV_SMELT_GUARD_CONFIG = { maxStage: 5, maxStar: 0 };
-  cfg = guard.config();
-  assert.equal(cfg.maxStage, 5);
-  assert.equal(cfg.maxStar, 0);
+  globalThis.KVPV_SMELT_GUARD_CONFIG = { maxStage: 0, maxStar: 0 };
+  const cfg = guard.config();
+  assert.equal(cfg.maxStage, undefined);
+  assert.equal(cfg.maxStar, undefined);
+  assert.deepEqual(guard.filter([[1404000, 1, 'u-high']]), [[1404000, 1, 'u-high']],
+    'bậc 14 sao 3 smelts despite legacy caps');
   delete globalThis.KVPV_SMELT_GUARD_CONFIG;
 });

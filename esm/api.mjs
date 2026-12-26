@@ -146,7 +146,6 @@ export function getKVPV_SKILL_ASYNC_OBSERVER(){return globalThis.KVPV_SKILL_ASYN
 export function getKVPV_SKILL_PACING(){return globalThis.KVPV_SKILL_PACING;}
 export function getKVPV_FRAME_CLICK(){return globalThis.KVPV_FRAME_CLICK;}
 export function getKVPV_SKILL_REWARDS(){return globalThis.KVPV_SKILL_REWARDS;}
-export function getKVPV_SMELT25(){return globalThis.KVPV_SMELT25;}
 export function getKVPV_SOLO_EXP30(){return globalThis.KVPV_SOLO_EXP30;}
 export function getKVPV_SOUL_STONE_FAST(){return globalThis.KVPV_SOUL_STONE_FAST;}
 export function getKVPV_SPENDING_POLICY(){return globalThis.KVPV_SPENDING_POLICY;}

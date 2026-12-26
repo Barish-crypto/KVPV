@@ -24,5 +24,5 @@ test('guard stats count checks, blocks by reason, smelt rows', async () => {
   smelt.filter([[101000, 1, 'a'], [101000, 0, 'b'], [1401000, 1, 'c']]);
   const ss = smelt.stats();
   assert.equal(ss.filterCalls, 1); assert.equal(ss.rowsIn, 3);
-  assert.equal(ss.kept, 1); assert.equal(ss.dropped, 2);
+  assert.equal(ss.kept, 2, 'bậc 14 cũng dung luyện'); assert.equal(ss.dropped, 1);
 });

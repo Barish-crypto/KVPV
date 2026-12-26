@@ -8951,7 +8951,6 @@
         "KVPV_MATHAN_READY",
         "KVPV_QUEST_ATLAS",
         "KVPV_QUEST_GUARD",
-        "KVPV_SMELT25",
         "KVPV_SOLO_EXP30",
         "KVPV_TD925",
         "KVPV_TIANKIEP45",
@@ -23866,102 +23865,6 @@
           "kind": "declaration",
           "line": 24223,
           "column": 2
-        },
-        {
-          "name": "eligible",
-          "binding": "__esmLocal1833",
-          "exported": "local_eligible_1833",
-          "kind": "declaration",
-          "line": 24243,
-          "column": 2
-        },
-        {
-          "name": "idleScene",
-          "binding": "__esmLocal1834",
-          "exported": "local_idleScene_1834",
-          "kind": "declaration",
-          "line": 24263,
-          "column": 2
-        },
-        {
-          "name": "anonymous_24271_35",
-          "binding": "__esmLocal1835",
-          "exported": "local_anonymous_24271_35_1835",
-          "kind": "arrow",
-          "line": 24271,
-          "column": 35
-        },
-        {
-          "name": "smeltJob",
-          "binding": "__esmLocal1836",
-          "exported": "local_smeltJob_1836",
-          "kind": "declaration",
-          "line": 24275,
-          "column": 2
-        },
-        {
-          "name": "anonymous_24321_52",
-          "binding": "__esmLocal1837",
-          "exported": "local_anonymous_24321_52_1837",
-          "kind": "arrow",
-          "line": 24321,
-          "column": 52
-        },
-        {
-          "name": "anonymous_24341_34",
-          "binding": "__esmLocal1838",
-          "exported": "local_anonymous_24341_34_1838",
-          "kind": "arrow",
-          "line": 24341,
-          "column": 34
-        },
-        {
-          "name": "smStatus",
-          "binding": "__esmLocal1839",
-          "exported": "local_smStatus_1839",
-          "kind": "declaration",
-          "line": 24369,
-          "column": 2
-        },
-        {
-          "name": "smEnable",
-          "binding": "__esmLocal1840",
-          "exported": "local_smEnable_1840",
-          "kind": "declaration",
-          "line": 24379,
-          "column": 2
-        },
-        {
-          "name": "smResetAfterReview",
-          "binding": "__esmLocal1841",
-          "exported": "local_smResetAfterReview_1841",
-          "kind": "declaration",
-          "line": 24393,
-          "column": 2
-        },
-        {
-          "name": "check",
-          "binding": "__esmLocal1842",
-          "exported": "local_check_1842",
-          "kind": "arrow",
-          "line": 24405,
-          "column": 51
-        },
-        {
-          "name": "preview",
-          "binding": "__esmLocal1843",
-          "exported": "local_preview_1843",
-          "kind": "arrow",
-          "line": 24409,
-          "column": 12
-        },
-        {
-          "name": "stop",
-          "binding": "__esmLocal1844",
-          "exported": "local_stop_1844",
-          "kind": "arrow",
-          "line": 24411,
-          "column": 9
         },
         {
           "name": "maSnapshot",

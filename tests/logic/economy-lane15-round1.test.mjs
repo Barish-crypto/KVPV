@@ -34,36 +34,21 @@ function withConfig(daily, override, fn) {
   }
 }
 
-test('smelt config present-but-invalid fails closed to 0, never widens to default', () => {
-  withConfig({ smeltMaxStage: -1 }, undefined, () => {
-    assert.equal(guard.config().maxStage, 0, 'negative daily config blocks all');
-    assert.deepEqual(guard.filter([LOW]), []);
-  });
-  withConfig(undefined, { maxStage: Infinity }, () => {
-    assert.equal(guard.config().maxStage, 0, 'Infinity override must not widen');
-    assert.deepEqual(guard.filter([LOW]), []);
-  });
-  withConfig({ smeltMaxStar: 'rac' }, undefined, () => {
-    assert.equal(guard.config().maxStar, 0, 'garbage star config blocks all');
-  });
-  withConfig(undefined, { maxStage: true }, () => {
-    assert.equal(guard.config().maxStage, 0, 'boolean is not a stage limit');
-  });
-});
-
-test('smelt config absent/empty still uses defaults; valid tighter value still wins', () => {
+test('smelt: every native-eligible item smelts, no tier/star gate (Abigail 2026-12-26)', () => {
+  const HIGH = [1404000, 1, 'u-high']; // bậc 14, sao 3
   withConfig(undefined, undefined, () => {
-    assert.equal(guard.config().maxStage, 10);
-    assert.deepEqual(guard.filter([LOW]), [LOW]);
+    assert.deepEqual(guard.filter([LOW, HIGH]), [LOW, HIGH], 'high tier/star smelts too');
+    assert.equal(guard.config().maxStage, undefined, 'no stage cap in config');
   });
-  withConfig({ smeltMaxStage: '' }, { maxStage: null }, () => {
-    assert.equal(guard.config().maxStage, 10, 'empty/null means unset');
+  withConfig({ smeltMaxStage: -1, smeltMaxStar: 'rac' }, { maxStage: 0, maxStar: 0 }, () => {
+    assert.deepEqual(guard.filter([HIGH]), [HIGH], 'legacy stage/star config ignored');
   });
-  withConfig({ smeltMaxStage: 5 }, { maxStage: 'x' }, () => {
-    assert.equal(guard.config().maxStage, 5, 'invalid override keeps tighter daily (lane9 pin)');
+  withConfig({ smeltProtectedUids: ['u-high'] }, undefined, () => {
+    assert.deepEqual(guard.filter([LOW, HIGH]), [LOW], 'explicit protected uid still held');
   });
-  withConfig({ smeltMaxStage: '3' }, undefined, () => {
-    assert.equal(guard.config().maxStage, 3, 'numeric string accepted');
+  withConfig(undefined, undefined, () => {
+    assert.deepEqual(guard.filter([[0, 1, 'u-bad'], [101000, 5, 'u-stack'], [90140001, 1, 'u-knb']]), [],
+      'unreadable id / stack / currency still held');
   });
 });
 

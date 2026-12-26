@@ -2176,7 +2176,7 @@ __esmLocal2=plan;
   // rows and Abigail read that as 'range 300-310 deleted' (live
   // 2026-12-26 09:27). Alias file->global, dedupe, label the ring.
   const MODULE_FILE_ALIAS={'09-range-keeper310':'KVPV_RANGE_KEEP310','84-basic310-universal':'KVPV_BASIC310_UNIVERSAL'};
-  const MODULE_LABEL={'KVPV_SMELT25':'SMELT25 (sender phụ legacy 04, mặc định tắt — dung luyện chính là RED_DOT_MODULE, xem smelt trên head)','KVPV_RANGE_KEEP310':'RANGE_KEEP310 (09-range-keeper310 · vòng 305 TQ/Linh Lung/Phù Văn · 310 map thường)','KVPV_BASIC310_UNIVERSAL':'BASIC310_UNIVERSAL (84-basic310-universal · đánh vòng 310)'};
+  const MODULE_LABEL={'KVPV_RANGE_KEEP310':'RANGE_KEEP310 (09-range-keeper310 · vòng 305 TQ/Linh Lung/Phù Văn · 310 map thường)','KVPV_BASIC310_UNIVERSAL':'BASIC310_UNIVERSAL (84-basic310-universal · đánh vòng 310)'};
   function modulePanelList(){const out=[];try{for(const name of Object.keys(W).sort()){
     if(!name.startsWith('KVPV_'))continue;const mod=W[name];
     if(!mod||typeof mod!=='object')continue;

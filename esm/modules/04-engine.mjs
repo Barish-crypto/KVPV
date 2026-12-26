@@ -18,7 +18,7 @@
  * Trap: file có trong manifest.modules nhưng KHÔNG có trong initializedModules;
  *   nó được import thẳng từ esm/index.mjs.
  */
-import {getKVPV_ALWAYS923 as __getKVPV0,getKVPV_ASYNC928 as __getKVPV1,getKVPV_ASYNC_V35 as __getKVPV2,getKVPV_AUTO_DUNG_LUYEN as __getKVPV4,getKVPV_AUTO_MO_LUYEN as __getKVPV5,getKVPV_AUTO_VUOT as __getKVPV6,getKVPV_BATCH_FIX as __getKVPV7,getKVPV_BG_RESOURCES as __getKVPV8,getKVPV_BIENTHAN33 as __getKVPV9,getKVPV_BOSS92 as __getKVPV10,getKVPV_BOSS921 as __getKVPV11,getKVPV_BOSS_LOG as __getKVPV12,getKVPV_BOSS_NHOM as __getKVPV13,getKVPV_BOSS_POSITION as __getKVPV14,getKVPV_BOSS_TEAM as __getKVPV16,getKVPV_BUILD_CLEAN as __getKVPV17,getKVPV_CONFIRM_POPUPS as __getKVPV18,getKVPV_CRYSTAL_CLONES as __getKVPV19,getKVPV_CUONG_HOA as __getKVPV20,getKVPV_DAILY as __getKVPV21,getKVPV_DAILY_CLOCK as __getKVPV22,getKVPV_DAO_FISH as __getKVPV23,getKVPV_DESKTOP_CONTROL as __getKVPV24,getKVPV_DINH_CAO_AUTO as __getKVPV25,getKVPV_DINH_CAO_CLAIM as __getKVPV26,getKVPV_DODGE9022 as __getKVPV27,getKVPV_DUC_HON as __getKVPV28,getKVPV_DUNG_LUYEN_UI as __getKVPV29,getKVPV_ENTRY_POLICY as __getKVPV30,getKVPV_EVENTS13 as __getKVPV31,getKVPV_EVENTS24 as __getKVPV32,getKVPV_EVENTS25 as __getKVPV33,getKVPV_EVENTS9 as __getKVPV34,getKVPV_EVENT_PRIORITY as __getKVPV35,getKVPV_EXP as __getKVPV36,getKVPV_EXP_4ACC as __getKVPV37,getKVPV_FAR_SCOPE as __getKVPV38,getKVPV_GEAR36 as __getKVPV41,getKVPV_GHEP as __getKVPV42,getKVPV_HEALTH34 as __getKVPV43,getKVPV_HITRUN1 as __getKVPV44,getKVPV_HITRUN_AUTO as __getKVPV45,getKVPV_HONG_HOANG as __getKVPV47,getKVPV_KHAM_DA_HON as __getKVPV48,getKVPV_LANH_DIA as __getKVPV49,getKVPV_LINHLUNG922 as __getKVPV50,getKVPV_MAIN_SOLO as __getKVPV52,getKVPV_MAN_HOANG as __getKVPV53,getKVPV_MATHAN32 as __getKVPV54,getKVPV_MATHAN_READY as __getKVPV55,getKVPV_QUEST_ATLAS as __getKVPV56,getKVPV_QUEST_GUARD as __getKVPV57,getKVPV_RED_DOT_MODULE as __getKVPV58,getKVPV_SMELT25 as __getKVPV59,getKVPV_TD925 as __getKVPV61,getKVPV_TD_ROUTE_FIX as __getKVPV62,getKVPV_TEAM_AUTO_OK as __getKVPV63,getKVPV_TERRITORY_LOOT as __getKVPV64,getKVPV_THAN_THU_ONLY as __getKVPV65,getKVPV_TIANKIEP45 as __getKVPV66,getKVPV_TIENDUYEN_FIX as __getKVPV67,getKVPV_TIENVI_AUTO as __getKVPV68,getKVPV_TIEN_PHU as __getKVPV69,getKVPV_TIEN_TON_AUTO as __getKVPV70,getKVPV_TIEN_TON_TRACE as __getKVPV71,getKVPV_TIEN_TUYEN as __getKVPV72,getKVPV_TINH_THAN as __getKVPV73,getKVPV_TOWER_MANUAL925 as __getKVPV74,getKVPV_TQ112 as __getKVPV75,getKVPV_TQ113 as __getKVPV76,getKVPV_TQ114 as __getKVPV77,getKVPV_TQ115 as __getKVPV78,getKVPV_TQ117 as __getKVPV79,getKVPV_TQ118 as __getKVPV80,getKVPV_TQ119 as __getKVPV81,getKVPV_TQ_SCOPE as __getKVPV82,getKVPV_TT_ADDON as __getKVPV83,getKVPV_TUYET_HOC as __getKVPV86,getKVPV_TU_LA_AUTO as __getKVPV87,getKVPV_UNIFIED29 as __getKVPV90,getKVPV_UNIVERSAL35 as __getKVPV91,getKVPV_UPGRADES as __getKVPV93,getKVPV_V1 as __getKVPV94,getKVPV_V121_PERF as __getKVPV95,getKVPV_V123_SURVIVAL as __getKVPV97,getKVPV_V124_EFFICIENCY as __getKVPV98,getKVPV_V125_ORBIT as __getKVPV99,getKVPV_V126_SIGNAL as __getKVPV100,getKVPV_V127_BASIC as __getKVPV101,getKVPV_V12_COMBAT as __getKVPV104,getKVPV_V8 as __getKVPV105,getKVPV_V82 as __getKVPV107,getKVPV_V83 as __getKVPV108,getKVPV_V84 as __getKVPV109,getKVPV_V85 as __getKVPV110,getKVPV_V86 as __getKVPV111,getKVPV_V861 as __getKVPV112,getKVPV_V862 as __getKVPV113,getKVPV_V863 as __getKVPV114,getKVPV_V864 as __getKVPV115,getKVPV_V865 as __getKVPV116,getKVPV_V866 as __getKVPV117,getKVPV_V868 as __getKVPV118,getKVPV_V869 as __getKVPV119,getKVPV_V870 as __getKVPV120,getKVPV_V871 as __getKVPV121,getKVPV_V873 as __getKVPV122,getKVPV_V874 as __getKVPV123,getKVPV_V875 as __getKVPV124,getKVPV_V876 as __getKVPV125,getKVPV_V877 as __getKVPV126,getKVPV_V878 as __getKVPV127,getKVPV_V878_STRENGTH as __getKVPV128,getKVPV_V879_FAST as __getKVPV129,getKVPV_V879_STONE as __getKVPV130,getKVPV_V880 as __getKVPV131,getKVPV_V881 as __getKVPV132,getKVPV_V9 as __getKVPV133,getKVPV_V92 as __getKVPV134,getKVPV_V921 as __getKVPV135,getKVPV_V922 as __getKVPV136,getKVPV_V924_STAR as __getKVPV138,getKVPV_VINH_DU_AUTO as __getKVPV139,getKVPV_VINH_DU_TRACE as __getKVPV140,getKVPV_YEU_VUONG as __getKVPV141} from '../api.mjs';
+import {getKVPV_ALWAYS923 as __getKVPV0,getKVPV_ASYNC928 as __getKVPV1,getKVPV_ASYNC_V35 as __getKVPV2,getKVPV_AUTO_DUNG_LUYEN as __getKVPV4,getKVPV_AUTO_MO_LUYEN as __getKVPV5,getKVPV_AUTO_VUOT as __getKVPV6,getKVPV_BATCH_FIX as __getKVPV7,getKVPV_BG_RESOURCES as __getKVPV8,getKVPV_BIENTHAN33 as __getKVPV9,getKVPV_BOSS92 as __getKVPV10,getKVPV_BOSS921 as __getKVPV11,getKVPV_BOSS_LOG as __getKVPV12,getKVPV_BOSS_NHOM as __getKVPV13,getKVPV_BOSS_POSITION as __getKVPV14,getKVPV_BOSS_TEAM as __getKVPV16,getKVPV_BUILD_CLEAN as __getKVPV17,getKVPV_CONFIRM_POPUPS as __getKVPV18,getKVPV_CRYSTAL_CLONES as __getKVPV19,getKVPV_CUONG_HOA as __getKVPV20,getKVPV_DAILY as __getKVPV21,getKVPV_DAILY_CLOCK as __getKVPV22,getKVPV_DAO_FISH as __getKVPV23,getKVPV_DESKTOP_CONTROL as __getKVPV24,getKVPV_DINH_CAO_AUTO as __getKVPV25,getKVPV_DINH_CAO_CLAIM as __getKVPV26,getKVPV_DODGE9022 as __getKVPV27,getKVPV_DUC_HON as __getKVPV28,getKVPV_DUNG_LUYEN_UI as __getKVPV29,getKVPV_ENTRY_POLICY as __getKVPV30,getKVPV_EVENTS13 as __getKVPV31,getKVPV_EVENTS24 as __getKVPV32,getKVPV_EVENTS25 as __getKVPV33,getKVPV_EVENTS9 as __getKVPV34,getKVPV_EVENT_PRIORITY as __getKVPV35,getKVPV_EXP as __getKVPV36,getKVPV_EXP_4ACC as __getKVPV37,getKVPV_FAR_SCOPE as __getKVPV38,getKVPV_GEAR36 as __getKVPV41,getKVPV_GHEP as __getKVPV42,getKVPV_HEALTH34 as __getKVPV43,getKVPV_HITRUN1 as __getKVPV44,getKVPV_HITRUN_AUTO as __getKVPV45,getKVPV_HONG_HOANG as __getKVPV47,getKVPV_KHAM_DA_HON as __getKVPV48,getKVPV_LANH_DIA as __getKVPV49,getKVPV_LINHLUNG922 as __getKVPV50,getKVPV_MAIN_SOLO as __getKVPV52,getKVPV_MAN_HOANG as __getKVPV53,getKVPV_MATHAN32 as __getKVPV54,getKVPV_MATHAN_READY as __getKVPV55,getKVPV_QUEST_ATLAS as __getKVPV56,getKVPV_QUEST_GUARD as __getKVPV57,getKVPV_RED_DOT_MODULE as __getKVPV58,getKVPV_TD925 as __getKVPV61,getKVPV_TD_ROUTE_FIX as __getKVPV62,getKVPV_TEAM_AUTO_OK as __getKVPV63,getKVPV_TERRITORY_LOOT as __getKVPV64,getKVPV_THAN_THU_ONLY as __getKVPV65,getKVPV_TIANKIEP45 as __getKVPV66,getKVPV_TIENDUYEN_FIX as __getKVPV67,getKVPV_TIENVI_AUTO as __getKVPV68,getKVPV_TIEN_PHU as __getKVPV69,getKVPV_TIEN_TON_AUTO as __getKVPV70,getKVPV_TIEN_TON_TRACE as __getKVPV71,getKVPV_TIEN_TUYEN as __getKVPV72,getKVPV_TINH_THAN as __getKVPV73,getKVPV_TOWER_MANUAL925 as __getKVPV74,getKVPV_TQ112 as __getKVPV75,getKVPV_TQ113 as __getKVPV76,getKVPV_TQ114 as __getKVPV77,getKVPV_TQ115 as __getKVPV78,getKVPV_TQ117 as __getKVPV79,getKVPV_TQ118 as __getKVPV80,getKVPV_TQ119 as __getKVPV81,getKVPV_TQ_SCOPE as __getKVPV82,getKVPV_TT_ADDON as __getKVPV83,getKVPV_TUYET_HOC as __getKVPV86,getKVPV_TU_LA_AUTO as __getKVPV87,getKVPV_UNIFIED29 as __getKVPV90,getKVPV_UNIVERSAL35 as __getKVPV91,getKVPV_UPGRADES as __getKVPV93,getKVPV_V1 as __getKVPV94,getKVPV_V121_PERF as __getKVPV95,getKVPV_V123_SURVIVAL as __getKVPV97,getKVPV_V124_EFFICIENCY as __getKVPV98,getKVPV_V125_ORBIT as __getKVPV99,getKVPV_V126_SIGNAL as __getKVPV100,getKVPV_V127_BASIC as __getKVPV101,getKVPV_V12_COMBAT as __getKVPV104,getKVPV_V8 as __getKVPV105,getKVPV_V82 as __getKVPV107,getKVPV_V83 as __getKVPV108,getKVPV_V84 as __getKVPV109,getKVPV_V85 as __getKVPV110,getKVPV_V86 as __getKVPV111,getKVPV_V861 as __getKVPV112,getKVPV_V862 as __getKVPV113,getKVPV_V863 as __getKVPV114,getKVPV_V864 as __getKVPV115,getKVPV_V865 as __getKVPV116,getKVPV_V866 as __getKVPV117,getKVPV_V868 as __getKVPV118,getKVPV_V869 as __getKVPV119,getKVPV_V870 as __getKVPV120,getKVPV_V871 as __getKVPV121,getKVPV_V873 as __getKVPV122,getKVPV_V874 as __getKVPV123,getKVPV_V875 as __getKVPV124,getKVPV_V876 as __getKVPV125,getKVPV_V877 as __getKVPV126,getKVPV_V878 as __getKVPV127,getKVPV_V878_STRENGTH as __getKVPV128,getKVPV_V879_FAST as __getKVPV129,getKVPV_V879_STONE as __getKVPV130,getKVPV_V880 as __getKVPV131,getKVPV_V881 as __getKVPV132,getKVPV_V9 as __getKVPV133,getKVPV_V92 as __getKVPV134,getKVPV_V921 as __getKVPV135,getKVPV_V922 as __getKVPV136,getKVPV_V924_STAR as __getKVPV138,getKVPV_VINH_DU_AUTO as __getKVPV139,getKVPV_VINH_DU_TRACE as __getKVPV140,getKVPV_YEU_VUONG as __getKVPV141} from '../api.mjs';
 import {call_KVPV_BOSS_RECOVERY_geometry as __callKVPV0} from "./00-boss-recovery.mjs";
 import {pvpCoordinateDistance as __pvpCoordinateDistance} from "./00-far-scope.mjs";
 import {call_KVPV_HITRUN1_stop as __callKVPV2} from "./07-hitrun-compat.mjs";
@@ -2353,18 +2353,6 @@ let __esmLocal1829;
 let __esmLocal1830;
 let __esmLocal1831;
 let __esmLocal1832;
-let __esmLocal1833;
-let __esmLocal1834;
-let __esmLocal1835;
-let __esmLocal1836;
-let __esmLocal1837;
-let __esmLocal1838;
-let __esmLocal1839;
-let __esmLocal1840;
-let __esmLocal1841;
-let __esmLocal1842;
-let __esmLocal1843;
-let __esmLocal1844;
 let __esmLocal1845;
 let __esmLocal1846;
 let __esmLocal1847;
@@ -5107,18 +5095,6 @@ export {__esmLocal1829 as local_createLoop_1829};
 export {__esmLocal1830 as local_run_1830};
 export {__esmLocal1831 as local_anonymous_24215_29_1831};
 export {__esmLocal1832 as local_haltState_1832};
-export {__esmLocal1833 as local_eligible_1833};
-export {__esmLocal1834 as local_idleScene_1834};
-export {__esmLocal1835 as local_anonymous_24271_35_1835};
-export {__esmLocal1836 as local_smeltJob_1836};
-export {__esmLocal1837 as local_anonymous_24321_52_1837};
-export {__esmLocal1838 as local_anonymous_24341_34_1838};
-export {__esmLocal1839 as local_smStatus_1839};
-export {__esmLocal1840 as local_smEnable_1840};
-export {__esmLocal1841 as local_smResetAfterReview_1841};
-export {__esmLocal1842 as local_check_1842};
-export {__esmLocal1843 as local_preview_1843};
-export {__esmLocal1844 as local_stop_1844};
 export {__esmLocal1845 as local_maSnapshot_1845};
 export {__esmLocal1846 as local_pveCombat_1846};
 export {__esmLocal1847 as local_summonJob_1847};
@@ -32327,7 +32303,7 @@ __esmLocal1806=stop;
 
   }
 
-  for (const name of ['KVPV_SMELT25', 'KVPV_MAIL_AUTO', 'KVPV_MATHAN_READY']) {
+  for (const name of ['KVPV_MAIL_AUTO', 'KVPV_MATHAN_READY']) {
 
     try { W[name]?.stop?.(); } catch (e) { console.warn(TAG, 'Stop old', name, e); }
 
@@ -32516,206 +32492,6 @@ __esmLocal1829=createLoop;
   }
 __esmLocal1832=haltState;
 
-
-
-
-  // ---------- EQUIPMENT SMELT: >=25 then drain all, ACK + bag verification ----------
-
-  const smCfg = {enabled:false, intervalMs:4000, threshold:25, batchSize:25,
-
-    ackTimeoutMs:18000, verifyMs:9000};
-
-  const sm = {draining:false,pending:null,running:false,halted:false,phase:'idle',
-
-    sent:0,acked:0,verified:0,items:0,reason:'Disabled until reviewed',lastError:''};
-
-  function eligible() {
-
-    const rows = _Ba?._Ic?._aQ?.ins?.getCanFusionItems?.();
-
-    if (!Array.isArray(rows)) return null;
-
-    const guard=W.KVPV_SMELT_GUARD;
-
-    if (typeof guard?.filter!=='function') return [];
-
-    const out=[],seen=new Set();
-
-    for (const item of guard.filter(rows)) {
-
-      const n = Number(item?.[2]);
-
-      if (Number.isSafeInteger(n) && n>0 && !seen.has(n)) {seen.add(n);out.push(n);}
-
-    }
-
-    return out;
-
-  }
-__esmLocal1833=eligible;
-
-
-  function idleScene() {
-
-    const q = daily.quickState();
-
-    if(!q?.running || q.job !== 'rảnh') return false;
-
-    const ui = _ft?._Y4n?.ins;
-
-    return ![76,108,528,1688].some(__captureESMFunction((__esmLocal1835=(p=>ui?.isOpened?.(p))),""));
-
-  }
-__esmLocal1834=idleScene;
-
-
-  async function smeltJob(sig) {
-
-    if (!valid() || !smCfg.enabled || sm.halted || sm.running) return;
-
-    if (daily.config.smeltEnabled?.equip) daily.config.smeltEnabled.equip=false;
-
-    const before=eligible();
-
-    if (!before) {sm.reason='Waiting for eligible equipment list';return;}
-
-    if (!sm.draining && before.length < smCfg.threshold) {
-
-      sm.reason=`Waiting ${before.length}/${smCfg.threshold}`; return;
-
-    }
-
-    sm.draining=true; sm.running=true;
-
-    try {
-
-      while (valid() && smCfg.enabled && !sm.halted) {
-
-        const ids = eligible();
-
-        if (!ids) {sm.reason='Bag unavailable';break;}
-
-        if (!ids.length) {sm.draining=false;sm.reason='Drained eligible equipment';break;}
-
-        if (!idleScene()) {sm.reason='Waiting Auto Daily idle';break;}
-
-        const rpc = _Ba?._Ic?._oJ?.instance;
-
-        if (typeof rpc?.c2sOneKeyFusion !== 'function') {
-
-          haltState(sm,'Native c2sOneKeyFusion unavailable'); break;
-
-        }
-
-        const batch=ids.slice(0,smCfg.batchSize);
-
-        sm.phase='awaitAck'; sm.pending={ids:batch.slice(),started:Date.now()};
-
-        sm.sent++; sm.reason='Sent '+batch.length+' items; awaiting 5081';
-
-        try {
-
-          await sendAndWait(5081,smCfg.ackTimeoutMs,__captureESMFunction((__esmLocal1837=(()=>rpc.c2sOneKeyFusion(batch))),""),sig);
-
-        } catch(e) {
-
-          if (e?.name==='AbortError') throw e;
-
-          haltState(sm,'Smelt ACK uncertain: '+reason(e)); break;
-
-        }
-
-        sm.acked++; sm.phase='verify';
-
-        const until=Date.now()+smCfg.verifyMs;
-
-        let confirmed=false;
-
-        while (valid() && Date.now()<until) {
-
-          const fresh=eligible();
-
-          if(fresh && batch.every(__captureESMFunction((__esmLocal1838=(x=>!fresh.includes(x))),""))) {confirmed=true;break;}
-
-          await sleep(300,sig);
-
-        }
-
-        if(!confirmed) {haltState(sm,'ACK 5081 received, but bag did not confirm removal');break;}
-
-        sm.verified++; sm.items+=batch.length;
-
-        sm.pending=null;sm.phase='idle';
-
-        sm.reason='Confirmed '+batch.length+' removed';
-
-        await sleep(250,sig); // Yield so Auto Daily/UI can progress.
-
-      }
-
-    } finally {
-
-      sm.running=false;
-
-      if(!sm.halted && !sm.pending)sm.phase='idle';
-
-    }
-
-  }
-__esmLocal1836=smeltJob;
-
-
-  function smStatus() { const list=eligible(); return {version:'3.5 async',enabled:smCfg.enabled,
-
-    running:sm.running,halted:sm.halted,phase:sm.phase,eligible:list?.length??null,
-
-    preview:list?.slice(0,25)??null,pending:sm.pending?.ids??[],draining:sm.draining,
-
-    sent:sm.sent,acks:sm.acked,verified:sm.verified,confirmedItems:sm.items,
-
-    reason:sm.reason,lastError:sm.lastError}; }
-__esmLocal1839=smStatus;
-
-
-  async function smEnable(on=true) {
-
-    if(on && (sm.halted || sm.pending)) throw Error('Uncertain smelt batch; inspect bag and call resetAfterReview()');
-
-    smCfg.enabled=!!on;
-
-    if (!on) sm.reason='Disabled by user';
-
-    // The background loop processes the work; enabling never waits for all items.
-
-    return smStatus();
-
-  }
-__esmLocal1840=smEnable;
-
-
-  async function smResetAfterReview() {
-
-    if(sm.running) throw Error('Wait until running batch settles.');
-
-    sm.pending=null;sm.halted=false;sm.phase='idle';sm.lastError='';sm.reason='Manually reset after review';
-
-    smCfg.enabled=false; // Re-arm explicitly; no automatic destruction after a failure.
-
-    return smStatus();
-
-  }
-__esmLocal1841=smResetAfterReview;
-
-
-  const smAPI={version:'3.5',status:smStatus,check:__captureESMFunction((__esmLocal1842=(()=>smeltJob(signal))),"check"),
-
-    setEnabled:smEnable,resetAfterReview:smResetAfterReview,
-
-    preview:__captureESMFunction((__esmLocal1843=(()=>eligible()?.slice(0,25)??null)),"preview"),
-
-    stop:__captureESMFunction((__esmLocal1844=(()=>{smCfg.enabled=false;sm.reason='Disabled (async tasks may finish ACK)';return smStatus();})),"stop")};
-
-  W.KVPV_SMELT25=smAPI;
 
 
 
@@ -33186,11 +32962,11 @@ return {version:'3.5 async',...daily.tuVuotStatus?.(),
 
     groupAbort.abort();
 
-    smCfg.enabled=maCfg.enabled=mailCfg.enabled=false;
+    maCfg.enabled=mailCfg.enabled=false;
 
     await Promise.allSettled([...loops.values()]);
 
-    for(const [name,obj] of [['KVPV_SMELT25',smAPI],['KVPV_MATHAN_READY',maAPI],
+    for(const [name,obj] of [['KVPV_MATHAN_READY',maAPI],
 
       ['KVPV_MATHAN_SUMMON',maAPI],['KVPV_MAIL_AUTO',mailAPI],['KVPV_TU_VUOT_ASYNC',stageAPI]]) {
 
@@ -33213,13 +32989,13 @@ __esmLocal1872=stopAll;
 
   
 
-  function status(){ return {running:valid(),smelt:smStatus(),maThan:maStatus(),mail:mailStatus(),stage:stageAPI.status()}; }
+  function status(){ return {running:valid(),maThan:maStatus(),mail:mailStatus(),stage:stageAPI.status()}; }
 __esmLocal1873=status;
 
 
   const api={version:'3.5.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,status,stop:stopAll,sleep,
 
-    smelt:smAPI,maThan:maAPI,mail:mailAPI,stage:stageAPI,
+    maThan:maAPI,mail:mailAPI,stage:stageAPI,
 
 
 
@@ -33227,15 +33003,14 @@ __esmLocal1873=status;
 
   W.KVPV_ASYNC_V35=api;
 
-  createLoop('smelt',__captureESMFunction((__esmLocal1874=(()=>smCfg.intervalMs)),""),smeltJob);
 
   createLoop('maThan',__captureESMFunction((__esmLocal1875=(()=>maCfg.pollMs)),""),summonJob);
 
   // Duplicate mail loop disabled (no mail loop created); 01-red-dot owns mail.
 
-  console.info(TAG,'Loaded; async loops live. Smelt is OFF until explicitly enabled after reviewing eligible items.');
+  console.info(TAG,'Loaded; async loops live. Smelt sender is 01-red-dot only.');
 
-  console.table([{smeltEnabled:smCfg.enabled,maThanEnabled:maCfg.enabled,
+  console.table([{maThanEnabled:maCfg.enabled,
 
     mailEnabled:mailCfg.enabled,maThanPollMs:maCfg.pollMs}]);
 
@@ -47680,7 +47455,6 @@ export {getKVPV_MATHAN32} from '../api.mjs';
 export {getKVPV_MATHAN_READY} from '../api.mjs';
 export {getKVPV_QUEST_ATLAS} from '../api.mjs';
 export {getKVPV_QUEST_GUARD} from '../api.mjs';
-export {getKVPV_SMELT25} from '../api.mjs';
 export {getKVPV_SOLO_EXP30} from '../api.mjs';
 export {getKVPV_TD925} from '../api.mjs';
 export {getKVPV_TIANKIEP45} from '../api.mjs';
@@ -47769,7 +47543,6 @@ export const api=Object.freeze({
   get KVPV_MATHAN_READY(){return globalThis.KVPV_MATHAN_READY;},
   get KVPV_QUEST_ATLAS(){return globalThis.KVPV_QUEST_ATLAS;},
   get KVPV_QUEST_GUARD(){return globalThis.KVPV_QUEST_GUARD;},
-  get KVPV_SMELT25(){return globalThis.KVPV_SMELT25;},
   get KVPV_SOLO_EXP30(){return globalThis.KVPV_SOLO_EXP30;},
   get KVPV_TD925(){return globalThis.KVPV_TD925;},
   get KVPV_TIANKIEP45(){return globalThis.KVPV_TIANKIEP45;},

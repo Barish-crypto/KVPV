@@ -28,5 +28,5 @@ test('smelt guard: stacked/empty/duplicate rows never pass, normal row does', as
   assert.equal(guard.filter([[501000, -1, 'u4']]).length, 0, 'negative count kept');
   const dup = guard.filter([[501000, 1, 'u5'], [501000, 1, 'u5'], [501000, 1, 'u6']]);
   assert.deepEqual(dup.map(r => r[2]), ['u5', 'u6'], 'duplicate uid deduped');
-  assert.equal(guard.filter([[1401000, 1, 'u7']]).length, 0, 'stage 14 still kept');
+  assert.equal(guard.filter([[1401000, 1, 'u7']]).length, 1, 'stage 14 smelts (Abigail 2026-12-26)');
 });
