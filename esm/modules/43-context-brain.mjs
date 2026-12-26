@@ -1229,6 +1229,7 @@ __esmLocal1=activity;
         ' exit '+(mf.exitFirst?.sent??mf.exitFirst?.count??0)+
         (mf.retryExitFirst?' retryExitFirst':'')+(mf.inTeam?' inTeam':'')+
         ' direct:'+(mf.directEntries??0)+'/'+(mf.directRejects??0)+
+        '/r'+(mf.directRearms??0)+
         '/'+(mf.directNext?'next':mf.directTried?'tried':'-')+
         (mf.directArgs?' directArgs:'+mf.directArgs:'')+
         ' freeze:'+(mf.freeze?'on':'off')+

@@ -916,7 +916,10 @@ test('live chain att1 direct rejects exhausted: no native panel', async () => {
     ctl.start({ manual: true });
     now += 11000; tick();
     now += 3000; tick(); now += 3000; tick();
-    assert.equal(ctl.status().manualForce.directRejects, 3);
+    // 10:17 chain: exhaustion on futile stage re-arms direct
+    // (rejects reset, one rearm counted), never exit/panel.
+    assert.equal(ctl.status().manualForce.directRejects, 0);
+    assert.equal(ctl.status().manualForce.directRearms, 1);
     assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
     tick();
     assert.deepEqual(panelOrder, [], 'fc46 panel never opened');
@@ -1383,6 +1386,38 @@ test('live chain 2997 futile: direct reject re-arms, never exits again', async (
     now += 11000; tick(); // attempts exhausted -> loud give-up
     assert.match(ctl.status().manualForce.giveUpReason || '',
       /manual_tq_press_rejected:.*_give_up/);
+    assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
+  } finally { Date.now = realNow; }
+});
+
+/* Live 2026-12-26 10:17-10:19 build 08853d0ea825: flip fixed, click
+ * -> exit -> direct_entry_waiting_retry -> awaiting_map_change:2996
+ * -> give-up no_map_change:2996, att 1 exit 4 direct 1/3 futile 2996.
+ * Direct false rejects exhausted routed exit-first on the futile map
+ * and the rearm cap was double-counted. Never exit futile again:
+ * bounded direct rearm cycles, then loud give-up, no panel. */
+test('live chain 2996 futile: direct false exhaust never exits again', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 2996, proof: null },
+      mission: false, common: true, mapTypes: { 2996: 135 },
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+      directImpl: () => false,
+    });
+    ctl.start({ manual: true });
+    for (let i = 0; i < 40 && ctl.status().manualForce.active; i++) {
+      now += 4000; tick();
+    }
+    assert.deepEqual(order.filter(x => x.startsWith('exit:')),
+      ['exit:tq_manual_force_exit_first'],
+      'exactly one exit; futile 2996 never exited again');
+    assert.ok(order.filter(x => x === 'direct:2011,1').length > 3,
+      'direct re-armed past first 3 false rejects');
+    assert.equal(ctl.status().manualForce.exitFirst.sent, 1);
+    assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2996);
+    assert.match(ctl.status().manualForce.giveUpReason || '',
+      /manual_tq_direct_entry_rejected_give_up:2996/);
     assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
   } finally { Date.now = realNow; }
 });

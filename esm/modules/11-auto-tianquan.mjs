@@ -643,8 +643,7 @@ export function initialize(){
           autoVuot.manualExit.awaitingSince=0;
           autoVuot.manualDirectTried=false;
           autoVuot.manualDirectResets=0;
-          autoVuot.manualDirectRejects=0;
-          autoVuot.manualDirectRearms++;}
+          autoVuot.manualDirectRejects=0;}
         autoVuot.manualRetryExitFirst=false;
         autoVuot.manualDirectNext=true;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_direct_entry:'+cur;
@@ -669,6 +668,39 @@ export function initialize(){
     try{console?.warn?.('[KVPV TQ] press rejected: '+autoVuot.lastReason);}catch(_){}
     return true;
   }
+  // Live 2026-12-26 10:17-10:19 build 08853d0ea825: overlay flip
+  // fixed, click -> exit -> direct_entry_waiting_retry ->
+  // awaiting_map_change:2996 -> give-up no_map_change:2996, att 1
+  // exit 4 direct 1/3 futile 2996. Direct false/repeat/native-denied
+  // rejects exhausted (3) and routed retryExitFirst even on the
+  // proven-futile stage map; rearm cap had also been burned by
+  // double-counting (press-reject + no-map + exit-first each ++), so
+  // manualExitFirst fell through and exited the futile map again.
+  // Direct exhaustion on a futile/stage-cycle map re-arms direct
+  // (one counter, cap 3 cycles) or gives up loudly -- never exit.
+  function directRejectExhausted(futileStage){
+    if(autoVuot.manualDirectRejects<3)return;
+    const cur=Number(W._C?._Mn?._Cn?.currentID)||0;
+    if(futileStage||stageCycleMap(cur)||
+       (cur&&autoVuot.manualExit.futileMap===cur)){
+      if(cur)autoVuot.manualExit.futileMap=cur;
+      autoVuot.manualExit.awaitingSince=0;
+      autoVuot.manualRetryExitFirst=false;
+      if(autoVuot.manualDirectRearms<3&&autoVuot.manualForceAttempts<3){
+        autoVuot.manualDirectRearms++;
+        autoVuot.manualDirectRejects=0;autoVuot.manualDirectResets=0;
+        autoVuot.manualDirectTried=false;autoVuot.manualDirectNext=true;
+        autoVuot.lastReason='manual_tq_direct_entry_waiting_retry';
+        autoVuot.manualLastDeny=autoVuot.lastReason;return;}
+      autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+      autoVuot.manualForceUntil=0;publishManualForce();
+      autoVuot.loop.entryBackoffUntil=Date.now()+120000;
+      autoVuot.manualGiveUpReason='manual_tq_direct_entry_rejected_give_up:'+
+        (cur||'unknown')+(inTeam()?':in_team':'');
+      autoVuot.lastReason=autoVuot.manualGiveUpReason;
+      autoVuot.manualLastDeny=autoVuot.lastReason;return;}
+    autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+    autoVuot.manualRetryExitFirst=true;}
   function manualExitFirst(scope){
     // Live 2026-12-26 07:14: click on the Vua Server village map
     // (common-looking, non-mission) pressed challenge, server refused
@@ -707,8 +739,16 @@ export function initialize(){
     // is never sent again this window: re-arm direct instead, cap 3
     // re-arms/window so direct-false cannot loop, attempts<3 bounds
     // sent entries; stale awaiting from the pre-direct exit clears.
-    if(cur&&ex.futileMap===cur&&autoVuot.manualForceAttempts<3&&
-       autoVuot.manualDirectRearms<3){
+    if(cur&&ex.futileMap===cur){
+      if(autoVuot.manualForceAttempts>=3||autoVuot.manualDirectRearms>=3){
+        ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
+        autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+        autoVuot.manualForceUntil=0;publishManualForce();
+        autoVuot.loop.entryBackoffUntil=Date.now()+120000;
+        autoVuot.manualGiveUpReason='manual_tq_direct_entry_rejected_give_up:'+cur+
+          (inTeam()?':in_team':'');
+        autoVuot.lastReason=autoVuot.manualGiveUpReason;
+        autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
       ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
       if(now-autoVuot.manualDirectLastAt<3000&&
          autoVuot.manualDirectRejects>0){
@@ -779,9 +819,9 @@ export function initialize(){
       // bounded by the 3-attempt / 3-reject direct bounds.
       const futileType=mapType(ex.fromMap);
       if(cur===ex.fromMap&&(futileType===35||futileType===135||stageCycleMap(ex.fromMap))&&
-         autoVuot.manualForceAttempts<3&&autoVuot.manualDirectRearms<3){
+         autoVuot.manualForceAttempts<3){
         ex.futileMap=ex.fromMap;
-        autoVuot.manualDirectRejects=0;autoVuot.manualDirectRearms++;
+        autoVuot.manualDirectRejects=0;
         ex.landing={map:ex.fromMap,
           mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
           common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
@@ -904,9 +944,7 @@ export function initialize(){
             autoVuot.manualDirectRejects++;
             autoVuot.lastReason='manual_tq_entry_state_reset_rejected:'+live;
             autoVuot.manualLastDeny=autoVuot.lastReason;
-            if(autoVuot.manualDirectRejects>=3){
-              autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-              autoVuot.manualRetryExitFirst=true;}
+            directRejectExhausted(futileStage);
             return false;}
           autoVuot.manualDirectResets++;
           autoVuot.manualEntryResetAt=Date.now();
@@ -920,9 +958,7 @@ export function initialize(){
         autoVuot.manualDirectRejects++;
         autoVuot.lastReason='manual_tq_direct_entry_repeat:'+mapId;
         autoVuot.manualLastDeny=autoVuot.lastReason;
-        if(autoVuot.manualDirectRejects>=3){
-          autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-          autoVuot.manualRetryExitFirst=true;}
+        directRejectExhausted(futileStage);
         return false;}
       // Direct false = nothing sent (native pending gate throttle /
       // arbiter defer). Live 08:15-08:18 direct may have burned its
@@ -954,9 +990,7 @@ export function initialize(){
         autoVuot.manualDirectRejects++;
         autoVuot.lastReason='manual_tq_direct_entry_native_denied:'+autoVuot.manualDirectArgs;
         autoVuot.manualLastDeny=autoVuot.lastReason;
-        if(autoVuot.manualDirectRejects>=3){
-          autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-          autoVuot.manualRetryExitFirst=true;}
+        directRejectExhausted(futileStage);
         return false;
       }
       if(mapId>0&&typeof rpc?.rqEtScene==='function'){
@@ -971,9 +1005,7 @@ export function initialize(){
         autoVuot.manualDirectRejects++;
         autoVuot.lastReason='manual_tq_direct_entry_rejected:'+autoVuot.manualDirectArgs;
         autoVuot.manualLastDeny=autoVuot.lastReason;
-        if(autoVuot.manualDirectRejects>=3){
-          autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-          autoVuot.manualRetryExitFirst=true;}
+        directRejectExhausted(futileStage);
         return false;
       }
       autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
