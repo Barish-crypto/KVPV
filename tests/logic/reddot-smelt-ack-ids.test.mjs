@@ -3123,3 +3123,48 @@ test('urgent: smelt survives red-dot module stop (preset off)', async () => {
   assert.deepEqual(sends, [[102]], 'guard-passed smelt still sends with red-dot off');
   api.start();
 });
+
+test('smelt: large eligible list sends in 25-item RPC chunks, ACK chains next chunk', async () => {
+  // One giant c2sOneKeyFusion batch is the server-reject class (error
+  // 135016, no ACK): the whole list then parks blocked and quick smelt
+  // looks dead with a full bag (Abigail live 2026-12-26). Native
+  // SMELT25 batchSize is 25; the red-dot sender must chunk the same.
+  let equip = Array.from({ length: 60 }, (_, i) => row(1000 + i));
+  const sends = [];
+  globalThis.KVPV_SMELT_GUARD = { filter: rows => rows };
+  globalThis._Sa = { notify: { on: () => {}, off: () => {} } };
+  globalThis._Ba = { ...baseBa(),
+    _Ic: {
+      _aQ: { ins: { getCanFusionItems: () => equip, getAnmlFusions: () => [] } },
+      _oJ: { instance: { c2sOneKeyFusion: ids => sends.push([...ids]) } },
+    },
+    _MT: { immortalsEquipSb: {
+      _Mtt: { ins: { getSmeltRank: () => [] } },
+      _xtt: { ins: { oneKeySmelt: () => {} } },
+    } },
+    _Ol: { _C0n: { ins: { oneKeyResolve: () => {} } } },
+  };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const started = await load();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  const pendingTimer = [...started, ...timers].filter(t => t.ms === 1000).at(-1);
+  assert.equal(sends.length, 1, 'first probe sends one batch');
+  assert.equal(sends[0].length, 25, 'batch capped at 25 ids, not all 60');
+  assert.deepEqual(sends[0], Array.from({ length: 25 }, (_, i) => 1000 + i));
+  // statusLite carries the smelt diagnosis for the panel head.
+  const lite = api.statusLite();
+  assert.equal(lite.smelt.equip.reason, 'waiting_server_ack');
+  assert.equal(lite.smelt.equip.readyItems, 60);
+  assert.equal(lite.smelt.equip.pendingItems, 25);
+  // Server removes chunk 1: ACK tick chains chunk 2 (after cooldown).
+  equip = equip.slice(25);
+  advance(2000); pendingTimer.fn();
+  assert.equal(sends.length, 2, 'ACK chains the next chunk');
+  assert.deepEqual(sends[1], Array.from({ length: 25 }, (_, i) => 1025 + i));
+  equip = equip.slice(25);
+  advance(2000); pendingTimer.fn();
+  assert.equal(sends.length, 3, 'final partial chunk chains');
+  assert.equal(sends[2].length, 10);
+  api.stop();
+});

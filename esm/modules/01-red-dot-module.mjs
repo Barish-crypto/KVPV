@@ -7082,9 +7082,16 @@ export function initialize() {
         if (!S.smeltProbeDueAt || S.smeltProbeDueAt > due) { S.smeltProbeDueAt = due; S.smeltProbeFirstAt = S.smeltProbeFirstAt || Date.now(); runtimeHealth.smeltCooldownProbes++; }
         return; }
       const rpc = spec.rpc?.(); if (typeof rpc?.[spec.method] !== 'function') { T.reason = 'waiting_smelt_rpc'; return; }
-      T.pending = { before: state.signature, ackBefore: T.ack, at: Date.now(), ids: state.ids.slice() }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_server_ack'; S.sent++;
-      try { if (key === 'pet') rpc[spec.method]([state.ids]); else rpc[spec.method](state.ids); }
-      catch (e) { T.blocked = { before: state.signature, ids: state.ids.slice(), at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); chainSmelt(key); }
+      // Chunk the RPC batch at 25 ids (native SMELT25 batchSize): one
+      // giant batch is the server-reject class (error 135016, no ACK),
+      // which parked the whole list blocked and made quick smelt look
+      // dead with a full bag (Abigail live 2026-12-26). ACK-chain
+      // drains the remaining chunks; a rejected chunk parks only its
+      // 25 UIDs, the rest still sends via the blocked-remainder path.
+      const batch = state.ids.slice(0, 25), batchSig = JSON.stringify(batch);
+      T.pending = { before: batchSig, ackBefore: T.ack, at: Date.now(), ids: batch.slice() }; T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_server_ack'; S.sent++;
+      try { if (key === 'pet') rpc[spec.method]([batch]); else rpc[spec.method](batch); }
+      catch (e) { T.blocked = { before: batchSig, ids: batch.slice(), at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); chainSmelt(key); }
     }
     __esmLocal341 = runSmelt;
 
@@ -8955,7 +8962,15 @@ export function initialize() {
           }
         };
       },
-      statusLite: () => ({ enabled: S.enabled, reason: S.reason, sent: S.sent, confirmed: S.confirmed }),
+      statusLite: () => ({ enabled: S.enabled, reason: S.reason, sent: S.sent, confirmed: S.confirmed,
+        // Smelt diagnosis for the panel head: reason/ready/held per type
+        // so 'dung luyen nhanh chua duoc' shows its cause live instead
+        // of a silent bag (Abigail 2026-12-26, head had no smelt line).
+        smelt: Object.fromEntries(Object.entries(S.smelt).map(([key, task]) => [key, {
+          reason: task.reason, probeReason: task.probeReason ?? null,
+          readyItems: task.readyItems ?? null, heldItems: task.heldItems ?? 0,
+          pendingItems: task.pending?.ids?.length ?? 0,
+          blockedItems: task.blocked?.ids?.length ?? 0 }])) }),
       status: __captureESMFunction((__esmLocal467 = (() => ({
         enabled: S.enabled, pollMs: redScanMs, workCadenceMs: redScanMs, redDotSnapshotMs: redScanMs, catalogSyncMs: redScanMs, auditRefreshMs: redScanMs, pendingPollMs: 1000, pendingTimerActive: S.pendingTimer !== null, redScanReady,
         redDotControlKeysIgnored: ignoredControlKeys.slice(0, 32),
