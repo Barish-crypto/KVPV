@@ -1234,6 +1234,7 @@ __esmLocal1=activity;
         ' freeze:'+(mf.freeze?'on':'off')+
         ' trueCommon:'+(mf.trueCommon?'yes':'no')+
         ' repeat:'+(mf.entryState?.repeat??'-')+
+        ' socket:'+(mf.socket?(mf.socket.open?'open':'closed'):'?')+
         (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
         (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
         (mf.exitFirst?.landing?' landing:'+mf.exitFirst.landing.map+

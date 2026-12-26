@@ -24,7 +24,7 @@ async function loadCtl({ scope, mission, common, exitImpl,
     userUiUntil = 0, panelLockUntil = 0, panelLockIds, dead = false,
     sceneReason = () => null, stageAuto = null, settleMs = 0, mapTypes = {},
     directImpl = () => true, checkEnter = () => true,
-    entryId = 0, lastTarget = 0 }) {
+    entryId = 0, lastTarget = 0, socket = null }) {
   globalThis.__KVPV_TQ_AUTO_VUOT_SETTLE_MS = settleMs;
   globalThis.__KVPV_AUTO_VUOT_READY_KEY = '';
   globalThis.__KVPV_AUTO_VUOT_READY_AT = 0;
@@ -56,6 +56,7 @@ async function loadCtl({ scope, mission, common, exitImpl,
       checkEnterScene: (a, b) => checkEnter(a, b),
     } } },
   };
+  if (socket) globalThis._v = { ins: socket }; else delete globalThis._v;
   globalThis._C = { _Mn: { _Cn: { currentID: scope.current } } };
   globalThis._ft = { _h$: { ins: { getCfgByLv: () => [2011, 0, 3] } },
     _po: { ins: { getCfgById: id => [0,0,0,0,0,0,0,mapTypes[id]||0] } } };
@@ -1052,4 +1053,74 @@ test('source pins: freeze, trueCommon, repeat reset, head fields', () => {
   assert.match(src43, /freeze:/);
   assert.match(src43, /trueCommon:/);
   assert.match(src43, /repeat:/);
+});
+
+/* Live 2026-12-26 08:35-08:37: build 3f278638091b freeze:on
+ * trueCommon:no repeat:- exit_throttle/native_throttled, give-up
+ * exit_first_timeout:exit_first_denied:error:WebSocket not open,
+ * att 0 exit 0. Native exit send threw on closed socket, charged
+ * failed-exit, throttle ate window. */
+test('socket closed: wait + bounded reconnect, no budget, exit after open', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const socket = { readyState: 3, reconnects: 0,
+      reconnect() { this.reconnects++; } };
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2999, proof: null },
+      mission: false, common: true, mapTypes: { 2999: 35 }, socket,
+      exitImpl: ({ scene, util, setMap }) => {
+        scene.isInMission = false; util.isCommonScene = true; setMap(1001);
+        return { ok: true, reason: 'requested' }; },
+    });
+    ctl.start({ manual: true });
+    assert.match(ctl.status().reason,
+      /manual_tq_exit_first_waiting:socket_closed:3:reconnect_sent/);
+    assert.equal(socket.reconnects, 1);
+    assert.equal(ctl.status().manualForce.exitFirst.count, 0,
+      'socket wait eats no failed-exit budget');
+    assert.equal(ctl.status().manualForce.socket.open, false);
+    now += 4000; tick();
+    assert.equal(socket.reconnects, 1, 'reconnect spaced 10s, not per tick');
+    now += 7000; tick();
+    assert.equal(socket.reconnects, 2, 'bounded reconnect retry in window');
+    socket.readyState = 1; tick();
+    assert.deepEqual(order.filter(x => x.startsWith('exit:')),
+      ['exit:tq_manual_force_exit_first'], 'exit sends once socket open');
+    assert.equal(ctl.status().manualForce.socket.open, true);
+    tick();
+    assert.deepEqual(order.filter(x => x === 'challenge'), ['challenge'],
+      'press after exit lands true-common');
+  } finally { Date.now = realNow; }
+});
+
+test('exit throws WebSocket not open: waiting, no budget eaten', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const socket = { readyState: 1, reconnects: 0,
+      reconnect() { this.reconnects++; this.readyState = 0; } };
+    let exits = 0;
+    const { ctl, tick } = await loadCtl({
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2999, proof: null },
+      mission: false, common: true, mapTypes: { 2999: 35 }, socket,
+      exitImpl: ({ scene, util, setMap }) => {
+        exits++;
+        if (exits === 1) { socket.readyState = 3;
+          return { ok: false, reason: 'error:WebSocket not open' }; }
+        scene.isInMission = false; util.isCommonScene = true; setMap(1001);
+        return { ok: true, reason: 'requested' }; },
+    });
+    ctl.start({ manual: true });
+    assert.match(ctl.status().reason, /socket_closed:3/);
+    assert.equal(ctl.status().manualForce.exitFirst.count, 0);
+    assert.equal(socket.reconnects, 1, 'reconnect triggered by send failure');
+    socket.readyState = 1; now += 4000; tick();
+    assert.equal(ctl.status().manualForce.exitFirst.sent, 1);
+  } finally { Date.now = realNow; }
+});
+
+test('source pin: panel head shows socket state', () => {
+  const brain43 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
+  assert.match(brain43, /socket:'\+\(mf\.socket\?\(mf\.socket\.open\?'open':'closed'\)/,
+    'head socket:open/closed');
 });

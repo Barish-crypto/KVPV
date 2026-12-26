@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -460,6 +460,30 @@ export function initialize(){
         (lastTarget>0&&lastTarget!==live&&
          (entry===lastTarget||!entry))?lastTarget:null};
   }
+  // Live 2026-12-26 08:35-08:37: freeze on, trueCommon no, exit
+  // rqEtScene(0,1) threw 'WebSocket not open' (native net send on a
+  // closed socket W._v.ins), charged as a failed exit, throttle ate
+  // the 120s window, give-up att 0 exit 0. 00-bot-manager reconnect
+  // waits 20s closed + 60s cooldown -- too slow inside this window.
+  // Manual rank-1 waits for socket open instead: bounded native
+  // reconnect() every 10s, no failed-exit budget, reason names the
+  // socket state; window expiry give-up carries it as cause.
+  function socketState(){
+    let rs=null;try{rs=W._v?.ins?.readyState??null;}catch(_){}
+    return {readyState:rs,open:rs===1,
+      reconnects:autoVuot.manualSocketReconnects};}
+  function socketWait(){
+    const st=socketState();
+    if(st.readyState===null||st.open)return false;
+    const now=Date.now();let sent=false;
+    if(now-autoVuot.manualSocketReconnectAt>=10000){
+      autoVuot.manualSocketReconnectAt=now;
+      try{if(typeof W._v?.ins?.reconnect==='function'){
+        W._v.ins.reconnect();autoVuot.manualSocketReconnects++;sent=true;}}catch(_){}}
+    autoVuot.lastReason='manual_tq_exit_first_waiting:socket_closed:'+
+      st.readyState+(sent?':reconnect_sent':'');
+    autoVuot.manualLastDeny=autoVuot.lastReason;
+    return true;}
   function trueCommon(scope){
     const st=entryState(scope);
     return st.live>0&&st.common&&!st.mission&&
@@ -576,6 +600,7 @@ export function initialize(){
     if(W.KVPV_ENTRY_POLICY?.manual===true){autoVuot.lastReason='manual_tq_exit_first_denied:manual_entry_policy';return true;}
     const uiBlock=userUiBlockReason(true);
     if(uiBlock){autoVuot.lastReason='manual_tq_exit_first_denied:'+uiBlock;return true;}
+    if(socketWait())return true;
     const now=Date.now(),ex=autoVuot.manualExit;
     const cur=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
     // Live 2026-12-26 07:40-07:41 chain: waiting_user_panel ->
@@ -651,6 +676,14 @@ export function initialize(){
     const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('tq_manual_force_exit_first',{tqManualForce:true});
     if(exit?.ok===true){ex.awaitingSince=now;ex.sent=(ex.sent||0)+1;
       autoVuot.lastReason=forced?'manual_tq_retry_exit_first_sent':'manual_tq_exit_first_sent';}
+    else if(/WebSocket not open/.test(String(exit?.reason||''))){
+      // Socket died between the state check and the native send:
+      // nothing was sent, same wait as socketWait, no budget eaten.
+      ex.awaitingSince=0;ex.lastAt=0;
+      autoVuot.manualSocketReconnectAt=0;socketWait();
+      if(!/socket_closed/.test(autoVuot.lastReason)){
+        autoVuot.lastReason='manual_tq_exit_first_waiting:socket_closed:error';
+        autoVuot.manualLastDeny=autoVuot.lastReason;}}
     else if(exit?.reason==='native_throttled'){
       // Native rqEtScene pending gate (500ms/3s/20s in-flight) dropped
       // the request: nothing was sent, so it must not eat the failed-
@@ -1188,6 +1221,7 @@ export function initialize(){
           autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;autoVuot.manualDirectLastAt=0;
           autoVuot.manualDirectArgs='';autoVuot.manualDirectRefreshed=false;
           autoVuot.manualDirectResets=0;autoVuot.manualEntryResetAt=0;
+          autoVuot.manualSocketReconnects=0;autoVuot.manualSocketReconnectAt=0;
           autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.manualPanelPreempt='';
@@ -1243,7 +1277,7 @@ export function initialize(){
           directResets:autoVuot.manualDirectResets,
           freeze:Date.now()<autoVuot.manualForceUntil,
           trueCommon:trueCommon(),
-          entryState:entryState(),
+          entryState:entryState(),socket:socketState(),
           lastDeny:autoVuot.manualLastDeny||null,
           scenePreempt:autoVuot.manualScenePreempt||null,
           stagePreempt:autoVuot.manualStagePreempt||null,
