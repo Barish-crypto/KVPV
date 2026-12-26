@@ -22,9 +22,9 @@ test('thin farm spot for two slices moves the anchor', () => {
 });
 
 test('pending tower entry unconfirmed for 30s escalates to re-press', () => {
-  assert.match(tower, /if\(!insideFar&&autoVuot\.loop\.pendingEntryAt&&Date\.now\(\)-autoVuot\.loop\.pendingEntryAt>=30000\)\{/);
+  assert.match(tower, /if\(!verifiedInsideTQ\(scope\)&&autoVuot\.loop\.pendingEntryAt&&Date\.now\(\)-autoVuot\.loop\.pendingEntryAt>=30000\)\{/);
   assert.match(tower, /autoVuot\.loop\.entryTimeouts\+\+;/);
-  assert.match(tower, /autoVuot\.lastReason='entry_pending_timeout';/);
+  assert.match(tower, /entry_pending_timeout:entry_rejected_give_up/);
 });
 
 test('boss mismatch for 30s adopts actual level, manual override kept', () => {

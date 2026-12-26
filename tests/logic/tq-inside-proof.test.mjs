@@ -150,8 +150,12 @@ async function loadTqControl(scope) {
   globalThis.KVPV_SKILL_PACKAGE = { applyToScope: () => ({ applied: true }) };
   globalThis.KVPV_MODE = { armTianQuan() {}, stop() {},
     status: () => ({ mode: 'ON' }) };
-  globalThis.KVPV_V1 = { timers: { setInterval: () => 1,
+  let tickCb = null;
+  globalThis.KVPV_V1 = { timers: { setInterval: cb => { tickCb = cb; return 1; },
     clearInterval: () => {} } };
+  globalThis.KVPV_SCENE_ENTRY_GUARD = { exit: () => {
+    globalThis._Ba._$a._yo.ins.isInMission = false;
+    return { ok: true, reason: 'requested' }; } };
   globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () =>
     ({ allow: true, decision: 'clear', reason: 'tu_vuot_stack_ready', blocking: [] }) };
   globalThis.KVPV = { core: { scene: { reason: () => null,
@@ -160,14 +164,18 @@ async function loadTqControl(scope) {
     { model.auto = on; return { ok: true }; } };
   const mod = await loadMod('11-auto-tianquan.mjs');
   mod.initialize();
-  return { ctl: globalThis.KVPV_TQ_AUTO_CONTROL, direct: () => direct };
+  return { ctl: globalThis.KVPV_TQ_AUTO_CONTROL, direct: () => direct,
+    tick: () => tickCb && tickCb() };
 }
 
 test('manual click 3/3 on misclassified boss map forces entry press', async () => {
-  const { ctl, direct } = await loadTqControl(
+  const { ctl, direct, tick } = await loadTqControl(
     { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null });
   ctl.start({ manual: true });
-  assert.equal(direct(), 1, 'challenge pressed instead of maintain no-op');
+  assert.equal(direct(), 0, 'no challenge press while still in mission');
+  assert.match(ctl.status().reason, /manual_tq_exit_first_sent/);
+  tick();
+  assert.equal(direct(), 1, 'challenge pressed after exit-first');
   assert.equal(ctl.status().verifiedInside, false);
   assert.equal(ctl.status().manualForce.attempts, 1);
   assert.match(ctl.status().reason, /manual_tq_force_entry/);
