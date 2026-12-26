@@ -176,6 +176,7 @@ async function loadTqControl(scope) {
     clearInterval: () => {} } };
   globalThis.KVPV_SCENE_ENTRY_GUARD = { exit: () => {
     globalThis._Ba._$a._yo.ins.isInMission = false;
+    globalThis._C._Mn._Cn.currentID = 1002;
     return { ok: true, reason: 'requested' }; } };
   globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () =>
     ({ allow: true, decision: 'clear', reason: 'tu_vuot_stack_ready', blocking: [] }) };
@@ -209,4 +210,36 @@ test('manual click verifiably inside real TQ does not re-enter spam', async () =
   assert.equal(direct(), 0, 'no direct entry challenge inside real TQ');
   assert.equal(ctl.status().verifiedInside, true);
   assert.equal(ctl.status().manualForce.active, false);
+});
+
+/* Live 2026-12-26 10:01: direct landed 2994/t0/mission/common, no
+ * proof fired, pending rejected still_foreign, give-up on the
+ * stage-cycle map. Type-0 outer map + stage boss + consumed stack
+ * is inside; full stack is not; pending entry landing in mission
+ * on 2994 (intoSce still cfg 2011) is entry provenance. */
+test('type-0 stage-cycle map: boss+wave proves, full stack does not, pending entry proves', async () => {
+  const boss = (g, role) => {
+    g._C._Mn._Cn.currentID = 2994;
+    g._Ba._$a._yo.ins.intoSce = [2994];
+    g._ft._po.ins.getCfgById = id => [id, 'Map', 0, 0, 0, 0, 0, 0];
+    role.getComponent = () => ({ target: { isValid: true,
+      property: { get: k => ({ type: 1, occ: 777, hp: [100] })[k] } } });
+  };
+  let api = await loadTqScope((g, role) => {
+    boss(g, role); g._Ba._Co._Mo.ins.curWare = 2; });
+  assert.equal(api.status().inside, true, 'type0+mission+stage boss+wave<needed');
+  assert.equal(api.status().proof, 'stage_boss');
+
+  api = await loadTqScope(boss); // curWare 3/3 full stack
+  assert.equal(api.status().inside, false, 'full-stack type0 generic stage');
+  assert.equal(api.status().proof, null);
+
+  api = await loadTqScope(g => {
+    g._C._Mn._Cn.currentID = 2994;
+    g._Ba._$a._yo.ins.intoSce = [2011];
+    g._ft._po.ins.getCfgById = id => [id, 'Map', 0, 0, 0, 0, 0, 0];
+    g.__KVPV_TQ_ENTRY_PENDING_UNTIL = Date.now() + 30000;
+  });
+  assert.equal(api.status().inside, true, 'pending direct landing 2994 mission');
+  assert.equal(api.status().proof, 'entry_press');
 });

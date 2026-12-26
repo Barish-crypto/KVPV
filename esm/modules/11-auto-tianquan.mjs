@@ -254,6 +254,14 @@ export function initialize(){
     // the 120s window (live 2026-12-26 07:39). Event/activity/
     // manual-off holders still deny and retry/give up with holder.
     const manualEntry=Date.now()<autoVuot.manualForceUntil;
+    // Native auto setter only challenges on the false->true transition
+    // at curWare===needed (03 tuVuotIdle refuses when auto already on).
+    // A stale auto=true from an earlier press/direct made every retry
+    // press a same-value no-op. Entry press clears first, then writes
+    // true: a real transition, plus the direct challenge below.
+    if(entry&&m.auto===true){
+      try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,
+        {priority:60,ttlMs:30000,preemptSystemExit:manualEntry});}catch(_){}}
     const press=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,
       {priority:60,ttlMs:30000,force:true,preemptSystemExit:manualEntry});
     if(press?.ok!==true){scene?.release?.('stage');autoVuot.lastReason=press?.reason??'native_write_error';return false;}
@@ -484,10 +492,19 @@ export function initialize(){
       st.readyState+(sent?':reconnect_sent':'');
     autoVuot.manualLastDeny=autoVuot.lastReason;
     return true;}
+  // Live 2026-12-26 10:01 build 60a0814097d3: landing 2994/common,
+  // futile 2994, trueCommon yes, give-up
+  // still_foreign_instance:2994/t0/mission/common. 2990-2999 are the
+  // stage-cycle maps (00-far-scope: default common cycle, not TQ
+  // instances); cfg type reads 0 there, so type!==35/135 alone called
+  // 2994 verified true-common and press/direct challenged from a
+  // mission scene the client refuses. Stage-cycle maps are never a
+  // press origin, whatever type reads.
+  function stageCycleMap(id){return id>=2990&&id<=2999;}
   function trueCommon(scope){
     const st=entryState(scope);
     return st.live>0&&st.common&&!st.mission&&
-      st.type!==35&&st.type!==135;
+      st.type!==35&&st.type!==135&&!stageCycleMap(st.live);
   }
   function repeatEntry(mapId,scope){
     if(!(mapId>0))return false;
@@ -575,7 +592,17 @@ export function initialize(){
       if((cond==='no_verified_entry'||
           cond.startsWith('still_foreign_instance')||
           cond.startsWith('landed_stage_unverified'))&&
-         !autoVuot.manualDirectTried){
+         (!autoVuot.manualDirectTried||stageCycleMap(cur))){
+        // Reject landed on a stage-cycle map (2994/t0/mission/common
+        // live 10:01): press from there is refused and exit proved
+        // futile, so re-arm direct from this futile stage map instead
+        // of another press/exit cycle. Bounded by attempts<3 above;
+        // repeat-state reset re-arms with it.
+        if(stageCycleMap(cur)){
+          autoVuot.manualExit.futileMap=cur;
+          autoVuot.manualDirectTried=false;
+          autoVuot.manualDirectResets=0;
+          autoVuot.manualDirectRejects=0;}
         autoVuot.manualRetryExitFirst=false;
         autoVuot.manualDirectNext=true;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_direct_entry:'+cur;
@@ -689,7 +716,7 @@ export function initialize(){
       // state resets by reentering it, see enterFromCommon),
       // bounded by the 3-attempt / 3-reject direct bounds.
       const futileType=mapType(ex.fromMap);
-      if(cur===ex.fromMap&&(futileType===35||futileType===135)&&
+      if(cur===ex.fromMap&&(futileType===35||futileType===135||stageCycleMap(ex.fromMap))&&
          autoVuot.manualForceAttempts<3&&autoVuot.manualDirectRejects<3){
         ex.futileMap=ex.fromMap;
         ex.landing={map:ex.fromMap,
@@ -994,7 +1021,7 @@ export function initialize(){
       // still_foreign_instance_give_up, no map named).
       const es=entryState(scope);
       manualPressRejected(
-        (es.type===35||es.type===135||
+        (es.type===35||es.type===135||stageCycleMap(es.live)||
          (String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true))
           ?'landed_stage_unverified:'+es.live+'/t'+es.type
           :foreignInstance()

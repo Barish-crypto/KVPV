@@ -125,7 +125,8 @@ export function initialize(){
     const waveNow=Number(model?.curWare),neededNow=Number(stageCfg?.[2]);
     const waveInStage=Number.isFinite(waveNow)&&Number.isFinite(neededNow)&&
       neededNow>0&&waveNow<neededNow;
-    if(mission&&owned&&stageBossMatches&&type===35&&sceneNow===35&&
+    if(mission&&owned&&stageBossMatches&&
+       ((type===35&&sceneNow===35)||type===0)&&
        (waveInStage||confirmedMap===current)&&
        Number.isFinite(current)&&current>0){
       lastStageProof={map:current,actor:actorNow,occ:expectedOcc,at:Date.now()};
@@ -153,8 +154,18 @@ export function initialize(){
     // mission never prove inside.
     const commonScene=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
     const entryAgrees=entry>0&&entry===current;
+    // Live 2026-12-26 10:01: direct landed 2994/t0/mission/common,
+    // no proof ever fired (type35/scene35/!common all false there),
+    // pending rejected still_foreign and the window gave up on the
+    // stage-cycle map itself. Our own pending entry landing in
+    // mission on a 2990-2999 stage-cycle map is entry provenance;
+    // mission+stage-boss on a type-0 outer map (comment above) is
+    // stage-boss proof once the stack is consumed (wave<needed),
+    // never at full stack where generic stages reuse the occ.
+    const stageCycle=current>=2990&&current<=2999;
     const entryProvenance=Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0)&&
-      type===35&&sceneNow===35&&mission&&!commonScene;
+      mission&&((type===35&&sceneNow===35&&!commonScene)||
+        (type===0&&stageCycle));
     // Live 2026-12-26 07:32 lava boss map and 07:34 tower stage
     // 10103 both read inside TQ. A stage-boss occ template is reused
     // by generic bosses/stages, so mission+occ alone -- even type-35
@@ -163,18 +174,23 @@ export function initialize(){
     // curWare is below needed, or the map was already confirmed by
     // our entry press / an earlier in-stage wave. A first sighting
     // at full stack on a generic stage must not latch confirmedMap.
-    const missionStageBoss=mission&&stageBossMatches&&type===35&&sceneNow===35&&
+    const missionStageBoss=mission&&stageBossMatches&&
+      ((type===35&&sceneNow===35)||type===0)&&
       (waveInStage||confirmedMap===current);
-    if(entryAgrees&&(missionStageBoss||entryProvenance))confirmedMap=current;
+    // Direct rqEtScene(2011,1) leaves intoSce at the cfg scene 2011
+    // while the instance map is 299x: entry provenance agrees via
+    // the cfg map, not only entry===current.
+    const entryOk=entryAgrees||(entryProvenance&&expected>0&&entry===expected);
+    if(entryOk&&(missionStageBoss||entryProvenance))confirmedMap=current;
     const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||briefNativeGap;
     const stageCfgMap=expected>0&&current===expected&&!commonScene&&
       (waveInStage||entryProvenance);
-    const proof=!entryAgrees?null:missionStageBoss?'stage_boss':
+    const proof=!entryOk?null:missionStageBoss?'stage_boss':
       entryProvenance?'entry_press':
       (mission&&confirmedMap===current)?'confirmed_map':
       briefNativeGap?'native_gap':
       stageCfgMap?'stage_cfg_map':null;
-    const proven=Number.isFinite(current)&&current>0&&entryAgrees&&
+    const proven=Number.isFinite(current)&&current>0&&entryOk&&
       (nativeStage||entryProvenance||stageCfgMap);
 
     const stamp=Date.now();
@@ -183,7 +199,7 @@ export function initialize(){
     // the 8s grace, but never forever -- proof lost for over a minute on
     // the same map means the stage really ended (full-automation baseline:
     // a stuck "inside" latch must self-recover without a human).
-    const stickyInside=!proven&&owned&&entryAgrees&&type===35&&current>0&&current===insideMap&&
+    const stickyInside=!proven&&owned&&entryAgrees&&(type===35||(type===0&&stageCycle))&&current>0&&current===insideMap&&
       (stamp-insideAt<=INSIDE_GRACE_MS||
        (!commonScene&&stamp-insideAt<=60000));
     const inside=proven||stickyInside;

@@ -345,7 +345,8 @@ __esmLocal5=truTien;
     // match alone on a common map is not TQ proof either. A common map
     // counts as TQ only with mission AND stage boss together.
     const defaultCommonStage=commonSceneFar()===true&&
-      !(st?.mission===true&&st?.stageBossMatches===true);
+      !(st?.mission===true&&st?.stageBossMatches===true)&&
+      st?.proof!=='entry_press';
     if(st?.inside&&!defaultCommonStage)return {...st,inside:true,kind:STAGE_KIND};
     const ex=expedition(ctx);if(ex.inside)return {...ex,kind:'EXPEDITION'};
     // Nothing resolved. Report which far-ring map is physically live so callers

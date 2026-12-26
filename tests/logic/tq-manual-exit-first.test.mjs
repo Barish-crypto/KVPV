@@ -112,8 +112,8 @@ test('manual 3/3 from boss instance: exit-first, then press in same window', asy
   const { ctl, order, tick } = await loadCtl({
     scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
     mission: true, common: false,
-    exitImpl: ({ scene, util }) => {
-      scene.isInMission = false; util.isCommonScene = true;
+    exitImpl: ({ scene, util, setMap }) => {
+      scene.isInMission = false; util.isCommonScene = true; setMap(1002);
       return { ok: true, reason: 'requested' };
     },
   });
@@ -205,7 +205,7 @@ test('exit denied: bounded 3 exits, no press, give up no native panel', async ()
     delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
-test('exit sent but map never changes: waiting reason names condition, 3 failed exits give up', async () => {
+test('exit sent but map never changes on stage-cycle: futile arms direct', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
@@ -223,14 +223,13 @@ test('exit sent but map never changes: waiting reason names condition, 3 failed 
       'waiting names what it waits for');
     assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
       'no exit spam while awaiting map change');
-    for (let i = 0; i < 3; i++) { now += 11000; tick(); }
-    assert.equal(order.filter(x => x.startsWith('exit:')).length, 3,
-      'retry after each 10s no-map-change failure, bounded 3');
-    assert.equal(ctl.status().manualForce.active, false, 'exit timeout gives up');
+    now += 11000; tick();
+    assert.equal(order.filter(x => x.startsWith('exit:')).length, 1,
+      'one futile exit on stage-cycle map, no exit spam');
+    assert.ok(order.includes('direct:2011,1'),
+      'futile stage-cycle exit arms direct entry same tick');
+    assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2998);
     assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
-    assert.match(ctl.status().reason,
-      /manual_tq_exit_first_timeout_give_up:manual_tq_exit_first_no_map_change:2998/);
-    assert.equal(order.filter(x => x === 'challenge').length, 0);
   } finally { Date.now = realNow; }
 });
 
@@ -255,8 +254,8 @@ test('alive + recent-input window (own click): manual exit-first passes', async 
     scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
     mission: true, common: false,
     userUiUntil: Date.now() + 60000,
-    exitImpl: ({ scene, util }) => {
-      scene.isInMission = false; util.isCommonScene = true;
+    exitImpl: ({ scene, util, setMap }) => {
+      scene.isInMission = false; util.isCommonScene = true; setMap(1002);
       return { ok: true, reason: 'requested' };
     },
   });
@@ -294,8 +293,8 @@ test('panel-lock renewing continuously: explicit click preempts at once, ids nam
     mission: true, common: false,
     userUiUntil: Date.now() + 60000,
     panelLockUntil: Date.now() + 60000, panelLockIds: '903,904',
-    exitImpl: ({ scene, util }) => {
-      scene.isInMission = false; util.isCommonScene = true;
+    exitImpl: ({ scene, util, setMap }) => {
+      scene.isInMission = false; util.isCommonScene = true; setMap(1002);
       return { ok: true, reason: 'requested' };
     },
   });
@@ -393,8 +392,8 @@ test('panel-lock stale grace (panel closed): manual exit-first passes at once', 
     scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
     mission: true, common: false,
     panelLockUntil: Date.now() + 60000, panelLockIds: '',
-    exitImpl: ({ scene, util }) => {
-      scene.isInMission = false; util.isCommonScene = true;
+    exitImpl: ({ scene, util, setMap }) => {
+      scene.isInMission = false; util.isCommonScene = true; setMap(1002);
       return { ok: true, reason: 'requested' };
     },
   });
@@ -415,9 +414,9 @@ test('re-click after give-up under renewing panel-lock: crosses at once, no re-w
       scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
       mission: true, common: false,
       panelLockUntil: now + 600000, panelLockIds: '903',
-      exitImpl: ({ scene, util }) => {
+      exitImpl: ({ scene, util, setMap }) => {
         if (!exitOk) return { ok: false, reason: 'native_denied' };
-        scene.isInMission = false; util.isCommonScene = true;
+        scene.isInMission = false; util.isCommonScene = true; setMap(1002);
         return { ok: true, reason: 'requested' };
       },
     });
@@ -872,7 +871,7 @@ test('direct entry false x3: no attempt eaten, retry exit-first no panel', async
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
     const { ctl, order, tick } = await loadCtl({
-      scope: { kind: 'COMMON', inside: false, current: 2996, proof: null },
+      scope: { kind: 'COMMON', inside: false, current: 1006, proof: null },
       mission: false, common: true,
       directImpl: () => false,
       exitImpl: ({ setMap }) => { setMap(1002); return { ok: true }; },
@@ -929,7 +928,7 @@ test('event holder blocks direct entry: no rqEtScene sent', async () => {
   try {
     let holder = null;
     const { ctl, order, tick } = await loadCtl({
-      scope: { kind: 'COMMON', inside: false, current: 2996, proof: null },
+      scope: { kind: 'COMMON', inside: false, current: 1006, proof: null },
       mission: false, common: true,
       sceneReason: () => holder,
       exitImpl: () => ({ ok: true, reason: 'requested' }),
@@ -1309,4 +1308,49 @@ test('range 300-310 restored in panel, native panel disabled (Abigail 09:27+09:5
     'fc46 open blocked centrally');
   assert.doesNotMatch(scene02, /TQ_NATIVE_PANEL_CLICK/,
     'no native panel click exempt left');
+});
+
+/* Live 2026-12-26 10:01 build 60a0814097d3: nativePanel disabled/closed,
+ * press->exit->direct 2011:1->retry, landing 2994/common futile 2994
+ * trueCommon yes, give-up still_foreign_instance:2994/t0/mission/common.
+ * Stage-cycle map with cfg type 0 is never true-common; reject there
+ * re-arms direct from the futile stage map, no panel, no press. */
+test('live chain 2994/t0/mission/common: reject re-arms direct, not press', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 1007, proof: null },
+      mission: false, common: true,
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    ctl.start({ manual: true });
+    assert.deepEqual(order, ['challenge'], 'press from true-common 1007');
+    globalThis._C._Mn._Cn.currentID = 2994;
+    globalThis._Ba._$a._yo.ins.isInMission = true;
+    now += 11000; tick();
+    assert.ok(order.includes('direct:2011,1'),
+      'direct re-armed from futile stage-cycle map');
+    assert.match(ctl.status().reason,
+      /manual_tq_direct_entry_sent:2011:1:from_futile_stage:2994/);
+    assert.equal(ctl.status().manualForce.trueCommon, false,
+      '2994/t0 is not verified true-common');
+    assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2994);
+    assert.equal(ctl.status().manualForce.nativePanel.disabled, true);
+  } finally { Date.now = realNow; }
+});
+
+test('entry press with stale auto=true: clear then write, real transition', async () => {
+  const writes = [];
+  const { ctl, order, model } = await loadCtl({
+    scope: { kind: 'COMMON', inside: false, current: 1007, proof: null },
+    mission: false, common: true,
+    stageAuto: { request: (m, owner, on) => {
+      writes.push(on); model.auto = on; return { ok: true }; } },
+    exitImpl: () => ({ ok: true, reason: 'requested' }),
+  });
+  model.auto = true; // stale latch from earlier press/direct
+  ctl.start({ manual: true });
+  assert.deepEqual(writes, [false, true],
+    'false->true transition fires native challenge setter');
+  assert.deepEqual(order, ['challenge']);
 });
