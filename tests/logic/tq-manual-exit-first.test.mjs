@@ -91,6 +91,23 @@ async function loadCtl({ scope, mission, common, exitImpl,
     tick: () => tickCb && tickCb() };
 }
 
+function mockNativePanel() {
+  let panelOpen = false; const panelOrder = [];
+  const btn = { label: 'Thử thách', visible: true,
+    event: () => panelOrder.push('click:challenge') };
+  const claimBtn = { label: 'Nhận thưởng', visible: true,
+    event: () => panelOrder.push('click:claim') };
+  globalThis._Sa = { getWindowCfgByFcId: fc => fc === 46 ? [612] : null };
+  globalThis._j = { ins: {
+    isOpened: id => id === 612 && panelOpen,
+    openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
+    getPanelById: id => id === 612 && panelOpen
+      ? { _children: [claimBtn, { _children: [btn] }] } : null,
+    close: () => { panelOpen = false; },
+  } };
+  return panelOrder;
+}
+
 test('manual 3/3 from boss instance: exit-first, then press in same window', async () => {
   const { ctl, order, tick } = await loadCtl({
     scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
@@ -186,11 +203,12 @@ test('common press rejected: direct, exit-first, bounded 3, then native panel fl
   } finally { Date.now = realNow; }
 });
 
-test('exit denied: bounded 3 exits, no press, give up with reason', async () => {
+test('exit denied: bounded 3 exits, no press, native panel armed', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
   try {
+    const panelOrder = mockNativePanel();
     const { ctl, order, tick } = await loadCtl({
       scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
       mission: true, common: false,
@@ -202,12 +220,18 @@ test('exit denied: bounded 3 exits, no press, give up with reason', async () => 
     assert.equal(order.filter(x => x.startsWith('exit:')).length, 3);
     assert.equal(order.filter(x => x === 'challenge').length, 0,
       'never presses challenge from inside the instance');
-    assert.equal(ctl.status().manualForce.active, false);
-    assert.match(ctl.status().manualForce.giveUpReason, /manual_tq_exit_first_timeout_give_up/);
+    // Live 2026-12-26 08:51-08:52 att 1 direct 1/3 exit timeout
+    // no_map_change:2992 give-up, nativePanel 0/0/- never tried.
+    // Exit timeout arms the panel instead of giving up.
+    assert.equal(ctl.status().manualForce.active, true, 'fresh panel window');
+    assert.equal(ctl.status().manualForce.nativePanel.next, true);
+    assert.deepEqual(panelOrder, ['open:46']);
+    assert.match(ctl.status().reason, /manual_tq_native_panel_open_sent:46/);
+    delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
 
-test('exit sent but map never changes: waiting reason names condition, 3 failed exits give up', async () => {
+test('exit sent but map never changes: waiting reason names condition, 3 failed exits arm native panel', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
@@ -228,9 +252,11 @@ test('exit sent but map never changes: waiting reason names condition, 3 failed 
     for (let i = 0; i < 3; i++) { now += 11000; tick(); }
     assert.equal(order.filter(x => x.startsWith('exit:')).length, 3,
       'retry after each 10s no-map-change failure, bounded 3');
-    assert.equal(ctl.status().manualForce.active, false);
-    assert.match(ctl.status().manualForce.giveUpReason,
-      /manual_tq_exit_first_timeout_give_up/);
+    assert.equal(ctl.status().manualForce.active, true,
+      'exit timeout arms native panel, not give-up');
+    assert.equal(ctl.status().manualForce.nativePanel.next, true);
+    assert.match(ctl.status().reason,
+      /manual_tq_exit_first_timeout_give_up:manual_tq_exit_first_no_map_change:2998_retry_native_panel/);
     assert.equal(order.filter(x => x === 'challenge').length, 0);
   } finally { Date.now = realNow; }
 });
@@ -428,9 +454,16 @@ test('re-click after give-up under renewing panel-lock: crosses at once, no re-w
       globalThis.__KVPV_PANEL_LOCK_UNTIL = now + 600000; // 01 renews
       tick();
     }
+    // Exit timeout arms native panel once; with no panel manager
+    // the fresh window expires and only then gives up for real.
+    assert.equal(ctl.status().manualForce.active, true, 'panel armed');
+    assert.equal(ctl.status().manualForce.nativePanel.next, true);
+    now += 121000;
+    globalThis.__KVPV_PANEL_LOCK_UNTIL = now + 600000;
+    tick();
     assert.equal(ctl.status().manualForce.active, false, 'gave up');
     assert.match(ctl.status().manualForce.giveUpReason,
-      /manual_tq_exit_first_timeout_give_up:manual_tq_exit_first_denied:native_denied/,
+      /manual_tq_force_window_expired:manual_tq_native_panel_denied:no_openByActionId/,
       'give-up names the last real cause');
     exitOk = true;
     globalThis.__KVPV_PANEL_LOCK_UNTIL = now + 600000;
@@ -867,7 +900,7 @@ test('direct entry lands verified TQ: confirmed, att kept', async () => {
   } finally { Date.now = realNow; }
 });
 
-test('direct entry false x3: no attempt eaten, routes exit-first', async () => {
+test('direct entry false x3: no attempt eaten, native panel armed', async () => {
   const realNow = Date.now; let now = realNow(); Date.now = () => now;
   try {
     const { ctl, order, tick } = await loadCtl({
@@ -889,9 +922,47 @@ test('direct entry false x3: no attempt eaten, routes exit-first', async () => {
     assert.equal(ctl.status().manualForce.attempts, 1,
       'false direct sends nothing, eats no attempt');
     assert.equal(ctl.status().manualForce.directRejects, 3);
+    assert.equal(ctl.status().manualForce.nativePanel.next, true,
+      'direct rejects exhausted arms native panel before give-up');
+    const panelOrder = mockNativePanel();
     tick();
-    assert.ok(order.includes('exit:tq_manual_force_exit_first'),
-      'bounded direct rejects fall back to exit-first');
+    assert.deepEqual(panelOrder, ['open:46'],
+      'panel opens next tick, no exit-first burn');
+    assert.match(ctl.status().reason, /manual_tq_native_panel_open_sent:46/);
+    delete globalThis._j; delete globalThis._Sa;
+  } finally { Date.now = realNow; }
+});
+
+/* Live 2026-12-26 08:51-08:52 build eace65ffe481: head
+ * nativePanel:0/0/- trueCommon:no socket:open futile:2992, bấm TQ
+ * awaiting_map_change:2992 -> direct_entry_waiting_retry ->
+ * direct_entry_rejected:2011:1 -> give_up exit_first_timeout:
+ * no_map_change:2992, att 1 exit 5 direct 1/3. Panel only armed
+ * at att 3, window burned before att 3. Direct rejects exhausted
+ * (att 1) must arm panel and open fc46 next tick. */
+test('live chain att1 direct rejects exhausted: native_panel_open_sent:46', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const panelOrder = mockNativePanel();
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 2992, proof: null },
+      mission: false, common: true, mapTypes: { 2992: 135 },
+      directImpl: () => false,
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    ctl.start({ manual: true });
+    now += 11000; tick(); // exit no-change futile -> direct false 1
+    now += 3000; tick(); now += 3000; tick(); // direct false 2, 3
+    assert.equal(ctl.status().manualForce.directRejects, 3);
+    assert.equal(ctl.status().manualForce.nativePanel.next, true);
+    assert.match(ctl.status().reason,
+      /manual_tq_direct_entry_rejected:2011:1_retry_native_panel/);
+    tick();
+    assert.deepEqual(panelOrder, ['open:46']);
+    assert.match(ctl.status().reason, /manual_tq_native_panel_open_sent:46/);
+    assert.equal(ctl.status().manualForce.giveUpReason, null,
+      'no give-up before panel tried');
+    delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
 
@@ -990,9 +1061,12 @@ test('direct native denied: named reject, no send, refresh once, args in status'
     assert.equal(order.filter(x => x === 'refresh').length, 1,
       'refresh once per manual window');
     assert.equal(ctl.status().manualForce.directRejects, 3);
+    assert.equal(ctl.status().manualForce.nativePanel.next, true,
+      'direct native denies exhausted arms native panel');
+    const panelOrder = mockNativePanel();
     tick();
-    assert.ok(order.includes('exit:tq_manual_force_exit_first'),
-      'bounded native denies fall back to exit-first');
+    assert.deepEqual(panelOrder, ['open:46']);
+    delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
 

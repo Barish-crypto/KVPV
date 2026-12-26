@@ -514,6 +514,24 @@ export function initialize(){
     // Linh Lung/Phu Van, so farm map-hopping cannot re-land the
     // actor on a stage map between exit and direct entry.
     W.__KVPV_TQ_MANUAL_FREEZE_UNTIL=autoVuot.manualForceUntil;}
+  // Native panel (fc 46) is the last manual entry path, armed once
+  // per manual window before any real give-up. Live 2026-12-26
+  // 08:51-08:52: att 1 exit 5 direct 1/3 futile 2992, exit timeout
+  // no_map_change give-up with nativePanel 0/0/- -- panel only armed
+  // at att 3, but direct rejects + exit timeout burned the window
+  // before att 3 ever arrived. Every mechanism-exhaustion path
+  // (press rejected att 3, exit timeout/no_map_change, direct
+  // rejects exhausted) arms it here instead of giving up.
+  function armNativePanel(cause){
+    if(autoVuot.manualNativePanelTried)return false;
+    autoVuot.manualNativePanelTried=true;
+    autoVuot.manualNativePanelNext=true;
+    autoVuot.manualRetryExitFirst=false;autoVuot.manualDirectNext=false;
+    autoVuot.manualExit.count=0;autoVuot.manualExit.awaitingSince=0;
+    autoVuot.manualForceUntil=Date.now()+120000;publishManualForce();
+    autoVuot.lastReason=cause+'_retry_native_panel';
+    autoVuot.manualLastDeny=autoVuot.lastReason;
+    return true;}
   // A sent press is not entry. Rejection evidence: landed inside a
   // different far ring, or no verified TQ inside 10s after a manual
   // press (native challenge refused silently in an instance).
@@ -561,19 +579,11 @@ export function initialize(){
         autoVuot.manualRetryExitFirst=true;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_exit_first';
       }
-    }else if(!autoVuot.manualNativePanelTried){
+    }else if(armNativePanel('manual_tq_press_rejected:'+cond)){
       // Live 2026-12-26 08:44-08:47: direct rqEtScene(2011,1) sent
       // 3x rejects 0, att 3 exit 6, give-up no_verified_entry.
       // Challenge press and direct scene entry are both silent
-      // refusals; the untried native path is the player's own:
-      // open the Thien Quan panel (fc 46, 04 thienKiepActionId) and
-      // click its challenge button. Arm that once, fresh window.
-      autoVuot.manualNativePanelTried=true;
-      autoVuot.manualNativePanelNext=true;
-      autoVuot.manualRetryExitFirst=false;autoVuot.manualDirectNext=false;
-      autoVuot.manualForceUntil=Date.now()+120000;publishManualForce();
-      autoVuot.lastReason='manual_tq_press_rejected:'+cond+
-        '_retry_native_panel';
+      // refusals; the untried native path is the player's own panel.
     }else{
       autoVuot.manualForceUntil=0;publishManualForce();
       // No immediate auto re-press after manual give-up.
@@ -698,6 +708,13 @@ export function initialize(){
       // :awaiting_map_change with the real landing unknown).
       autoVuot.manualLastDeny='manual_tq_exit_first_no_map_change:'+ex.fromMap;}
     if(ex.count>=3){
+      // Exit budget exhausted is not give-up yet: arm the native
+      // panel once (live 08:51 att 1 direct 1/3 exit timeout
+      // no_map_change:2992 died here, panel never tried).
+      if(armNativePanel('manual_tq_exit_first_timeout_give_up'+
+         (autoVuot.manualLastDeny?':'+autoVuot.manualLastDeny:''))){
+        __getKVPV9()?.diagnostics?.record?.({type:'tq_manual_exit_first_timeout',exits:ex.count,map:cur,at:now});
+        return true;}
       autoVuot.manualForceUntil=0;ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
       // Give up naming the last real cause (denied:<reason> /
       // landed_foreign / waiting_user_panel:<ids>), not a bare
@@ -899,7 +916,8 @@ export function initialize(){
             autoVuot.manualLastDeny=autoVuot.lastReason;
             if(autoVuot.manualDirectRejects>=3){
               autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-              autoVuot.manualRetryExitFirst=true;}
+              if(!armNativePanel(autoVuot.lastReason))
+                autoVuot.manualRetryExitFirst=true;}
             return false;}
           autoVuot.manualDirectResets++;
           autoVuot.manualEntryResetAt=Date.now();
@@ -915,7 +933,8 @@ export function initialize(){
         autoVuot.manualLastDeny=autoVuot.lastReason;
         if(autoVuot.manualDirectRejects>=3){
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-          autoVuot.manualRetryExitFirst=true;}
+          if(!armNativePanel(autoVuot.lastReason))
+            autoVuot.manualRetryExitFirst=true;}
         return false;}
       // Direct false = nothing sent (native pending gate throttle /
       // arbiter defer). Live 08:15-08:18 direct may have burned its
@@ -949,7 +968,8 @@ export function initialize(){
         autoVuot.manualLastDeny=autoVuot.lastReason;
         if(autoVuot.manualDirectRejects>=3){
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-          autoVuot.manualRetryExitFirst=true;}
+          if(!armNativePanel(autoVuot.lastReason))
+            autoVuot.manualRetryExitFirst=true;}
         return false;
       }
       if(mapId>0&&typeof rpc?.rqEtScene==='function'){
@@ -966,7 +986,8 @@ export function initialize(){
         autoVuot.manualLastDeny=autoVuot.lastReason;
         if(autoVuot.manualDirectRejects>=3){
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
-          autoVuot.manualRetryExitFirst=true;}
+          if(!armNativePanel(autoVuot.lastReason))
+            autoVuot.manualRetryExitFirst=true;}
         return false;
       }
       autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
