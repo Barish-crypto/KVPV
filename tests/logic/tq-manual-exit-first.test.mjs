@@ -1124,3 +1124,74 @@ test('source pin: panel head shows socket state', () => {
   assert.match(brain43, /socket:'\+\(mf\.socket\?\(mf\.socket\.open\?'open':'closed'\)/,
     'head socket:open/closed');
 });
+
+/* Live 2026-12-26 08:39-08:42: build 4ac728987089 socket:open
+ * trueCommon:no repeat:-, exit_first_sent ->
+ * awaiting_map_change:2999 -> give_up no_map_change:2999,
+ * att 0 exit 3 direct 0/0, landing 2999/common/135. Exit from the
+ * stage map never moves it; direct waiting true-common never arms. */
+test('live chain 2999/t135 socket open: exit no_map_change -> direct sent', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const socket = { readyState: 1, reconnect() {} };
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 2999, proof: null },
+      mission: false, common: true, mapTypes: { 2999: 135 }, socket,
+      exitImpl: () => ({ ok: true, reason: 'requested' }), // never moves
+    });
+    ctl.start({ manual: true });
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
+      'exit-first from stage map, no press/direct yet');
+    assert.equal(ctl.status().manualForce.socket.open, true);
+    assert.equal(ctl.status().manualForce.trueCommon, false);
+    now += 11000; tick(); // awaiting timeout, still 2999 -> direct
+    assert.deepEqual(order,
+      ['exit:tq_manual_force_exit_first', 'refresh', 'direct:2011,1'],
+      'futile stage exit arms direct same tick, no second exit');
+    assert.match(ctl.status().reason,
+      /manual_tq_direct_entry_sent:2011:1:from_futile_stage:2999/);
+    assert.equal(ctl.status().manualForce.exitFirst.futileMap, 2999);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.map, 2999);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.type, 135);
+    assert.equal(ctl.status().manualForce.directEntries, 1);
+    assert.equal(ctl.status().manualForce.attempts, 1);
+  } finally { Date.now = realNow; }
+});
+
+test('futile stage + repeat: reset reenters stage map, then direct', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 2999, proof: null },
+      mission: false, common: true, mapTypes: { 2999: 35 },
+      entryId: 2011, lastTarget: 2011,
+      directImpl: a => {
+        if (a === 2999) { // reset reenter clears repeat entry state
+          globalThis._Ba._$a._yo.ins.intoSce = [2999];
+          globalThis._Ba._sst._Cht.inst._hut = 2999;
+        }
+        return true;
+      },
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    ctl.start({ manual: true });
+    now += 11000; tick();
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'direct:2999,1'],
+      'repeat reset reenters futile stage map, no 2011 repeat send');
+    assert.match(ctl.status().reason,
+      /manual_tq_entry_state_reset:2999:repeat:2011/);
+    tick(); // direct owns tick, no exit again on futile map
+    assert.deepEqual(order,
+      ['exit:tq_manual_force_exit_first', 'direct:2999,1', 'refresh',
+       'direct:2011,1']);
+    assert.match(ctl.status().reason,
+      /manual_tq_direct_entry_sent:2011:1:from_futile_stage:2999/);
+  } finally { Date.now = realNow; }
+});
+
+test('source pin: panel head shows futile stage route', () => {
+  const brain43 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
+  assert.match(brain43, /futile:'\+\(mf\.exitFirst\?\.futileMap/,
+    'head futile:<map|->');
+});

@@ -603,6 +603,9 @@ export function initialize(){
     if(socketWait())return true;
     const now=Date.now(),ex=autoVuot.manualExit;
     const cur=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
+    // Direct armed from a futile stage map owns the tick: exit here
+    // already proved it does not move the map (live 08:42 below).
+    if(autoVuot.manualDirectNext&&cur&&ex.futileMap===cur)return false;
     // Live 2026-12-26 07:40-07:41 chain: waiting_user_panel ->
     // stage_auto_held_by_02-scene-exit -> manual_tq_exit_first_waiting
     // -> entry_pending -> manual_tq_exit_first_timeout_give_up, no real
@@ -647,6 +650,31 @@ export function initialize(){
         autoVuot.manualRetryExitFirst=false;
         autoVuot.lastReason='manual_tq_exit_first_no_map_change:'+
           ex.fromMap+'_retry_press';
+        autoVuot.manualLastDeny=autoVuot.lastReason;
+        return false;
+      }
+      // Live 2026-12-26 08:39-08:42: build 4ac728987089 socket:open
+      // trueCommon:no, exit_first_sent -> awaiting_map_change:2999
+      // -> give_up no_map_change:2999, att 0 exit 3 direct 0/0,
+      // landing 2999/common/135. Exit from a stage map the client
+      // calls common (t35/t135) does not move the map, and direct
+      // waiting for a true-common landing that never comes burns
+      // the window on exits. A no-change exit here proves futile:
+      // arm direct entry from this stage map the same tick (repeat
+      // state resets by reentering it, see enterFromCommon),
+      // bounded by the 3-attempt / 3-reject direct bounds.
+      const futileType=mapType(ex.fromMap);
+      if(cur===ex.fromMap&&(futileType===35||futileType===135)&&
+         autoVuot.manualForceAttempts<3&&autoVuot.manualDirectRejects<3){
+        ex.futileMap=ex.fromMap;
+        ex.landing={map:ex.fromMap,
+          mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
+          common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
+          type:futileType,trueCommon:false,at:now};
+        autoVuot.manualRetryExitFirst=false;
+        autoVuot.manualDirectNext=true;
+        autoVuot.lastReason='manual_tq_exit_first_no_map_change:'+
+          ex.fromMap+'_retry_direct_entry';
         autoVuot.manualLastDeny=autoVuot.lastReason;
         return false;
       }
@@ -729,16 +757,22 @@ export function initialize(){
       if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(gate.m._Vit?.[0]);
       // Never direct from a stage map (2999/t35 live repeat refusal):
       // exit-first owns getting to verified true-common, direct
-      // stays armed for the tick that lands there.
-      if(!trueCommon(scope)){
+      // stays armed for the tick that lands there. Exception: an
+      // exit that proved futile on this stage map (no map change,
+      // live 08:42 landing 2999/common/135 att 0 exit 3) -- true-
+      // common never comes, so direct sends from here instead.
+      const futileStage=liveMapId(scope)>0&&
+        autoVuot.manualExit.futileMap===liveMapId(scope);
+      if(!trueCommon(scope)&&!futileStage){
         gate.scene?.release?.('stage');
         autoVuot.manualRetryExitFirst=true;
         autoVuot.lastReason='manual_tq_direct_entry_waiting_true_common:'+
           liveMapId(scope)+'/t'+mapType(liveMapId(scope));
         autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
-      // Repeat entry state on true-common: intoSce/_hut still 2011,
-      // exit 0:1 never cleared it (live 08:28). Reset once per
-      // window by re-entering the current true-common map itself
+      // Repeat entry state: intoSce/_hut still 2011, exit 0:1 never
+      // cleared it (live 08:28). Reset once per window by
+      // re-entering the current map itself (true-common, or the
+      // futile stage map direct now sends from)
       // (02 hold exempts same-map reenter); verify next tick, a
       // still-repeat state is a named bounded reject, not a send
       // into 'mapId:2011 is repeat'.
@@ -830,7 +864,8 @@ export function initialize(){
       autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();
       autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
       autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
-      autoVuot.lastReason='manual_tq_direct_entry_sent:'+autoVuot.manualDirectArgs;
+      autoVuot.lastReason='manual_tq_direct_entry_sent:'+autoVuot.manualDirectArgs+
+        (futileStage?':from_futile_stage:'+liveMapId(scope):'');
       return true;
     }
     if(!pressStageAuto(gate.m,gate.scene,'entries',manualForce?'manual_tq_force_entry_press_sent':'entry_pressed',true))return false;
@@ -1286,6 +1321,7 @@ export function initialize(){
           exitFirst:{count:autoVuot.manualExit.count,sent:autoVuot.manualExit.sent||0,
             awaiting:autoVuot.manualExit.awaitingSince>0,
             fromMap:autoVuot.manualExit.fromMap||null,
+            futileMap:autoVuot.manualExit.futileMap||null,
             landing:autoVuot.manualExit.landing?{...autoVuot.manualExit.landing}:null},
           remainingMs:Math.max(0,autoVuot.manualForceUntil-Date.now())},
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
