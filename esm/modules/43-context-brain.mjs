@@ -1211,13 +1211,36 @@ __esmLocal1=activity;
     if(scope.current&&live&&scope.current!==live)return null;
     return kind;
   }
+  // Live 2026-12-26 07:15: panel showed no build id and no TQ
+  // reason, Chii console unreachable -- a silent TQ no-op could not
+  // be diagnosed live. Overlay + panel head now carry build id and
+  // manualForce/exitFirst/giveUpReason straight from 11 status.
+  function tqStatusLine(){
+    const build=String(W.__KVPV_BUNDLE_BUILD||'?');
+    try{
+      const st=W.KVPV_TQ_AUTO_CONTROL?.status?.(),mf=st?.manualForce||{};
+      return 'build '+build+' · TQ '+(st?.lastReason||'?')+
+        ' · force '+(mf.active?'on':'off')+' att '+(mf.attempts??0)+
+        ' exit '+(mf.exitFirst?.count??0)+
+        (mf.retryExitFirst?' retryExitFirst':'')+(mf.inTeam?' inTeam':'')+
+        (mf.giveUpReason?' · giveUp '+mf.giveUpReason:'');
+    }catch(_){return 'build '+build+' · TQ ?';}
+  }
+  function tqOverlayReason(){
+    try{
+      const st=W.KVPV_TQ_AUTO_CONTROL?.status?.(),mf=st?.manualForce||{};
+      const r=mf.giveUpReason||(mf.active?st?.lastReason:null);
+      return r?' · '+String(r).slice(0,64):'';
+    }catch(_){return '';}
+  }
   function overlayLabel(kind){
     const st=manualFarStatus(),scope=readScope();
     const inside=verifiedInsideKind(scope)===kind;
     if(kind==='THIEN'+'_QUAN'){
       const s=st.stack;
       return 'Thiên Quan '+(s?Math.min(s.wave,s.gate)+'/'+s.gate+' stack':'…')+
-        (inside?' · trong map 305':s?.ready?' · Tự Vượt!':' · tự vượt khi đủ 3');
+        (inside?' · trong map 305':s?.ready?' · Tự Vượt!':' · tự vượt khi đủ 3')+
+        (inside?'':tqOverlayReason());
     }
     const name=kind==='LINH'+'_LUNG'?'Linh Lung':'Phù Văn';
     return name+(inside?' · đang train 305':st.kinds.includes(kind)?' · đang vào… (bấm tắt)':' · bấm train');
@@ -1248,6 +1271,11 @@ __esmLocal1=activity;
           overlay.buttons[kind]=b;rootEl.appendChild(b);
         }
         doc.body.appendChild(rootEl);overlay.root=rootEl;
+      }
+      const headEl=doc.getElementById?.('kvpv-module-panel-head');
+      if(headEl&&doc.getElementById?.('kvpv-module-panel')?.style?.display==='block'){
+        const line=tqStatusLine();
+        if(headEl.textContent!==line)headEl.textContent=line;
       }
       for(const kind of Object.keys(overlay.buttons)){
         const b=overlay.buttons[kind],label=overlayLabel(kind);
@@ -2121,8 +2149,8 @@ __esmLocal2=plan;
     panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(20,20,20,.92);color:#eee;font-size:12px;padding:8px;border-radius:8px;display:none';
     const search=W.document.createElement('input');search.placeholder='Tìm module…';
     search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
-    const list=W.document.createElement('div');const bulk=W.document.createElement('div');const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);panel.append(search,bulk,list);bOn.addEventListener('click',()=>{for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);render();});
-    const render=()=>{list.textContent='';const q=String(search.value||'').toLowerCase();
+    const list=W.document.createElement('div');const bulk=W.document.createElement('div');const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);const head=W.document.createElement('div');head.id='kvpv-module-panel-head';head.style.cssText='margin-bottom:6px;color:#ffe9b0;word-break:break-all';panel.append(head,search,bulk,list);bOn.addEventListener('click',()=>{for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);render();});
+    const render=()=>{head.textContent=tqStatusLine();list.textContent='';const q=String(search.value||'').toLowerCase();
       const state=modulePanelState();
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');

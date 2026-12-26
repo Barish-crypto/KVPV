@@ -11,6 +11,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
+import fs from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
@@ -54,9 +55,10 @@ async function loadCtl({ scope, mission, common, exitImpl }) {
     { model.auto = on; return { ok: true }; } };
   globalThis.KVPV_EVENT_PRIORITY = { hold: () => false };
   globalThis.KVPV_ENTRY_POLICY = { manual: false };
-  globalThis.KVPV_SCENE_ENTRY_GUARD = { exit: reason => {
+  globalThis.KVPV_SCENE_ENTRY_GUARD = { exit: (reason, opts) => {
     order.push('exit:' + reason);
-    return exitImpl({ scene, util });
+    return exitImpl({ scene, util, opts,
+      setMap: id => { globalThis._C._Mn._Cn.currentID = id; } });
   } };
   const mod = await loadMod('11-auto-tianquan.mjs');
   mod.initialize();
@@ -85,21 +87,31 @@ test('manual 3/3 from boss instance: exit-first, then press in same window', asy
   assert.equal(ctl.status().manualForce.exitFirst.count, 1);
 });
 
-test('silent entry reject: retry bounded to 3 presses, then give up loudly', async () => {
+test('common-looking map press rejected silently: retry exit-first, then press; bounded 3, give up with reason', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
   try {
+    let mapSeq = 1001;
+    const exitOpts = [];
     const { ctl, order, tick } = await loadCtl({
       scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
       mission: false, common: true,
-      exitImpl: () => ({ ok: true, reason: 'requested' }),
+      exitImpl: ({ opts, setMap }) => {
+        exitOpts.push(opts); setMap(++mapSeq);
+        return { ok: true, reason: 'requested' };
+      },
     });
     ctl.start({ manual: true });
     assert.deepEqual(order, ['challenge'], 'common scene presses directly');
-    for (let i = 0; i < 3; i++) { now += 31000; tick(); }
-    assert.equal(order.filter(x => x === 'challenge').length, 3,
-      'exactly 3 forced presses');
+    for (let i = 0; i < 3; i++) { now += 31000; tick(); tick(); }
+    assert.deepEqual(order,
+      ['challenge', 'exit:tq_manual_force_exit_first', 'challenge',
+       'exit:tq_manual_force_exit_first', 'challenge'],
+      'rejected press on common-looking map retries exit-first, not same-spot press');
+    assert.ok(exitOpts.every(o => o?.tqManualForce === true),
+      'exit carries tqManualForce so 02 does not refuse not_in_mission');
+    assert.equal(ctl.status().manualForce.exitFirst.count, 2);
     assert.equal(ctl.status().manualForce.attempts, 3);
     assert.equal(ctl.status().manualForce.active, false, 'window closed');
     assert.match(ctl.status().manualForce.giveUpReason, /entry_rejected_give_up/);
@@ -140,4 +152,18 @@ test('verified inside real TQ: no exit, no press', async () => {
   tick();
   assert.deepEqual(order, []);
   assert.equal(ctl.status().manualForce.active, false);
+});
+
+test('source pins: panel/overlay show build + TQ manualForce reason; 02 exit allowance', () => {
+  const brain43 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
+  assert.match(brain43, /kvpv-module-panel-head/, 'panel head line exists');
+  assert.match(brain43, /__KVPV_BUNDLE_BUILD/, 'panel head shows build id');
+  assert.match(brain43, /giveUpReason/, 'giveUpReason displayed');
+  assert.match(brain43, /tqOverlayReason\(\)/, 'overlay label carries TQ reason');
+  const scene02 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
+  assert.match(scene02, /tqManualForce/, '02 exit lifts not_in_mission only for manual TQ force');
+  assert.match(scene02, /checkEnterScene\(0,false\)!==true/,
+    'native checkEnterScene(0) stays final authority');
 });

@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualExit:{count:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -360,19 +360,35 @@ export function initialize(){
     return scene?.isInMission===true||
       W._Ba?._$a?.SceneUtil?.isCommonScene!==true;
   }
+  // 03 tuVuotIdle also refuses in team; 11 never checked, so a team
+  // refusal looked like a silent no-op. Report it; do not leave the
+  // team (pair content owns it).
+  function inTeam(){
+    try{return W._Ba?._cm?._q3t?.ins?.getHasTeams?.()===true;}catch(_){return false;}
+  }
   function manualExitFirst(scope){
-    if(!foreignInstance()){autoVuot.manualExit.awaitingSince=0;return false;}
+    // Live 2026-12-26 07:14: click on the Vua Server village map
+    // (common-looking, non-mission) pressed challenge, server refused
+    // silently, retry pressed the same spot. A rejected press proves
+    // classification wrong: retry must exit-first regardless of the
+    // common/mission flags (manualRetryExitFirst, set on pending
+    // timeout). 02 exit() normally refuses not_in_mission there, so
+    // the manual rank-1 order carries tqManualForce; native
+    // checkEnterScene(0) in 02 stays final authority.
+    const forced=autoVuot.manualRetryExitFirst===true;
+    if(!foreignInstance()&&!forced){autoVuot.manualExit.awaitingSince=0;return false;}
     if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='manual_tq_exit_first_denied:event_hold';return true;}
     if(W.KVPV_ENTRY_POLICY?.manual===true){autoVuot.lastReason='manual_tq_exit_first_denied:manual_entry_policy';return true;}
     if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){
       autoVuot.lastReason='manual_tq_exit_first_denied:waiting_user_or_revive';return true;}
     const now=Date.now(),ex=autoVuot.manualExit;
     const cur=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
-    if(ex.awaitingSince&&cur&&cur!==ex.fromMap){ex.awaitingSince=0;return false;}
+    if(ex.awaitingSince&&cur&&cur!==ex.fromMap){
+      ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;return false;}
     if(ex.awaitingSince&&now-ex.awaitingSince<10000){
       autoVuot.lastReason='manual_tq_exit_first_waiting';return true;}
     if(ex.count>=3){
-      autoVuot.manualForceUntil=0;ex.awaitingSince=0;
+      autoVuot.manualForceUntil=0;ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
       autoVuot.lastReason='manual_tq_exit_first_timeout_give_up';autoVuot.manualGiveUpReason=autoVuot.lastReason;
       __getKVPV9()?.diagnostics?.record?.({type:'tq_manual_exit_first_timeout',exits:ex.count,map:cur,at:now});
       try{console?.warn?.('[KVPV TQ] exit-first failed 3x, giving up manual force');}catch(_){}
@@ -380,12 +396,13 @@ export function initialize(){
     }
     if(now-ex.lastAt<3000){autoVuot.lastReason='manual_tq_exit_first_waiting';return true;}
     ex.lastAt=now;ex.count++;ex.fromMap=cur;
-    const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('tq_manual_force_exit_first');
-    if(exit?.ok===true){ex.awaitingSince=now;autoVuot.lastReason='manual_tq_exit_first_sent';}
+    const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('tq_manual_force_exit_first',{tqManualForce:true});
+    if(exit?.ok===true){ex.awaitingSince=now;
+      autoVuot.lastReason=forced?'manual_tq_retry_exit_first_sent':'manual_tq_exit_first_sent';}
     else{ex.awaitingSince=0;
       autoVuot.lastReason='manual_tq_exit_first_denied:'+String(exit?.reason||'exit_unavailable');}
     __getKVPV9()?.diagnostics?.record?.({type:'tq_manual_exit_first',
-      ok:exit?.ok===true,reason:String(exit?.reason||''),exits:ex.count,map:cur,at:now});
+      ok:exit?.ok===true,reason:String(exit?.reason||''),exits:ex.count,map:cur,forced,at:now});
     return true;
   }
   function enterFromCommon(scope){
@@ -464,7 +481,7 @@ export function initialize(){
       // inside scope confirms the pending entry press. An unverified
       // inside claim (generic boss map misread as TQ) must not confirm
       // or clear the pending press -- that was the 2026-12-26 no-op.
-      if(autoVuot.loop.pendingEntryAt&&(verifiedInsideTQ(scope)||String(scope.kind)!==STAGE_KIND)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;autoVuot.manualForceAttempts=0;autoVuot.manualExit={count:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';}
+      if(autoVuot.loop.pendingEntryAt&&(verifiedInsideTQ(scope)||String(scope.kind)!==STAGE_KIND)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;autoVuot.manualExit={count:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';}
       if(autoVuot.loop.wasInside&&autoVuot.loop.insideKey&&autoVuot.loop.insideKey!==String(scope.kind)){
         autoVuot.loop.exits++;autoVuot.loop.scopeChanges++;autoVuot.loop.lastAt=Date.now();
       }
@@ -484,12 +501,13 @@ export function initialize(){
       // presses with no backoff, then give up loudly instead of silently.
       const wasManual=Date.now()<autoVuot.manualForceUntil;
       const manualRetry=wasManual&&autoVuot.manualForceAttempts<3;
+      if(manualRetry)autoVuot.manualRetryExitFirst=true;
       autoVuot.loop.entryBackoffUntil=manualRetry?0:
         Date.now()+Math.min(300000,30000*Math.pow(2,autoVuot.loop.entryTimeouts-1));
       if(!manualRetry&&Date.now()<autoVuot.manualForceUntil)autoVuot.manualForceUntil=0;
       autoVuot.entryArmed=false;
-      if(wasManual&&!manualRetry)autoVuot.manualGiveUpReason='entry_pending_timeout:entry_rejected_give_up';
-      autoVuot.lastReason=manualRetry?'entry_pending_timeout_retry_manual:entry_rejected':(wasManual?'entry_pending_timeout:entry_rejected_give_up':'entry_pending_timeout');
+      if(wasManual&&!manualRetry)autoVuot.manualGiveUpReason='entry_pending_timeout:entry_rejected_give_up'+(inTeam()?':in_team':'');
+      autoVuot.lastReason=manualRetry?'entry_pending_timeout_retry_manual:entry_rejected_exit_first':(wasManual?'entry_pending_timeout:entry_rejected_give_up':'entry_pending_timeout');
       __getKVPV9()?.diagnostics?.record?.({type:'tq_entry_pending_timeout',
         timeouts:autoVuot.loop.entryTimeouts,manualRetry,
         attempts:autoVuot.manualForceAttempts,at:Date.now()});
@@ -503,6 +521,8 @@ export function initialize(){
     // forever for stage-boss proof (live 2026-12-26 07:01).
     if(Date.now()<autoVuot.manualForceUntil&&!verifiedInsideTQ(scope)){
       const {wave,needed}=stageWave();
+      if(!tuVuotWaveReady(wave,needed)){
+        autoVuot.lastReason='manual_tq_force_waiting_stack';return;}
       if(tuVuotWaveReady(wave,needed)){
         if(manualExitFirst(scope))return;
         if(enterFromCommon(scope))return;
@@ -729,7 +749,7 @@ export function initialize(){
           autoVuot.lastReason='manual_tq_click_inside_verified';
         }else{
           autoVuot.manualForceUntil=Date.now()+120000;
-          autoVuot.manualForceAttempts=0;
+          autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
           autoVuot.manualExit={count:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';
           autoVuot.lastReason='manual_tq_force_entry';
         }}
@@ -769,7 +789,8 @@ export function initialize(){
         bossProof:tqBossProof(W.KVPV_FAR_SCOPE?.status?.()),
         verifiedInside:verifiedInsideTQ(W.KVPV_FAR_SCOPE?.status?.()),
         manualForce:{active:Date.now()<autoVuot.manualForceUntil,
-          attempts:autoVuot.manualForceAttempts,
+          attempts:autoVuot.manualForceAttempts,inTeam:inTeam(),
+          retryExitFirst:autoVuot.manualRetryExitFirst===true,
           giveUpReason:autoVuot.manualGiveUpReason||null,
           exitFirst:{count:autoVuot.manualExit.count,
             awaiting:autoVuot.manualExit.awaitingSince>0,

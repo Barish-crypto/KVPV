@@ -1666,7 +1666,14 @@ export function initialize(){
           return {ok:false,reason:'unknown_idle_exit_throttled',map:liveId,cfgType};
         unknownIdle=true;unknownIdleKey=key;
       }
-      if(scene?.isInMission!==true&&!commonStage&&!xianfu2241&&!unknownIdle)
+      // Manual Thien Quan force (11, overlay click at 3/3, bounded
+      // 3 exits): a common-looking village/boss map can still refuse
+      // challenge() silently (live 2026-12-26 07:14), and the retry
+      // must exit-first even though isInMission is false here --
+      // not_in_mission stranded it. Only this explicit flag lifts the
+      // gate; native checkEnterScene(0) below stays final authority.
+      const tqManualForce=opts?.tqManualForce===true;
+      if(scene?.isInMission!==true&&!commonStage&&!xianfu2241&&!unknownIdle&&!tqManualForce)
         return {ok:false,reason:'not_in_mission',map:liveId||null,cfgType};
       const controller=W._Ba?._sst?._Cht?.inst;
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
@@ -1689,7 +1696,7 @@ export function initialize(){
       noTouchState.autoClearUntil=Date.now()+4000;
       if(unknownIdleKey)try{W.sessionStorage?.setItem?.(unknownIdleKey,String(Date.now()));}catch(_){}
       return {ok:true,reason:String(reason||'requested'),map,cfgType,
-        via:xianfu2241?'xianfu_2241_type15':unknownIdle?'unknown_idle_scene':commonStage?'common_stage':'mission'};
+        via:xianfu2241?'xianfu_2241_type15':unknownIdle?'unknown_idle_scene':commonStage?'common_stage':tqManualForce?'tq_manual_force':'mission'};
     }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
   }
   // Re-enter the SAME common map. This is the client's own recovery when a
