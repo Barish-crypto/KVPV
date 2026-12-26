@@ -274,6 +274,32 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
 // request). Rank-1 events pierce every guard/lease/manual session:
 // known maps here, dynamic maps (Tu La server mapId) via event hold.
 export const BIG_EVENT_ENTRY_MAPS=Object.freeze([2141,2151,2152,2161,2162,2164,2171,2181,2641,3101,3102,7101,8501]);
+// Combat-progress hold (Abigail live 2026-12-26 10:26 "dang danh sao
+// no tu thoat vay": Linh Lung train 305, Ly Hoa Yeu Long 88%->54% HP
+// falling, scene flipped to a sea farm map mid-fight). While a far-ring
+// fight is really progressing (live target, HP dropped within 15s per
+// 93-freeze-heal farm clock), no exit (0) and no foreign scene entry may
+// steal the scene. Only a big timed event (rank 1), an event hold, the
+// explicit manual TQ force window, death, or Abigail's own trusted
+// click passes; a stall (HP flat >=15s, farm-stall exit at 30s), a dead
+// target (next floor / floor-complete exit) and same-map reenter pass.
+export function combatProgressHoldDecision(args,sig={}){
+  const target=Number(args?.[0]??0);
+  if(!Number.isSafeInteger(target))return {hold:false,reason:'bad_target'};
+  if(target!==0&&(target===2011||target===Number(sig.currentSceneId)))
+    return {hold:false,reason:'same_scene_or_stage'};
+  if(sig.bigEvent===true||sig.eventHold===true)return {hold:false,reason:'event_rank1'};
+  if(sig.manualTqForce===true)return {hold:false,reason:'manual_tq_force'};
+  if(sig.dead===true)return {hold:false,reason:'dead'};
+  if(Number(sig.trustedAgeMs)>=0&&Number(sig.trustedAgeMs)<5000)
+    return {hold:false,reason:'trusted_input'};
+  if(sig.farRing!==true||sig.targetLive!==true)
+    return {hold:false,reason:'no_live_far_ring_fight'};
+  const idleMs=Number(sig.progressIdleMs);
+  if(!Number.isFinite(idleMs)||idleMs>=15000)
+    return {hold:false,reason:'no_recent_progress'};
+  return {hold:true,reason:'combat_progress_hold',progressIdleMs:Math.round(idleMs)};
+}
 export function createSceneEntryArbiter({now=Date.now}={}){
   if(typeof now!=='function')throw new TypeError('Invalid scene entry arbiter options');
   const BYPASS=new Set([2241,2281,...BIG_EVENT_ENTRY_MAPS]);
@@ -1302,7 +1328,7 @@ export function initialize(){
   // entry state (intoSce/_hut=2011, live stage map, 'mapId:2011 is
   // repeat' 2026-12-26 08:28) by re-entering the current
   // true-common map; that is not a farm hop. Bump splices v5 out.
-  const GUARD_VERSION=10; // v10: splice v9; fc46 native TQ panel never opens (Abigail 2026-12-26 Tu Vuot, close panel)
+  const GUARD_VERSION=11; // v11: splice v10; combat-progress hold, no exit/scene-steal mid progressing far-ring fight (Abigail 2026-12-26 tu thoat)
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top
@@ -1363,6 +1389,27 @@ export function initialize(){
         return false;
       }
       if(via==='rqEtScene'){
+        // Combat-progress hold: exit/foreign entry deferred while the
+        // far-ring target HP is really falling (see decision above).
+        // Callers retry on their own ticks; after the kill, a stall,
+        // death or an event hold the same call passes.
+        let freeze=null;try{freeze=W.KVPV_FREEZE_HEAL?.status?.()||null;}catch(_){}
+        let eventHold=false;try{eventHold=W.KVPV_EVENT_PRIORITY?.hold?.()===true;}catch(_){}
+        const trustedAt=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
+        const hold=combatProgressHoldDecision(args,{
+          currentSceneId:W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??null,
+          bigEvent:isBigEvent,eventHold,
+          manualTqForce:Date.now()<Number(W.__KVPV_TQ_MANUAL_FORCE_UNTIL||0),
+          dead:W._Ba?._rJ?._O$?.ins?.isDead===true,
+          trustedAgeMs:trustedAt>0?Date.now()-trustedAt:-1,
+          farRing:freeze?.farRing===true,targetLive:freeze?.targetLive===true,
+          progressIdleMs:freeze?.farm?.idleMs});
+        if(hold.hold){
+          try{attr?.record?.({kind:'scene.entry_defer',
+            module:attr.current?.()?.module||null,reason:hold.reason,
+            target:String(args[0]??''),result:'deferred_combat_progress'});}catch(_){}
+          return false;
+        }
         const decision=sceneEntry.decide(args,
           W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??null,
           {bigEvent:isBigEvent});

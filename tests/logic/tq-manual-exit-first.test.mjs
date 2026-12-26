@@ -778,10 +778,10 @@ test('exit lands foreign boss map: reason + landing name the map', async () => {
   } finally { Date.now = realNow; }
 });
 
-test('source pins: 02 defers foreign entries in manual TQ window, guard v10, direct 2011 + same-map reset exempt', () => {
+test('source pins: 02 defers foreign entries in manual TQ window, guard v11, direct 2011 + same-map reset exempt', () => {
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(scene02, /GUARD_VERSION=10/,
+  assert.match(scene02, /GUARD_VERSION=11/,
     'hot-swap splices v9 closure');
   assert.match(scene02, /tq_native_panel_disabled/,
     'fc46 native TQ panel open blocked centrally');
@@ -1333,7 +1333,7 @@ test('range 300-310 restored in panel, native panel disabled (Abigail 09:27+09:5
   assert.match(brain43, /basic310:/, 'head shows basic310 state');
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(scene02, /GUARD_VERSION=10/, 'guard v10 splices stale v9');
+  assert.match(scene02, /GUARD_VERSION=11/, 'guard v11 splices stale v10');
   assert.match(scene02, /tq_native_panel_disabled/,
     'fc46 open blocked centrally');
   assert.doesNotMatch(scene02, /TQ_NATIVE_PANEL_CLICK/,
