@@ -286,6 +286,76 @@ test('native panel real labels: _childs + text child, Vuot ai clicked not Treo M
   } finally { Date.now = realNow; }
 });
 
+test('native click pending: no exit-first cancels landing entry, freeze republished, 2nd click leaf+parent', async () => {
+  // Live 2026-12-26 09:37-09:38 build 3a12e7987501: click_sent:Vuot ai
+  // -> retry exit_first -> click_no_entry:19, panel still 10103.
+  // Entry lands on a type-35 stage map (not true-common) before
+  // verified-inside catches up; the pending tick ran exit-first and
+  // exited the actor back out. Also unpublish-for-click left the
+  // freeze down until the next 1s tick (farm floodgate).
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    let panelOpen = false; const panelOrder = [];
+    const leaf = { visible: true, text: 'Vượt ải',
+      event: () => panelOrder.push('click:leaf') };
+    const parent = { visible: true,
+      event: () => panelOrder.push('click:parent') };
+    const btn = { visible: true, parent, _childs: [leaf],
+      event: () => panelOrder.push('click:btn') };
+    globalThis._Sa = { getWindowCfgByFcId: fc => fc === 46 ? [19] : null };
+    globalThis._j = { ins: {
+      isOpened: id => id === 19 && panelOpen,
+      openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
+      getPanelById: id => id === 19 && panelOpen
+        ? { _childs: [{ _childs: [btn] }] } : null,
+      close: () => { panelOpen = false; },
+    } };
+    const scope = { kind: 'COMMON', inside: false, current: 1002, proof: null };
+    let sceneRef = null, utilRef = null, setMapRef = null;
+    const { ctl, order, tick } = await loadCtl({
+      scope, mission: false, common: true,
+      exitImpl: ({ scene, util, setMap }) => {
+        sceneRef = scene; utilRef = util; setMapRef = setMap;
+        return { ok: true, reason: 'requested' };
+      },
+    });
+    ctl.start({ manual: true }); // challenge press att1
+    for (let i = 0; i < 8 && !panelOrder.length; i++) {
+      now += 11000; tick();
+    } // direct, exit-first, press, reject arms panel + opens
+    assert.deepEqual(panelOrder, ['open:46']);
+    now += 4000; tick(); // click 1: button container only
+    assert.deepEqual(panelOrder, ['open:46', 'click:btn']);
+    assert.match(ctl.status().reason,
+      /manual_tq_native_panel_click_sent:Vượt ải/);
+    const cs = ctl.status().manualForce.nativePanel.clickState;
+    assert.equal(cs.live, 1002); assert.equal(cs.mission, false);
+    assert.equal(cs.common, true); assert.equal(cs.click, 1);
+    assert.ok(globalThis.__KVPV_TQ_MANUAL_FORCE_UNTIL > now,
+      'freeze/force republished synchronously after click dispatch');
+    // Entry lands on stage map, scope/mission flip before verify.
+    sceneRef.isInMission = true; utilRef.isCommonScene = false;
+    setMapRef(2993);
+    scope.kind = 'THIEN_QUAN'; scope.inside = true; scope.current = 2993;
+    const exitsBefore = order.filter(x => x.startsWith('exit:')).length;
+    now += 1000; tick();
+    assert.equal(order.filter(x => x.startsWith('exit:')).length, exitsBefore,
+      'pending tick must not exit-first the landing entry back out');
+    assert.match(ctl.status().reason, /manual_tq_waiting_entry_pending/);
+    // Unconfirmed 10s: bounded second click dispatches leaf+parent
+    // (manual event() does not bubble in Laya).
+    sceneRef.isInMission = false; utilRef.isCommonScene = true;
+    setMapRef(1002);
+    scope.kind = 'COMMON'; scope.inside = false; scope.current = 1002;
+    now += 11000; tick();
+    assert.deepEqual(panelOrder,
+      ['open:46', 'click:btn', 'click:btn', 'click:leaf', 'click:parent']);
+    assert.equal(ctl.status().manualForce.nativePanel.clicks, 2);
+  } finally { Date.now = realNow; delete globalThis._j; delete globalThis._Sa; }
+});
+
 test('exit sent but map never changes: waiting reason names condition, 3 failed exits arm native panel', async () => {
   const realNow = Date.now;
   let now = realNow();

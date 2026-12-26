@@ -1241,6 +1241,11 @@ __esmLocal1=activity;
         (mf.nativePanel?.next?'next':mf.nativePanel?.tried?'tried':'-')+
         (mf.nativePanel?.labels?.length?' npLabels:'+
           mf.nativePanel.labels.join('|').slice(0,80):'')+
+        (mf.nativePanel?.clickState?' npClick:'+
+          mf.nativePanel.clickState.live+'/t'+mf.nativePanel.clickState.type+
+          (mf.nativePanel.clickState.mission?'/mission':'')+
+          (mf.nativePanel.clickState.common?'/common':'/foreign')+
+          (mf.nativePanel.clickState.repeat?'/repeat'+mf.nativePanel.clickState.repeat:''):'')+
         (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
         (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
         (mf.exitFirst?.landing?' landing:'+mf.exitFirst.landing.map+
