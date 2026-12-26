@@ -439,6 +439,7 @@ function maMove(ctx,x,y){
   if(lane?.forceClaim&&lane.forceClaim('00-skill-pacing-orbit',70,'movement')!==true){
     orbit.reason='movement_lane_wait';return false;
   }
+  try{window.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'00-skill-pacing-orbit',reason:orbit.reason||'orbit',result:'moveTo'});}catch(_){}
   try{ctx.mover.moveTo(x,y);}finally{lane?.withdraw?.('00-skill-pacing-orbit','movement');}
   return true;
 }
@@ -611,7 +612,14 @@ function orbitTickUnsafe(forTimer=false){
   // stationary scopes: the range keeper yields whenever the orbit timer is
   // alive, so if the Boss drags us inside the cast band nobody else backs off
   // and the standing combat stalls forever.
+  // One far-ring movement owner (Chii 2026-12-26: orbit centre-tap reverse
+  // vs 08 ring 299->302->306->304): 08-range-evidence owns far-ring moves,
+  // orbit never issues far waypoints. Ordinary maps: keeper/basic310 own.
+  if(far&&!farStandoffOff())return maSkip('still_scope','far_ring_owner_08');
   if(farOffGoal(distance,far,ctx.key)){
+    // Move-once (Abigail 2026-12-26 "nhảy liên tục"): one radial waypoint,
+    // never reissue every 200ms while that path is still running.
+    if(now-orbit.lastAt<3000&&ctx.mover.running?.()===true)return maSkip('still_scope','far_scope_backoff_in_flight');
     if(now-orbit.lastAt<ma.intervalMs)return forTimer?maLite():maStatus(scope);
     spots.holding=false;
     const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
@@ -641,6 +649,15 @@ function orbitTickUnsafe(forTimer=false){
   // Far-ring scopes used to freeze completely: a 45-degree sector jump dips
   // inside the ring and ping-pongs with the back-off. Standstill scopes never
   // reach sector sampling; fine sectors remain only for non-standstill use.
+  // Move-once (Abigail 2026-12-26 "check xem module nào làm nó nhảy liên
+  // tục" + "di chuyển 1 lần ra xa rồi cast"): this orbit was the jumper --
+  // 200ms spot-approach/sample, back-arc sweep and arc waypoints on
+  // ordinary/bossless maps, fighting keeper310/basic310/native chase.
+  // Only the far-ring radial backoff above may move; then stand and cast.
+  // Keeper310 (305/310) and basic310 own the one move out. Melee trial
+  // (farStandoffOff) keeps its orbit.
+  if(!farStandoffOff()){spots.holding=false;orbit.stillScope=maStillScope(scope);
+    return maSkip('still_scope','standing_latched_cast');}
   const still=maStillScope(scope);
   orbit.stillScope=still;
   const fine=!!far&&smartScanEnabled(far)&&smart.fineFarRing===true;

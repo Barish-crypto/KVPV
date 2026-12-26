@@ -176,7 +176,7 @@ function tick(){try{
   if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
   if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMoveAt>=3000&&mover.running?.()!==true){
    const x=b.x+(a.x-b.x)*310/d,y=b.y+(a.y-b.y)*310/d;
-   if(Number.isFinite(x)&&Number.isFinite(y)){mover.moveTo(x,y);S.moves++;S.lastMoveAt=Date.now();}
+   if(Number.isFinite(x)&&Number.isFinite(y)){try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'84-basic310-universal',reason:'moving_to_310',result:'moveTo'});}catch(_){}mover.moveTo(x,y);S.moves++;S.lastMoveAt=Date.now();}
   }
   // Walking back out to the ring used to cost every cast in this window, so the
   // character visibly alternated walk / attack / walk. Keep casting while it is

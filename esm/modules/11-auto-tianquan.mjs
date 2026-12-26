@@ -1131,6 +1131,12 @@ export function initialize(){
     publishManualForce();closeNativeTqPanel();
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
+    // Chii 2026-12-26: TQ 1s timer chen Linh Lung/death-respawn. Inside
+    // another far ring or dead (no manual force) the TQ timer stands down.
+    if(Date.now()>=Number(autoVuot.manualForceUntil||0)&&
+       (W._Ba?._rJ?._O$?.ins?.isDead===true||
+        (scope?.inside===true&&['LINH_LUNG','PHU_VAN'].includes(String(scope.effectiveKind??scope.kind))))){
+      autoVuot.lastReason='tq_timer_yield_other_far_or_dead';return;}
     // Dien dao breaker (live 10:14): while tripped and not verifiably
     // inside, no entry press, no exit-first, no maintain fight -- the
     // actor stands still under farm/combat ownership for 60s.

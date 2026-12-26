@@ -239,7 +239,16 @@ return next(x,y,...rest);
    // "next is not a function" and the orbit waypoint never reached native.)
    if(moveOwning())return next(x,y,...rest);
    const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
-
+   // Move-once (Abigail 2026-12-26 "nhảy liên tục"): this guard used to pass
+   // EVERY native waypoint, so native chase walked in, keeper/orbit walked
+   // back out to 305/310, repeat. While latched on the ring, drop native
+   // inward chase beyond the latch band; radial recovery/centre-tap/orbit
+   // waypoints already passed above. One movement owner: the keeper.
+   if(isFiniteNum(hold)&&d>=hold-C.latchIn&&d<=hold+C.latchOut&&dNext<hold-C.latchIn){
+    blockedApproaches++;blockedByReason.blocked_native_approach_for_close_skill++;
+    try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.blocked',module:'09-range-keeper310',reason:'blocked_native_approach_for_close_skill',result:'dropped'});}catch(_){}
+    return;
+   }
   }
   return next(x,y,...rest);
  })),"fn");
@@ -373,7 +382,7 @@ function resyncWalk(mover,role,now){
  // Register the core waypoint as the centre tap for this attempt's window;
  // without it 09-modes' entry guard swallows the inward path.
  registerResyncTap(x,y);
- S.lastWaypoint={x,y,at:now,from:a?{x:a.x,y:a.y}:null,why:'resync_walk'};mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
+ S.lastWaypoint={x,y,at:now,from:a?{x:a.x,y:a.y}:null,why:'resync_walk'};try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'09-range-keeper310',reason:'resync_walk',result:'moveTo'});}catch(_){}mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
  S.resyncs=(numOf(S.resyncs)||0)+1;S.reason='resync_walk_to_last_boss';
  return true;
 }
@@ -428,7 +437,7 @@ function resyncExit(mover,role,target,now){
  // centre-tap window ends with it (both owners are the same movement lane).
  beginRingRecovery();
  S.resyncTap=false;
- S.lastWaypoint={x,y,at:now,from:a?{x:a.x,y:a.y}:null,why:'resync_exit'};mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
+ S.lastWaypoint={x,y,at:now,from:a?{x:a.x,y:a.y}:null,why:'resync_exit'};try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'09-range-keeper310',reason:'resync_exit',result:'moveTo'});}catch(_){}mover.moveTo(x,y);ownPath={mover,target:null};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
  S.resyncExits=(numOf(S.resyncExits)||0)+1;S.reason='resync_exit_to_ring';
  return true;
 }
@@ -475,7 +484,7 @@ function tryRingSelfMove(mover,target,a,b,d,hold){
  try{
  beginRingRecovery();
  if(mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=errStr(e);}}
- S.lastWaypoint={x,y,at:now,from:{x:a.x,y:a.y},why:'ring_self_recovery'};
+ S.lastWaypoint={x,y,at:now,from:{x:a.x,y:a.y},why:'ring_self_recovery'};try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'09-range-keeper310',reason:'ring_self_recovery',result:'moveTo'});}catch(_){}
  mover.moveTo(x,y);ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=now;S.moves++;
  }finally{lane?.withdraw?.('09-range-keeper310','movement');}
  S.ringSelfMoves=(numOf(S.ringSelfMoves)||0)+1;S.offBandSince=now;
@@ -750,7 +759,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
  if(!isFiniteNum(x)||!isFiniteNum(y)){S.reason='invalid_waypoint';return;}
  const lane=W.KVPV?.core?.scene?.combat;
  if(lane?.forceClaim&&lane.forceClaim('09-range-keeper310',65,'movement')!==true){S.reason='movement_lane_wait';return;}
- S.lastWaypoint={x,y,at:nowMs(),from:{x:a.x,y:a.y},why:'ring_goal'};
+ S.lastWaypoint={x,y,at:nowMs(),from:{x:a.x,y:a.y},why:'ring_goal'};try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'09-range-keeper310',reason:'ring_goal',result:'moveTo'});}catch(_){}
  try{mover.moveTo(x,y);}finally{lane?.withdraw?.('09-range-keeper310','movement');}
  ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=nowMs();S.moves++;S.reason=(scope?.effectiveKind??scope?.kind)==='EXPEDITION'?'moving_to_expedition_cast_distance':(hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))?'moving_to_305':'moving_to_310');
  }catch(e){S.error=errStr(e);S.reason='error';releaseHook();stopOwnPath();

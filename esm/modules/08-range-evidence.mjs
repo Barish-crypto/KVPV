@@ -6175,6 +6175,11 @@ __esmLocal266=bind;
         // 20+ minutes at ring 306 (basic cast 1235s old). Precast is a
         // positioning nicety, never a cast prerequisite: bound it to 10s
         // per wave key, then mark done and cast from the ring.
+        // Move-once (Abigail 2026-12-26 "nhảy liên tục"): already latched
+        // on the ring -> stand and cast, no centre-tap in/out per wave.
+        if(ST.centerTap.doneKey!==preKey&&ringLatched(radius(r.a,r.c.target),targetDistance())){
+          ST.centerTap.doneKey=preKey;bump('precastCentreLatchedSkips');
+        }
         if(ST.preCastKey!==preKey){ST.preCastKey=preKey;ST.preCastAt=nowMs();}
         if(ST.centerTap.doneKey!==preKey&&nowMs()-num0(ST.preCastAt)>10000){
           ST.centerTap.doneKey=preKey;ST.centerTap.active=false;ST.centerTap.phase='idle';

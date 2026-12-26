@@ -40450,6 +40450,12 @@ __esmLocal2271=scan;
 
     }
 
+    // One far-ring movement owner (Chii 2026-12-26 HitRun ON 314/305 ->
+    // Safety stop -> Auto started another boss): never arm HitRun inside
+    // Thien Quan/Linh Lung/Phu Van; 08-range-evidence owns the 305 ring.
+    {const fs=__getKVPV38()?.status?.();
+     if(fs?.inside===true&&['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(String(fs.effectiveKind??fs.kind))){
+      lastMode='far-ring-owner-08';lastBlocked='08-range-evidence owns far-ring movement';return status();}}
     const boss=currentBoss();
 
     if(!boss){lastMode='waiting-for-boss';lastBlocked='';scanErrors=0;return status();}
