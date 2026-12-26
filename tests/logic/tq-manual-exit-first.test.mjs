@@ -21,7 +21,8 @@ const loadMod = async name => import(pathToFileURL(
   path.join(ROOT, 'esm/modules/' + name)).href + '?tqexit=' + (++seq));
 
 async function loadCtl({ scope, mission, common, exitImpl,
-    userUiUntil = 0, panelLockUntil = 0, dead = false }) {
+    userUiUntil = 0, panelLockUntil = 0, dead = false,
+    sceneReason = () => null }) {
   globalThis.__KVPV_TQ_AUTO_VUOT_SETTLE_MS = 0;
   if (userUiUntil) globalThis.__KVPV_USER_UI_UNTIL = userUiUntil;
   else delete globalThis.__KVPV_USER_UI_UNTIL;
@@ -53,7 +54,7 @@ async function loadCtl({ scope, mission, common, exitImpl,
     clearInterval: () => {} } };
   globalThis.KVPV_CONTEXT_BRAIN = { farRingGate: () =>
     ({ allow: true, decision: 'clear', reason: 'tu_vuot_stack_ready', blocking: [] }) };
-  globalThis.KVPV = { core: { scene: { reason: () => null,
+  globalThis.KVPV = { core: { scene: { reason: sceneReason,
     acquire: () => true, release() {} } } };
   globalThis.KVPV_STAGE_AUTO = { request: (m, owner, on) =>
     { model.auto = on; return { ok: true }; } };
@@ -212,6 +213,64 @@ test('real user panel under panel-lock: manual exit-first blocked with reason', 
   assert.equal(ctl.status().manualForce.panelLock, true);
 });
 
+/* Live 2026-12-26 07:32: build 4070dab0edeb in tab, click 3/3,
+ * overlay thoáng scene_busy, then force off att 0 exit 0, overlay
+ * "trong map 305" on lava boss map, head tq_stall_exit_window. */
+test('scene_busy HitRun farm holder: manual rank-1 preempts and presses', async () => {
+  const { ctl, order } = await loadCtl({
+    scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+    mission: false, common: true,
+    sceneReason: () => 'HitRun active',
+    exitImpl: () => ({ ok: true, reason: 'requested' }),
+  });
+  ctl.start({ manual: true });
+  assert.deepEqual(order, ['challenge'],
+    'lower-rank farm combat does not block manual TQ entry');
+  assert.equal(ctl.status().manualForce.attempts, 1);
+  assert.equal(ctl.status().manualForce.scenePreempt, 'HitRun active');
+});
+
+test('scene_busy event reservation transient: retry in window, then press', async () => {
+  let holder = 'opening event chien_tuyen (21:30)';
+  const { ctl, order, tick } = await loadCtl({
+    scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+    mission: false, common: true,
+    sceneReason: () => holder,
+    exitImpl: () => ({ ok: true, reason: 'requested' }),
+  });
+  ctl.start({ manual: true });
+  assert.deepEqual(order, [], 'event reservation still blocks manual TQ');
+  assert.match(ctl.status().reason,
+    /manual_tq_force_entry_denied:scene_busy:opening event/);
+  assert.equal(ctl.status().manualForce.active, true, 'window stays armed');
+  holder = null; tick();
+  assert.deepEqual(order, ['challenge'], 'press retries once lease clears');
+  assert.equal(ctl.status().manualForce.attempts, 1);
+});
+
+test('scene_busy held whole window: give up with holder reason, att 0', async () => {
+  const realNow = Date.now;
+  let now = realNow();
+  Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+      mission: false, common: true,
+      sceneReason: () => 'reserved by stage/tq-auto-entry',
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    ctl.start({ manual: true });
+    assert.match(ctl.status().manualForce.lastDeny,
+      /scene_busy:reserved by stage\/tq-auto-entry/);
+    now += 121000; tick();
+    assert.deepEqual(order, []);
+    assert.equal(ctl.status().manualForce.active, false);
+    assert.equal(ctl.status().manualForce.attempts, 0);
+    assert.match(ctl.status().manualForce.giveUpReason,
+      /manual_tq_force_window_expired:manual_tq_force_entry_denied:scene_busy:reserved by stage/);
+  } finally { Date.now = realNow; }
+});
+
 test('source pins: panel/overlay show build + TQ manualForce reason; 02 exit allowance', () => {
   const brain43 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
@@ -219,6 +278,8 @@ test('source pins: panel/overlay show build + TQ manualForce reason; 02 exit all
   assert.match(brain43, /__KVPV_BUNDLE_BUILD/, 'panel head shows build id');
   assert.match(brain43, /giveUpReason/, 'giveUpReason displayed');
   assert.match(brain43, /tqOverlayReason\(\)/, 'overlay label carries TQ reason');
+  assert.match(brain43, /scope\.proof==='sticky'/,
+    'overlay trong map requires non-sticky TQ proof');
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
   assert.match(scene02, /tqManualForce/, '02 exit lifts not_in_mission only for manual TQ force');

@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -194,7 +194,24 @@ export function initialize(){
     if(!entry&&!tqBossProof(scope))return deny('waiting_tianquan_boss_proof');
     if(settle&&!tuVuotSettleElapsed(m.curLv,wave))return deny('waiting_target_spawn');
     const scene=W.KVPV?.core?.scene;
-    if(scene?.reason?.('stage',leaseOwner))return deny('scene_busy');
+    const sceneReason=scene?.reason?.('stage',leaseOwner);
+    if(sceneReason){
+      // Live 2026-12-26 07:32: click 3/3, overlay thoáng scene_busy,
+      // then force off att 0 exit 0. stageGate collapsed every holder
+      // (HitRun farm/boss, daily job, reserved lease, event
+      // reservation) into bare scene_busy, and a manual rank-1 order
+      // waited behind lower-rank farm combat until its 120s window
+      // expired silently. Manual entry preempts lower-rank holders;
+      // event reservations and another stage owner still block, with
+      // the holder named in the reason.
+      const manualEntry=entry&&Date.now()<autoVuot.manualForceUntil;
+      const preemptible=/^(HitRun active|daily job |reserved by (?!stage\/))/.test(String(sceneReason));
+      if(manualEntry&&preemptible){
+        autoVuot.manualScenePreempt=String(sceneReason);
+        return {m,scene:null};
+      }
+      return deny('scene_busy:'+String(sceneReason));
+    }
     if(scene?.acquire?.('stage',leaseOwner)===false)return deny('scene_lease_denied');
     return {m,scene};
   }
@@ -534,15 +551,32 @@ export function initialize(){
     // verifiably inside real Thien Quan. Without this the tick fell
     // into maintainStageAuto on a misclassified boss map and waited
     // forever for stage-boss proof (live 2026-12-26 07:01).
+    // Manual window expiry must give up loudly: live 07:32 the window
+    // died behind scene_busy with att 0 exit 0 and no giveUpReason, so
+    // panel/overlay showed force off with nothing to diagnose.
+    if(autoVuot.manualForceUntil&&Date.now()>=autoVuot.manualForceUntil&&
+       !autoVuot.loop.pendingEntryAt&&!verifiedInsideTQ(scope)){
+      autoVuot.manualForceUntil=0;
+      autoVuot.manualGiveUpReason='manual_tq_force_window_expired:'+
+        (autoVuot.manualLastDeny||autoVuot.lastReason||'unknown')+
+        (inTeam()?':in_team':'');
+      autoVuot.lastReason=autoVuot.manualGiveUpReason;
+      try{console?.warn?.('[KVPV TQ] manual force window expired: '+autoVuot.manualGiveUpReason);}catch(_){}
+    }
     if(Date.now()<autoVuot.manualForceUntil&&!verifiedInsideTQ(scope)){
       const {wave,needed}=stageWave();
       if(!tuVuotWaveReady(wave,needed)){
-        autoVuot.lastReason='manual_tq_force_waiting_stack';return;}
+        autoVuot.lastReason='manual_tq_force_waiting_stack';
+        autoVuot.manualLastDeny=autoVuot.lastReason;return;}
       if(tuVuotWaveReady(wave,needed)){
-        if(manualExitFirst(scope))return;
+        if(manualExitFirst(scope)){
+          if(/denied|waiting/.test(autoVuot.lastReason))
+            autoVuot.manualLastDeny=autoVuot.lastReason;
+          return;}
         if(enterFromCommon(scope))return;
         if(autoVuot.lastReason!=='entry_pending')
           autoVuot.lastReason='manual_tq_force_entry_denied:'+autoVuot.lastReason;
+        autoVuot.manualLastDeny=autoVuot.lastReason;
         return;
       }
     }
@@ -766,6 +800,7 @@ export function initialize(){
           autoVuot.manualForceUntil=Date.now()+120000;
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
           autoVuot.manualExit={count:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';
+          autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.lastReason='manual_tq_force_entry';
         }}
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,get distance(){return farStandoffGoal();},heal:false});
@@ -808,6 +843,8 @@ export function initialize(){
           dead:W._Ba?._rJ?._O$?.ins?.isDead===true,
           panelLock:Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0),
           retryExitFirst:autoVuot.manualRetryExitFirst===true,
+          lastDeny:autoVuot.manualLastDeny||null,
+          scenePreempt:autoVuot.manualScenePreempt||null,
           giveUpReason:autoVuot.manualGiveUpReason||null,
           exitFirst:{count:autoVuot.manualExit.count,
             awaiting:autoVuot.manualExit.awaitingSince>0,

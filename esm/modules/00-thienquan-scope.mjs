@@ -122,7 +122,12 @@ export function initialize(){
     const owned=actorNow!==''&&actorNow===String(W.__KVPV_OWN_ACTOR_ID??'');
     if(lastStageProof&&(lastStageProof.map!==current||lastStageProof.actor!==actorNow||
        lastStageProof.occ!==expectedOcc||!mission))lastStageProof=null;
-    if(mission&&owned&&stageBossMatches&&Number.isFinite(current)&&current>0){
+    const waveNow=Number(model?.curWare),neededNow=Number(stageCfg?.[2]);
+    const waveInStage=Number.isFinite(waveNow)&&Number.isFinite(neededNow)&&
+      neededNow>0&&waveNow<neededNow;
+    if(mission&&owned&&stageBossMatches&&type===35&&sceneNow===35&&
+       (waveInStage||confirmedMap===current)&&
+       Number.isFinite(current)&&current>0){
       lastStageProof={map:current,actor:actorNow,occ:expectedOcc,at:Date.now()};
     }
     // An explicitly selected different Boss invalidates the proof immediately; only a null native target gets a brief grace.
@@ -149,18 +154,28 @@ export function initialize(){
     const commonScene=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
     const entryAgrees=entry>0&&entry===current;
     const entryProvenance=Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0)&&
-      type===35&&mission&&!commonScene;
-    const missionStageBoss=mission&&stageBossMatches&&(type===0||type===1||type===35);
+      type===35&&sceneNow===35&&mission&&!commonScene;
+    // Live 2026-12-26 07:32 lava boss map and 07:34 tower stage
+    // 10103 both read inside TQ. A stage-boss occ template is reused
+    // by generic bosses/stages, so mission+occ alone -- even type-35
+    // scene-35 -- is not proof while the stack sits full (curWare ===
+    // needed, not yet consumed by a TQ entry). Inside a real TQ wave
+    // curWare is below needed, or the map was already confirmed by
+    // our entry press / an earlier in-stage wave. A first sighting
+    // at full stack on a generic stage must not latch confirmedMap.
+    const missionStageBoss=mission&&stageBossMatches&&type===35&&sceneNow===35&&
+      (waveInStage||confirmedMap===current);
     if(entryAgrees&&(missionStageBoss||entryProvenance))confirmedMap=current;
     const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||briefNativeGap;
+    const stageCfgMap=expected>0&&current===expected&&!commonScene&&
+      (waveInStage||entryProvenance);
     const proof=!entryAgrees?null:missionStageBoss?'stage_boss':
       entryProvenance?'entry_press':
       (mission&&confirmedMap===current)?'confirmed_map':
       briefNativeGap?'native_gap':
-      (expected>0&&current===expected&&!commonScene)?'stage_cfg_map':null;
+      stageCfgMap?'stage_cfg_map':null;
     const proven=Number.isFinite(current)&&current>0&&entryAgrees&&
-      (nativeStage||entryProvenance||
-      (expected>0&&current===expected&&!commonScene));
+      (nativeStage||entryProvenance||stageCfgMap);
 
     const stamp=Date.now();
     if(proven&&owned){insideMap=current;insideAt=stamp;}

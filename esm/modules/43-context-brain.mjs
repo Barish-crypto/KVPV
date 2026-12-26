@@ -1209,6 +1209,11 @@ __esmLocal1=activity;
     if(!FAR_KINDS.includes(kind))return null;
     const live=finiteOrNull(W._C?._Mn?._Cn?.currentID);
     if(scope.current&&live&&scope.current!==live)return null;
+    // Live 2026-12-26 07:32: overlay read "trong map 305" on the lava
+    // boss map again -- this check never looked at proof, so a sticky
+    // or unproven inside claim latched the label. TQ inside needs
+    // current non-sticky proof, same as 11 verifiedInsideTQ.
+    if(kind==='THIEN'+'_QUAN'&&(!scope.proof||scope.proof==='sticky'))return null;
     return kind;
   }
   // Live 2026-12-26 07:15: panel showed no build id and no TQ

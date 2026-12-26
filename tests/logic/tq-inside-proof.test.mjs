@@ -55,12 +55,33 @@ test('generic boss map 3/3 stack is not inside Thien Quan (live 2026-12-26)', as
 
 test('real Thien Quan: mission + stage boss occ proves inside', async () => {
   const api = await loadTqScope((g, role) => {
+    g._Ba._Co._Mo.ins.curWare = 2; // in-stage wave, stack consumed
     role.getComponent = () => ({ target: { isValid: true,
       property: { get: k => ({ type: 1, occ: 777, hp: [100] })[k] } } });
   });
   const st = api.status();
   assert.equal(st.inside, true);
   assert.equal(st.proof, 'stage_boss');
+});
+
+/* Live 2026-12-26 07:32 lava boss map + 07:34 tower stage 10103:
+ * overlay "trong map 305" at full 3/3 stack. Generic stages reuse
+ * the stage-boss occ template; full stack means no TQ entry has
+ * consumed it, so mission+occ must not prove inside. */
+test('generic stage at full stack with stage-boss occ is not inside', async () => {
+  for (const mapType of [1, 35]) {
+    const api = await loadTqScope((g, role) => {
+      g._Ba._$a.SceneUtil.isCommonScene = false;
+      g._ft._po.ins.getCfgById = id => [id, 'Map', 0, 0, 0, 0, 0, mapType];
+      role.getComponent = () => ({ target: { isValid: true,
+        property: { get: k => ({ type: 1, occ: 777, hp: [100] })[k] } } });
+    });
+    const st = api.status();
+    assert.equal(st.stageBossMatches, true, 'occ template matches');
+    assert.equal(st.inside, false,
+      'full-stack generic stage type ' + mapType + ' is not TQ');
+    assert.equal(st.proof, null);
+  }
 });
 
 test('entry press landing bossless on non-common mission map proves inside', async () => {

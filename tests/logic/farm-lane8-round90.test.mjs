@@ -18,7 +18,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const tq = readFileSync(path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs'), 'utf8');
 
 test('TQ entry from other/mission map at 3 stacks', () => {
-  assert.match(tq, /if\(scope\?\.inside===true\|\|FAR_SCOPES\.includes\(String\(scope\?\.kind\?\?''\)\)\)return false;/);
+  assert.match(tq, /if\(\(scope\?\.inside===true\|\|FAR_SCOPES\.includes\(String\(scope\?\.kind\?\?''\)\)\)&&!manualForce\)return false;/);
   assert.match(tq, /if\(autoVuot\.loop\.pendingEntryAt\)\{autoVuot\.lastReason='entry_pending';return false;\}/);
   assert.match(tq, /if\(autoVuot\.nativeAuto&&!entry\)return deny\('native_auto_on'\);/);
   assert.match(tq, /if\(!entry&&stage\?\.isInMission===true&&alive===0\)/);
