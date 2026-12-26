@@ -1230,6 +1230,9 @@ __esmLocal1=activity;
         (mf.retryExitFirst?' retryExitFirst':'')+(mf.inTeam?' inTeam':'')+
         (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
         (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
+        (mf.exitFirst?.landing?' landing:'+mf.exitFirst.landing.map+
+          (mf.exitFirst.landing.mission?'/mission':'')+
+          (mf.exitFirst.landing.common?'/common':'/foreign'):'')+
         (mf.giveUpReason?' · giveUp '+mf.giveUpReason:'');
     }catch(_){return 'build '+build+' · TQ ?';}
   }

@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -480,7 +480,15 @@ export function initialize(){
     // the manual rank-1 order carries tqManualForce; native
     // checkEnterScene(0) in 02 stays final authority.
     const forced=autoVuot.manualRetryExitFirst===true;
-    if(!foreignInstance()&&!forced){autoVuot.manualExit.awaitingSince=0;return false;}
+    if(!foreignInstance()&&!forced){
+      // Exit landed verified common between ticks: record landing
+      // before clearing awaiting, or panel never shows Dung Lu.
+      const ex0=autoVuot.manualExit;
+      if(ex0.awaitingSince){
+        const cur0=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
+        if(cur0)ex0.landing={map:cur0,mission:false,common:true,at:Date.now()};
+      }
+      ex0.awaitingSince=0;return false;}
     if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='manual_tq_exit_first_denied:event_hold';return true;}
     if(W.KVPV_ENTRY_POLICY?.manual===true){autoVuot.lastReason='manual_tq_exit_first_denied:manual_entry_policy';return true;}
     const uiBlock=userUiBlockReason(true);
@@ -503,15 +511,25 @@ export function initialize(){
       // this returned false and enterFromCommon pressed challenge
       // inside that instance. Only a verified common/non-mission
       // landing counts; a foreign landing is a failed exit, retry.
+      // Record the landing (map/mission/common) so panel head names
+      // where each exit actually went: live 08:00 press moved to
+      // Dung Lu Thanh, exits then cycled foreign boss maps att 2
+      // exit 8 with no landing evidence to diagnose from.
+      ex.landing={map:cur,mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
+        common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,at:now};
       if(!foreignInstance()){
         ex.awaitingSince=0;ex.count=0;autoVuot.manualRetryExitFirst=false;return false;}
       ex.awaitingSince=0;ex.count++;
-      autoVuot.lastReason='manual_tq_exit_first_landed_foreign_instance';
+      autoVuot.lastReason='manual_tq_exit_first_landed_foreign_instance:'+cur;
       autoVuot.manualLastDeny=autoVuot.lastReason;
     }
     if(ex.awaitingSince&&now-ex.awaitingSince<10000){
-      autoVuot.lastReason='manual_tq_exit_first_waiting:awaiting_map_change';return true;}
-    if(ex.awaitingSince){ex.awaitingSince=0;ex.count++;}
+      autoVuot.lastReason='manual_tq_exit_first_waiting:awaiting_map_change:'+ex.fromMap;return true;}
+    if(ex.awaitingSince){ex.awaitingSince=0;ex.count++;
+      // Name the no-change map as the cause: the waiting reason must
+      // not become the give-up cause (live 08:01 giveUp ended
+      // :awaiting_map_change with the real landing unknown).
+      autoVuot.manualLastDeny='manual_tq_exit_first_no_map_change:'+ex.fromMap;}
     if(ex.count>=3){
       autoVuot.manualForceUntil=0;ex.awaitingSince=0;autoVuot.manualRetryExitFirst=false;
       // Give up naming the last real cause (denied:<reason> /
@@ -533,6 +551,14 @@ export function initialize(){
     const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('tq_manual_force_exit_first',{tqManualForce:true});
     if(exit?.ok===true){ex.awaitingSince=now;ex.sent=(ex.sent||0)+1;
       autoVuot.lastReason=forced?'manual_tq_retry_exit_first_sent':'manual_tq_exit_first_sent';}
+    else if(exit?.reason==='native_throttled'){
+      // Native rqEtScene pending gate (500ms/3s/20s in-flight) dropped
+      // the request: nothing was sent, so it must not eat the failed-
+      // exit budget (live 08:00 denied:native_throttled inside an
+      // att 2 exit 8 give-up chain). Wait out the 3s send throttle
+      // and retry; the 120s window expiry still bounds it loudly.
+      ex.awaitingSince=0;
+      autoVuot.lastReason='manual_tq_exit_first_waiting:native_throttled';}
     else{ex.awaitingSince=0;ex.count++;
       autoVuot.lastReason='manual_tq_exit_first_denied:'+String(exit?.reason||'exit_unavailable');}
     __getKVPV9()?.diagnostics?.record?.({type:'tq_manual_exit_first',
@@ -986,7 +1012,8 @@ export function initialize(){
           giveUpReason:autoVuot.manualGiveUpReason||null,
           exitFirst:{count:autoVuot.manualExit.count,sent:autoVuot.manualExit.sent||0,
             awaiting:autoVuot.manualExit.awaitingSince>0,
-            fromMap:autoVuot.manualExit.fromMap||null},
+            fromMap:autoVuot.manualExit.fromMap||null,
+            landing:autoVuot.manualExit.landing?{...autoVuot.manualExit.landing}:null},
           remainingMs:Math.max(0,autoVuot.manualForceUntil-Date.now())},
         settleMs:settle,settleInMs:at?Math.max(0,settle-(Date.now()-at)):0,
         presses:autoVuot.pressed,entries:autoVuot.entries,mapEntries:autoVuot.mapEntries,directChallenges:autoVuot.directChallenges,commonExits:autoVuot.commonExit.count,commonRecovers:autoVuot.commonExit.recovers,lastPressAt:autoVuot.lastAt,

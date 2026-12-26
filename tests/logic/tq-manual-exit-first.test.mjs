@@ -671,3 +671,74 @@ test('source pin: installer replaces stale stage-auto gate by version', () => {
   assert.match(scene02, /KVPV_STAGE_AUTO\.gateVersion!==2/,
     'hot-swap replaces pre-preempt gate closure, seeding holder');
 });
+
+/* Live 2026-12-26 07:59-08:01: build e7b9ce2ab42e, press_sent ->
+ * Dung Lu Thanh, exit_first_sent, denied native_throttled, retry
+ * awaiting_map_change -> timeout give-up, att 2 exit 8, panelLock
+ * 227. Press/exit finally sent; exits cycled foreign boss maps
+ * because other modules re-entered instances during the window,
+ * native_throttled ate failed-exit budget, landing never shown. */
+test('native_throttled exit: no budget eaten, retry then press', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    let exits = 0;
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+      mission: true, common: false,
+      exitImpl: ({ scene, util, setMap }) => {
+        exits++;
+        if (exits <= 2) return { ok: false, reason: 'native_throttled' };
+        scene.isInMission = false; util.isCommonScene = true;
+        setMap(1001);
+        return { ok: true, reason: 'requested' };
+      },
+    });
+    ctl.start({ manual: true });
+    assert.match(ctl.status().reason,
+      /manual_tq_exit_first_waiting:native_throttled/);
+    assert.equal(ctl.status().manualForce.exitFirst.count, 0,
+      'throttled (nothing sent) does not eat failed-exit budget');
+    now += 4000; tick();
+    assert.equal(ctl.status().manualForce.exitFirst.count, 0);
+    now += 4000; tick();
+    assert.equal(ctl.status().manualForce.exitFirst.sent, 1);
+    tick();
+    assert.deepEqual(order.filter(x => x === 'challenge'), ['challenge'],
+      'press after exit lands common');
+    assert.equal(ctl.status().manualForce.exitFirst.landing.map, 1001);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.common, true);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.mission, false);
+  } finally { Date.now = realNow; }
+});
+
+test('exit lands foreign boss map: reason + landing name the map', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const { ctl, tick } = await loadCtl({
+      scope: { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null },
+      mission: true, common: false,
+      exitImpl: ({ setMap }) => { setMap(2614); return { ok: true }; },
+    });
+    ctl.start({ manual: true });
+    tick();
+    assert.match(ctl.status().manualForce.lastDeny,
+      /manual_tq_exit_first_landed_foreign_instance:2614/);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.map, 2614);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.common, false);
+    assert.equal(ctl.status().manualForce.exitFirst.count, 1);
+  } finally { Date.now = realNow; }
+});
+
+test('source pins: 02 defers foreign entries in manual TQ window, guard v4', () => {
+  const scene02 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
+  assert.match(scene02, /GUARD_VERSION=4/,
+    'hot-swap splices v3 rqEtScene closure');
+  assert.match(scene02, /tq_manual_force_hold/,
+    'foreign rqEtScene deferred while manual TQ order runs');
+  assert.match(scene02, /__KVPV_TQ_MANUAL_FORCE_UNTIL/,
+    'hold keyed to the window 11 publishes');
+  const brain43 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
+  assert.match(brain43, /landing:/, 'panel head shows last exit landing');
+});

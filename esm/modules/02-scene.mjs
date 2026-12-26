@@ -1293,7 +1293,10 @@ export function initialize(){
   // swpCpy, pre-panel-exception openByActionId) kept denying live
   // 2026-12-26 even on build 26b90202d897. Version the wrapper and
   // splice a stale one out before wrapping with the current check.
-  const GUARD_VERSION=3;
+  // v4: rqEtScene wrapper defers foreign entries during a manual TQ
+  // force window (tq_manual_force_hold below); bump so hot-swap
+  // splices the v3 closure out instead of keeping it live.
+  const GUARD_VERSION=4;
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top
@@ -1337,6 +1340,21 @@ export function initialize(){
         return denyNoTouch(verdict,via);}
       if(verdict?.reason==='scene_cfg_name_unknown')noTouchState.unknown++;
       const isBigEvent=via==='rqEtScene'&&bigEventEntry(args);
+      // Manual Thien Quan force (explicit overlay click, rank 1,
+      // 120s window published by 11): exit-first lands common, then
+      // another module instantly re-enters a boss instance before
+      // 11's 1s tick can press -- live 2026-12-26 08:00-08:01 exit
+      // sent 8x cycling foreign maps, awaiting_map_change give-up.
+      // Defer every non-exit, non-big-event scene entry for the
+      // window; callers retry on their own ticks after it closes.
+      // Exit (0) and big timed events (event-first) always pass.
+      if(via==='rqEtScene'&&Number(args[0])!==0&&!isBigEvent&&
+         Date.now()<Number(W.__KVPV_TQ_MANUAL_FORCE_UNTIL||0)){
+        try{attr?.record?.({kind:'scene.entry_defer',
+          module:attr.current?.()?.module||null,reason:'tq_manual_force_hold',
+          target:String(args[0]??''),result:'deferred_tq_manual_force'});}catch(_){}
+        return false;
+      }
       if(via==='rqEtScene'){
         const decision=sceneEntry.decide(args,
           W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]??null,
