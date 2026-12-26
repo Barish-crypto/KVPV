@@ -322,7 +322,11 @@ __esmLocal5=truTien;
     // TQ status() scans every role when the stage boss is unmatched.
     // Common + not mission + type!=35 cannot be proven inside (nativeStage
     // needs mission/type-35 boss, observed needs type 35), so skip the
-    // scan on ordinary maps; type-35 common stage still probes.
+    // scan on ordinary maps; type-35 common stage still probes. A live
+    // pending TQ entry also probes: direct landing 2991/common/135
+    // with the mission flag lagging (live 2026-12-26 10:22-10:24
+    // landed_stage_unverified give-up) carries entry_press provenance
+    // in TQ scope that this shortcut would otherwise never read.
     let st=null;
     const tqEntry=ctx.entry;
     const tqLive=ctx.live;
@@ -330,7 +334,9 @@ __esmLocal5=truTien;
     const tqCurrent=tqLive>0?tqLive:tqEntryId;
     const tqType=Number(sceneCfg(tqCurrent)?.[7]);
     if(tqEntry?.isInMission!==true&&tqType!==35&&
-       commonSceneFar()===true){
+       commonSceneFar()===true&&
+       !(Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0)&&
+         tqCurrent>=2990&&tqCurrent<=2999)){
       st={inside:false,current:tqCurrent>0?tqCurrent:null,
         entry:tqEntryId||null,expected:null,type:tqType,
         mission:false,observedStageMap:false,stageBossMatches:false};

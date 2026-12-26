@@ -179,10 +179,26 @@ export function initialize(){
     // fails closed the same way. Stage-boss proof is unaffected.
     const pendingFrom=Number(W.__KVPV_TQ_ENTRY_PENDING_FROM||0);
     const entryTransitioned=pendingFrom>0&&current!==pendingFrom;
+    // Live 2026-12-26 10:22-10:24 build 9be5d255e343: click ->
+    // direct x3 -> landed_stage_unverified:2991/t35 give-up att 3,
+    // landing 2991/common/135, repeat:- (intoSce already updated to
+    // the instance map), nativePanel disabled, range THIEN_QUAN.
+    // The stage-cycle instance maps are exactly the maps the client
+    // calls common with cfg type 35/135 (2999/t35 [common] 08:28,
+    // 2996/common/135 08:09), so requiring !commonScene/type-0 made
+    // entry provenance impossible on the real landing and every
+    // pending entry rejected at 10s. Provenance is the pending
+    // press + a real transition off the origin map + mission on a
+    // stage-cycle map (any of its cfg types 0/35/135, common or
+    // not), or a transition landing with intoSce still at the cfg
+    // scene (2011) before the mission flag catches up. Same-map
+    // pending at full stack stays refused (dien dao 10:14), and a
+    // generic stage with no pending press still proves nothing.
     const entryProvenance=Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0)&&
-      mission&&(entryTransitioned||waveInStage)&&
-      ((type===35&&sceneNow===35&&!commonScene)||
-        (type===0&&stageCycle));
+      ((mission&&(entryTransitioned||waveInStage)&&
+        ((type===35&&sceneNow===35&&!commonScene)||
+          (stageCycle&&(type===0||type===35||type===135))))||
+       (entryTransitioned&&stageCycle&&expected>0&&entry===expected));
     // Live 2026-12-26 07:32 lava boss map and 07:34 tower stage
     // 10103 both read inside TQ. A stage-boss occ template is reused
     // by generic bosses/stages, so mission+occ alone -- even type-35

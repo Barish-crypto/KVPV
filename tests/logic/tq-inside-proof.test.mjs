@@ -105,7 +105,7 @@ test('entry/live mismatch is not inside even with stage boss present', async () 
   assert.equal(api.status().inside, false);
 });
 
-async function loadFarScope(tqStatus) {
+async function loadFarScope(tqStatus, mutate) {
   delete globalThis.KVPV_BOT_MANAGER;
   delete globalThis.__KVPV_FAR_STATE_V1;
   globalThis.__KVPV_OWN_ACTOR_ID = 'me';
@@ -128,6 +128,7 @@ async function loadFarScope(tqStatus) {
   };
   globalThis.KVPV_LINHLUNG922 = { statusLite: () => ({ pendingFloor: null }) };
   globalThis.KVPV_TQ_SCOPE = { status: () => tqStatus };
+  if (mutate) mutate(globalThis);
   const mod = await loadMod('00-far-scope.mjs');
   mod.initialize();
   return globalThis.KVPV_FAR_SCOPE;
@@ -149,6 +150,23 @@ test('far-scope: common map mission-only or boss-only is not TQ, both is', async
     current: 2998 });
   assert.equal(api.status().inside, true, 'mission + stage boss is real TQ');
   assert.equal(api.status().kind, 'THIEN_QUAN');
+
+  // Pending direct landing 2991/common/135, mission flag lagging:
+  // far-scope must probe TQ scope instead of shortcutting OUTSIDE.
+  api = await loadFarScope({ inside: true, type: 135, mission: false,
+    observedStageMap: false, stageBossMatches: false,
+    proof: 'entry_press', current: 2991 }, g => {
+    g._C._Mn._Cn.currentID = 2991;
+    g._Ba._$a._yo.ins.intoSce = [2011];
+    g._Ba._$a._yo.ins.isInMission = false;
+    g._ft._po.ins.getCfgById = id => [id, 'Map', 0, 0, 0, 0, 0, 135];
+    g.__KVPV_TQ_ENTRY_PENDING_UNTIL = Date.now() + 30000;
+    g.__KVPV_TQ_ENTRY_PENDING_FROM = 1002;
+  });
+  assert.equal(api.status().inside, true, 'pending entry_press landing probes');
+  assert.equal(api.status().kind, 'THIEN_QUAN');
+  delete globalThis.__KVPV_TQ_ENTRY_PENDING_UNTIL;
+  delete globalThis.__KVPV_TQ_ENTRY_PENDING_FROM;
 });
 
 async function loadTqControl(scope) {
@@ -268,5 +286,52 @@ test('pending on origin map is not inside (dien dao qua lai 10:14)', async () =>
 
   api = await loadTqScope(base); // no FROM published
   assert.equal(api.status().inside, false, 'pending without origin fails closed');
+  assert.equal(api.status().proof, null);
+});
+
+/* Live 2026-12-26 10:22-10:24 build 9be5d255e343: direct x3 ->
+ * landed_stage_unverified:2991/t35 give-up att 3, landing
+ * 2991/common/135, repeat:- (intoSce = instance map). Stage-cycle
+ * instance maps are common/type-35/135 on this client, so entry
+ * provenance must accept that landing after a real transition;
+ * standing on the origin map still proves nothing. */
+test('pending landing 2991 common type135/35 mission proves inside, origin does not', async () => {
+  for (const mapType of [135, 35]) {
+    const api = await loadTqScope(g => {
+      g._C._Mn._Cn.currentID = 2991;
+      g._Ba._$a._yo.ins.intoSce = [2991];
+      g._Ba._$a.SceneUtil.isCommonScene = true;
+      g._ft._po.ins.getCfgById = id => [id, 'Map', 0, 0, 0, 0, 0, mapType];
+      g.__KVPV_TQ_ENTRY_PENDING_UNTIL = Date.now() + 30000;
+      g.__KVPV_TQ_ENTRY_PENDING_FROM = 1002;
+    });
+    assert.equal(api.status().inside, true,
+      'transition landing 2991/common/t' + mapType + ' mission');
+    assert.equal(api.status().proof, 'entry_press');
+  }
+
+  // Mission flag lagging, intoSce still at cfg scene 2011.
+  let api = await loadTqScope(g => {
+    g._C._Mn._Cn.currentID = 2991;
+    g._Ba._$a._yo.ins.intoSce = [2011];
+    g._Ba._$a._yo.ins.isInMission = false;
+    g._Ba._$a.SceneUtil.isCommonScene = true;
+    g._ft._po.ins.getCfgById = id => [id, 'Map', 0, 0, 0, 0, 0, 135];
+    g.__KVPV_TQ_ENTRY_PENDING_UNTIL = Date.now() + 30000;
+    g.__KVPV_TQ_ENTRY_PENDING_FROM = 1002;
+  });
+  assert.equal(api.status().inside, true, 'cfg-scene entry landing, mission lag');
+  assert.equal(api.status().proof, 'entry_press');
+
+  // Same map the direct was sent from: refused, never inside.
+  api = await loadTqScope(g => {
+    g._C._Mn._Cn.currentID = 2991;
+    g._Ba._$a._yo.ins.intoSce = [2991];
+    g._Ba._$a.SceneUtil.isCommonScene = true;
+    g._ft._po.ins.getCfgById = id => [id, 'Map', 0, 0, 0, 0, 0, 135];
+    g.__KVPV_TQ_ENTRY_PENDING_UNTIL = Date.now() + 30000;
+    g.__KVPV_TQ_ENTRY_PENDING_FROM = 2991;
+  });
+  assert.equal(api.status().inside, false, 'origin-map pending is not proof');
   assert.equal(api.status().proof, null);
 });

@@ -1126,7 +1126,13 @@ export function initialize(){
       manualPressRejected(
         (es.type===35||es.type===135||stageCycleMap(es.live)||
          (String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true))
-          ?'landed_stage_unverified:'+es.live+'/t'+es.type
+          // Name origin + intoSce: landed after a real transition
+          // (from!=live) vs refused standing on the origin map
+          // (from==live) are different mechanisms with the same
+          // bare cond (live 10:22-10:24 landed 2991/t35, repeat:-).
+          ?'landed_stage_unverified:'+es.live+'/t'+es.type+
+            '/from'+(autoVuot.loop.pendingEntryMap||0)+
+            '/entry'+(es.entry||0)
           :foreignInstance()
             ?'still_foreign_instance:'+es.live+'/t'+es.type+
               (es.mission?'/mission':'')+(es.common?'/common':'/foreign')
