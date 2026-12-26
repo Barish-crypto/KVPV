@@ -178,15 +178,35 @@ function clearFailedUpdate(root) {
 }
 
 // Pure decision, separated from IO so it can be unit-tested.
-function quarantineDecision({ remoteHead, failed }) {
+// Live 2026-12-26 09:01-09:17: build 1278426e120c pushed, tab stayed
+// on c14233fe5f3f 16+ min, Ai 10103 stuck. A single transient gate
+// failure (scratch cargo cold-compile timeout / build lock / network)
+// quarantined that SHA forever: no retry until DUYET_CAP_NHAT.bat by
+// hand, exactly the manual step Abigail banned. Quarantine is now a
+// bounded cooldown: retry after 5 min, hard-stop only after 5 failed
+// attempts of the same SHA (a genuinely broken build still stops;
+// pre-merge gate failures never merged, post-merge failures rolled
+// back, so a bounded retry cannot leave broken code as HEAD).
+const QUARANTINE_RETRY_MS = 5 * 60 * 1000;
+const QUARANTINE_MAX_FAILURES = 5;
+function quarantineDecision({ remoteHead, failed, now = Date.now() }) {
   if (failed && shaMatches(failed.sha, remoteHead)) {
-    return { quarantined: true, sha: failed.sha, reason: failed.reason, failures: failed.failures };
+    const failedAt = Date.parse(failed.at || '');
+    const age = Number.isFinite(failedAt) ? now - failedAt : Infinity;
+    if (failed.failures < QUARANTINE_MAX_FAILURES && age >= QUARANTINE_RETRY_MS) {
+      return { quarantined: false, retry: true, sha: failed.sha,
+        reason: failed.reason, failures: failed.failures };
+    }
+    return { quarantined: true, sha: failed.sha, reason: failed.reason,
+      failures: failed.failures,
+      retryAt: failed.failures < QUARANTINE_MAX_FAILURES && Number.isFinite(failedAt)
+        ? failedAt + QUARANTINE_RETRY_MS : null };
   }
   return { quarantined: false };
 }
 
-function checkQuarantine(root, remoteHead) {
-  return quarantineDecision({ remoteHead, failed: readFailedUpdate(root) });
+function checkQuarantine(root, remoteHead, now = Date.now()) {
+  return quarantineDecision({ remoteHead, failed: readFailedUpdate(root), now });
 }
 
 // Remove the approval for one SHA (after success or failure) so approval is
@@ -244,9 +264,12 @@ function acquireUpdateLock(root) {
         old = Number(parts[0]); startedAt = Number(parts[1]) || 0;
       } catch (_) {}
       if (old === process.pid) return () => {};
-      // An update cycle is bounded to minutes; a lock older than 30 min is
-      // orphaned (killed holder or reused PID) and must not block forever.
-      const stale = startedAt > 0 && (Date.now() - startedAt > 30 * 60 * 1000 || startedAt - Date.now() > 30 * 60 * 1000);
+      // An update cycle is bounded to minutes (fetch 45s + scratch
+      // build 180s + verify 240s worst case); a lock older than 10 min
+      // is orphaned (killed holder or reused PID -- Windows reuses PIDs
+      // fast, so pidAlive alone kept a dead holder 'alive' for the old
+      // 30 min stale window, live 2026-12-26 build stuck 16+ min).
+      const stale = startedAt > 0 && (Date.now() - startedAt > 10 * 60 * 1000 || startedAt - Date.now() > 10 * 60 * 1000);
       if (pidAlive(old) && !stale) return null;
       try { fs.unlinkSync(lock); } catch (_) { return null; }
     }
@@ -263,7 +286,7 @@ function rollbackDecision({ before, merged, currentHead, blockingChanges }) {
   return { rollback: true, reason: 'verify_failed' };
 }
 
-module.exports = { APPROVAL_TTL_MS,
+module.exports = { APPROVAL_TTL_MS, QUARANTINE_RETRY_MS, QUARANTINE_MAX_FAILURES,
   isExpectedRemote,
   approvalDecision,
   checkApproval,

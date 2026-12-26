@@ -29,3 +29,28 @@ test('host updater ignores untracked files when gating on local edits',()=>{
  assert.match(s,/--untracked-files=no/);
  assert.ok(!s.includes("['status','--porcelain']"),'bare porcelain counts untracked files as local edits');
 });
+test('quarantine is bounded cooldown, not permanent (live 09:01 build stuck)', async () => {
+  const { createRequire } = await import('node:module');
+  const { quarantineDecision, QUARANTINE_RETRY_MS, QUARANTINE_MAX_FAILURES } =
+    createRequire(import.meta.url)('../../live/update-approval.cjs');
+  const sha = 'a'.repeat(40), t0 = Date.parse('2026-12-26T02:01:00Z');
+  const failed = n => ({ sha, reason: 'build: timeout', failures: n,
+    at: new Date(t0).toISOString() });
+  assert.equal(quarantineDecision({ remoteHead: sha, failed: failed(1), now: t0 + 60000 }).quarantined, true,
+    'fresh failure still quarantined');
+  const retry = quarantineDecision({ remoteHead: sha, failed: failed(1), now: t0 + QUARANTINE_RETRY_MS });
+  assert.equal(retry.quarantined, false, 'transient gate failure retries after cooldown, no DUYET by hand');
+  assert.equal(retry.retry, true);
+  assert.equal(quarantineDecision({ remoteHead: sha, failed: failed(QUARANTINE_MAX_FAILURES), now: t0 + 86400000 }).quarantined, true,
+    'genuinely broken SHA hard-stops after bounded attempts');
+  assert.equal(quarantineDecision({ remoteHead: 'b'.repeat(40), failed: failed(5), now: t0 }).quarantined, false,
+    'newer SHA never blocked');
+});
+test('scratch gate build uses warm cargo target, fetch bounded', () => {
+  for (const f of ['live/git-autoupdate.cjs', 'git-sync/auto-pull.cjs'])
+    assert.match(read(f), /KVPV_CARGO_TARGET_DIR:path\.join\(root,'rust-core','target'\)/, f);
+  assert.match(read('build.cjs'), /KVPV_CARGO_TARGET_DIR/);
+  assert.match(read('build.cjs'), /timeout:150000/, 'cargo spawn bounded');
+  assert.match(read('live/git-autoupdate.cjs'), /fetch','--no-tags','origin','main'\],root,45000/);
+  assert.match(read('live/update-approval.cjs'), /10 \* 60 \* 1000/, 'update.lock stale 10min not 30');
+});

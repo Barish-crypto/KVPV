@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,manualNativePanelNext:false,manualNativePanelTried:false,manualNativePanelOpens:0,manualNativePanelClicks:0,manualNativePanelLastAt:0,manualNativePanelOpenedAt:0,manualNativePanelId:0,manualNativePanelBtn:'',manualNativePanelLabels:[],manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,manualNativePanelNext:false,manualNativePanelTried:false,manualNativePanelOpens:0,manualNativePanelClicks:0,manualNativePanelLastAt:0,manualNativePanelOpenedAt:0,manualNativePanelId:0,manualNativePanelBtn:'',manualNativePanelLabels:[],manualNativePanelExitDone:false,manualNativePanelResetDone:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -528,6 +528,17 @@ export function initialize(){
     autoVuot.manualNativePanelNext=true;
     autoVuot.manualRetryExitFirst=false;autoVuot.manualDirectNext=false;
     autoVuot.manualExit.count=0;autoVuot.manualExit.awaitingSince=0;
+    // Panel click still needs a clean entry state (live 2026-12-26
+    // 09:18 hand click 'Vuot ai' Ai 10103: panel vanished, no entry,
+    // farm resumed -- native challenge dies on the same
+    // isInMission/repeat gate as press/direct). Unless exit already
+    // proved futile/exhausted on this map, nativePanelFlow exits to
+    // true-common first, then resets repeat state, then clicks.
+    autoVuot.manualNativePanelExitDone=
+      /exit_first_timeout|no_map_change/.test(cause)||
+      (autoVuot.manualExit.futileMap>0&&
+       autoVuot.manualExit.futileMap===liveMapId());
+    autoVuot.manualNativePanelResetDone=false;
     autoVuot.manualForceUntil=Date.now()+120000;publishManualForce();
     autoVuot.lastReason=cause+'_retry_native_panel';
     autoVuot.manualLastDeny=autoVuot.lastReason;
@@ -773,6 +784,37 @@ export function initialize(){
     if(uiBlock){autoVuot.lastReason='manual_tq_native_panel_denied:'+uiBlock;return true;}
     if(socketWait())return true;
     const now=Date.now();
+    // Clean entry state before open/click (hand-click proof above):
+    // exit to verified true-common first unless exit already proved
+    // futile/exhausted here; then clear a repeat 2011 entry state by
+    // re-entering the live map once, like direct entry does.
+    if(!trueCommon(scope)&&!autoVuot.manualNativePanelExitDone){
+      if(manualExitFirst(scope)){
+        if(autoVuot.manualForceUntil===0){
+          // Exit budget exhausted inside manualExitFirst: restore
+          // the panel window, click becomes the bounded last resort.
+          autoVuot.manualForceUntil=now+120000;publishManualForce();
+          autoVuot.manualNativePanelExitDone=true;
+        }else{
+          autoVuot.lastReason='manual_tq_native_panel_exit_first:'+
+            autoVuot.lastReason;
+          autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
+      }else autoVuot.manualNativePanelExitDone=true;
+    }
+    let cfgMap=0;
+    try{cfgMap=Number(W._ft?._h$?.ins?.getCfgByLv?.(stageWave().m.curLv)?.[0])||0;}catch(_){}
+    if(cfgMap>0&&repeatEntry(cfgMap,scope)&&
+       !autoVuot.manualNativePanelResetDone){
+      autoVuot.manualNativePanelResetDone=true;
+      const rpc=W._Ba?._sst?._Cht?.inst,live=liveMapId(scope);
+      let reset=false;
+      if(live>0&&typeof rpc?.rqEtScene==='function'){
+        try{reset=rpc.rqEtScene(live,1);}catch(_){reset=false;}}
+      autoVuot.manualNativePanelOpens=0;
+      autoVuot.manualNativePanelLastAt=now;
+      autoVuot.lastReason='manual_tq_native_panel_entry_state_reset:'+
+        live+':repeat:'+cfgMap+(reset===false?':rejected':'');
+      autoVuot.manualLastDeny=autoVuot.lastReason;return true;}
     const mgr=W.KVPV_NATIVE?.panelManager?.()??W._j?.ins??W.window_WinMgr??null;
     let panelId=0;
     try{panelId=Number(W._Sa?.getWindowCfgByFcId?.(46)?.[0])||0;}catch(_){}
@@ -1441,6 +1483,8 @@ export function initialize(){
           autoVuot.manualNativePanelLastAt=0;autoVuot.manualNativePanelOpenedAt=0;
           autoVuot.manualNativePanelId=0;autoVuot.manualNativePanelBtn='';
           autoVuot.manualNativePanelLabels=[];
+          autoVuot.manualNativePanelExitDone=false;
+          autoVuot.manualNativePanelResetDone=false;
           autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.manualPanelPreempt='';
@@ -1500,7 +1544,8 @@ export function initialize(){
             clicks:autoVuot.manualNativePanelClicks,
             panelId:autoVuot.manualNativePanelId||null,
             btn:autoVuot.manualNativePanelBtn||null,
-            labels:autoVuot.manualNativePanelLabels},
+            labels:autoVuot.manualNativePanelLabels,
+            exitDone:autoVuot.manualNativePanelExitDone===true},
           freeze:Date.now()<autoVuot.manualForceUntil,
           trueCommon:trueCommon(),
           entryState:entryState(),socket:socketState(),

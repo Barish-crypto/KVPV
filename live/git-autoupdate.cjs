@@ -18,7 +18,7 @@ const gitCandidates=[
 ].filter(Boolean);
 // NODE_PATH: scratch worktree has no node_modules; esbuild lives in root.
 const run=(cmd,args,cwd=root,timeout=180000)=>new Promise((resolve,reject)=>
- execFile(cmd==='git'?(gitCandidates.find(x=>x!=='git'&&fs.existsSync(x))||'git'):cmd,args,{cwd,windowsHide:true,timeout,maxBuffer:1024*1024,env:{...process.env,NODE_PATH:path.join(root,'node_modules')}},(error,stdout,stderr)=>
+ execFile(cmd==='git'?(gitCandidates.find(x=>x!=='git'&&fs.existsSync(x))||'git'):cmd,args,{cwd,windowsHide:true,timeout,maxBuffer:1024*1024,env:{...process.env,NODE_PATH:path.join(root,'node_modules'),KVPV_CARGO_TARGET_DIR:path.join(root,'rust-core','target')}},(error,stdout,stderr)=>
   error?reject(Error(String(stderr||error.message).slice(-700))):resolve(String(stdout).replace(/\s+$/,'')))); // no leading trim: porcelain first line starts with a space
 let inFlight=false;
 async function update(){
@@ -62,7 +62,7 @@ async function update(){
   if(branch!=='main')return {status:'not_main'};
   const remote=await run('git',['remote','get-url','origin']);
   if(!isExpectedRemote(remote))return {status:'unexpected_remote'};
-  await run('git',['fetch','--no-tags','origin','main']);
+  await run('git',['fetch','--no-tags','origin','main'],root,45000);
   const local=await run('git',['rev-parse','HEAD']);
   const remoteHead=await run('git',['rev-parse','FETCH_HEAD']);
   if(local===remoteHead){clearPending(root);if(checkQuarantine(root,local).quarantined)clearFailedUpdate(root);return {status:'current',head:local.slice(0,12)};}

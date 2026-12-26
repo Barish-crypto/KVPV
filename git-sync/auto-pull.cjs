@@ -151,7 +151,7 @@ function check(){
     try{git(['worktree','remove','--force',scratch]);}catch(_){}
     git(['worktree','add','--detach','--quiet',scratch,remote],{timeout:60000});
     try{
-      execFileSync(process.execPath,['build.cjs'],{cwd:scratch,encoding:'utf8',timeout:180000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe'],env:{...process.env,NODE_PATH:path.join(root,'node_modules')}});
+      execFileSync(process.execPath,['build.cjs'],{cwd:scratch,encoding:'utf8',timeout:180000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe'],env:{...process.env,NODE_PATH:path.join(root,'node_modules'),KVPV_CARGO_TARGET_DIR:path.join(root,'rust-core','target')}});
       readArtifact(scratch);
       if(process.env.KVPV_UPDATE_FULL_TEST==='1')execFileSync(process.execPath,['--test','tests/logic/','tests/security/'],{cwd:scratch,encoding:'utf8',timeout:600000,maxBuffer:2*1024*1024,stdio:['ignore','pipe','pipe']});
     }

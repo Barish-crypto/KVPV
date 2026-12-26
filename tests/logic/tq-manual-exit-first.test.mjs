@@ -1355,3 +1355,44 @@ test('source pin: panel head shows nativePanel state', () => {
   assert.match(scene02, /Number\(args\[0\]\)===46&&Date\.now\(\)<Number\(W\.__KVPV_TQ_MANUAL_FORCE_UNTIL/,
     'fc46 open passes panel arbiter in manual TQ window');
 });
+
+/* Live 2026-12-26 09:18 hand click 'Vuot ai' Ai 10103: panel
+ * vanished, no TQ entry, farm resumed. Native panel challenge dies
+ * on the same repeat/instance gate as press/direct, so bot panel
+ * flow must clean entry state (exit true-common / repeat reset)
+ * before clicking, not click into the refusal. */
+test('native panel: repeat state reset before open/click', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const panelOrder = mockNativePanel();
+    let resets = 0;
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+      mission: false, common: true, entryId: 2011, lastTarget: 2011,
+      directImpl: a => {
+        if (a === 1001 && ++resets === 2) { // panel reset clears repeat
+          globalThis._Ba._$a._yo.ins.intoSce = [1001];
+          globalThis._Ba._sst._Cht.inst._hut = 1001;
+        }
+        return true;
+      },
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    ctl.start({ manual: true });
+    now += 11000; tick(); // press reject -> direct -> repeat reset 1 (no clear)
+    assert.match(ctl.status().reason, /manual_tq_entry_state_reset:1001:repeat:2011/);
+    now += 4000; tick(); tick(); tick(); // repeat rejects x3 -> arm panel
+    assert.equal(ctl.status().manualForce.nativePanel.next, true);
+    tick(); // panel flow resets repeat before opening panel
+    assert.match(ctl.status().reason,
+      /manual_tq_native_panel_entry_state_reset:1001:repeat:2011/);
+    assert.deepEqual(panelOrder, [], 'no panel open/click into repeat refusal');
+    assert.equal(resets, 2);
+    now += 4000; tick();
+    assert.deepEqual(panelOrder, ['open:46'], 'panel opens after reset');
+    now += 4000; tick();
+    assert.deepEqual(panelOrder, ['open:46', 'click:challenge']);
+    assert.match(ctl.status().reason, /manual_tq_native_panel_click_sent:/);
+    delete globalThis._j; delete globalThis._Sa;
+  } finally { Date.now = realNow; }
+});

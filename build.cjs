@@ -147,11 +147,18 @@ const cargoHome=path.join(liveDir,'cargo-home');
 fs.mkdirSync(cargoHome,{recursive:true});
 const cargoEnv={...process.env,CARGO_HOME:cargoHome,CARGO_NET_OFFLINE:'true'};
 delete cargoEnv.CARGO_BUILD_LOCKED;
-const rustBuild=spawnSync(cargoCommand,['build','--manifest-path',path.join(rustDir,'Cargo.toml'),'--target','wasm32-unknown-unknown','--release','--offline'],{cwd:rustDir,encoding:'utf8',env:cargoEnv});
+// Scratch-worktree gate builds (git-autoupdate/auto-pull) start with
+// no rust target dir, so every pushed SHA cold-compiled wasm inside
+// the 180s gate timeout; one slow compile timed out and quarantined
+// the SHA (live 2026-12-26 09:01 build never reached the tab).
+// Updaters pass a shared warm target dir under the real root's
+// .kvpv-live; cargo's own target lock serializes concurrent builds.
+const cargoTargetDir=process.env.KVPV_CARGO_TARGET_DIR||path.join(rustDir,'target');
+const rustBuild=spawnSync(cargoCommand,['build','--manifest-path',path.join(rustDir,'Cargo.toml'),'--target','wasm32-unknown-unknown','--release','--offline','--target-dir',cargoTargetDir],{cwd:rustDir,encoding:'utf8',env:cargoEnv,timeout:150000});
 if(rustBuild.error)throw Error('Rust/WASM build failed: '+rustBuild.error.message);
 if(rustBuild.status!==0)throw Error('Rust/WASM build failed:\n'+(rustBuild.stderr||rustBuild.stdout||'cargo exited '+rustBuild.status));
 
-const rustWasm=fs.readFileSync(path.join(rustDir,'target','wasm32-unknown-unknown','release','kvpv_rust_core.wasm'));
+const rustWasm=fs.readFileSync(path.join(cargoTargetDir,'wasm32-unknown-unknown','release','kvpv_rust_core.wasm'));
 const rustCoreHash=crypto.createHash('sha256').update(rustWasm).digest('hex');
 const rustWasmBase64=rustWasm.toString('base64');
 const rustBootstrap=`if(window.__KVPV_RUST_CORE_BUILD!==${JSON.stringify(rustCoreHash)}){const encoded=atob(${JSON.stringify(rustWasmBase64)});const bytes=Uint8Array.from(encoded,c=>c.charCodeAt(0));const exports=new WebAssembly.Instance(new WebAssembly.Module(bytes)).exports;if(typeof exports.kvpv_preflight_ready!=='function'||typeof exports.kvpv_account_polling_mode!=='function'||typeof exports.kvpv_boss_recovery_range!=='function'||typeof exports.kvpv_boss_recovery_range_known!=='function'||typeof exports.kvpv_boss_recovery_ring!=='function')throw Error('Rust/WASM export missing');window.__KVPV_RUST_CORE=Object.freeze({preflightReady:exports.kvpv_preflight_ready,accountPollingMode:exports.kvpv_account_polling_mode,bossRecoveryRange:exports.kvpv_boss_recovery_range,bossRecoveryRangeKnown:exports.kvpv_boss_recovery_range_known,bossRecoveryRing:exports.kvpv_boss_recovery_ring});window.__KVPV_RUST_CORE_BUILD=${JSON.stringify(rustCoreHash)};}\n`;
