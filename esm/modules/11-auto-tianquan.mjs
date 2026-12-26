@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -464,7 +464,20 @@ export function initialize(){
       // nowhere. Once an exit proves futile on this map, retry is a
       // bounded re-press from common, never another exit.
       const cur=Number(W._C?._Mn?._Cn?.currentID)||0;
-      if(!foreignInstance()&&cur&&autoVuot.manualExit.futileMap===cur){
+      // Live 2026-12-26 08:09-08:12: challenge press from common
+      // stage maps (2993/t35, 2996/t135) rejected no_verified_entry
+      // all 3 attempts, att 3 exit 4 give-up. Native challenge(2011)
+      // is not the entry path from those maps. Linh Lung/Phu Van
+      // enter via rqEtScene(sceneId,floor) directly; TQ direct entry
+      // is rqEtScene(cfg[0]=2011,curLv), same cfg pressStageAuto
+      // already reads. One direct attempt per manual window, then
+      // exit-first/re-press bounds as before.
+      if(!foreignInstance()&&cond==='no_verified_entry'&&
+         !autoVuot.manualDirectTried){
+        autoVuot.manualRetryExitFirst=false;
+        autoVuot.manualDirectNext=true;
+        autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_direct_entry:'+cur;
+      }else if(!foreignInstance()&&cur&&autoVuot.manualExit.futileMap===cur){
         autoVuot.manualRetryExitFirst=false;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_press:'+cur;
       }else{
@@ -610,6 +623,41 @@ export function initialize(){
       autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
+    if(manualForce&&autoVuot.manualDirectNext){
+      // Direct scene entry, Linh Lung form rqEtScene(sceneId,floor):
+      // sceneId is the stage cfg map (2011), floor is curLv. Stage
+      // gate above already applied event/scene/panel policy; 02
+      // wrapper exempts this scene from the manual-force hold.
+      let mapId=NaN;
+      try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(gate.m.curLv)?.[0]);}catch(_){}
+      if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(gate.m._Vit?.[0]);
+      const rpc=W._Ba?._sst?._Cht?.inst;
+      let result=false;
+      if(mapId>0&&typeof rpc?.rqEtScene==='function'){
+        try{result=rpc.rqEtScene(mapId,Number(gate.m.curLv));}catch(_){result=false;}
+      }
+      gate.scene?.release?.('stage');
+      if(result===false){
+        // Nothing sent (native throttle / arbiter defer): retry next
+        // tick without eating the attempt bound; 3 false in a row
+        // routes back to exit-first so a misclassified instance
+        // still gets the exit path.
+        autoVuot.manualDirectRejects++;
+        autoVuot.lastReason='manual_tq_direct_entry_rejected:'+(mapId||'no_cfg');
+        autoVuot.manualLastDeny=autoVuot.lastReason;
+        if(autoVuot.manualDirectRejects>=3){
+          autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+          autoVuot.manualRetryExitFirst=true;}
+        return false;
+      }
+      autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+      autoVuot.manualDirectEntries++;autoVuot.manualForceAttempts++;
+      autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();
+      autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
+      autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
+      autoVuot.lastReason='manual_tq_direct_entry_sent:'+mapId;
+      return true;
+    }
     if(!pressStageAuto(gate.m,gate.scene,'entries',manualForce?'manual_tq_force_entry_press_sent':'entry_pressed',true))return false;
     if(manualForce)autoVuot.manualForceAttempts++;
     autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
@@ -989,6 +1037,8 @@ export function initialize(){
         }else{
           autoVuot.manualForceUntil=Date.now()+120000;
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
+          autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=false;
+          autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;
           autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.manualPanelPreempt='';
@@ -1036,6 +1086,9 @@ export function initialize(){
           panelLock:Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0),
           panelLockIds:W.__KVPV_PANEL_LOCK_IDS??null,
           retryExitFirst:autoVuot.manualRetryExitFirst===true,
+          directNext:autoVuot.manualDirectNext===true,
+          directEntries:autoVuot.manualDirectEntries,
+          directRejects:autoVuot.manualDirectRejects,
           lastDeny:autoVuot.manualLastDeny||null,
           scenePreempt:autoVuot.manualScenePreempt||null,
           stagePreempt:autoVuot.manualStagePreempt||null,

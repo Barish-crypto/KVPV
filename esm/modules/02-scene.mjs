@@ -1296,7 +1296,9 @@ export function initialize(){
   // v4: rqEtScene wrapper defers foreign entries during a manual TQ
   // force window (tq_manual_force_hold below); bump so hot-swap
   // splices the v3 closure out instead of keeping it live.
-  const GUARD_VERSION=4;
+  // v5: manual TQ direct entry rqEtScene(2011,curLv) exempt from
+  // that hold (2011 is the stage cfg scene); bump splices v4 out.
+  const GUARD_VERSION=5;
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top
@@ -1348,7 +1350,7 @@ export function initialize(){
       // Defer every non-exit, non-big-event scene entry for the
       // window; callers retry on their own ticks after it closes.
       // Exit (0) and big timed events (event-first) always pass.
-      if(via==='rqEtScene'&&Number(args[0])!==0&&!isBigEvent&&
+      if(via==='rqEtScene'&&Number(args[0])!==0&&Number(args[0])!==2011&&!isBigEvent&&
          Date.now()<Number(W.__KVPV_TQ_MANUAL_FORCE_UNTIL||0)){
         try{attr?.record?.({kind:'scene.entry_defer',
           module:attr.current?.()?.module||null,reason:'tq_manual_force_hold',
