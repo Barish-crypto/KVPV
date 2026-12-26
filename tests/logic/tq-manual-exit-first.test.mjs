@@ -22,8 +22,10 @@ const loadMod = async name => import(pathToFileURL(
 
 async function loadCtl({ scope, mission, common, exitImpl,
     userUiUntil = 0, panelLockUntil = 0, panelLockIds, dead = false,
-    sceneReason = () => null, stageAuto = null }) {
-  globalThis.__KVPV_TQ_AUTO_VUOT_SETTLE_MS = 0;
+    sceneReason = () => null, stageAuto = null, settleMs = 0 }) {
+  globalThis.__KVPV_TQ_AUTO_VUOT_SETTLE_MS = settleMs;
+  globalThis.__KVPV_AUTO_VUOT_READY_KEY = '';
+  globalThis.__KVPV_AUTO_VUOT_READY_AT = 0;
   if (userUiUntil) globalThis.__KVPV_USER_UI_UNTIL = userUiUntil;
   else delete globalThis.__KVPV_USER_UI_UNTIL;
   if (panelLockUntil) globalThis.__KVPV_PANEL_LOCK_UNTIL = panelLockUntil;
@@ -599,4 +601,73 @@ test('press lands verified TQ: confirmed, att/exit kept for panel', async () => 
   tick();
   assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge'],
     'verified inside: no retry press');
+});
+
+/* Live 2026-12-26 07:54-07:56: build e7198153fb14, panel preempt
+ * worked (panelLock 3,6,165) but click denied waiting_target_spawn
+ * then stage_auto_held_by_02-scene-exit, head force off att 0 exit 0
+ * no giveUp. Root: hot-swap kept the pre-round-6 stage-auto gate
+ * closure (questFirstGate marker only), so preemptSystemExit was
+ * silently ignored; settle gate also denied the explicit order. */
+test('settle not elapsed + 02-scene-exit holder: manual click presses at once', async () => {
+  const scene = await loadMod('02-scene.mjs');
+  const gate = scene.createStageAutoGate();
+  assert.equal(gate.gateVersion, 2, 'gate carries preempt version marker');
+  const { ctl, order, model } = await loadCtl({
+    scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+    mission: false, common: true, stageAuto: gate, settleMs: 5000,
+    exitImpl: () => ({ ok: true, reason: 'requested' }),
+  });
+  gate.request(model, '02-scene-exit', false, { priority: 100, ttlMs: 60000 });
+  ctl.start({ manual: true });
+  assert.deepEqual(order, ['challenge'],
+    'explicit rank-1 entry is not settle-denied and preempts exit holder');
+  assert.equal(ctl.status().manualForce.attempts, 1);
+  assert.equal(ctl.status().manualForce.stagePreempt, '02-scene-exit');
+});
+
+test('settle not elapsed: auto entry waits, retries after settle, presses', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+      mission: false, common: true, settleMs: 5000,
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    ctl.start({});
+    tick();
+    assert.deepEqual(order, [], 'auto press held by settle gate');
+    assert.match(ctl.status().reason, /waiting_target_spawn/);
+    now += 6000; tick();
+    assert.deepEqual(order, ['challenge'], 'retry presses once settle elapsed');
+  } finally { Date.now = realNow; }
+});
+
+test('manual window expires behind stage_auto holder: give-up names holder', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const scene = await loadMod('02-scene.mjs');
+    const gate = scene.createStageAutoGate({ now: () => now });
+    const { ctl, order, tick, model } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+      mission: false, common: true, stageAuto: gate,
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    gate.request(model, '62-event-hold', false, { priority: 85, ttlMs: 600000 });
+    ctl.start({ manual: true });
+    assert.deepEqual(order, [], 'event holder still blocks manual entry');
+    now += 121000; tick();
+    assert.equal(ctl.status().manualForce.active, false);
+    assert.match(ctl.status().manualForce.giveUpReason,
+      /manual_tq_force_window_expired:manual_tq_force_entry_denied:stage_auto_held_by_62-event-hold/,
+      'expiry give-up names the stage_auto holder, never silent');
+  } finally { Date.now = realNow; }
+});
+
+test('source pin: installer replaces stale stage-auto gate by version', () => {
+  const scene02 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
+  assert.match(scene02, /gateVersion:2/, 'gate object versioned');
+  assert.match(scene02, /KVPV_STAGE_AUTO\.gateVersion!==2/,
+    'hot-swap replaces pre-preempt gate closure, seeding holder');
 });

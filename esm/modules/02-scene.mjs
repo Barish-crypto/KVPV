@@ -678,7 +678,12 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
 
   function reset(){holder=null;expiredHolder=null;}
 
-  return Object.freeze({request,release,status,reset,questFirstGate:true});
+  // gateVersion 2 = preemptSystemExit (round 6). Hot-swap keeps a
+  // live gate across bundles, so the installer must version-check:
+  // live 2026-12-26 07:54 build e7198153fb14 still denied
+  // stage_auto_held_by_02-scene-exit because the tab's gate closure
+  // predated preemptSystemExit and questFirstGate===true kept it.
+  return Object.freeze({request,release,status,reset,questFirstGate:true,gateVersion:2});
 }
 
 export function initialize(){
@@ -747,7 +752,7 @@ export function initialize(){
   // A pre-quest-first gate from an older bundle has no farRingGate check and
   // is frozen, so it cannot be patched in place: replace it, seeding the
   // live holder so a pause owner can still release against the new gate.
-  if(!W.KVPV_STAGE_AUTO||W.KVPV_STAGE_AUTO.questFirstGate!==true){
+  if(!W.KVPV_STAGE_AUTO||W.KVPV_STAGE_AUTO.questFirstGate!==true||W.KVPV_STAGE_AUTO.gateVersion!==2){
     let seedHolder=null;
     try{const old=W.KVPV_STAGE_AUTO?.status?.();
       if(old?.holder)seedHolder={...old,model:W._Ba?._Co?._Mo?.ins??null};}catch(_){}

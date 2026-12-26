@@ -213,7 +213,15 @@ export function initialize(){
     // action. An auto press here cannot complete the stage and only locks the
     // exit path; 09-modes owns the stall if it persists.
     if(!entry&&!tqBossProof(scope))return deny('waiting_tianquan_boss_proof');
-    if(settle&&!tuVuotSettleElapsed(m.curLv,wave))return deny('waiting_target_spawn');
+    // Settle holds the native auto write so the next in-stage boss
+    // can spawn; it must not deny an explicit rank-1 entry order
+    // (live 2026-12-26 07:54 click denied waiting_target_spawn,
+    // then stage_auto holder, att 0). Auto entry/in-stage press
+    // keeps the settle; manual entry presses now, direct challenge
+    // in pressStageAuto does the entering.
+    if(settle&&!tuVuotSettleElapsed(m.curLv,wave)&&
+       !(entry&&Date.now()<autoVuot.manualForceUntil))
+      return deny('waiting_target_spawn');
     const scene=W.KVPV?.core?.scene;
     const sceneReason=scene?.reason?.('stage',leaseOwner);
     if(sceneReason){
@@ -225,7 +233,7 @@ export function initialize(){
       // expired silently. Manual entry preempts lower-rank holders;
       // event reservations and another stage owner still block, with
       // the holder named in the reason.
-      const manualEntry=entry&&Date.now()<autoVuot.manualForceUntil;
+      const manualEntry=Date.now()<autoVuot.manualForceUntil;
       const preemptible=/^(HitRun active|daily job |reserved by (?!stage\/))/.test(String(sceneReason));
       if(manualEntry&&preemptible){
         autoVuot.manualScenePreempt=String(sceneReason);
@@ -245,7 +253,7 @@ export function initialize(){
     // denied stage_auto_held_by_02-scene-exit and renewals could eat
     // the 120s window (live 2026-12-26 07:39). Event/activity/
     // manual-off holders still deny and retry/give up with holder.
-    const manualEntry=entry&&Date.now()<autoVuot.manualForceUntil;
+    const manualEntry=Date.now()<autoVuot.manualForceUntil;
     const press=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,
       {priority:60,ttlMs:30000,force:true,preemptSystemExit:manualEntry});
     if(press?.ok!==true){scene?.release?.('stage');autoVuot.lastReason=press?.reason??'native_write_error';return false;}
@@ -378,7 +386,7 @@ export function initialize(){
     if(!Number.isFinite(needed)||needed<=0||!Number.isFinite(wave))return false;
     autoVuot.ware=wave;autoVuot.ready=tuVuotWaveReady(wave,needed);
     if(wave<needed){
-      if(m.auto!==true){const arm=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:60,ttlMs:30000});if(arm?.ok!==true){autoVuot.lastReason=arm?.reason??'native_write_error';return true;}
+      if(m.auto!==true){const arm=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:60,ttlMs:30000,preemptSystemExit:Date.now()<autoVuot.manualForceUntil});if(arm?.ok!==true){autoVuot.lastReason=arm?.reason??'native_write_error';return true;}
         autoVuot.nativeAuto=true;autoVuot.lastReason='stage_auto_rearmed_wave';}
       else autoVuot.lastReason='stage_auto_maintained_wave';
       return true;
@@ -388,7 +396,7 @@ export function initialize(){
     const key=[String(m.curLv??''),String(wave)].join('|');
     if(autoVuot.maintain.key===key){autoVuot.lastReason='stage_auto_final_wave_armed';return true;}
     const clear=W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:30000});
-    const rewrite=clear?.ok===true?W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:60,ttlMs:30000,force:true}):clear;
+    const rewrite=clear?.ok===true?W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:60,ttlMs:30000,force:true,preemptSystemExit:Date.now()<autoVuot.manualForceUntil}):clear;
     if(rewrite?.ok!==true){autoVuot.lastReason=rewrite?.reason??'native_write_error';return true;}
     autoVuot.maintain.key=key;autoVuot.maintain.rewrites++;
     autoVuot.nativeAuto=true;autoVuot.lastAt=Date.now();
@@ -670,7 +678,12 @@ export function initialize(){
     // died behind scene_busy with att 0 exit 0 and no giveUpReason, so
     // panel/overlay showed force off with nothing to diagnose.
     if(autoVuot.manualForceUntil&&Date.now()>=autoVuot.manualForceUntil&&
-       !autoVuot.loop.pendingEntryAt&&!verifiedInsideTQ(scope)){
+       (!autoVuot.loop.pendingEntryAt||autoVuot.manualForceAttempts===0)&&
+       !verifiedInsideTQ(scope)){
+      // Stale auto pendingEntryAt (att 0, no manual press ever sent)
+      // must not swallow the expiry: live 07:54 head force off att 0
+      // with no giveUp after waiting_target_spawn/stage_auto denies.
+      if(autoVuot.manualForceAttempts===0)autoVuot.loop.pendingEntryAt=0;
       autoVuot.manualForceUntil=0;
       autoVuot.manualGiveUpReason='manual_tq_force_window_expired:'+
         (autoVuot.manualLastDeny||autoVuot.lastReason||'unknown')+
