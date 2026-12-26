@@ -115,7 +115,7 @@ test('manual 3/3 from boss instance: exit-first, then press in same window', asy
     'sent exits displayed even when none failed');
 });
 
-test('common press rejected: direct rqEtScene, then exit-first, bounded 3, give up', async () => {
+test('common press rejected: direct, exit-first, bounded 3, then native panel flow', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
@@ -149,13 +149,40 @@ test('common press rejected: direct rqEtScene, then exit-first, bounded 3, give 
     assert.ok(exitOpts.every(o => o?.tqManualForce === true),
       'exit carries tqManualForce so 02 does not refuse not_in_mission');
     assert.equal(ctl.status().manualForce.attempts, 3);
-    now += 11000; tick();
+    // Live 2026-12-26 08:44-08:47: direct 3/0 att 3 exit 6 give-up.
+    // Challenge+direct exhausted arms the native panel flow once.
+    let panelOpen = false; const panelOrder = [];
+    const btn = { label: 'Thử thách', visible: true,
+      event: () => panelOrder.push('click:challenge') };
+    const claimBtn = { label: 'Nhận thưởng', visible: true,
+      event: () => panelOrder.push('click:claim') };
+    globalThis._Sa = { getWindowCfgByFcId: fc => fc === 46 ? [612] : null };
+    globalThis._j = { ins: {
+      isOpened: id => id === 612 && panelOpen,
+      openByActionId: fc => { panelOrder.push('open:' + fc); panelOpen = true; },
+      getPanelById: id => id === 612 && panelOpen
+        ? { _children: [claimBtn, { _children: [btn] }] } : null,
+      close: () => { panelOpen = false; },
+    } };
+    now += 11000; tick(); // reject arms native panel, same tick opens
+    assert.equal(ctl.status().manualForce.active, true, 'fresh window');
+    assert.equal(ctl.status().manualForce.nativePanel.next, true);
+    assert.deepEqual(panelOrder, ['open:46']);
+    assert.match(ctl.status().reason, /manual_tq_native_panel_open_sent:46/);
+    now += 4000; tick(); // scan + click challenge, never claim
+    assert.deepEqual(panelOrder, ['open:46', 'click:challenge']);
+    assert.match(ctl.status().reason,
+      /manual_tq_native_panel_click_sent:Thử thách/);
+    assert.equal(ctl.status().manualForce.nativePanel.clicks, 1);
+    assert.equal(ctl.status().manualForce.nativePanel.panelId, 612);
+    now += 11000; tick(); // click unconfirmed -> give up naming panel
     assert.equal(ctl.status().manualForce.active, false, 'window closed');
     assert.match(ctl.status().manualForce.giveUpReason,
-    /manual_tq_press_rejected:no_verified_entry_give_up/);
+      /manual_tq_press_rejected:no_verified_entry_give_up:native_panel_clicked/);
     now += 31000; tick();
     assert.equal(order.filter(x => x === 'challenge').length, 2,
       'no press after give-up');
+    delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
 
@@ -753,11 +780,11 @@ test('exit lands foreign boss map: reason + landing name the map', async () => {
   } finally { Date.now = realNow; }
 });
 
-test('source pins: 02 defers foreign entries in manual TQ window, guard v6, direct 2011 + same-map reset exempt', () => {
+test('source pins: 02 defers foreign entries in manual TQ window, guard v7, direct 2011 + same-map reset exempt', () => {
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(scene02, /GUARD_VERSION=6/,
-    'hot-swap splices v5 rqEtScene closure');
+  assert.match(scene02, /GUARD_VERSION=7/,
+    'hot-swap splices v6 closure');
   assert.match(scene02, /Number\(args\[0\]\)!==2011/,
     'manual TQ direct entry scene exempt from manual-force hold');
   assert.match(scene02, /tq_manual_force_hold/,
@@ -1194,4 +1221,15 @@ test('source pin: panel head shows futile stage route', () => {
     path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
   assert.match(brain43, /futile:'\+\(mf\.exitFirst\?\.futileMap/,
     'head futile:<map|->');
+});
+
+test('source pin: panel head shows nativePanel state', () => {
+  const brain43 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
+  assert.match(brain43, /nativePanel:'\+\(mf\.nativePanel\?\.opens/,
+    'head nativePanel:opens/clicks/next|tried|-');
+  const scene02 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
+  assert.match(scene02, /Number\(args\[0\]\)===46&&Date\.now\(\)<Number\(W\.__KVPV_TQ_MANUAL_FORCE_UNTIL/,
+    'fc46 open passes panel arbiter in manual TQ window');
 });

@@ -1302,7 +1302,7 @@ export function initialize(){
   // entry state (intoSce/_hut=2011, live stage map, 'mapId:2011 is
   // repeat' 2026-12-26 08:28) by re-entering the current
   // true-common map; that is not a farm hop. Bump splices v5 out.
-  const GUARD_VERSION=6;
+  const GUARD_VERSION=7;
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top
@@ -1377,7 +1377,7 @@ export function initialize(){
       if(via==='openByActionId'){
         const decision=panelOpen.decide(args[0],{
           uiLease:W.KVPV_BOT_MANAGER?.holder?.('ui')??null,
-          trustedInputAt:(()=>{try{if(W.KVPV_EVENT_PRIORITY?.hold?.())return Date.now();}catch(_){}try{if(manualPanelInput()||dailyTrialPanelContext())return Date.now();}catch(_){}return Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);})()});
+          trustedInputAt:(()=>{try{if(Number(args[0])===46&&Date.now()<Number(W.__KVPV_TQ_MANUAL_FORCE_UNTIL||0))return Date.now();}catch(_){}try{if(W.KVPV_EVENT_PRIORITY?.hold?.())return Date.now();}catch(_){}try{if(manualPanelInput()||dailyTrialPanelContext())return Date.now();}catch(_){}return Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);})()});
         if(decision.action!=='pass'){
           panelOpen.note(decision.action);
           try{attr?.record?.({kind:'panel.open_'+decision.action,
