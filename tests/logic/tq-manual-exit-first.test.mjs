@@ -755,6 +755,8 @@ test('source pins: 02 defers foreign entries in manual TQ window, guard v5, dire
   const brain43 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
   assert.match(brain43, /landing:/, 'panel head shows last exit landing');
+  assert.match(brain43, /direct:'\+\(mf\.directEntries/,
+    'panel head shows direct entries/rejects/next');
 });
 
 /* Live 2026-12-26 08:04-08:07: build 5d6c04b896cd, press_sent ->
@@ -838,7 +840,12 @@ test('direct entry false x3: no attempt eaten, routes exit-first', async () => {
       exitImpl: ({ setMap }) => { setMap(1002); return { ok: true }; },
     });
     ctl.start({ manual: true });
-    now += 11000; tick(); tick(); tick();
+    now += 11000; tick();
+    tick(); tick();
+    assert.equal(order.filter(x => x.startsWith('direct:')).length, 1,
+      'direct false retries spaced >=3s, waiting ticks are not rejects');
+    assert.equal(ctl.status().manualForce.directRejects, 1);
+    now += 3000; tick(); now += 3000; tick();
     assert.equal(order.filter(x => x.startsWith('direct:')).length, 3);
     assert.match(ctl.status().manualForce.lastDeny,
       /manual_tq_direct_entry_rejected:2011/);
@@ -871,5 +878,41 @@ test('event holder blocks direct entry: no rqEtScene sent', async () => {
     holder = null; tick();
     assert.deepEqual(order, ['challenge', 'direct:2011,100'],
       'direct retries once event lease clears');
+  } finally { Date.now = realNow; }
+});
+
+/* Live 2026-12-26 08:15-08:18: build 23d11312409f, exit-first
+ * awaiting_map_change:1007 landing 1007/common, att 3 exit 2 giveUp
+ * no_verified_entry, direct_entry_sent never seen. Farm hopping
+ * flips foreign between press and reject tick. */
+test('live chain 1007/common: exit awaiting, press reject foreign, direct sent', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const scope = { kind: 'THIEN_QUAN', inside: true, current: 2996, proof: null };
+    const { ctl, order, tick } = await loadCtl({
+      scope, mission: true, common: false, mapTypes: { 1007: 1007 },
+      exitImpl: ({ scene, util, setMap }) => {
+        scene.isInMission = false; util.isCommonScene = true; setMap(1007);
+        scope.kind = 'COMMON'; scope.inside = false; scope.current = 1007;
+        return { ok: true, reason: 'requested' };
+      },
+    });
+    ctl.start({ manual: true });
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first']);
+    tick();
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge'],
+      'exit lands 1007/common, press sent');
+    assert.equal(ctl.status().manualForce.exitFirst.landing.map, 1007);
+    assert.equal(ctl.status().manualForce.exitFirst.landing.common, true);
+    // Farm hops into a foreign boss instance before reject tick.
+    globalThis._Ba._$a._yo.ins.isInMission = true;
+    globalThis._Ba._$a.SceneUtil.isCommonScene = false;
+    now += 11000; tick();
+    assert.deepEqual(order,
+      ['exit:tq_manual_force_exit_first', 'challenge', 'direct:2011,100'],
+      'reject arms direct regardless of foreign/landing, sent same tick');
+    assert.match(ctl.status().reason, /manual_tq_direct_entry_sent:2011/);
+    assert.equal(ctl.status().manualForce.directEntries, 1);
+    assert.equal(ctl.status().manualForce.directTried, true);
   } finally { Date.now = realNow; }
 });

@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -472,7 +472,14 @@ export function initialize(){
       // is rqEtScene(cfg[0]=2011,curLv), same cfg pressStageAuto
       // already reads. One direct attempt per manual window, then
       // exit-first/re-press bounds as before.
-      if(!foreignInstance()&&cond==='no_verified_entry'&&
+      // Live 2026-12-26 08:15-08:18: build 23d11312409f, landing
+      // 1007/common, att 3 exit 2 giveUp no_verified_entry, direct
+      // never seen. Farm map-hopping flips foreignInstance() between
+      // press and the 10s reject tick, so cond arrived as
+      // still_foreign_instance / foreign check failed and direct
+      // never armed; exit-first then ate the window. A manual press
+      // reject arms direct regardless of landing type/foreign flag.
+      if((cond==='no_verified_entry'||cond==='still_foreign_instance')&&
          !autoVuot.manualDirectTried){
         autoVuot.manualRetryExitFirst=false;
         autoVuot.manualDirectNext=true;
@@ -617,7 +624,7 @@ export function initialize(){
     // Press only from verified common/non-mission. A manual press
     // inside a foreign instance is refused silently by the client;
     // route back through exit-first instead of sending it.
-    if(manualForce&&foreignInstance()){
+    if(manualForce&&foreignInstance()&&!autoVuot.manualDirectNext){
       autoVuot.manualRetryExitFirst=true;
       autoVuot.lastReason='manual_tq_press_rejected:foreign_instance';
       autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
@@ -631,8 +638,18 @@ export function initialize(){
       let mapId=NaN;
       try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(gate.m.curLv)?.[0]);}catch(_){}
       if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(gate.m._Vit?.[0]);
+      // Direct false = nothing sent (native pending gate throttle /
+      // arbiter defer). Live 08:15-08:18 direct may have burned its
+      // 3 rejects in 3 one-second ticks inside one throttle window
+      // and routed exit-first invisibly. Space real sends >=3s;
+      // waiting ticks do not count as rejects.
+      if(autoVuot.manualDirectRejects>0&&
+         Date.now()-autoVuot.manualDirectLastAt<3000){
+        gate.scene?.release?.('stage');
+        autoVuot.lastReason='manual_tq_direct_entry_waiting_retry';
+        autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
       const rpc=W._Ba?._sst?._Cht?.inst;
-      let result=false;
+      let result=false;autoVuot.manualDirectLastAt=Date.now();
       if(mapId>0&&typeof rpc?.rqEtScene==='function'){
         try{result=rpc.rqEtScene(mapId,Number(gate.m.curLv));}catch(_){result=false;}
       }
@@ -802,13 +819,16 @@ export function initialize(){
         autoVuot.lastReason='manual_tq_force_waiting_stack';
         autoVuot.manualLastDeny=autoVuot.lastReason;return;}
       if(tuVuotWaveReady(wave,needed)){
-        if(manualExitFirst(scope)){
+        // Direct armed: exit-first must not eat the tick/window
+        // before rqEtScene sends (live 08:15 exit_first_sent ->
+        // awaiting_map_change:1007 -> giveUp, no direct seen).
+        if(!autoVuot.manualDirectNext&&manualExitFirst(scope)){
           if(/denied|waiting/.test(autoVuot.lastReason)&&
              !/landed_foreign/.test(autoVuot.manualLastDeny))
             autoVuot.manualLastDeny=autoVuot.lastReason;
           return;}
         if(enterFromCommon(scope))return;
-        if(autoVuot.lastReason!=='entry_pending'&&!autoVuot.lastReason.startsWith('manual_tq_press_rejected:'))
+        if(autoVuot.lastReason!=='entry_pending'&&!autoVuot.lastReason.startsWith('manual_tq_press_rejected:')&&!autoVuot.lastReason.startsWith('manual_tq_direct_entry_'))
           autoVuot.lastReason='manual_tq_force_entry_denied:'+autoVuot.lastReason;
         // entry_pending is a wait state, not a cause: it must not
         // overwrite the last deny (live 07:49 head entry_pending
@@ -1038,7 +1058,7 @@ export function initialize(){
           autoVuot.manualForceUntil=Date.now()+120000;
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=false;
-          autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;
+          autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;autoVuot.manualDirectLastAt=0;
           autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.manualPanelPreempt='';
@@ -1089,6 +1109,7 @@ export function initialize(){
           directNext:autoVuot.manualDirectNext===true,
           directEntries:autoVuot.manualDirectEntries,
           directRejects:autoVuot.manualDirectRejects,
+          directTried:autoVuot.manualDirectTried===true,
           lastDeny:autoVuot.manualLastDeny||null,
           scenePreempt:autoVuot.manualScenePreempt||null,
           stagePreempt:autoVuot.manualStagePreempt||null,

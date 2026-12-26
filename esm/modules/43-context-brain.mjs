@@ -1228,6 +1228,8 @@ __esmLocal1=activity;
         ' · force '+(mf.active?'on':'off')+' att '+(mf.attempts??0)+
         ' exit '+(mf.exitFirst?.sent??mf.exitFirst?.count??0)+
         (mf.retryExitFirst?' retryExitFirst':'')+(mf.inTeam?' inTeam':'')+
+        ' direct:'+(mf.directEntries??0)+'/'+(mf.directRejects??0)+
+        '/'+(mf.directNext?'next':mf.directTried?'tried':'-')+
         (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
         (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
         (mf.exitFirst?.landing?' landing:'+mf.exitFirst.landing.map+
