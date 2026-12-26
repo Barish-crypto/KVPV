@@ -12,11 +12,13 @@ test('combat-engine preview is null-safe on rows and exterior', () => {
   assert.match(engine, /const readyAt=numOf\(row\?\.\[1\]\);/);
   assert.match(engine, /exterior\?\.\[5\]>0/);
 });
-// knownBefore fingerprint was lengths+firstReady: swapping a skill id at
-// row 2+ kept knownSkillIds describing the old roster.
-test('combat-engine knownBefore fingerprint covers every row id', () => {
+// knownBefore key was lengths+firstReady: swapping a skill id at row 2+
+// kept knownSkillIds describing the old roster. rowIdSet now compares every
+// row id elementwise against the cached id list.
+test('combat-engine knownBefore cache covers every row id', () => {
   assert.doesNotMatch(engine, /const firstReady/);
-  assert.match(engine, /for\(const r of \(skill\._rtt\?\?\[\]\)\)fingerprint\+=/);
+  assert.match(engine, /S\._knownBeforeCache=rowIdSet\(S\._knownBeforeCache,skill\._rtt\?\?\[\],skill\._wet\?\?\[\]\);/);
+  assert.match(engine, /cached\[i\]!==id/);
 });
 // Number(null)===0 and Number('')===0: a missing coordinate read as a real
 // position at (0,y), and waypoints were computed from that fake point.

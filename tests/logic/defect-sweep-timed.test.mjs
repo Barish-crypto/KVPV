@@ -2,8 +2,8 @@ import test from 'node:test';import assert from 'node:assert/strict';import fs f
 const ROOT=path.resolve(import.meta.dirname,'../..'),read=f=>fs.readFileSync(path.join(ROOT,f),'utf8');
 test('parallel red-dot owner contract, retry day/success, stop restore',()=>{
  const s=read('esm/modules/01-parallel-actions.mjs');
- assert.match(s,/q\.owner === 'red-dot'/);assert.match(s,/S\.retryDay!==retryDay\(\)/);
- assert.match(s,/S\.retryCounts\?\.delete\(id\)/);assert.match(s,/S\.pending\.clear\(\); S\.taken=false/);
+ assert.match(s,/q\.owner === 'red-dot'/);assert.match(s,/S\.retryDay !== today/);
+ assert.match(s,/S\.retryCounts\.delete\(id\)/);assert.match(s,/S\.pending\.clear\(\); S\.taken=false/);
 });
 test('dragon role none, alt main required, cheer persist+verified, owner clear',()=>{
  const s=read('esm/modules/75-dragon-boat-auto.mjs');

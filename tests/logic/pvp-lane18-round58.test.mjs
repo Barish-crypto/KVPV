@@ -13,6 +13,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 test('86 done-latch requires boss visit', () => {
   const s = fs.readFileSync(
     path.join(ROOT, 'esm/modules/86-tien-duyen-dai-chien.mjs'), 'utf8');
-  assert.match(s, /S\.wasInBoss&&!inEvent\(\)&&!doneToday\(\)/);
-  assert.match(s, /BOSS=2812,STAGES=\[2811,2813\]/);
+  assert.match(s, /S\.wasInBoss&&!inside&&!doneToday\(\)/);
+  assert.match(s, /BOSS=2812,ID_RE=/);
 });

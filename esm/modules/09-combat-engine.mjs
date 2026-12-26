@@ -95,8 +95,8 @@ export function initialize(){
  const mapCfgType=id=>numOf(W._ft?._po?.ins?.getCfgById?.(id)?.[7]);
  const farGoalRaw=kind=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
  const playerAskAt=()=>numOf(W.KVPV_PLAYER_ASK_AT??-Infinity);
- const skillPkgRunning=()=>(W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))?.running===true;
- const recoveryStatus=()=>(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false));
+ const skillPkgRunning=()=>{const p=W.KVPV_SKILL_PACKAGE_PLAYER;return (p?.statusLite?.()??p?.status?.(false))?.running===true;};
+ const recoveryStatus=()=>{const r=__getKVPV6();return r?.statusLite?.()??r?.status?.(false);};
  const comboPolicy=()=>W.KVPV_COMBO_POLICY;
  const castVerify=()=>W.KVPV_SKILL_CAST_VERIFY;
  const sweepCommit=(a,b)=>W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(a,b)===true;
@@ -123,9 +123,7 @@ export function initialize(){
  const ringGoal=305,ringTolerance=5,moveFactor=5;
  function ringGoalFor(kind){
   const explicit=farGoalRaw(kind);
-  if(isFiniteNum(explicit)&&explicit>0)return explicit;
-  if(kind==='THIEN'+'_QUAN'||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN')return ringGoal;
-  return ringGoal;
+  return isFiniteNum(explicit)&&explicit>0?explicit:ringGoal;
  }
  const MOVE={obj:null,base:null,applied:null};
  // FAR_SCOPE.status() probed several times per tick; 25ms memo like 08.
@@ -137,13 +135,13 @@ export function initialize(){
   return scopeMemo;
  }
  const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=numOf(p?.x),y=numOf(p?.y);return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&isFiniteNum(x)&&isFiniteNum(y)?{x,y}:null;})),"position");
- function ring(target,scope=scopeStatus()){const kind=scope?.kind;
+ function ring(target,scope=scopeStatus(),actorRole){const kind=scope?.kind;
   if(!hasIn(rangedKinds,kind))return {needed:false,ok:true,distance:null};
-  const a=position(components().a),b=position(target);
+  const a=position(actorRole===undefined?components().a:actorRole),b=position(target);
   if(!scope?.inside||!a||!b)return {needed:true,ok:false,distance:null};
   const distance=distXY(a.x,a.y,b.x,b.y);
   // Holy proc approach is ordinary-map only; far rings stay at 305.
-  const tagGoal=hasIn(rangedKinds,kind)&&kind!=='EXPEDITION'?NaN:numOf(comboPolicy()?.holyProcTagGoal?.(distance));
+  const tagGoal=kind!=='EXPEDITION'?NaN:numOf(comboPolicy()?.holyProcTagGoal?.(distance));
   let goal=isFiniteNum(tagGoal)&&tagGoal>0?tagGoal:ringGoalFor(kind);
   if(kind==='EXPEDITION'&&!isFiniteNum(tagGoal)){
    goal=numOf(__getKVPV5()?.expeditionCastDistance?.(target));
@@ -154,7 +152,7 @@ export function initialize(){
  }
 __esmLocal2=ring;
 
- const S={enabled:false,armed:false,busy:false,timer:null,timerMs:10,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,basicStreak:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:nullObj(),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null,_knownBeforeCache:null,_skillRowsVersion:0,_selectionKnownCache:null,_selectionVersion:0};
+ const S={enabled:false,armed:false,busy:false,timer:null,timerMs:10,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,basicStreak:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:nullObj(),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null,errorStreak:0,_knownBeforeCache:null,_skillRowsVersion:0,_selectionKnownCache:null,_selectionVersion:0};
  const fastPollReasons=newSet(['native_cast_requested','native_selection_boundary','native_selection_changed','no_native_ready_skill','native_skill_not_enabled','filtered_close_range_skill']);
  // native_cast_requested is intentionally polled at 16ms by the explicit branch
  // below (post-cast ask gate), so it is not an "immediate" reason here.
@@ -173,14 +171,14 @@ __esmLocal2=ring;
   return numOf(sceneUtil()?.curScene)===17||
    mapCfgType(map)===17;
  }),"hongHoang");
- const far=__captureESMFunction((__esmLocal4=((scope=scopeStatus())=>{
+ const far=__captureESMFunction((__esmLocal4=((scope=scopeStatus(),hongKnown)=>{
   const x=(__getKVPV5()??__getKVPV8());
   if(scope?.inside===true&&scope.kind==='EXPEDITION'){
    const role=W._C?._Ba?.instance?.getRole?.(numOf(actor));
    const target=role?.getComponent?.(W._d?._Yct?._Het)?.target;
    if(x?.expeditionFinalBoss?.(target)!==true&&!x?.expeditionFinalTarget?.()){S.reason='expedition_waiting_final_boss';return false;}
   }
-  return !hongHoang()&&x?.inside?.()===true&&scope?.kind!=='TRU_TIEN';
+  return !(hongKnown===undefined?hongHoang():hongKnown)&&x?.inside?.()===true&&scope?.kind!=='TRU_TIEN';
  })),"far");
  const components=__captureESMFunction((__esmLocal5=(()=>{
   const a=W._C?._Ba?.instance?.getRole?.(numOf(actor));
@@ -195,8 +193,21 @@ __esmLocal2=ring;
    for(const v of b)pushTo(out,v);return out;}
  function hasId(list,id){if(isArr(list))
   for(const v of list)if(v===id)return true;return false;}
- function dedupeList(list){const seen=newSet(),out=[];
-  for(const v of list)if(!hasIn(seen,v)){addToSet(seen,v);pushTo(out,v);}return out;}
+ // Known-skill set cache keyed by every row id, compared elementwise:
+ // building a fingerprint string each 1-4ms tick was pure allocation, and
+ // a length+first-row key went stale when an id changed at row 2+.
+ function rowIdSet(cache,a,b){
+  const cached=cache?.ids;let i=0,match=cached!==undefined;
+  for(let li=0;li<2;li++){const list=li?b:a;if(!list)continue;
+   for(const r of list){const id=numOf(r?.[0]??0);
+    if(match&&(i>=cached.length||(cached[i]!==id&&(cached[i]===cached[i]||id===id))))match=false;i++;}}
+  if(match&&i===cached.length)return cache;
+  const rowIds=[],set=newSet();
+  for(let li=0;li<2;li++){const list=li?b:a;if(!list)continue;
+   for(const r of list){pushTo(rowIds,numOf(r?.[0]??0));
+    if(isArr(r))addToSet(set,numOf(r[0]));}}
+  return {ids:rowIds,set};
+ }
  function copyObj(obj){const out={};
   if(obj&&isObj(obj))for(const k in obj)out[k]=obj[k];return out;}
  function activeTransformSkillIds(rows){
@@ -267,16 +278,18 @@ __esmLocal2=ring;
  }
  function applyMove(role){
   const mover=role?.getComponent?.(W._d?._Yct?._zet);
-  if(!mover||!isFiniteNum(numOf(mover.speed))||numOf(mover.speed)<=0){restoreMove();return false;}
+  const speed=numOf(mover?.speed);
+  if(!mover||!isFiniteNum(speed)||speed<=0){restoreMove();return false;}
   const shared=W.KVPV_EXPERIMENTAL_BOOST?.status?.();
   if(shared?.active===true&&shared.movementApplied===true){restoreMove();return true;}
-  if(MOVE.obj!==mover){restoreMove();MOVE.obj=mover;MOVE.base=numOf(mover.speed);MOVE.applied=MOVE.base*moveFactor;}
-  else if(mover.speed!==MOVE.applied){MOVE.base=numOf(mover.speed);MOVE.applied=MOVE.base*moveFactor;}
+  if(MOVE.obj!==mover){restoreMove();MOVE.obj=mover;MOVE.base=speed;MOVE.applied=MOVE.base*moveFactor;}
+  else if(mover.speed!==MOVE.applied){MOVE.base=speed;MOVE.applied=MOVE.base*moveFactor;}
   mover.speed=MOVE.applied;S.moveBase=MOVE.base;S.moveApplied=MOVE.applied;return true;
  }
+ // role is the actor role tick already resolved via components(); identity
+ // against a fresh probe would only re-walk getRole/getComponent per tick.
  function canBoostMove(role){
-  return S.enabled&&valid()&&!actorDead()&&
-   role!==null&&role!==undefined&&role===components().a;
+  return S.enabled&&valid()&&!actorDead()&&role!==null&&role!==undefined;
  }
  function state(){return {enabled:S.enabled,armed:S.armed,busy:S.busy,actor,casts:S.casts,checks:S.checks,lastSkill:S.lastSkill,reason:S.reason,error:S.error,singleSender:true,legacyModes:false,pollIntervalMs:S.timerMs,askGapMs:askGap(),schedulerLagMs:S.schedulerLagMs,targetSearches:S.targetSearches,lastCastAt:S.lastCastAt,lastCooldown:S.lastCooldown,lastCooldownAt:S.lastCooldownAt,lastTargetType:S.lastTargetType,knownSkillIds:copyList(S.knownSkillIds),filteredCloseSkillIds:copyList(S.filteredCloseSkillIds),lastNativeSelectedSkill:S.lastNativeSelectedSkill,lastNativeSelectionPreview:S.lastNativeSelectionPreview,nativeSelectionWaitMs:S.nativeSelectionWaitMs,confirmedRangedAvailable:copyList(S.confirmedRangedAvailable),ringDistance:S.ringDistance,ringReady:S.ringReady,ringGoal:isFiniteNum(S.ringGoal)?S.ringGoal:ringGoal,ringTolerance,lastRange:S.lastRange,movementSpeed:{factor:moveFactor,active:MOVE.obj!==null,base:S.moveBase,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},reasonCounts:copyObj(S.reasonCounts)};}
 __esmLocal6=state;
@@ -335,8 +348,9 @@ __esmLocal7=recordReason;
    // It must be independent of the combat lane: while 08/Skill Package owns casting,
    // this engine still owns movement and the actor needs the speed to close
    // the 310 band. Gate it on the movement lane only.
-   if(hongHoang()){restoreMove();S.reason='honghoang_combat_paused';return;}
-   if(!far(scope)){
+   const hong=hongHoang();
+   if(hong){restoreMove();S.reason='honghoang_combat_paused';return;}
+   if(!far(scope,hong)){
     const daily=__getKVPV2()?.quickState?.();
     // Daily scene 10 (Yeu Vuong) uses native encounter combat; do not steal its skill sender.
     S.reason=scope?.inside===true&&scope.kind==='EXPEDITION'?'expedition_waiting_final_boss':
@@ -356,9 +370,10 @@ __esmLocal7=recordReason;
    if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';return;}
    const {a,skill,combat}=comp;
    if(!a||!skill||!isFn(combat?.combat)){S.reason='waiting_native_components';return;}
+   const farScope=__getKVPV5();
    let nativeTarget=combat.target;
-   if(scope?.kind==='EXPEDITION'&&__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)!==true){
-    const boss=__getKVPV5()?.expeditionFinalTarget?.();
+   if(scope?.kind==='EXPEDITION'&&farScope?.expeditionFinalBoss?.(nativeTarget)!==true){
+    const boss=farScope?.expeditionFinalTarget?.();
     if(boss&&boss!==nativeTarget&&isFn(combat.setTarget)){combat.setTarget(boss);
      // Native setTarget silently keeps the old target when testTarget
      // rejects; only the read-back counts, never the intended boss.
@@ -368,7 +383,7 @@ __esmLocal7=recordReason;
    const type=rawType==null?NaN:numOf(rawType);
    S.lastTargetType=isFiniteNum(type)?type:null;
    const hpNow=nativeTarget?.property?.get?.('hp');
-   const expeditionBoss=__getKVPV5()?.expeditionFinalBoss?.(nativeTarget)===true;
+   const expeditionBoss=farScope?.expeditionFinalBoss?.(nativeTarget)===true;
    const stale=!nativeTarget||(!expeditionBoss&&type===4)||(isArr(hpNow)&&hpNow[0]!==null&&hpNow[0]!==''&&numOf(hpNow[0])<=0);
    if(stale){
      const now=nowMs();
@@ -378,33 +393,21 @@ __esmLocal7=recordReason;
      S.reason='waiting_native_boss_target';return;
    }
    if(!isFiniteNum(type)||(!expeditionBoss&&type!==1&&type!==0)){S.reason='non_monster_target';return;}
+   let firstRing=null;
    if(scope?.kind==='EXPEDITION'){
-    const gate=ring(nativeTarget,scope);
-    S.ringDistance=gate.distance;S.ringReady=gate.ok;if(isFiniteNum(gate.goal))S.ringGoal=gate.goal;
-    if(gate.needed&&!gate.ok){S.reason='waiting_expedition_cast_distance';return;}
+    firstRing=ring(nativeTarget,scope,a);
+    S.ringDistance=firstRing.distance;S.ringReady=firstRing.ok;if(isFiniteNum(firstRing.goal))S.ringGoal=firstRing.goal;
+    if(firstRing.needed&&!firstRing.ok){S.reason='waiting_expedition_cast_distance';return;}
    }
    if(W.KVPV?.core?.scene?.combat?.claim?.('09-combat-engine',70)!==true){S.reason='combat_dispatch_wait';return;}
-   const firstRing=ring(nativeTarget,scope);
+   if(!firstRing)firstRing=ring(nativeTarget,scope,a);
    S.ringDistance=firstRing.distance;S.ringReady=firstRing.ok;if(isFiniteNum(firstRing.goal))S.ringGoal=firstRing.goal;
    if(firstRing.needed&&!firstRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_305';return;}
    // Inspect native selection before interpreting the shared range gate.
    // isValidRange() has no skill-id parameter; false may concern selected melee skill 1001.
-   const knownBefore=S._knownBeforeCache;
-   // Fingerprint over every row id: length+firstReady went stale when a
-   // skill id changed at row 2+ with the same lengths, leaving
-   // knownSkillIds/confirmedRangedAvailable describing the old roster.
-   let fingerprint='';
-   for(const r of (skill._rtt??[]))fingerprint+=(fingerprint?',':'')+numOf(r?.[0]??0);
-   fingerprint+='|';let firstWet=true;
-   for(const r of (skill._wet??[])){fingerprint+=(firstWet?'':',')+numOf(r?.[0]??0);firstWet=false;}
-   if(!knownBefore||knownBefore.fingerprint!==fingerprint){
-     const set=newSet(),skillIdOf=x=>numOf(x[0]);
-     for(const row of (skill._rtt??[]))if(isArr(row))addToSet(set,skillIdOf(row));
-     for(const row of (skill._wet??[]))if(isArr(row))addToSet(set,skillIdOf(row));
-     S._knownBeforeCache={fingerprint,set};
-   }
+   S._knownBeforeCache=rowIdSet(S._knownBeforeCache,skill._rtt??[],skill._wet??[]);
    const knownSet=S._knownBeforeCache.set;
-   S.knownSkillIds=[];S.confirmedRangedAvailable=[];
+   S.knownSkillIds.length=0;S.confirmedRangedAvailable.length=0;
    for(const id of ids)if(hasIn(knownSet,id)){pushTo(S.knownSkillIds,id);
      if(hasIn(confirmedRanged,id))pushTo(S.confirmedRangedAvailable,id);}
    const rangeResult=isFn(combat.isValidRange)?combat.isValidRange():null;
@@ -428,9 +431,9 @@ __esmLocal7=recordReason;
    const rawTypeNow=target?.property?.get?.('type');
    const typeNow=rawTypeNow==null?NaN:numOf(rawTypeNow);
    const hpNowFinal=target?.property?.get?.('hp');
-   if(!isFiniteNum(typeNow)||(__getKVPV5()?.expeditionFinalBoss?.(target)!==true&&typeNow!==0&&typeNow!==1)||
+   if(!isFiniteNum(typeNow)||(farScope?.expeditionFinalBoss?.(target)!==true&&typeNow!==0&&typeNow!==1)||
      (isArr(hpNowFinal)&&hpNowFinal[0]!==null&&hpNowFinal[0]!==''&&numOf(hpNowFinal[0])<=0)){S.reason='target_changed_or_dead';return;}
-   const finalRing=ring(target);
+   const finalRing=ring(target,scope,a);
    S.ringDistance=finalRing.distance;S.ringReady=finalRing.ok;if(isFiniteNum(finalRing.goal))S.ringGoal=finalRing.goal;
    if(finalRing.needed&&!finalRing.ok){S.reason=scope?.kind==='EXPEDITION'?'waiting_expedition_cast_distance':'waiting_distance_305';return;}
    // isValidRange() was asked a second time here. Nothing between the two calls
@@ -447,38 +450,29 @@ __esmLocal7=recordReason;
     if(!sweepCommit(S.sweep,chosen)){S.reason='sweep_not_committed';return;}
     if(combat.target!==target){sweepAbort(chosen);S.reason='target_changed_after_commit';return;}
     S.checks++;S.lastNativeSelectedSkill=chosen;S.lastNativeSelectionPreview=chosen;
-    if(castVerify()?.cast)castVerify().cast(chosen,target,combat,'09-combat-engine');else combat.combat(chosen);sweepCasted(chosen);gapRetreat(a,target,chosen);comboPolicy()?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
+    const verify=castVerify();if(verify?.cast)verify.cast(chosen,target,combat,'09-combat-engine');else combat.combat(chosen);sweepCasted(chosen);gapRetreat(a,target,chosen);comboPolicy()?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
     return;
    }
    if(cooldownFinal!==false){S.reason=cooldownFinal===true?'native_cooldown':'native_cooldown_unknown';return;}
    if(nowMs()-playerAskAt()<askGap()){S.reason='ask_gap';return;}
    const selection=previewNativeSelection(skill);
-   // Cache known skills from selection rows to avoid per-tick Set creation
-   const known=S._selectionKnownCache;
-   // Fingerprint over every row id so a rotation cannot reuse a stale set.
-   let selFingerprint='';
-   for(const r of selection.rows)selFingerprint+=(selFingerprint?',':'')+numOf(r?.[0]??0);
-   if(!known||known.fingerprint!==selFingerprint){
-     const set=newSet(),rowIdOf=x=>numOf(x[0]);
-     for(const row of selection.rows)if(isArr(row))addToSet(set,rowIdOf(row));
-     S._selectionKnownCache={fingerprint:selFingerprint,set};
-   }
+   S._selectionKnownCache=rowIdSet(S._selectionKnownCache,selection.rows);
    const selectionKnownSet=S._selectionKnownCache.set;
    const transformIds=activeTransformSkillIds(selection.rows);
-   // Without a transform skill the union is just the fixed module list; skip the
-   // per-dispatch Set + spread on that common path.
-   const enabledIds=lenOf(transformIds)?dedupeList(concatRows(ids,transformIds)):ids;
-   S.knownSkillIds=[];
-   for(const id of enabledIds)if(hasIn(selectionKnownSet,id))pushTo(S.knownSkillIds,id);
+   // ids and transformIds are each deduped; walk both instead of building a
+   // union array+Set per dispatch, skipping transform ids already in ids.
+   S.knownSkillIds.length=0;
+   for(const id of ids)if(hasIn(selectionKnownSet,id))pushTo(S.knownSkillIds,id);
+   for(const id of transformIds)if(!hasId(ids,id)&&hasIn(selectionKnownSet,id))pushTo(S.knownSkillIds,id);
    S.lastNativeSelectionPreview=isSafeInt(selection.id)?selection.id:null;
    const kind=scopeStatus()?.kind;
    const strictlyRanged=hasIn(rangedKinds,kind);
-   S.filteredCloseSkillIds=[];
+   S.filteredCloseSkillIds.length=0;
    if(strictlyRanged)for(const id of S.knownSkillIds)
      if(!hasIn(confirmedRanged,id)&&!hasId(transformIds,id))pushTo(S.filteredCloseSkillIds,id);
    if(selection.boundary){S.nativeSelectionWaitMs=selection.waitMs;S.reason='native_selection_boundary';return;}
    if(!isSafeInt(selection.id)||selection.id<=0){S.reason='no_native_ready_skill';return;}
-   if(!hasId(enabledIds,selection.id)){S.reason='native_skill_not_enabled';return;}
+   if(!hasId(ids,selection.id)&&!hasId(transformIds,selection.id)){S.reason='native_skill_not_enabled';return;}
    if(!selection.forced&&!hasIn(selectionKnownSet,selection.id)){S.reason='no_native_ready_skill';return;}
    if(strictlyRanged&&!hasIn(confirmedRanged,selection.id)&&!hasId(transformIds,selection.id)){S.reason='filtered_close_range_skill';return;}
    if(nowMs()-playerAskAt()<askGap()){S.reason='ask_gap';return;}
@@ -488,11 +482,9 @@ __esmLocal7=recordReason;
    finally{W.KVPV_PLAYER_ASK_OPEN=false;}
    S.lastNativeSelectedSkill=nativeId||null;
    if(nativeId!==selection.id){S.reason='native_selection_changed';return;}
-   const chosen=hasId(ordered,nativeId)?nativeId:null;
-   if(!chosen){S.reason='no_native_ready_skill';return;}
-   if(strictlyRanged&&!hasIn(confirmedRanged,chosen)&&!hasId(transformIds,chosen)){S.reason='filtered_close_range_skill';return;}
+   const chosen=nativeId;
    S.checks++;
-   if(castVerify()?.cast)castVerify().cast(chosen,target,combat,'09-combat-engine-transform');else combat.combat(chosen);comboPolicy()?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
+   const verify=castVerify();if(verify?.cast)verify.cast(chosen,target,combat,'09-combat-engine-transform');else combat.combat(chosen);comboPolicy()?.holyProcTagCast?.();S.lastSkill=chosen;S.casts++;S.lastCastAt=nowMs();S.reason='native_cast_requested';
   }catch(e){S.reason='error';S.error=errStr(e);}
   finally{
    try{if(!movementOwner||!canBoostMove(moveRole))restoreMove();}

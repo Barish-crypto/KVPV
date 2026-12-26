@@ -11,6 +11,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 test('halt restore clamps age', () => {
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(s, /const age=Date\.now\(\)-Number\(saved\?\.at\|\|0\);/);
+  assert.match(s, /const age=nowMs-Number\(saved\?\.at\|\|0\);/);
   assert.match(s, /age>=0&&age<3600000/);
 });

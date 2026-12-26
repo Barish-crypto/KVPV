@@ -11,5 +11,5 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 test('done latch after boss', () => {
   const s = fs.readFileSync(
     path.join(ROOT, 'esm/modules/86-tien-duyen-dai-chien.mjs'), 'utf8');
-  assert.match(s, /if\(S\.wasInBoss&&!inEvent\(\)&&!doneToday\(\)\)\{S\.doneDay=S\.dayKey/);
+  assert.match(s, /if\(S\.wasInBoss&&!inside&&!doneToday\(\)\)\{S\.doneDay=S\.dayKey/);
 });

@@ -75,6 +75,10 @@ export {__esmLocal18 as local_start_18};
 export {__esmLocal19 as local_stop_19};
 export {__esmLocal20 as local_status_20};
 
+const SENDER_RE=/^[a-z0-9._-]{1,64}$/i;
+const OWNER_RE=/^[a-z0-9._:-]{1,64}$/i;
+const COMBAT_CHANNELS=new Set(['player','companion','movement','manual','speed']);
+
 export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250,ttlMs=1200}={}){
   if(typeof now!=='function'||typeof context!=='function'||
      !Number.isFinite(settleMs)||settleMs<0||
@@ -83,6 +87,21 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
 
   let contextKey=null;
   const lanes=new Map();
+  // Tier rank is static per sender file; cache it, invalidated if the
+  // bot manager global is swapped (hot reload) so a late-loading
+  // manager is never masked by a cached fallback rank.
+  let tierManager=null;
+  const tierCache=new Map();
+  function tierRank(sender){
+    const manager=globalThis.KVPV_BOT_MANAGER;
+    if(manager!==tierManager){tierManager=manager;tierCache.clear();}
+    let rank=tierCache.get(sender);
+    if(rank===undefined){
+      rank=manager?.priorityOf?.(sender+'.js')??30;
+      tierCache.set(sender,rank);
+    }
+    return rank;
+  }
 
   function laneFor(name){
     let lane=lanes.get(name);
@@ -100,50 +119,42 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   }
 
   function select(lane,at){if(lane.owner&&at-lane.ownerSince>60000){lane.ownerChanges=0;lane.decayedFor=null;}else if(lane.owner&&at-lane.ownerSince>30000&&(lane.ownerChanges||0)>0&&lane.decayedFor!==lane.ownerSince){lane.ownerChanges=Math.floor(lane.ownerChanges/2);lane.decayedFor=lane.ownerSince;}
-    for(const [sender,candidate]of lane.candidates)
-      if(candidate.expiresAt<=at)lane.candidates.delete(sender);
     // Numeric scope priority decides first (a module holding its map must
     // beat the skill package there); P1 rank only breaks exact ties.
-    const tierRank=sender=>globalThis.KVPV_BOT_MANAGER?.priorityOf?.(sender+'.js')??30;
-    const ranked=[...lane.candidates.entries()].sort((a,b)=>
-      b[1].priority-a[1].priority||tierRank(a[0])-tierRank(b[0])||
-      a[1].firstSeen-b[1].firstSeen||
-      (a[0]<b[0]?-1:a[0]>b[0]?1:0));
+    // Single linear scan for the winner (claim runs per tick per module):
+    // same total order as the old sort, no array/sort allocation, and the
+    // tier lookup only runs on an exact priority tie.
+    let winner=null,winnerCandidate=null;
+    for(const [sender,candidate]of lane.candidates){
+      if(candidate.expiresAt<=at){lane.candidates.delete(sender);continue;}
+      if(!winnerCandidate||candidate.priority>winnerCandidate.priority){
+        winner=sender;winnerCandidate=candidate;
+      }else if(candidate.priority===winnerCandidate.priority){
+        const rank=tierRank(sender),winnerRank=tierRank(winner);
+        if(rank<winnerRank||(rank===winnerRank&&
+           (candidate.firstSeen<winnerCandidate.firstSeen||
+            (candidate.firstSeen===winnerCandidate.firstSeen&&sender<winner)))){
+          winner=sender;winnerCandidate=candidate;
+        }
+      }
+    }
     // Shuttle guard (live 2026-12-22 city, TQ 3/3): two equal-priority
     // movement owners alternating on candidate expiry drag the actor
     // back and forth. Movement incumbent keeps the lane while live
     // unless a challenger is strictly higher priority.
-    let winner=ranked[0]?.[0]??null;
     if(lane.name==='movement'&&lane.owner&&lane.candidates.has(lane.owner)){
       const incumbent=lane.candidates.get(lane.owner);
-      if(ranked[0]&&ranked[0][1].priority<100&&ranked[0][1].priority<=incumbent.priority+(((lane.ownerChanges||0)>=10&&(at-lane.ownerSince)<5000)?((lane.ownerChanges||0)>=20?10:5):0))
+      if(winnerCandidate&&winnerCandidate.priority<100&&winnerCandidate.priority<=incumbent.priority+(((lane.ownerChanges||0)>=10&&(at-lane.ownerSince)<5000)?((lane.ownerChanges||0)>=20?10:5):0))
         winner=lane.owner;
     }
     if(winner!==lane.owner){lane.owner=winner;lane.ownerSince=at;lane.decayedFor=null;lane.ownerChanges=(lane.ownerChanges||0)+1;}
     return winner;
   }
 
-  function claim(sender,priority,channel='player'){
-    if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
+  function claimLane(sender,priority,channel,force){
+    if(typeof sender!=='string'||!SENDER_RE.test(sender)||
        !Number.isSafeInteger(priority)||priority<0||priority>100||
-       !['player','companion','movement','manual','speed'].includes(channel))
-      return false; // fail-closed
-    if(!refreshContext())return false;
-    const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
-    lane.candidates.set(sender,{priority,firstSeen:previous?.priority===priority?previous.firstSeen:at,expiresAt:at+ttlMs});
-    const won=select(lane,at)===sender;
-    if(!won&&!previous)lane.candidates.delete(sender);
-    return won&&at-lane.ownerSince>=settleMs;
-  }
-
-  // Emergency preemption for deterministic far-ring recovery. The normal
-  // claim() keeps its settle window so routine senders cannot flap ownership;
-  // a recovery that already won the lane must not be told to wait 250ms while
-  // the actor stands outside the 300..310 band.
-  function forceClaim(sender,priority,channel='player'){
-    if(typeof sender!=='string'||!/^[a-z0-9._-]{1,64}$/i.test(sender)||
-       !Number.isSafeInteger(priority)||priority<0||priority>100||
-       !['player','companion','movement','manual','speed'].includes(channel))
+       !COMBAT_CHANNELS.has(channel))
       return false; // fail-closed
     if(!refreshContext())return false;
     const at=now(),lane=laneFor(channel);select(lane,at);const previous=lane.candidates.get(sender);
@@ -151,12 +162,18 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
     const won=select(lane,at)===sender;
     if(!won&&!previous)lane.candidates.delete(sender);
     if(!won)return false;
-    lane.ownerSince=at-settleMs;lane.decayedFor=null;
-    return true;
+    // Emergency preemption for deterministic far-ring recovery: forceClaim
+    // skips the settle window claim() keeps so routine senders cannot flap
+    // ownership; a recovery that already won the lane must not be told to
+    // wait 250ms while the actor stands outside the 300..310 band.
+    if(force){lane.ownerSince=at-settleMs;lane.decayedFor=null;return true;}
+    return at-lane.ownerSince>=settleMs;
   }
+  const claim=(sender,priority,channel='player')=>claimLane(sender,priority,channel,false);
+  const forceClaim=(sender,priority,channel='player')=>claimLane(sender,priority,channel,true);
 
   function withdraw(sender,channel='player'){
-    if(typeof sender!=='string'||!['player','companion','movement','manual','speed'].includes(channel))
+    if(typeof sender!=='string'||!COMBAT_CHANNELS.has(channel))
       return false; // fail-closed
     if(!refreshContext())return false;
     const lane=lanes.get(channel);
@@ -168,18 +185,31 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
 
   function status(){
     refreshContext();
-    const at=now(),result={context:contextKey,lanes:{},summary:''};
+    const at=now(),result={context:contextKey,lanes:{},summary:'none',
+      flapping:false,decayed:false,dampBonus:0};
+    const parts=[];
     for(const [name,lane]of lanes){
       select(lane,at);
+      const changes=lane.ownerChanges||0;
+      const flapping=changes>=10&&lane.owner!==null&&(at-lane.ownerSince)<5000;
+      const dampBonus=flapping?(changes>=20?10:5):0;
+      const decayed=lane.decayedFor===lane.ownerSince&&lane.owner!==null;
+      const ownerAgeMs=lane.owner===null?0:Math.max(0,at-lane.ownerSince);
       result.lanes[name]={
-        owner:lane.owner,ownerChanges:lane.ownerChanges||0,dampBonus:((lane.ownerChanges||0)>=10&&lane.owner!==null&&(at-lane.ownerSince)<5000)?((lane.ownerChanges||0)>=20?10:5):0,flapping:(lane.ownerChanges||0)>=10&&lane.owner!==null&&(at-lane.ownerSince)<5000,decayed:lane.decayedFor===lane.ownerSince&&lane.owner!==null,ownerAgeMs:lane.owner===null?0:Math.max(0,at-lane.ownerSince),
+        owner:lane.owner,ownerChanges:changes,dampBonus,flapping,decayed,ownerAgeMs,
         settlingMs:lane.owner===null?0:Math.max(0,settleMs-(at-lane.ownerSince)),
         candidates:[...lane.candidates.entries()].map(([sender,value])=>({
           sender,priority:value.priority,expiresInMs:Math.max(0,value.expiresAt-at)
         }))
       };
+      if(flapping)result.flapping=true;
+      if(decayed)result.decayed=true;
+      if(dampBonus>result.dampBonus)result.dampBonus=dampBonus;
+      parts.push(name+':'+(lane.owner??'none')+' '+Math.round(ownerAgeMs/1000)+
+        's ch'+changes+(flapping?' FLAP':'')+(dampBonus?' +'+dampBonus:'')+
+        (decayed?' dec':''));
     }
-    const _ents=Object.entries(result.lanes);result.flapping=false;result.decayed=false;result.dampBonus=0;const _parts=[];for(const[n,l]of _ents){if(l.flapping)result.flapping=true;if(l.decayed)result.decayed=true;if((l.dampBonus||0)>result.dampBonus)result.dampBonus=l.dampBonus;_parts.push(n+':'+(l.owner??'none')+' '+Math.round((l.ownerAgeMs||0)/1000)+'s ch'+(l.ownerChanges||0)+(l.flapping?' FLAP':'')+(l.dampBonus?' +'+l.dampBonus:'')+(l.decayed?' dec':''));}result.summary=_parts.join(' | ')||'none';
+    if(parts.length)result.summary=parts.join(' | ');
     return result;
   }
 
@@ -201,7 +231,7 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
   const GROUPS={'daily-trial':'stage','stage-resume':'stage'};
   const groupOf=key=>GROUPS[key]||key;
   let deniedCrossKey=0;
-  const validKey=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
+  const validKey=value=>typeof value==='string'&&OWNER_RE.test(value);
   const leaseMs=value=>Number.isFinite(value)?Math.max(1000,Math.min(60000,value)):ttlMs;
 
   function live(key,at=now()){
@@ -215,10 +245,10 @@ export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
     if(!validKey(key)||!validKey(owner))throw new TypeError('Invalid stage ownership key');
     const holder=live(key);
     if(holder&&holder.owner!==owner)return false;
-    const at=now();
+    const at=now(),group=groupOf(key);
     for(const [otherKey,other] of holders){
       if(otherKey===key||other.owner===owner)continue;
-      if(other.until>at&&groupOf(otherKey)===groupOf(key)){deniedCrossKey++;return false;}
+      if(other.until>at&&groupOf(otherKey)===group){deniedCrossKey++;return false;}
     }
     holders.set(key,{owner,until:at+leaseMs(duration)});
     return true;
@@ -308,6 +338,7 @@ export function combatProgressHoldDecision(args,sig={}){
     return {hold:false,reason:'no_recent_progress'};
   return {hold:true,reason:'combat_progress_hold',progressIdleMs:Math.round(idleMs)};
 }
+const BIG_EVENT_MAP_SET=new Set(BIG_EVENT_ENTRY_MAPS);
 export function createSceneEntryArbiter({now=Date.now}={}){
   if(typeof now!=='function')throw new TypeError('Invalid scene entry arbiter options');
   const BYPASS=new Set([2241,2281,...BIG_EVENT_ENTRY_MAPS]);
@@ -318,7 +349,7 @@ export function createSceneEntryArbiter({now=Date.now}={}){
     if(opts?.bigEvent===true&&Number.isSafeInteger(target)&&target!==0)
       return {action:'pass',reason:'big_event_rank1'};
     if(!Number.isSafeInteger(target)||target===0||BYPASS.has(target))
-      return {action:'pass',reason:target===0?'exit':BIG_EVENT_ENTRY_MAPS.includes(target)?'big_event_rank1':'native_bypass'};
+      return {action:'pass',reason:target===0?'exit':BIG_EVENT_MAP_SET.has(target)?'big_event_rank1':'native_bypass'};
     const at=now();
     if(last&&currentSceneId!=null&&Number(currentSceneId)===last.target)
       last.inflight=false; // arrived: native reply cleared the window
@@ -395,7 +426,7 @@ export function createPanelOpenArbiter({now=Date.now}={}){
 export function createHookChain(){
   const stacks=new WeakMap(); // obj -> Map(key -> entry[])
   const handles=new Map(); // owner -> Set({obj,key}) for status/removeAll
-  const validOwner=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
+  const validOwner=value=>typeof value==='string'&&OWNER_RE.test(value);
 
   function stackFor(obj,key,create){
     let byKey=stacks.get(obj);
@@ -524,7 +555,7 @@ export function createHookChain(){
 // saved value, and `force` preserves the native rewrite-at-equality trigger.
 export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null,seedHolder=null}={}){
   if(typeof now!=='function')throw new TypeError('Invalid stage auto gate options');
-  const validOwner=value=>typeof value==='string'&&/^[a-z0-9._:-]{1,64}$/i.test(value);
+  const validOwner=value=>typeof value==='string'&&OWNER_RE.test(value);
   let holder=null,expiredHolder=null,generation=0;
   // Quest-first hard gate (Abigail, 2026-12-17): unfinished quest/task/daily/
   // free red dot/mail blocks every Thiên Quan auto=true write, restore and
@@ -536,7 +567,7 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
     if(typeof questGate!=='function')return {allow:true,decision:'clear',reason:'quest_first_not_injected'};
     let g=null;
     try{g=questGate();}catch(_){g=null;}
-        lastQuestFirst={allow:true,decision:'clear',reason:String(g?.reason||'quest_first_clear'),
+    lastQuestFirst={allow:true,decision:'clear',reason:String(g?.reason||'quest_first_clear'),
       blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
     return lastQuestFirst;
   }
@@ -559,15 +590,20 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
   // holder releasing/expiring restored auto=true while another activity
   // was still pausing it. Agreers are tracked with their own ttl and the
   // earliest live one is promoted instead of restoring.
-  const liveAgreers=(h,at=now())=>{
-    if(!h?.agreers)return [];
+  // Prune expired agreers in place; callers that only need the earliest
+  // (promotion) scan for the minimum instead of sorting the whole map.
+  const pruneAgreers=(h,at)=>{
+    if(!h?.agreers)return null;
     for(const [name,a]of h.agreers)if(a.until<=at)h.agreers.delete(name);
-    return [...h.agreers.entries()].sort((a,b)=>a[1].until-b[1].until);
+    return h.agreers;
   };
   const promoteAgreer=h=>{
-    const next=liveAgreers(h)[0];
-    if(!next)return null;
-    h.agreers.delete(next[0]);
+    const agreers=pruneAgreers(h,now());
+    if(!agreers?.size)return null;
+    let next=null;
+    for(const entry of agreers)
+      if(!next||entry[1].until<next[1].until)next=entry;
+    agreers.delete(next[0]);
     return {owner:next[0],value:h.value,priority:next[1].priority,
       until:next[1].until,generation:++generation,model:h.model,
       prevValue:h.prevValue,agreers:h.agreers};
@@ -625,7 +661,7 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
     if(current&&current.owner!==owner&&prio<=current.priority&&!systemExitPreempt){
       // Same value: agree without stealing the holder, so the pause owner's
       // later release/restore still matches. The agreement is tracked with
-      // its own ttl (see liveAgreers) instead of being forgotten.
+      // its own ttl (see pruneAgreers) instead of being forgotten.
       if(current.value===value){
         (current.agreers??=new Map()).set(owner,{priority:prio,until:now()+ttl});
         return {ok:true,owner,value,changed:false,agreed:true,
@@ -700,11 +736,11 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
   }
 
   function status(){
-    const current=live();
+    const current=live(),at=now();
     const base=current?{holder:current.owner,value:current.value,priority:current.priority,
-      expiresInMs:Math.max(0,current.until-now()),
-      agreers:liveAgreers(current).map(([name,a])=>({owner:name,
-        expiresInMs:Math.max(0,a.until-now())}))}:{holder:null};
+      expiresInMs:Math.max(0,current.until-at),
+      agreers:[...(pruneAgreers(current,at)??[])].sort((a,b)=>a[1].until-b[1].until)
+        .map(([name,a])=>({owner:name,expiresInMs:Math.max(0,a.until-at)}))}:{holder:null};
     // Cached only: status() must not call the brain (recursion/overhead).
     return {...base,questFirst:lastQuestFirst,
       lastReason:lastQuestFirst&&!lastQuestFirst.allow?lastQuestFirst.reason:null};
@@ -721,9 +757,6 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
 }
 
 export function initialize(){
-
-
-
 
 
 /* V10.1: scene arbitration / independent core API. No game RPC or timers. */
@@ -759,14 +792,10 @@ export function initialize(){
     context:()=>{
       const scope=__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.();
       const into=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-      return [
-        String(W._Ba?._rJ?._O$?.ins?.actorId??initialActor),
-        Number(W._C?._Mn?._Cn?.currentID??into),
-        into,
-        String(scope?.kind??''),
-        String(scope?.current??''),
-        String(scope?.floor??'')
-      ].join(':');
+      return String(W._Ba?._rJ?._O$?.ins?.actorId??initialActor)+':'+
+        Number(W._C?._Mn?._Cn?.currentID??into)+':'+into+':'+
+        String(scope?.kind??'')+':'+String(scope?.current??'')+':'+
+        String(scope?.floor??'');
     }
   });
   const stageOwnership=(stash.stageOwnership&&typeof stash.stageOwnership.acquire==='function')
@@ -1040,73 +1069,84 @@ export function initialize(){
     const now=Date.now(),last=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
     // Lane 20 round 31: auction keeps 15s (her bids); purchase/
     // destructive exempt only 8s, aligned with spend watchdog.
-    const auctionKind0=kind==null||(kind==='panel'&&AUCTION_PANELS.has(Number(id)))||
+    const auctionKind=kind==null||(kind==='panel'&&AUCTION_PANELS.has(Number(id)))||
       (kind==='feature'&&Number(id)===445)||(kind==='rpc'&&AUCTION_RPC.has(String(id)));
-    if(last&&now>=last&&now-last<(auctionKind0?15000:8000))return true;
-    if(now<Number(W.__KVPV_USER_UI_UNTIL||0)&&Number(W.__KVPV_USER_UI_UNTIL||0)-now<=600000){
+    if(last&&now>=last&&now-last<(auctionKind?15000:8000))return true;
+    const uiUntil=Number(W.__KVPV_USER_UI_UNTIL||0);
+    if(now<uiUntil&&uiUntil-now<=600000){
       // Lane 20 round 18: panel-lock exempts auction only. While
       // she reads the auction panel, purchase/destructive RPCs
       // still need her actual trusted click.
-      const auctionKind=kind==null||(kind==='panel'&&AUCTION_PANELS.has(Number(id)))||
-        (kind==='feature'&&Number(id)===445)||(kind==='rpc'&&AUCTION_RPC.has(String(id)));
       if(!auctionKind)return false;
       try{const m=W._ft?._Y4n?.ins;
-        return [903,904].some(pid=>m?.isOpened?.(pid)===true);}catch(_){}
+        return m?.isOpened?.(903)===true||m?.isOpened?.(904)===true;}catch(_){}
     }
     return false;
   }
+  // Arg-guarded RPCs: only one argument direction is blocked (the safe
+  // direction passes). Hoisted sets: auctionVerdict runs on every net
+  // send, so no per-call array literals or repeated String(id).
+  const AUTO_TOGGLE_RPC=new Set(['TyFJ','TXHh','TzzK','TBBr','TWGX']);
+  const INVITE_AGREE_RPC=new Set(['ToNs','TqRJ']);
+  const ARG_GUARDED_RPC=new Set(['TWeX','Tbah','TqKF','TocY','TMbc','T0zr',
+    'Typu','TucV','TzAb',...AUTO_TOGGLE_RPC,...INVITE_AGREE_RPC]);
   function auctionVerdict(kind,id,args){
     if(auctionManual(kind,id))return {blocked:false,reason:'auction_manual_trusted_input'};
-    const numId=Number(id);
-    if(kind==='panel'&&AUCTION_PANELS.has(numId))
-      return {blocked:true,panel:numId,reason:'auction_panel_blocked'};
-    if(kind==='feature'&&numId===445)
-      return {blocked:true,feature:445,reason:'auction_feature_blocked'};
-    if(kind==='rpc'&&AUCTION_RPC.has(String(id)))
-      return {blocked:true,rpc:String(id),reason:'auction_rpc_blocked'};
-    if(kind==='rpc'&&PURCHASE_RPC.has(String(id)))
-      return {blocked:true,rpc:String(id),reason:'purchase_rpc_blocked'};
-    if(kind==='rpc'&&DESTRUCTIVE_RPC.has(String(id)))
-      return {blocked:true,rpc:String(id),reason:'destructive_rpc_blocked'};
+    if(kind==='panel')
+      return AUCTION_PANELS.has(Number(id))
+        ?{blocked:true,panel:Number(id),reason:'auction_panel_blocked'}
+        :{blocked:false,reason:'auction_allowed'};
+    if(kind==='feature')
+      return Number(id)===445
+        ?{blocked:true,feature:445,reason:'auction_feature_blocked'}
+        :{blocked:false,reason:'auction_allowed'};
+    if(kind!=='rpc')return {blocked:false,reason:'auction_allowed'};
+    const rpc=String(id);
+    if(AUCTION_RPC.has(rpc))
+      return {blocked:true,rpc,reason:'auction_rpc_blocked'};
+    if(PURCHASE_RPC.has(rpc))
+      return {blocked:true,rpc,reason:'purchase_rpc_blocked'};
+    if(DESTRUCTIVE_RPC.has(rpc))
+      return {blocked:true,rpc,reason:'destructive_rpc_blocked'};
+    if(!ARG_GUARDED_RPC.has(rpc))return {blocked:false,reason:'auction_allowed'};
+    const arg=args?.[0];
     // Xunbao: single draw (mode 0) is the intended free/key path of
     // modules 34/68; mode 1=10x and 2=50x burn keys/premium in bulk.
-    if(kind==='rpc'&&String(id)==='TWeX'&&Number(args?.[0]?.[1])>0)
-      return {blocked:true,rpc:'TWeX',reason:'multi_draw_blocked'};
+    if(rpc==='TWeX'&&Number(arg?.[1])>0)
+      return {blocked:true,rpc,reason:'multi_draw_blocked'};
     // Marriage proposal: arg 1 agrees, arg 2 refuses. Automation may
     // refuse/ignore, never accept a proposal hands-off (lane 20).
-    if(kind==='rpc'&&String(id)==='Tbah'&&Number(args?.[0]?.[1])===1)
-      return {blocked:true,rpc:'Tbah',reason:'marriage_agree_blocked'};
+    if(rpc==='Tbah'&&Number(arg?.[1])===1)
+      return {blocked:true,rpc,reason:'marriage_agree_blocked'};
     // Round 7 arg-guards: enabling native auto-spend / KNB deposit
     // blocked, the safe direction (disable/withdraw) passes.
-    if(kind==='rpc'&&String(id)==='TqKF'&&args?.[0]?.[0])
-      return {blocked:true,rpc:'TqKF',reason:'purchase_rpc_blocked'};
-    if(kind==='rpc'&&String(id)==='TocY'&&Array.isArray(args?.[0]?.[0])&&args[0][0].map(Number).includes(0))
-      return {blocked:true,rpc:'TocY',reason:'destructive_rpc_blocked'};
-    if(kind==='rpc'&&String(id)==='TMbc'&&Number(args?.[0]?.[0])===0)
-      return {blocked:true,rpc:'TMbc',reason:'purchase_rpc_blocked'};
+    if(rpc==='TqKF'&&arg?.[0])
+      return {blocked:true,rpc,reason:'purchase_rpc_blocked'};
+    if(rpc==='TocY'&&Array.isArray(arg?.[0])&&arg[0].some(v=>Number(v)===0))
+      return {blocked:true,rpc,reason:'destructive_rpc_blocked'};
+    if(rpc==='TMbc'&&Number(arg?.[0])===0)
+      return {blocked:true,rpc,reason:'purchase_rpc_blocked'};
     // Round 8: native auto-agree/auto-use/auto-finish toggles --
     // enabling blocked, disabling always passes; accepting a
     // fixed-team invite/apply blocked, refusing passes.
-    if(kind==='rpc'&&['TyFJ','TXHh','TzzK','TBBr','TWGX'].includes(String(id))&&Number(args?.[0]?.[0])===1)
-      return {blocked:true,rpc:String(id),reason:'destructive_rpc_blocked'};
-    if(kind==='rpc'&&['ToNs','TqRJ'].includes(String(id))&&Number(args?.[0]?.[0])===1)
-      return {blocked:true,rpc:String(id),reason:'destructive_rpc_blocked'};
+    if((AUTO_TOGGLE_RPC.has(rpc)||INVITE_AGREE_RPC.has(rpc))&&Number(arg?.[0])===1)
+      return {blocked:true,rpc,reason:'destructive_rpc_blocked'};
     // Round 10: ChangeOneKeyFeedSetting payload [[type,flag]];
     // enabling one-key bulk feed blocked, disabling passes.
-    if(kind==='rpc'&&String(id)==='T0zr'&&Number(args?.[0]?.[0]?.[1])===1)
-      return {blocked:true,rpc:'T0zr',reason:'destructive_rpc_blocked'};
+    if(rpc==='T0zr'&&Number(arg?.[0]?.[1])===1)
+      return {blocked:true,rpc,reason:'destructive_rpc_blocked'};
     // Round 11: fctReqInsp payload [[selIdx]]; 1 = ingot inspire
     // blocked, 0 = copper passes.
-    if(kind==='rpc'&&String(id)==='Typu'&&Number(args?.[0]?.[0]?.[0])===1)
-      return {blocked:true,rpc:'Typu',reason:'purchase_rpc_blocked'};
+    if(rpc==='Typu'&&Number(arg?.[0]?.[0])===1)
+      return {blocked:true,rpc,reason:'purchase_rpc_blocked'};
     // Round 12: blackOpt payload [[target,type]]; type 1 adds to
     // blacklist (blocked), type 2 removes (passes).
-    if(kind==='rpc'&&String(id)==='TucV'&&Number(args?.[0]?.[0]?.[1])===1)
-      return {blocked:true,rpc:'TucV',reason:'destructive_rpc_blocked'};
+    if(rpc==='TucV'&&Number(arg?.[0]?.[1])===1)
+      return {blocked:true,rpc,reason:'destructive_rpc_blocked'};
     // Round 36: lockXl payload [[locked,part,slot]]; unlocking
     // removes slot protection (blocked), locking passes.
-    if(kind==='rpc'&&String(id)==='TzAb'&&args?.[0]?.[0]===false)
-      return {blocked:true,rpc:'TzAb',reason:'destructive_rpc_blocked'};
+    if(rpc==='TzAb'&&arg?.[0]===false)
+      return {blocked:true,rpc,reason:'destructive_rpc_blocked'};
     return {blocked:false,reason:'auction_allowed'};
   }
   function denyAuction(verdict,via,args){
@@ -1141,7 +1181,7 @@ export function initialize(){
         // Per-panel isolation: one throwing close must not leave the
         // other auction panels open on every later poll.
         try{
-          if(m.isOpened?.(id)===true&&typeof m.close==='function'){
+          if(m.isOpened?.(id)===true){
             m.close(id);closed++;noTouchState.auctionClosed++;
             try{W.KVPV_ATTRIBUTION?.record?.({kind:'auction.blocked',module:'02-scene',
               reason:'auction_panel_already_open',target:String(id),result:'closed'});}catch(_){}
@@ -1157,6 +1197,12 @@ export function initialize(){
   // 2000/day cap, halts ALL automation (__KVPV_UNIVERSAL_HALTED) with
   // attribution. Baseline only moves up or on an explained drop.
   const spendState=stash.spendState??(stash.spendState={ingot:null,xj:null,actor:null,cheerAllowedDay:null,cheerAllowed:0});
+  const actorHash=a=>{let h=5381;for(const ch of String(a))h=((h<<5)+h+ch.charCodeAt(0))>>>0;return h.toString(36);};
+  // Closure-scoped (not stash): a hot reload must re-read the persisted
+  // halt at once, but the 1s poll must not JSON.parse localStorage
+  // every second. Re-check on actor change or every 30s (another tab
+  // saving a halt is still picked up; a drop here halts on its own).
+  let savedHaltCheckedAt=0,savedHaltActor=null;
   function spendBalances(){
     try{const user=W._Ba?._rJ?._O$?.ins;
       const ingot=Number(user?.ingot??user?.getMoneyById?.(90140001));
@@ -1177,15 +1223,17 @@ export function initialize(){
     if(!cur.actor)return null;
     // Lane 20 round 29: spend halt persists across reload (1h,
     // same actor) -- F5 must not clear it and re-baseline lower.
-    const actorHash=a=>{let h=5381;for(const ch of String(a))h=((h<<5)+h+ch.charCodeAt(0))>>>0;return h.toString(36);};
-    if(W.__KVPV_SPEND_HALTED!==true){
+    const nowMs=Date.now();
+    if(W.__KVPV_SPEND_HALTED!==true&&
+       (savedHaltActor!==cur.actor||nowMs-savedHaltCheckedAt>=30000)){
+      savedHaltActor=cur.actor;savedHaltCheckedAt=nowMs;
       try{const saved=JSON.parse(W.localStorage?.getItem('kvpv_spend_halt')||'null');
-        const age=Date.now()-Number(saved?.at||0);
+        const age=nowMs-Number(saved?.at||0);
         if((saved?.actorHash===actorHash(cur.actor)||saved?.actor===cur.actor)&&age>=0&&age<3600000){
           W.__KVPV_SPEND_HALTED=true;W.__KVPV_UNIVERSAL_HALTED=true;
           W.__KVPV_HALT_REASON=saved.reason||'spend_decrease_restored';
           noTouchState.spendHalt=saved;return saved;}
-        if(saved&&Date.now()-Number(saved.at||0)>=3600000)W.localStorage?.removeItem('kvpv_spend_halt');
+        if(saved&&nowMs-Number(saved.at||0)>=3600000)W.localStorage?.removeItem('kvpv_spend_halt');
       }catch(_){}
     }
     if(cur.actor&&spendState.actor&&cur.actor!==spendState.actor){
@@ -1200,14 +1248,14 @@ export function initialize(){
       // Lane 20 round 6: manual excuse needs the click that caused
       // the purchase (<8s; poll is 1s). Panel lock alone used to
       // excuse drops for up to 10 minutes of panel reading.
-      const manual=lastTrusted&&Date.now()>=lastTrusted&&Date.now()-lastTrusted<8000;
+      const manual=lastTrusted&&nowMs>=lastTrusted&&nowMs-lastTrusted<8000;
       let dragon=false;
       if(key==='ingot'&&drop===200){
         try{const d=W.KVPV_DRAGON_BOAT?.status?.();
           dragon=d?.role==='clone'&&(d?.entered===true||d?.inMission===true);
         }catch(_){}
         if(dragon){
-          const day=new Date(Date.now()+7*3600000).toISOString().slice(0,10);
+          const day=new Date(nowMs+7*3600000).toISOString().slice(0,10);
           if(spendState.cheerAllowedDay!==day){spendState.cheerAllowedDay=day;spendState.cheerAllowed=0;}
           if(spendState.cheerAllowed+drop>2000)dragon=false;
           else spendState.cheerAllowed+=drop;
@@ -1219,7 +1267,7 @@ export function initialize(){
       let trialSweep=false;
       if(key==='ingot'){
         const tok=W.__KVPV_DAILY_TRIAL_SWEEP;
-        if(tok&&Date.now()<Number(tok.until||0)&&tok.cost!=null&&drop===Number(tok.cost)){
+        if(tok&&nowMs<Number(tok.until||0)&&tok.cost!=null&&drop===Number(tok.cost)){
           trialSweep=true;delete W.__KVPV_DAILY_TRIAL_SWEEP;}
       }
       spendState[key]=after;
@@ -1241,7 +1289,7 @@ export function initialize(){
       // clear an actor_changed halt, never a spend halt (lane 20).
       W.__KVPV_SPEND_HALTED=true;W.__KVPV_HALT_REASON='spend_decrease_'+key;
       W.__KVPV_UNIVERSAL_HALTED=true;
-      noTouchState.spendHalt={currency:key,before,after,drop,at:Date.now(),actorHash:actorHash(cur.actor),reason:'spend_decrease_'+key};
+      noTouchState.spendHalt={currency:key,before,after,drop,at:nowMs,actorHash:actorHash(cur.actor),reason:'spend_decrease_'+key};
       try{W.localStorage?.setItem('kvpv_spend_halt',JSON.stringify(noTouchState.spendHalt));}catch(_){}
       noTouchState.lastReason='spend_decrease_halt_'+key;
       try{attr?.record?.({kind:'spend.halt',
@@ -1290,7 +1338,6 @@ export function initialize(){
       verdict.reason+' via '+via+' '+(verdict.map??verdict.feature??verdict.occ??''));}catch(_){}
     return false;
   }
-  const BIG_EVENT_MAP_SET=new Set(BIG_EVENT_ENTRY_MAPS);
   function bigEventEntry(args){
     const target=Number(args?.[0]??0);
     if(!Number.isSafeInteger(target)||target===0)return false;
@@ -1566,7 +1613,7 @@ export function initialize(){
     noTouchState.installed.openByActionId=opened;
     noTouchState.installed.auctionOpen=auctionOpened;
     const net=(typeof _v!=='undefined'?_v?.ins:null)||W._v?.ins;
-    noTouchState.guardSizes={purchase:PURCHASE_RPC.size,destructive:DESTRUCTIVE_RPC.size,auction:AUCTION_RPC.size};
+    noTouchState.guardSizes??={purchase:PURCHASE_RPC.size,destructive:DESTRUCTIVE_RPC.size,auction:AUCTION_RPC.size};
     noTouchState.installed.auctionRpc=wrapNative(net,'send',
       args=>auctionVerdict('rpc',args[0],args.slice(1)),'auction_rpc');
     const user=W._Ba?._rJ?._O$?.ins;
@@ -1686,15 +1733,26 @@ export function initialize(){
       let attrPrev=null;
       W.__KVPV_NO_TOUCH_TIMER=schedule(()=>{try{checkNoTouchInside();
         try{const p=scenePlan();
-          if(AUTO_RECOVER_ACTIONS.has(p.action))autoRecover();}catch(_){}
+          if(AUTO_RECOVER_ACTIONS.has(p.action))autoRecover({plan:p});}catch(_){}
         const attr=W.KVPV_ATTRIBUTION,snap=attr?.snapshot?.();
         if(attr&&snap&&attrPrev){
+          const nowMs=Date.now();
+          let recent=null;
+          const recentOnce=()=>recent??(recent=attr.recent(10));
           if(snap.map&&attrPrev.map&&snap.map!==attrPrev.map){
-            const recent=attr.recent(10),matched=recent.some(e=>e.kind==='scene.request'&&Date.now()-e.at<30000);
+            const matched=recentOnce().some(e=>e.kind==='scene.request'&&nowMs-e.at<30000);
             if(!matched)attr.record({kind:'scene.observed',module:null,reason:'no_matching_request_30s',confidence:'native_unknown',target:String(snap.map),before:attrPrev,after:snap});
           }
-          for(const id of attrPrev.panels||[])if(!(snap.panels||[]).includes(id)){
-            const recent=attr.recent(10),corr=[...recent].reverse().find(e=>['scene.request','claim','panel.open'].includes(e.kind)&&Date.now()-e.at<30000);
+          const openPanels=new Set(snap.panels||[]);
+          let corr,corrDone=false;
+          for(const id of attrPrev.panels||[])if(!openPanels.has(id)){
+            if(!corrDone){corrDone=true;
+              const list=recentOnce();
+              for(let i=list.length-1;i>=0;i--){
+                const e=list[i];
+                if((e.kind==='scene.request'||e.kind==='claim'||e.kind==='panel.open')&&nowMs-e.at<30000){corr=e;break;}
+              }
+            }
             attr.record({kind:'panel.close',module:corr?.module??null,reason:corr?'inferred_from_'+corr.kind:'no_matching_close',confidence:corr?'inferred':'native_unknown',corr:corr?.seq??null,target:String(id),before:attrPrev,after:snap});
           }
         }
@@ -1713,13 +1771,42 @@ export function initialize(){
       const verdict=noTouchScene(map);
       inside={inside:verdict.blocked===true,...verdict};
     }
-    return {installed:noTouchState.installed.rqEtScene===true,installedGuards:{...noTouchState.installed},
+    // One scenePlan feeds mapContext + plannerJob + jobs summary/count;
+    // this used to re-plan ~5 times per status poll.
+    let plan=null,ctx=null,sceneJob=null;
+    try{plan=scenePlan();}catch(_){}
+    try{ctx=mapContext(plan??undefined);noTouchState._ctx=ctx;}catch(_){}
+    try{sceneJob=plannerJob(undefined,plan??undefined);}catch(_){}
+    const jobs=sceneJob?[sceneJob]:[];
+    try{const far=__getKVPV4()?.plannerJob?.();if(far)jobs.push(far);}catch(_){}
+    let ds=null;
+    try{ds=combatDispatcher.status();
+      noTouchState.dispatcherSummary=ds.summary||'none';
+      noTouchState.dispatcherFlapping=!!ds.flapping;
+      noTouchState.dispatcherDampBonus=ds.dampBonus||0;
+      noTouchState.dispatcherDecayed=!!ds.decayed;}catch(_){}
+    let outcomes={};
+    try{outcomes=W.KVPV_SCENE_ENTRY_GUARD.outcomeStats();}catch(_){}
+    return {installed:noTouchState.installed.rqEtScene===true,
+      installedGuards:{...noTouchState.installed},
       locked:inside.inside===true,reason:inside.inside?inside.reason:'',until:null,
       denied:noTouchState.denied,lastReason:noTouchState.lastReason,
       lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside,
-      plannerJob:(()=>{try{return plannerJob();}catch(_){return null;}})(),
-      summary:(()=>{try{return mapContext().summary;}catch(_){return '';}})(),
-      changedCount:(()=>{const c=mapContext();noTouchState._ctx=c;return c.changedCount;})(),actionChanged:noTouchState._ctx?.actionChanged,reasonChanged:noTouchState._ctx?.reasonChanged,stableCount:noTouchState._ctx?.stableCount,pollCount:noTouchState._ctx?.pollCount,farAgeMs:noTouchState._ctx?.farAgeMs??null,sceneLabel:noTouchState._ctx?.sceneLabel??null,farLabel:noTouchState._ctx?.farLabel??null,dispatcherSummaryCtx:noTouchState._ctx?.dispatcherSummary??null,dispatcherCache:noTouchState.dispatcherSummary||'none',dispatcherFlapping:!!noTouchState.dispatcherFlapping,dispatcherDampBonus:noTouchState.dispatcherDampBonus||0,dispatcherDecayed:!!noTouchState.dispatcherDecayed,unknownAgeMs:noTouchState._ctx?.unknownAgeMs,unknownExitInMs:noTouchState._ctx?.unknownExitInMs,plannerJobsSummary:(()=>{try{return plannerJobsSummary();}catch(_){return 'none';}})(),outcomeStats:(()=>{try{return W.KVPV_SCENE_ENTRY_GUARD.outcomeStats();}catch(_){return {};}})(),plannerJobCount:(()=>{try{return plannerJobs().length;}catch(_){return 0;}})(),dispatcherSummary:(()=>{try{const _ds=combatDispatcher.status();const d=_ds.summary||'none';noTouchState.dispatcherSummary=d;noTouchState.dispatcherFlapping=!!_ds.flapping;noTouchState.dispatcherDampBonus=_ds.dampBonus||0;noTouchState.dispatcherDecayed=!!_ds.decayed;return d;}catch(_){return 'none';}})()};
+      plannerJob:sceneJob,
+      summary:ctx?.summary??'',
+      changedCount:ctx?.changedCount,actionChanged:ctx?.actionChanged,
+      reasonChanged:ctx?.reasonChanged,stableCount:ctx?.stableCount,
+      pollCount:ctx?.pollCount,farAgeMs:ctx?.farAgeMs??null,
+      sceneLabel:ctx?.sceneLabel??null,farLabel:ctx?.farLabel??null,
+      dispatcherSummaryCtx:ctx?.dispatcherSummary??null,
+      dispatcherCache:noTouchState.dispatcherSummary||'none',
+      dispatcherFlapping:!!noTouchState.dispatcherFlapping,
+      dispatcherDampBonus:noTouchState.dispatcherDampBonus||0,
+      dispatcherDecayed:!!noTouchState.dispatcherDecayed,
+      unknownAgeMs:ctx?.unknownAgeMs,unknownExitInMs:ctx?.unknownExitInMs,
+      plannerJobsSummary:jobsSummary(jobs),outcomeStats:outcomes,
+      plannerJobCount:jobs.length,
+      dispatcherSummary:ds?.summary||'none'};
   }
   function entryDecision(map){
     installNoTouchGuard();
@@ -1851,14 +1938,7 @@ export function initialize(){
       // Common maps only. A dungeon/stage re-entry would fight the native stage
       // model and 09-modes' exit ladder, so those owners keep that decision.
       if(commonSceneCached()!==true)return {ok:false,reason:'not_common_scene'};
-      // A broken far-ring instance can report as common scene; re-entering
-      // it while quest-first blocked would be a Thiên Quan/Linh Lung/Phù
-      // Văn entry bypass. Exit (above) stays allowed.
       const farScope=W.KVPV_FAR_SCOPE?.statusLite?.()??W.KVPV_FAR_SCOPE?.status?.();
-      if((FAR_RING_KINDS.has(farScope?.kind)&&farScope?.inside===true)||
-         FAR_RING_KINDS.has(farScope?.effectiveKind)){
-        let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
-      }
       const controller=W._Ba?._sst?._Cht?.inst;
       if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
       const farCurrent=Number(farScope?.current);
@@ -1963,49 +2043,51 @@ export function initialize(){
     const nativePending=nativeController?._Wot===true,nowMs=Date.now();
     const mapChanged=noTouchState.lastPlanMap!=null&&map>0&&noTouchState.lastPlanMap!==map;
     if(map>0)noTouchState.lastPlanMap=map;
+    // Change tracking without per-field IIFE closures on every poll.
+    const track=(key,value)=>{
+      const prev=noTouchState[key];noTouchState[key]=value;
+      return prev!=null&&prev!==value;
+    };
+    const common=commonSceneCached();
+    const mission=entry?.isInMission===true;
+    const farFloor=far?.floor??null;
+    const floorChanged=noTouchState.lastFloor!==undefined&&
+      noTouchState.lastFloor!==farFloor;
+    noTouchState.lastFloor=farFloor;
+    const leaseKey=(heldLease?.who??'')+'/'+(heldLease?.tag??'');
+    let leaseAgeMs=null;
+    if(!heldLease){noTouchState.leaseKey=null;noTouchState.leaseSince=0;}
+    else{
+      if(noTouchState.leaseKey!==leaseKey){
+        noTouchState.leaseKey=leaseKey;noTouchState.leaseSince=nowMs;}
+      leaseAgeMs=nowMs-noTouchState.leaseSince;
+    }
+    const switchState=Number(entry?.curSceSwitchState)||null;
     const base={map:map>0?map:null,mapChanged,dead,halted,
-      haltedChanged:(()=>{const changed=noTouchState.lastHalted!=null&&noTouchState.lastHalted!==halted;
-        noTouchState.lastHalted=halted;return changed;})(),
-      deadChanged:(()=>{const changed=noTouchState.lastDead!=null&&noTouchState.lastDead!==dead;
-        noTouchState.lastDead=dead;return changed;})(),
-      common:commonSceneCached(),
-      commonChanged:(()=>{const v=commonSceneCached();
-        const changed=noTouchState.lastCommon!=null&&noTouchState.lastCommon!==v;
-        noTouchState.lastCommon=v;return changed;})(),
+      haltedChanged:track('lastHalted',halted),
+      deadChanged:track('lastDead',dead),
+      common,commonChanged:track('lastCommon',common),
       // Native rqEtScene pending gate (_Wot, cleared on reply, 20s cap):
       // while set, further scene requests return false.
-      nativePending,
-      pendingChanged:(()=>{const changed=noTouchState.lastPending!=null&&noTouchState.lastPending!==nativePending;
-        noTouchState.lastPending=nativePending;return changed;})(),
+      nativePending,pendingChanged:track('lastPending',nativePending),
       nativePendingMs:nativePending&&Number(nativeController?._Yot)>0
-        ?Math.max(0,Date.now()-Number(nativeController._Yot)):null,
+        ?Math.max(0,nowMs-Number(nativeController._Yot)):null,
       nativeLastTarget:Number(nativeController?._hut)||null,
-      mission:entry?.isInMission===true,
-      missionChanged:(()=>{const v=entry?.isInMission===true;
-        const changed=noTouchState.lastMission!=null&&noTouchState.lastMission!==v;
-        noTouchState.lastMission=v;return changed;})(),
-      farKind:farKind||null,farLabel:far?.label??null,dispatcherSummary:noTouchState.dispatcherSummary||'none',dispatcherFlapping:!!noTouchState.dispatcherFlapping,dispatcherDampBonus:noTouchState.dispatcherDampBonus||0,dispatcherDecayed:!!noTouchState.dispatcherDecayed,farInside:far?.inside===true,farFloor:far?.floor??null,
-      floorChanged:(()=>{const v=far?.floor??null;
-        const changed=noTouchState.lastFloor!==undefined&&noTouchState.lastFloor!==v;
-        noTouchState.lastFloor=v;return changed;})(),
-      farChanged:(()=>{const key=farKind+'/'+(far?.inside===true);
-        const changed=noTouchState.lastFarKey!=null&&noTouchState.lastFarKey!==key;
-        noTouchState.lastFarKey=key;return changed;})(),
+      mission,missionChanged:track('lastMission',mission),
+      farKind:farKind||null,farLabel:far?.label??null,
+      dispatcherSummary:noTouchState.dispatcherSummary||'none',
+      dispatcherFlapping:!!noTouchState.dispatcherFlapping,
+      dispatcherDampBonus:noTouchState.dispatcherDampBonus||0,
+      dispatcherDecayed:!!noTouchState.dispatcherDecayed,
+      farInside:far?.inside===true,farFloor,floorChanged,
+      farChanged:track('lastFarKey',farKind+'/'+(far?.inside===true)),
       leaseOwner:heldLease?.who??null,leaseTag:heldLease?.tag??null,
-      leaseChanged:(()=>{const key=(heldLease?.who??'')+'/'+(heldLease?.tag??'');
-        const changed=noTouchState.lastLeaseKey!=null&&noTouchState.lastLeaseKey!==key;
-        noTouchState.lastLeaseKey=key;return changed;})(),
+      leaseChanged:track('lastLeaseKey',leaseKey),
       leaseMsLeft:heldLease?Math.max(0,heldLease.until-nowMs):null,
-      leaseAgeMs:(()=>{const key=(heldLease?.who??'')+'/'+(heldLease?.tag??'');
-        if(!heldLease){noTouchState.leaseKey=null;noTouchState.leaseSince=0;return null;}
-        if(noTouchState.leaseKey!==key){noTouchState.leaseKey=key;noTouchState.leaseSince=nowMs;}
-        return nowMs-noTouchState.leaseSince;})(),
+      leaseAgeMs,
       // Native curSceSwitchState: 1=setupNext/enter, 2=map file load,
       // 3=coordinates set (done). Exiting mid-load fights native.
-      switchState:Number(entry?.curSceSwitchState)||null,
-      switchChanged:(()=>{const v=Number(entry?.curSceSwitchState)||null;
-        const changed=noTouchState.lastSwitch!=null&&noTouchState.lastSwitch!==v;
-        noTouchState.lastSwitch=v;return changed;})()};
+      switchState,switchChanged:track('lastSwitch',switchState)};
     base.sceneLabel=sceneLabel(base.map,noTouchState.cfgTypeMap===base.map?noTouchState.cfgTypeValue:null);
     if(halted)return {...base,action:'wait',reason:'halted'};
     if(!base.map&&!dead)return {...base,action:'wait',reason:'no_map'};
@@ -2022,44 +2104,34 @@ export function initialize(){
     if(base.switchState===1||base.switchState===2){
       // Bounded wait: a map load stuck at state 1/2 (disconnect mid-load,
       // missing asset) must self-recover, not wait forever.
-      const now=Date.now();
       if(noTouchState.transitionMap!==base.map||
          noTouchState.transitionState!==base.switchState||
          !(noTouchState.transitionSince>0)){
         noTouchState.transitionMap=base.map;
         noTouchState.transitionState=base.switchState;
-        noTouchState.transitionSince=now;
+        noTouchState.transitionSince=nowMs;
       }
-      const transitioningMs=now-noTouchState.transitionSince;
+      const transitioningMs=nowMs-noTouchState.transitionSince;
       if(transitioningMs>=30000)
         return {...base,action:'recover_transition',
           reason:'scene_transition_stuck',transitioningMs};
       return {...base,action:'wait',reason:'scene_transitioning',transitioningMs};
     }
-    if(base.switchState!==null&&base.switchState!==3&&base.switchState!==1&&base.switchState!==2)
+    if(base.switchState!==null&&base.switchState!==3)
       return {...base,action:'wait',reason:'switch_state_unknown'};
     noTouchState.transitionSince=0;noTouchState.transitionMap=null;
     noTouchState.transitionState=null;
     if(FAR_RING_KINDS.has(farKind)&&base.farInside){
-      // TQ self-exit grace (live 2026-12-22: entered, cast a bit, exited):
-      // quest gate flicker right after entry must not eject a fresh far
-      // session; 30s grace, then quest-first applies as before.
-      if(noTouchState.farKey!==farKind+'/'+base.map){
-        noTouchState.farKey=farKind+'/'+base.map;noTouchState.farSince=nowMs;}
-      const farAgeMs=nowMs-(noTouchState.farSince||nowMs);base.farAgeMs=farAgeMs;
-      let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.();}catch(_){g=null;}
+      const farKey=farKind+'/'+base.map;
+      if(noTouchState.farKey!==farKey){
+        noTouchState.farKey=farKey;noTouchState.farSince=nowMs;}
+      base.farAgeMs=nowMs-(noTouchState.farSince||nowMs);
     }else{noTouchState.farKey=null;noTouchState.farSince=0;}
-    // Strange/unknown mission map with no owner (live log 2026-12-20:
-    // map 2412 type 64, OTHER_MAP, ReqEnterSceneReply 133082, bot sat
-    // there): full-automation baseline says self-exit and move on.
-    // A lease owner, far scope, event hold, or recent manual UI means
-    // someone owns this scene — stay out of their way.
-    // Live 2026-12-22 map 2616 type49: combat lease held an unknown
-    // mission scene with no eligible target indefinitely, blocking
-    // this exit. A combat lease is not scene ownership when the
-    // unknown scene persists 30s with no target evidence; daily/
-    // stage/other leases, far scope, event hold and manual UI
-    // still own the scene and block exit.
+    // Strange/unknown mission map tracking (live log 2026-12-20: map
+    // 2412 type 64 sat ownerless; 2026-12-22 map 2616 type49): age is
+    // surfaced for diagnostics/exit countdown. A lease owner, far
+    // scope, event hold, or recent manual UI means someone owns this
+    // scene, so it does not count as unknown.
     const unknownBase=base.mission&&!base.common&&base.map&&!KNOWN_SCENE_LABELS[base.map]&&!EVENT_MAPS.has(base.map)&&!base.nativePending&&
        (!farKind||farKind==='OUTSIDE')&&
        !(Number(W.__KVPV_EVENT_HOLD_UNTIL||0)>nowMs)&&!W.KVPV_EVENT_PRIORITY?.hold?.()&&
@@ -2069,37 +2141,29 @@ export function initialize(){
         noTouchState.unknownMap=base.map;noTouchState.unknownSince=nowMs;}
     }else{noTouchState.unknownMap=null;noTouchState.unknownSince=0;}
     const unknownAgeMs=noTouchState.unknownSince>0?nowMs-noTouchState.unknownSince:0;
-    let hasTargetEvidence=false;
-    try{const cb=W.KVPV_CONTEXT_BRAIN;
-      const snap=cb?.snapshot?.()??cb?.status?.()??null;
-      hasTargetEvidence=!!(snap&&(snap.hasTarget===true||snap.targetId>0||
-        snap.target?.id>0||snap.target?.hp>0));}catch(_){}
-    const combatLeaseStale=base.leaseOwner==='combat'&&unknownAgeMs>=30000&&
-      !hasTargetEvidence;
-    const leaseStale=!!base.leaseOwner&&base.leaseOwner!=='combat'&&unknownAgeMs>=120000&&
-      !hasTargetEvidence;
     // Native pending gate self-expires at 20s; past 25s with no reply the
     // request is lost (disconnect) — recover instead of staying forever.
     if(base.nativePendingMs!==null&&((base.nativePendingMs>=25000&&!base.leaseOwner)||base.nativePendingMs>=60000))
       return {...base,action:'recover_pending',reason:'native_pending_stuck'};
-    if(targetMap!==undefined&&Number(targetMap)===base.map)
-      return {...base,action:'stay',reason:'already_on_map',target:base.map};
-    if(targetMap!==undefined&&base.nativePending&&!BIG_EVENT_MAP_SET.has(Number(targetMap)))
-      return {...base,action:'wait',target:Number(targetMap)||null,
-        reason:base.nativeLastTarget&&base.nativeLastTarget!==Number(targetMap)?'native_pending_other_target':'native_pending'};
     if(targetMap!==undefined){
-      if(!(Number(targetMap)>0))
+      const target=Number(targetMap);
+      if(target===base.map)
+        return {...base,action:'stay',reason:'already_on_map',target:base.map};
+      if(base.nativePending&&!BIG_EVENT_MAP_SET.has(target))
+        return {...base,action:'wait',target:target||null,
+          reason:base.nativeLastTarget&&base.nativeLastTarget!==target?'native_pending_other_target':'native_pending'};
+      if(!(target>0))
         return {...base,action:'blocked',reason:'invalid_target',target:null};
       const decision=entryDecision(targetMap);
       return {...base,action:decision.allow?'enter':'blocked',
-        reason:decision.reason,system:decision.system??null,target:Number(targetMap)};
+        reason:decision.reason,system:decision.system??null,target};
     }
     return {...base,unknownAgeMs,unknownExitInMs:unknownAgeMs>0?Math.max(0,(base.leaseOwner&&base.leaseOwner!=='combat'?120000:30000)-unknownAgeMs):null,action:'stay',reason:'no_action_needed'};
   }
   const sceneOutcomes=stash.sceneOutcomes??(stash.sceneOutcomes=[]);
   function autoRecover(opts={}){
     const startedAt=Date.now();
-    const plan=scenePlan(opts?.targetMap);
+    const plan=opts?.plan??scenePlan(opts?.targetMap);
     const done=out=>{sceneOutcomes.push(Object.freeze({at:startedAt,
       action:out.plan.action,ok:out.ok===true,waiting:out.waiting===true,map:out.plan.map,label:out.plan.sceneLabel?.label??null,farLabel:out.plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',dispatcherFlapping:!!plan.dispatcherFlapping,dispatcherDampBonus:plan.dispatcherDampBonus||0,dispatcherDecayed:!!plan.dispatcherDecayed,unknownAgeMs:out.plan.unknownAgeMs??0,
       durationMs:Date.now()-startedAt}));
@@ -2151,35 +2215,42 @@ export function initialize(){
     try{const far=__getKVPV4()?.plannerJob?.();if(far)jobs.push(far);}catch(_){}
     return jobs;
   }
-  function plannerJobsSummary(targetMap){
-    const jobs=plannerJobs(targetMap);
+  function jobsSummary(jobs){
     return jobs.length?jobs.map(j=>j.key+' '+(j.summary||j.label||'')+(j.farLabel?' '+j.farLabel:'')+(j.dispatcherSummary&&j.dispatcherSummary!=='none'?' disp['+j.dispatcherSummary+']':'')+(j.dispatcherFlapping?' FLAP':'')+(j.dispatcherDampBonus?' +'+j.dispatcherDampBonus:'')+(j.dispatcherDecayed?' dec':'')).join(' | '):'none';
   }
-  function mapContext(){
-    const plan=scenePlan();
+  function plannerJobsSummary(targetMap){
+    return jobsSummary(plannerJobs(targetMap));
+  }
+  function mapContext(planOverride){
+    const plan=planOverride??scenePlan();
+    const reason=plan.reason??'';
+    const reasonChanged=noTouchState.lastReason!=null&&noTouchState.lastReason!==reason;
+    noTouchState.lastReason=reason;
+    const actionKey=plan.action+'/'+reason;
+    const actionChanged=noTouchState.lastActionKey!=null&&noTouchState.lastActionKey!==actionKey;
+    noTouchState.lastActionKey=actionKey;
+    const changedCount=(plan.mapChanged?1:0)+(plan.leaseChanged?1:0)+
+      (plan.farChanged?1:0)+(plan.missionChanged?1:0)+(plan.switchChanged?1:0)+
+      (plan.pendingChanged?1:0)+(plan.deadChanged?1:0)+(plan.haltedChanged?1:0)+
+      (plan.commonChanged?1:0)+(plan.floorChanged?1:0);
+    noTouchState.stablePolls=changedCount===0?(noTouchState.stablePolls||0)+1:0;
+    noTouchState.pollCount=(noTouchState.pollCount||0)+1;
     return {map:plan.map,mapChanged:plan.mapChanged,dead:plan.dead,halted:plan.halted,common:plan.common,mission:plan.mission,missionChanged:plan.missionChanged,farChanged:plan.farChanged,
       farKind:plan.farKind,farInside:plan.farInside,
       leaseOwner:plan.leaseOwner,leaseTag:plan.leaseTag,leaseChanged:plan.leaseChanged,farFloor:plan.farFloor,leaseMsLeft:plan.leaseMsLeft,leaseAgeMs:plan.leaseAgeMs,farAgeMs:plan.farAgeMs??null,sceneLabel:plan.sceneLabel??null,farLabel:plan.farLabel??null,dispatcherSummary:plan.dispatcherSummary??'none',dispatcherFlapping:!!plan.dispatcherFlapping,dispatcherDampBonus:plan.dispatcherDampBonus||0,dispatcherDecayed:!!plan.dispatcherDecayed,
       action:plan.action,reason:plan.reason,unknownAgeMs:plan.unknownAgeMs??0,unknownExitInMs:plan.unknownExitInMs??null,
-      reasonChanged:(()=>{const v=plan.reason??'';
-        const changed=noTouchState.lastReason!=null&&noTouchState.lastReason!==v;
-        noTouchState.lastReason=v;return changed;})(),
-      actionChanged:(()=>{const key=plan.action+'/'+(plan.reason??'');
-        const changed=noTouchState.lastActionKey!=null&&noTouchState.lastActionKey!==key;
-        noTouchState.lastActionKey=key;return changed;})(),
-      switchChanged:plan.switchChanged,pendingChanged:plan.pendingChanged,deadChanged:plan.deadChanged,haltedChanged:plan.haltedChanged,changedAny:!!(plan.mapChanged||plan.leaseChanged||plan.farChanged||plan.missionChanged||plan.switchChanged||plan.pendingChanged||plan.deadChanged||plan.haltedChanged||plan.commonChanged||plan.floorChanged),
+      reasonChanged,actionChanged,
+      switchChanged:plan.switchChanged,pendingChanged:plan.pendingChanged,deadChanged:plan.deadChanged,haltedChanged:plan.haltedChanged,changedAny:changedCount>0,
       commonChanged:plan.commonChanged,
       floorChanged:plan.floorChanged,
-      pollCount:(noTouchState.pollCount=(noTouchState.pollCount||0)+1),stableCount:(()=>{const n=[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length;
-        noTouchState.stablePolls=n===0?(noTouchState.stablePolls||0)+1:0;
-        return noTouchState.stablePolls;})(),
-      changedCount:[plan.mapChanged,plan.leaseChanged,plan.farChanged,plan.missionChanged,plan.switchChanged,plan.pendingChanged,plan.deadChanged,plan.haltedChanged,plan.commonChanged,plan.floorChanged].filter(Boolean).length,
+      pollCount:noTouchState.pollCount,stableCount:noTouchState.stablePolls,
+      changedCount,
       summary:(plan.sceneLabel?.label||'map '+(plan.map??'?'))+(plan.mapChanged?'*':'')+' '+(plan.common?'common':'mission')+
         ' far '+(plan.farKind||'none')+' lease '+(plan.leaseOwner||'none')+
         ' -> '+plan.action+(plan.reason?'/'+plan.reason:'')+(plan.unknownAgeMs>0?' unknown'+Math.round(plan.unknownAgeMs/1000)+'s exitIn'+Math.ceil((plan.unknownExitInMs??0)/1000)+'s':'')+(plan.mapChanged||plan.leaseChanged?' !':'')+' stable'+(noTouchState.stablePolls||0)+(plan.dispatcherSummary&&plan.dispatcherSummary!=='none'?' disp['+plan.dispatcherSummary+']':'')+(plan.dispatcherFlapping?' FLAP':'')+(plan.dispatcherDampBonus?' +'+plan.dispatcherDampBonus:'')+(plan.dispatcherDecayed?' dec':'')+(plan.farLabel?' '+plan.farLabel:'')+(plan.farAgeMs!=null?' farAge'+Math.round(plan.farAgeMs/1000)+'s':'')};
   }
-  function plannerJob(targetMap){
-    const plan=scenePlan(targetMap);
+  function plannerJob(targetMap,planOverride){
+    const plan=planOverride??scenePlan(targetMap);
     if(plan.action==='stay'||plan.action==='enter'||plan.action==='wait'||plan.action==='blocked')return null;
     const urgent=plan.action==='exit_no_touch'||plan.action==='recover_pending'||
       plan.action==='recover_transition';
@@ -2312,8 +2383,6 @@ __esmLocal5=stageState;
 __esmLocal6=lease;
 
 
-
-
   
 
   __esmLocal7=()=>false; // buông xả: combat never preempts stage lease
@@ -2354,6 +2423,14 @@ __esmLocal9=eightEntryReady;
 
     const j=ctx?ctx.j:dailyJob(),s=ctx?ctx.s:stageState(),l=lease(),eight=eightEntryReady(who,tag);
     let hitrunCache=ctx?ctx.hitrun:null;const hitrun=()=>hitrunCache??(hitrunCache=hitrunRunning());
+    // status() runs conflict() three times with one ctx: share the
+    // trial-priority and far-scope probes across those calls.
+    const trialPriority=()=>{
+      if(ctx&&ctx.trialPriority!==undefined)return ctx.trialPriority;
+      const value=__getKVPV2()?.hasPriority?.()===true;
+      if(ctx)ctx.trialPriority=value;
+      return value;
+    };
 
     
 
@@ -2365,7 +2442,7 @@ __esmLocal9=eightEntryReady;
     // stage scene keeps others ahead.
     if(tag!=='daily-trial'&&!hitrun()&&!s.inside&&
 
-       (!l||l.who!=='combat'||l.tag==='daily-trial')&&__getKVPV2()?.hasPriority?.()===true)
+       (!l||l.who!=='combat'||l.tag==='daily-trial')&&trialPriority())
 
       return 'priority: daily trial';
 
@@ -2381,7 +2458,14 @@ __esmLocal9=eightEntryReady;
     // skip the probe entirely when neither can apply, lite shape else.
     const tagStr=String(tag??'');
     const needFar=!!hold||who==='combat'||(who==='stage'&&tagStr.startsWith('tq-auto'));
-    const farScopeNow=needFar?(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.()):null;
+    let farScopeNow=null;
+    if(needFar){
+      if(ctx&&ctx.farProbed)farScopeNow=ctx.far;
+      else{
+        farScopeNow=__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.();
+        if(ctx){ctx.farProbed=true;ctx.far=farScopeNow;}
+      }
+    }
     const farKindNow=String(farScopeNow?.kind??'');
     const farBossNow=farScopeNow?.inside===true&&(farKindNow==='THIEN'+'_QUAN'||farKindNow==='LINH'+'_LUNG'||farKindNow==='PHU'+'_VAN');
     // The exemption below is for the LEAD-UP only. As written it exempted every
@@ -2409,8 +2493,8 @@ __esmLocal9=eightEntryReady;
 
       if(j&&!farTower&&tag!=='daily-trial')return 'daily job '+j;
 
-      const commonSceneEarly=commonSceneCached();
-      const controlledStage=!commonSceneEarly&&!farTower&&(s.auto||s.inside)
+      const commonScene=commonSceneCached();
+      const controlledStage=!commonScene&&!farTower&&(s.auto||s.inside)
         &&(__getKVPV4()??__getKVPV7())?.inside?.()===true
         &&!!(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.pendingTianQuanMode;
 
@@ -2420,7 +2504,6 @@ __esmLocal9=eightEntryReady;
       // starved HitRun (canCombat:false) and left the actor parked with frozen
       // castAttempts. There is no native Tu Vuot scene to protect outside a
       // stage, so the flag must only deny combat inside one.
-      const commonScene=commonSceneEarly;
       if(!commonScene&&(s.auto||s.inside)&&!controlledStage&&!farTower)return 'native Tu Vuot';
 
       if(l&&l.who!==who&&!farTower)return 'reserved by '+l.who;

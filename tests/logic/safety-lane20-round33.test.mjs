@@ -15,6 +15,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
 test('trusted exempt timestamp only from pointerdown', () => {
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/01-parallel-actions.mjs'), 'utf8');
-  assert.match(s, /e\.type === 'pointerdown'.*W\.__KVPV_LAST_TRUSTED_INPUT_AT = Date\.now\(\);/);
-  assert.match(s, /__KVPV_USER_UI_UNTIL = Date\.now\(\) \+ 5000;/, 'keydown still owns UI');
+  assert.match(s, /e\.type === 'pointerdown'.*W\.__KVPV_LAST_TRUSTED_INPUT_AT = now;/);
+  assert.match(s, /__KVPV_USER_UI_UNTIL = now \+ 5000;/, 'keydown still owns UI');
 });

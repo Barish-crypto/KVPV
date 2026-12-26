@@ -66,165 +66,171 @@ export {__esmLocal20 as local_equipmentGoal_20};
 export {__esmLocal21 as local_status_21};
 export {__esmLocal22 as local__handoff_22};
 export function initialize(){
-
 /* Native era task graph: root main quest -> era nodes -> existing executors.
  * Claim/breakthrough stay in V868 (native guard + premium gate). No fastEra,
  * arbitrary Go click, item purchase or replacement of the game's task model. */
-
 (__captureESMFunction((__esmLocal0=(() => {
-
   'use strict';
-
   const W=window,old=__getKVPV6(),carry=old?._handoff?.();old?.stop?.();
-
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-
   const S={enabled:true,timer:null,openedKey:carry?.actor===actor?carry.openedKey:null,reason:'waiting_root',plan:null,lastError:''};
-
-  const norm=__captureESMFunction((__esmLocal1=(x=>String(x||'').replace(/<[^>]*>/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim())),"norm");
-
-  const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
-
-  function root(){const r=W._Ba?._zIt?._FIt?.ins?.taskInfo;if(!Array.isArray(r))return null;
-
-    const cfg=W._ft?.__Z?.ins?.getTaskCfgById?.(r[0]);if(!cfg||!/chuyen\s*sinh/.test(norm(cfg[1])))return null;
-
-    return {id:String(r[0]),state:Number(r[1]),name:String(cfg[1])};
-
-  }
-__esmLocal3=root;
-
-
-  function classify(q){const n=norm(q.name);
-
-    if(q.action===-1||/nap|svip|mua|nguyen bao/.test(n))return 'manual_paid_or_item_source';
-
-    if(q.action===189&&/co bao/.test(n)&&/kich hoat/.test(n))return 'CO_BAO';
-
-    if(q.action===165&&/ke thang lam vua|dau truong/.test(n))return 'ARENA';
-
-
-    if(/phap bao/.test(n)&&/tu vi/.test(n))return 'FABAO';
-
-    if(q.action===46&&/vuot ai|vuot thien kiep|thien quan|tu vuot/.test(n))return 'STAGE';
-
-    if(!/trang bi|ky nang|phap bao|phu van|tu vi/.test(n)&&/dat cap|len cap|cap nhan vat|nhan vat.{0,20}cap/.test(n))return 'LEVEL';
-
-    if(/phu van|trang bi|dinh cao|chi ton/.test(n))return 'EQUIPMENT';
-
-    return 'unverified_executor';
-
-  }
-__esmLocal4=classify;
-
-
-  function inspect(){const r=root();if(!r)return {root:null,tasks:[],selected:null,reason:'no_reborn_main_quest'};
-
-    if(r.state===2)return {root:r,tasks:[],selected:null,reason:'waiting_main_reward_queue'};
-
-    if(![0,1,3].includes(r.state))return {root:r,tasks:[],selected:null,reason:'unknown_main_state'};
-
-    const m=W._Ba?.n_zS?._Aht?.instance,ids=m?.ids,tasks=[];
-
-    for(const id of Array.isArray(ids)?[...new Set(ids)]:[]){
-
-      const node=m?.getEraNode?.(id),cfg=W._ft?._Pht?.ins?.getCfgById?.(id);
-
-      if(!Array.isArray(node)||!cfg){tasks.push({id:String(id),kind:'waiting_native_task_data',state:null});continue;}
-
-      const a=cfg[2],target=Number(a?.[1]),rawAction=Number(a?.[2]),mode=Number(a?.[0]);
-
-      const action=mode===0?Number(W._et?.hdleLckExoActId?.(rawAction)):rawAction;
-
-      const q={id:'REBORN/'+Number(m.lv)+'/'+id,nodeId:Number(id),source:'REBORN',state:Number(node[1]),progress:Number(node[2]),
-
-        target:Number.isFinite(target)&&target>0?target:null,name:String(cfg[1]||''),action,rawAction,mode,claimState:1};
-
-      q.kind=Number.isFinite(action)?classify(q):'waiting_native_route';
-
-      if(q.target===null||!Number.isFinite(q.progress))q.kind='waiting_verified_requirement';tasks.push(q);
-
+  // Regex dùng lại mỗi tick 500ms + mỗi lần caller hỏi goal: hoist một lần
+  // thay vì cấp phát literal trong classify/root/idle.
+  const REBORN_RE=/chuyen\s*sinh/,PAID_RE=/nap|svip|mua|nguyen bao/,COBAO_RE=/co bao/,
+    ACTIVATE_RE=/kich hoat/,ARENA_RE=/ke thang lam vua|dau truong/,FABAO_RE=/phap bao/,
+    TU_VI_RE=/tu vi/,STAGE_RE=/vuot ai|vuot thien kiep|thien quan|tu vuot/,
+    LEVEL_EXCLUDE_RE=/trang bi|ky nang|phap bao|phu van|tu vi/,
+    LEVEL_RE=/dat cap|len cap|cap nhan vat|nhan vat.{0,20}cap/,
+    EQUIPMENT_RE=/phu van|trang bi|dinh cao|chi ton/;
+  const SUPPORTED=new Set(['LEVEL','STAGE','LINH_LUNG','FABAO','EQUIPMENT','CO_BAO','ARENA']);
+  // Tên nhiệm vụ lặp lại y hệt mỗi inspect: cache kết quả norm (hàm thuần),
+  // chặn trần để tên lạ không phình bộ nhớ.
+  const normCache=new Map();
+  const norm=__captureESMFunction((__esmLocal1=(x=>{
+    const key=String(x||'');let out=normCache.get(key);
+    if(out===undefined){
+      out=key.replace(/<[^>]*>/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'')
+        .replace(/đ/gi,'d').toLowerCase().replace(/\s+/g,' ').trim();
+      if(normCache.size>=128)normCache.clear();
+      normCache.set(key,out);
     }
-
-    const stageClaim=tasks.find(__captureESMFunction((__esmLocal6=(q=>q.state===1&&q.kind==='STAGE')),"")),claim=stageClaim??tasks.find(__captureESMFunction((__esmLocal7=(q=>q.state===1)),""));
-    const stageTask=tasks.find(__captureESMFunction((__esmLocal8=(q=>q.state===0&&q.kind==='STAGE')),""));
-    const supported=['LEVEL','STAGE','LINH'+'_LUNG','FABAO','EQUIPMENT','CO_BAO','ARENA'];
-    const selected=claim??stageTask??tasks.find(__captureESMFunction((__esmLocal9=(q=>q.state===0&&supported.includes(q.kind))),""))??null;
-
-    return {root:r,eraLevel:Number(m?.lv),tasks,selected,
-
-      reason:!tasks.length?'waiting_era_info':claim?'waiting_existing_era_reward_queue':selected?'doing_'+selected.kind.toLowerCase():
-
-        tasks.length===4&&tasks.every(__captureESMFunction((__esmLocal10=(q=>q.state===2)),""))?Number(m?.lv)>=406&&Number(W._Ba?._ke?._Le?.instance?.curSvipLv??0)<1?'premium_gate_blocked':'waiting_existing_breakthrough':'unmet_requirements_need_executor'};
-
+    return out;
+  })),"norm");
+  const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+  function root(){
+    const r=W._Ba?._zIt?._FIt?.ins?.taskInfo;if(!Array.isArray(r))return null;
+    const cfg=W._ft?.__Z?.ins?.getTaskCfgById?.(r[0]);
+    if(!cfg||!REBORN_RE.test(norm(cfg[1])))return null;
+    return {id:String(r[0]),state:Number(r[1]),name:String(cfg[1])};
   }
-__esmLocal5=inspect;
-
-
-  function selected(kind){if(!S.enabled||!owned())return null;const p=inspect(),q=p.selected;return q?.state===0&&q.kind===kind?q:null;}
-__esmLocal11=selected;
-
-
-  function levelGoal(){const q=selected('LEVEL')??selected('STAGE');if(!q)return __getKVPV5()?.cobaoStageGoal?.()??null;
-
+  __esmLocal3=root;
+  function classify(q){
+    const n=norm(q.name);
+    if(q.action===-1||PAID_RE.test(n))return 'manual_paid_or_item_source';
+    if(q.action===189&&COBAO_RE.test(n)&&ACTIVATE_RE.test(n))return 'CO_BAO';
+    if(q.action===165&&ARENA_RE.test(n))return 'ARENA';
+    if(FABAO_RE.test(n)&&TU_VI_RE.test(n))return 'FABAO';
+    if(q.action===46&&STAGE_RE.test(n))return 'STAGE';
+    if(!LEVEL_EXCLUDE_RE.test(n)&&LEVEL_RE.test(n))return 'LEVEL';
+    if(EQUIPMENT_RE.test(n))return 'EQUIPMENT';
+    return 'unverified_executor';
+  }
+  __esmLocal4=classify;
+  function inspect(){
+    const r=root();if(!r)return {root:null,tasks:[],selected:null,reason:'no_reborn_main_quest'};
+    if(r.state===2)return {root:r,tasks:[],selected:null,reason:'waiting_main_reward_queue'};
+    if(r.state!==0&&r.state!==1&&r.state!==3)
+      return {root:r,tasks:[],selected:null,reason:'unknown_main_state'};
+    const m=W._Ba?.n_zS?._Aht?.instance,ids=m?.ids,eraLevel=Number(m?.lv),tasks=[];
+    // Một lượt duy nhất: dedupe id, dựng task và chọn claim/stage/supported
+    // theo đúng thứ tự ưu tiên cũ (stage claim > claim > stage > supported),
+    // thay cho [...new Set] + 3 lần find + every + includes mỗi inspect.
+    let stageClaim=null,claim=null,stageTask=null,supported=null,allDone=true;
+    if(Array.isArray(ids)){
+      const seen=new Set(),eraCfg=W._ft?._Pht?.ins;
+      for(const id of ids){
+        if(seen.has(id))continue;seen.add(id);
+        const node=m?.getEraNode?.(id),cfg=eraCfg?.getCfgById?.(id);
+        if(!Array.isArray(node)||!cfg){
+          tasks.push({id:String(id),kind:'waiting_native_task_data',state:null});
+          allDone=false;continue;
+        }
+        const a=cfg[2],target=Number(a?.[1]),rawAction=Number(a?.[2]),mode=Number(a?.[0]);
+        const action=mode===0?Number(W._et?.hdleLckExoActId?.(rawAction)):rawAction;
+        const q={id:'REBORN/'+eraLevel+'/'+id,nodeId:Number(id),source:'REBORN',
+          state:Number(node[1]),progress:Number(node[2]),
+          target:Number.isFinite(target)&&target>0?target:null,name:String(cfg[1]||''),
+          action,rawAction,mode,claimState:1};
+        q.kind=Number.isFinite(action)?classify(q):'waiting_native_route';
+        if(q.target===null||!Number.isFinite(q.progress))q.kind='waiting_verified_requirement';
+        tasks.push(q);
+        if(q.state!==2)allDone=false;
+        if(q.state===1){
+          if(!claim)claim=q;
+          if(!stageClaim&&q.kind==='STAGE')stageClaim=q;
+        }else if(q.state===0){
+          if(!stageTask&&q.kind==='STAGE')stageTask=q;
+          if(!supported&&SUPPORTED.has(q.kind))supported=q;
+        }
+      }
+    }
+    const firstClaim=stageClaim??claim;
+    const selected=firstClaim??stageTask??supported??null;
+    return {root:r,eraLevel,tasks,selected,
+      reason:!tasks.length?'waiting_era_info'
+        :firstClaim?'waiting_existing_era_reward_queue'
+        :selected?'doing_'+selected.kind.toLowerCase()
+        :tasks.length===4&&allDone
+          ?eraLevel>=406&&Number(W._Ba?._ke?._Le?.instance?.curSvipLv??0)<1
+            ?'premium_gate_blocked':'waiting_existing_breakthrough'
+          :'unmet_requirements_need_executor'};
+  }
+  __esmLocal5=inspect;
+  function selected(kind){
+    if(!S.enabled||!owned())return null;
+    const q=inspect().selected;
+    return q?.state===0&&q.kind===kind?q:null;
+  }
+  __esmLocal11=selected;
+  function levelGoal(){
+    // Một inspect duy nhất: bản cũ gọi selected('LEVEL') rồi selected('STAGE')
+    // nên dựng lại toàn bộ cây nhiệm vụ hai lần cho cùng một câu trả lời.
+    let q=null;
+    if(S.enabled&&owned()){
+      const s=inspect().selected;
+      if(s?.state===0&&(s.kind==='LEVEL'||s.kind==='STAGE'))q=s;
+    }
+    if(!q)return __getKVPV5()?.cobaoStageGoal?.()??null;
     const current=q.kind==='LEVEL'?Number(W._Ba?._rJ?._O$?.ins?.level):q.progress;
-
     return Number.isFinite(current)&&current>=0?{...q,current}:null;
-
   }
-__esmLocal12=levelGoal;
-
-
-  function idle(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;const d=__getKVPV1()?.quickState?.();return d?.running===true&&['rảnh','ranh'].includes(d.job)&&
-
-    W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&
-
-    W._Ba?._rJ?._O$?.ins?.isDead!==true&&!(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner;}
-__esmLocal13=idle;
-
-
-  function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}
-
+  __esmLocal12=levelGoal;
+  function idle(){
+    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+    const d=__getKVPV1()?.quickState?.(),ba=W._Ba;
+    return d?.running===true&&(d.job==='rảnh'||d.job==='ranh')&&
+      ba?._$a?.SceneUtil?.isCommonScene===true&&ba?._$a?._yo?.ins?.isInMission!==true&&
+      ba?._rJ?._O$?.ins?.isDead!==true&&
+      !(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner;
+  }
+  __esmLocal13=idle;
+  function sync(){try{
+    if(!S.enabled)return;
+    if(!owned()){stop();return;}
     S.plan=inspect();S.reason=S.plan.reason;if(!S.plan.root)return;
-
     if(__getKVPV0()?.beforeTask?.()===true){S.reason='priority_popup';return;}
-
     const api=__getKVPV8(),c=api?.config;
-
     if(c){if(!c.enabled)api.start?.();c.autoClaimEraTasks=true;c.autoBreakthrough=true;c.autoNavigateUnfinished=false;}
-
     if(S.plan.reason==='waiting_era_info')api?.inspect?.();
-
     // Show the actual requirement panel once per root/era level. Leave the
-
     // native claim/breakthrough sender in charge; never click its paid bypass.
-
-    const key=S.plan.root.id+'/'+S.plan.eraLevel,ui=W._ft?._Y4n?.ins,isOpen=typeof ui?.isOpened==='function'?ui.isOpened(41):null;
-    if(S.plan.root.state!==2&&idle()&&ui?.open&&(S.openedKey!==key||isOpen===false)){S.openedKey=key;ui.open(41);}
-
+    // Chỉ probe isOpened/key khi thật sự có thể mở panel.
+    const ui=W._ft?._Y4n?.ins;
+    if(S.plan.root.state!==2&&ui?.open&&idle()){
+      const key=S.plan.root.id+'/'+S.plan.eraLevel;
+      if(S.openedKey!==key||(typeof ui.isOpened==='function'&&ui.isOpened(41)===false)){
+        S.openedKey=key;ui.open(41);
+      }
+    }
     __getKVPV4()?.sync?.();__getKVPV3()?.sync?.();__getKVPV2()?.sync?.();
-
   }catch(e){S.lastError=String(e);S.reason='error';}}
-__esmLocal14=sync;
-
-
-  function start(){S.enabled=true;if(S.timer!==null)return;S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(sync,500);sync();}
-
-  function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV7()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
-__esmLocal15=stop;
-
-
-
+  __esmLocal14=sync;
+  function start(){
+    S.enabled=true;if(S.timer!==null)return;
+    S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(sync,500);sync();
+  }
+  function stop(){
+    S.enabled=false;
+    if(S.timer!==null)(__getKVPV7()?.timers?.clearInterval??W.clearInterval)(S.timer);
+    S.timer=null;
+  }
+  __esmLocal15=stop;
   W.KVPV_REBORN_GOALS=Object.freeze({
     start,stop,sync,inspect,levelGoal,
     status:__captureESMFunction((__esmLocal21=(()=>({enabled:S.enabled,actor,reason:S.reason,plan:S.plan,lastError:S.lastError,allowKNB:false}))),"status")
   });
-
   start();
-
 })),""))();
-
-
 }
 export {getKVPV_REBORN_GOALS} from '../api.mjs';
 export const api=Object.freeze({

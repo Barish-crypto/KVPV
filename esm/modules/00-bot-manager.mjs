@@ -38,8 +38,14 @@ function kindOf(task) {
 }
 function ownsOf(spec) {
   if (!Array.isArray(spec.owns)) return [];
-  return spec.owns.filter(value => typeof value === 'string' && value.trim())
-    .slice(0, MAX_OWNS).map(value => value.trim().slice(0, MAX_KIND));
+  const out = [];
+  for (const value of spec.owns) {
+    if (typeof value === 'string' && value.trim()) {
+      out.push(value.trim().slice(0, MAX_KIND));
+      if (out.length >= MAX_OWNS) break;
+    }
+  }
+  return out;
 }
 function snapshot(spec) {
   return {id: spec.id, role: spec.role, owns: [...spec.owns], capacity: spec.capacity,
@@ -257,8 +263,10 @@ function orderByTier(files, descending = false) {
   // misc rank 50, so start order among them depended on schema key
   // order. Filename tie-break makes every permutation of the same set
   // start identically; stop remains the exact reverse.
+  const prio = new Map();
+  for (const file of files) if (!prio.has(file)) prio.set(file, priorityOf(file));
   const ordered = [...files].sort((a, b) =>
-    priorityOf(a) - priorityOf(b) || String(a).localeCompare(String(b)));
+    prio.get(a) - prio.get(b) || String(a).localeCompare(String(b)));
   return descending ? ordered.reverse() : ordered;
 }
 // Shared-resource leases: one holder per resource ('scene', 'movement',
@@ -291,7 +299,7 @@ function waiterKey(resource, file) {
 // red-dot (rank 35) and cast/safety bands are untouched.
 function defaultDeadlineMs(file, now) {
   const name = String(file ?? '').trim();
-  if (tierOf(name) !== 1 || rankOf(name) !== 30) return null;
+  if (rankOf(name) !== 30 || tierOf(name) !== 1) return null;
   try {
     const at = Number(W.KVPV_DAILY_CLOCK?.nextResetAt?.(now));
     if (Number.isFinite(at) && at > now) return at;
@@ -309,7 +317,8 @@ function effectivePriority(file, resource = 'scene', deadlineMs = null, now = Da
     if (now - waiter.lastSeen > WAITER_CREDIT_MS) waiters.delete(key);
     else priority -= Math.max(0, Math.min(35, Math.floor((now - waiter.since) / 60000) * 5));
   }
-  const deadline = Number(deadlineMs) > 0 ? Number(deadlineMs) : defaultDeadlineMs(file, now);
+  const deadlineNum = Number(deadlineMs);
+  const deadline = deadlineNum > 0 ? deadlineNum : defaultDeadlineMs(file, now);
   if (Number.isFinite(deadline) && deadline > 0) {
     const minutesLeft = (deadline - now) / 60000;
     if (minutesLeft >= 0 && minutesLeft <= 10)
@@ -332,6 +341,18 @@ function noteWaiting(resource, file, now) {
   }
 }
 function clearWaiting(resource, file) { waiters.delete(waiterKey(resource, file)); }
+// Event-first global bands by work source, shared by shadowRemainingWork
+// and contextSummary: big timed event/boss/Thien Quan 1 < smelt 2 <
+// daily trial 6 < timed/popup 10 < cast 20 < quest/daily 30 <
+// red-dot/mail 35 < farm 40 < supervisors 45 (Abigail 2026-12-24).
+const EVENT_SOURCES = new Set(['event', 'boss', 'thien_quan']);
+const SMELT_SOURCES = new Set(['smelt', 'smelt_bag_full']);
+const EXP_SOURCES = new Set(['exp', 'exp_daily']); // Abigail 2026-12-26: EXP pb ngay rank 3
+const RANK_BY_SOURCE = {daily_trial: 6, trial: 6, smelt_bag_full: 2, smelt: 2, exp: 3, exp_daily: 3,
+  quest: 30, daily: 30, parallel: 30, lilian: 30,
+  context: 0, safety: 0, event: 1, boss: 1, thien_quan: 1,
+  timed: 10, popup: 10, cast: 20,
+  mail: 35, red_dot: 35, farm: 40, supervisor: 45};
 // Interdisciplinary shadow planner (lane 21): exact subset DP for small
 // deadline sets, EDF + expected-value density + bounded aging + travel time
 // otherwise. Pure/read-only: it ranks candidate jobs for
@@ -348,18 +369,19 @@ function planJobs(jobs, options = {}) {
   const excluded = [];
   const pool = [];
   // Cap after rank sort so a flood cannot push safety/trial out.
+  const allowed = [];
   for (const raw of (Array.isArray(jobs) ? jobs : [])) {
-    if (raw?.policyAllowed === false && excluded.length < 256)
-      excluded.push({id: String(raw.id ?? '').trim().slice(0, 80), reason: 'policy_forbidden'});
+    if (raw?.policyAllowed === false) {
+      if (excluded.length < 256)
+        excluded.push({id: String(raw.id ?? '').trim().slice(0, 80), reason: 'policy_forbidden'});
+    } else allowed.push(raw);
   }
-  const rawJobs = (Array.isArray(jobs) ? jobs.slice() : [])
-    .filter(raw => raw?.policyAllowed !== false)
+  const rawJobs = allowed
     .sort((a, b) => (Number.isFinite(Number(a?.rank)) ? Number(a.rank) : 50) - (Number.isFinite(Number(b?.rank)) ? Number(b.rank) : 50))
     .slice(0, 256);
   for (const raw of rawJobs) {
     const id = String(raw?.id ?? '').trim().slice(0, 80);
     if (!id) continue;
-    if (raw.policyAllowed === false) { excluded.push({id, reason: 'policy_forbidden'}); continue; }
     const durationMs = Math.max(1, Math.min(86400000, Number(raw.durationMs) || 0));
     const travelMs = Math.max(0, Math.min(86400000, Number(raw.travelMs) || 0));
     const deadlineMs = Number(raw.deadlineMs);
@@ -368,16 +390,24 @@ function planJobs(jobs, options = {}) {
     // block salvageable work through its rank band.
     const impossible = Number.isFinite(deadlineMs) && deadlineMs > 0 &&
       Math.max(now, Number(raw.releaseMs) || now) + durationMs + travelMs > deadlineMs;
+    const expectedValue = Math.max(0, Math.min(1e12, Number(raw.expectedValue) || 0));
+    const waitingMs = Number.isFinite(waitingSince) ? Math.max(0, now - waitingSince) : 0;
+    const costMs = durationMs + travelMs;
     pool.push({
       id,
       tier: 1, // all jobs P1 (Abigail, 2026-12-20); rank orders inside P1
       rank: impossible && clampInt(raw.rank, 0, 100, 50) > 0 ? 50 : clampInt(raw.rank, 0, 100, 50),
       durationMs,
       travelMs,
-      costMs: durationMs + travelMs,
+      costMs,
       deadlineMs: Number.isFinite(deadlineMs) && deadlineMs > 0 ? deadlineMs : null,
-      expectedValue: Math.max(0, Math.min(1e12, Number(raw.expectedValue) || 0)),
-      waitingMs: Number.isFinite(waitingSince) ? Math.max(0, now - waitingSince) : 0,
+      expectedValue,
+      waitingMs,
+      // Value density x aging, computed once: sort comparators below
+      // read it instead of recomputing per comparison.
+      score: expectedValue / (costMs / 60000) *
+        (1 + Math.min(waitingMs, 3600000) / 7200000),
+      planned: false,
       releaseMs: Number.isFinite(Number(raw.releaseMs)) ? Number(raw.releaseMs) : null,
     });
   }
@@ -397,8 +427,9 @@ function planJobs(jobs, options = {}) {
   const exactLimit = clampInt(options.exactLimit, 0, 16, 14);
   const densityOf = job => job.expectedValue / (job.costMs / 60000);
   const agingOf = job => 1 + Math.min(job.waitingMs, 3600000) / 7200000;
-  const scoreOf = job => densityOf(job) * agingOf(job);
+  const scoreOf = job => job.score;
   const append = (job, reason) => {
+    job.planned = true;
     pool.splice(pool.indexOf(job), 1);
     const startMs = Math.max(cursor, job.releaseMs ?? cursor);
     cursor = startMs + job.costMs;
@@ -412,19 +443,32 @@ function planJobs(jobs, options = {}) {
       reason});
   };
   while (pool.length) {
-    const tier = Math.min(...pool.map(job => job.tier));
+    let tier = Infinity;
+    for (const job of pool) if (job.tier < tier) tier = job.tier;
     // All jobs P1 (tier normalized to 1 above); rank bands (big event 5 < trial 6 < smelt-full 7 <
     // daily/quest 30 < red-dot 35 < farm 40) order inside a tier.
-    const rank = Math.min(...pool.filter(job => job.tier === tier)
-      .map(job => job.rank));
-    const sameTier = pool.filter(job => job.tier === tier && job.rank === rank);
+    let rank = Infinity;
+    const sameTier = [];
+    for (const job of pool) {
+      if (job.tier !== tier) continue;
+      if (job.rank < rank) { rank = job.rank; sameTier.length = 0; sameTier.push(job); }
+      else if (job.rank === rank) sameTier.push(job);
+    }
     // Scenario: higher-rank job releases later; fill idle gap with
     // lower-rank work that finishes before that release.
-    const earliestRelease = Math.min(...sameTier.map(job => job.releaseMs ?? cursor));
+    let earliestRelease = Infinity;
+    for (const job of sameTier) {
+      const release = job.releaseMs ?? cursor;
+      if (release < earliestRelease) earliestRelease = release;
+    }
     if (earliestRelease > cursor) {
-      const filler = pool.filter(job => job.tier === tier && job.rank > rank &&
-        Math.max(cursor, job.releaseMs ?? cursor) + job.costMs <= earliestRelease)
-        .sort((a, b) => a.rank - b.rank || scoreOf(b) - scoreOf(a))[0];
+      let filler = null;
+      for (const job of pool) {
+        if (job.tier !== tier || job.rank <= rank ||
+            Math.max(cursor, job.releaseMs ?? cursor) + job.costMs > earliestRelease) continue;
+        if (!filler || job.rank < filler.rank ||
+            (job.rank === filler.rank && scoreOf(job) > scoreOf(filler))) filler = job;
+      }
       if (filler) { append(filler, 'gap_fill'); continue; }
     }
     const deadlineJobs = sameTier.filter(job => job.deadlineMs !== null)
@@ -435,75 +479,107 @@ function planJobs(jobs, options = {}) {
     // earliest finish. Larger sets keep the bounded greedy path below.
     if (deadlineJobs.length && deadlineJobs.length <= exactLimit) {
       exactTiers++;
-      const n = deadlineJobs.length, size = 1 << n;
-      const finish = new Array(size).fill(Infinity);
-      const value = new Array(size).fill(0);
+      const n = deadlineJobs.length, size = 1 << n, full = size - 1;
+      const finish = new Float64Array(size).fill(Infinity);
+      const value = new Float64Array(size);
+      const popcnt = new Uint8Array(size);
       const prevMask = new Int32Array(size).fill(-1);
       const prevJob = new Int32Array(size).fill(-1);
-      finish[0] = cursor;
-      for (let mask = 1; mask < size; mask++) {
-        const bit = mask & -mask, i = Math.log2(bit);
-        value[mask] = value[mask ^ bit] + deadlineJobs[i].expectedValue;
+      const cost = new Float64Array(n), release = new Float64Array(n),
+        deadline = new Float64Array(n), ev = new Float64Array(n);
+      for (let i = 0; i < n; i++) {
+        const job = deadlineJobs[i];
+        cost[i] = job.costMs;
+        release[i] = job.releaseMs ?? -Infinity;
+        deadline[i] = job.deadlineMs;
+        ev[i] = job.expectedValue;
       }
+      finish[0] = cursor;
+      // One ascending pass: predecessors of a mask are numerically
+      // smaller, so value/popcnt/finish[mask] are final when reached
+      // and the best-subset pick can ride the same loop.
+      let best = 0;
       for (let mask = 0; mask < size; mask++) {
-        if (!Number.isFinite(finish[mask])) continue;
-        for (let i = 0; i < n; i++) {
-          if (mask & (1 << i)) continue;
-          const next = mask | (1 << i);
-          const nextFinish = Math.max(finish[mask], deadlineJobs[i].releaseMs ?? finish[mask]) +
-            deadlineJobs[i].costMs;
-          if (nextFinish <= deadlineJobs[i].deadlineMs && nextFinish < finish[next]) {
+        if (mask) {
+          const bit = mask & -mask, i = 31 - Math.clz32(bit), rest = mask ^ bit;
+          value[mask] = value[rest] + ev[i];
+          popcnt[mask] = popcnt[rest] + 1;
+        }
+        const start = finish[mask];
+        if (!Number.isFinite(start)) continue;
+        if (mask && (value[mask] > value[best] ||
+            (value[mask] === value[best] && popcnt[mask] > popcnt[best]) ||
+            (value[mask] === value[best] && popcnt[mask] === popcnt[best] &&
+             start < finish[best]))) best = mask;
+        let remaining = full ^ mask;
+        while (remaining) {
+          const bit = remaining & -remaining, i = 31 - Math.clz32(bit);
+          remaining ^= bit;
+          const next = mask | bit;
+          const nextFinish = Math.max(start, release[i]) + cost[i];
+          if (nextFinish <= deadline[i] && nextFinish < finish[next]) {
             finish[next] = nextFinish;
             prevMask[next] = mask;
             prevJob[next] = i;
           }
         }
       }
-      let best = 0;
-      const popcount = mask => { let c = 0; while (mask) { mask &= mask - 1; c++; } return c; };
-      for (let mask = 1; mask < size; mask++) {
-        if (!Number.isFinite(finish[mask])) continue;
-        if (value[mask] > value[best] ||
-            (value[mask] === value[best] && popcount(mask) > popcount(best)) ||
-            (value[mask] === value[best] && popcount(mask) === popcount(best) &&
-             finish[mask] < finish[best])) best = mask;
-      }
       const exactOrder = [];
       for (let mask = best; mask; mask = prevMask[mask]) exactOrder.push(deadlineJobs[prevJob[mask]]);
       exactOrder.reverse().forEach(job => append(job, 'exact_dp'));
-      sameTier.filter(job => job.deadlineMs === null && pool.includes(job))
+      sameTier.filter(job => job.deadlineMs === null && !job.planned)
         .sort((a, b) => scoreOf(b) - scoreOf(a) || a.id.localeCompare(b.id))
         .forEach(job => append(job, 'value_density'));
-      deadlineJobs.filter(job => pool.includes(job))
+      deadlineJobs.filter(job => !job.planned)
         .forEach(job => append(job, 'infeasible_escalate'));
       continue;
     }
-    const feasible = sameTier.filter(job => job.deadlineMs === null ||
-      Math.max(cursor, job.releaseMs ?? cursor) + job.costMs <= job.deadlineMs);
-    // Scenario: a future-release urgent job must not idle the bot while
-    // released work can fill the gap (greedy path, >exactLimit jobs).
-    const released = feasible.filter(job => (job.releaseMs ?? cursor) <= cursor);
+    const feasible = [], released = [];
+    for (const job of sameTier) {
+      if (job.deadlineMs !== null &&
+          Math.max(cursor, job.releaseMs ?? cursor) + job.costMs > job.deadlineMs) continue;
+      feasible.push(job);
+      // Scenario: a future-release urgent job must not idle the bot while
+      // released work can fill the gap (greedy path, >exactLimit jobs).
+      if ((job.releaseMs ?? cursor) <= cursor) released.push(job);
+    }
     const candidates = released.length ? released
       : feasible.length ? feasible : sameTier;
-    const scored = candidates.map(job => {
+    // Urgent (slack inside the window) wins by tightest slack, then
+    // score, then id; otherwise score, then slack, then id. Strict
+    // comparisons keep the earliest candidate on a full tie, matching
+    // the previous stable sort.
+    let chosen = null, chosenSlack = null, chosenUrgent = false;
+    let best = null, bestSlack = null;
+    for (const job of candidates) {
       const slackMs = job.deadlineMs === null ? null :
         job.deadlineMs - Math.max(cursor, job.releaseMs ?? cursor) - job.costMs;
-      return {job, slackMs, score: scoreOf(job),
-        urgent: slackMs !== null && slackMs >= 0 && slackMs <= urgentSlackMs};
-    });
-    const urgent = scored.filter(item => item.urgent);
-    const chosen = (urgent.length ? urgent : scored).sort((a, b) =>
-      urgent.length
-        ? a.slackMs - b.slackMs || b.score - a.score || a.job.id.localeCompare(b.job.id)
-        : b.score - a.score || (a.slackMs ?? Infinity) - (b.slackMs ?? Infinity) ||
-          a.job.id.localeCompare(b.job.id))[0];
-    append(chosen.job, chosen.urgent ? 'urgent_slack' :
+      if (!best || scoreOf(job) > scoreOf(best) ||
+          (scoreOf(job) === scoreOf(best) &&
+           ((slackMs ?? Infinity) < (bestSlack ?? Infinity) ||
+            ((slackMs ?? Infinity) === (bestSlack ?? Infinity) &&
+             job.id.localeCompare(best.id) < 0)))) {
+        best = job; bestSlack = slackMs;
+      }
+      if (slackMs === null || slackMs < 0 || slackMs > urgentSlackMs) continue;
+      if (!chosen || slackMs < chosenSlack ||
+          (slackMs === chosenSlack &&
+           (scoreOf(job) > scoreOf(chosen) ||
+            (scoreOf(job) === scoreOf(chosen) &&
+             job.id.localeCompare(chosen.id) < 0)))) {
+        chosen = job; chosenSlack = slackMs; chosenUrgent = true;
+      }
+    }
+    if (!chosen) chosen = best;
+    append(chosen, chosenUrgent ? 'urgent_slack' :
       feasible.length ? 'value_density' : 'infeasible_escalate');
   }
-  return {now, plan, excluded, exactTiers,
-    expectedValueOnTime: plan.filter(job => job.onTime)
-      .reduce((sum, job) => sum + job.expectedValue, 0),
-    lateCount: plan.filter(job => !job.onTime).length,
+  let expectedValueOnTime = 0, lateCount = 0;
+  for (const job of plan) {
+    if (job.onTime) expectedValueOnTime += job.expectedValue;
+    else lateCount++;
+  }
+  return {now, plan, excluded, exactTiers, expectedValueOnTime, lateCount,
     finishMs: cursor};
 }
 // Shadow consumer for the real remainingWork() shape (lane 21 round 6):
@@ -517,29 +593,21 @@ function shadowRemainingWork(remaining, options = {}) {
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   const estimates = options.estimates && typeof options.estimates === 'object'
     ? options.estimates : {};
-  // Full all-P1 rank bands by source: safety/context 0, big timed
-  // event/boss/Thien Quan 1, smelt 2, EXP daily dungeon 3 (Abigail
-  // 2026-12-26: exp pb ngay len tren luon), daily trial 6, timed/popup 10,
-  // cast 20, quest/daily 30, red-dot/mail 35, farm 40, supervisors 45.
+  // Rank bands by source live in RANK_BY_SOURCE (shared, module scope).
   // Event-first is global (Abigail 2026-12-24): a big timed event
   // always precedes smelt here, in arbitrateWork and in
   // contextSummary, even if an owner item carries a stale rank.
   // lilian (Lịch Luyện rewards) stays daily band 30; its items carry
   // their own rank which shadowRemainingWork honors first.
-  const rankBySource = {daily_trial: 6, trial: 6, smelt_bag_full: 2, smelt: 2,
-    exp: 3, exp_daily: 3,
-    quest: 30, daily: 30, parallel: 30, lilian: 30,
-    context: 0, safety: 0, event: 1, boss: 1, thien_quan: 1,
-    timed: 10, popup: 10, cast: 20,
-    mail: 35, red_dot: 35, farm: 40, supervisor: 45};
   const jobs = [];
-  const seenJobIds = new Set();
+  const jobByKey = new Map();
   let estimated = 0;
   const addItems = (items, state) => {
     for (const item of (Array.isArray(items) ? items.slice(0, 120) : [])) {
       // Round 81: late ACK, server already confirmed done; never
       // replan finished work even if a stale bucket still lists it.
-      if (['done','completed'].includes(String(item?.state ?? '').toLowerCase())) continue;
+      const itemState = String(item?.state ?? '').toLowerCase();
+      if (itemState === 'done' || itemState === 'completed') continue;
       const source = String(item?.source ?? item?.owner ?? 'unknown').trim().toLowerCase().slice(0, 40) || 'unknown';
       const id = String(item?.id ?? source).trim().slice(0, 80) || source;
       // Round 49: owner items may carry their own durationMs/
@@ -552,10 +620,11 @@ function shadowRemainingWork(remaining, options = {}) {
       // Scenario round 55: same source:id reported by two owners /
       // buckets must be one job (blocking wins, added first), else
       // the plan double-books the same work.
-      if (seenJobIds.has(`${source}:${id}`)) {
+      const key = `${source}:${id}`;
+      if (jobByKey.has(key)) {
         // Round 75: second tab/owner report may carry the tighter
         // deadline / real estimate; merge it instead of dropping.
-        const kept = jobs.find(job => job.id === `${source}:${id}`);
+        const kept = jobByKey.get(key);
         // Round 76: excluded (manual-only/safety) copy wins over a
         // deferred/blocking copy of the same job.
         if (kept && ((state === 'excluded' && kept.releaseMs !== null) || (item?.policyAllowed === false || item?.policyAllowed === 'false') || (item?.attemptsLeft != null && Number(item.attemptsLeft) <= 0))) kept.policyAllowed = false;
@@ -574,18 +643,17 @@ function shadowRemainingWork(remaining, options = {}) {
         }
         continue;
       }
-      seenJobIds.add(`${source}:${id}`);
       if (estimate) estimated++;
       const rawRank = item?.rank ?? estimate?.rank;
       // Event-first global: big-event and smelt bands are policy, not
       // owner opinion; a stale owner rank must not invert them.
-      const jobRank = ['event', 'boss', 'thien_quan'].includes(source) ? 1
-        : ['smelt', 'smelt_bag_full'].includes(source) ? 2
-        : (['exp', 'exp_daily'].includes(source) || ['exp', 'exp_daily'].includes(id)) ? 3
+      const jobRank = EVENT_SOURCES.has(source) ? 1
+        : SMELT_SOURCES.has(source) ? 2
+        : (EXP_SOURCES.has(source) || EXP_SOURCES.has(id)) ? 3
         : (typeof rawRank === 'number' && Number.isFinite(rawRank))
-        ? Math.max(0, Math.min(50, rawRank)) : (rankBySource[source] ?? 50);
-      jobs.push({
-        id: `${source}:${id}`,
+        ? Math.max(0, Math.min(50, rawRank)) : (RANK_BY_SOURCE[source] ?? 50);
+      const job = {
+        id: key,
         tier: 1, rank: jobRank,
         durationMs: Number(estimate?.durationMs) || 300000,
         travelMs: Number(estimate?.travelMs) || 0,
@@ -599,7 +667,9 @@ function shadowRemainingWork(remaining, options = {}) {
         releaseMs: state === 'deferred' ? Number(item?.nextAt) || null : null,
         policyAllowed: state !== 'excluded' && item?.policyAllowed !== false && item?.policyAllowed !== 'false' &&
           !(item?.attemptsLeft != null && Number(item.attemptsLeft) <= 0),
-      });
+      };
+      jobs.push(job);
+      jobByKey.set(key, job);
     }
   };
   addItems(remaining?.blocking, 'blocking');
@@ -609,10 +679,17 @@ function shadowRemainingWork(remaining, options = {}) {
   const inputOrder = jobs.filter(job => job.policyAllowed).map(job => job.id);
   const plannedOrder = result.plan.map(job => job.id);
   const rank = new Map(plannedOrder.map((id, index) => [id, index]));
+  // Inversion count via Fenwick tree: O(n log n) instead of O(n^2)
+  // pairwise compares on every remainingWork poll.
+  const bit = new Int32Array(plannedOrder.length + 2);
   let inversions = 0;
-  for (let i = 0; i < inputOrder.length; i++)
-    for (let j = i + 1; j < inputOrder.length; j++)
-      if (rank.get(inputOrder[i]) > rank.get(inputOrder[j])) inversions++;
+  for (let i = 0; i < inputOrder.length; i++) {
+    const r = rank.get(inputOrder[i]) + 1;
+    let seenLe = 0;
+    for (let x = r; x > 0; x -= x & -x) seenLe += bit[x];
+    inversions += i - seenLe;
+    for (let x = r; x < bit.length; x += x & -x) bit[x]++;
+  }
   return {...result, inputOrder, plannedOrder, inversions,
     coverage: {jobs: jobs.length, estimated,
       ratio: jobs.length ? Math.round(estimated / jobs.length * 1000) / 1000 : 1}};
@@ -630,6 +707,7 @@ function shadowRemainingWork(remaining, options = {}) {
 const FARM_SIGNAL_RANK={event:1,daily_trial:6,smelt:2,smelt_bag_full:2,exp:3,exp_daily:3,quest:30,daily:30,scene_lease:30,
   beast_reward:30,red_dot:35,beast_eta:45,team_eta:45,ui_lease:50,
   farm_rest:40,panel:0,user_ui:0};
+const KIND_RANK={thien_quan:1,event:1,boss:1,daily_trial:6,smelt:2,smelt_bag_full:2,exp:3,exp_daily:3,pair:30,farm:40};
 let plannerLive={decisions:0,holds:0,yields:0,last:null,holdBySignal:{}};
 function arbitrateWork(input={}){
   const signal=String(input.signal??'').slice(0,40);
@@ -640,7 +718,6 @@ function arbitrateWork(input={}){
   const rank=FARM_SIGNAL_RANK[signal]??50;
   // Far-ring timed content (Thien Quan inside, casting, progressing)
   // passes its real rank (5) so daily30/red-dot35 cannot pull it out.
-  const KIND_RANK={thien_quan:1,event:1,boss:1,daily_trial:6,smelt:2,smelt_bag_full:2,exp:3,exp_daily:3,pair:30,farm:40};
   const currentRank=Number.isFinite(Number(input.currentRank))?clampInt(input.currentRank,0,50,40):(KIND_RANK[String(input.currentKind??'')]??40);
   let action,reason;
   if(!signal){action='hold';reason='no_candidate_work';}
@@ -710,8 +787,9 @@ function observeWorkCompletion(key, durationMs, confirmed, expectedValue, atMs =
 // (aggregator drops done items, so owners pass their slice items here).
 function observeWorkItems(items, atMs = Date.now()) {
   if (!Array.isArray(items)) return 0;
-  let learned = 0;
-  for (const item of items.slice(0, 240)) {
+  let learned = 0, seen = 0;
+  for (const item of items) {
+    if (++seen > 240) break;
     const source = String(item?.source ?? item?.owner ?? 'unknown').slice(0, 40);
     const key = `${source}:${String(item?.id ?? source).slice(0, 80)}`;
     if (item?.state === 'actionable') {
@@ -726,9 +804,13 @@ function observeWorkItems(items, atMs = Date.now()) {
       workPending.delete(key);
     }
   }
-  if (workPending.size > 512)
-    for (const key of [...workPending.keys()].slice(0, 256))
+  if (workPending.size > 512) {
+    let pruned = 0;
+    for (const key of workPending.keys()) {
+      if (++pruned > 256) break;
       workPending.delete(key);
+    }
+  }
   return learned;
 }
 // Global context 7 layers (Abigail 2026-12-22): character, map, time,
@@ -736,18 +818,60 @@ function observeWorkItems(items, atMs = Date.now()) {
 // planner + panel: what is present, what is missing, next work.
 const CONTEXT_LAYERS=['character','map','time','remainingWork','team','risk','learning'];
 function contextSummary(ctx={}){try{
-  const present=CONTEXT_LAYERS.filter(k=>ctx[k]!=null&&ctx[k]!==false);
-  const missing=CONTEXT_LAYERS.filter(k=>!present.includes(k));
-  const work=(Array.isArray(ctx.remainingWork)?ctx.remainingWork:[]).filter(w=>{try{return !!w&&w.id!=null;}catch(e){return false;}});
-  const halt=!!(ctx.risk&&ctx.risk.spendHalt);const altOff=ctx.team&&(ctx.team.altOnline===false||ctx.team.mainOnline===false);const bagFull=ctx.character&&Number.isFinite(ctx.character.bagFree)&&ctx.character.bagFree<=5;const dead=ctx.character&&(ctx.character.dead||ctx.character.hp===0);const mapUnknown=ctx.map&&(ctx.map.known===false||ctx.map.unknown);const actionable=dead?[]:work.filter(w=>w&&w.actionable!==false&&w.policyAllowed!==false&&!(halt&&w.cost>0)&&!(altOff&&w.needsPair)&&!(mapUnknown&&w.id==='farm')&&!(Number.isFinite(w.attemptsLeft)&&w.attemptsLeft<=0)&&!(Number.isFinite(w.releaseMs)&&Number.isFinite(ctx.now)&&w.releaseMs>ctx.now)&&!(Number.isFinite(w.deadlineMs)&&Number.isFinite(ctx.now)&&w.deadlineMs<ctx.now)&&!w.manualOnly&&!w.noTouch);
+  const present=[], missing=[];
+  for (const k of CONTEXT_LAYERS)
+    (ctx[k]!=null&&ctx[k]!==false?present:missing).push(k);
+  const work=(Array.isArray(ctx.remainingWork)?ctx.remainingWork:[])
+    .filter(w=>{try{return !!w&&w.id!=null;}catch(e){return false;}});
+  const halt=!!(ctx.risk&&ctx.risk.spendHalt);
+  const altOff=ctx.team&&(ctx.team.altOnline===false||ctx.team.mainOnline===false);
+  const dead=ctx.character&&(ctx.character.dead||ctx.character.hp===0);
+  const mapUnknown=ctx.map&&(ctx.map.known===false||ctx.map.unknown);
+  const nowFinite=Number.isFinite(ctx.now);
   // Event-first global, same bands as arbitrateWork/shadow: big
   // timed event/boss/Thien Quan 1 < smelt 2, whatever rank the
   // owner item carries.
-  const workRank=w=>{const k=String(w?.source??w?.id??'').trim().toLowerCase();const i=String(w?.id??'').trim().toLowerCase();return ['event','boss','thien_quan'].includes(k)?1:['smelt','smelt_bag_full'].includes(k)?2:(['exp','exp_daily'].includes(k)||['exp','exp_daily'].includes(i))?3:Number.isFinite(w?.rank)?Math.max(0,Math.min(50,w.rank)):50;};
-  const next=[...actionable].sort((a,b)=>(workRank(a)-workRank(b))||(Number.isFinite(b.ev)?b.ev:0)-(Number.isFinite(a.ev)?a.ev:0))[0]||null;
-  return {layers:[...CONTEXT_LAYERS],layerCount:CONTEXT_LAYERS.length,present,presentCount:present.length,missing,missingCount:missing.length,complete:missing.length===0,coverage:Math.round(present.length/CONTEXT_LAYERS.length*100)/100,workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',ageMs:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:null,stale:Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?(ctx.now-ctx.capturedAt<0||ctx.now-ctx.capturedAt>60000):null,actionableCount:actionable.length,waitingCount:work.filter(w=>w.actionable===false).length,evTotal:Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100,learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null,trust:(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low',
-    next:next?{id:next.id??null,rank:workRank(next),ev:next.ev??null}:null,
-    summary:`ctx ${present.length}/7 next=${next?String(next.id).slice(0,32):'none'} act=${actionable.length} wait=${work.filter(w=>w.actionable===false).length} ev=${Math.round(actionable.reduce((t,w)=>t+(Number.isFinite(w.ev)?w.ev:0),0)*100)/100} miss=${missing.length} age=${Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)?ctx.now-ctx.capturedAt:'?'} trust=${(present.length===7&&Number.isFinite(ctx.capturedAt)&&Number.isFinite(ctx.now)&&ctx.now-ctx.capturedAt>=0&&ctx.now-ctx.capturedAt<=60000)?'high':'low'}`.slice(0,120),waiting:work.filter(w=>w&&w.actionable===false).map(w=>({id:w.id==null?null:String(w.id).slice(0,64),reason:String(w.reason??'waiting').slice(0,64)})).slice(0,8)};
+  const workRank=w=>{const k=String(w?.source??w?.id??'').trim().toLowerCase();
+    const i=String(w?.id??'').trim().toLowerCase();
+    return EVENT_SOURCES.has(k)?1:SMELT_SOURCES.has(k)?2
+      :(EXP_SOURCES.has(k)||EXP_SOURCES.has(i))?3
+      :Number.isFinite(w?.rank)?Math.max(0,Math.min(50,w.rank)):50;};
+  let actionableCount=0, waitingCount=0, evSum=0;
+  let next=null, nextRank=0, nextEv=0;
+  const waiting=[];
+  for (const w of work) {
+    if (w.actionable===false) {
+      waitingCount++;
+      if (waiting.length<8) waiting.push({id:w.id==null?null:String(w.id).slice(0,64),
+        reason:String(w.reason??'waiting').slice(0,64)});
+    }
+    if (dead||w.actionable===false||w.policyAllowed===false||(halt&&w.cost>0)||
+        (altOff&&w.needsPair)||(mapUnknown&&w.id==='farm')||
+        (Number.isFinite(w.attemptsLeft)&&w.attemptsLeft<=0)||
+        (Number.isFinite(w.releaseMs)&&nowFinite&&w.releaseMs>ctx.now)||
+        (Number.isFinite(w.deadlineMs)&&nowFinite&&w.deadlineMs<ctx.now)||
+        w.manualOnly||w.noTouch) continue;
+    actionableCount++;
+    const ev=Number.isFinite(w.ev)?w.ev:0;
+    evSum+=ev;
+    const r=workRank(w);
+    if (!next||r<nextRank||(r===nextRank&&ev>nextEv)) {next=w;nextRank=r;nextEv=ev;}
+  }
+  const evTotal=Math.round(evSum*100)/100;
+  const hasAge=Number.isFinite(ctx.capturedAt)&&nowFinite;
+  const ageMs=hasAge?ctx.now-ctx.capturedAt:null;
+  const trust=present.length===7&&hasAge&&ageMs>=0&&ageMs<=60000?'high':'low';
+  return {layers:[...CONTEXT_LAYERS],layerCount:CONTEXT_LAYERS.length,present,
+    presentCount:present.length,missing,missingCount:missing.length,
+    complete:missing.length===0,
+    coverage:Math.round(present.length/CONTEXT_LAYERS.length*100)/100,
+    workState:Array.isArray(ctx.remainingWork)?(ctx.remainingWork.length?'known':'empty'):'unknown',
+    ageMs, stale:hasAge?(ageMs<0||ageMs>60000):null,
+    actionableCount, waitingCount, evTotal,
+    learningOk:ctx.learning?((ctx.learning.confirmed||0)>0):null, trust,
+    next:next?{id:next.id??null,rank:nextRank,ev:next.ev??null}:null,
+    summary:`ctx ${present.length}/7 next=${next?String(next.id).slice(0,32):'none'} act=${actionableCount} wait=${waitingCount} ev=${evTotal} miss=${missing.length} age=${hasAge?ageMs:'?'} trust=${trust}`.slice(0,120),
+    waiting};
 }catch(e){return{layers:[...CONTEXT_LAYERS],layerCount:CONTEXT_LAYERS.length,present:[],presentCount:0,missing:[...CONTEXT_LAYERS],missingCount:CONTEXT_LAYERS.length,complete:false,coverage:0,workState:'unknown',stale:null,learningOk:null,trust:'low',next:null,ageMs:null,actionableCount:0,waitingCount:0,evTotal:0,summary:'ctx 0/7 next=none act=0 wait=0 ev=0 miss=7 age=? trust=low',waiting:[]};}
 }
 
@@ -762,10 +886,9 @@ function liveRemainingWork(remaining, options = {}) {
   }
   const shadow = shadowRemainingWork(remaining,
     {...options, estimates: {...learned, ...(options.estimates || {})}});
-  const unknown = (Array.isArray(remaining?.blocking) ? remaining.blocking : [])
-    .some(item => item?.state === 'unknown');
-  const maeHigh = (Array.isArray(remaining?.blocking) ? remaining.blocking : [])
-    .some(item => {
+  const blocking = Array.isArray(remaining?.blocking) ? remaining.blocking : [];
+  const unknown = blocking.some(item => item?.state === 'unknown');
+  const maeHigh = blocking.some(item => {
       const est = workEstimates.get(
         `${item?.source ?? item?.owner ?? 'unknown'}:${item?.id ?? ''}`);
       return est && est.maeN >= 2 && est.maeMs > 600000;
@@ -774,7 +897,7 @@ function liveRemainingWork(remaining, options = {}) {
   const order = usePlanner ? shadow.plannedOrder : shadow.inputOrder;
   const mode = usePlanner ? 'planner_live' : 'fallback_input';
   const next = order[0] ?? null;
-  const at = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
+  const at = nowMs;
   const last = plannerDecisions[plannerDecisions.length - 1];
   if (next && !(last && last.next === next && last.mode === mode &&
       at - last.at < 60000)) {
@@ -789,8 +912,12 @@ function liveRemainingWork(remaining, options = {}) {
     order, next};
 }
 function confirmPlannerDecision(next, actualMs, onTime) {
-  const entry = [...plannerDecisions].reverse()
-    .find(item => item.next === next && !item.confirmed);
+  let entry = null;
+  for (let i = plannerDecisions.length - 1; i >= 0; i--) {
+    if (plannerDecisions[i].next === next && !plannerDecisions[i].confirmed) {
+      entry = plannerDecisions[i]; break;
+    }
+  }
   if (!entry) return false;
   entry.confirmed = true;
   entry.actualMs = Math.max(0, Number(actualMs) || 0);
@@ -806,6 +933,21 @@ function plannerDecisionLog() {
 // radius checks like native testDistance, and path travel time from segment
 // deltas (native calcPathDistance adds an offset per segment, so it is not
 // reused for estimates). All pure; callers own any resulting action.
+const CFG_SOURCE_INDEX = {4:6,1:10,5:14,10:15,11:15,13:13,7:7,8:12,2:10,9:10,12:11,3:10,6:10,14:10};
+const MONEY_INDEX = {90140001:6,90240001:7,90330001:8,90530001:9,90430001:5,92340001:11,93430001:10};
+const MONEY_KIND_SPECIAL = {91830001:'typeInfos0',91930001:'typeInfos1',
+  94150001:'curXjNum',94840001:'teamMoney',95650001:'dragonBoatCoin',
+  96640001:'wxShopIntegral',96850001:'goodLuckMoney'};
+const VALUE_NOTIFY = {level:5046,exp:5047,contri:5048,money:5049,zq:5051,
+  ttHonor:5053,fight:5054,wearEup:5057,wearEups:5058,era:5060,
+  hp:5061,dead:5062,maxHp:5063,pkMode:5065,occ:5068,xj:5645};
+const BAG_ID = {5:1,4:2,6:3,7:5,8:8,10:10,11:11,12:12,13:13,14:14};
+const QUALITY_NAMES = ['Trắng','Lục','Lam','Tím','Cam','Đỏ','Hồng','Màu'];
+const QUALITY_COLORS = ['#a8b6c3','#58ae00','#18a5e3','#bd57ff','#ed8414','#db2327','#ff28ac','#e123dc'];
+const QUALITY_COLS = {1:21,2:21,3:21,6:21,9:21,13:21,5:23,4:15,7:12,
+  8:24,10:24,11:24,12:20,14:19};
+const BASE_ATTR_INDEX = {roleName:0,occ:1,eraLevel:2,eraNum:3,level:4,exp:5,
+  ingot:6,money9024:7,copper:8,zq:9,contri:10,ttHonor:11};
 const decision = Object.freeze({
   expectedValue(outcomes) {
     let ev = 0, totalProbability = 0;
@@ -822,10 +964,15 @@ const decision = Object.freeze({
   expectedValueCfgRow(row, valuesIndex = 2, probsIndex = 3) {
     const values = Array.isArray(row?.[valuesIndex]) ? row[valuesIndex] : [];
     const probs = Array.isArray(row?.[probsIndex]) ? row[probsIndex] : [];
-    const outcomes = [];
-    for (let i = 0; i < Math.min(values.length, probs.length, 256); i++)
-      outcomes.push({value: values[i], probability: probs[i]});
-    return this.expectedValue(outcomes);
+    let ev = 0, totalProbability = 0;
+    for (let i = 0; i < Math.min(values.length, probs.length, 256); i++) {
+      const probability = Math.max(0, Number(probs[i]) || 0);
+      const value = Math.max(-1e12, Math.min(1e12, Number(values[i]) || 0));
+      ev += probability * value;
+      totalProbability += probability;
+    }
+    return {expectedValue: totalProbability > 0 ? ev / totalProbability : 0,
+      totalProbability};
   },
   // Native getCfgById remaps ids ending in 0; always read through it.
   expectedValueCfgById(id, reader, valuesIndex = 2, probsIndex = 3) {
@@ -845,8 +992,7 @@ const decision = Object.freeze({
   // (native throws; bot degrades instead of dying on one bad id).
   itemType(id) { const n = Number(id); return Number.isFinite(n) ? Math.floor(n / 1e7) : -1; },
   cfgSourceIndex(id) {
-    const map = {4:6,1:10,5:14,10:15,11:15,13:13,7:7,8:12,2:10,9:10,12:11,3:10,6:10,14:10};
-    return map[this.itemType(id)] ?? -1;
+    return CFG_SOURCE_INDEX[this.itemType(id)] ?? -1;
   },
   // Native getItemSIdById: skill column by item type, occ added to
   // 90/91/13-prefixed skill ids (no %10 condition here).
@@ -864,33 +1010,25 @@ const decision = Object.freeze({
   // modelType 18/11/17 for type 5/4/other.
   itemColumn(row, id, kind) {
     const type = this.itemType(id);
-    const cols = kind === 'model'
-      ? {5: 18, 4: 11} : {5: 17, 4: 10};
-    const col = cols[type] ?? (kind === 'model' ? 17 : 16);
-    const value = row?.[col];
-    return value ?? [];
+    const col = kind === 'model'
+      ? (type === 5 ? 18 : type === 4 ? 11 : 17)
+      : (type === 5 ? 17 : type === 4 ? 10 : 16);
+    return row?.[col] ?? [];
   },
   // getCfgByItemId is a direct table hit (no occ remap); svip limit
   // is row[2] or 0. Money ids map to fixed wallet slots.
   svipLimit(row) { return Number(row?.[2]) || 0; },
   moneyIndex(id) {
-    const map = {90140001:6,90240001:7,90330001:8,90530001:9,90430001:5,92340001:11,93430001:10};
-    return map[Number(id)] ?? -1;
+    return MONEY_INDEX[Number(id)] ?? -1;
   },
   // Other money ids read live models, not wallet slots.
   moneyKind(id) {
     if (this.moneyIndex(id) >= 0) return 'wallet';
-    const special = {91830001:'typeInfos0',91930001:'typeInfos1',
-      94150001:'curXjNum',94840001:'teamMoney',95650001:'dragonBoatCoin',
-      96640001:'wxShopIntegral',96850001:'goodLuckMoney'};
-    return special[Number(id)] ?? 'unknown';
+    return MONEY_KIND_SPECIAL[Number(id)] ?? 'unknown';
   },
   // _Sa.notify value-change ids: sample on event, not poll.
   valueNotify(name) {
-    const map = {level:5046,exp:5047,contri:5048,money:5049,zq:5051,
-      ttHonor:5053,fight:5054,wearEup:5057,wearEups:5058,era:5060,
-      hp:5061,dead:5062,maxHp:5063,pkMode:5065,occ:5068,xj:5645};
-    return map[name] ?? -1;
+    return VALUE_NOTIFY[name] ?? -1;
   },
   // Item id digits encode stage/star/stnType/dId natively.
   itemDecode(id) {
@@ -902,22 +1040,17 @@ const decision = Object.freeze({
   },
   fwLevel(id) { return (Number(id) || 0) % 10000; },
   bagId(id) {
-    const map = {5:1,4:2,6:3,7:5,8:8,10:10,11:11,12:12,13:13,14:14};
-    return map[this.itemType(id)] ?? 0;
+    return BAG_ID[this.itemType(id)] ?? 0;
   },
   qualityName(q) {
-    const names = ['Trắng','Lục','Lam','Tím','Cam','Đỏ','Hồng','Màu'];
-    return names[q] ?? '';
+    return QUALITY_NAMES[q] ?? '';
   },
   qualityColor(q) {
-    const colors = ['#a8b6c3','#58ae00','#18a5e3','#bd57ff','#ed8414','#db2327','#ff28ac','#e123dc'];
-    return colors[q] ?? '';
+    return QUALITY_COLORS[q] ?? '';
   },
   qualityOf(row, id) {
     if (!row) return Math.floor((Number(id) || 0) / 1e4) % 10;
-    const cols = {1:21,2:21,3:21,6:21,9:21,13:21,5:23,4:15,7:12,
-      8:24,10:24,11:24,12:20,14:19};
-    const col = cols[this.itemType(id)];
+    const col = QUALITY_COLS[this.itemType(id)];
     return col === undefined ? 0 : (Number(row[col]) || 0);
   },
   // Native getDayNum mixes svrTime seconds with ms divisor; keep
@@ -941,9 +1074,7 @@ const decision = Object.freeze({
       earLv: Number(String(n).slice(0, 1)) || 0};
   },
   baseAttrIndex(name) {
-    const map = {roleName:0,occ:1,eraLevel:2,eraNum:3,level:4,exp:5,
-      ingot:6,money9024:7,copper:8,zq:9,contri:10,ttHonor:11};
-    return map[name] ?? -1;
+    return BASE_ATTR_INDEX[name] ?? -1;
   },
   baseAttrRead(arr, name) {
     const i = this.baseAttrIndex(name);
@@ -959,9 +1090,7 @@ const decision = Object.freeze({
     return row?.[2] ? `${100 * n}%` : String(n);
   },
   padNum(v, len) {
-    let out = String(Math.round(Number(v) || 0));
-    while (out.length < len) out = '0' + out;
-    return out;
+    return String(Math.round(Number(v) || 0)).padStart(len, '0');
   },
   roundTo(v, digits = 2) {
     return Number((Number(v) || 0).toFixed(digits));
@@ -1033,11 +1162,12 @@ function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   // while an EDF boost frozen below the timed band blocked timed reclaim.
   const eff = effectivePriority(owner, name, deadlineMs, now);
   const reservation = liveReservation(name, now);
+  const tier = tierOf(owner);
   if (reservation && reservation.file !== owner && eff >= reservation.priority &&
       (!current || current.file === reservation.file)) {
     noteWaiting(name, owner, now); reservationsDenied++;
     return {ok: false, reason: `waiting_reservation_${reservation.file}`,
-      holder: reservation.file, tier: tierOf(owner)};
+      holder: reservation.file, tier};
   }
   if (reservation && reservation.file === owner) reservations.delete(name);
   if (current && current.file !== owner && eff >= (current.priority ?? current.tier * 100 + 50)) {
@@ -1058,11 +1188,11 @@ function acquire(resource, file, ttlMs = 15000, deadlineMs = null) {
   const boostUntil = renewing ? (current.boostUntil ?? now) : now + Math.max(ttl, 60000);
   const priority = renewing && now < boostUntil
     ? Math.min(current.priority ?? eff, eff) : eff;
-  leases.set(name, {file: owner, tier: tierOf(owner), priority, until: now + ttl, generation, boostUntil, lastAcquireAt: now});
+  leases.set(name, {file: owner, tier, priority, until: now + ttl, generation, boostUntil, lastAcquireAt: now});
   // Renewals are the hot path (bench x100k = 1.18s, mostly attribution
   // ring writes); only first acquire / preempt are events worth recording.
   if(!renewing){try{attrRecord({kind:'lease.acquire',module:owner,reason:preempted?'preempt_'+preempted:'acquire',target:name,result:'ok'});}catch(_){}}
-  return {ok: true, resource: name, file: owner, tier: tierOf(owner), preempted, generation};
+  return {ok: true, resource: name, file: owner, tier, preempted, generation};
 }
 function release(resource, file, generation = null) {
   const name = String(resource ?? '').trim();
@@ -1078,8 +1208,9 @@ function release(resource, file, generation = null) {
   return true;
 }
 function holder(resource) {
-  const current = liveLease(String(resource ?? '').trim(), Date.now());
-  return current ? {...current, expiresInMs: Math.min(Math.max(0, current.until - Date.now()), 86400000)} : null;
+  const now = Date.now();
+  const current = liveLease(String(resource ?? '').trim(), now);
+  return current ? {...current, expiresInMs: Math.min(Math.max(0, current.until - now), 86400000)} : null;
 }
 // May `file` act on `resource` now? Yes when free, held by itself, or its
 // P1 rank outranks the holder (it will preempt on acquire). Otherwise the
@@ -1090,30 +1221,31 @@ function canRun(file, resource = 'scene', deadlineMs = null) {
   if (!LEASE_RESOURCES.has(name))
     return {ok: false, reason: 'invalid-resource', tier: tierOf(owner)};
   const now = Date.now();
+  const tier = tierOf(owner);
   const eff = effectivePriority(owner, name, deadlineMs, now);
   const reservation = liveReservation(name, now);
   if (reservation && reservation.file !== owner && eff >= reservation.priority) {
     noteWaiting(name, owner, now); reservationsDenied++;
-    return {ok: false, tier: tierOf(owner), holder: reservation.file,
+    return {ok: false, tier, holder: reservation.file,
       holderTier: tierOf(reservation.file), reason: `reserved_by_${reservation.file}`};
   }
-  const current = holder(name);
-  const ok = !current || current.file === owner ||
-    eff < (current.priority ?? current.tier * 100 + 50);
+  const current = liveLease(name, now);
+  const currentPriority = current ? (current.priority ?? current.tier * 100 + 50) : null;
+  const ok = !current || current.file === owner || eff < currentPriority;
   if (!ok) {
     noteWaiting(name, owner, now);
-    return {ok: false, tier: tierOf(owner), holder: current.file, holderTier: current.tier,
+    return {ok: false, tier, holder: current.file, holderTier: current.tier,
       reason: `waiting_priority_tier${current.tier}_${current.file}`};
   }
   if (!current || current.file === owner) clearWaiting(name, owner);
-  else if (priorityOf(owner) >= (current.priority ?? current.tier * 100 + 50))
+  else if (priorityOf(owner) >= currentPriority)
     noteWaiting(name, owner, now);
   reservations.set(name, {file: owner, priority: eff, until: now + 1500});
-  return {ok: true, reason: 'priority_clear', tier: tierOf(owner), reservedMs: 1500};
+  return {ok: true, reason: 'priority_clear', tier, reservedMs: 1500};
 }
 function leaseStatus() {
   const now = Date.now(), out = {};
-  for (const name of [...leases.keys()]) {
+  for (const name of leases.keys()) {
     const current = liveLease(name, now);
     if (current) out[name] = {file: current.file, tier: current.tier,
       generation: current.generation, expiresInMs: Math.min(Math.max(0, current.until - now), 86400000)};
@@ -1150,7 +1282,7 @@ if(!W.__KVPV_TABLE_GUARD&&typeof W.console?.table==='function'){
     if(now-lastTableAt<5000)return;
     if(seen.has(sig)&&now-seen.get(sig)<60000)return;
     seen.set(sig,now);lastTableAt=now;
-    if(seen.size>128)for(const k of [...seen.keys()].slice(0,64))seen.delete(k);
+    if(seen.size>128){let pruned=0;for(const k of seen.keys()){if(++pruned>64)break;seen.delete(k);}}
     return origTable(...args);};
 }
 function attrTrunc(v,n=120){return v==null?null:String(v).slice(0,n);}
@@ -1159,10 +1291,13 @@ function attrSnapshot(){
   let map=null,panels=[];
   try{map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0])||null;}catch(_){}
   try{const m=panelManager();const t=m?.openTable||m?._H$t||{};
-    panels=Object.keys(t).map(Number).filter(id=>{try{return m.isOpened?.(id)===true;}catch(_){return false;}}).slice(0,40);}catch(_){}
+    for(const key of Object.keys(t)){const id=Number(key);
+      try{if(m.isOpened?.(id)===true)panels.push(id);}catch(_){}
+      if(panels.length>=40)break;}}catch(_){}
   let stageAuto=null;try{stageAuto=W.KVPV_STAGE_AUTO?.status?.()?.holder??null;}catch(_){}
   return {map,panels,stageAuto:attrTrunc(stageAuto,80)};
 }
+const ATTR_LOG_KINDS=new Set(['scene.request','scene.observed','panel.close','claim','stageAuto','gather.request','gather.interrupt','auction.blocked','spend.knb_decrease','spend.halt']);
 function attrRecord(entry={}){
   // Live log audit: every [KVPV ATTR] line was native_unknown at native
   // chokepoints because callers did not wrap with attribution.with(). The
@@ -1179,12 +1314,12 @@ function attrRecord(entry={}){
     actor:attrTrunc(W._Ba?._rJ?._O$?.ins?.actorId,40),kind:attrTrunc(entry.kind,60)||'event',
     module:attrTrunc(entry.module??attrCurrent?.module??inferredModule,80),reason:attrTrunc(entry.reason??attrCurrent?.reason,120),
     corr:entry.corr??attrCurrent?.corr??null,
-    confidence:['direct','inferred','native_unknown'].includes(entry.confidence)?entry.confidence:(entry.module||attrCurrent?'direct':inferredModule?'inferred':'native_unknown'),
+    confidence:(entry.confidence==='direct'||entry.confidence==='inferred'||entry.confidence==='native_unknown')?entry.confidence:(entry.module||attrCurrent?'direct':inferredModule?'inferred':'native_unknown'),
     before:entry.before??null,after:entry.after??null,target:attrTrunc(entry.target,80),
     result:attrTrunc(entry.result,80),leases:leaseStatus(),
     userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0)||null};
   attrRing.push(ev);if(attrRing.length>ATTR_MAX)attrRing.splice(0,attrRing.length-ATTR_MAX);
-  if(['scene.request','scene.observed','panel.close','claim','stageAuto','gather.request','gather.interrupt','auction.blocked','spend.knb_decrease','spend.halt'].includes(ev.kind)){
+  if(ATTR_LOG_KINDS.has(ev.kind)){
     // Console dedupe: identical ATTR lines at most once per minute (ring
     // still records every event). Spammy scene.request repeats were
     // flooding the console and costing main-thread time.
@@ -1194,7 +1329,7 @@ function attrRecord(entry={}){
     if((!attrLogSeen.has(logKey)||ev.at-attrLogSeen.get(logKey)>=60000)&&
        ev.at-(attrLogSeen.get('__last')||0)>=10000){
       attrLogSeen.set(logKey,ev.at);attrLogSeen.set('__last',ev.at);
-      if(attrLogSeen.size>256)for(const k of [...attrLogSeen.keys()].slice(0,128))attrLogSeen.delete(k);
+      if(attrLogSeen.size>256){let pruned=0;for(const k of attrLogSeen.keys()){if(++pruned>128)break;attrLogSeen.delete(k);}}
       try{W.console?.info?.('[KVPV ATTR]',ev.kind,ev.module||'native_unknown',ev.reason||'',ev.target||'',ev.result||'');}catch(_){}
     }
   }
@@ -1219,16 +1354,19 @@ function collectRewardIds(value,depth=0,out=new Set()){
   if(depth>4||value==null)return out;
   if(typeof value==='number'||typeof value==='string'){
     const n=Number(value);if(Number.isSafeInteger(n)&&NO_TOUCH_REWARD_IDS.has(n))out.add(n);return out;}
-  if(Array.isArray(value)){for(const v of value.slice(0,64))collectRewardIds(v,depth+1,out);return out;}
-  if(typeof value==='object'){for(const v of Object.values(value).slice(0,64))collectRewardIds(v,depth+1,out);}
+  if(Array.isArray(value)){const n=Math.min(value.length,64);
+    for(let i=0;i<n;i++)collectRewardIds(value[i],depth+1,out);return out;}
+  if(typeof value==='object'){const keys=Object.keys(value),n=Math.min(keys.length,64);
+    for(let i=0;i<n;i++)collectRewardIds(value[keys[i]],depth+1,out);}
   return out;
 }
 function rewardGuardCheck(itemId,options){
   const id=Number(itemId);
   if(NO_TOUCH_REWARD_IDS.has(id))return {blocked:true,itemId:id,system:NO_TOUCH_REWARD_IDS.get(id),reason:'no_touch_reward_choice_id'};
   if(options!==undefined){
-    const found=[...collectRewardIds(options)];
-    if(found.length)return {blocked:true,itemId:Number.isSafeInteger(id)?id:null,optionId:found[0],system:NO_TOUCH_REWARD_IDS.get(found[0]),reason:'no_touch_reward_choice_option'};
+    const found=collectRewardIds(options);
+    if(found.size){const optionId=found.values().next().value;
+      return {blocked:true,itemId:Number.isSafeInteger(id)?id:null,optionId,system:NO_TOUCH_REWARD_IDS.get(optionId),reason:'no_touch_reward_choice_option'};}
     if(options===null||(typeof options==='object'&&!Array.isArray(options)&&Object.keys(options).length===0))
       return {blocked:true,itemId:Number.isSafeInteger(id)?id:null,reason:'no_touch_reward_choice_options_unreadable'};
   }
@@ -1607,8 +1745,7 @@ function status(force=false) {
   return statusCache;
 }
 function stop() {
-  for (const taskId of inflight.keys()) {
-    const item = inflight.get(taskId);
+  for (const item of inflight.values()) {
     const spec = registry.get(item.id);
     if (spec) spec.active = Math.max(0, spec.active - 1);
     counters.stale = Math.min(counters.stale + 1, 1e9);
@@ -1727,9 +1864,11 @@ function plannerOutcome(id, ok, durationMs) {
   return {ok: true};
 }
 function plannerStatus() {
+  let confirmed = 0;
+  for (const item of plannerDecisions) if (item.confirmed) confirmed++;
   return {registered: Boolean(plannerFn), ready: plannerReady, errors: plannerErrors, ...plannerStats,
     mode: 'bounded_live', decisions: plannerDecisions.length,
-    confirmed: plannerDecisions.filter(item => item.confirmed).length,
+    confirmed,
     estimates: workEstimates.size, pending: workPending.size,
     lastNext: plannerDecisions.at(-1)?.next ?? null,
     learnedJobs: plannerDurations.size, okRateJobs: plannerOkRates.size};

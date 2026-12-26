@@ -4,5 +4,5 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/09-combat-engine.mjs', import.meta.url), 'utf8');
 test('knownSkillIds loops', () => {
   assert.doesNotMatch(src, /S\.knownSkillIds=(ids|enabledIds)\.filter/);
-  assert.match(src, /for\(const id of enabledIds\)if\(hasIn\(selectionKnownSet,id\)\)/);
+  assert.match(src, /for\(const id of ids\)if\(hasIn\(selectionKnownSet,id\)\)/);
 });

@@ -3,10 +3,10 @@
  * Không tự chọn target và không tự gửi skill. Mode và engine combat mới là người đánh.
  */
 import {getKVPV_BOSS_UNIFIED as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_MODE as __getKVPV2,getKVPV_SKILL_ASYNC_OBSERVER as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
-export function call_KVPV_BOSS_UNIFIED_start(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=globalThis["KVPV_BOSS_UNIFIED"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.start is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_BOSS_UNIFIED_stop(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=globalThis["KVPV_BOSS_UNIFIED"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.stop is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_BOSS_UNIFIED_tick(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=globalThis["KVPV_BOSS_UNIFIED"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.tick is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_BOSS_UNIFIED_status(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=globalThis["KVPV_BOSS_UNIFIED"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.status is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_UNIFIED_start(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=target?.["start"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.start is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_UNIFIED_stop(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=target?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.stop is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_UNIFIED_tick(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=target?.["tick"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.tick is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_UNIFIED_status(...args){const target=globalThis["KVPV_BOSS_UNIFIED"];const fn=target?.["status"];if(typeof fn!=='function')throw Error("KVPV_BOSS_UNIFIED.status is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -26,18 +26,15 @@ export {__esmLocal4 as local_tick_4};
 export {__esmLocal5 as local_start_5};
 export {__esmLocal6 as local_anonymous_34_108_6};
 export function initialize(){
-/* Unified boss-combat entry point, staged migration.
- * One dispatcher, legacy compatibility is explicitly controlled, no second sender.
- * Default remains passive until validated, preserving active game instances. */
 (__captureESMFunction((__esmLocal0=(() => {
- 'use strict';
  const strRaw=v=>String(v);
  const nowMs=()=>Date.now();
  const minNum=(a,b)=>Math.min(a,b);
  const isFn=v=>typeof v==='function';
  const freezeObj=v=>Object.freeze(v);
- const clearTimer=t=>{const owner=__getKVPV4()?.timers?.clearInterval?__getKVPV4().timers:W;owner?.clearInterval?.(t);};
- const setTimer=(fn,ms)=>{const owner=__getKVPV4()?.timers?.setInterval?__getKVPV4().timers:W;return hasTimer()&&isFn(owner?.setInterval)?owner.setInterval(fn,ms):null;};
+ const timerOwner=key=>{const timers=__getKVPV4()?.timers;return timers?.[key]?timers:W;};
+ const clearTimer=t=>timerOwner('clearInterval').clearInterval?.(t);
+ const setTimer=(fn,ms)=>{const owner=timerOwner('setInterval');return hasTimer()&&isFn(owner.setInterval)?owner.setInterval(fn,ms):null;};
  const throwErr=m=>{throw Error(m);};
  const hasOwn=(o,k)=>Object.hasOwn(o,k);
  const copyObj=o=>({...o});
@@ -48,6 +45,8 @@ export function initialize(){
  const halted=()=>W.__KVPV_UNIVERSAL_HALTED===true;
  const ownActorId=()=>strRaw(W.__KVPV_OWN_ACTOR_ID??'');
  const curScene=()=>Number(W._Ba?._$a?.SceneUtil?.curScene);
+ const recordDiag=e=>__getKVPV4()?.diagnostics?.record?.(e);
+ const modeStatus=api=>api?.statusLite?.()??api?.status?.(false);
  const W=window,previous=__getKVPV0();previous?.stop?.();
  const actor=ownActorId();
  const S={enabled:false,mode:'OFF',reason:'awaiting_explicit_activation',timer:null,cycles:0,lastError:'',modeOwned:false,modeRestarts:0,lastRestartAt:0};
@@ -58,14 +57,14 @@ export function initialize(){
    try{
      const owner=W.KVPV?.core?.scene?.combat?.status?.()?.lanes?.player?.owner;
      if(owner)return 'combat-dispatch:'+strRaw(owner);
-   }catch(_){__getKVPV4()?.diagnostics?.record?.(_);return 'combat-dispatch-unavailable';}
+   }catch(_){recordDiag(_);return 'combat-dispatch-unavailable';}
    for(const name of pvpOwners){
      const owner=W[name];if(!isFn(owner?.status))continue;
      try{
        const state=owner.statusLite?.()??owner.status(false);
        if(state?.running===true||state?.active===true||state?.phase==='ACTIVE'||
-          state?.enabled===true&&state?.inside===true)return name;
-     }catch(_){__getKVPV4()?.diagnostics?.record?.(_);return name;}
+          (state?.enabled===true&&state?.inside===true))return name;
+     }catch(_){recordDiag(_);return name;}
    }
    return '';
  }
@@ -106,7 +105,7 @@ __esmLocal3=stop;
    S.cycles++;
    // All native casts remain under exactly one existing combat coordinator.
    // Never call native combat() from an observer or secondary module.
-   const mode=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false));
+   const modeApi=__getKVPV2(),mode=modeStatus(modeApi);
    if(mode?.mode==='OFF'){
      // Owned mode died under us (scope exit, external stop): restart it on
      // an escalating cadence instead of waiting_native_mode forever. A mode
@@ -114,9 +113,10 @@ __esmLocal3=stop;
      const now=nowMs(),gap=minNum(60000,5000*2**minNum(S.modeRestarts,4));
      if(S.modeOwned&&now-S.lastRestartAt>=gap){
        S.lastRestartAt=now;
+       const targetMode=modes[S.mode]??'BOSS';
        try{
-         const started=__getKVPV2()?.start?.(modes[S.mode]??'BOSS');
-         if(started?.mode===(modes[S.mode]??'BOSS')){S.modeRestarts++;S.reason='native_mode_restarted';return;}
+         const started=modeApi?.start?.(targetMode);
+         if(started?.mode===targetMode){S.modeRestarts++;S.reason='native_mode_restarted';return;}
          S.lastError=strRaw(started?.reason??started?.lastError??'restart_failed');
        }catch(e){S.lastError=errStr(e);}
      }
@@ -129,25 +129,25 @@ __esmLocal4=tick;
  function start(mode='BOSS'){
    if(!hasOwn(modes,mode))throwErr('Unknown unified boss combat mode');
    if(!valid())throwErr('Actor not ready');
-   const scene=curScene();
-   const scope=__getKVPV1()?.status?.();
+   const scene=curScene(),far=__getKVPV1(),scope=far?.status?.();
    if(scene===74){
-     if(scope?.inside!==true||scope.kind!=='EXPEDITION'||!isFn(__getKVPV1()?.eligible))
+     if(scope?.inside!==true||scope.kind!=='EXPEDITION'||!isFn(far?.eligible))
        throwErr('Expedition scope is not authoritatively verified');
      const pvpOwner=activePvpOwner();
      if(pvpOwner)throwErr('Expedition combat yielded to active PvP owner: '+pvpOwner);
    }
-   if(scope?.inside===true&&__getKVPV1()?.isFarRing?.(scope?.kind)===true)throwErr('Far ring owns the actor');
-   if(!isFn(__getKVPV2()?.start))throwErr('Native combat coordinator missing');
+   if(scope?.inside===true&&far?.isFarRing?.(scope?.kind)===true)throwErr('Far ring owns the actor');
+   const modeApi=__getKVPV2();
+   if(!isFn(modeApi?.start))throwErr('Native combat coordinator missing');
    // A single transition, never activate multiple mode senders.
    // KVPV_MODE.start() reports failure in its status instead of throwing
    // (dead / scope-lock / actor not ready): only claim ownership when the
    // native mode actually came up, else stop() would later kill a mode
    // daily/map-sync started independently. A mode already running before
    // us is not ours to stop either.
-   const before=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.mode;
-   const started=__getKVPV2().start(modes[mode]);
-   const after=started?.mode??(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.mode;
+   const before=modeStatus(modeApi)?.mode;
+   const started=modeApi.start(modes[mode]);
+   const after=started?.mode??modeStatus(modeApi)?.mode;
    if(after!==modes[mode])throwErr('Native combat mode did not start: '+strRaw(started?.reason??started?.lastError??after??'unknown'));
    S.modeOwned=before!==modes[mode];
    S.mode=mode;S.enabled=true;S.reason='native_single_owner_'+mode;

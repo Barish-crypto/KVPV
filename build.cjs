@@ -129,11 +129,9 @@ if(expectedInitializers.length!==actualInitializers.length||expectedInitializers
 
 const scenarioConfigText=fs.readFileSync(path.join(root,'config','module-scenarios.json'),'utf8');
 const generatedScenario=fs.readFileSync(path.join(moduleDir,'00-module-scenarios.mjs'),'utf8');
-// Windows checkouts may convert the generated file to CRLF while
-// JSON.stringify always emits LF; compare with normalized line endings
-// so a fresh generated file is not reported stale on Windows.
-const normalizeEol=text=>text.replace(/\r\n?/g,'\n');
-if(!normalizeEol(generatedScenario).includes(JSON.stringify(JSON.parse(scenarioConfigText),null,2)))
+// The generated module embeds the config as compact JSON (single line, so
+// CRLF checkouts cannot make a fresh file look stale).
+if(!generatedScenario.includes(JSON.stringify(JSON.parse(scenarioConfigText))))
   throw Error('Generated module scenarios are stale; run node tools/generate-module-scenarios.cjs');
 
 const controlSchema=require('./windows-app/control-schema.json');

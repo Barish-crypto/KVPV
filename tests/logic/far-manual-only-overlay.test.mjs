@@ -122,7 +122,10 @@ test('source pins: overlay góc trên, 17/25 start chỉ khi có phiên overlay'
     'Phù Văn không tự bật lại sau reload');
 
   const pv = read('esm/modules/16-phu-van-th.mjs');
-  assert.match(pv, /manualPhu/);
+  // 16 không còn nhánh finishing manualPhu (dead từ khi guard quest-first
+  // gỡ 2026-12-24, gate luôn clear) nhưng vẫn phải gọi farRingGate mỗi
+  // lượt để gia hạn phiên manual khi đang trong map far.
+  assert.match(pv, /farRingGate\?\.\(GATE_OPTS\)/);
 });
 
 test('Thien Quan 3/3 stack xuyen phien manual Linh Lung (live 2026-12-25 18:53)', () => {

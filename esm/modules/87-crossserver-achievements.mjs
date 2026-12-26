@@ -4,11 +4,11 @@
  * Không vào PvP, không chiếm cứ điểm, không xây tháp.
  */
 import {getKVPV_CROSSSERVER_ACHIEVEMENTS as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
-export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_start(...args){const target=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"];const fn=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.start is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_stop(...args){const target=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"];const fn=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.stop is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_tick(...args){const target=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"];const fn=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.tick is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_status(...args){const target=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"];const fn=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.status is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_CROSSSERVER_ACHIEVEMENTS__handoff(...args){const target=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"];const fn=globalThis["KVPV_CROSSSERVER_ACHIEVEMENTS"]?.["_handoff"];if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS._handoff is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_start(...args){const target=globalThis.KVPV_CROSSSERVER_ACHIEVEMENTS;const fn=target?.start;if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.start is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_stop(...args){const target=globalThis.KVPV_CROSSSERVER_ACHIEVEMENTS;const fn=target?.stop;if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.stop is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_tick(...args){const target=globalThis.KVPV_CROSSSERVER_ACHIEVEMENTS;const fn=target?.tick;if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.tick is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_CROSSSERVER_ACHIEVEMENTS_status(...args){const target=globalThis.KVPV_CROSSSERVER_ACHIEVEMENTS;const fn=target?.status;if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS.status is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_CROSSSERVER_ACHIEVEMENTS__handoff(...args){const target=globalThis.KVPV_CROSSSERVER_ACHIEVEMENTS;const fn=target?._handoff;if(typeof fn!=='function')throw Error("KVPV_CROSSSERVER_ACHIEVEMENTS._handoff is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -44,9 +44,6 @@ export {__esmLocal12 as local_status_12};
 export {__esmLocal13 as local_anonymous_62_33_13};
 export {__esmLocal14 as local__handoff_14};
 export function initialize(){
-/* Auto-claim only Cross Server Copy achievements whose native row is ready.
- * The game UI exposes its claim button only for state 1 and sends that row's ID.
- * This module never enters PvP, occupies a stronghold, or builds a tower. */
 (__captureESMFunction((__esmLocal0=(() => {
   'use strict';
   const W=window,old=__getKVPV0(),carry=old?._handoff?.();old?.stop?.('reload');
@@ -56,6 +53,8 @@ export function initialize(){
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._gg?._Z5t?.inst)),"model");
   const api=__captureESMFunction((__esmLocal2=(()=>W._Ba?._gg?._Rhn?.ins)),"api");
   const now=__captureESMFunction((__esmLocal3=(()=>Date.now())),"now");
+  const sentFresh=__captureESMFunction((__esmLocal9=((t,x)=>Number.isFinite(x)&&t-x<60*60*1000)),"");
+  const sentRecent=__captureESMFunction((__esmLocal13=((t,x)=>t-x<60*60*1000)),"");
   function owned(){return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&
     !W.__KVPV_UNIVERSAL_HALTED&&__getKVPV1()?.manual!==true;}
 __esmLocal4=owned;
@@ -78,7 +77,7 @@ __esmLocal7=restore;
     if(!S.enabled)return;
     if(!owned()){S.reason=actor?'actor_or_manual_guard':'waiting_actor';return;}
     try{
-      const t=now(),m=model(),r=api(),rows=m?.crossServerCopyAchievement;
+      const t=now(),gg=W._Ba?._gg,m=gg?._Z5t?.inst,r=gg?._Rhn?.ins,rows=m?.crossServerCopyAchievement;
       if(!m||!r){S.reason='waiting_crossserver_model';return;}
       if(t-S.lastQuery>=(Array.isArray(rows)?10*60*1000:60*1000)&&typeof r.GetCrossServerCopyAchievementInfo==='function'){
         S.lastQuery=t;persist();r.GetCrossServerCopyAchievementInfo();
@@ -100,39 +99,45 @@ __esmLocal7=restore;
         }
       }catch(_){}
       if(!Array.isArray(rows)){S.reason='waiting_achievement_data';return;}
-      const sent=S.sentAt.filter(__captureESMFunction((__esmLocal9=(x=>Number.isFinite(x)&&t-x<60*60*1000)),""));S.sentAt=sent;
+      let sent=S.sentAt;
+      for(let i=0;i<sent.length;i++)if(!sentFresh(t,sent[i])){sent=sent.filter(x=>sentFresh(t,x));break;}
+      S.sentAt=sent;
       if(sent.length>=12){S.reason='hourly_claim_limit';return;}
       if(t-S.lastClaim<5000){S.reason='claim_cooldown';return;}
-      for(const row of rows){
+      let gate=null;
+      for(let i=0;i<rows.length;i++){
+        const row=rows[i];
         if(!Array.isArray(row)||row.length<3)continue;
         const id=Number(row[0]),state=Number(row[2]);
         if(!Number.isSafeInteger(id)||id<=0)continue;
         const lock=S.claims.get(id);
         if(state===2&&lock){S.claims.delete(id);S.retryCounts.delete(id);S.acked++;persist();continue;}
+        let retry;
         if(lock&&t-Number(lock.at||0)>30000){
           // Native state still 1 after timeout: ACK was lost; allow a
           // bounded retry. Three lost ACKs used to blacklist the row for
           // the whole session even if the server recovered minutes
           // later; defer 30 minutes instead, then try again.
           const prev=S.retryCounts.get(id),tries=(Number(prev?.n??prev)||0)+1;
-          S.retryCounts.set(id,{n:tries,retryAfter:tries>=3?t+30*60*1000:0});
+          retry={n:tries,retryAfter:tries>=3?t+30*60*1000:0};S.retryCounts.set(id,retry);
           S.claims.delete(id);persist();
           if(tries>=3)continue;
         }
         if(state!==1)continue;
-        const retry=S.retryCounts.get(id);
-        if(lock||Number(retry?.retryAfter||0)>t||!readyGate())continue;
-        if(typeof r.GetCrossServerCopyAchievementReward!=='function'){S.reason='waiting_native_reward_api';return;}
+        if(retry===undefined)retry=S.retryCounts.get(id);
+        if(lock||Number(retry?.retryAfter||0)>t||!(gate??(gate=readyGate())))continue;
+        const reward=r.GetCrossServerCopyAchievementReward;
+        if(typeof reward!=='function'){S.reason='waiting_native_reward_api';return;}
         const record={status:'waiting_server_ack',at:t};
         S.claims.set(id,record);S.sentAt.push(t);S.lastClaim=t;persist();
-        try{const result=r.GetCrossServerCopyAchievementReward(id);
+        try{const result=reward.call(r,id);
           if(result===false)throw Error('native_reward_api_returned_false');
           S.reason='reward_requested_waiting_ack';
         }catch(e){record.error=String(e?.message||e);S.reason='reward_request_uncertain';
           S.lastError=record.error;persist();}
         return;
       }
-      S.reason=readyGate()?'no_ready_achievement':'feature_or_reward_not_open';
+      S.reason=(gate??(gate=readyGate()))?'no_ready_achievement':'feature_or_reward_not_open';
     }catch(e){S.lastError=String(e?.message||e);S.reason='error';}
   }
 __esmLocal8=tick;
@@ -145,9 +150,15 @@ __esmLocal10=start;
     if(S.timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
 __esmLocal11=stop;
 
-  function status(){return {enabled:S.enabled,actor,reason:S.reason,trackedClaims:[...S.claims.entries()],
-    sentLastHour:S.sentAt.filter(__captureESMFunction((__esmLocal13=(x=>now()-x<60*60*1000)),"")).length,acked:S.acked,
-    retryCounts:Object.fromEntries(S.retryCounts),lastError:S.lastError,lastRankAt:S.lastRankAt,lastRankHasAwd:(()=>{try{return model()?.getLastHasAwd?.()??null;}catch(_){return null;}})(),lastRankHasGet:(()=>{try{return model()?.getLastAwdHasGet?.()??null;}catch(_){return null;}})()};}
+  function status(){
+    const t=now();let sentLastHour=0;
+    for(let i=0;i<S.sentAt.length;i++)if(sentRecent(t,S.sentAt[i]))sentLastHour++;
+    let m=null,lastRankHasAwd=null,lastRankHasGet=null;
+    try{m=model();lastRankHasAwd=m?.getLastHasAwd?.()??null;}catch(_){}
+    try{lastRankHasGet=m?.getLastAwdHasGet?.()??null;}catch(_){}
+    return {enabled:S.enabled,actor,reason:S.reason,trackedClaims:[...S.claims.entries()],
+    sentLastHour,acked:S.acked,
+    retryCounts:Object.fromEntries(S.retryCounts),lastError:S.lastError,lastRankAt:S.lastRankAt,lastRankHasAwd:lastRankHasAwd,lastRankHasGet:lastRankHasGet};}
 __esmLocal12=status;
 
   restore();

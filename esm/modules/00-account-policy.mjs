@@ -29,63 +29,64 @@ export {__esmLocal2 as local_pollingGap_2};
 export {__esmLocal3 as local_status_3};
 export {__esmLocal4 as local_anonymous_39_87_4};
 export function initialize(){
-
-
-
-
-
 (__captureESMFunction((__esmLocal0=(() => {
+  const W=window;
+  const config={pauseWhenHidden:false,backgroundTickMs:1,unfocusedTickMs:1};
 
-  const W=window,config={pauseWhenHidden:false,backgroundTickMs:1,unfocusedTickMs:1};
+  const focused=__captureESMFunction((__esmLocal1=((doc=W.document) =>
+    typeof doc?.hasFocus==='function'?doc.hasFocus():null)),"focused");
 
-  const focused=__captureESMFunction((__esmLocal1=(()=>typeof W.document?.hasFocus==='function'?W.document.hasFocus():null)),"focused");
+  // Same mode table as rust-core kvpv_account_polling_mode (hidden ->
+  // background, unfocused -> unfocused, else 0); keep the two in sync.
+  // Pure JS on purpose: pollingGap() runs on caller ticks
+  // (12-basic-outside), where a WASM call for two branches only adds cost
+  // and a missing/late core must never throw into the tick.
+  const gapFor=(hidden,focus) =>
+    hidden?config.backgroundTickMs:focus===false?config.unfocusedTickMs:0;
 
-  // WASM is an accelerator, not a dependency: when the core is missing or
-  // loads late, mirror its mode table in JS instead of throwing into every
-  // caller tick (12-basic-outside) and status().
-  const pollingGap=__captureESMFunction((__esmLocal2=(()=>{
-    const hidden=W.document?.hidden===true,focus=focused();
-    const rustCore=W.__KVPV_RUST_CORE;
-    if(typeof rustCore?.accountPollingMode==='function'){
-      try{
-        const mode=rustCore.accountPollingMode(hidden?1:0,focus===false?0:focus===true?1:-1);
-        if(mode===1)return config.backgroundTickMs;
-        if(mode===2)return config.unfocusedTickMs;
-        if(mode===0)return 0;
-      }catch(_){}
-    }
-    if(hidden)return config.backgroundTickMs;
-    if(focus===false)return config.unfocusedTickMs;
-    return 0;
+  const pollingGap=__captureESMFunction((__esmLocal2=(() => {
+    const doc=W.document;
+    return gapFor(doc?.hidden===true,focused(doc));
   })),"pollingGap");
 
+  const skillId=__captureESMFunction((__esmLocal4=(row => Number(row?.[0]))),"");
+
   W.KVPV_ACCOUNT_POLICY=Object.freeze({config,pollingGap,status(){
-__esmLocal3=__captureESMMethod(this,"status","init");
-
-
-    const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??''),owner=String(W.__KVPV_OWN_ACTOR_ID??'');
-
-    const me=W._C?._Ba?.instance?.getRole?.(Number(actor))??W._C?._Ba?.instance?.getRole?.(actor);
-
-    const types=W._d?._Yct,selector=me?.getComponent?.(types?._Eet);
-
-    return {actorId:actor,ownerId:owner,actorMatches:!!actor&&actor===owner,playerLoaded:!!me,
-
-      hidden:W.document?.hidden??null,pauseWhenHidden:config.pauseWhenHidden,backgroundTickMs:config.backgroundTickMs,
-
-      focused:focused(),pollingGapMs:pollingGap(),wasm:typeof W.__KVPV_RUST_CORE?.accountPollingMode==='function',
-
-      components:{selector:!!selector,combat:!!me?.getComponent?.(types?._Het),mover:!!me?.getComponent?.(types?._zet)},
-
-      nativeSkillIds:[...new Set([...(selector?._rtt??[]),...(selector?._wet??[])].map(__captureESMFunction((__esmLocal4=(row=>Number(row?.[0]))),"")).filter(Number.isSafeInteger))],
-
-      note:'Per-frame session; no fixed main/clone identity. Background browser/game throttling is not bypassed.'};
-
+    __esmLocal3=__captureESMMethod(this,"status","init");
+    const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
+    const owner=String(W.__KVPV_OWN_ACTOR_ID??'');
+    const roles=W._C?._Ba?.instance;
+    const me=roles?.getRole?.(Number(actor))??roles?.getRole?.(actor);
+    const types=W._d?._Yct;
+    const component=type => me?.getComponent?.(type);
+    const selector=component(types?._Eet);
+    const doc=W.document;
+    const hidden=doc?.hidden??null;
+    const focus=focused(doc);
+    return {
+      actorId:actor,
+      ownerId:owner,
+      actorMatches:!!actor&&actor===owner,
+      playerLoaded:!!me,
+      hidden,
+      pauseWhenHidden:config.pauseWhenHidden,
+      backgroundTickMs:config.backgroundTickMs,
+      focused:focus,
+      pollingGapMs:gapFor(hidden===true,focus),
+      wasm:typeof W.__KVPV_RUST_CORE?.accountPollingMode==='function',
+      components:{
+        selector:!!selector,
+        combat:!!component(types?._Het),
+        mover:!!component(types?._zet),
+      },
+      nativeSkillIds:[...new Set(
+        [...(selector?._rtt??[]),...(selector?._wet??[])]
+          .map(skillId)
+          .filter(Number.isSafeInteger))],
+      note:'Per-frame session; no fixed main/clone identity. Background browser/game throttling is not bypassed.',
+    };
   }});
-
 })),""))();
-
-
 }
 export {getKVPV_ACCOUNT_POLICY} from '../api.mjs';
 export const api=Object.freeze({

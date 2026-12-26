@@ -40,43 +40,65 @@ export function initialize(){
 
 'use strict';const W=window,old=__getKVPV1(),c=old?._handoff?.();old?.stop?.();const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
 
-const S={enabled:true,timer:null,pending:new Map(same?c.pending:[]),sent:new Set(same?c.sent:[]),retries:new Map(same?c.retries:[]),confirmed:same?c.confirmed:0,requests:same?c.requests:0,lastQueryAt:0,last:-Infinity,reason:'waiting_model',error:''};
+// enabled must start true: the red-dot wake commit gated tick on S.enabled
+// and stop() clears it, but nothing ever set it, so the module silently
+// never ticked while status() still reported enabled:true.
+const S={enabled:true,timer:null,pending:new Map(same?c.pending:[]),sent:new Set(same?c.sent:[]),retries:new Map(same?c.retries:[]),confirmed:same?c.confirmed||0:0,requests:same?c.requests||0:0,lastQueryAt:0,last:-Infinity,reason:'waiting_model',error:''};
 
-const ns=__captureESMFunction((__esmLocal1=(()=>W._Ba?.__1?.sea_contue_login)),"ns"),m=__captureESMFunction((__esmLocal2=(()=>ns()?._k1?.instance)),"m"),r=__captureESMFunction((__esmLocal3=(()=>W._Ba?._IY?._WRt?.ins)),"r");
+const ns=__captureESMFunction((__esmLocal1=(()=>W._Ba?.__1?.sea_contue_login)),"ns"),m=__captureESMFunction((__esmLocal2=(()=>ns()?._k1?.instance)),"m"),r=__captureESMFunction((__esmLocal3=(()=>W._Ba?._IY?._WRt?.ins)),"r"),keysOf=__captureESMFunction((__esmLocal6=(x=>Object.keys(x??{}))),"");
 
 const own=__captureESMFunction((__esmLocal4=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 
 function tick(){try{
 
-if(!S.enabled||!own()||!m()||!r())return;
+// Resolve namespace/model/rpc and the clock once per tick; the old tick
+// re-probed m()/r()/ns() (and Date.now()) at every gate, row and claim.
+if(!S.enabled||!own())return;
+const namespace=ns(),model=namespace?._k1?.instance,rpc=r();
+if(!model||!rpc)return;
+const now=Date.now();
 
 for(const [key,p]of S.pending){
-if(m().getAwardState?.(p.act,p.id)===2){S.pending.delete(key);S.retries.delete(key);S.confirmed++;}
+if(model.getAwardState?.(p.act,p.id)===2){S.pending.delete(key);S.retries.delete(key);S.confirmed++;}
 // Pending deadline: a lost claim ACK used to leave pending+sent locked for
 // the session. After 60s drop pending and allow a bounded retry (the native
 // state must still read ready=1 before any resend); exhaust the budget and
 // the milestone stays sent-locked as before.
-else if(Date.now()-Number(p.at||0)>60000){S.pending.delete(key);const n=(S.retries.get(key)||0)+1;S.retries.set(key,n);if(n<=2)S.sent.delete(key);S.reason='claim_ack_timeout_retry';}
+else if(now-Number(p.at||0)>60000){S.pending.delete(key);const n=(S.retries.get(key)||0)+1;S.retries.set(key,n);if(n<=2)S.sent.delete(key);S.reason='claim_ack_timeout_retry';}
 }
 
-const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}
+const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||now<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}
 
-if(Date.now()-S.last<2000)return;
+if(now-S.last<2000)return;
 
-const maps=[ns()?.FitActIdToDatas,ns()?.FitActIdToDatasHQ],acts=[...new Set(maps.flatMap(__captureESMFunction((__esmLocal6=(x=>Object.keys(x??{}))),"")).map(Number))],time=Number(W._Sa?.svrTime);
+// Dedupe act ids from both config tables in one pass, no flatMap/spread.
+const seen=new Set(),acts=[];
+for(const map of [namespace.FitActIdToDatas,namespace.FitActIdToDatasHQ])
+for(const key of keysOf(map)){const act=Number(key);if(!seen.has(act)){seen.add(act);acts.push(act);}}
 
 // A dropped initial query used to leave the module blind all session.
-// Re-query at a bounded interval until the native model actually has state rows.
-const hasState=acts.some(act=>Array.isArray(m().getStateList?.(act))&&m().getStateList(act).length>0);
-if(!hasState&&Date.now()-Number(S.lastQueryAt||0)>=30000&&typeof r().getFestivalContinuityLoginInfo==='function'){
- S.lastQueryAt=Date.now();S.last=Date.now();r().getFestivalContinuityLoginInfo();S.reason='querying_login_state';return;
+// Re-query at a bounded interval until the native model actually has state
+// rows. Rows are read once per act and shared with the claim scan below
+// (getStateList used to run up to 3x per act); the probe still stops at the
+// first act with rows, later acts are fetched lazily by the scan.
+const rowsByAct=new Array(acts.length);let hasState=false;
+for(let i=0;i<acts.length;i++){const rows=model.getStateList?.(acts[i])??[];rowsByAct[i]=rows;
+if(Array.isArray(rows)&&rows.length>0){hasState=true;break;}}
+if(!hasState&&now-S.lastQueryAt>=30000&&typeof rpc.getFestivalContinuityLoginInfo==='function'){
+ S.lastQueryAt=now;S.last=now;rpc.getFestivalContinuityLoginInfo();S.reason='querying_login_state';return;
 }
 
-for(const act of acts){const end=Number(m().getEndTime?.(act));if(W._Ba?._IY?._BY?.ins?.getActIsOpen?.(act)!==true||!Number.isFinite(time)||!Number.isFinite(end)||end<=time)continue;
+const time=Number(W._Sa?.svrTime),actGate=W._Ba?._IY?._BY?.ins;
+for(let i=0;i<acts.length;i++){const act=acts[i],end=Number(model.getEndTime?.(act));
+// !(end>time) covers NaN end/time and end<=time; cheap checks run before
+// the native getActIsOpen probe.
+if(!(end>time)||actGate?.getActIsOpen?.(act)!==true)continue;
 
-for(const row of m().getStateList?.(act)??[]){const id=Number(row?.[0]),key=act+'/'+end+'/'+id;if(!Number.isSafeInteger(id)||id<=0||row?.[1]!==1||m().getAwardState?.(act,id)!==1||S.sent.has(key))continue;
+for(const row of rowsByAct[i]??(rowsByAct[i]=model.getStateList?.(act)??[])){const id=Number(row?.[0]);if(!Number.isSafeInteger(id)||id<=0||row?.[1]!==1)continue;
+// Sent-lock check before the native award-state probe.
+const key=act+'/'+end+'/'+id;if(S.sent.has(key)||model.getAwardState?.(act,id)!==1)continue;
 
-if(typeof r().getFestivalContinuityLoginReward!=='function')return;S.sent.add(key);S.pending.set(key,{act,id,at:Date.now()});S.requests++;S.last=Date.now();r().getFestivalContinuityLoginReward(id);S.reason='claim_ready_milestone';return;
+if(typeof rpc.getFestivalContinuityLoginReward!=='function')return;S.sent.add(key);S.pending.set(key,{act,id,at:now});S.requests++;S.last=now;rpc.getFestivalContinuityLoginReward(id);S.reason='claim_ready_milestone';return;
 
 }}
 
@@ -90,10 +112,10 @@ function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV2()?.timers?.clearIn
 __esmLocal7=stop;
 
 
-W.KVPV_LOGIN_STREAK=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal8=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:[...S.pending.values()],allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal9=(()=>({actor,pending:[...S.pending],sent:[...S.sent].slice(-200),retries:[...S.retries].slice(-200),requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
+W.KVPV_LOGIN_STREAK=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal8=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:[...S.pending.values()],allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal9=(()=>({actor,pending:[...S.pending],sent:[...S.sent].slice(-200),retries:[...S.retries].slice(-200),requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 
 S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,30000);tick();
- try{W.KVPV_RED_DOT_BUS?.subscribe?.(()=>{try{tick();}catch(_ ){}});}catch(_ ){} // red-dot-driven wake (Abigail 2026-12-25); 30s timer is resync fallback only
+ try{W.KVPV_RED_DOT_BUS?.subscribe?.(tick);}catch(_ ){} // red-dot-driven wake (Abigail 2026-12-25); tick guards itself, 30s timer is resync fallback only
 
 })),""))();
 

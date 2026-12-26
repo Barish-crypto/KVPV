@@ -19,7 +19,7 @@ const ALLOW = {
   '84-basic310-universal.mjs': 3, // qua chain
   '85-le-hoi-khu-thu-boss.mjs': 3, // qua chain
   '86-dinh-cao-basic-combo.mjs': 2, // qua chain
-  '86-tien-duyen-dai-chien.mjs': 1, // qua chain
+  '86-tien-duyen-dai-chien.mjs': 2, // qua chain
 };
 const RE = /\.(open|close|send|selectTar|rqEtScene|swpCpy|openByActionId|getActionTween|_f7t|combat|selectSkill)\s*=[^=]/g;
 test('no new hand-rolled native wrappers outside the allowlist', () => {

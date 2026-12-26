@@ -2039,7 +2039,9 @@ test('clean: questFirstGate wrappers inventory', () => {
 
 test('clean: questFirst wrappers all clear', () => {
   for(const f of moduleFiles.filter(f=>read(`esm/modules/${f}`).includes('function questFirstGate')))
-    assert.ok(read(`esm/modules/${f}`).includes("allow:true"),f);
+    // 16 công bố decision:'clear' thay vì trả {allow:true} không ai đọc.
+    assert.ok(read(`esm/modules/${f}`).includes("allow:true")||
+      read(`esm/modules/${f}`).includes("decision:'clear'"),f);
 });
 
 test('clean: qfGate wrappers inventory in 04', () => {

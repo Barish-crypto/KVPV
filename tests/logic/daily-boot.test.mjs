@@ -71,7 +71,7 @@ test('red-dot holds + marry arena + events idle: no timer-alive requirement', ()
   const rd = read('esm/modules/01-red-dot-module.mjs');
   const hold = rd.slice(rd.indexOf('function dispatchHoldReason'), rd.indexOf('function tickPending'));
   assert.ok(!hold.includes('running === true'), hold);
-  assert.ok(read('esm/modules/65-marry-arena.mjs').includes("q?.running!==true||['rảnh','ranh'].includes(q.job)"));
+  assert.ok(read('esm/modules/65-marry-arena.mjs').includes("if(q?.running===true){const job=q.job;if(job!=='rảnh'&&job!=='ranh')return false;}"));
   const ev = read('esm/modules/05-event-manager.mjs');
   assert.ok(!ev.includes('autoEscortFree=false'));
   assert.ok(ev.includes('autoEscortFree:true'));

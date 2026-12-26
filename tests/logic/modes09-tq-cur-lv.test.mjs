@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/09-modes.mjs', import.meta.url), 'utf8');
 test('modes tqCurLv helper', () => {
-  assert.equal((src.match(/tqCurLv\(/g) || []).length, 2);
+  assert.equal((src.match(/tqCurLv\(/g) || []).length, 1);
 });

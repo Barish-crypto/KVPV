@@ -9,7 +9,7 @@
  * Never: không đếm số lần gửi thành bằng chứng hit; không sửa cooldown/range/
  *   target; nhịp của mình không được chậm hơn native cooldown. File này CÓ 1
  *   timer riêng (khác với hầu hết module policy ở đầu manifest).
- * Watch: KVPV_ASK_GAP_MS mặc định 50; steps/ceiling; bộ đếm th; orbit và
+ * Watch: KVPV_ASK_GAP_MS mặc định 10; steps/ceiling; bộ đếm th; orbit và
  *   spots.map; centerTapUntil/ringRecoveryUntil là cửa sổ ngắn, tự hết hạn.
  * Debug: KVPV_SKILL_PACING.create().status() -> paceMs, askGapMs, pendingSamples;
  *   KVPV_MOVE_ATTACK.status() -> diagnosis, reason, ringRecovery, centerTap.
@@ -99,7 +99,7 @@ const th={enabled:prevTh?prevTh.enabled!==false:true,
 // still decide whether the skill can actually be cast.
 const thTower={minGapMs:Number.isSafeInteger(prevTh?.tower?.minGapMs)?prevTh.tower.minGapMs:10,
   basicStreak:Number.isSafeInteger(prevTh?.tower?.basicStreak)?prevTh.tower.basicStreak:1};
-const FAST_TH_SCOPES=Object.freeze(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
+const FAST_TH_SCOPES=FAR_RING_SCOPES; // same three scopes, one list to keep in sync
 function thParams(){return FAST_TH_SCOPES.includes(window.KVPV_FAR_SCOPE?.status?.()?.kind)&&th.enabled?thTower:th;}
 function thAllow(now=Date.now()){
   if(!th.enabled)return true;
@@ -283,16 +283,17 @@ function maOwner(ok,goal){
   }
   return maStatus();
 }
-function maAllow(distance,goal=ma.goal){
+function maAllow(distance,goal=ma.goal,scope){
   if(!ma.enabled||!maOwned())return false;
   const d=Number(distance),g=Number(goal),tol=Number(ma.tolerance);
   // A standing far-ring lease accepts only its fixed point: 305 on all three
   // (within the shared arrival epsilon). Only the melee opt-in restores the
-  // normal move-attack tolerance band.
-  if(maStandStillScope())return Math.abs(d-g)<=farSettleEpsilon();
+  // normal move-attack tolerance band. `scope` lets the orbit tick pass its
+  // one snapshot instead of re-probing FAR_SCOPE up to three times here.
+  if(maStandStillScope(scope))return Math.abs(d-g)<=farSettleEpsilon();
   if(!(Number.isFinite(d)&&Number.isFinite(g)&&d>0&&Math.abs(d-g)<=tol))return false;
-  if(maFarScope()&&!farStandoffOff()&&Math.abs(d-farGoal(maFarScope()))>farSettleEpsilon())return false;
-
+  const far=maFarScope(scope);
+  if(far&&!farStandoffOff()&&Math.abs(d-farGoal(far))>farSettleEpsilon())return false;
   return true;
 }
 // PvP arenas keep their own footwork (dodge, chase, weak-player targeting).
@@ -354,14 +355,15 @@ function maContext(){
   const combat=role?.getComponent?.(key._Het),mover=role?.getComponent?.(key._zet),target=combat?.target;
   const type=Number(target?.property?.get?.('type'));
   if((type!==0&&type!==1)||typeof mover?.moveTo!=='function')return null;
-  const hp=target.property.get('hp');
+  const tp=target.property;
+  const hp=tp.get('hp');
   if(Array.isArray(hp)&&Number(hp[0])<=0)return null;
-  const pa=role?.property?.get?.('position'),pb=target.property.get('position');
+  const pa=role?.property?.get?.('position'),pb=tp.get('position');
   const a={x:Number(pa?.x),y:Number(pa?.y)},b={x:Number(pb?.x),y:Number(pb?.y)};
-  if(![a.x,a.y,b.x,b.y].every(Number.isFinite))return null;
+  if(!Number.isFinite(a.x)||!Number.isFinite(a.y)||!Number.isFinite(b.x)||!Number.isFinite(b.y))return null;
   const scene=String(window._Ba?._$a?._yo?.ins?.intoSce?.[0]??'');
-  const tid=String(target?.property?.get?.('id')??target?.id??'');
-  const occ=String(target.property.get?.('occ')??'');
+  const tid=String(tp?.get?.('id')??target?.id??'');
+  const occ=String(tp.get?.('occ')??'');
   return {mover,combat,target,a,b,key:`${scene}/${occ}/${tid||'unknown'}`};
 }
 
@@ -443,7 +445,7 @@ function maMove(ctx,x,y){
   try{ctx.mover.moveTo(x,y);}finally{lane?.withdraw?.('00-skill-pacing-orbit','movement');}
   return true;
 }
-function maFarArc(ctx,now,entry=false){
+function maFarArc(ctx,now,entry=false,far=maFarScope()){
   const theta=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
   const front=maBossFront(ctx);
   farArc.center=Number.isFinite(front)?maNormPi(front+Math.PI):(farArc.center===null?theta:farArc.center);
@@ -462,12 +464,12 @@ function maFarArc(ctx,now,entry=false){
     if(targetRel<-limit){targetRel=-limit;farArc.dir=1;}
   }
   const angle=farArc.center+targetRel;
-  const arcGoal=farGoal(maFarScope());const point={x:ctx.b.x+Math.cos(angle)*arcGoal,y:ctx.b.y+Math.sin(angle)*arcGoal};
+  const arcGoal=farGoal(far);const point={x:ctx.b.x+Math.cos(angle)*arcGoal,y:ctx.b.y+Math.sin(angle)*arcGoal};
   const gap=Math.abs(maNormPi(angle-theta));
   spots.key=ctx.key;spots.sector=-1;spots.target=-1;
   if(gap<0.03||!Number.isFinite(point.x)||!Number.isFinite(point.y)){
     spots.holding=true;orbit.reason=entry&&farArcOnEntry.yieldOnReach?'back_arc_yield_to_skills':'back_arc_hold';
-    if(entry&&farArcOnEntry.yieldOnReach&&maFarScope()!=='THIEN'+'_QUAN')farArcOnEntry.reachedKey=ctx.key;
+    if(entry&&farArcOnEntry.yieldOnReach&&far!=='THIEN'+'_QUAN')farArcOnEntry.reachedKey=ctx.key;
     orbit.lastPoint={x:point.x,y:point.y,distance:arcGoal,at:now};
     return maStatus();
   }
@@ -493,16 +495,12 @@ function maDodgePressure(now=Date.now()){
   return {casts,dodges,ratePct:Math.round(ratePct*10)/10,active:dodgePressure.active,
     windowMs:DODGE_WINDOW_MS,minCasts:DODGE_MIN_CASTS,onPct:DODGE_ON_PCT,offPct:DODGE_OFF_PCT};
 }
-function maRecordCast(){
-  dodgePressure.casts.push(Date.now());
-  if(dodgePressure.casts.length>4000)dodgePressure.casts.splice(0,dodgePressure.casts.length-4000);
-  return maDodgePressure();
+function pushCapped(arr,now=Date.now()){
+  arr.push(now);
+  if(arr.length>4000)arr.splice(0,arr.length-4000);
 }
-function maRecordDodge(){
-  dodgePressure.dodges.push(Date.now());
-  if(dodgePressure.dodges.length>4000)dodgePressure.dodges.splice(0,dodgePressure.dodges.length-4000);
-  return maDodgePressure();
-}
+function maRecordCast(){pushCapped(dodgePressure.casts);return maDodgePressure();}
+function maRecordDodge(){pushCapped(dodgePressure.dodges);return maDodgePressure();}
 function maSectorScore(entry){
   const dwell=Number(entry?.dwellMs)||0;
   return dwell>0?(Number(entry?.damage)||0)/(dwell/1000):0;
@@ -602,8 +600,9 @@ function orbitTickUnsafe(forTimer=false){
     // centre tap still owns the inbound leg.
     const offBand=farOffGoal(distance,far,ctx.key);
     if(!offBand||maCenterTap()){
-      if(farOffGoal(distance,far,ctx.key))
-        return maSkip('still_scope','waiting_ring_recovery');
+      // Inside a standstill scope far is set and standoff is on, so offBand
+      // alone says whether we are off the exact goal; no second epsilon probe.
+      if(offBand)return maSkip('still_scope','waiting_ring_recovery');
       if(typeof ctx.mover.stop==='function'&&!maCenterTap()&&window.KVPV?.core?.scene?.combat?.forceClaim?.('00-skill-pacing-orbit',70,'movement')!==false){try{ctx.mover.stop();}catch(_){}}
       return maSkip('still_scope','standing_latched_cast');
     }
@@ -679,19 +678,18 @@ function orbitTickUnsafe(forTimer=false){
   // without a range keeper, lease ourselves once we have proved the character
   // is standing still and a real Boss is within reach.
   if(!maOwned()&&!maSelfLease(ctx,now,distance))return maSkip('no_lease','no_movement_lease');
-  if(activeFine)return maFarArc(ctx,now,entryArc);
-  const sectorCount=SPOT_SECTORS;
-  const sector=maSectorOf(ctx,sectorCount);
+  if(activeFine)return maFarArc(ctx,now,entryArc,far);
+  const sector=maSectorOf(ctx,SPOT_SECTORS);
   spots.key=ctx.key;spots.sector=sector;
-  const bucket=maSpotBucket(ctx.key,sectorCount);
+  const bucket=maSpotBucket(ctx.key,SPOT_SECTORS);
   const decision=!far?maSpotTarget(ctx,bucket,sector,distance,now):{sector:-1,best:-1,mode:'far_ring_arc'};
   spots.target=decision.sector;
   if(far&&!activeFine)spots.holding=false;
   // Smart mode: walk to the best-scoring sector and stand there to attack. The
   // score is server-confirmed damage per second of dwell, so a spot that misses
   // more often scores lower without any accuracy hack.
-  if(decision.sector>=0&&maAllow(distance,ma.goal)){
-    const point=maSectorPoint(ctx,decision.sector,ma.goal,sectorCount);
+  if(decision.sector>=0&&maAllow(distance,ma.goal,scope)){
+    const point=maSectorPoint(ctx,decision.sector,ma.goal,SPOT_SECTORS);
     const near=Math.hypot(ctx.a.x-point.x,ctx.a.y-point.y)<=Math.max(26,ma.goal*0.09);
     if(near){
       spots.holding=true;orbit.spotHolds = Math.min(orbit.spotHolds + 1, 1e9);
@@ -716,7 +714,7 @@ function orbitTickUnsafe(forTimer=false){
   spots.holding=false;
   let angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);
   let reason='orbit_waypoint';
-  if(!maAllow(distance,ma.goal)){reason='reanchor';orbit.dir*=-1;orbit.moves=0;}
+  if(!maAllow(distance,ma.goal,scope)){reason='reanchor';orbit.dir*=-1;orbit.moves=0;}
   else{
     angle+=orbit.dir*ma.arcDeg*Math.PI/180;
     orbit.moves = orbit.moves >= 1e9 ? 0 : orbit.moves + 1;if(orbit.moves%16===0)orbit.dir*=-1;
@@ -850,10 +848,8 @@ function maHold(){ma.holds = Math.min(ma.holds + 1, 1e9);return maLite();}
 function maCast(){
   ma.castsWhileMoving = Math.min(ma.castsWhileMoving + 1, 1e9);
   const now=Date.now();
-  orbit.castTimes.push(now);
-  const cut=now-MA_RATE_WINDOW_MS;
-  trimTimes(orbit.castTimes,cut);
-  if(orbit.castTimes.length>4000)orbit.castTimes.splice(0,orbit.castTimes.length-4000);
+  pushCapped(orbit.castTimes,now);
+  trimTimes(orbit.castTimes,now-MA_RATE_WINDOW_MS);
   // Remember which sector the cast happened in so a server damage event can be
   // attributed to the spot the player was actually standing on.
   if(spots.key&&spots.sector>=0){
@@ -875,19 +871,20 @@ function maRecordDamage(amount){
   if(entry){entry.damage = Math.min(entry.damage + Math.min(value, 1e12), 1e15);entry.hits = Math.min(entry.hits + 1, 1e9);entry.lastAt=now;}
   return maLite();
 }
-function maSpotsStatus(){
+function maSpotsStatus(far=maFarScope()){
   const bucket=spots.bucketKey?spots.map.get(spots.bucketKey):null;
   const sectors=bucket?bucket.sectors.map((entry,index)=>({
     sector:index,dwellMs:Math.round(entry.dwellMs),damage:Math.round(entry.damage),
     hits:entry.hits,casts:entry.casts,
     dps:Math.round(maSectorScore(entry)*100)/100,
     hitRatePct:entry.casts>0?Math.round(entry.hits*1000/entry.casts)/10:null})):[];
-  return {enabled:smart.enabled,enabledForScope:smartScanEnabled(),key:spots.key,mode:spots.mode,target:spots.target,best:spots.best,
+  const arcEntry=farArcEntryEnabled(far);
+  return {enabled:smart.enabled,enabledForScope:smartScanEnabled(far),key:spots.key,mode:spots.mode,target:spots.target,best:spots.best,
     sector:spots.sector,sectorCount:spots.sectorCount,fineFarRing:smart.fineFarRing,
     holding:spots.holding,holds:orbit.spotHolds,
     // Far-ring maps never sample sectors (a sector chord dips inside the ring),
     // so `mode` keeps its last value there and this flag tells the truth.
-    farRingArc:maFarScope()!==''&&smart.fineFarRing,farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:farArcEntryEnabled(),ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:farArcEntryEnabled()&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
+    farRingArc:far!==''&&smart.fineFarRing,farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:arcEntry,ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:arcEntry&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     heldMs:spots.bestSince?Math.min(Math.max(0,Date.now()-spots.bestSince),86400000):0,minDwellMs:smart.minDwellMs,
     holdMs:smart.holdMs,exploreMs:smart.exploreMs,sectors,
     note:'Normal maps score 8 sectors of 45 degrees by server-confirmed damage. Far-ring maps stand still at exactly 305; any arc waypoint is generated on that same 305 ring.'};
@@ -932,7 +929,7 @@ function maDiagnosis(){
 }
 function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
   const far=maFarScope(scope),still=maStillScope(scope);
-  const arc=!farStandoffOff()&&farArcOnEntry.enabled&&!NO_ENTRY_ARC_SCOPES.includes(far);
+  const arc=farArcEntryEnabled(far);
   return {enabled:ma.enabled,active:orbit.timer!=null,goal:ma.goal,tolerance:ma.tolerance,
     intervalMs:ma.intervalMs,arcDeg:ma.arcDeg,holds:ma.holds,castsWhileMoving:ma.castsWhileMoving,
     castsPerSec:maCastRate(),rateWindowMs:MA_RATE_WINDOW_MS,
@@ -943,11 +940,11 @@ function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
     owner:maOwned(),ownerReason:orbit.ownerReason,owning:orbit.owning===true,leaseMs:MA_LEASE_MS,
     selfLease:ma.selfLease===true,selfLeases:orbit.selfLeases,pvpGuard:orbit.pvpGuard||'',
     farScope:far,farStandoffEnabled:!farStandoffOff(),farRingGoal:far?farGoal(far):null,farRingMin:farMin(),farRingMax:farMax(),farSettleEpsilon:farSettleEpsilon(),dodge:maDodgePressure(),
-    stillScope:still,smartForScope:!farStandoffOff()&&smart.enabled&&!NO_ENTRY_ARC_SCOPES.includes(far),stillScopes:[...stillScopes],standStillScope:ma.tqStandStill===true&&still!=='',tqStandStill:ma.tqStandStill===true,tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,
+    stillScope:still,smartForScope:smartScanEnabled(far),stillScopes:[...stillScopes],standStillScope:ma.tqStandStill===true&&still!=='',tqStandStill:ma.tqStandStill===true,tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,
     ringRecovery:maRingRecovery(),ringWaitMs:orbit.ringWaitSince?Math.min(Math.max(0,Date.now()-orbit.ringWaitSince),86400000):0,ringWaitRecoveries:orbit.ringWaitRecoveries,centerTap:maCenterTap(),
     farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:arc,ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:arc&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     diagnosis:maDiagnosis(),
-    spots:maSpotsStatus(),
+    spots:maSpotsStatus(far),
     note:'Issues bounded native moveTo waypoints around the boss while the basic-first sweep fires. Native cooldown/range/target and client cast acceptance are unchanged; server still confirms hits.'};
 }
 try{window.KVPV_MOVE_ATTACK?.stop?.('reload');}catch(_){} // prev orbit timer must die before overwrite, else duplicate moveTo senders
@@ -975,7 +972,7 @@ __esmLocal1=__captureESMMethod(this,"create","init");
     
 
     const steps=[1,5,10,25,50,75,125,200,350,500];
-    let pace=1,context='',batch=[],changes=0,accepted=0,ignored=0,lastAction='learning';
+    let pace=1,paceIndex=0,context='',pending=0,batchHits=0,changes=0,accepted=0,ignored=0,lastAction='learning';
     // Our own throttle must never become the bottleneck. The adaptive pacer used
     // to climb all the way to 500ms after a few unconfirmed casts (a death
     // spiral: fewer casts -> fewer confirmations -> slower pace). Native
@@ -988,23 +985,21 @@ __esmLocal1=__captureESMMethod(this,"create","init");
 
       context(key){
 __esmLocal2=__captureESMMethod(this,"context","init");
-if(key!==context){context=key;pace=1;batch=[];accepted=0;ignored=0;lastAction='new_boss_baseline';}},
+if(key!==context){context=key;pace=1;paceIndex=0;pending=0;batchHits=0;accepted=0;ignored=0;lastAction='new_boss_baseline';}},
 
       
 
       observe(hit,qualified){
 __esmLocal3=__captureESMMethod(this,"observe","init");
-if(!qualified){ignored = Math.min(ignored + 1, 1e9);return;}accepted = Math.min(accepted + 1, 1e9);batch.push(hit===true);
+if(!qualified){ignored = Math.min(ignored + 1, 1e9);return;}accepted = Math.min(accepted + 1, 1e9);pending++;if(hit===true)batchHits++;
 
-        if(batch.length<8)return;
+        if(pending<8)return;
 
-        const hits=batch.filter(Boolean).length,index=steps.indexOf(pace);batch=[];
+        const hits=batchHits;pending=0;batchHits=0;
 
-        
+        if(hits>=6&&paceIndex>0){pace=steps[--paceIndex];changes = Math.min(changes + 1, 1e9);lastAction='faster_after_observed_hits';}
 
-        if(hits>=6&&index>0){pace=steps[index-1];changes = Math.min(changes + 1, 1e9);lastAction='faster_after_observed_hits';}
-
-        else if(hits<=2&&index<ceiling){pace=steps[index+1];changes = Math.min(changes + 1, 1e9);lastAction='slower_after_missing_confirmations';}
+        else if(hits<=2&&paceIndex<ceiling){pace=steps[++paceIndex];changes = Math.min(changes + 1, 1e9);lastAction='slower_after_missing_confirmations';}
 
         else lastAction='hold_inconclusive';
 
@@ -1015,7 +1010,7 @@ if(config&&typeof config==='object'&&config.maxMs!==undefined){
   const value=Number(config.maxMs);
   if(!Number.isFinite(value)||value<1||value>500)throw Error('Pacing maxMs must be 1..500');
   let best=0;for(let i=0;i<steps.length;i++)if(steps[i]<=value)best=i;
-  ceiling=best;if(steps.indexOf(pace)>ceiling)pace=steps[ceiling];
+  ceiling=best;if(paceIndex>ceiling){paceIndex=ceiling;pace=steps[ceiling];}
 }
 return this.status();},
 
@@ -1023,7 +1018,7 @@ return this.status();},
 
       lastAction:__captureESMFunction((__esmLocal4b=(()=>lastAction)),"lastAction"),
 
-      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??50),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:batch.length,
+      status:__captureESMFunction((__esmLocal5=(()=>({enabled:true,context,paceMs:pace,askGapMs:Number(window.KVPV_ASK_GAP_MS??10),minMs:1,maxMs:steps[ceiling],batchSize:8,pendingSamples:pending,
 
         acceptedSamples:accepted,ignoredSamples:ignored,changes,lastAction,
 

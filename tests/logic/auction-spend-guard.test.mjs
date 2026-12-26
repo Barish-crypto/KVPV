@@ -52,5 +52,5 @@ test('spend watchdog halts automation on unexplained decrease', () => {
   // manual bids by Abigail must not halt: trusted-input window
   assert.match(s, /auction_manual_trusted_input/);
   assert.match(s, /__KVPV_LAST_TRUSTED_INPUT_AT/);
-  assert.match(mod('01-parallel-actions.mjs'), /__KVPV_LAST_TRUSTED_INPUT_AT = Date\.now\(\)/);
+  assert.match(mod('01-parallel-actions.mjs'), /__KVPV_LAST_TRUSTED_INPUT_AT = now/);
 });

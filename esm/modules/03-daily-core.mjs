@@ -935,13 +935,18 @@ return true;}
   const api = __captureESMFunction((__esmLocal15=(() => _Ba?._sst?._Cht?.inst)),"api");
   const boss = __captureESMFunction((__esmLocal16=(() => _Ba?._sst?._ist?.inst)),"boss");
   const bossFlag = __captureESMFunction((__esmLocal17=(id => boss()?.getBsInfoById?.(id)?.[2]?.[0])),"bossFlag");
+  // ids.every(alive||dead) && ids.some(alive) in one pass, one flag read per id.
+  const bossIdsReady = ids => { let anyAlive=false;
+    for(const id of ids){const f=bossFlag(id);
+      if(alive(f))anyAlive=true; else if(!dead(f))return false;}
+    return anyAlive; };
   const exitDungeon = __captureESMFunction((__esmLocal18=(() => _Ba?._$a?._Gr?.ins?.exitDungeon?.())),"exitDungeon");
   const logSeenAt=new Map();
   const log = __captureESMFunction((__esmLocal19=(msg => { const at=Date.now();
     // Start/stop alternation defeated consecutive dedupe live (~1 line/s
     // with CONTEXT/ATTR); same message at most once a minute.
     if(msg!==lastMsg&&at-(logSeenAt.get(msg)||0)>=60000){console.log('[KVPV V7.5.16]', msg);logSeenAt.set(msg,at);
-      if(logSeenAt.size>128)for(const k of [...logSeenAt.keys()].slice(0,64))logSeenAt.delete(k);}
+      if(logSeenAt.size>128){let drop=64;for(const k of logSeenAt.keys()){logSeenAt.delete(k);if(--drop<=0)break;}}}
     lastMsg = msg; })),"log");
   // Tick catches used to console.warn on every 600ms tick (40-60ms for the
   // fish loop): a persistent fault flooded the console and left no bounded
@@ -961,23 +966,38 @@ return true;}
   // 05:00 logical day stays KVPV_DAILY_CLOCK.key, not this key), same event
   // windows. Lazy init so a first call before the VN_CLOCK_FMT const below
   // cannot hit its TDZ.
-  let vnTimeFmt = null;
+  // Cached per second like vnClock below: the wall clock only moves once a
+  // second, and untimed() in remainingWork calls this per item. Hand back a
+  // copy so a caller mutating its result cannot poison the cache.
+  let vnTimeFmt = null, vnTimeAt = -1, vnTimeValue = null;
   function vnTime() {
-    vnTimeFmt = vnTimeFmt || Intl.DateTimeFormat('en-GB', {
-      timeZone:'Asia/Ho_Chi_Minh', year:'numeric', month:'2-digit', day:'2-digit',
-      hour:'2-digit', minute:'2-digit', hourCycle:'h23'
-    });
-    const p = Object.fromEntries(vnTimeFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal21=(x => [x.type, x.value])),"")));
-    const m = Number(p.hour) * 60 + Number(p.minute);
-    return {
-      hour:p.hour, minute:p.minute, key:`${p.year}-${p.month}-${p.day}`,
-      // Client scene_limittime: Chiến Tuyến 12:00-12:30, deliberately cut at
-      // :25 so the Lãnh Địa team can be built in the 12:25-12:30 gap (#47).
-      // Evening block 21:30-22:00 has no follow-up, keep the full window.
-      frontline: m >= 720 && m < 745 ? '12:00' : m >= 1290 && m < 1320 ? '21:30' : null,
-      territory: m >= 750 && m < 765,
-      ldTeam: m >= 745 && m < 750
-    };
+    const at = Math.floor(Date.now() / 1000);
+    if (vnTimeAt !== at) {
+      vnTimeFmt = vnTimeFmt || Intl.DateTimeFormat('en-GB', {
+        timeZone:'Asia/Ho_Chi_Minh', year:'numeric', month:'2-digit', day:'2-digit',
+        hour:'2-digit', minute:'2-digit', hourCycle:'h23'
+      });
+      let hour, minute, year, month, day;
+      for (const part of vnTimeFmt.formatToParts(new Date(at * 1000))) {
+        if (part.type === 'hour') hour = part.value;
+        else if (part.type === 'minute') minute = part.value;
+        else if (part.type === 'year') year = part.value;
+        else if (part.type === 'month') month = part.value;
+        else if (part.type === 'day') day = part.value;
+      }
+      const m = Number(hour) * 60 + Number(minute);
+      vnTimeValue = {
+        hour, minute, key:`${year}-${month}-${day}`,
+        // Client scene_limittime: Chiến Tuyến 12:00-12:30, deliberately cut at
+        // :25 so the Lãnh Địa team can be built in the 12:25-12:30 gap (#47).
+        // Evening block 21:30-22:00 has no follow-up, keep the full window.
+        frontline: m >= 720 && m < 745 ? '12:00' : m >= 1290 && m < 1320 ? '21:30' : null,
+        territory: m >= 750 && m < 765,
+        ldTeam: m >= 745 && m < 750
+      };
+      vnTimeAt = at;
+    }
+    return {...vnTimeValue};
   }
 __esmLocal20=vnTime;
 
@@ -2251,9 +2271,8 @@ __esmLocal87=configureTimeline;
   // get rejected). `_Sa.svrTime` is epoch milliseconds; a bogus or missing value
   // falls back to the local clock instead of trusting nonsense.
   function serverMs(){
-    const sv=Number(typeof _Sa!=='undefined'?_Sa.svrTime:NaN);
-    if(Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-Date.now())<=12*3600000)return sv;
-    return Date.now();
+    const local=Date.now(),sv=Number(typeof _Sa!=='undefined'?_Sa.svrTime:NaN);
+    return Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-local)<=12*3600000?sv:local;
   }
 
   // Constructing an Intl.DateTimeFormat per call was 7% of the main thread in a
@@ -2270,13 +2289,21 @@ __esmLocal87=configureTimeline;
   function vnClock() {
     const now=serverMs(),at=Math.floor(now/1000);
     if(vnClockAt!==at){
-      const parts=Object.fromEntries(VN_CLOCK_FMT.formatToParts(new Date(now)).map(__captureESMFunction((__esmLocal89=(x=>[x.type,x.value])),"")));
-      const y=+parts.year, m=+parts.month, d=+parts.day;
+      let year,month,day,hour,minute,second;
+      for(const part of VN_CLOCK_FMT.formatToParts(new Date(now))){
+        if(part.type==='year')year=part.value;
+        else if(part.type==='month')month=part.value;
+        else if(part.type==='day')day=part.value;
+        else if(part.type==='hour')hour=part.value;
+        else if(part.type==='minute')minute=part.value;
+        else if(part.type==='second')second=part.value;
+      }
+      const y=+year, m=+month, d=+day, h=+hour, min=+minute;
       vnClockValue={
-        y,m,d,h:+parts.hour,min:+parts.minute,sec:+parts.second,
+        y,m,d,h,min,sec:+second,
         day:new Date(Date.UTC(y,m-1,d)).getUTCDay(),
-        localMinute:Date.UTC(y,m-1,d,+parts.hour,+parts.minute)/60000,
-        dateKey:`${parts.year}-${parts.month}-${parts.day}`
+        localMinute:Date.UTC(y,m-1,d,h,min)/60000,
+        dateKey:`${year}-${month}-${day}`
       };
       vnClockAt=at;
     }
@@ -2290,30 +2317,39 @@ __esmLocal88=vnClock;
   })),"atMinute");
   const hhmm = __captureESMFunction((__esmLocal91=(n => `${String(Math.floor(n/60)).padStart(2,'0')}:${String(n%60).padStart(2,'0')}`)),"hhmm");
 
+  // Slot/instant text is static schedule data; parse it once instead of
+  // split+atMinute per event per day on the 250ms schedule tick.
+  const EVENT_PARSED=EVENT_SCHEDULE.map(ev=>({ev,
+    slots:(ev.slots||[]).map(slot=>{const i=slot.indexOf('-');
+      return {slot,a:atMinute(i<0?slot:slot.slice(0,i)),b:i<0?NaN:atMinute(slot.slice(i+1))};}),
+    instants:(ev.instants||[]).map(tm=>({tm,start:atMinute(tm)}))}));
+
   function eventOccurrences(daysForward=7) {
     const clock=vnClock();
     const today=Date.UTC(clock.y,clock.m-1,clock.d)/60000;
     const entries=[];
+    // Custom days are per-event config, not per-day: resolve once per call.
+    const resolved=EVENT_PARSED.map(p=>{
+      const customDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.(p.ev.key);
+      return {p,days:Array.isArray(customDays)?customDays:p.ev.days};
+    });
     for(let offset=0;offset<=daysForward;offset++) {
-      const d=new Date((today+offset*1440)*60000);
-      const weekday=d.getUTCDay();
-      const dateKey=d.toISOString().slice(0,10);
-      for(const ev of EVENT_SCHEDULE) {
-        const customDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.(ev.key);
-        const days=Array.isArray(customDays)?customDays:ev.days;
+      const base=today+offset*1440;
+      const weekday=(clock.day+offset)%7;
+      const dateKey=new Date(base*60000).toISOString().slice(0,10);
+      for(const {p,days} of resolved) {
         if(Array.isArray(days) && !days.includes(weekday))continue;
-        for(const slot of ev.slots||[]) {
-          const [a,b]=slot.split('-');
-          const start=today+offset*1440+atMinute(a);
-          let end=today+offset*1440+atMinute(b);if(end<=start)end+=1440;
+        const ev=p.ev;
+        for(const s of p.slots) {
+          const start=base+s.a;
+          let end=base+s.b;if(end<=start)end+=1440;
           entries.push({key:ev.key,name:ev.name,start,end,dateKey,
-            time:slot,action:ev.action||'nhắc lịch',unlock:ev.unlock||'',priority:ev.priority||10});
+            time:s.slot,action:ev.action||'nhắc lịch',unlock:ev.unlock||'',priority:ev.priority||10});
         }
-        for(const tm of ev.instants||[]) {
-          const start=today+offset*1440+atMinute(tm);
-          
+        for(const s of p.instants) {
+          const start=base+s.start;
           entries.push({key:ev.key,name:ev.name,start,end:start+1,dateKey,
-            time:tm+' (mốc)',instant:true,action:'nhắc lịch',unlock:ev.unlock||'',priority:ev.priority||10});
+            time:s.tm+' (mốc)',instant:true,action:'nhắc lịch',unlock:ev.unlock||'',priority:ev.priority||10});
         }
       }
     }
@@ -2325,8 +2361,11 @@ __esmLocal92=eventOccurrences;
 
   function eventScheduleStatus() {
     const {nowMinute,entries}=eventOccurrences();
-    const active=entries.filter(__captureESMFunction((__esmLocal95=(x=>nowMinute>=x.start&&nowMinute<x.end)),""));
-    const upcoming=entries.filter(__captureESMFunction((__esmLocal96=(x=>x.start>nowMinute)),"")).slice(0,10);
+    const active=[],upcoming=[];
+    for(const x of entries){
+      if(nowMinute>=x.start&&nowMinute<x.end)active.push(x);
+      else if(x.start>nowMinute&&upcoming.length<10)upcoming.push(x);
+    }
     return {
       tz:'Asia/Ho_Chi_Minh',
       localTime:kvpvViClockText(),
@@ -4343,7 +4382,7 @@ __esmLocal233=enter;
     if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
       return {handled:false,reason:'night_pause_untimed_daily'};
     id=Number(id);
-    if(![36,37,44,377].includes(id)||!red(id))return {handled:false,reason:'red_dot_inactive'};
+    if((id!==36&&id!==37&&id!==44&&id!==377)||!red(id))return {handled:false,reason:'red_dot_inactive'};
     if(now()<redDotNextAt[id])return {handled:false,reason:'red_dot_dispatch_cooldown',nextAt:redDotNextAt[id]};
     // finish() backoff (blocks[]) is the failure cooldown; without this the
     // 10s dispatch cooldown alone re-entered a failing job every ~15-55s
@@ -4382,8 +4421,8 @@ __esmLocal233=enter;
       return {handled:true,reason:'marriage_copy_entry_requested',remaining:s.remaining};
     }
     const s=manData();
-    if(!s?.yes||!(s.strength>0)||s.autoItem||![31,54].includes(s.type)||!num(s.map)||!num(s.layer)||
-       !s.ids.length||!s.ids.every(__captureESMFunction((__esmLocal237=(x=>alive(bossFlag(x))||dead(bossFlag(x)))),""))||!s.ids.some(__captureESMFunction((__esmLocal238=(x=>alive(bossFlag(x)))),"")))
+    if(!s?.yes||!(s.strength>0)||s.autoItem||(s.type!==31&&s.type!==54)||!num(s.map)||!num(s.layer)||
+       !s.ids.length||!bossIdsReady(s.ids))
       return {handled:false,reason:'manhuang_not_eligible'};
     const free=Number(_Ba?._Ic?._aQ?.ins?.getBagLeftNumById?.(1));
     const threshold=Number(_ft?._gY?.ins?.getCfgById?.(10007)?.[2]?.[0]);
@@ -4588,9 +4627,8 @@ __esmLocal242=dispatchFixedWindowV102;
       due.manhoang = t + C.manHoangMs;
       const s = manData();
       if (s?.yes && s.strength > 0 && !s.autoItem &&
-          [31,54].includes(s.type) && num(s.map) && num(s.layer) &&
-          s.ids.length && s.ids.every(__captureESMFunction((__esmLocal252=(id => alive(bossFlag(id)) || dead(bossFlag(id)))),"")) &&
-          s.ids.some(__captureESMFunction((__esmLocal253=(id => alive(bossFlag(id)))),""))) {
+          (s.type===31||s.type===54) && num(s.map) && num(s.layer) &&
+          s.ids.length && bossIdsReady(s.ids)) {
         const b=smeltData(); if (b && num(b.free) && num(b.threshold) && b.free <= b.threshold) {
           if (!blocked('smelt') && startSmelt(b)) return true;
           log('⚠️ Túi đầy, chưa dung luyện được; BỎ QUA Mãn Hoang, Auto vẫn chạy');
@@ -4693,17 +4731,18 @@ __esmLocal242=dispatchFixedWindowV102;
     
     
     if(tuLaPrepare()){
-      const d=tuLaData();
+      const d=tuLaData(),tw=tuLaWindow();
       // V9: a loaded model does not mean the event will open.
-      if(tuLaWindow() || d.opened===true){
-        log(tuLaWindow()?'⚔️ Đang chờ server mở Tu La Lôi Đài':'⚔️ Giữ chỗ Tu La 20:30');
+      if(tw || d.opened===true){
+        log(tw?'⚔️ Đang chờ server mở Tu La Lôi Đài':'⚔️ Giữ chỗ Tu La 20:30');
         return;
       }
     }
 
     
     
-    if(dcPrepare() && dcData().configMatch && dcData().eventTimeMatch && dcData().unlocked){
+    const dcPrep=dcPrepare()?dcData():null;
+    if(dcPrep && dcPrep.configMatch && dcPrep.eventTimeMatch && dcPrep.unlocked){
       log(dcWindow()?'🏔️ Chờ server xác nhận mở Tranh Bá Đỉnh Cao':'🏔️ Giữ chỗ Tranh Bá Đỉnh Cao 21:00');
       return;
     }
@@ -5205,6 +5244,7 @@ __esmLocal271=reset;
   const successRate=new Map(); // EWMA ok-rate per job type, planner EV
   function remainingWork(){
     const at=now(),items=[],seen=new Set();
+    const clock=vnClock(),minute=clock.h*60+clock.min+clock.sec/60;
     for(const [k,first] of unknownSince)if(at-first>86400000)unknownSince.delete(k);
     vinhSyncDay();dcSyncDay();
     // Ghost 03 job: tick() is dead (timer never assigned), only redDotTick
@@ -5227,7 +5267,7 @@ __esmLocal271=reset;
       // how long, how much it is worth. Timed = slot end/length, EV 20;
       // untimed = 17:00 VN close, 15m prior, EV 10.
       const plan=()=>{
-        const c=vnClock(),minute=c.h*60+c.min+c.sec/60,slots=TIMED_SLOTS[id];
+        const slots=TIMED_SLOTS[id];
         let endMinute=minute<1020?1020:1020+1440,durationMs=900000,ev=10;
         if(slots){ev=20;let best=null;
           for(let off=0;off<=1;off++)for(const [a,b] of slots){
@@ -5248,7 +5288,6 @@ __esmLocal271=reset;
       const act=(id,label,reason)=>{
         if(blocked(id))add(id,label,'deferred','cooldown_backoff',blocks[id]);
         else add(id,label,'actionable',reason);};
-      const clock=vnClock(),minute=clock.h*60+clock.min+clock.sec/60;
       const windowOf=(slots,days)=>{
         let best=null;
         for(let off=0;off<=7;off++){
@@ -5285,7 +5324,7 @@ __esmLocal271=reset;
         else add(id,label,'deferred','rp_off_recheck',at+60000);};
 
       const daoDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.('dao_nguyen');
-      timed('daotri','Đào Nguyên Dao Trì',C.enableDaoTri,[[1140,1170]],
+      timed('daotri','Đào Nguyên Dao Trì',C.enableDaoTri,TIMED_SLOTS.daotri,
         Array.isArray(daoDays)?daoDays:[0,1,3,4,5],w=>{
           if(daoState.doneDay===daoDayKey()){add('daotri','Đào Nguyên Dao Trì','done','done_today');return;}
           const d=daoData();
@@ -5295,7 +5334,7 @@ __esmLocal271=reset;
           else if(d.remaining>0)act('daotri','Đào Nguyên Dao Trì','catches_remaining_'+d.remaining);
           else add('daotri','Đào Nguyên Dao Trì','done','no_catches_remaining');
         });
-      timed('vinhdu','Chiến Trường Vinh Dự',C.enableVinhDu,[[1185,1200]],null,w=>{
+      timed('vinhdu','Chiến Trường Vinh Dự',C.enableVinhDu,TIMED_SLOTS.vinhdu,null,w=>{
         if(vinhConfirmed>0){add('vinhdu','Chiến Trường Vinh Dự','done','entered_this_window');return;}
         const d=vinhData();
         if(!d.model)add('vinhdu','Chiến Trường Vinh Dự','unknown','model_missing');
@@ -5304,7 +5343,7 @@ __esmLocal271=reset;
         else act('vinhdu','Chiến Trường Vinh Dự','window_open_not_entered');
       });
       const tuLaDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.('tu_la');
-      timed('tula','Tu La Lôi Đài',C.enableTuLa,[[1230,1245]],
+      timed('tula','Tu La Lôi Đài',C.enableTuLa,TIMED_SLOTS.tula,
         Array.isArray(tuLaDays)?tuLaDays:[0,1,2,3],w=>{
           if(tuLaDoneDay===clock.dateKey){add('tula','Tu La Lôi Đài','done','done_today');return;}
           const d=tuLaData();
@@ -5312,7 +5351,7 @@ __esmLocal271=reset;
           else if(!d.opened)waitingOpen('tula','Tu La Lôi Đài',w);
           else act('tula','Tu La Lôi Đài','window_open_not_entered');
         });
-      timed('dinhcao','Tranh Bá Đỉnh Cao',C.enableDinhCao,[[1260,1290]],null,w=>{
+      timed('dinhcao','Tranh Bá Đỉnh Cao',C.enableDinhCao,TIMED_SLOTS.dinhcao,null,w=>{
         if(dcEntries>0){add('dinhcao','Tranh Bá Đỉnh Cao','done','entered_this_window');return;}
         const d=dcData();
         if(!d.m)add('dinhcao','Tranh Bá Đỉnh Cao','unknown','model_missing');
@@ -5323,7 +5362,7 @@ __esmLocal271=reset;
         else if(!d.open)waitingOpen('dinhcao','Tranh Bá Đỉnh Cao',w);
         else act('dinhcao','Tranh Bá Đỉnh Cao','window_open_not_entered');
       });
-      timed('honghoang','Hồng Hoang Bí Bảo',C.enableHongHoang,[[690,720],[1245,1260]],null,w=>{
+      timed('honghoang','Hồng Hoang Bí Bảo',C.enableHongHoang,TIMED_SLOTS.honghoang,null,w=>{
         const h=hongData();
         if(hongDoneSlot===hongSlotKey()||h.full)
           add('honghoang','Hồng Hoang Bí Bảo','done','done_this_slot');
@@ -5331,7 +5370,7 @@ __esmLocal271=reset;
         else if(!h.eventOpen)waitingOpen('honghoang','Hồng Hoang Bí Bảo',w);
         else act('honghoang','Hồng Hoang Bí Bảo','window_open_not_full');
       });
-      timed('tientuyen','BOSS Chiến Tuyến',true,[[720,745],[1290,1320]],null,w=>{
+      timed('tientuyen','BOSS Chiến Tuyến',true,TIMED_SLOTS.tientuyen,null,w=>{
         const reward=_Ba?._XLt?._YLt?.inst;
         if(!num(reward?.remainTimes))
           add('tientuyen','BOSS Chiến Tuyến','unknown','model_missing');
@@ -5340,7 +5379,7 @@ __esmLocal271=reset;
           act('tientuyen','BOSS Chiến Tuyến',red(110)?'remaining_red_dot_owns_entry':'remaining_known');
         else add('tientuyen','BOSS Chiến Tuyến','done','no_remaining');
       });
-      timed('lanhdia','Lãnh Địa BOSS',true,[[750,765]],null,w=>{
+      timed('lanhdia','Lãnh Địa BOSS',true,TIMED_SLOTS.lanhdia,null,w=>{
         const m=_Ba?._zLt?._VLt?.ins;
         if(!m||typeof m.actionActIsOpen!=='function')
           add('lanhdia','Lãnh Địa BOSS','unknown','model_missing');
@@ -5470,6 +5509,7 @@ __esmLocal271=reset;
     releaseStaleJob();
     for(const k of Object.keys(blocks))if(blocks[k]<=now())delete blocks[k];
     const hong=job?.type==='honghoang'?hongData():null;
+    const dcSt=dcData(),thSt=tuyetHocData(false);
     const rw=remainingWork(),rwAll=rw.items,rwItems=rwAll.filter(i=>i.state==='actionable');
     const out={running:!!timer,job:job?.type||'rảnh',step:job?.step||'-',
       hongHoangJob:hong?{
@@ -5480,14 +5520,14 @@ __esmLocal271=reset;
         lastRetargetAt:Number(job.target?.lastRetargetAt)||0
       }:null,
       daoTri:{reason:daoState.reason,attempts:daoState.attempts,doneToday:daoState.doneDay===daoDayKey(),step:job?.type==='daotri'?job.step:null,luotCon:job?.type==='daotri'?daoData().remaining:null,soLanBam:job?.type==='daotri'?(job.target?.catches||0):0,choServer:job?.type==='daotri'?job.target?.awaiting:null},
-      dinhCao:{reason:dcReason,khungGio:dcWindow(),daVao:dcEntries,thuVao:dcTries,serverMo:dcData().open,
-        cfgMatch:dcData().configMatch,scene:scene(),tang:dcFloor(),ruong:{daNhan:dcTop.claimed,
+      dinhCao:{reason:dcReason,khungGio:dcWindow(),daVao:dcEntries,thuVao:dcTries,serverMo:dcSt.open,
+        cfgMatch:dcSt.configMatch,scene:scene(),tang:dcFloor(),ruong:{daNhan:dcTop.claimed,
         soLanThu:dcTop.tries,npcId:dcTop.npcId,lyDo:dcTop.reason}},
       tuLa:{reason:tuLaReason,khungGio:tuLaWindow(),daVao:tuLaJoined,thuVao:tuLaTries,serverMo:tuLaData().opened,scene:scene(),doneToday:tuLaDoneDay===tuLaDate},
       vinhDu:{reason:vinhReason,khungGio:vinhWindow(),daVao:vinhConfirmed,thuVao:vinhEnterAttempts,coChienDoi:vinhData().hasTeam,serverMo:vinhData().open,scene:scene()},hongHoang:{reason:hongReason,attempts:hongAttempts,slot:hongSlot,doneSlot:hongDoneSlot===hongSlotKey()},
       smelt:!!timer && job?.type==='smelt'?'Auto vẫn BẬT':'-',
       smeltTab:job?.type==='smelt' ? job.target?.sent?.name || '-' : '-',
-      tuyetHoc:{red19:tuyetHocData(false)?.red??false,duNang:tuyetHocData(false)?.can??false,gui:tuyetHocState.requests,capNhat:tuyetHocState.success,loi:tuyetHocState.failed,dangXuLy:job?.type==='tuyethoc'},
+      tuyetHoc:{red19:thSt?.red??false,duNang:thSt?.can??false,gui:tuyetHocState.requests,capNhat:tuyetHocState.success,loi:tuyetHocState.failed,dangXuLy:job?.type==='tuyethoc'},
       ghep:{da:composeState.success.stone,daoCu:composeState.success.props,loi:composeState.fail,dangGhep:job?.type==='compose',ack:composeState.watcher},
       smeltBatches:job?.type==='smelt' ? job.target?.batches : 0,
       smeltAckReady:smeltListenersInstalled,
@@ -5601,7 +5641,7 @@ __esmLocal271=reset;
       due:Object.fromEntries(Object.entries(due).filter(([,v])=>v>now())),
       team:job?.type==='tinhthan'?{...team,members:Number(starRefs()?.model?.teamLength)||0}:null,
       tienDuyen:job?.type==='tienduyen' ? {step:job.step,before:job.target?.before} : null,
-      thuHoThuyTinhJob:job?.type==='crystal'?{step:job.step,doKho:job.target?.difficulty,soNguoi:crystalData()?.members,lanDanh:crystalData()?.m?.curWare,ketQua:job.target?.result}:null,
+      thuHoThuyTinhJob:job?.type==='crystal'?(()=>{const cd=crystalData();return {step:job.step,doKho:job.target?.difficulty,soNguoi:cd?.members,lanDanh:cd?.m?.curWare,ketQua:job.target?.result};})():null,
       thanThuProgress:job?.type==='thanthu' ? Object.keys(job.target?.defeated||{}).length+'/3' : '-',
       thanThuCheck:kvpvViDateTime(Math.max(now(),due.thanthu)),
       bossNhomCheck:kvpvViDateTime(Math.max(now(),due.bossnhom)),
@@ -5618,15 +5658,15 @@ __esmLocal273=status;
     const cry=crystalData();
     const a=smeltData(), e=expData(),td=tienDuyenData(),th=thanThuData(),bn=nhomData(),mh=manData(),yv=yeuData(),star=starRefs();
     const c=vnTime();
-    const hong=hongData();
+    const hong=hongData(),dc=dcData(),tl=tuLaData(),vd=vinhData(),dao=daoData(),thoc=tuyetHocData(false);
     const out={
-      TranhBaDinhCao:C.enableDinhCao?`21:00-21:30; cfg=${dcData().configMatch}; server mở=${dcData().open}; vào=${dcEntries}; thử=${dcTries}`:'đã tắt',
-      TuLaLoiDai:C.enableTuLa?`CN,T2-T5 20:30-20:45; server mở=${tuLaData().opened}; map=${tuLaData().map}; đã thử=${tuLaTries}; đã vào=${tuLaJoined}`:'đã tắt',
-      ChienTruongVinhDu:C.enableVinhDu?`19:45-20:00; cảnh=${scene()}; server mở=${vinhData().open}; Chiến Đội=${vinhData().hasTeam}; đã thử=${vinhEnterAttempts}; đã vào=${vinhConfirmed}`:'đã tắt',
-      DaoNguyenDaoTri:C.enableDaoTri?`19:00-19:30; scene=${scene()}; map=${mapNow()}; trong cảnh=${daoData().inside}; còn bắt=${daoData().remaining}; server mở=${daoData().open}`:'đã tắt',
+      TranhBaDinhCao:C.enableDinhCao?`21:00-21:30; cfg=${dc.configMatch}; server mở=${dc.open}; vào=${dcEntries}; thử=${dcTries}`:'đã tắt',
+      TuLaLoiDai:C.enableTuLa?`CN,T2-T5 20:30-20:45; server mở=${tl.opened}; map=${tl.map}; đã thử=${tuLaTries}; đã vào=${tuLaJoined}`:'đã tắt',
+      ChienTruongVinhDu:C.enableVinhDu?`19:45-20:00; cảnh=${scene()}; server mở=${vd.open}; Chiến Đội=${vd.hasTeam}; đã thử=${vinhEnterAttempts}; đã vào=${vinhConfirmed}`:'đã tắt',
+      DaoNguyenDaoTri:C.enableDaoTri?`19:00-19:30; scene=${scene()}; map=${mapNow()}; trong cảnh=${dao.inside}; còn bắt=${dao.remaining}; server mở=${dao.open}`:'đã tắt',
       HongHoang:C.enableHongHoang ? `ƯU TIÊN 1; mở=${hong.eventOpen}; lượt=${hong.count}/${hong.max}; map=${hong.map??'?'}; ứng viên=${hong.maps.join(',')||'?'}; Rương Pháp Thuật` : 'đã tắt',
       DungLuyen:a ? `Trang Bị=${a.counts.equip}; Thánh Trang hợp lệ=${smeltEligible(a,'holy').length}; Thần Thú=${a.counts.pet}; phản hồi=${smeltListenersInstalled}` : '?',
-      TuyetHoc:C.enableTuyetHoc?`dấu19=${tuyetHocData(false)?.red??false}; đủ nâng=${tuyetHocData(false)?.can??false}; đã nâng=${tuyetHocState.success}; lỗi=${tuyetHocState.failed}`:'đã tắt',
+      TuyetHoc:C.enableTuyetHoc?`dấu19=${thoc?.red??false}; đủ nâng=${thoc?.can??false}; đã nâng=${tuyetHocState.success}; lỗi=${tuyetHocState.failed}`:'đã tắt',
       GhepDaHon_DaoCu:C.enableCompose?`Đá=${composeState.success.stone}; đạo cụ=${composeState.success.props}; có công thức=${composeCandidates().length}`:'đã tắt',EXP:e?`${e.n} lượt; dấu53=${e.yes}`:'?',
       ThuHoThuyTinh:cry ? `lượt=${cry.remaining}; dấu627=${cry.mark}; độ khó=${cry.difficulty??'?'}; tầng cao nhất=${cry.unlocked??'?'}; đội=${cry.members}/4; tự dựng tháp=${cry.autoTower}` : '?',
       TienDuyen:td?(td.readied ? `${td.remaining}/${td.total} lượt; dấu377=${td.yes}; kết duyên=${td.married}; gộp=${td.merge}` : 'đang tải số lượt'):'?',

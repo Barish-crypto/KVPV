@@ -187,7 +187,7 @@ test('MOVE-RUNNING-GUARD-STATIC', 'REAL-SOURCE', 'movement senders block a secon
   assert.equal(/\.moveTo\(/.test(speedOnlyCombat), false, '09-combat only applies a speed boost');
 
   const modes = src('esm/modules/09-modes.mjs');
-  assert.match(modes, /farStandStill&&!ringRecovery\(\)/, 'standstill blocks native inward waypoints');
+  assert.match(modes, /farStandStill&&!ringRec&&eligibleTarget/, 'standstill blocks native inward waypoints');
   assert.match(modes, /blocked native movement/, 'standstill block is observable');
 });
 
@@ -201,11 +201,10 @@ test('D-08', 'REAL-SOURCE', 'frozen dispatcher surface has no token/revoke/gener
 
 test('DISPATCH-PRUNE-STATIC', 'REAL-SOURCE', 'dispatcher prunes expired candidates before reading previous (P2-8)', () => {
   const text = src('esm/modules/02-scene.mjs');
-  const claim = text.slice(text.indexOf('function claim('), text.indexOf('function forceClaim('));
-  const force = text.slice(text.indexOf('function forceClaim('), text.indexOf('function withdraw('));
-  const pattern = /const at=now\(\),lane=laneFor\(channel\);select\(lane,at\);const previous=/;
-  assert.match(claim, pattern, 'claim prunes before previous');
-  assert.match(force, pattern, 'forceClaim prunes before previous');
+  // claim/forceClaim deduped into claimLane (cleanup 02-scene); the shared
+  // body must still prune expired candidates before reading previous.
+  const body = text.slice(text.indexOf('function claimLane('), text.indexOf('function withdraw('));
+  assert.match(body, /const at=now\(\),lane=laneFor\(channel\);select\(lane,at\);const previous=/, 'claimLane prunes before previous');
 });
 
 test('HOOK-DEDUPE-STATIC', 'REAL-SOURCE', 'TQ focus hooks deduped by identity before push (P3-13)', () => {
@@ -251,7 +250,7 @@ test('TOWER-GOAL-STATIC', 'REAL-SOURCE', 'all far rings stand exactly 305 and 09
   assert.match(scope, /function goalFor\(kind\)\{/, 'goalFor accepts scope kind');
   assert.match(scope, /const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;/, 'single 305 point'); assert.doesNotMatch(scope, /FAR_STANDOFF_GOAL-5/, 'no per-map offset');
   const modes = src('esm/modules/09-modes.mjs');
-  assert.match(modes, /farGoal\(scope\?\.kind,305\)/, 'standstill guard uses scoped 305 goal');
+  assert.match(modes, /farGoal\(kind,305\)/, 'standstill guard uses scoped 305 goal');
 });
 
 test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener and single-shot finish (BUG-11)', () => {
@@ -294,15 +293,12 @@ test('P2-11-STATIC', 'REAL-SOURCE', '81 PvP module removed with the PvP cast sta
 
 test('DISPATCH-CLAIM-CLEANUP-STATIC', 'REAL-SOURCE', 'dispatcher drops only losing newly created candidates (P2-9)', () => {
   const text = src('esm/modules/02-scene.mjs');
-  const claim = text.slice(text.indexOf('function claim('), text.indexOf('function forceClaim('));
-  const force = text.slice(text.indexOf('function forceClaim('), text.indexOf('function withdraw('));
-  for (const [name, body] of [['claim', claim], ['forceClaim', force]]) {
-    assert.match(body, /const won=select\(lane,at\)===sender;/, `${name}: verdict captured`);
-    assert.match(body, /if\(!won&&!previous\)lane\.candidates\.delete\(sender\);/, `${name}: new loser removed`);
-  }
-  assert.match(claim, /return won&&at-lane\.ownerSince>=settleMs;/, 'claim settle gate preserved');
-  assert.match(force, /if\(!won\)return false;/, 'forceClaim losing verdict preserved');
-  assert.match(force, /lane\.ownerSince=at-settleMs;/, 'forceClaim bypass preserved');
+  const body = text.slice(text.indexOf('function claimLane('), text.indexOf('function withdraw('));
+  assert.match(body, /const won=select\(lane,at\)===sender;/, 'verdict captured');
+  assert.match(body, /if\(!won&&!previous\)lane\.candidates\.delete\(sender\);/, 'new loser removed');
+  assert.match(body, /if\(!won\)return false;/, 'losing verdict preserved');
+  assert.match(body, /return at-lane\.ownerSince>=settleMs;/, 'claim settle gate preserved');
+  assert.match(body, /if\(force\)\{lane\.ownerSince=at-settleMs;/, 'forceClaim bypass preserved');
 });
 
 /* ------------------------------------------------------------------ *

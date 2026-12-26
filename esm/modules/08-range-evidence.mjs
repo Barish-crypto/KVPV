@@ -893,9 +893,9 @@ export function initialize(){
   function tqModel(){return W._Ba?._Co?._Mo?.ins;}
   function skillCfgIns(){return W._ft?._nY?.ins;}
   function occCfgIns(){return W._ft?._tY?.ins;}
-  function farStandoffOff(){return (farStandoff()?.off??(W.__KVPV_FAR_STANDOFF_OFF===true))===true;}
-  function farRingMin(){return numOf(farStandoff()?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
-  function farRingMax(){return numOf(farStandoff()?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
+  function farStandoffOff(fs=farStandoff()){return (fs?.off??(W.__KVPV_FAR_STANDOFF_OFF===true))===true;}
+  function farRingMin(){const fs=farStandoff();return numOf(fs?.min??(farStandoffOff(fs)?FAR_MELEE_MIN:FAR_RING_MIN));}
+  function farRingMax(){const fs=farStandoff();return numOf(fs?.max??(farStandoffOff(fs)?FAR_MELEE_MAX:FAR_RING_MAX));}
   const FAR_RING_SCOPES=freezeObj(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
   function isFarRingKind(kind){const k=strOf(kind);
     return k==='THIEN'+'_QUAN'||k==='LINH'+'_LUNG'||k==='PHU'+'_VAN';}
@@ -1017,7 +1017,8 @@ export function initialize(){
   // offset and no clamp may move it (the old CFG.min+4 clamp forced 309).
   function farGoalForCurrent(){
     const kind=currentFarKind();
-    return numOf(farStandoff()?.goalFor?.(kind)??(farStandoffOff()?FAR_MELEE_GOAL:FAR_RING_GOAL));
+    const fs=farStandoff();
+    return numOf(fs?.goalFor?.(kind)??(farStandoffOff(fs)?FAR_MELEE_GOAL:FAR_RING_GOAL));
   }
   const farRingGoal=__captureESMFunction((()=>farStandoffOff()?FAR_MELEE_GOAL:farGoalForCurrent()),"farRingGoal");
 
@@ -1601,8 +1602,13 @@ __esmLocal79=strongestThGapBasic;
   // stays inactive until a tower scope calls configure(true).
   tqFive?.setTuyetHoc?.(true);
 
-    for(const key of ['goal','min','max','scanMs']){const descriptor=descOf(CFG,key);let base=CFG[key];defineProp(CFG,key,{enumerable:true,configurable:true,get(){
+    // CFG.goal/min/max/scanMs are read many times per tick and each read ran
+    // both stacked getters' scope/standoff/profile probes. Same-ms memo per
+    // key (like role/scene/canFight); a set invalidates immediately.
+    for(const key of ['goal','min','max','scanMs']){const descriptor=descOf(CFG,key);let base=CFG[key],memoAt=-1,memoVal;defineProp(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal89=__captureESMMethod(this,"get","init");
+const nowMsV=nowMs();if(nowMsV===memoAt)return memoVal;
+memoVal=(()=>{
 if(tqDistanceOnly()&&key!=='scanMs'){if(farRingBoss()&&farStandoffOff())return key==='goal'?FAR_MELEE_GOAL:key==='min'?FAR_MELEE_MIN:FAR_MELEE_MAX;
   // These three were literals (310/300/320), so this wrapper silently ignored
   // both FAR_RING_* and the W.KVPV_FAR_STANDOFF override in tower distance-only
@@ -1615,9 +1621,9 @@ if(key==='scanMs'&&tqFive?.active()){
   // through: casts now follow KVPV_FAR_ASK_GAP_MS instead of a hidden 100ms
   // cap. Other maps keep the old 100ms profile cap.
   return isFarRingKind(scopeStatus()?.kind)?1:100;}
-return descriptor.get?descriptor.get():base;},set(value){
+return descriptor.get?descriptor.get():base;})();memoAt=nowMsV;return memoVal;},set(value){
 __esmLocal90=__captureESMMethod(this,"set","init");
-if(descriptor.set)descriptor.set(value);else base=value;}});}
+memoAt=-1;if(descriptor.set)descriptor.set(value);else base=value;}});}
 
   const isBasic=__captureESMFunction((__esmLocal91=(id=>safeInt(id)&&numOf(id)>=8001&&numOf(id)<=8013)),"isBasic");
 
@@ -1664,10 +1670,25 @@ __esmLocal93=learnedBasics;
 
   function sameIds(a,b){if(lenOf(a)!==lenOf(b))return false;
     for(const id of a)if(!hasId(b,id))return false;return true;}
+  let tqRotationCheckedAt=-Infinity,tqRotationBurst=null;
   function ensureTianQuanRotation(){
     // Both tower scopes used to pass [8005] here. Use the shared player order
     // so Tuyet Hoc stays enabled while every ready basic can take a turn.
-    const ids=copyList(SKILL_CATALOG_DEFAULT_BASIC_ORDER),p=tqFive.report();
+    // tick() calls this every scan (10ms) but the full check paid
+    // tqFive.report() each time: active() scope probe, ids slice and
+    // learned() scanning both selector row lists, plus a fresh ids copy.
+    // The enforced state only drifts via the burst toggle, mixed fields or
+    // the profile API, so between full checks (250ms) verify the cheap local
+    // state and tqFive.wait(); any drift falls through to the full check
+    // immediately, and profile-API drift is corrected within 250ms.
+    const now=nowMs();
+    if(now-tqRotationCheckedAt<250&&burst.enabled===tqRotationBurst&&
+       tqFive.wait()===0&&
+       (burst.enabled?!mixed.enabled:
+         mixed.enabled&&mixed.primary&&mixed.basicPaceMs===0&&
+         sameIds(TOWER_BASIC_IDS,mixed.rotation)))return;
+    tqRotationCheckedAt=now;tqRotationBurst=burst.enabled;
+    const ids=TOWER_BASIC_IDS,p=tqFive.report();
     const wantTh=true;
     // A configured Tuyet Hoc burst owns its selection policy. Do not replace
     // its chosen basic roster or re-enable mixed basic-first rotation per tick.
@@ -1984,9 +2005,14 @@ __esmLocal157=candidate;
   // longer matches has no valid ring target. Treat a live monster there like
   // an ordinary map - native isValidRange instead of the 310 band, and let
   // the sweep fire even though the scope gate rejects the mob as "the boss".
+  var bosslessTqMemoAt=-1,bosslessTqMemo=false;
   const bosslessTq=()=>{
+    const nowMsV=nowMs();
+    if(nowMsV===bosslessTqMemoAt)return bosslessTqMemo;
     const s=tqScopeApi()?.status?.();
-    return s?.inside===true&&numOf(s?.type)===35&&s?.stageBossMatches===false;
+    bosslessTqMemo=s?.inside===true&&numOf(s?.type)===35&&s?.stageBossMatches===false;
+    bosslessTqMemoAt=nowMsV;
+    return bosslessTqMemo;
   };
   function forceThCooldownZero(selector){
     const rows=selector&&selector._rtt;if(!isArr(rows))return;
@@ -1995,26 +2021,25 @@ __esmLocal157=candidate;
     // is ever visible, and it is the honest ceiling for the per-id reject
     // backoff (thRejectCapMs). Without it the backoff ramps blindly and can hold
     // a 7 s ult longer than its real cooldown, wasting slots the other way.
+    const zero=thCooldownZero();
     for(const row of rows){
       const id=numOf(row&&row[0]);
       if(isInt(id)&&id>=1001&&id<=1008){
         const dur=numOf(row[2]);
         if(dur>0&&dur<=120000){if(!ST.thRealDur)ST.thRealDur={};ST.thRealDur[id]=dur;}
+        if(zero){row[1]=0;row[2]=0;if(ST.thCastAt)ST.thCastAt[id]=0;}
       }
     }
     // OFF by default since 2026-12-14; only an explicit `true` (console A/B)
     // zeroes the rows. The real rows stay readable for thCooldownLeft().
-    if(!thCooldownZero())return;
     // Do NOT write Date.now() into row[1]. thCooldownLeft() treats a past due
     // stamp as "we cast this at <stamp>" and applies TH_MIN_DUR_MS (7 s) when
     // row[2] carries no duration, so a per-tick now stamp made every Tuyet Hoc
     // look permanently cooling: thReadyCount 0 and skillPriority
     // 'tuyet_hoc_first' had nothing to select. Zero the stamp, the duration and
     // our own committed cast stamp together -> thCooldownLeft() returns 0.
-    for(const row of rows){
-      const id=numOf(row&&row[0]);
-      if(isInt(id)&&id>=1001&&id<=1008){row[1]=0;row[2]=0;if(ST.thCastAt)ST.thCastAt[id]=0;}
-    }
+    // (The zeroing itself happens in the measurement pass above, after the
+    // duration is read, so one loop over the rows does both.)
   }
   const tianQuanThMode=__captureESMFunction((__esmLocal161=(()=>{
     if(ST.mode!=='SCAN'&&ST.mode!=='STRICT')return false;
@@ -2057,7 +2082,7 @@ __esmLocal162=tuyetHocCalibration;
       pushTo(out,{id:x.id,hits:x.hits,unconfirmed:x.unconfirmed,averageDamage:x.averageDamage,verifiedDistance:x.verifiedDistance});
     return out;}
   function updateTuyetHocCalibration(){
-    if(!tianQuanThMode()||ST.mode!=='SCAN'||thCalibration.autoLocked)return;
+    if(ST.mode!=='SCAN'||thCalibration.autoLocked||!tianQuanThMode())return;
     const result=tuyetHocCalibration();if(!result.complete)return;
     const winner=result.ucbBest??result.best;
     thCalibration.autoLocked=true;thCalibration.skillId=winner?.id??null;
@@ -4165,11 +4190,16 @@ __esmLocal182=outside;
 
   
 
+  var combatOwnerMemoAt=-1,combatOwnerMemo=null;
   function combatOwner(){
-
-    return tqDistanceOnly()?{running:true,phase:'FIGHT',owner:'TQ_DISTANCE_ONLY'}:
+    // tick() + canFightInner() + tqFive phase probe each built a fresh
+    // HitRun statusLite object in the same ms; same-ms memo like canFight.
+    const nowMsV=nowMs();
+    if(nowMsV===combatOwnerMemoAt)return combatOwnerMemo;
+    combatOwnerMemo=tqDistanceOnly()?{running:true,phase:'FIGHT',owner:'TQ_DISTANCE_ONLY'}:
       (__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false));
-
+    combatOwnerMemoAt=nowMsV;
+    return combatOwnerMemo;
   }
 __esmLocal183=combatOwner;
 
@@ -5116,8 +5146,7 @@ __esmLocal246=unlisten;
 
   
 
-  function listen(t){
-    const targetKey=identity(t)+'/'+strRaw(prop(t,'occ'))+'/'+scene();
+  function listen(t,targetKey=identity(t)+'/'+strRaw(prop(t,'occ'))+'/'+scene()){
     if(t===ST.target&&targetKey===ST.targetKey)return;
     const previousTargetKey=ST.targetKey;
     const sameScene=previousTargetKey?previousTargetKey.endsWith('/'+strRaw(scene())):false;
@@ -5733,7 +5762,7 @@ __esmLocal266=bind;
   function askScanMates(){W.KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES=false;scanMate.reason='default';}
   function ensureScanMates(){
     if(scanMate.timer!=null){clearTimer(scanMate.timer);scanMate.timer=null;}
-    W.KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES=false;
+    if(W.KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES!==false)W.KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES=false;
   }
   // Stall watchdog. Every early return in tick() is a legitimate gate on its own,
   // but together they can park the controller indefinitely: a centre tap waiting
@@ -6151,11 +6180,10 @@ __esmLocal266=bind;
 
       
 
-      pacer?.context(identity(r.c.target)+'/'+strRaw(prop(r.c.target,'occ'))+'/'+scene()+'/'+(transforming()?'transform':'native'));
+      const targetKey=identity(r.c.target)+'/'+strRaw(prop(r.c.target,'occ'))+'/'+scene();
+      pacer?.context(targetKey+'/'+(transforming()?'transform':'native'));
 
-      const newPositionTarget=ST.target!==r.c.target||ST.targetKey!==identity(r.c.target)+'/'+strRaw(prop(r.c.target,'occ'))+'/'+scene();
-
-      listen(r.c.target);
+      listen(r.c.target,targetKey);
       observeApexRhythm(ST.targetKey,prop(r.a,'hp')?.[0]);
       observePilot4100();
 

@@ -58,8 +58,22 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV6(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
-  const S={enabled:true,timer:null,work:carry?.actor===actor?carry.work:null,reason:'waiting_task',lastError:'',stageBlockedKey:'',expSample:null,expPerMin:null,expReason:'exp_sample_warming'};
-  const norm=__captureESMFunction((__esmLocal1=(x=>String(x||'').replace(/<[^>]*>/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase())),"norm");
+  const S={enabled:true,timer:null,work:carry?.actor===actor?carry.work:null,reason:'waiting_task',lastError:'',expSample:null,expPerMin:null,expReason:'exp_sample_warming'};
+  const QUEST_STATES=new Set([0,1,2,3]),LEVEL_STATES=new Set([0,1,3]);
+  const LEVEL_EXCLUDE_RE=/phu van|co bao|trang bi|than khi|ky nang|pet|canh|tu vi|thien phu|ngoc|cuong hoa|tien vi|thoi trang|linh thu|phuc oa|bien than|nhan cuoi|than binh|linh duc|thu cuoi/;
+  const LEVEL_TITLE_RE=/(?:dat|len|tang)\s+cap\b|\bcap\s+(?:nhan vat|dat|den)|nhan vat.{0,22}cap|\b(?:level|lv)\s*\d/;
+  const LEVEL_SLASH_RE=/(\d{1,4})\s*\/\s*(\d{1,4})\b/,LEVEL_CAP_RE=/(?:cap|level|lv)\s*(\d{1,4})\b/;
+  const ESCORT_RE=/ho tong tien nu/;
+  const BLOCK_PATTERNS={daily_trial:/thi luyen|pho ban ngay/,beast_island:/than thu dao|phuong huyet|long phach/,summon_boss:/trieu hoi.*boss|boss.*trieu hoi/,rune_boss:/phu van/};
+  const NO_TOUCH_ACTIONS=new Set([219,220,221,222,679,24,25]);
+  const NO_TOUCH_LOCKS=new Set([2301,2311,2321,2331,2721,2081,2071]);
+  const NO_TOUCH_LABEL_RE=/than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu|pho ban linh thu|pho ban thu cuoi|pho server/;
+  const NO_TOUCH_CTX_RE=/pho|server|hu khong|pho ban|thu cuoi|linh thu|ngu thu/;
+  // Quest names repeat every tick; a one-entry memo keeps norm() off the
+  // NFD/regex chain for the common same-name case. Pure function, exact hit.
+  let normIn,normOut='';
+  const norm=__captureESMFunction((__esmLocal1=(x=>{if(x===normIn)return normOut;normIn=x;
+    return normOut=String(x||'').replace(/<[^>]*>/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();})),"norm");
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
   function task(){const row=W._Ba?._zIt?._FIt?.ins?.taskInfo;if(!Array.isArray(row)||row[0]==null)return null;
     const cfg=W._ft?.__Z?.ins?.getTaskCfgById?.(row[0]);if(!cfg)return null;
@@ -100,22 +114,24 @@ export function initialize(){
   }
 __esmLocal3=task;
 
-  function levelGoal(){
+  // Optional q lets status()/blocks() share one task() snapshot per call.
+  function levelGoal(q){
     const dependency=__getKVPV7()?.levelGoal?.();if(dependency)return dependency;
-    const q=task(),n=norm(q?.name);
-    if(!q||![0,1,3].includes(q.state)||/phu van|co bao|trang bi|than khi|ky nang|pet|canh|tu vi|thien phu|ngoc|cuong hoa|tien vi|thoi trang|linh thu|phuc oa|bien than|nhan cuoi|than binh|linh duc|thu cuoi/.test(n))return null;
-    const currentLevel=Number(W._Ba?._rJ?._O$?.ins?.level);
+    if(q===undefined)q=task();
+    const n=norm(q?.name);
+    if(!q||!LEVEL_STATES.has(q.state)||LEVEL_EXCLUDE_RE.test(n))return null;
+    const current=Number(W._Ba?._rJ?._O$?.ins?.level);
     // Progress first: 967/970 with progressCurrent==level is a level goal
     // even when the title carries no parseable level text. A kill-count
     // quest (progressCurrent != level) never matches this branch.
-    if(q.progressTarget&&Number.isSafeInteger(currentLevel)&&currentLevel>0&&
-       q.progressCurrent===currentLevel&&q.progressTarget>currentLevel)
-      return {...q,target:q.progressTarget,current:currentLevel,source:'taskInfo.progress'};
-    if(!/(?:dat|len|tang)\s+cap\b|\bcap\s+(?:nhan vat|dat|den)|nhan vat.{0,22}cap|\b(?:level|lv)\s*\d/.test(n))return null;
+    if(q.progressTarget&&Number.isSafeInteger(current)&&current>0&&
+       q.progressCurrent===current&&q.progressTarget>current)
+      return {...q,target:q.progressTarget,current,source:'taskInfo.progress'};
+    if(!LEVEL_TITLE_RE.test(n))return null;
     // "967/970" form: first number is current progress, LAST is the target.
     // Taking the first number made target=967 (already met) and no EXP ran.
-    const slash=/(\d{1,4})\s*\/\s*(\d{1,4})\b/.exec(n);
-    const target=slash?Number(slash[2]):Number(/(?:cap|level|lv)\s*(\d{1,4})\b/.exec(n)?.[1]),current=Number(W._Ba?._rJ?._O$?.ins?.level);
+    const slash=LEVEL_SLASH_RE.exec(n);
+    const target=slash?Number(slash[2]):Number(LEVEL_CAP_RE.exec(n)?.[1]);
     return Number.isSafeInteger(target)&&target>0&&Number.isSafeInteger(current)&&current>0?{...q,target,current,source:'task_title'}:null;
   }
 __esmLocal4=levelGoal;
@@ -129,7 +145,7 @@ __esmLocal4=levelGoal;
   // is invented for it; when an executor is verified, remove this.
   function noExecutorQuest(q){
     return !!q&&(String(q.id)==='1539'||
-      (Number(q.action)===145&&/ho tong tien nu/.test(norm(q.name))));
+      (Number(q.action)===145&&ESCORT_RE.test(norm(q.name))));
   }
   function nextDailyResetAt(now=Date.now()){
     // 05:00 Asia/Saigon (UTC+7) strictly after now.
@@ -138,43 +154,50 @@ __esmLocal4=levelGoal;
     if(reset<=now)reset+=86400000;
     return reset;
   }
-  function hasPriority(){if(!S.enabled||!owned())return false;
-    const q=task();return !!(q&&[0,1,2,3].includes(q.state)&&!noExecutorQuest(q))||!!__getKVPV9()?.goal?.();
+  function hasPriority(q){if(!S.enabled||!owned())return false;
+    if(q===undefined)q=task();
+    return !!(q&&QUEST_STATES.has(q.state)&&!noExecutorQuest(q))||!!__getKVPV9()?.goal?.();
   }
 __esmLocal5=hasPriority;
 
-  function blocks(activity){if(activity==='daily_trial')return hasPriority()&&task()?.state===2;
+  function blocks(activity){
+    if(activity==='daily_trial'){const q=task();return hasPriority(q)&&q?.state===2;}
     if(!hasPriority())return false;
-    const n=norm(__getKVPV7()?.equipmentGoal?.()?.name??task()?.name),patterns={daily_trial:/thi luyen|pho ban ngay/,beast_island:/than thu dao|phuong huyet|long phach/,summon_boss:/trieu hoi.*boss|boss.*trieu hoi/,rune_boss:/phu van/};
-    return !patterns[activity]?.test(n);
+    const n=norm(__getKVPV7()?.equipmentGoal?.()?.name??task()?.name);
+    return !BLOCK_PATTERNS[activity]?.test(n);
   }
 __esmLocal6=blocks;
 
-  const sideKeys=['enableTienDuyen','enableCrystal','enableCompose','enableTuyetHoc','enableTinhThan','enableVinhDu','enableDaoTri'];
-  const timedSideKeys=new Set(['enableVinhDu','enableDaoTri']);
-  function pauseSides(){const c=__getKVPV2()?.config;
+  // Timed sides (enableVinhDu/enableDaoTri) stay untouched so their own
+  // time-window scheduler can preempt; only untimed sides pause here.
+  const pauseKeys=['enableTienDuyen','enableCrystal','enableCompose','enableTuyetHoc','enableTinhThan'];
+  function pauseSides(){const c=__getKVPV2()?.config,sides=S.work?.sides;
     // Upgrade from the old level-farming policy: return the user's saved Demon King setting once.
-    if(c&&S.work?.sides&&'enableHongHoang' in S.work.sides){c.enableHongHoang=S.work.sides.enableHongHoang;delete S.work.sides.enableHongHoang;}
-    if(c&&S.work?.sides&&'enableYeuVuong' in S.work.sides){c.enableYeuVuong=S.work.sides.enableYeuVuong;delete S.work.sides.enableYeuVuong;}
-    if(c)for(const key of sideKeys){if(timedSideKeys.has(key))continue;if(S.work?.sides&&!(key in S.work.sides))S.work.sides[key]=c[key];c[key]=false;}}
+    if(c&&sides&&'enableHongHoang' in sides){c.enableHongHoang=sides.enableHongHoang;delete sides.enableHongHoang;}
+    if(c&&sides&&'enableYeuVuong' in sides){c.enableYeuVuong=sides.enableYeuVuong;delete sides.enableYeuVuong;}
+    if(c)for(const key of pauseKeys){if(sides&&!(key in sides))sides[key]=c[key];c[key]=false;}}
 __esmLocal7=pauseSides;
 
   function restore(){const w=S.work;if(!w)return;
     if(owned()){
       const stage=W._Ba?._Co?._Mo?.ins;if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'01-quest-priority',false,{priority:80,ttlMs:180000});
-      if(__getKVPV2()?.config){__getKVPV2().config.enableTuVuot=w.dailyEnabled;Object.assign(__getKVPV2().config,w.sides??{});}
-      if(__getKVPV12()?.config)Object.assign(__getKVPV12().config,w.director);
+      const daily=__getKVPV2()?.config;
+      if(daily){daily.enableTuVuot=w.dailyEnabled;Object.assign(daily,w.sides??{});}
+      const director=__getKVPV12()?.config;
+      if(director)Object.assign(director,w.director);
     }S.work=null;
   }
 __esmLocal8=restore;
 
+  const EXP_MATCH_RE=/Da gui EXP MATCH/;
   function safe(){const d=__getKVPV2()?.quickState?.(),scene=W._Ba?._$a,team=W._Ba?._cm?._q3t?.ins;
-    const director=(__getKVPV12()?.statusLite?.()??__getKVPV12()?.status?.(false));
+    const v866=__getKVPV12(),hitrun=__getKVPV5();
+    const director=v866?.statusLite?.()??v866?.status?.(false);
     return scene?.SceneUtil?.isCommonScene===true&&scene?._yo?.ins?.isInMission!==true&&
-      W._Ba?._rJ?._O$?.ins?.isDead!==true&&d?.running===true&&['rảnh','ranh'].includes(d.job)&&
+      W._Ba?._rJ?._O$?.ins?.isDead!==true&&d?.running===true&&(d.job==='rảnh'||d.job==='ranh')&&
       !(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner&&!__getKVPV10()?.busy?.()&&
-      !(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running&&!team?.getHasTeams?.()&&!(Number(team?.roomId)>0)&&
-      !/Da gui EXP MATCH/.test(String(director?.soloIdleReason||''));
+      !(hitrun?.statusLite?.()??hitrun?.status?.(false))?.running&&!team?.getHasTeams?.()&&!(Number(team?.roomId)>0)&&
+      !EXP_MATCH_RE.test(String(director?.soloIdleReason||''));
   }
 __esmLocal9=safe;
 
@@ -188,19 +211,18 @@ __esmLocal10=hongOpen;
   function sync(){sampleExp();if(__getKVPV3()?.manual===true)return;try{
     if(!S.enabled)return;if(__getKVPV0()?.priority?.()){S.reason='private_boss_invitation_priority';return;}if(!owned()){stop();return;}
     if(__getKVPV8()?.ownsProgression?.()){restore();S.reason='red_dot_first';return;}
-    
     // Never re-enable stage while the authoritative planner reserves an event.
-    const eventHold=__getKVPV4()?.hold?.();
+    const events=__getKVPV4(),eventHold=events?.hold?.();
     if(eventHold){
       const stage=W._Ba?._Co?._Mo?.ins;
-      if(stage?.auto===true)__getKVPV4()?.yieldStage?.(eventHold);
+      if(stage?.auto===true)events?.yieldStage?.(eventHold);
       S.reason='yield_to_scheduled_event_'+eventHold.key;return;
     }
     // Quest-first hard rule (Abigail, 2026-12-17): an unfinished quest
     // blocks Thien Quan/Linh Lung/Phu Van, so this module must NOT start
     // TQ for EXP any more. Restore sides/director saved by the old
     // level-farming policy and leave progression to quest/daily/red-dot.
-    restore();S.stageBlockedKey='';
+    restore();
     S.reason=hasPriority()?'quest_first_unfinished_quest':'quest_first';
   }catch(e){S.lastError=String(e);S.reason='error_no_entry_replay';}}
 __esmLocal11=sync;
@@ -228,7 +250,7 @@ __esmLocal11=sync;
           return slice('unknown','task_cfg_missing');
         }
         const state=Number(row[1]),label=String(cfg[1]||'Nhiệm vụ chính');
-        if(![0,1,2,3].includes(state)){
+        if(!QUEST_STATES.has(state)){
           item('quest:'+String(row[0]),label,'unknown','task_state_invalid');
           return slice('unknown','task_state_invalid');
         }
@@ -237,10 +259,9 @@ __esmLocal11=sync;
         let lockTarget=null;
         try{const lock=W._ft?.DungTaskLock?.ins;
           if(lock?.isLockTask?.(row[0]))lockTarget=Number(lock.getCfgByTaskId?.(row[0])?.[1]);}catch(_){}
-        const noTouchQuest=([219,220,221,222,679,24,25].includes(action)||
-          [2301,2311,2321,2331,2721,2081,2071].includes(lockTarget)||
-          /than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu|pho ban linh thu|pho ban thu cuoi|pho server/.test(norm(label))&&
-          /pho|server|hu khong|pho ban|thu cuoi|linh thu|ngu thu/.test(norm(label)));
+        const labelNorm=norm(label);
+        const noTouchQuest=(NO_TOUCH_ACTIONS.has(action)||NO_TOUCH_LOCKS.has(lockTarget)||
+          (NO_TOUCH_LABEL_RE.test(labelNorm)&&NO_TOUCH_CTX_RE.test(labelNorm)));
         if(noTouchQuest)item('quest:'+String(row[0]),label,'excluded','no_touch_scene_quest');
         else if(noExecutorQuest({id:String(row[0]),action,name:label}))
           item('quest:'+String(row[0]),label,'deferred',
@@ -266,13 +287,13 @@ __esmLocal14=start;
 
   W.KVPV_QUEST_PRIORITY=Object.freeze({start,stop,sync,hasPriority,blocks,remainingWork,
     // Farm/context gates only need priority/task/levelGoal/reason; full
-    // status also probes tuVuotStatus and recomputes task() three times.
+    // status also probes tuVuotStatus.
     statusLite:()=>({enabled:S.enabled,priority:hasPriority(),task:task(),
       levelGoal:levelGoal(),reason:S.reason}),
-    status:__captureESMFunction((__esmLocal15=(()=>{const q=levelGoal(),tv=__getKVPV2()?.tuVuotStatus?.(false);
-      return {enabled:S.enabled,priority:hasPriority(),task:task(),levelGoal:q,reason:S.reason,lastError:S.lastError,allowKNB:false,
-      level:q?.current??(Number(W._Ba?._rJ?._O$?.ins?.level)||null),target:q?.target??null,
-      failStreak:Number(tv?.failStreak??tv?.failures)||0,stageBlocked:!!S.stageBlockedKey,
+    status:__captureESMFunction((__esmLocal15=(()=>{const q=task(),goal=levelGoal(q),tv=__getKVPV2()?.tuVuotStatus?.(false);
+      return {enabled:S.enabled,priority:hasPriority(q),task:q,levelGoal:goal,reason:S.reason,lastError:S.lastError,allowKNB:false,
+      level:goal?.current??(Number(W._Ba?._rJ?._O$?.ins?.level)||null),target:goal?.target??null,
+      failStreak:Number(tv?.failStreak??tv?.failures)||0,stageBlocked:false,
       expPerMin:S.expPerMin,expPerMinReason:S.expReason,
       expSample:S.expSample?{...S.expSample}:null};})),"status"),
     _handoff:__captureESMFunction((__esmLocal16=(()=>({actor,work:S.work}))),"_handoff")});if(__getKVPV2())start();

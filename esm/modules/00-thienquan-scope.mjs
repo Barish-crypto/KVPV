@@ -1,9 +1,9 @@
 /* ===== KVPV SRC =====
- * Xác định map ải thật đang đứng, lưu vào confirmedMap.
+ * Xác định map ải Thiên Quan thật đang đứng, không chỉ quái đang chọn.
  */
 
-export function call_KVPV_TQ_SCOPE_inside(...args){const target=globalThis["KVPV_TQ_SCOPE"];const fn=globalThis["KVPV_TQ_SCOPE"]?.["inside"];if(typeof fn!=='function')throw Error("KVPV_TQ_SCOPE.inside is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_TQ_SCOPE_status(...args){const target=globalThis["KVPV_TQ_SCOPE"];const fn=globalThis["KVPV_TQ_SCOPE"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_TQ_SCOPE.status is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TQ_SCOPE_inside(...args){const target=globalThis.KVPV_TQ_SCOPE;const fn=target?.inside;if(typeof fn!=='function')throw Error("KVPV_TQ_SCOPE.inside is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TQ_SCOPE_status(...args){const target=globalThis.KVPV_TQ_SCOPE;const fn=target?.status;if(typeof fn!=='function')throw Error("KVPV_TQ_SCOPE.status is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -15,111 +15,103 @@ export {__esmLocal0 as local_anonymous_8_1_0};
 export {__esmLocal1 as local_status_1};
 export {__esmLocal2 as local_inside_2};
 export function initialize(){
-
-
-
-
-
-/* Determine the actual stage map, not just the currently selected monster. */
-
 (__captureESMFunction((__esmLocal0=(() => {
-
   const W=window;
+  const PROOF_GRACE_MS=5000;
+  const INSIDE_GRACE_MS=8000;
+  const STICKY_INSIDE_MS=60000;
+  const AGE_CAP_MS=86400000;
 
   let confirmedMap=null;
   let lastStageProof=null;
-  const PROOF_GRACE_MS=5000;
-  // The native mission flag flips between waves while the actor stays on the
-  // same type-35 instance map. Dropping `inside` for those frames stops the
-  // far-ring controller, the 310 keeper and the frozen-stage exit. Latch the
-  // last proven instance map for a short bounded window instead of trusting a
-  // single sample; a real map change invalidates it immediately.
+  // Cờ mission native lật giữa các wave trong khi actor vẫn ở nguyên map
+  // instance type-35. Chốt map instance đã chứng minh trong cửa sổ ngắn có
+  // trần, thay vì tin một mẫu duy nhất; đổi map thật thì mất hiệu lực ngay.
   let insideMap=0,insideAt=0;
-  const INSIDE_GRACE_MS=8000;
 
-  
+  // bosslessTq()/inside() hỏi hàm này trong vòng quét cast, mà quét getRoles
+  // tìm boss ải là phần đắt. Memo 25ms, đổi map vẫn mất hiệu lực qua current.
+  const statusMemo={at:0,current:-1,value:null};
+  const boundedAge=age=>age<0?0:age>AGE_CAP_MS?AGE_CAP_MS:age;
+  const isStageBoss=(role,expectedOcc)=>{
+    if(!role||typeof role!=='object'||role.isValid===false)return false;
+    const prop=role.property;
+    if(Number(prop?.get?.('type'))!==1||Number(prop?.get?.('occ'))!==expectedOcc)return false;
+    const hp=prop?.get?.('hp');
+    return !(Array.isArray(hp)&&Number(hp[0])<=0);
+  };
 
-  // bosslessTq()/inside() probe this in the cast sweep; the getRoles scan
-  // for the stage boss is the expensive part. 25ms memo, map change still
-  // invalidates via current in the cached value check below.
-  let statusMemo={at:0,current:-1,value:null};
   function status(){
     const liveNow=Number(W._C?._Mn?._Cn?.currentID);
     const nowMs=Date.now();
     if(statusMemo.value&&nowMs-statusMemo.at>=0&&nowMs-statusMemo.at<25&&statusMemo.current===liveNow)
       return statusMemo.value;
-    // Freeze: the memo object is handed to every caller for 25ms; one
-    // caller mutating it (st.inside=...) would poison all scope gates.
-    const value=Object.freeze(statusCompute());
-    statusMemo={at:nowMs,current:liveNow,value};
+    // Freeze: object memo được đưa cho mọi caller trong 25ms; một caller sửa
+    // nó (st.inside=...) sẽ làm bẩn mọi cổng scope.
+    const value=Object.freeze(statusCompute(nowMs,liveNow));
+    statusMemo.at=nowMs;
+    statusMemo.current=liveNow;
+    statusMemo.value=value;
     return value;
   }
-  function statusCompute(){try{
 
-    const model=W._Ba?._Co?._Mo?.ins;
-
-    const entry=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-
-    const live=Number(W._C?._Mn?._Cn?.currentID);
-
+  function statusCompute(stamp,live){try{
+    const ba=W._Ba;
+    const sceneRoot=ba?._$a;
+    const yo=sceneRoot?._yo?.ins;
+    const sceneUtil=sceneRoot?.SceneUtil;
+    const model=ba?._Co?._Mo?.ins;
+    const curLv=model?.curLv;
+    const sceneNow=Number(sceneUtil?.curScene);
+    const entry=Number(yo?.intoSce?.[0]);
     const current=Number.isFinite(live)&&live>0?live:entry;
-
-    const stageCfg=W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv);
-
+    const stageIns=W._ft?._h$?.ins;
+    const stageCfg=stageIns?.getCfgByLv?.(curLv);
     const expected=Number(stageCfg?.[0]);
-
     const type=Number(W._ft?._po?.ins?.getCfgById?.(current)?.[7]);
+    const mission=yo?.isInMission===true;
+    const nonCommon=sceneUtil?.isCommonScene!==true;
 
-    const mission=W._Ba?._$a?._yo?.ins?.isInMission===true;
+    // Phiên Thiên Quan thật dùng map chiến đấu type-35 chạy scene 35, dù cfg
+    // ải chỉ về 2011 và cờ mission lật theo wave. Nhận diện instance theo cấu
+    // trúc thay vì whitelist id: map type-35 actor vào thẳng, đang chạy scene 35.
+    const observedStageMap=type===35&&current>0&&Number(sceneUtil?.curScene)===35&&
+      (entry===current||nonCommon);
 
-    // Observed Tian Quan sessions use type-35 combat maps whose scene is 35,
-    // even though the stage cfg points to 2011 and the native mission flag
-    // flips with every wave. This used to be a three-id whitelist
-    // ([2992,2995,2996]); live instances are 2990/2999/1006/1007, so an
-    // unlisted map reported OUTSIDE while the actor stood inside it: the far
-    // ring never fought (empty scene, no cast) and the frozen-stage exit was
-    // skipped (it requires inside). Recognise the instance structurally: a
-    // type-35 map that the actor entered directly and that runs scene 35.
-    const sceneNow=Number(W._Ba?._$a?.SceneUtil?.curScene);
-    const observedStageMap=type===35&&current>0&&sceneNow===35&&(entry===current||W._Ba?._$a?.SceneUtil?.isCommonScene!==true);
-
-    const actor=String(W.__KVPV_OWN_ACTOR_ID||W._Ba?._rJ?._O$?.ins?.actorId||'');
-
+    const nativeActor=ba?._rJ?._O$?.ins?.actorId;
+    const actorNow=String(nativeActor??'');
+    const ownActor=W.__KVPV_OWN_ACTOR_ID;
+    const actor=String(ownActor||nativeActor||'');
+    const owned=actorNow!==''&&actorNow===String(ownActor??'');
     const world=W._C?._Ba?.instance;
-
     const role=world?.getRole?.(Number(actor))??world?.getRole?.(actor);
-
     const target=role?.getComponent?.(W._d?._Yct?._Het)?.target;
-
-    const expectedOcc=Number(stageCfg&&W._ft?._h$?.ins?.occ?.(stageCfg,model?.curLv));
-
-    const targetOcc=Number(target?.property?.get?.('occ'));
-
-    let stageBossMatches=target?.isValid!==false&&Number(target?.property?.get?.('type'))===1&&
-      expectedOcc>0&&targetOcc===expectedOcc;
-    // Also detect the stage Boss on the field when combat.target is null or
-    // temporarily pointing at a wave mob, so the 310 ring is never dropped
-    // while the real Boss is alive on the map.
-    if(!stageBossMatches&&expectedOcc>0&&typeof world?.getRoles==='function'){
+    const expectedOcc=Number(stageCfg&&stageIns?.occ?.(stageCfg,curLv));
+    const targetProp=target?.property;
+    const targetOcc=Number(targetProp?.get?.('occ'));
+    let stageBossMatches=target?.isValid!==false&&
+      Number(targetProp?.get?.('type'))===1&&expectedOcc>0&&targetOcc===expectedOcc;
+    // Tìm boss ải trên sân khi combat.target rỗng hoặc đang chỉ quái wave, để
+    // vòng 305 không bị thả khi boss thật còn sống. Chỉ quét trong ngữ cảnh
+    // mission/type-35: ngoài đó bằng chứng boss không nuôi cổng inside nào,
+    // mà quét getRoles mỗi 25ms trên map thường là chi phí thuần.
+    if(!stageBossMatches&&expectedOcc>0&&(mission||type===35)&&
+       typeof world?.getRoles==='function'){
       try{
         const raw=world.getRoles();
-        const vals=raw?((raw instanceof Map)?Array.from(raw.values()):(Array.isArray(raw)?raw:Object.values(raw))):[];
-        for(const r of vals){
-          if(!r||typeof r!=='object'||r.isValid===false)continue;
-          if(Number(r.property?.get?.('type'))!==1)continue;
-          if(Number(r.property?.get?.('occ'))!==expectedOcc)continue;
-          const hp=r.property?.get?.('hp');
-          if(Array.isArray(hp)&&Number(hp[0])<=0)continue;
-          stageBossMatches=true;break;
+        if(raw instanceof Map){
+          for(const r of raw.values())if(isStageBoss(r,expectedOcc)){stageBossMatches=true;break;}
+        }else if(Array.isArray(raw)){
+          for(const r of raw)if(isStageBoss(r,expectedOcc)){stageBossMatches=true;break;}
+        }else if(raw){
+          for(const key in raw)
+            if(Object.hasOwn(raw,key)&&isStageBoss(raw[key],expectedOcc)){stageBossMatches=true;break;}
         }
       }catch(_){}
     }
 
-    
-
     if(confirmedMap!==current)confirmedMap=null;
-    const actorNow=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
-    const owned=actorNow!==''&&actorNow===String(W.__KVPV_OWN_ACTOR_ID??'');
+
     if(lastStageProof&&(lastStageProof.map!==current||lastStageProof.actor!==actorNow||
        lastStageProof.occ!==expectedOcc||!mission))lastStageProof=null;
     const waveNow=Number(model?.curWare),neededNow=Number(stageCfg?.[2]);
@@ -240,14 +232,13 @@ export function initialize(){
     return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,proof:proven?proof:(stickyInside?'sticky':null),common:commonScene,entryProvenance,pendingFrom:pendingFrom||null,entryTransitioned,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
 
   }catch(e){return {inside:false,error:String(e)};}}
-__esmLocal1=status;
+  __esmLocal1=status;
 
-
-  W.KVPV_TQ_SCOPE=Object.freeze({inside:__captureESMFunction((__esmLocal2=(()=>status().inside)),"inside"),status});
-
+  W.KVPV_TQ_SCOPE=Object.freeze({
+    inside:__captureESMFunction((__esmLocal2=(()=>status().inside)),"inside"),
+    status,
+  });
 })),""))();
-
-
 }
 export {getKVPV_TQ_SCOPE} from '../api.mjs';
 export const api=Object.freeze({

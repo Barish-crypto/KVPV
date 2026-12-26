@@ -44,6 +44,11 @@ export function initialize(){
  const W=window,old=__getKVPV0();old?.stop?.();
  W.KVPV_COMBAT_VISUAL?.stop?.();
  const actor=String(W.__KVPV_OWN_ACTOR_ID??'');
+ // Native actorId/source arrive as number or string; precompute both forms
+ // so hot ownership checks compare directly instead of String() per call.
+ // actorIdNum is NaN unless actor is the canonical decimal of actorNum, so
+ // a numeric id matches exactly when String(id)===actor would have.
+ const actorNum=Number(actor),actorIdNum=String(actorNum)===actor?actorNum:NaN;
  const catalog=W.KVPV_SKILL_CATALOG;
  const ids=catalog?[...catalog.basicIds,...catalog.activeIds]:[8001,8002,8003,8004,8005,8007,8008,8009,8006,1001,1002,1003,1004,1005,1006,1007,1008];
  const S={timer:null,enabled:true,busy:false,checks:0,updatedAt:0,reason:'waiting_role',skills:[],nativeSkills:[],error:''};
@@ -65,39 +70,38 @@ const SERVER_DAMAGE_FLAGS=4|16|32|64|128|256;
 const companionLanes={enabled:true,windowMs:5000,lanes:['pet','fuwa','ride','than_thu'],
   damage:Object.create(null),events:Object.create(null),skills:Object.create(null),lastAt:0,lastLane:'',recent:[]};
 function companionSkillRow(lane,id){
-  const key=String(id),byId=companionLanes.skills[lane]||(companionLanes.skills[lane]=Object.create(null));
-  return byId[key]||(byId[key]={damage:0,events:0,lastAt:0});
+  const byId=companionLanes.skills[lane]||(companionLanes.skills[lane]=Object.create(null));
+  return byId[id]||(byId[id]={damage:0,events:0,lastAt:0});
 }
-function companionLaneOf(source,marker,flags){
-  const r=role?.(),id=Number(source),f=Number(flags)||0;
-  const ctxId=key=>Number(r?.property?.get?.(key)?.id)||0;
-  if(id>0&&id===ctxId('petContext'))return 'pet';
-  if(id>0&&id===ctxId('fuwaContext'))return 'fuwa';
-  if((f&4)&&!id)return 'pet';
-  const rideId=ctxId('rideContext');
-  if((id>0&&id===rideId)||(f&16)){
-    const skill=Math.floor(Number(marker)/10000);
+function contextId(roleObj,key){return Number(roleObj?.property?.get?.(key)?.id)||0;}
+// sourceId/skill/flags arrive already parsed by onServerDamage (the only
+// caller), which needs the same numbers for player-hit verification.
+function companionLaneOf(sourceId,skill,flags){
+  const r=role?.();
+  if(sourceId>0&&sourceId===contextId(r,'petContext'))return 'pet';
+  if(sourceId>0&&sourceId===contextId(r,'fuwaContext'))return 'fuwa';
+  if((flags&4)&&!sourceId)return 'pet';
+  // Ride context lookup only when the flag bit does not already decide it.
+  if((flags&16)||(sourceId>0&&sourceId===contextId(r,'rideContext')))
     return skill>=7701&&skill<=7708?'than_thu':'ride';
-  }
   return null;
 }
-function recordCompanionDamage(source,marker,damage,flags){
+function recordCompanionDamage(sourceId,skill,amount,flags){
   if(!companionLanes.enabled)return;
-  const lane=companionLaneOf(source,marker,flags);
+  const lane=companionLaneOf(sourceId,skill,flags);
   if(!lane)return;
-  const amount=Number(damage),now=Date.now();
+  const now=Date.now();
   if(!Number.isFinite(amount)||amount<=0)return;
   if(!companionLanes.lastAt||now-companionLanes.lastAt>=companionLanes.windowMs){
     for(const key of companionLanes.lanes){
       companionLanes.damage[key]=0;companionLanes.events[key]=0;
       const byId=companionLanes.skills[key];
-      if(byId)for(const row of Object.values(byId)){row.damage=0;row.events=0;}
+      if(byId)for(const id in byId){const row=byId[id];row.damage=0;row.events=0;}
     }
     companionLanes.lastAt=now;
   }
-  companionLanes.damage[lane]=(companionLanes.damage[lane]||0)+amount;
-  companionLanes.events[lane]=(companionLanes.events[lane]||0)+1;
-  const skill=Math.floor(Number(marker)/10000);
+  companionLanes.damage[lane]=Math.min((companionLanes.damage[lane]||0)+Math.min(amount,1e12),1e15);
+  companionLanes.events[lane]=Math.min((companionLanes.events[lane]||0)+1,1e9);
   if(Number.isSafeInteger(skill)&&skill>0){
     const row=companionSkillRow(lane,skill);
     row.damage = Math.min(row.damage + Math.min(amount, 1e12), 1e15);row.events = Math.min(row.events + 1, 1e9);row.lastAt=now;
@@ -109,8 +113,8 @@ function recordCompanionDamage(source,marker,damage,flags){
 function companionSkillStatus(elapsed){
   const out={};
   for(const lane of companionLanes.lanes){
-    const rows={},byId=companionLanes.skills[lane]||Object.create(null);
-    for(const [id,row] of Object.entries(byId)){
+    const rows={},byId=companionLanes.skills[lane]||{};
+    for(const id in byId){const row=byId[id];
       if(row.damage<=0&&row.events<=0)continue;
       rows[id]={damage:row.damage,events:row.events,
         damagePerSec:Math.round(row.damage*1000/elapsed),
@@ -120,8 +124,12 @@ function companionSkillStatus(elapsed){
   }
   return out;
 }
+function companionElapsed(){
+  const now=Date.now();
+  return Math.max(1000,Math.min(companionLanes.windowMs,now-(companionLanes.lastAt||now-companionLanes.windowMs)));
+}
 function companionLaneStatus(){
-  const elapsed=Math.max(1000,Math.min(companionLanes.windowMs,Date.now()-(companionLanes.lastAt||Date.now()-companionLanes.windowMs)));
+  const elapsed=companionElapsed();
   const damagePerSec={},eventsPerSec={};
   for(const lane of companionLanes.lanes){
     damagePerSec[lane]=Math.round((companionLanes.damage[lane]||0)*1000/elapsed);
@@ -135,7 +143,7 @@ function companionLaneStatus(){
 function companionLaneLite(){
   // Pollers (freeze-heal, companion adaptive rate) read only enabled,
   // damagePerSec and per-skill damage; skip the damage/events/recent copies.
-  const elapsed=Math.max(1000,Math.min(companionLanes.windowMs,Date.now()-(companionLanes.lastAt||Date.now()-companionLanes.windowMs)));
+  const elapsed=companionElapsed();
   const damagePerSec={};
   for(const lane of companionLanes.lanes)
     damagePerSec[lane]=Math.round((companionLanes.damage[lane]||0)*1000/elapsed);
@@ -173,14 +181,21 @@ const NON_COMBAT_ANIM=/^(?:stand|idle|run|walk|move|sprint|jump|dead|die|hurt|si
 // freeze between casts. Only other combat effect tweens are accelerated.
 const ACTOR_COMBAT_ANIM=/^(?:attack(?:_\d+(?:_\d+)?)?|skill_\d+|技能攻击)$/i;
 const ANIM_CLASS_CACHE=new Map();
+function ownIns(){
+  const ins=W._Ba?._rJ?._O$?.ins;
+  return actor&&ins&&(ins.actorId===actor||ins.actorId===actorIdNum)?ins:null;
+}
 function visualOwned(){
-  return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&!W.__KVPV_UNIVERSAL_HALTED;
+  const ins=ownIns();
+  return !!ins&&ins.isDead!==true&&!W.__KVPV_UNIVERSAL_HALTED;
 }
 function visualRole(){
   return W._C?._Ba?.instance?.getRole?.(Number(actor))??null;
 }
 function visualEnabled(){
-  return visual.enabled===true&&(Number(visual.factor)>1||Number(visual.actorFactor)>1);
+  // factor/actorFactor are only ever set through normalizeVisualFactor /
+  // configureVisual validation, so they are already numbers here.
+  return visual.enabled===true&&(visual.factor>1||visual.actorFactor>1);
 }
 function visualGetActionTween(original,allowActorCombat=false){
   // Reload: the old wrapper survives on the avatar with a dead closure.
@@ -216,12 +231,12 @@ function visualGetActionTween(original,allowActorCombat=false){
         // casts. Companions keep the full factor because their pose IS their
         // attack, and finishing it early is what releases their next cast.
         const actorCombat=!allowActorCombat&&animClass===2,
-          factor=actorCombat?Number(visual.actorFactor):Number(visual.factor);
-        if(Number.isFinite(factor)&&factor>1){
+          factor=actorCombat?visual.actorFactor:visual.factor;
+        if(factor>1){
           const before=Number(args[2]??1);
           if(Number.isFinite(before)&&before>0){
             args[2]=Math.min(factor,before*factor);
-            visual.applied = Math.min(visual.applied + 1, 1e9);visual.lastAction=name;visual.lastSkill=Number(visual.currentSkill)||null;
+            visual.applied = Math.min(visual.applied + 1, 1e9);visual.lastAction=name;visual.lastSkill=visual.currentSkill; // already number|null (castWithVerify)
             if(actorCombat)visual.actorApplied = Math.min(visual.actorApplied + 1, 1e9);
             if(visual.observed.length<24&&!visual.observed.includes(name))visual.observed.push(name);
           }
@@ -253,7 +268,9 @@ function releaseCompanionHook(avatar,hook){
   visual.mateHooks.delete(avatar);
 }
 function releaseCompanionHooks(){
-  for(const [avatar,hook] of [...visual.mateHooks])releaseCompanionHook(avatar,hook);
+  // Deleting the current entry during Map iteration is safe and still
+  // visits every remaining entry; no snapshot spread needed.
+  for(const [avatar,hook] of visual.mateHooks)releaseCompanionHook(avatar,hook);
 }
 function releaseVisualHook(){releasePlayerVisualHook();releaseCompanionHooks();}
 function syncCompanionHooks(role){
@@ -264,7 +281,7 @@ function syncCompanionHooks(role){
     const avatar=ctx?.property?.get?.('avatar')??combat?._Qrt;
     if(avatar&&typeof avatar.getActionTween==='function')wanted.set(avatar,key);
   }
-  for(const [avatar,hook] of [...visual.mateHooks])
+  for(const [avatar,hook] of visual.mateHooks)
     if(!wanted.has(avatar)||avatar.getActionTween!==hook.wrapper)releaseCompanionHook(avatar,hook);
   for(const [avatar,key] of wanted){
     if(avatar===visual.hook?.avatar||visual.mateHooks.has(avatar))continue;
@@ -354,7 +371,7 @@ function configureVisual(config={}){
   if(config.governor!==undefined&&typeof config.governor!=='boolean')throw Error('governor must be boolean');
   let normalized=null;
   if(config.factor!==undefined||config.unlimited!==undefined){
-    const requested=config.unlimited===true?Infinity:(config.factor!==undefined?config.factor:(config.unlimited===false?99:config.factor));
+    const requested=config.unlimited===true?Infinity:(config.factor!==undefined?config.factor:99);
     normalized=normalizeVisualFactor(requested);
   }
   if(config.actorFactor!==undefined){
@@ -375,10 +392,12 @@ function configureVisual(config={}){
   return visualStatus();
 }
 function visualStatus(){
+  const companionKinds=[];
+  for(const hook of visual.mateHooks.values())companionKinds.push(hook.key);
   return {enabled:visual.enabled,factor:visual.factor,requestedFactor:visual.requested,unlimited:visual.unlimited,
     actorFactor:visual.actorFactor,actorApplied:visual.actorApplied,
     cap:VISUAL_MAX_FACTOR,active:visualEnabled(),hookActive:!!visual.hook,
-    companionHooks:visual.mateHooks.size,companionKinds:[...visual.mateHooks.values()].map(hook=>hook.key),
+    companionHooks:visual.mateHooks.size,companionKinds,
     applied:visual.applied,unavailable:visual.unavailable,lastAction:visual.lastAction,
     governor:governorStatus(),
     lastSkill:visual.lastSkill,observedActions:visual.observed.slice(),reason:visual.reason,
@@ -405,13 +424,14 @@ function startVisual(){
 }
 function validChainConfig(config){
   if(!config||typeof config!=='object'||Array.isArray(config))return false;
-  for(const [key,value] of Object.entries(config)){
+  let count=0;
+  for(const [key,value] of Object.entries(config)){count++;
     if(!CHAIN_KEYS.has(key))return false;
     if(key==='strictChain'){if(typeof value!=='boolean')return false;continue;}
     const bounds=key==='chainTimeoutMs'?[100,3000]:key==='chainMaxMisses'?[1,5]:[100,10000];
     if(!Number.isSafeInteger(value)||value<bounds[0]||value>bounds[1])return false;
   }
-  return Object.keys(config).length>0;
+  return count>0;
 }
 function chainFail(token,reason){
   if(!token||chain.pending!==token)return;
@@ -426,7 +446,6 @@ function chainGate(){
   const now=Date.now();
   if(chain.fallbackUntil&&now>=chain.fallbackUntil){chain.fallbackUntil=0;chain.misses=0;chain.lastReason='fallback_expired';}
   if(now<chain.fallbackUntil)return false;
-  
   const token=chain.pending;
   if(!token)return false;
   if(token.serverConfirmed){
@@ -494,18 +513,18 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
    ['honorTarget','KVPV_HONOR_TARGET',[]],
    ['pvpStrongestTeam','KVPV_STRONGEST_TEAM',[]]
  ];
- const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+ const owned=__captureESMFunction((__esmLocal1=(()=>!!ownIns()&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
  const role=__captureESMFunction((__esmLocal2=(()=>{const world=W._C?._Ba?.instance;return world?.getRole?.(Number(actor))??world?.getRole?.(actor);})),"role");
  function detachRole(){
    const bound=rotation.role;rotation.role=null;
-   if(bound){try{bound.off?.(1039,rotation.owner,onNativeCast);}catch(e){rotation.error=String(e?.message??e);}}
+   if(bound){try{bound.off?.(1039,rotation.owner,onNativeCast);}catch(e){rotation.error=String(e?.message??e).slice(0,160);}}
  }
  function attachRole(a){
    if(rotation.role===a)return;
    detachRole();
    if(typeof a?.on!=='function'||typeof a?.off!=='function'){rotation.error='native_cast_event_unavailable';return;}
    try{a.on(1039,rotation.owner,onNativeCast);rotation.role=a;rotation.error='';}
-   catch(e){rotation.error=String(e?.message??e);}
+   catch(e){rotation.error=String(e?.message??e).slice(0,160);}
  }
  const verifyKey=__captureESMFunction((__esmLocal11=(o=>String(o?.property?.get?.('id')??o?.id??''))),"verifyKey");
  function expectCast(skillId,target,meta){
@@ -522,7 +541,7 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
   // damage marker can only be attributed to the newest cast of that same
   // skill/target. No cast, cooldown or hit is changed.
   for(const prev of verify.pending){
-    if(prev===token||prev.canceled||prev.serverHandled||!prev.confirmed||prev.id!==id||
+    if(prev.canceled||prev.serverHandled||!prev.confirmed||prev.id!==id||
        prev.targetKey!==token.targetKey||token.at-prev.at<=100)continue;
     prev.canceled=true;prev.superseded=true;verify.superseded = Math.min(verify.superseded + 1, 1e9);
   }
@@ -554,8 +573,9 @@ function trackCast(skillId,target,call,meta){
   try{return call();}catch(error){cancelCast(token);if(chain.pending===token)chainFail(token,'cast_threw');throw error;}
 }
  function castWithVerify(skillId,target,combat,meta,...args){
-   W.KVPV_TH_POLICY?.record?.(Number(skillId));
-   visual.currentSkill=Number(skillId)||null;
+   const id=Number(skillId);
+   W.KVPV_TH_POLICY?.record?.(id);
+   visual.currentSkill=id||null;
    try{return trackCast(skillId,target,()=>combat?.combat?.(skillId,...args),meta);}
    finally{visual.currentSkill=null;}
  }
@@ -563,8 +583,12 @@ function trackCast(skillId,target,call,meta){
    const id=Number(skillId),now=Date.now(),key=verifyKey(targetId);
    if(!Number.isSafeInteger(id)||id<=0)return;
    let matchCount=0;
+   let hasLive=false; // any unconfirmed token inside TTL (mismatch vs unexpected)
    for(const token of verify.pending){
-     if(token.confirmed||token.canceled||token.id!==id||now-token.at<0||now-token.at>verify.ttlMs||
+     if(token.confirmed||token.canceled)continue;
+     const age=now-token.at;
+     if(age<=verify.ttlMs)hasLive=true;
+     if(token.id!==id||age<0||age>verify.ttlMs||
         (token.targetKey&&key&&token.targetKey!==key))continue;
      token.confirmed=true;token.emissionConfirmed=true;matchCount++;
    }
@@ -573,7 +597,7 @@ function trackCast(skillId,target,call,meta){
      verify.confirmed = Math.min(verify.confirmed + 1, 1e9);verify.byId[id] = Math.min((verify.byId[id] || 0) + 1, 1e9);verify.lastAt=now;verify.lastError='';
     // 1039 emission is the cast ACK: confirm the provisional TH anim hold.
     try{W.KVPV_MAP_SKILL_SWEEP_CASTED?.(id);}catch(_){}
-   }else if(verify.pending.some(token=>!token.confirmed&&!token.canceled&&now-token.at<=verify.ttlMs)){
+   }else if(hasLive){
      verify.mismatch = Math.min(verify.mismatch + 1, 1e9);
    }else verify.unexpected = Math.min(verify.unexpected + 1, 1e9);
    verify.recent.push({at:now,id,targetId:String(targetId??''),matched:matchCount>0,ambiguous:matchCount>1});
@@ -606,32 +630,36 @@ function trackCast(skillId,target,call,meta){
    // confirmed token at the 1s scan made that hit unmatchable
    // (serverUnexpected++, strict chain timed out despite the hit).
    // Pending is push-ordered, so the oldest token decides: nothing expired
-   // means no filter allocation on the 1s scan.
+   // means no work on the 1s scan. Expiry compacts in place (same array,
+   // same order, same expired count) instead of allocating a filter copy.
    if(!verify.pending.length||now-verify.pending[0].at<=verify.ttlMs)return;
-   verify.pending=verify.pending.filter(token=>{
-     if(now-token.at<=verify.ttlMs)return true;
-     if(!token.confirmed&&!token.canceled)verify.expired = Math.min(verify.expired + 1, 1e9);
-     return false;
-   });
+   const pending=verify.pending;
+   let write=0;
+   for(let read=0;read<pending.length;read++){
+     const token=pending[read];
+     if(now-token.at<=verify.ttlMs)pending[write++]=token;
+     else if(!token.confirmed&&!token.canceled)verify.expired = Math.min(verify.expired + 1, 1e9);
+   }
+   pending.length=write;
  }
 
  function onServerDamage(source,marker,damage,flags,receiver){
    if(!S.enabled||!owned())return;
-   recordCompanionDamage(source,marker,damage,flags);
+   const sourceId=Number(source),flagsNum=Number(flags)||0,amount=Number(damage);
+   recordCompanionDamage(sourceId,Math.floor(Number(marker)/10000),amount,flagsNum);
    const now=Date.now();
-  if(String(source)!==actor&&Number(source)!==Number(actor))return;
+  if(source!==actor&&sourceId!==actorNum)return;
   // Client damage-label decoder uses bit 8 for "dodge" (client ~35932).
   // A dodge is still a server verdict for our cast, so feed it to the
   // movement controller as pressure, but never as damage.
-  if((Number(flags)||0)&8){
+  if(flagsNum&8){
     verify.server.dodges = Math.min(verify.server.dodges + 1, 1e9);
-    try{window.KVPV_MOVE_ATTACK?.recordDodge?.();}catch(_){}
+    try{W.KVPV_MOVE_ATTACK?.recordDodge?.();}catch(_){}
   }
-  const amount=Number(damage);
    if(!Number.isFinite(amount)||amount<=0){
      verify.server.filtered = Math.min(verify.server.filtered + 1, 1e9);return;
    }
-   if((Number(flags)||0)&SERVER_DAMAGE_FLAGS){verify.server.filtered = Math.min(verify.server.filtered + 1, 1e9);return;}
+   if(flagsNum&SERVER_DAMAGE_FLAGS){verify.server.filtered = Math.min(verify.server.filtered + 1, 1e9);return;}
    const raw=Number(marker),id=raw/10000;
    if(!Number.isSafeInteger(raw)||raw%10000!==0||!Number.isSafeInteger(id)||id<=0){
      verify.server.filtered = Math.min(verify.server.filtered + 1, 1e9);return;
@@ -639,8 +667,10 @@ function trackCast(skillId,target,call,meta){
    const receiverKey=verifyKey(receiver);
    let first=null,matchCount=0;
    for(const token of verify.pending){
-     if(token.serverHandled||token.canceled||now-token.at<0||now-token.at>verify.ttlMs)continue;
-     const remap=REMAP_SCENES.has(Number(token.scene))&&token.id>=8001&&token.id<=8009&&id===8014;
+     const age=now-token.at;
+     if(token.serverHandled||token.canceled||age<0||age>verify.ttlMs)continue;
+     // token.scene is already number|null from expectCast.
+     const remap=REMAP_SCENES.has(token.scene)&&token.id>=8001&&token.id<=8009&&id===8014;
      if(token.id!==id&&!remap)continue;
      if(token.targetKey&&receiverKey&&token.targetKey!==receiverKey)continue;
      token.serverHandled=true;if(!first)first=token;matchCount++;
@@ -665,18 +695,18 @@ function trackCast(skillId,target,call,meta){
   // Feed the spatial damage map: this is the only authoritative per-cast damage
   // number, so the move-and-attack controller can learn which spot actually
   // produces more damage (and fewer misses) instead of orbiting blindly.
-  try{window.KVPV_MOVE_ATTACK?.recordDamage?.(amount,id);}catch(_){}
+  try{W.KVPV_MOVE_ATTACK?.recordDamage?.(amount,id);}catch(_){}
  }
  function detachHit(){
    const bound=verify.hitWatch.target;verify.hitWatch.target=null;verify.hitWatch.attached=false;
-   if(bound){try{bound.off?.(1012,verify.hitWatch.owner,onServerDamage);}catch(e){verify.lastError=String(e?.message??e);}}
+   if(bound){try{bound.off?.(1012,verify.hitWatch.owner,onServerDamage);}catch(e){verify.lastError=String(e?.message??e).slice(0,160);}}
  }
  function attachHit(target){
    if(!target||verify.hitWatch.target===target)return;
    detachHit();
    if(typeof target.on!=='function'||typeof target.off!=='function')return;
    try{target.on(1012,verify.hitWatch.owner,onServerDamage);verify.hitWatch.target=target;verify.hitWatch.attached=true;}
-   catch(e){verify.lastError=String(e?.message??e);}
+   catch(e){verify.lastError=String(e?.message??e).slice(0,160);}
  }
  function syncHitWatch(){
    if(!S.enabled){detachHit();return;}
@@ -727,27 +757,44 @@ function trackCast(skillId,target,call,meta){
      if(!selectorClass){S.reason='waiting_selector_class';return;}
      const skills=a.getComponent?.(selectorClass);
      if(!skills){S.reason='waiting_skill_component';return;}
-     const rows=[...(skills._rtt??[]),...(skills._wet??[])];
-     // Inventory rebuild (Map + two array maps) ran every 1s scan even when
-     // native rows were identical; signature on id:readyAt skips it.
-     const signature=rows.map(row=>Array.isArray(row)?row[0]+':'+row[1]:'x').join('|');
+     const rtt=skills._rtt??[],wet=skills._wet??[],rowCount=rtt.length+wet.length;
+     // Inventory rebuild ran every 1s scan even when native rows were
+     // identical; signature on id:readyAt skips it. Signature is built in
+     // one pass over _rtt+_wet without spreading/mapping/joining arrays;
+     // the rebuild below is likewise single-pass per list (duplicate id:
+     // last row wins, first insertion order kept, as with the old Map).
+     let signature='';
+     for(let i=0;i<rowCount;i++){
+       const row=i<rtt.length?rtt[i]:wet[i-rtt.length];
+       signature+=(i?'|':'')+(Array.isArray(row)?row[0]+':'+row[1]:'x');
+     }
      if(signature!==scanSignature){
-     const known=new Map(rows.filter(Array.isArray).map(__captureESMFunction((__esmLocal5=(row=>[Number(row[0]),row])),"")));
-     S.nativeSkills=[...known.entries()].filter(([id,row])=>Number.isSafeInteger(id)&&id>0&&Array.isArray(row))
-       .slice(0,128).map(([id,row])=>{const readyAt=Number(row[1]);return {id,nativeReadyAt:Number.isFinite(readyAt)?readyAt:null,
-         estimatedRemainingMs:Number.isFinite(readyAt)?Math.min(Math.max(0,readyAt-Date.now()),86400000):null};});
+     const known=new Map();
+     const addRow=__captureESMFunction((__esmLocal5=(row=>{if(Array.isArray(row))known.set(Number(row[0]),row);})),"");
+     for(const row of rtt)addRow(row);
+     for(const row of wet)addRow(row);
+     const nativeSkills=[],nowMs=Date.now();
+     for(const [id,row] of known){
+       if(nativeSkills.length>=128)break;
+       if(!Number.isSafeInteger(id)||id<=0)continue;
+       const readyAt=Number(row[1]);
+       nativeSkills.push({id,nativeReadyAt:Number.isFinite(readyAt)?readyAt:null,
+         estimatedRemainingMs:Number.isFinite(readyAt)?Math.min(Math.max(0,readyAt-nowMs),86400000):null});
+     }
+     S.nativeSkills=nativeSkills;
      await Promise.resolve();
      if(!S.enabled||!owned())return;
      const now=Date.now();
-     S.skills=ids.map(__captureESMFunction((__esmLocal6=(id=>{const row=known.get(id),readyAt=Number(row?.[1]);
+     const skillRow=__captureESMFunction((__esmLocal6=(id=>{const row=known.get(id),readyAt=Number(row?.[1]);
        return {id,learned:!!row,nativeRowPresent:!!row,
          nativeReadyAt:row&&Number.isFinite(readyAt)?readyAt:null,
          estimatedRemainingMs:row&&Number.isFinite(readyAt)?Math.min(Math.max(0,readyAt-now),86400000):null};
-     })),""));
+     })),"");
+     S.skills=ids.map(skillRow);
      scanSignature=signature;
      }
      S.checks = Math.min(S.checks + 1, 1e9);S.updatedAt=Date.now();S.reason='observed_native_skill_inventory';S.error='';
-   }catch(e){S.error=String(e?.message??e);S.reason='observer_error';}
+   }catch(e){S.error=String(e?.message??e).slice(0,160);S.reason='observer_error';}
    finally{S.busy=false;}
  }
 __esmLocal3=scan;
@@ -755,17 +802,19 @@ __esmLocal3=scan;
  function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV1()?.timers?.clearInterval??W.clearInterval)?.(S.timer);S.timer=null;detachRole();detachHit();}
 __esmLocal7=stop;
 
- function start(){S.enabled=true;if(S.timer===null){const owner=__getKVPV1()?.timers?.setInterval?__getKVPV1().timers:W;const set=owner?.setInterval;if(typeof W.setInterval==='function'&&typeof set==='function')S.timer=set.call(owner,__captureESMFunction((__esmLocal9=(()=>{void scan();})),""),pollMs);else S.reason='waiting_timer_api';}void scan();return status();}
+ function start(){S.enabled=true;if(S.timer===null){const timers=__getKVPV1()?.timers,owner=timers?.setInterval?timers:W;const set=owner?.setInterval;if(typeof W.setInterval==='function'&&typeof set==='function')S.timer=set.call(owner,__captureESMFunction((__esmLocal9=(()=>{void scan();})),""),pollMs);else S.reason='waiting_timer_api';}void scan();return status();}
 __esmLocal8=start;
 
- function status(){return {enabled:S.enabled,actor,observerOnly:true,castsByObserver:0,pollMs,checks:S.checks,updatedAt:S.updatedAt,reason:S.reason,error:S.error,
+ function status(){
+   const maps=[];
+   for(const [key,row] of rotation.byMap)maps.push({mapId:row.mapId,key,casts:row.casts,lastAt:row.lastAt,
+     lastSkill:row.lastSkill,consecutiveSameSkill:row.repeatStreak,skills:{...row.skills}});
+   return {enabled:S.enabled,actor,observerOnly:true,castsByObserver:0,pollMs,checks:S.checks,updatedAt:S.updatedAt,reason:S.reason,error:S.error,
    castVerification:verifyStatus(),companionLanes:companionLaneStatus(),
    skills:S.skills.slice(),nativeSkills:S.nativeSkills.slice(),rotation:{source:'native_actor_event_1039',serverOutcomeProven:false,
      casts:rotation.total,lastAt:rotation.lastAt,lastMap:rotation.lastMap,lastSkill:rotation.lastSkill,
      consecutiveSameSkill:rotation.repeatStreak,eventListenerAttached:!!rotation.role,error:rotation.error,
-     maps:[...rotation.byMap.entries()].map(([key,row])=>({mapId:row.mapId,key,casts:row.casts,lastAt:row.lastAt,
-       lastSkill:row.lastSkill,consecutiveSameSkill:row.repeatStreak,skills:{...row.skills}})),
-     recent:rotation.recent.slice()}};}
+     maps,recent:rotation.recent.slice()}};}
 __esmLocal10=status;
 
  // suiteStatus reads status() from 15 controllers; a monitor polling it
@@ -776,28 +825,26 @@ __esmLocal10=status;
    const nowMs=Date.now();
    if(!force&&suiteCache&&nowMs-suiteCacheAt>=0&&nowMs-suiteCacheAt<1000)return suiteCache;
    const controllers={};
+   let availableCount=0,errorCount=0;
    for(const [name,key,args] of suiteControllers){
      const controller=W[key],readStatus=controller?.status;
      if(typeof readStatus!=='function'){
        controllers[name]={available:false,status:null};
        continue;
      }
+     availableCount++;
      try{
        controllers[name]={available:true,status:Reflect.apply(readStatus,controller,args),error:null};
      }catch(error){
-       controllers[name]={available:true,status:null,error:String(error?.message??error).slice(0,160)};
+       const message=String(error?.message??error).slice(0,160);
+       if(message)errorCount++;
+       controllers[name]={available:true,status:null,error:message};
      }
    }
-   const results=Object.values(controllers);
-   let availableCount=0,errorCount=0;
-   for(const result of results){
-     if(result.available)availableCount++;
-     if(typeof result.error==='string'&&result.error.length>0)errorCount++;
-   }
    suiteCache={checkedAt:Date.now(),observer:status(),summary:{
-     controllerCount:results.length,
+     controllerCount:suiteControllers.length,
      availableCount,
-     unavailableCount:results.length-availableCount,
+     unavailableCount:suiteControllers.length-availableCount,
      errorCount
    },controllers};
    Object.freeze(suiteCache.summary);Object.freeze(suiteCache);

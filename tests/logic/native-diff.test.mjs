@@ -408,15 +408,15 @@ test('vòng 88: lá cùng mid resolver anh em được che', () => {
     assert.ok(COVERED[p], p);
 });
 
-test('vòng 89: đuôi chưa phủ còn đúng 16 đường/22 lượt', () => {
+test('vòng 89: đuôi chưa phủ còn đúng 18 đường/24 lượt', () => {
   const { scanBotPaths, COVERED } = require('../../scripts/native-diff.cjs');
   const bot = scanBotPaths(modulesDir);
   const tail = [...bot].filter(([p]) => !COVERED[p]);
-  assert.equal(tail.length, 16);
-  assert.equal(tail.reduce((a, [, n]) => a + n, 0), 22);
+  assert.equal(tail.length, 18);
+  assert.equal(tail.reduce((a, [, n]) => a + n, 0), 24);
 });
 
-test('vòng 91: fuzz đổi tên đuôi 16 đường verdict broken/22 lượt', () => {
+test('vòng 91: fuzz đổi tên đuôi 18 đường verdict broken/24 lượt', () => {
   const { analyze, scanBotPaths, COVERED } = require('../../scripts/native-diff.cjs');
   const bot = scanBotPaths(modulesDir);
   const tail = [...bot].filter(([p]) => !COVERED[p]);
@@ -425,7 +425,7 @@ test('vòng 91: fuzz đổi tên đuôi 16 đường verdict broken/22 lượt',
   const newB = tail.map(([p], i) => p.replace(/\._[A-Za-z0-9$]+$/, `._Zz${i}q`) + '.ins').join(' ') + ' ' + anchors;
   const r = analyze(newB, oldB, bot, null);
   assert.equal(r.verdict.level, 'broken');
-  assert.ok(r.verdict.reasons.some(x => x.includes('không resolver/22 lượt')));
+  assert.ok(r.verdict.reasons.some(x => x.includes('không resolver/24 lượt')));
 });
 
 test('vòng 93: drift tăng dần driftScore/verdict chuyển trạng thái đơn điệu', () => {
@@ -557,7 +557,7 @@ test('vòng 113: TAIL_RISK khớp refs thật của đuôi', () => {
   const { scanBotPaths, TAIL_RISK } = require('../../scripts/native-diff.cjs');
   const bot = scanBotPaths(modulesDir);
   for (const [p, refs] of Object.entries(TAIL_RISK)) assert.equal(bot.get(p), refs, p);
-  assert.equal(Object.values(TAIL_RISK).reduce((a, b) => a + b, 0), 22);
+  assert.equal(Object.values(TAIL_RISK).reduce((a, b) => a + b, 0), 24);
 });
 
 test('vòng 114: ANCHOR_GROUPS phủ đủ 26 anchor không trùng', () => {
@@ -677,7 +677,7 @@ test('vòng 131: leaf segment dài 3–4 ký tự', () => {
   const c = {};
   for (const p of scanBotPaths(modulesDir).keys()) {
     const leaf = p.split('.').at(-1); c[leaf.length] = (c[leaf.length] || 0) + 1; }
-  assert.deepEqual(c, { 3: 96, 4: 239 });
+  assert.deepEqual(c, { 3: 98, 4: 239 });
 });
 
 test('vòng 132: đường chứa $ segment', () => {
@@ -753,10 +753,10 @@ test('vòng 152: bare hiếm nhất 4 lần vẫn là contract', () => {
   assert.equal(Math.min(...Object.values(BARE_FREQ)), 4);
 });
 
-test('vòng 153: tình huống đuôi 16 đường rủi ro tổng 22 lượt', () => {
+test('vòng 153: tình huống đuôi 18 đường rủi ro tổng 24 lượt', () => {
   const { TAIL_RISK } = require('../../scripts/native-diff.cjs');
-  assert.equal(Object.keys(TAIL_RISK).length, 16);
-  assert.equal(Object.values(TAIL_RISK).reduce((a, b) => a + b, 0), 22);
+  assert.equal(Object.keys(TAIL_RISK).length, 18);
+  assert.equal(Object.values(TAIL_RISK).reduce((a, b) => a + b, 0), 24);
 });
 
 test('vòng 154: TAIL_REASONS khớp TAIL_RISK keys', () => {
@@ -975,9 +975,9 @@ test('vòng 198: TAIL_RISK keys unique', () => {
   assert.equal(new Set(k).size, k.length);
 });
 
-test('vòng 199: COVERED + TAIL = 335 đường (census 2026-12-22 lane16)', () => {
+test('vòng 199: COVERED + TAIL = 337 đường (census cleanup 2026-12-26)', () => {
   const { COVERED, TAIL_RISK } = require('../../scripts/native-diff.cjs');
-  assert.equal(Object.keys(COVERED).length + Object.keys(TAIL_RISK).length, 335);
+  assert.equal(Object.keys(COVERED).length + Object.keys(TAIL_RISK).length, 337);
 });
 
 test('vòng 201: COVERED và TAIL không giao nhau', () => {
@@ -1410,14 +1410,14 @@ test('vòng 287: kích thước mảng dữ liệu 26/6/11', () => {
 test('vòng 288: kích thước object dữ liệu', () => {
   const m = require('../../scripts/native-diff.cjs');
   assert.deepEqual(['ANCHOR_FREQ','ANCHOR_GROUPS','BARE_FREQ','COVERED','TAIL_EVIDENCE','TAIL_REASONS','TAIL_RISK']
-    .map(k => Object.keys(m[k]).length), [6,5,11,319,5,16,16]);
+    .map(k => Object.keys(m[k]).length), [6,5,11,319,5,18,18]);
 });
 
-test('vòng 289: tổng phần tử dữ liệu 421', () => {
+test('vòng 289: tổng phần tử dữ liệu 425', () => {
   const m = require('../../scripts/native-diff.cjs');
   const total = Object.values(m).filter(v => typeof v !== 'function')
     .reduce((s,v) => s + (Array.isArray(v) ? v.length : Object.keys(v).length), 0);
-  assert.equal(total, 421);
+  assert.equal(total, 425);
 });
 
 test('vòng 291: COVERED chiếm 319/421 phần tử dữ liệu', () => {
@@ -1435,10 +1435,10 @@ test('vòng 293: ANCHORS 26/102 phần tử ngoài COVERED', () => {
   assert.equal(m.ANCHORS.length, 26);
 });
 
-test('vòng 294: TAIL object tổng 37 phần tử', () => {
+test('vòng 294: TAIL object tổng 41 phần tử', () => {
   const m = require('../../scripts/native-diff.cjs');
   assert.equal(Object.keys(m.TAIL_EVIDENCE).length + Object.keys(m.TAIL_REASONS).length
-     + Object.keys(m.TAIL_RISK).length, 37);
+     + Object.keys(m.TAIL_RISK).length, 41);
 });
 
 test('vòng 295: BARE+AUX tổng 17', () => {
@@ -1457,12 +1457,12 @@ test('vòng 297: GROUPS+FREQ tổng 22', () => {
     + Object.keys(m.BARE_FREQ).length, 22);
 });
 
-test('vòng 298: mảng 43 + object 378 = 421 (integrated census)', () => {
+test('vòng 298: mảng 43 + object 382 = 425 (integrated census)', () => {
   const m = require('../../scripts/native-diff.cjs');
   const arr = Object.values(m).filter(v => Array.isArray(v)).reduce((s,v) => s + v.length, 0);
   const obj = Object.values(m).filter(v => typeof v === 'object' && !Array.isArray(v))
     .reduce((s,v) => s + Object.keys(v).length, 0);
-  assert.deepEqual([arr, obj], [43, 378]);
+  assert.deepEqual([arr, obj], [43, 382]);
 });
 
 test('vòng 299: object ngoài COVERED = 59 (integrated census)', () => {

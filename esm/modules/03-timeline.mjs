@@ -101,6 +101,17 @@ export function initialize(){
 
   const automatic=new Set(Object.keys(config.leadMinutes));
 
+  // Tên cờ cố định: signature là bitmask số nguyên, không cấp phát
+  // mảng/chuỗi mỗi lần occurrences()/shadowPlan() kiểm tra cache.
+  // cfg rỗng/thiếu -> -1, phân biệt với cfg có mặt nhưng mọi cờ tắt.
+  const FLAG_NAMES=Object.values(flags);
+  function flagSignature(cfg){
+    if(!cfg)return -1;
+    let sig=0;
+    for(let i=0;i<FLAG_NAMES.length;i++)if(cfg[FLAG_NAMES[i]]!==false)sig|=1<<i;
+    return sig;
+  }
+
   let registered=[],readiness=null;
 
   const VN_FORMATTER=new Intl.DateTimeFormat('en-GB',{
@@ -115,32 +126,42 @@ export function initialize(){
 
   
 
+  // Tương đương regex ^(?:[01]\d|2[0-3]):[0-5]\d$ nhưng không split/map.
   function parseMinute(t){
-
-    if(!/^(?:[01]\d|2[0-3]):[0-5]\d$/.test(String(t)))return null;
-
-    const [h,m]=t.split(':').map(Number);return h*60+m;
-
+    const s=String(t);
+    if(s.length!==5||s.charCodeAt(2)!==58)return null;
+    const h1=s.charCodeAt(0)-48,h2=s.charCodeAt(1)-48,
+      m1=s.charCodeAt(3)-48,m2=s.charCodeAt(4)-48;
+    if(h1<0||h1>9||h2<0||h2>9||m1<0||m1>5||m2<0||m2>9)return null;
+    const h=h1*10+h2;
+    return h>23?null:h*60+m1*10+m2;
   }
 __esmLocal2=parseMinute;
 
+  // Đọc thẳng formatToParts, không dựng mảng cặp + object trung gian.
+  function readParts(ms){
+    let year,month,day,hour,minute,second;
+    for(const part of VN_FORMATTER.formatToParts(new Date(ms))){
+      switch(part.type){
+        case 'year':year=part.value;break;
+        case 'month':month=part.value;break;
+        case 'day':day=part.value;break;
+        case 'hour':hour=part.value;break;
+        case 'minute':minute=part.value;break;
+        case 'second':second=part.value;break;
+      }
+    }
+    return {year,month,day,hour,minute,second};
+  }
+__esmLocal4=readParts;
 
   function dayAt(ms){
-
-    const p=Object.fromEntries(VN_FORMATTER.formatToParts(new Date(ms)).map(__captureESMFunction((__esmLocal4=(x=>[x.type,x.value])),"")));
-
-    const y=Number(p.year),mo=Number(p.month),d=Number(p.day);
-
+    const p=readParts(ms);
     const minute=Number(p.hour)*60+Number(p.minute);
-
-    const wallDay=Date.UTC(y,mo-1,d);
-
+    const wallDay=Date.UTC(Number(p.year),Number(p.month)-1,Number(p.day));
     return {minute,epochMinute:wallDay/60000+minute+Number(p.second)/60,
-
       date:wallDay,weekday:new Date(wallDay).getUTCDay(),
-
       key:`${p.year}-${p.month}-${p.day}`,hhmm:two(p.hour)+':'+two(p.minute)};
-
   }
 __esmLocal3=dayAt;
 
@@ -154,30 +175,22 @@ __esmLocal3=dayAt;
     const next=[];
 
     for(const item of source){
-
       if(!item||typeof item.key!=='string')continue;
-
+      // Field dùng chung cho mọi slot của item: đọc một lần.
+      const name=String(item.name||item.key),action=item.action||'notice',
+        itemDays=Array.isArray(item.days)?item.days:null,
+        priority=Number(item.priority)||10,unlock=item.unlock||null;
       for(const slot of item.slots||[]){
-
-        const [start,end,...extra]=String(slot).split('-');
-
-        const a=parseMinute(start),b=parseMinute(end);
-
-        if(extra.length||a===null||b===null||a===b)continue;
-
-        next.push({key:item.key,name:String(item.name||item.key),
-
-          from:a,to:b,display:slot,action:item.action||'notice',
-
-          days:Array.isArray(item.days)?item.days.slice():null,
-
-          priority:Number(item.priority)||10,unlock:item.unlock||null});
-
+        const text=String(slot),dash=text.indexOf('-');
+        if(dash<0||text.indexOf('-',dash+1)>=0)continue;
+        const a=parseMinute(text.slice(0,dash)),b=parseMinute(text.slice(dash+1));
+        if(a===null||b===null||a===b)continue;
+        next.push({key:item.key,name,from:a,to:b,display:slot,action,
+          days:itemDays?itemDays.slice():null,priority,unlock});
       }
-
     }
 
-    registered=next;occCache={key:'',value:null};return true;
+    registered=next;occCache.value=null;return true;
 
   }
 __esmLocal5=setSchedule;
@@ -227,52 +240,40 @@ __esmLocal8=isReady;
 
   // conflict() asks reservation() on every scene probe; occurrences only
   // change per second (epochMinute granularity) and per flag toggle.
-  let occCache={key:'',value:null};
+  let occCache={sec:-1,sig:0,len:-1,value:null};
   function occurrences(atMs=Date.now(),cfg=null){
-    const flagSig=cfg?Object.values(flags).map(f=>cfg[f]===false?'0':'1').join(''):'null';
-    const cacheKey=Math.floor(atMs/1000)+'|'+flagSig+'|'+registered.length;
-    if(occCache.key===cacheKey&&occCache.value)return occCache.value;
+    const sec=Math.floor(atMs/1000),sig=flagSignature(cfg);
+    if(occCache.value&&occCache.sec===sec&&occCache.sig===sig&&
+      occCache.len===registered.length)return occCache.value;
 
     const clock=dayAt(atMs),all=[];
 
-    // The -1/0/+1 day offsets depend only on the clock, not on the slot, so
-    // resolve them once. The old inner loop rebuilt the Date twice and the ISO
-    // day string once per slot: 32 registered slots x 3 offsets = 192 Date
-    // constructions and 96 ISO strings per call to produce 3 distinct values.
-    const days=[];
-
-    for(const offset of [-1,0,1]){
-
-      const base=clock.date+offset*86400000;
-
-      const date=new Date(base);
-
-      days.push({base,weekday:date.getUTCDay(),day:date.toISOString().slice(0,10)});
-
-    }
-
-    for(const s of registered){
-
-      if(!enabledFor(s,cfg))continue;
-
-      for(const d of days){
-
-        if(s.days&&!s.days.includes(d.weekday))continue;
-
-        const a=d.base/60000+s.from;
-
-        const b=d.base/60000+s.to+(s.to<s.from?1440:0);
-
-        all.push({...s,start:a,end:b,day:d.day});
-
+    // cfg chưa có/không phải object thì enabledFor tắt mọi slot: khỏi quét.
+    if(cfg&&typeof cfg==='object'){
+      // The -1/0/+1 day offsets depend only on the clock, not on the slot, so
+      // resolve them once instead of rebuilding Date/ISO strings per slot.
+      const days=[];
+      for(const offset of [-1,0,1]){
+        const base=clock.date+offset*86400000,date=new Date(base);
+        days.push({minute:base/60000,weekday:date.getUTCDay(),
+          day:date.toISOString().slice(0,10)});
       }
-
+      for(const s of registered){
+        if(!enabledFor(s,cfg))continue;
+        const span=s.to+(s.to<s.from?1440:0);
+        for(const d of days){
+          if(s.days&&!s.days.includes(d.weekday))continue;
+          all.push({key:s.key,name:s.name,from:s.from,to:s.to,display:s.display,
+            action:s.action,days:s.days,priority:s.priority,unlock:s.unlock,
+            start:d.minute+s.from,end:d.minute+span,day:d.day});
+        }
+      }
+      all.sort(__captureESMFunction((__esmLocal10=((a,b)=>a.start-b.start||a.priority-b.priority||a.key.localeCompare(b.key))),""));
     }
 
-    all.sort(__captureESMFunction((__esmLocal10=((a,b)=>a.start-b.start||a.priority-b.priority||a.key.localeCompare(b.key))),""));
-
-    const value={clock,all};occCache={key:cacheKey,value};return value;
-
+    const value={clock,all};
+    occCache.sec=sec;occCache.sig=sig;occCache.len=registered.length;occCache.value=value;
+    return value;
   }
 __esmLocal9=occurrences;
 
@@ -280,12 +281,19 @@ __esmLocal9=occurrences;
   // Abigail 2026-12-21: planner is a live consumer, bounded: it only
   // reorders ready/active-or-soon events, never creates a sender, and
   // falls back to the old order when its measured EV delta is negative.
+  // shadowPlan cache theo phút nên cùng một object quay lại nhiều probe:
+  // rank Map dựng một lần cho object đó, không dựng lại mỗi reservation().
+  let rankCacheShadow=null,rankCacheMap=null;
   function plannerRank(atMs,cfg){
     if(!config.plannerLive)return null;
     try{
       const shadow=shadowPlan({atMs,flags:cfg});
       if(!shadow||shadow.evDelta<0)return null;
-      return new Map(shadow.plannedOrder.map((key,i)=>[key,i]));
+      if(shadow!==rankCacheShadow){
+        rankCacheShadow=shadow;
+        rankCacheMap=new Map(shadow.plannedOrder.map((key,i)=>[key,i]));
+      }
+      return rankCacheMap;
     }catch(_){return null;}
   }
   function activeAuto({atMs:atMsIn,flags:cfg=null}={}){
@@ -324,20 +332,29 @@ __esmLocal11=activeAuto;
 
   
 
+  const FOR_TASKS=new Set(['long','combat','stage','honghoang']);
   function reservation({atMs:atMsIn,flags:cfg=null,excludeKeys=[],forTask='long'}={}){
-
-    if(!config.enabled||!['long','combat','stage','honghoang'].includes(forTask))return null;
-
+    if(!config.enabled||!FOR_TASKS.has(forTask))return null;
     const atMs=serverNowMs(atMsIn);
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
-
-    const skips=new Set(excludeKeys);
+    const skips=Array.isArray(excludeKeys)&&!excludeKeys.length?null:new Set(excludeKeys);
     const rank=plannerRank(atMs,cfg);
 
-    for(const e of all.slice().sort(__captureESMFunction((__esmLocal16=((a,b)=>{
-
+    // Chỉ event đang mở hoặc sắp mở trong lead (tối đa 30 phút) mới có thể
+    // thắng: lọc trước rồi sort riêng nhóm ứng viên nhỏ đó, thay vì
+    // slice+sort toàn bộ occurrences (kèm localeCompare) mỗi lần probe.
+    // Thứ tự thắng và isReady vẫn xét đúng như cũ trên nhóm này.
+    const candidates=[];
+    for(const e of all){
+      if((skips&&skips.has(e.key))||forTask===e.key)continue;
+      if(n>=e.start&&n<e.end){candidates.push(e);continue;}
+      const until=e.start-n;
+      if(until<=0||until>30)continue;
+      const lead=Math.max(0,Math.min(30,Number(config.leadMinutes[e.key])||0));
+      if(until<=lead)candidates.push(e);
+    }
+    candidates.sort(__captureESMFunction((__esmLocal16=((a,b)=>{
       const activeA=n>=a.start&&n<a.end,activeB=n>=b.start&&n<b.end;
-
       // An event that is already open always beats one that has not opened yet.
       // Between two open events the EVENT_SCHEDULE priority decides; between two
       // upcoming ones the deadline (nearest start) still wins, because missing a
@@ -345,35 +362,15 @@ __esmLocal11=activeAuto;
       return Number(activeB)-Number(activeA)||
         (rank&&activeA===activeB?(rank.get(a.key)??999)-(rank.get(b.key)??999):0)||
         (activeA?a.priority-b.priority:a.start-b.start)||
-
         (activeA?a.end-b.end:0)||a.key.localeCompare(b.key);
-
-    })),""))){
-
-      if(skips.has(e.key) || (forTask===e.key))continue;
-
-      const lead=Math.max(0,Math.min(30,Number(config.leadMinutes[e.key])||0));
-
-      const active=n>=e.start && n<e.end;
-
-      const soon=n<e.start && (e.start-n)<=lead;
-
-      // Never freeze general gameplay for an entire event if entry is unavailable.
-
-      const earlyActive=active;
-
+    })),""));
+    for(const e of candidates){
       // Avoid scanning heavy model/config tables outside the reservation window.
-
-      if((soon||earlyActive)&&isReady(e.key))return {key:e.key,name:e.name,time:e.display,
-
-        phase:soon?'upcoming':'opening',minutesUntil:Math.max(0,e.start-n),
-
+      if(isReady(e.key))return {key:e.key,name:e.name,time:e.display,
+        phase:n<e.start?'upcoming':'opening',minutesUntil:Math.max(0,e.start-n),
         priority:e.priority,day:e.day,reason:'Reserve scene for scheduled event'};
-
     }
-
     return null;
-
   }
 __esmLocal15=reservation;
 
@@ -388,7 +385,7 @@ __esmLocal15=reservation;
   // (priority 1 -> 20, priority 20 -> 1). Coverage is therefore 1 for this
   // owner instead of the round-6 default estimates. Shadow only: the
   // reservation order above remains the live decision.
-  let shadowCache={key:'',value:null};
+  let shadowCache={minute:-1,len:-1,sig:0,value:null};
   // Client has no getServerTime API; _Sa.svrTime (seconds) is the clock.
   let lastServerMs=0;
   function serverNowMs(atMs){
@@ -396,8 +393,9 @@ __esmLocal15=reservation;
     const svr=Number(W._Sa?.svrTime),local=Date.now();
     // Scenario: svrTime jumps backwards (reconnect/resync) or is far
     // from local clock; planner time must stay monotonic and sane.
-    if(!(svr>1e9)||Math.abs(svr*1000-local)>30*86400000)return local;
-    lastServerMs=Math.max(lastServerMs,svr*1000);
+    const svrMs=svr*1000;
+    if(!(svr>1e9)||Math.abs(svrMs-local)>2592000000)return local;
+    lastServerMs=Math.max(lastServerMs,svrMs);
     return lastServerMs;
   }
   let verdictStreak={minute:-1,streak:0,counts:{},evEwma:null};
@@ -437,7 +435,7 @@ __esmLocal15=reservation;
       :{n:1,ewmaMs:duration,at:atMs,maeMs:0,maeN:0});
     if(completionStats.size>128)completionStats.delete(completionStats.keys().next().value);
     saveCompletionStats();
-    shadowCache={key:'',value:null};
+    shadowCache.value=null;
     return true;
   }
   // Round 10 producer: daily remainingWork only reports a timed event
@@ -481,9 +479,9 @@ __esmLocal15=reservation;
     const atMs=serverNowMs(atMsIn);
     const planner=W.KVPV_BOT_MANAGER?.planJobs;
     if(typeof planner!=='function')return null;
-    const flagSig=cfg?Object.values(flags).map(f=>cfg[f]===false?'0':'1').join(''):'null';
-    const cacheKey=Math.floor(atMs/60000)+'|'+registered.length+'|'+flagSig;
-    if(shadowCache.key===cacheKey&&shadowCache.value)return shadowCache.value;
+    const minuteKey=Math.floor(atMs/60000),sig=flagSignature(cfg);
+    if(shadowCache.value&&shadowCache.minute===minuteKey&&
+      shadowCache.len===registered.length&&shadowCache.sig===sig)return shadowCache.value;
     try{observeRemainingWork(__getKVPV0()?.remainingWork?.()?.items,atMs);}catch(_){}
     const {clock,all}=occurrences(atMs,cfg),n=clock.epochMinute;
     const seen=new Set(),jobs=[],events=[];let learnedJobs=0,completionSamples=0,effectiveSamples=0,maeWeighted=0,maeSamples=0,safetyMarginMs=0;
@@ -506,7 +504,7 @@ __esmLocal15=reservation;
     // simulate it sequentially, so the shadow gain is a measured EV delta
     // rather than an assertion. Live reservation remains untouched.
     const jobById=new Map(jobs.map(job=>[job.id,job]));
-    const currentOrder=events.slice().sort((a,b)=>{
+    const currentOrder=events.sort((a,b)=>{
       const activeA=n>=a.start&&n<a.end,activeB=n>=b.start&&n<b.end;
       return Number(activeB)-Number(activeA)||
         (activeA?a.priority-b.priority||a.end-b.end:a.start-b.start||a.priority-b.priority)||
@@ -518,6 +516,7 @@ __esmLocal15=reservation;
       cursor=Math.max(cursor,job.releaseMs)+job.durationMs;
       if(cursor<=job.deadlineMs)currentExpectedValueOnTime+=job.expectedValue;
     }
+    const evDelta=result.expectedValueOnTime-currentExpectedValueOnTime;
     const rank=new Map(plannedOrder.map((id,index)=>[id,index]));
     let inversions=0,firstDivergenceIndex=-1;
     for(let i=0;i<currentOrder.length;i++){
@@ -531,8 +530,8 @@ __esmLocal15=reservation;
     if(effectiveSamples<20)verdictReasons.push('effective_samples<20');
     if(maeSamples<10)verdictReasons.push('mae_samples<10');
     if(forecastMaeMs!==null&&forecastMaeMs>300000)verdictReasons.push('mae>5m');
-    if(result.expectedValueOnTime-currentExpectedValueOnTime<=0)verdictReasons.push('ev_delta<=0');
-    const baseVerdict=(result.expectedValueOnTime-currentExpectedValueOnTime<0||
+    if(evDelta<=0)verdictReasons.push('ev_delta<=0');
+    const baseVerdict=(evDelta<0||
         (forecastMaeMs!==null&&forecastMaeMs>600000))?'investigate'
       :verdictReasons.length===0?'ready_to_discuss_live'
       :(effectiveSamples<20||maeSamples<10)?'collecting':'keep_shadow';
@@ -547,11 +546,10 @@ __esmLocal15=reservation;
         for(const k of Object.keys(counts)){
           counts[k]=Math.floor(counts[k]/2);if(!counts[k])delete counts[k];
         }
-      const evNow=result.expectedValueOnTime-currentExpectedValueOnTime;
       verdictStreak={minute,streak:baseVerdict==='ready_to_discuss_live'
         ?(verdictStreak.minute===minute-1?verdictStreak.streak+1:1):0,counts,
-        evEwma:verdictStreak.evEwma===null?evNow
-          :Math.round(100*(0.8*verdictStreak.evEwma+0.2*evNow))/100};
+        evEwma:verdictStreak.evEwma===null?evDelta
+          :Math.round(100*(0.8*verdictStreak.evEwma+0.2*evDelta))/100};
       try{W.localStorage?.setItem('kvpv.timeline.verdict.v1',
         JSON.stringify(verdictStreak));}catch(_){}
     }
@@ -573,17 +571,17 @@ __esmLocal15=reservation;
       verdict='keep_shadow';verdictReasons.push('ev_avg<=0');
     }
     const summary=('shadow '+verdict+' evDelta='+
-      (result.expectedValueOnTime-currentExpectedValueOnTime)+
+      (evDelta)+
       ' mae='+(forecastMaeMs===null?'na':Math.round(forecastMaeMs/6000)/10+'m')+
       ' eff='+Math.round(effectiveSamples*10)/10+' streak='+readyStreak+' ready='+Math.round(readyRatio*100)+'% lb='+Math.round(readyWilsonLow*100)+'% evAvg='+(verdictStreak.evEwma??0)).slice(0,120);
     const value={jobs:jobs.length,coverage:jobs.length?1:0,verdict,verdictReasons,readyStreak,verdictCounts:{...verdictStreak.counts},readyRatio,readyWilsonLow,evDeltaEwma:verdictStreak.evEwma,summary,
       plannedOrder,currentOrder,
       expectedValueOnTime:result.expectedValueOnTime,
       currentExpectedValueOnTime,
-      evDelta:result.expectedValueOnTime-currentExpectedValueOnTime,
+      evDelta,
       inversions,firstDivergenceIndex,
       lateCount:result.lateCount,exactTiers:result.exactTiers,learnedJobs,completionSamples,effectiveSamples:Math.round(effectiveSamples*100)/100,forecastMaeMs,forecastMaeSamples:maeSamples,safetyMarginMs:Math.round(safetyMarginMs),producer:{pending:pendingStarts.size,learnedTotal:producerLearned,persistedKeys:completionStats.size}};
-    shadowCache={key:cacheKey,value};
+    shadowCache.minute=minuteKey;shadowCache.len=registered.length;shadowCache.sig=sig;shadowCache.value=value;
     return value;
   }
 

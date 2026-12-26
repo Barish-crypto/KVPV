@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/09-combat-engine.mjs', import.meta.url), 'utf8');
 test('combat pushTo helper', () => {
-  assert.equal((src.match(/pushTo\(/g) || []).length, 9);
+  assert.equal((src.match(/pushTo\(/g) || []).length, 10);
 });

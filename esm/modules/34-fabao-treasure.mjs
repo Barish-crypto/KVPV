@@ -114,7 +114,11 @@ export function initialize(){
 
     requests:same?carry.requests:0,confirmed:same?carry.confirmed:0,nextOpen:0,reason:'waiting_goal',registered:false,lastError:''};
 
-  const catalog=new Map([[4,{type:4,panel:113,name:'Pháp Bảo',allowed:__captureESMFunction((__esmLocal1=(()=>need())),"allowed"),itemKnown:__captureESMFunction((__esmLocal2=(id=>(__getKVPV2()?.inspect?.()??[]).some(__captureESMFunction((__esmLocal3=(x=>x.id===id)),""))||W._et?.getTypeById?.(id)===6)),"itemKnown")}]]);
+  const catalog=new Map([[4,{type:4,panel:113,name:'Pháp Bảo',allowed:__captureESMFunction((__esmLocal1=(()=>need())),"allowed"),itemKnown:__captureESMFunction((__esmLocal2=((id,known)=>(known?known.has(id):(__getKVPV2()?.inspect?.()??[]).some(__captureESMFunction((__esmLocal3=(x=>x.id===id)),"")))||W._et?.getTypeById?.(id)===6)),"itemKnown"),
+
+    // inspect() rebuilds the whole Fabao list; warehouse() builds this set once
+    // per call instead of re-inspecting for every warehouse row.
+    knownIds:()=>{const ids=new Set();for(const x of __getKVPV2()?.inspect?.()??[])ids.add(x.id);return ids;}}]]);
 
   const m=__captureESMFunction((__esmLocal4=(()=>W._Ba?._ze?._Ve?.ins)),"m"),bag=__captureESMFunction((__esmLocal5=(()=>W._Ba?._Ic?._aQ?.ins)),"bag"),ui=__captureESMFunction((__esmLocal6=(()=>W._ft?._Y4n?.ins)),"ui");
 
@@ -132,7 +136,7 @@ __esmLocal9=allowed;
 
     key=Number(condition?.[0]),cost=Number(condition?.[1]),count=Number(bag()?.getItemCountById?.(key));
 
-    const free=first===true||first===1,known=[true,false,0,1].includes(first)&&Number.isSafeInteger(key)&&key>0&&Number.isSafeInteger(cost)&&cost>0&&Number.isFinite(count)&&count>=0;
+    const free=first===true||first===1,known=(first===true||first===false||first===0||first===1)&&Number.isSafeInteger(key)&&key>0&&Number.isSafeInteger(cost)&&cost>0&&Number.isFinite(count)&&count>=0;
 
     return {type,ready:known&&model?.isFcOpenByType?.(type)===true&&typeof model?.c_sendXunBao==='function'&&(free||count>=cost),key,cost,count,free};
 
@@ -140,19 +144,32 @@ __esmLocal9=allowed;
 __esmLocal10=draw;
 
 
-  function warehouse(type=4){const rows=bag()?.getItemsByBagType?.(4);
+  function warehouse(type=4){const rows=bag()?.getItemsByBagType?.(4),entry=catalog.get(type);
 
-    return (Array.isArray(rows)?rows:[]).filter(__captureESMFunction((__esmLocal12=(r=>Array.isArray(r)&&r[2]!=null&&Number(r[1])>0&&catalog.get(type)?.itemKnown?.(Number(r[0]))===true)),""));
+    if(!Array.isArray(rows)||typeof entry?.itemKnown!=='function')return [];
+
+    const out=[];let known;
+
+    for(const r of rows){if(!Array.isArray(r)||r[2]==null||!(Number(r[1])>0))continue;
+
+      if(known===undefined)known=entry.knownIds?.()??null;
+
+      if(entry.itemKnown(Number(r[0]),known??undefined)===true)out.push(r);}
+
+    return out;
 
   }
 __esmLocal11=warehouse;
 
 
-  function next(){const list=[...catalog.keys()].filter(allowed);
+  function next(){const list=[];
 
-    for(const type of list)if(warehouse(type).length)return {type,kind:'withdraw'};
+    for(const [type,entry] of catalog)if(entry.allowed?.()===true)list.push(type);
 
-    for(const type of list)if(draw(type).ready)return {type,kind:'draw'};
+    // Carry the rows/draw snapshot so probe() does not rescan the same state.
+    for(const type of list){const rows=warehouse(type);if(rows.length)return {type,kind:'withdraw',rows};}
+
+    for(const type of list){const d=draw(type);if(d.ready)return {type,kind:'draw',draw:d};}
 
     return null;
 
@@ -160,19 +177,21 @@ __esmLocal11=warehouse;
 __esmLocal13=next;
 
 
-  function panel(){const p=ui()?.getPanelById?.(114),Type=W._Ba?._ze?._rui;
+  function panel(){const u=ui(),p=u?.getPanelById?.(114),Type=W._Ba?._ze?._rui;
 
-    return typeof Type==='function'&&p instanceof Type&&ui()?.isOpened?.(114)&&p.parent&&p.visible!==false?p:null;
+    return typeof Type==='function'&&p instanceof Type&&u?.isOpened?.(114)&&p.parent&&p.visible!==false?p:null;
 
   }
 __esmLocal14=panel;
 
 
-  function safe(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;const d=__getKVPV1()?.quickState?.();return owned()&&
+  function safe(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;const d=__getKVPV1()?.quickState?.();if(!owned())return false;
 
-    W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&
+    const ba=W._Ba,scene=W.KVPV?.core?.scene,hit=__getKVPV6();
 
-    (!d?.job||['rảnh','ranh'].includes(d.job))&&!(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner&&!(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.running;
+    return ba?._$a?.SceneUtil?.isCommonScene===true&&ba?._$a?._yo?.ins?.isInMission!==true&&ba?._rJ?._O$?.ins?.isDead!==true&&
+
+    (!d?.job||d.job==='rảnh'||d.job==='ranh')&&!(scene?.statusLite?.()??scene?.status?.())?.owner&&!(hit?.statusLite?.()??hit?.status?.(false))?.running;
 
   }
 __esmLocal15=safe;
@@ -194,9 +213,13 @@ __esmLocal15=safe;
 
       const rows=bag()?.getItemsByBagType?.(4);
 
-      done=Array.isArray(rows)&&p.uids.every(__captureESMFunction((__esmLocal17=(uid=>!rows.some(__captureESMFunction((__esmLocal18=(r=>String(r?.[2])===uid)),"")))),""))&&
+      if(Array.isArray(rows)){const present=new Set(),b=bag();
 
-        Object.entries(p.before).every(__captureESMFunction((__esmLocal19=(([id,n])=>Number(bag()?.getItemCountById?.(Number(id)))>=n+p.amount[id])),""));
+        for(const r of rows)present.add(String(r?.[2]));
+
+        done=p.uids.every(uid=>!present.has(uid))&&
+
+          Object.entries(p.before).every(([id,n])=>Number(b?.getItemCountById?.(Number(id)))>=n+p.amount[id]);}
 
     }
 
@@ -208,21 +231,29 @@ __esmLocal15=safe;
 __esmLocal16=observe;
 
 
-  function signature(rows){return JSON.stringify(rows.map(__captureESMFunction((__esmLocal21=(r=>[r[0],r[1],String(r[2])])),"")));}
+  function signature(rows){let out='[';
+
+    for(let i=0;i<rows.length;i++){const r=rows[i];if(i)out+=',';
+
+      out+='['+(JSON.stringify(r[0])??'null')+','+(JSON.stringify(r[1])??'null')+','+JSON.stringify(String(r[2]))+']';}
+
+    return out+']';}
 __esmLocal20=signature;
 
 
+  const blocked=()=>__getKVPV5()?.busy?.()||__getKVPV4()?.busy?.()||!safe()||__getKVPV0()?.beforeTask?.()===true;
+
   function probe(){if(!S.enabled||!owned())return {ready:false};observe();
 
-    if(S.pending||(__getKVPV5()?.busy?.()||__getKVPV4()?.busy?.())||!safe()||__getKVPV0()?.beforeTask?.()===true)return {ready:false};
+    if(S.pending||blocked())return {ready:false};
 
-    const selected=next();if(!selected)return {ready:false};const {type}=selected,rows=warehouse(type);
+    const selected=next();if(!selected)return {ready:false};const {type}=selected;
 
-    if(rows.length)return {ready:!!panel(),type,kind:'withdraw',signature:type+'/'+signature(rows)};
+    if(selected.kind==='withdraw')return {ready:!!panel(),type,kind:'withdraw',signature:type+'/'+signature(selected.rows)};
 
-    const d=draw(type),panelId=catalog.get(type).panel,p=ui()?.getPanelById?.(panelId);
+    const d=selected.draw,panelId=catalog.get(type).panel,u=ui(),p=u?.getPanelById?.(panelId);
 
-    return {...d,ready:d.ready&&ui()?.isOpened?.(panelId)===true&&p?._Qh===type&&!!p.parent&&p.visible!==false,kind:'draw',signature:JSON.stringify([type,d.key,d.cost,d.count,d.free])};
+    return {...d,ready:d.ready&&u?.isOpened?.(panelId)===true&&p?._Qh===type&&!!p.parent&&p.visible!==false,kind:'draw',signature:JSON.stringify([type,d.key,d.cost,d.count,d.free])};
 
   }
 __esmLocal22=probe;
@@ -234,15 +265,17 @@ __esmLocal22=probe;
 
     if(q.kind==='draw'){
 
-      S.pending={kind:'draw',type:q.type,at:Date.now(),reply:m()?.xbRep,key:q.key,cost:q.cost,count:q.count,free:q.free};S.requests++;
+      const model=m();
+
+      S.pending={kind:'draw',type:q.type,at:Date.now(),reply:model?.xbRep,key:q.key,cost:q.cost,count:q.count,free:q.free};S.requests++;
 
       // Fixed single draw prevents checkbox multipliers and disables buy-shortfall.
 
-      m().c_sendXunBao(0,q.free,false,q.type,false);
+      model.c_sendXunBao(0,q.free,false,q.type,false);
 
     }else{
 
-      const p=panel(),native=W._Ba?._ze?._rui?.prototype?._lWn,rows=warehouse(q.type),before={},amount={};
+      const p=panel(),native=W._Ba?._ze?._rui?.prototype?._lWn,rows=warehouse(q.type),before={},amount={},uids=[],model=m(),b=bag();
 
       if(typeof native!=='function'||p?._lWn!==native)throw Error('Warehouse handler changed');
 
@@ -250,13 +283,13 @@ __esmLocal22=probe;
 
       if(capacity!==true&&capacity!==1)throw Error('Bag cannot receive Phap Bao');
 
-      if(!Array.isArray(m()?.selectArr))throw Error('Warehouse selection unavailable');
+      if(!Array.isArray(model?.selectArr))throw Error('Warehouse selection unavailable');
 
-      for(const r of rows){before[r[0]]=Number(bag().getItemCountById(r[0]));amount[r[0]]=(amount[r[0]]||0)+Number(r[1]);}
+      for(const r of rows){before[r[0]]=Number(b.getItemCountById(r[0]));amount[r[0]]=(amount[r[0]]||0)+Number(r[1]);uids.push(String(r[2]));}
 
-      S.pending={kind:'withdraw',type:q.type,at:Date.now(),uids:rows.map(__captureESMFunction((__esmLocal24=(r=>String(r[2]))),"")),before,amount};S.requests++;
+      S.pending={kind:'withdraw',type:q.type,at:Date.now(),uids,before,amount};S.requests++;
 
-      m().selectArr.length=0;m().selectArr.push(...rows);native.call(p);
+      model.selectArr.length=0;model.selectArr.push(...rows);native.call(p);
 
     }
 
@@ -271,19 +304,19 @@ __esmLocal23=run;
 
     if(!selected){S.reason='no_authorized_free_or_key_work';if(S.ownedPanel&&panel()){ui().close?.(114);S.ownedPanel=false;}return;}
 
-    if((__getKVPV5()?.busy?.()||__getKVPV4()?.busy?.())||!safe()||__getKVPV0()?.beforeTask?.()===true){S.reason='waiting_idle_or_popup';return;}
+    if(blocked()){S.reason='waiting_idle_or_popup';return;}
 
     const {type,kind}=selected;
 
-    if(kind==='withdraw'&&!panel()&&Date.now()>=S.nextOpen){
+    if(kind==='withdraw'&&Date.now()>=S.nextOpen&&!panel()){
 
-      S.nextOpen=Date.now()+5000;if(ui()?.isOpened?.(114)!==true){S.ownedPanel=true;ui()?.open?.(114);}S.reason='opening_equipment_warehouse';return;}
+      S.nextOpen=Date.now()+5000;const u=ui();if(u?.isOpened?.(114)!==true){S.ownedPanel=true;u?.open?.(114);}S.reason='opening_equipment_warehouse';return;}
 
     const panelId=catalog.get(type).panel;
 
-    if(kind==='draw'&&ui()?.isOpened?.(panelId)!==true&&Date.now()>=S.nextOpen){
+    if(kind==='draw'&&Date.now()>=S.nextOpen){const u=ui();
 
-      S.nextOpen=Date.now()+5000;ui()?.open?.(panelId,type);S.reason='opening_treasure_type_'+type;return;
+      if(u?.isOpened?.(panelId)!==true){S.nextOpen=Date.now()+5000;u?.open?.(panelId,type);S.reason='opening_treasure_type_'+type;return;}
 
     }
 
@@ -309,7 +342,13 @@ if(![0,1,2,3].includes(d?.type)||!Number.isSafeInteger(d.panel)||typeof d.allowe
 
     hasAnyWork:__captureESMFunction((__esmLocal30=(()=>S.enabled&&owned()&&(!!S.pending||!!next()))),"hasAnyWork"),_probe:probe,_run:run,
 
-    status:__captureESMFunction((__esmLocal31=(()=>({enabled:S.enabled,actor,reason:S.reason,draw:draw(),warehouse:warehouse().length,pending:S.pending?.kind??null,requests:S.requests,confirmed:S.confirmed,categories:[...catalog.values()].map(__captureESMFunction((__esmLocal32=(d=>({type:d.type,name:d.name,allowed:allowed(d.type),draw:draw(d.type),warehouse:warehouse(d.type).length}))),"")),lastError:S.lastError,allowKNB:false}))),"status"),
+    status:__captureESMFunction((__esmLocal31=(()=>{const categories=[];let main=null;
+
+      for(const d of catalog.values()){const entry={type:d.type,name:d.name,allowed:allowed(d.type),draw:draw(d.type),warehouse:warehouse(d.type).length};
+
+        categories.push(entry);if(d.type===4)main=entry;}
+
+      return {enabled:S.enabled,actor,reason:S.reason,draw:main?main.draw:draw(),warehouse:main?main.warehouse:warehouse().length,pending:S.pending?.kind??null,requests:S.requests,confirmed:S.confirmed,categories,lastError:S.lastError,allowKNB:false};})),"status"),
 
     _handoff:__captureESMFunction((__esmLocal33=(()=>({actor,pending:S.pending,ownedPanel:S.ownedPanel,requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 

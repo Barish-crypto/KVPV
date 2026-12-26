@@ -274,7 +274,8 @@ export function initialize(){
   const W=window,old=__getKVPV0(),carry=old?._handoff?.();
   // A previous live version can stop against a newly reset V8 registry.
   // Ignore only missing module IDs; other teardown errors still abort reload.
-  const missingQueueModule=__captureESMFunction((__esmLocal1=(e=>/Khong tim thay module|Không tìm thấy module|module not found|module does not exist/i.test(String(e?.message??e)))),"missingQueueModule");
+  const missingQueueRe=/Khong tim thay module|Không tìm thấy module|module not found|module does not exist/i,duplicateModuleRe=/Trung module ID|already exists/i;
+  const missingQueueModule=__captureESMFunction((__esmLocal1=(e=>missingQueueRe.test(String(e?.message??e)))),"missingQueueModule");
   try{old?.stop?.('reload');}catch(e){if(!missingQueueModule(e))throw e;}
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
@@ -385,7 +386,7 @@ __esmLocal62=arrayIllusions;
 
       list:__captureESMFunction((__esmLocal70=(m=>fashion?arrayIllusions(m?.fashInfo?.[4]):arm?arrayIllusions(m?.handInfo?.[4]):jewelry?arrayIllusions(m?.hlInfo?.[5]):m?.hhuaLst)),"list"),
 
-      ids:__captureESMFunction((__esmLocal71=(()=>config()?.getShowIds?.()??config()?.getHuanhuaShowIds?.()??[])),"ids"),
+      ids:__captureESMFunction((__esmLocal71=(()=>{const c=config();return c?.getShowIds?.()??c?.getHuanhuaShowIds?.()??[];})),"ids"),
 
       cfg:__captureESMFunction((__esmLocal72=((id,lv)=>jewelry?config()?.getCfgByIdAndLv?.(id,lv):fashion||arm?config()?.getCfgByShowIdAndLevel?.(id,lv):config()?.getHuanhuaCfgByIdAndLev?.(id,lv))),"cfg"),
 
@@ -427,7 +428,7 @@ __esmLocal62=arrayIllusions;
 
         list:__captureESMFunction((__esmLocal88=(m=>formation?(pet?m?.hhuaLst:m?.huanhuaList):arrayIllusions((pet?m?.mgcShow:m?.magicShow)?.[0]))),"list"),
 
-        ids:__captureESMFunction((__esmLocal89=(()=>cfg()?.getShowIds?.()??cfg()?.getHuanhuaShowIds?.()??[])),"ids"),cfg:__captureESMFunction((__esmLocal90=((id,lv)=>formation?cfg()?.getHuanhuaCfgByIdAndLev?.(id,lv):cfg()?.getCfgByIdAndLv?.(id,lv))),"cfg"),
+        ids:__captureESMFunction((__esmLocal89=(()=>{const c=cfg();return c?.getShowIds?.()??c?.getHuanhuaShowIds?.()??[];})),"ids"),cfg:__captureESMFunction((__esmLocal90=((id,lv)=>formation?cfg()?.getHuanhuaCfgByIdAndLev?.(id,lv):cfg()?.getCfgByIdAndLv?.(id,lv))),"cfg"),
 
         rpc:__captureESMFunction((__esmLocal91=(()=>formation?rpc():W._Ba?._ogt?._Cqt?.inst)),"rpc"),method:formation?(pet?'mgcLv':'magicLev'):(pet?'riseMgcShow':'riseRideMgcShow'),scalar:formation});
 
@@ -439,17 +440,21 @@ __esmLocal62=arrayIllusions;
 
   }
 
-  // Automatic progression stays off unless explicitly requested. Keep only
-  // Only red-dot subfeatures are eligible; all base level-up and skill modules stay off.
+  // Automatic progression stays off unless explicitly requested: the
+  // allow-list is empty, so every definition is toggled off and dropped.
+  // Only an explicit per-category allow-list edit may re-enable one.
   const allowedRedPointKeys=new Set([]);
   const queue=__getKVPV10();
+  // Reverse order preserves the toggle-off sequence; compaction below is a
+  // single in-place pass instead of one splice per excluded definition.
   for(let i=definitions.length-1;i>=0;i--){
     const key=String(definitions[i]?.key||'');
-    if(!allowedRedPointKeys.has(key)){
-      try{queue?.toggle?.('appearance_auto_'+key,false);}catch{}
-      definitions.splice(i,1);
-    }
+    if(!allowedRedPointKeys.has(key))try{queue?.toggle?.('appearance_auto_'+key,false);}catch{}
   }
+  if(allowedRedPointKeys.size===0)definitions.length=0;
+  else{let w=0;for(const d of definitions)if(allowedRedPointKeys.has(String(d?.key||'')))definitions[w++]=d;definitions.length=w;}
+  const definitionByKey=new Map();
+  for(const d of definitions)if(!definitionByKey.has(d.key))definitionByKey.set(d.key,d);
   function soulLevel(rows,type){
 
     return Array.isArray(rows)?rows.find(__captureESMFunction((__esmLocal94=(row=>row?.[0]===type)),""))?.[1]??0:undefined;
@@ -458,7 +463,10 @@ __esmLocal62=arrayIllusions;
 __esmLocal93=soulLevel;
 
 
-  function skillRows(d){const m=d.model(),list=d.list(m),rows=Array.isArray(list)?list:(list?.keys??[]).slice(0,100).map(__captureESMFunction((__esmLocal96=(id=>list.get(id))),""));return [...(d.feed&&Array.isArray(m?.feedSkills)?m.feedSkills:[]),...rows].slice(0,100);}
+  function skillRows(d){const m=d.model(),list=d.list(m),mapped=!Array.isArray(list),rows=mapped?(list?.keys??[]).slice(0,100).map(__captureESMFunction((__esmLocal96=(id=>list.get(id))),"")):list,feed=d.feed&&Array.isArray(m?.feedSkills)?m.feedSkills:null;
+    if(!feed?.length)return mapped?rows:rows.slice(0,100);
+    const out=[];for(const row of feed){if(out.length>=100)break;out.push(row);}
+    for(const row of rows){if(out.length>=100)break;out.push(row);}return out;}
 __esmLocal95=skillRows;
 
 
@@ -466,13 +474,17 @@ __esmLocal95=skillRows;
 __esmLocal97=skillLevel;
 
 
-  function skill(d){
+  function skill(d){let methodFn;
 
-    for(const row of skillRows(d)){const id=Number(row?.[0]),level=Number(row?.[1]);
+    for(const row of skillRows(d)){const id=Number(row?.[0]),level=Number(row?.[1]),cost=Number(row?.[2]);
 
-      if(!Number.isSafeInteger(Number(id))||Number(id)<=0||!Number.isSafeInteger(level)||level<0||Number(row?.[2])<=0||!Number.isFinite(Number(row?.[2]))||typeof d.rpc()?.[d.method]!=='function')continue;
+      if(!Number.isSafeInteger(id)||id<=0||!Number.isSafeInteger(level)||level<0||cost<=0||!Number.isFinite(cost))continue;
 
-      return {key:d.key,label:d.label,id:Number(id),level,ready:true,signature:JSON.stringify([id,level,row[2]])};
+      if(methodFn===undefined)methodFn=d.rpc()?.[d.method];
+
+      if(typeof methodFn!=='function')continue;
+
+      return {key:d.key,label:d.label,id,level,ready:true,signature:JSON.stringify([id,level,row[2]])};
 
     }return {key:d.key,label:d.label,ready:false};
 
@@ -484,7 +496,15 @@ __esmLocal99=skill;
 
     if(!list)return {key:d.key,label:d.label,ready:false};
 
-    for(const raw of [...new Set([...(list.keys??[]),...(d.ids?.()??[])])].slice(0,200)){
+    const seen=new Set(),counts=new Map();let scanned=0,svip,methodFn;
+
+    const countOf=rawItem=>{const key=Number(rawItem);let n=counts.get(key);
+
+      if(n===undefined){n=Number(bag?.getItemCountById?.(rawItem));counts.set(key,n);}return n;};
+
+    outer:for(const source of [list.keys??[],d.ids?.()??[]])for(const raw of source){
+
+      if(seen.has(raw))continue;seen.add(raw);if(++scanned>200)break outer;
 
       const id=Number(raw),entry=list.get(raw),level=entry?Number(entry[1]):0;
 
@@ -496,15 +516,17 @@ __esmLocal99=skill;
 
       const costs=d.costs?d.costs(row):row[2];if(!Array.isArray(costs)||!costs.length)continue;
 
-      const cost=costs.find(__captureESMFunction((__esmLocal101=(p=>Number(bag?.getItemCountById?.(p?.[0]))>0)),""))??costs[0];
+      const cost=costs.find(__captureESMFunction((__esmLocal101=(p=>countOf(p?.[0])>0)),""))??costs[0];
 
-      const item=Number(cost?.[0]),need=Number(cost?.[1]),have=Number(bag?.getItemCountById?.(item));
+      const item=Number(cost?.[0]),need=Number(cost?.[1]),have=countOf(item);
 
-      const limit=W._et?.getSvipLimit?.(item),svip=Number(W._Ba?._ke?._Le?.instance?.curSvipLv);
+      if(svip===undefined)svip=Number(W._Ba?._ke?._Le?.instance?.curSvipLv);
+
+      const limit=W._et?.getSvipLimit?.(item);
 
       if(!Number.isSafeInteger(item)||item<=0||!Number.isSafeInteger(need)||need<=0||!Number.isFinite(have)||have<need||
 
-        !Number.isFinite(limit)||!Number.isFinite(svip)||svip<limit||typeof d.rpc()?.[d.method]!=='function')continue;
+        !Number.isFinite(limit)||!Number.isFinite(svip)||svip<limit||typeof (methodFn??=d.rpc()?.[d.method])!=='function')continue;
 
       return {key:d.key,label:d.label,id,level,item,need,have,ready:true,signature:JSON.stringify([id,level,item,need,have])};
 
@@ -514,11 +536,12 @@ __esmLocal99=skill;
 __esmLocal100=illusion;
 
 
-  const owned=__captureESMFunction((__esmLocal102=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+  const owned=__captureESMFunction((__esmLocal102=(()=>{const id=W._Ba?._rJ?._O$?.ins?.actorId;return actor!==''&&(id===actor||String(id??'')===actor)&&!W.__KVPV_UNIVERSAL_HALTED;})),"owned");
 
   function snapshot(d){
-    const redPointKeys=d.redPointKeys??(d.redPointKey===undefined?[]:[d.redPointKey]);
-    if(redPointKeys.length&&!redPointKeys.some(__captureESMFunction((__esmLocal104=(id=>__getKVPV7()?.isActive?.(id)===true||W._Ba?._Ic?._Xo?._Ko?.instance?.getRpKeyState?.(id)===true||W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(id)===true)),"")))return {key:d.key,label:d.label,ready:false,redPoint:false};
+    const redPointKeys=d.redPointKeys??(d.redPointKey===undefined?null:[d.redPointKey]);
+    if(redPointKeys?.length){const redApi=__getKVPV7(),rpA=W._Ba?._Ic?._Xo?._Ko?.instance,rpB=W._Ba?._Xo?._Ko?.instance;
+      if(!redPointKeys.some(__captureESMFunction((__esmLocal104=(id=>redApi?.isActive?.(id)===true||rpA?.getRpKeyState?.(id)===true||rpB?.getRpKeyState?.(id)===true)),"")))return {key:d.key,label:d.label,ready:false,redPoint:false};}
 
     if(d.skill)return skill(d);
 
@@ -532,11 +555,15 @@ __esmLocal100=illusion;
 
     const have=Number(W._Ba?._Ic?._aQ?.ins?.getItemCountById?.(item));
 
+    let actorOk=true;
+    if(d.requireActorLevel){const req=Number(row?.[3]),lvl=Number(W._Ba?._rJ?._O$?.ins?.level);
+      actorOk=Number.isFinite(req)&&Number.isFinite(lvl)&&lvl>=req;}
+
     const ready=raw!=null&&Number.isSafeInteger(level)&&level>=0&&!!row&&!!next&&
 
       Number.isSafeInteger(item)&&item>0&&Number.isSafeInteger(need)&&need>0&&Number.isFinite(have)&&have>=need&&
 
-      typeof d.rpc()?.[d.method]==='function'&&(!d.allowed||d.allowed())&&(!d.requireActorLevel||(Number.isFinite(Number(row?.[3]))&&Number.isFinite(Number(W._Ba?._rJ?._O$?.ins?.level))&&Number(W._Ba._rJ._O$.ins.level)>=Number(row[3])))&&(!d.exp||Number.isFinite(exp)&&exp>=0&&Number(cost?.[2])>0);
+      typeof d.rpc()?.[d.method]==='function'&&(!d.allowed||d.allowed())&&actorOk&&(!d.exp||Number.isFinite(exp)&&exp>=0&&Number(cost?.[2])>0);
 
     return {key:d.key,label:d.label,level,exp,item,need,have,ready,signature:JSON.stringify([d.key,level,exp,item,need,have])};
 
@@ -546,7 +573,7 @@ __esmLocal103=snapshot;
 
   function observe(){if(!S.pending)return;
 
-    const d=definitions.find(__captureESMFunction((__esmLocal106=(x=>x.key===S.pending.key)),"")),level=Number(d?.skill?skillLevel(d,S.pending.id):d?.illusion?d.list(d.model())?.get(S.pending.id)?.[1]:d?.level());
+    const d=definitionByKey.get(S.pending.key),level=Number(d?.skill?skillLevel(d,S.pending.id):d?.illusion?d.list(d.model())?.get(S.pending.id)?.[1]:d?.level());
 
     const exp=d?.exp?Number(d.exp()):null;
 
@@ -558,15 +585,17 @@ __esmLocal103=snapshot;
 __esmLocal105=observe;
 
 
+  const groupBusy=__captureESMFunction((__esmLocal108=(g=>g.pending||g.blocked)),"");
+
   function takeover(){
 
-    const legacy=__getKVPV13(),groups=legacy?.status?.(false)?.groups??[];
+    const legacy=__getKVPV13(),groups=legacy?.status?.(false)?.groups;
 
-    if(groups.some(__captureESMFunction((__esmLocal108=(g=>g.pending||g.blocked)),""))){S.reason='waiting_old_quest_executor_ack';return false;}
+    if(groups?.some(groupBusy)){S.reason='waiting_old_quest_executor_ack';return false;}
 
     const pet=__getKVPV11()?.config;
 
-    if(pet){if(S.savedPet===null){if(__getKVPV6()?.legacyBusy?.()===true||__getKVPV8()?.busy?.()===true){S.reason='waiting_old_pet_feed_ack';return false;}S.savedPet={autoFeed:pet.autoFeed};}pet.autoFeed=false;}
+    if(pet){if(S.savedPet===null){if(__getKVPV6()?.legacyBusy?.()===true||__getKVPV8()?.busy?.()===true){S.reason='waiting_old_pet_feed_ack';return false;}S.savedPet={autoFeed:pet.autoFeed};}if(pet.autoFeed!==false)pet.autoFeed=false;}
 
     const mount=__getKVPV12()?.config;
 
@@ -580,7 +609,7 @@ __esmLocal105=observe;
 
       }
 
-      mount.autoFeed=false;
+      if(mount.autoFeed!==false)mount.autoFeed=false;
 
     }
 
@@ -588,7 +617,7 @@ __esmLocal105=observe;
 
     if(cfg){if(S.saved===null)S.saved={autoWeapon:cfg.autoWeapon,autoWing:cfg.autoWing,autoArm:cfg.autoArm};
 
-      cfg.autoWeapon=false;cfg.autoWing=false;cfg.autoArm=false;}
+      if(cfg.autoWeapon!==false)cfg.autoWeapon=false;if(cfg.autoWing!==false)cfg.autoWing=false;if(cfg.autoArm!==false)cfg.autoArm=false;}
 
     return true;
 
@@ -596,19 +625,21 @@ __esmLocal105=observe;
 __esmLocal107=takeover;
 
 
-  function safe(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+  function safe(){
 
-    const q=__getKVPV3()?.quickState?.(),lease=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
+    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||!owned()||W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
 
-    if(owned()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&q?.running===true&&__getKVPV6()?.independent===true&&
+    const q=__getKVPV3()?.quickState?.(),parallel=__getKVPV6();
 
-      (q.step==='fighting'||__getKVPV6().canDirectDuringPve?.(q)===true))return true;
+    if(q?.running===true&&parallel?.independent===true&&(q.step==='fighting'||parallel.canDirectDuringPve?.(q)===true))return true;
 
-    return owned()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&W._Ba?._$a?.SceneUtil?.isCommonScene===true&&
+    const scene=W.KVPV?.core?.scene,lease=scene?.statusLite?.()??scene?.status?.(),hitrun=__getKVPV5();
 
-      W._Ba?._$a?._yo?.ins?.isInMission!==true&&(!q?.job||['rảnh','ranh'].includes(q.job))&&!lease?.owner&&
+    return W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&
 
-      !(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running&&(__getKVPV6()?.independent===true||
+      (!q?.job||q.job==='rảnh'||q.job==='ranh')&&!lease?.owner&&
+
+      !(hitrun?.statusLite?.()??hitrun?.status?.(false))?.running&&(parallel?.independent===true||
 
       !__getKVPV1()?.status?.()?.busy&&!__getKVPV4()?.status?.()?.pending);
 
@@ -624,7 +655,7 @@ __esmLocal109=safe;
 
     if(S.pending||!safe()||__getKVPV2()?.beforeTask?.()===true||!takeover())return {ready:false};
 
-    const d=definitions.find(__captureESMFunction((__esmLocal111=(x=>x.key===key)),""));return d?snapshot(d):{ready:false};
+    const d=definitionByKey.get(key);return d?snapshot(d):{ready:false};
 
   }
 __esmLocal110=probe;
@@ -634,7 +665,7 @@ __esmLocal110=probe;
 
     const current=probe(key);if(!current.ready||current.signature!==before.signature)throw Error('Upgrade state changed');
 
-    const d=definitions.find(__captureESMFunction((__esmLocal113=(x=>x.key===key)),"")),rpc=d.rpc();
+    const d=definitionByKey.get(key),rpc=d.rpc();
 
     S.pending={key,id:current.id,level:current.level,exp:current.exp,at:Date.now()};S.requests++;S.reason='native_upgrade_sent';
 
@@ -648,13 +679,11 @@ __esmLocal112=run;
 
     if(!S.enabled)return;if(!owned()){stop();return;}
 
-    
+    const yj=W._Ba?._YJ,mount=yj?._bgt?.ins;
 
-    const mount=W._Ba?._YJ?._bgt?.ins;
+    if(!Array.isArray(yj?._WJ?.ins?.feed)&&typeof mount?.getRideInfo==='function'){
 
-    if(!Array.isArray(W._Ba?._YJ?._WJ?.ins?.feed)&&typeof mount?.getRideInfo==='function'&&Date.now()-S.lastMountRefresh>=30000){
-
-      S.lastMountRefresh=Date.now();mount.getRideInfo();
+      const now=Date.now();if(now-S.lastMountRefresh>=30000){S.lastMountRefresh=now;mount.getRideInfo();}
 
     }
 
@@ -672,18 +701,17 @@ __esmLocal114=tick;
 
     // The shared V8 queue may have been replaced or partially registered
     // between builds. Missing IDs are already disabled; continue teardown.
-    for(const d of definitions)try{__getKVPV10()?.toggle?.('appearance_auto_'+d.key,false);}
+    const queue=__getKVPV10();
+    for(const d of definitions)try{queue?.toggle?.('appearance_auto_'+d.key,false);}
       catch(e){if(!missingQueueModule(e))throw e;}
-
-    
 
     if(reason!=='reload'&&!S.pending){
 
-      if(S.saved&&__getKVPV13()?.config)Object.assign(__getKVPV13().config,S.saved);
+      const legacyCfg=S.saved?__getKVPV13()?.config:null;if(legacyCfg)Object.assign(legacyCfg,S.saved);
 
-      if(S.savedMount&&__getKVPV12()?.config)Object.assign(__getKVPV12().config,S.savedMount);
+      const mountCfg=S.savedMount?__getKVPV12()?.config:null;if(mountCfg)Object.assign(mountCfg,S.savedMount);
 
-      if(S.savedPet&&__getKVPV11()?.config)Object.assign(__getKVPV11().config,S.savedPet);
+      const petCfg=S.savedPet?__getKVPV11()?.config:null;if(petCfg)Object.assign(petCfg,S.savedPet);
 
     }
 
@@ -697,9 +725,9 @@ __esmLocal115=stop;
 
     S.enabled=true;
 
-    for(const d of definitions){const id='appearance_auto_'+d.key,redIds=d.redPointKeys??(d.redPointKey===undefined?[]:[d.redPointKey]);
+    for(const d of definitions){const id='appearance_auto_'+d.key,off=levelUpOff.has(d.key),redIds=d.redPointKeys??(d.redPointKey===undefined?[]:[d.redPointKey]);
 
-      try{queue.register({id,name:'Tự tăng cấp '+d.label,kind:'work',verified:true,enabled:!levelUpOff.has(d.key),spend:'materials',
+      try{queue.register({id,name:'Tự tăng cấp '+d.label,kind:'work',verified:true,enabled:!off,spend:'materials',
 
         background:true,directDuringPve:true,redIds,hourlyLimit:60,cooldownMs:2000,
 
@@ -707,9 +735,9 @@ __esmLocal115=stop;
 
         run:__captureESMFunction((__esmLocal118=(before=>__getKVPV0()?._run(d.key,before))),"run")});
 
-      }catch(e){if(!/Trung module ID|already exists/i.test(String(e)))throw e;}
+      }catch(e){if(!duplicateModuleRe.test(String(e)))throw e;}
 
-      queue.toggle(id,!levelUpOff.has(d.key));
+      queue.toggle(id,!off);
 
     }
 

@@ -25,5 +25,5 @@ test('tower and beast status explain themselves in one sentence', () => {
 });
 
 test('beast exposes next boss ETA as the nearest respawn wait', () => {
-  assert.match(beast, /nextBossEtaMs:\(\(\)=>\{const etas=\[bossRespawnWindow\(\)\.remainingMs,longPhachWindow\(\)\.remainingMs\]\.filter\(v=>v>0\);return etas\.length\?Math\.min\(\.\.\.etas\):0;\}\)\(\),/);
+  assert.match(beast, /nextBossEtaMs:br\.remainingMs>0&&lp\.remainingMs>0\?Math\.min\(br\.remainingMs,lp\.remainingMs\):Math\.max\(br\.remainingMs,lp\.remainingMs\),/);
 });

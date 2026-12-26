@@ -71,27 +71,53 @@ export function initialize(){
 
   const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._tYt?._hYt?.inst)),"model"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._tYt?._aYt?.inst)),"rpc");
 
-  const owned=__captureESMFunction((__esmLocal3=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+  const owned=__captureESMFunction((__esmLocal3=(()=>{if(!actor||W.__KVPV_UNIVERSAL_HALTED)return false;
 
-  function ready(){
+    const cur=W._Ba?._rJ?._O$?.ins?.actorId;return cur===actor||String(cur??'')===actor;})),"owned");
 
-    const m=model(),keys=m?._NCt?.keys;if(!Array.isArray(keys))return [];
+  const pendingCopy=__captureESMFunction((__esmLocal6=(()=>S.pending?{...S.pending}:null)),"pendingCopy");
 
-    return keys.map(__captureESMFunction((__esmLocal5=(key=>m.getInfoById?.(key))),"")).filter(__captureESMFunction((__esmLocal6=(r=>Array.isArray(r)&&Number.isSafeInteger(Number(r[0]))&&Number(r[0])>0&&Number(r[1])>0&&Number(r[1])<=1)),""))
+  const dupRegister=/Trung module ID|already exists/i;
 
-      .map(__captureESMFunction((__esmLocal7=(r=>({id:Number(r[0]),state:Number(r[1])}))),""));
+  // Single pass over _NCt.keys, converting id/state once per row. sync()
+  // (500ms) and probe() only need the first claimable row, so firstOnly
+  // stops there instead of building the full list status() reports.
+  function scanReady(firstOnly,m){
+
+    const keys=m?._NCt?.keys;if(!Array.isArray(keys))return firstOnly?null:[];
+
+    const out=firstOnly?null:[],n=keys.length;
+
+    for(let i=0;i<n;i++){if(!(i in keys))continue;
+
+      const r=m.getInfoById?.(keys[i]);if(!Array.isArray(r))continue;
+
+      const rid=Number(r[0]);if(!Number.isSafeInteger(rid)||rid<=0)continue;
+
+      const state=Number(r[1]);if(!(state>0&&state<=1))continue;
+
+      if(firstOnly)return {id:rid,state};out.push({id:rid,state});
+
+    }
+
+    return out;
 
   }
+__esmLocal5=scanReady;
+
+  function ready(m){return scanReady(false,m);}
 __esmLocal4=ready;
 
+  const firstReady=__captureESMFunction((__esmLocal7=(m=>scanReady(true,m))),"firstReady");
 
-  function observe(){if(!S.pending)return;
 
-    const row=model()?.getInfoById?.(S.pending.id);
+  function observe(m){const p=S.pending;if(!p)return;
+
+    const row=m?.getInfoById?.(p.id);
 
     if(Array.isArray(row)&&Number(row[1])>=2){S.confirmed++;S.pending=null;S.reason='server_reward_claimed';}
 
-    else S.reason=Date.now()-S.pending.at>30000?'waiting_reward_ack_no_retry':'waiting_reward_ack';
+    else S.reason=Date.now()-p.at>30000?'waiting_reward_ack_no_retry':'waiting_reward_ack';
 
   }
 __esmLocal8=observe;
@@ -99,11 +125,13 @@ __esmLocal8=observe;
 
   function probe(){
 
-    if(!S.enabled||!owned())return {ready:false};observe();
+    if(!S.enabled||!owned())return {ready:false};
+
+    const m=model();observe(m);
 
     if(S.pending||__getKVPV0()?.beforeTask?.()===true||typeof rpc()?.GetSkillHandbookInfoReward!=='function')return {ready:false};
 
-    const q=ready()[0];return q?{ready:true,signature:q.id+':'+q.state,id:q.id}:{ready:false};
+    const q=firstReady(m);return q?{ready:true,signature:q.id+':'+q.state,id:q.id}:{ready:false};
 
   }
 __esmLocal9=probe;
@@ -119,9 +147,11 @@ __esmLocal9=probe;
 __esmLocal10=run;
 
 
-  function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}observe();
+  function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}
 
-    if(!S.pending)S.reason=ready().length?'waiting_shared_claim_queue':'waiting_unclaimed_skill';
+    const m=model();observe(m);
+
+    if(!S.pending)S.reason=firstReady(m)?'waiting_shared_claim_queue':'waiting_unclaimed_skill';
 
   }catch(e){S.lastError=String(e);}}
 __esmLocal11=sync;
@@ -141,7 +171,7 @@ __esmLocal12=stop;
 
       probe:__captureESMFunction((__esmLocal14=(()=>__getKVPV1()?._probe()??{ready:false})),"probe"),run:__captureESMFunction((__esmLocal15=(p=>__getKVPV1()?._run(p))),"run")});
 
-    }catch(e){if(!/Trung module ID|already exists/i.test(String(e)))throw e;}
+    }catch(e){if(!dupRegister.test(String(e)))throw e;}
 
     queue.toggle(id,true);S.registered=true;
 
@@ -153,11 +183,11 @@ __esmLocal13=start;
 
   W.KVPV_SKILL_REWARDS=Object.freeze({start,stop,sync,_probe:probe,_run:run,
 
-    status:__captureESMFunction((__esmLocal16=(()=>({enabled:S.enabled,actor,reason:S.reason,ready:ready(),pending:S.pending?{...S.pending}:null,
+    status:__captureESMFunction((__esmLocal16=(()=>({enabled:S.enabled,actor,reason:S.reason,ready:ready(model()),pending:pendingCopy(),
 
       requests:S.requests,confirmed:S.confirmed,lastError:S.lastError,allowKNB:false}))),"status"),
 
-    _handoff:__captureESMFunction((__esmLocal17=(()=>({actor,pending:S.pending?{...S.pending}:null,requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
+    _handoff:__captureESMFunction((__esmLocal17=(()=>({actor,pending:pendingCopy(),requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 
   start();
 

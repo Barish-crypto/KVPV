@@ -5,12 +5,12 @@
  * Có session thuyền riêng, boatSession, khi sự kiện thuyền cần đội.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_CLOCK as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_RED_DOT as __getKVPV5,getKVPV_TEAM_COORDINATOR as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
-export function call_KVPV_TEAM_COORDINATOR_sync(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=globalThis["KVPV_TEAM_COORDINATOR"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.sync is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_TEAM_COORDINATOR_stop(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=globalThis["KVPV_TEAM_COORDINATOR"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.stop is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_TEAM_COORDINATOR_receive(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=globalThis["KVPV_TEAM_COORDINATOR"]?.["receive"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.receive is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_TEAM_COORDINATOR_startExpGroup(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=globalThis["KVPV_TEAM_COORDINATOR"]?.["startExpGroup"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.startExpGroup is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_TEAM_COORDINATOR_status(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=globalThis["KVPV_TEAM_COORDINATOR"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.status is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_TEAM_COORDINATOR__handoff(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=globalThis["KVPV_TEAM_COORDINATOR"]?.["_handoff"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR._handoff is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TEAM_COORDINATOR_sync(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["sync"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.sync is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TEAM_COORDINATOR_stop(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.stop is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TEAM_COORDINATOR_receive(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["receive"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.receive is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TEAM_COORDINATOR_startExpGroup(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["startExpGroup"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.startExpGroup is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TEAM_COORDINATOR_status(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["status"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.status is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_TEAM_COORDINATOR__handoff(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["_handoff"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR._handoff is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -189,6 +189,7 @@ export function initialize(){
  'use strict';const W=window,old=__getKVPV6(),carry=old?._handoff?.();old?.stop?.();
 
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
+ const ACTOR_ID_RE=/^[1-9]\d{4,24}$/;
 
  const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,lanhdiaSession:null,lanhdiaReason:'outside_window',boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:same&&carry.actionAt?carry.actionAt:{},actionAttempts:same&&carry.actionAttempts?carry.actionAttempts:{},actionGen:same&&carry.actionGen?carry.actionGen:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,leaveAt:same?Number(carry.leaveAt)||0:0,leaveTries:same?Number(carry.leaveTries)||0:0,startKey:same?String(carry.startKey||''):'',startAt:same?Number(carry.startAt)||0:0,startTries:same?Number(carry.startTries)||0:0,boatEnterKey:same?String(carry.boatEnterKey||''):'',boatEnterAt:same?Number(carry.boatEnterAt)||0:0,boatEnterTries:same?Number(carry.boatEnterTries)||0:0,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};while(S.locks.size>256)S.locks.delete(S.locks.values().next().value);
 
@@ -206,8 +207,10 @@ export function initialize(){
 
  const boat=__captureESMFunction((__esmLocal10=(()=>W._Ba?._htt?._stt?.inst)),"boat");
 
+ const expDef=defs[0];
+ function defFor(type){return type===2?defs[0]:type===6?defs[1]:undefined;}
  function quota(d){const m=d.model(),n=Number(m?.remainTimes);return m&&Number.isFinite(n)&&n>0?n:0;}
- function closeExpExhausted(){if(party()?.getHasTeamByType?.(2)===true&&typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([2]);S.session=null;S.seenBattle=false;S.joinedRoom=null;S.expFailUntil=Date.now()+300000;S.reason='exp_attempts_exhausted_closed';announce();}
+ function closeExpExhausted(){const r=rpc();if(party()?.getHasTeamByType?.(2)===true&&typeof r?.exitSerAreRoom==='function')r.exitSerAreRoom([2]);S.session=null;S.seenBattle=false;S.joinedRoom=null;S.expFailUntil=Date.now()+300000;S.reason='exp_attempts_exhausted_closed';announce();}
 __esmLocal11=quota;
 
 
@@ -221,7 +224,7 @@ __esmLocal11=quota;
   if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true)return 'not_common_scene';
   if(user()?.isDead===true)return 'actor_dead';
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_using_ui';
-  if(q&&!['rảnh','ranh'].includes(String(q.job||'')))return 'daily_job_'+String(q.job||'unknown');
+  if(q){const job=String(q.job||'');if(job!=='rảnh'&&job!=='ranh')return 'daily_job_'+String(q.job||'unknown');}
   const owner=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner;if(owner)return 'scene_owned_'+String(owner);
   if((__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false))?.running)return 'combat_controller_running';
   return 'idle';}
@@ -234,7 +237,7 @@ __esmLocal13=idle;
 __esmLocal14=sessionSafe;
 
 
- function members(){return [...new Set((party()?.getTeamAllMembers?.()||[]).map(__captureESMFunction((__esmLocal16=(r=>String(r?.[0]??''))),"")).filter(__captureESMFunction((__esmLocal17=(id=>/^[1-9]\d{4,24}$/.test(id))),"")))].sort();}
+ function members(){const seen=new Set();for(const r of party()?.getTeamAllMembers?.()||[]){const id=String(r?.[0]??'');if(ACTOR_ID_RE.test(id))seen.add(id);}return [...seen].sort();}
 __esmLocal15=members;
 
 
@@ -242,11 +245,11 @@ __esmLocal15=members;
 __esmLocal18=roomMapMatches;
 
 
- function peers(){return [...S.peers.values()].filter(__captureESMFunction((__esmLocal20=(p=>Date.now()-p.at<15000)),"")).sort(__captureESMFunction((__esmLocal21=((a,b)=>b.power-a.power||a.actor.localeCompare(b.actor))),""));}
+ function peers(){const now=Date.now(),live=[];for(const p of S.peers.values())if(now-p.at<15000)live.push(p);return live.sort(__captureESMFunction((__esmLocal21=((a,b)=>b.power-a.power||a.actor.localeCompare(b.actor))),""));}
 __esmLocal19=peers;
 
 
- function send(key,method,args){if(S.locks.has(key)||typeof rpc()?.[method]!=='function')return false;S.locks.add(key);while(S.locks.size>256)S.locks.delete(S.locks.values().next().value);try{rpc()[method](args);return true;}catch(e){S.locks.delete(key);throw e;}}
+ function send(key,method,args){const r=rpc();if(S.locks.has(key)||typeof r?.[method]!=='function')return false;S.locks.add(key);while(S.locks.size>256)S.locks.delete(S.locks.values().next().value);try{r[method](args);return true;}catch(e){S.locks.delete(key);throw e;}}
 __esmLocal22=send;
 
 
@@ -256,32 +259,35 @@ __esmLocal22=send;
  // cooldown the budget restarts under a new generation (fresh lock keys).
  const RETRY_COOLDOWN_MS=120000;
  function sendRetry(key,method,args,interval=1200,max=10){
-  let attempts=Number(S.actionAttempts[key]||0);const last=Number(S.actionAt[key]||0);
+  let attempts=Number(S.actionAttempts[key]||0);const last=Number(S.actionAt[key]||0),now=Date.now();
   if(attempts>=max){
-   if(Date.now()-last<RETRY_COOLDOWN_MS)return false;
+   if(now-last<RETRY_COOLDOWN_MS)return false;
    attempts=0;S.actionAttempts[key]=0;S.actionGen[key]=Number(S.actionGen[key]||0)+1;
   }
-  if(attempts>0&&Date.now()-last<interval)return false;
-  if(!(key in S.actionAttempts)&&Object.keys(S.actionAttempts).length>128){
-   for(const k of Object.keys(S.actionAttempts).slice(0,64)){delete S.actionAttempts[k];delete S.actionAt[k];delete S.actionGen[k];}
-  }
+  if(attempts>0&&now-last<interval)return false;
+  if(!(key in S.actionAttempts)){const keys=Object.keys(S.actionAttempts);if(keys.length>128){
+   for(const k of keys.slice(0,64)){delete S.actionAttempts[k];delete S.actionAt[k];delete S.actionGen[k];}
+  }}
   if(!send(key+'/attempt/'+Number(S.actionGen[key]||0)+'/'+(attempts+1),method,args))return false;
   S.actionAttempts[key]=attempts+1;S.actionAt[key]=Date.now();return true;}
 __esmLocal23=sendRetry;
 
 
  function requestExpGroup(){
-  if(!owned()||actor!==expMain())return {started:false,reason:'waiting_main_account'};
+  const main=expMain(),clone=expClone();
+  if(!owned()||actor!==main)return {started:false,reason:'waiting_main_account'};
   if(__getKVPV5()?.isActive?.(53)!==true)return {started:false,reason:'exp_red_dot_inactive'};
-  if(Date.now()<S.expFailUntil){S.reason='exp_invite_timeout_cooldown';return {started:false,reason:S.reason};}
-  if(S.session?.type===2){const pair=[expMain(),expClone()].sort();return S.session.leader===expMain()&&S.session.ids?.length===2&&pair.every(__captureESMFunction((__esmLocal25=(id=>S.session.ids.includes(id))),""))?{started:true,reason:S.reason,session:S.session}:{started:false,reason:'other_exp_team_preserved'};}
-  if(Date.now()-S.expRequestAt<900)return {started:false,reason:S.reason};S.expRequestAt=Date.now();
-  announce();const live=peers(),pair=[expMain(),expClone()].sort(),clonePeer=live.find(__captureESMFunction((__esmLocal26=(p=>p.actor===expClone())),""));
-  if(pair[0]===pair[1]||!pair.every(__captureESMFunction((__esmLocal27=(id=>/^[1-9]\d{4,24}$/.test(id))),"")))return {started:false,reason:'invalid_main_clone_pair'};
+  const now=Date.now();
+  if(now<S.expFailUntil){S.reason='exp_invite_timeout_cooldown';return {started:false,reason:S.reason};}
+  const pair=[main,clone].sort();
+  if(S.session?.type===2){const ids=S.session.ids;return S.session.leader===main&&ids?.length===2&&ids.includes(pair[0])&&ids.includes(pair[1])?{started:true,reason:S.reason,session:S.session}:{started:false,reason:'other_exp_team_preserved'};}
+  if(now-S.expRequestAt<900)return {started:false,reason:S.reason};S.expRequestAt=now;
+  announce();const live=peers();let clonePeer=null;for(const peer of live)if(peer.actor===clone){clonePeer=peer;break;}
+  if(pair[0]===pair[1]||!ACTOR_ID_RE.test(pair[0])||!ACTOR_ID_RE.test(pair[1]))return {started:false,reason:'invalid_main_clone_pair'};
   const mainState=idleReason();if(mainState!=='idle'){S.reason='main_'+mainState;return {started:false,reason:S.reason};}
   if(clonePeer&&clonePeer.idle!==true){S.reason='clone_'+String(clonePeer.idleReason||'busy');return {started:false,reason:S.reason};}
-  const d=defs.find(__captureESMFunction((__esmLocal30=(x=>x.type===2)),""));if(!d||!quota(d))return {started:false,reason:'no_main_exp_attempts'};
-  S.session={leader:expMain(),ids:pair,type:2,map:2091,tier:1,key:day()+'/2/'+pair.join(',')+'/'+quota(d),createdAt:0,abortSent:false,matching:false};
+  const attempts=quota(expDef);if(!attempts)return {started:false,reason:'no_main_exp_attempts'};
+  S.session={leader:main,ids:pair,type:2,map:2091,tier:1,key:day()+'/2/'+pair.join(',')+'/'+attempts,createdAt:0,abortSent:false,matching:false};
   S.seenBattle=false;S.joinedRoom=null;S.actionAt={};S.actionAttempts={};S.actionGen={};announce();tick();
   return {started:true,reason:S.reason,session:S.session};
  }
@@ -289,27 +295,28 @@ __esmLocal24=requestExpGroup;
 
 
  function localRole(){const explicit=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
-  const main=String(__getKVPV1()?.config?.tinhThanMainId??'').trim(),clone=String(__getKVPV1()?.config?.tinhThanCloneId??'').trim();
+  const cfg=__getKVPV1()?.config,main=String(cfg?.tinhThanMainId??'').trim(),clone=String(cfg?.tinhThanCloneId??'').trim();
   return actor===main?'main':actor===clone?'clone':'';}
 
 
  function announce(){const power=Number(W._Ba?._qo?._Ro?.ins?.fight);if(!Number.isFinite(power)||power<=0)return;
 
-  const reason=idleReason(),p={actor,power,at:Date.now(),role:localRole(),idle:reason==='idle',idleReason:reason,room:party()?.getHasTeams?.()===true?Number(party()?.roomId):null,
+  const reason=idleReason(),pty=party(),p={actor,power,at:Date.now(),role:localRole(),idle:reason==='idle',idleReason:reason,room:pty?.getHasTeams?.()===true?Number(pty?.roomId):null,
 
-   quotas:defs.map(__captureESMFunction((__esmLocal32=(d=>[d.type,quota(d)])),"")),session:S.session,boatSession:S.boatSession};S.peers.set(actor,p);S.channel?.postMessage(p);}
+   quotas:[[2,quota(defs[0])],[6,quota(defs[1])]],session:S.session,boatSession:S.boatSession};S.peers.set(actor,p);S.channel?.postMessage(p);}
 __esmLocal31=announce;
 
 
- function dragonBoatTick(live){
+ function dragonBoatTick(live,main,clone){
   // 75-dragon-boat-auto is the single owner when installed (solo + main/alt
   // invite + capped alt cheer); this pair-only path stays as fallback.
   if(W.__KVPV_DRAGON_BOAT_OWNER===true)return false;
-  const main=expMain(),clone=expClone(),pair=[main,clone].sort(),bm=boat(),mainPeer=live.find(__captureESMFunction((__esmLocal34=(p=>p.actor===main)),""));
+  const pair=[main,clone].sort(),bm=boat();let mainPeer=null,mainLive=false,cloneLive=false,pairIdle=true;
+  for(const peer of live){if(peer.actor===main){mainPeer=peer;mainLive=true;if(peer.idle!==true)pairIdle=false;}if(peer.actor===clone){cloneLive=true;if(peer.idle!==true)pairIdle=false;}}
   if(actor===main&&bm?.isopen===true&&bm?.isHave!==true&&!S.boatSession){
    if(pair[0]===pair[1]){S.boatReason='invalid_main_clone_pair';return true;}
-   if(!pair.every(__captureESMFunction((__esmLocal35=(id=>live.some(__captureESMFunction((__esmLocal36=(p=>p.actor===id)),"")))),""))){S.boatReason='waiting_main_clone_profiles';return true;}
-   if(live.some(__captureESMFunction((__esmLocal37=(p=>pair.includes(p.actor)&&p.idle!==true)),""))){S.boatReason='waiting_main_clone_idle';return true;}
+   if(!mainLive||!cloneLive){S.boatReason='waiting_main_clone_profiles';return true;}
+   if(!pairIdle){S.boatReason='waiting_main_clone_idle';return true;}
    const current=party();
    if(current?.getHasTeams?.()===true&&current?.getHasTeamByType?.(4)!==true){S.boatReason='other_team_preserved';return true;}
    S.boatSession={leader:main,ids:pair,type:4,map:2641,tier:1,key:day()+'/dragon-boat/'+pair.join(','),createdAt:Date.now()};announce();
@@ -318,7 +325,7 @@ __esmLocal31=announce;
   const s=S.boatSession;if(!s)return false;
   if(!bm?.isopen){S.boatReason='event_closed';S.boatSession=null;return true;}
   if(bm?.isHave===true){S.boatReason='already_entered_today';S.boatSession=null;return true;}
-  if(!pair.every(__captureESMFunction((__esmLocal38=(id=>live.some(__captureESMFunction((__esmLocal39=(p=>p.actor===id)),"")))),""))||!live.filter(__captureESMFunction((__esmLocal40=(p=>pair.includes(p.actor))),"")).every(__captureESMFunction((__esmLocal41=(p=>p.idle===true)),""))){S.boatReason='waiting_main_clone_idle';return true;}
+  if(!mainLive||!cloneLive||!pairIdle){S.boatReason='waiting_main_clone_idle';return true;}
   const p=party(),inRoom=p?.getHasTeamByType?.(4)===true;
   if(p?.getHasTeams?.()===true&&!inRoom){S.boatReason='other_team_preserved';return true;}
   if(!inRoom){
@@ -328,11 +335,11 @@ __esmLocal31=announce;
    return true;
   }
   if(Number(p?.roomMapId)!==2641||Number(p?.mapLve??p?.roomMapLv)!==1){S.boatReason='party_scope_mismatch';return true;}
-  const ids=members(),rid=String(p.roomId);if(ids.some(__captureESMFunction((__esmLocal43=(id=>!pair.includes(id))),""))){S.boatReason='unexpected_party_member';return true;}
+  const ids=members(),rid=String(p.roomId);for(const id of ids)if(id!==main&&id!==clone){S.boatReason='unexpected_party_member';return true;}
   if(actor===main&&p?.isLeader===true){
    if(!ids.includes(clone)){const key=s.key+'/invite/'+rid+'/'+clone;if(sendRetry(key,'inviUserSARoom',[4,1,[Number(clone)]],1000,10))S.boatReason='waiting_clone_invitation_ack';else S.boatReason='waiting_clone_join';return true;}
    if(ids.length!==2){S.boatReason='waiting_exact_party';return true;}
-   if(typeof rpc()?.sendInviteChatInfo!=='function'){S.boatReason='entry_rpc_unavailable';return true;}
+   const r=rpc();if(typeof r?.sendInviteChatInfo!=='function'){S.boatReason='entry_rpc_unavailable';return true;}
    const minLevel=Number(W._M?.ins?.getCfgById?.(10711)?.[2]?.[0]||0);if(Number(user()?.bornLev||0)<minLevel){S.boatReason='level_requirement_not_met';return true;}
    if(Number(bm?.getEnterCD?.()||0)>0){S.boatReason='waiting_entry_cooldown';return true;}
    // Bounded entry retry: one swallowed ACK used to hold the pair in
@@ -340,12 +347,12 @@ __esmLocal31=announce;
    const enterKey=s.key+'/enter/'+rid;
    if(S.boatEnterKey!==enterKey){S.boatEnterKey=enterKey;S.boatEnterAt=0;S.boatEnterTries=0;}
    if(S.boatEnterTries>=4&&Date.now()-S.boatEnterAt>=15000){
-    if(typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([4]);
+    if(typeof r?.exitSerAreRoom==='function')r.exitSerAreRoom([4]);
     S.boatSession=null;S.boatEnterKey='';S.boatEnterAt=0;S.boatEnterTries=0;
     S.boatReason='boat_entry_ack_timeout_reform';announce();return true;}
    if(S.boatEnterTries===0||Date.now()-S.boatEnterAt>=15000){
     S.boatEnterAt=Date.now();S.boatEnterTries++;
-    rpc().sendInviteChatInfo([4,Number(p.roomId),2641,-1,0,0]);}
+    r.sendInviteChatInfo([4,Number(p.roomId),2641,-1,0,0]);}
    S.boatReason='waiting_event_entry_ack';return true;
   }
   S.boatReason=ids.includes(clone)?'party_ready_waiting_event_entry':'waiting_party_leader';return true;
@@ -368,49 +375,51 @@ __esmLocal33=dragonBoatTick;
   try{
    const raw=W.localStorage?.getItem?.(LANHDIA_PAIR_KEY);if(!raw)return null;
    const o=JSON.parse(raw),main=String(o?.main||'').trim(),clone=String(o?.clone||'').trim();
-   if(!/^[1-9]\d{4,24}$/.test(main)||!/^[1-9]\d{4,24}$/.test(clone)||main===clone)return null;
+   if(!ACTOR_ID_RE.test(main)||!ACTOR_ID_RE.test(clone)||main===clone)return null;
    return {main,clone};
   }catch(_){return null;}
  }
  function setLanhDiaPair(main,clone){
   const m=String(main??'').trim(),c=String(clone??'').trim();
-  if(!/^[1-9]\d{4,24}$/.test(m)||!/^[1-9]\d{4,24}$/.test(c)||m===c)return {ok:false,reason:'invalid_pair'};
+  if(!ACTOR_ID_RE.test(m)||!ACTOR_ID_RE.test(c)||m===c)return {ok:false,reason:'invalid_pair'};
   try{W.localStorage?.setItem?.(LANHDIA_PAIR_KEY,JSON.stringify({main:m,clone:c,at:Date.now()}));}
   catch(e){return {ok:false,reason:'storage_unavailable',error:String(e)};}
   return {ok:true,main:m,clone:c};
  }
 
+ function lanhdiaSession(main,clone,source){return {leader:main,ids:[main,clone],type:1,map:2164,key:day()+'/lanh-dia/'+main+'/'+clone,source};}
  function lanhdiaTick(live){
-  const clock=__getKVPV1()?.vnTime?.()||null;
+  const daily=__getKVPV1(),clock=daily?.vnTime?.()||null;
   if(clock?.ldTeam!==true){S.lanhdiaSession=null;S.lanhdiaReason='outside_window';return false;}
   const saved=readLanhDiaPair();
   if(saved){
-   S.lanhdiaSession={leader:saved.main,ids:[saved.main,saved.clone],type:1,map:2164,key:day()+'/lanh-dia/'+saved.main+'/'+saved.clone,source:'persisted'};
+   S.lanhdiaSession=lanhdiaSession(saved.main,saved.clone,'persisted');
    return lanhdiaTeamStep(S.lanhdiaSession);
   }
-  const ids=live.map(p=>String(p.actor));
-  const confMain=String(__getKVPV1()?.config?.tinhThanMainId||'').trim();
-  const confClone=String(__getKVPV1()?.config?.tinhThanCloneId||'').trim();
+  const cfg=daily?.config,confMain=String(cfg?.tinhThanMainId||'').trim(),confClone=String(cfg?.tinhThanCloneId||'').trim();
   // Config first: the two accounts run in separate browser profiles, and the
   // peer relay can be unavailable (native host down), in which case live.length
   // stays 1 forever and the pair would never resolve. An explicit main/clone in
   // config removes that dependency entirely.
-  if(/^[1-9]\d{4,24}$/.test(confMain)&&/^[1-9]\d{4,24}$/.test(confClone)&&confMain!==confClone){
-   S.lanhdiaSession={leader:confMain,ids:[confMain,confClone],type:1,map:2164,key:day()+'/lanh-dia/'+confMain+'/'+confClone,source:'config'};
+  if(ACTOR_ID_RE.test(confMain)&&ACTOR_ID_RE.test(confClone)&&confMain!==confClone){
+   S.lanhdiaSession=lanhdiaSession(confMain,confClone,'config');
    return lanhdiaTeamStep(S.lanhdiaSession);
   }
-  if(ids.length!==2||new Set(ids).size!==2){S.lanhdiaReason='waiting_both_accounts';return true;}
-  const main=ids.includes(confMain)?confMain:(live.find(p=>p.role==='main')?.actor||live[0].actor);
-  const clone=ids.find(id=>id!==main);
+  if(live.length!==2){S.lanhdiaReason='waiting_both_accounts';return true;}
+  const id0=String(live[0].actor),id1=String(live[1].actor);
+  if(id0===id1){S.lanhdiaReason='waiting_both_accounts';return true;}
+  let main=id0===confMain||id1===confMain?confMain:null;
+  if(!main){for(const peer of live)if(peer.role==='main'){main=peer.actor;break;}main=main||live[0].actor;}
+  const clone=id0!==main?id0:id1!==main?id1:undefined;
   if(!main||!clone){S.lanhdiaReason='waiting_main_clone_pair';return true;}
-  S.lanhdiaSession={leader:main,ids:[main,clone],type:1,map:2164,key:day()+'/lanh-dia/'+main+'/'+clone,source:'peers'};
+  S.lanhdiaSession=lanhdiaSession(main,clone,'peers');
   return lanhdiaTeamStep(S.lanhdiaSession);
  }
 
  // Create -> invite -> accept, then stop. Deliberately no map entry: the daily
  // lanhdia job still enters 2164 with rqEtScene per account and keeps the team.
  function lanhdiaTeamStep(session){
-  const {leader:main,ids:pair}=session,clone=pair.find(id=>id!==main),p=party(),inTeam=p?.getHasTeamByType?.(1)===true;
+  const {leader:main,ids:pair}=session,clone=pair[0]===main?pair[1]:pair[0],p=party(),inTeam=p?.getHasTeamByType?.(1)===true;
   // The ldTeam gap opens at the same minute the front-line exit is requested, so
   // the first ticks of the window still find the actor inside map 21/68 or with
   // the daily job unfinished. Attempts spent there are permanent: sendRetry counts
@@ -438,7 +447,7 @@ __esmLocal33=dragonBoatTick;
    return true;
   }
   const rows=members();
-  if(rows.some(id=>!pair.includes(id))){S.lanhdiaReason='unexpected_party_member';return true;}
+  for(const id of rows)if(id!==main&&id!==clone){S.lanhdiaReason='unexpected_party_member';return true;}
   if(actor===main&&!rows.includes(clone)){
    const key=session.key+'/invite/'+clone;
    if(sendRetry(key,'inviUserSARoom',[1,1,[Number(clone)]],1000,10))S.lanhdiaReason='waiting_clone_invitation_ack';
@@ -450,7 +459,9 @@ __esmLocal33=dragonBoatTick;
  }
 
 
- function exact(){const s=S.session,p=party(),rows=members();return !!s&&p?.getHasTeamByType?.(s.type)===true&&roomMapMatches(p,s)&&Number(p?.mapLve??p?.roomMapLv)===s.tier&&s.ids.length>=2&&(s.matching===true?rows.length>=s.ids.length&&rows.length<=4&&s.ids.every(__captureESMFunction((__esmLocal45=(id=>rows.includes(id))),"")):rows.length===s.ids.length&&s.ids.every(__captureESMFunction((__esmLocal46=(id=>rows.includes(id))),"")))&&p?.isLeader===true;}
+ function exact(p=party(),rows=members()){const s=S.session;if(!s||p?.getHasTeamByType?.(s.type)!==true||!roomMapMatches(p,s)||Number(p?.mapLve??p?.roomMapLv)!==s.tier||s.ids.length<2||p?.isLeader!==true)return false;
+  if(s.matching===true){if(rows.length<s.ids.length||rows.length>4)return false;}else if(rows.length!==s.ids.length)return false;
+  for(const id of s.ids)if(!rows.includes(id))return false;return true;}
 __esmLocal44=exact;
 
 
@@ -487,11 +498,11 @@ __esmLocal44=exact;
 
      Number(p.mapLve??p.roomMapLv)!==session.tier)return native.call(this,args);
 
-   if(!exact()||!sessionSafe()||!quota(defs.find(__captureESMFunction((__esmLocal51=(d=>d.type===session.type)),"")))){S.reason='waiting_exact_tool_roster';return false;}
+   if(!exact()||!sessionSafe()||!quota(defFor(session.type))){S.reason='waiting_exact_tool_roster';return false;}
 
    // Bounded native start retry: one swallowed ACK used to lock start
    // forever. Retry every 15s; tick aborts the session after 4 sends.
-   const key=S.session.key+'/start/'+String(party()?.roomId);
+   const key=S.session.key+'/start/'+String(p.roomId);
    if(S.startKey!==key){S.startKey=key;S.startAt=0;S.startTries=0;}
    if(S.startTries>0&&Date.now()-S.startAt<15000)return false;
    S.startAt=Date.now();S.startTries++;return native.call(this,args);})),"fn");
@@ -504,21 +515,21 @@ __esmLocal49=attach;
 
  function tick(){if(__getKVPV3()?.manual===true)return;try{if(!S.enabled||!owned())return;const transport=!!S.channel||Date.now()-S.relayAt<15000;const hooked=transport?attach():false;announce();const live=peers();
 
-  const configuredClone=actor===expClone()&&actor!==expMain();
-  const inviteFuncId=W._Ba?._cm?.TeamTypeToFuncId?.[2];
-  const inviteInbox=configuredClone?party()?.getAskLs?.(inviteFuncId):null;
-  const cloneInvite=Array.isArray(inviteInbox)?inviteInbox.find(r=>Array.isArray(r)&&Number(r[1])===2&&String(r[5])===expMain()&&Number(r[4])===1):null;
-  const adoptedCloneInvite=configuredClone&&S.session?.type===2&&S.session?.leader===expMain()&&S.session?.nativeInviteId!==undefined;
-  if(cloneInvite&&party()?.getHasTeamByType?.(2)!==true){
-   const main=expMain(),pair=[main,actor].sort();
+  const mainId=expMain(),cloneId=expClone(),configuredClone=actor===cloneId&&actor!==mainId;
+  const inviteParty=configuredClone?party():null;
+  const inviteInbox=configuredClone?inviteParty?.getAskLs?.(W._Ba?._cm?.TeamTypeToFuncId?.[2]):null;
+  const cloneInvite=Array.isArray(inviteInbox)?inviteInbox.find(r=>Array.isArray(r)&&Number(r[1])===2&&String(r[5])===mainId&&Number(r[4])===1):null;
+  const adoptedCloneInvite=configuredClone&&S.session?.type===2&&S.session?.leader===mainId&&S.session?.nativeInviteId!==undefined;
+  if(cloneInvite&&inviteParty?.getHasTeamByType?.(2)!==true){
+   const main=mainId,pair=[main,actor].sort();
    S.session={leader:main,ids:pair,type:2,map:2091,tier:1,key:day()+'/2/'+pair.join(',')+'/invite/'+String(cloneInvite[2]),nativeInviteId:String(cloneInvite[2]),createdAt:0,abortSent:false,matching:false};
    S.reason='clone_adopted_native_exp_invitation';announce();
   }
   const cloneInviteSession=!!cloneInvite||adoptedCloneInvite;
 
-  const mainExpSession=actor===expMain()&&S.session?.type===2&&S.session?.leader===actor;
+  const mainExpSession=actor===mainId&&S.session?.type===2&&S.session?.leader===actor;
 
-  if(dragonBoatTick(live)){S.reason='dragon_boat_'+S.boatReason;return;}
+  if(dragonBoatTick(live,mainId,cloneId)){S.reason='dragon_boat_'+S.boatReason;return;}
 
   // Ahead of the transport guard on purpose: the Lanh Dia pair comes from
   // localStorage, so this path must still run when BroadcastChannel/relay is
@@ -538,10 +549,10 @@ __esmLocal49=attach;
   // red-dot request (or after a hot reload dropped its session). Only adopt
   // the configured main's own type-2, tier-1 room and only when the clone is
   // currently present in the trusted account relay.
-  if(!S.session&&actor===expMain()){
-   const p=party(),clone=expClone(),pair=[actor,clone].sort(),d=defs.find(__captureESMFunction((__esmLocal54=(x=>x.type===2)),""));
+  if(!S.session&&actor===mainId){
+   const p=party(),pair=[actor,cloneId].sort();
    if(W._Ba?._$a?._yo?.ins?.isInMission!==true&&p?.getHasTeamByType?.(2)===true&&p?.isLeader===true&&roomMapMatches(p,{type:2,map:2091})&&
-      Number(p?.mapLve??p?.roomMapLv)===1&&pair[0]!==pair[1]&&pair.every(__captureESMFunction((__esmLocal55=(id=>/^[1-9]\d{4,24}$/.test(id))),""))&&quota(d)){
+      Number(p?.mapLve??p?.roomMapLv)===1&&pair[0]!==pair[1]&&ACTOR_ID_RE.test(pair[0])&&ACTOR_ID_RE.test(pair[1])&&quota(expDef)){
     S.session={leader:actor,ids:pair,type:2,map:2091,tier:1,key:day()+'/2/'+pair.join(',')+'/adopt/'+String(p.roomId),createdAt:Date.now(),abortSent:false,matching:false};
     S.seenBattle=false;S.joinedRoom=String(p.roomId);S.reason='adopted_existing_exp_room';announce();
    }
@@ -549,37 +560,41 @@ __esmLocal49=attach;
 
   if(!S.session){
 
-   const pair=[expMain(),expClone()].sort(),mainPeer=live.find(__captureESMFunction((__esmLocal56=(p=>p.actor===expMain())),""));
-   if(live.length===2&&pair[0]!==pair[1]&&pair.every(__captureESMFunction((__esmLocal57=(id=>live.some(__captureESMFunction((__esmLocal58=(p=>p.actor===id)),"")))),""))){
-    if(actor===expMain()){S.reason='waiting_main_red_dot_exp_request';return;}
+   const pair=[mainId,cloneId].sort();let mainPeer=null,cloneLive=false;
+   for(const peer of live){if(peer.actor===mainId)mainPeer=peer;else if(peer.actor===cloneId)cloneLive=true;}
+   if(live.length===2&&pair[0]!==pair[1]&&mainPeer&&cloneLive){
+    if(actor===mainId){S.reason='waiting_main_red_dot_exp_request';return;}
     const session=mainPeer?.session;
-    if(session?.type===2&&session.leader===expMain()&&session.ids.length===2&&pair.every(__captureESMFunction((__esmLocal59=(id=>session.ids.includes(id))),"")))S.session=session;
+    if(session?.type===2&&session.leader===mainId&&session.ids.length===2&&session.ids.includes(pair[0])&&session.ids.includes(pair[1]))S.session=session;
     else {S.reason='waiting_main_exp_room_request';return;}
    }else{
-   const active=live.filter(__captureESMFunction((__esmLocal60=(p=>p.idle)),""));if(active.length!==live.length){S.reason='waiting_accounts_idle';return;}
+   for(const peer of live)if(!peer.idle){S.reason='waiting_accounts_idle';return;}
 
    const lead=live[0];if(lead.actor!==actor){if(lead.session)S.session=lead.session;else S.reason='waiting_strongest_leader';return;}
 
-   const d=defs.find(__captureESMFunction((__esmLocal61=(d=>live.every(__captureESMFunction((__esmLocal62=(p=>Number(p.quotas?.find(__captureESMFunction((__esmLocal63=(x=>x[0]===d.type)),""))?.[1])>0)),"")))),""));
+   let d=null;for(const def of defs){let all=true;for(const peer of live){let left=0;for(const row of Array.isArray(peer.quotas)?peer.quotas:[])if(row[0]===def.type){left=Number(row[1]);break;}if(!(left>0)){all=false;break;}}if(all){d=def;break;}}
 
    if(!d){S.reason='waiting_native_daily_attempts';return;}
 
    if(live.length!==4){S.reason='waiting_four_tool_accounts';return;}
 
-   S.session={leader:actor,ids:live.map(__captureESMFunction((__esmLocal64=(p=>p.actor)),"")).sort(),type:d.type,map:d.map,tier:1,key:day()+'/'+d.type+'/'+live.map(__captureESMFunction((__esmLocal65=(p=>p.actor)),"")).sort().join(',')+'/'+quota(d)};announce();
+   const ids=[];for(const peer of live)ids.push(peer.actor);ids.sort();
+   S.session={leader:actor,ids,type:d.type,map:d.map,tier:1,key:day()+'/'+d.type+'/'+ids.join(',')+'/'+quota(d)};announce();
    }
 
   }
 
-  const s=S.session,d=defs.find(__captureESMFunction((__esmLocal66=(d=>d.type===s.type)),""));if(!d){S.reason='unsupported_native_room';return;}
+  const s=S.session,d=defFor(s.type);if(!d){S.reason='unsupported_native_room';return;}
 
-  const leader=live.find(__captureESMFunction((__esmLocal67=(p=>p.actor===s.leader)),""));if(!leader&&actor!==s.leader&&!cloneInviteSession){S.reason='leader_offline_keep_pending';return;}
+  let leader=null;for(const peer of live)if(peer.actor===s.leader){leader=peer;break;}
+  if(!leader&&actor!==s.leader&&!cloneInviteSession){S.reason='leader_offline_keep_pending';return;}
 
   if(W._Ba?._$a?._yo?.ins?.isInMission===true&&S.joinedRoom!==null)S.seenBattle=true;
 
   if(S.seenBattle){
 
-   if(party()?.getHasTeamByType?.(s.type)===true&&String(party()?.roomId)===S.joinedRoom){
+   const pty=party();
+   if(pty?.getHasTeamByType?.(s.type)===true&&String(pty?.roomId)===S.joinedRoom){
     // Bounded leave retry: one refused exit used to keep this dead session
     // forever, so no new attempt could start. 15s x 6, then clear.
     if(!S.leaveAt){S.leaveAt=Date.now();S.leaveTries=1;rpc()?.exitSerAreRoom?.([s.type]);}
@@ -588,27 +603,28 @@ __esmLocal49=attach;
      S.leaveAt=Date.now();S.leaveTries++;rpc()?.exitSerAreRoom?.([s.type]);}
     S.reason='waiting_completed_room_exit';return;}
 
-   if(party()?.getHasTeams?.()!==true){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.leaveAt=0;S.leaveTries=0;S.born=Date.now();S.reason='completed_waiting_new_attempts';announce();return;}
+   if(pty?.getHasTeams?.()!==true){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.leaveAt=0;S.leaveTries=0;S.born=Date.now();S.reason='completed_waiting_new_attempts';announce();return;}
 
   }
 
-  if(s.type===2&&s.abortSent&&party()?.getHasTeamByType?.(2)!==true){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.reason='exp_invitation_timeout_closed';announce();return;}
+  const p=party();
+  if(s.type===2&&s.abortSent&&p?.getHasTeamByType?.(2)!==true){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.reason='exp_invitation_timeout_closed';announce();return;}
 
-  const p=party(),inRoom=p?.getHasTeamByType?.(s.type)===true;
+  const inRoom=p?.getHasTeamByType?.(s.type)===true;
 
   if(p?.getHasTeams?.()===true&&!inRoom){S.reason='other_team_preserved';return;}
 
   if(!inRoom){
 
-   if(!sessionSafe()){S.reason='waiting_safe_scene_'+idleReason();return;}
+   const safeReason=idleReason();if(safeReason!=='idle'&&safeReason!=='not_common_scene'){S.reason='waiting_safe_scene_'+safeReason;return;}
 
-   if(actor===s.leader){if(!quota(d)){if(s.type===2)closeExpExhausted();else S.reason='no_daily_attempts';return;}if(s.type===2){s.createdAt=s.createdAt||Date.now();if(Date.now()-s.createdAt>12000){S.expFailUntil=Date.now()+30000;s.abortSent=true;if(typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([2]);S.reason='exp_room_create_timeout';return;}if(sendRetry(s.key+'/create','creSerAreRoom',[s.type,'EXP MAIN CLONE',s.map,s.tier,0,0,0,1,false,false],2000,4)){S.reason='waiting_exp_room_create_ack';return;}S.reason=(S.actionAttempts[s.key+'/create']||0)>=4?'exp_room_create_ack_timeout_no_retry':'waiting_exp_room_create_ack';return;}sendRetry(s.key+'/create','creSerAreRoom',[s.type,'KVPV',s.map,s.tier,0,0,0,1,false,false],2000,4);S.reason='waiting_create_ack';}
+   if(actor===s.leader){if(!quota(d)){if(s.type===2)closeExpExhausted();else S.reason='no_daily_attempts';return;}if(s.type===2){s.createdAt=s.createdAt||Date.now();if(Date.now()-s.createdAt>12000){S.expFailUntil=Date.now()+30000;s.abortSent=true;const r=rpc();if(typeof r?.exitSerAreRoom==='function')r.exitSerAreRoom([2]);S.reason='exp_room_create_timeout';return;}if(sendRetry(s.key+'/create','creSerAreRoom',[s.type,'EXP MAIN CLONE',s.map,s.tier,0,0,0,1,false,false],2000,4)){S.reason='waiting_exp_room_create_ack';return;}S.reason=(S.actionAttempts[s.key+'/create']||0)>=4?'exp_room_create_ack_timeout_no_retry':'waiting_exp_room_create_ack';return;}sendRetry(s.key+'/create','creSerAreRoom',[s.type,'KVPV',s.map,s.tier,0,0,0,1,false,false],2000,4);S.reason='waiting_create_ack';}
 
    else {
 
     const inbox=p?.getAskLs?.(W._Ba?._cm?.TeamTypeToFuncId?.[s.type]);const invite=Array.isArray(inbox)?inbox.find(__captureESMFunction((__esmLocal68=(r=>Number(r?.[1])===s.type&&String(r?.[5])===s.leader&&Number(r?.[4])===s.tier)),"")):null;
 
-    if(invite){const joinKey=s.key+'/join/'+invite[2];if(s.type===2)sendRetry(joinKey,'agrInviUSARoom',[s.type,invite[2],invite[4]],1000,10);else sendRetry(joinKey,'agrInviUSARoom',[s.type,invite[2],invite[4]],1000,10);S.reason='waiting_join_ack';}
+    if(invite){const joinKey=s.key+'/join/'+invite[2];sendRetry(joinKey,'agrInviUSARoom',[s.type,invite[2],invite[4]],1000,10);S.reason='waiting_join_ack';}
     else if(s.type===2){
      // Abigail EXP flow is strictly main creates room -> main invites ->
      // clone accepts that invitation. Never let the clone discover/apply
@@ -636,22 +652,23 @@ __esmLocal49=attach;
 
   const ids=members(),rid=String(p.roomId);
 
-  if((s.matching!==true&&ids.some(__captureESMFunction((__esmLocal70=(id=>!s.ids.includes(id))),"")))||ids.length>4){S.reason='unexpected_member_no_start';return;}
+  if(ids.length>4){S.reason='unexpected_member_no_start';return;}
+  if(s.matching!==true)for(const id of ids)if(!s.ids.includes(id)){S.reason='unexpected_member_no_start';return;}
 
-  if(!exact()){
+  if(!exact(p,ids)){
 
     // Start the clone-join deadline only after the room is confirmed open.
     // Room creation latency must not consume the invitation window.
-    {const inviteWindowMs=s.type===2?12000:60000;s.inviteStartedAt=Number(s.inviteStartedAt)||Date.now();if(Date.now()-s.inviteStartedAt>inviteWindowMs){
+    {const inviteWindowMs=s.type===2?12000:60000,nowW=Date.now();s.inviteStartedAt=Number(s.inviteStartedAt)||nowW;if(nowW-s.inviteStartedAt>inviteWindowMs){
      // Bounded abort exit: alt late/offline must not hold main in a dead
      // room forever (type 6 had no invite timeout at all).
-     if(!s.abortAt){if(s.type===2)S.expFailUntil=Date.now()+30000;s.abortSent=true;s.abortAt=Date.now();s.abortTries=1;rpc()?.exitSerAreRoom?.([s.type]);}
-     else if(Date.now()-s.abortAt>=15000){
+     if(!s.abortAt){if(s.type===2)S.expFailUntil=nowW+30000;s.abortSent=true;s.abortAt=nowW;s.abortTries=1;rpc()?.exitSerAreRoom?.([s.type]);}
+     else if(nowW-s.abortAt>=15000){
       if(s.abortTries>=6){S.session=null;S.seenBattle=false;S.joinedRoom=null;S.reason=s.type===2?'exp_abort_exit_timeout_cleared':'team_abort_exit_timeout_cleared';announce();return;}
-      s.abortAt=Date.now();s.abortTries++;rpc()?.exitSerAreRoom?.([s.type]);}
+      s.abortAt=nowW;s.abortTries++;rpc()?.exitSerAreRoom?.([s.type]);}
      S.reason=s.type===2?'exp_clone_invitation_timeout_exit':'team_invitation_timeout_exit';return;}}
-    if(s.type===2&&Date.now()-S.applyListAt>=2500&&typeof rpc()?.getApplyList==='function'){S.applyListAt=Date.now();rpc().getApplyList([2]);}
-    const missing=s.ids.filter(__captureESMFunction((__esmLocal71=(id=>id!==actor&&!ids.includes(id))),""));let inviteSent=false;
+    if(s.type===2&&Date.now()-S.applyListAt>=2500){const r=rpc();if(typeof r?.getApplyList==='function'){S.applyListAt=Date.now();r.getApplyList([2]);}}
+    const missing=[];for(const id of s.ids)if(id!==actor&&!ids.includes(id))missing.push(id);let inviteSent=false;
     if(missing.length&&typeof rpc()?.inviUserSARoom!=='function'){S.reason='missing_invite_rpc';return;}
     for(const id of missing)if(s.type===2){
      // Invite mode 0 is the native friends-list route. Mode 1 is the fixed
@@ -673,8 +690,9 @@ __esmLocal49=attach;
   // the native start action for a full four-player team.
   if(s.type===2&&ids.length<4){
    const model=d.model();if(model&&model.autoStart!==true)model.autoStart=true;
-   if(s.matching===true){s.matchingAt=Number(s.matchingAt)||Date.now();if(Date.now()-s.matchingAt>60000){if(typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([2]);S.session=null;S.joinedRoom=null;S.expFailUntil=Date.now()+30000;S.reason='exp_match_timeout_closed';announce();return;}S.reason='waiting_exp_match_roster';return;}
-   if(typeof rpc()?.creSerAreRoom!=='function'){S.reason='waiting_exp_match_rpc';return;}
+   const r=rpc();
+   if(s.matching===true){s.matchingAt=Number(s.matchingAt)||Date.now();if(Date.now()-s.matchingAt>60000){if(typeof r?.exitSerAreRoom==='function')r.exitSerAreRoom([2]);S.session=null;S.joinedRoom=null;S.expFailUntil=Date.now()+30000;S.reason='exp_match_timeout_closed';announce();return;}S.reason='waiting_exp_match_roster';return;}
+   if(typeof r?.creSerAreRoom!=='function'){S.reason='waiting_exp_match_rpc';return;}
    const key=s.key+'/match/'+rid;
    if(S.locks.has(key)){s.matching=true;announce();S.reason='waiting_exp_match_roster';return;}
    if(send(key,'creSerAreRoom',[2,'Tên Phòng',2091,1,0,0,0,1,true,false])){s.matching=true;announce();S.reason='waiting_exp_match_ack';}
@@ -685,7 +703,7 @@ __esmLocal49=attach;
   if(!hooked){S.reason='waiting_verified_start_handler';return;}
 
   if(S.startKey===s.key+'/start/'+rid&&S.startTries>=4&&Date.now()-S.startAt>=15000){
-   if(typeof rpc()?.exitSerAreRoom==='function')rpc().exitSerAreRoom([s.type]);
+   const r=rpc();if(typeof r?.exitSerAreRoom==='function')r.exitSerAreRoom([s.type]);
    S.session=null;S.seenBattle=false;S.joinedRoom=null;S.startKey='';S.startAt=0;S.startTries=0;
    if(s.type===2)S.expFailUntil=Date.now()+30000;S.born=Date.now();
    S.reason='start_ack_timeout_closed';announce();return;}
@@ -704,15 +722,22 @@ __esmLocal72=stop;
 
  function observe(p){
 
-  if(!p||!/^[1-9]\d{4,24}$/.test(String(p.actor))||p.actor===actor||!Number.isFinite(p.power)||p.power<=0||!Array.isArray(p.quotas)||p.quotas.length>8)return;
+  if(!p||p.actor===actor||!Number.isFinite(p.power)||p.power<=0||!Array.isArray(p.quotas)||p.quotas.length>8)return;
+  const peerId=String(p.actor);if(!ACTOR_ID_RE.test(peerId))return;
 
   // Only bounded observations are accepted; no executable callback or method is read from messages.
 
-  const session=p.session;if(session&&(!Array.isArray(session.ids)||![2,4].includes(session.ids.length)||session.ids.length===2&&session.type!==2||new Set(session.ids).size!==session.ids.length||!session.ids.every(__captureESMFunction((__esmLocal74=(id=>/^[1-9]\d{4,24}$/.test(String(id)))),""))||!session.ids.includes(session.leader)||![2,6].includes(session.type)||session.map!==(session.type===2?2091:2702)||session.tier!==1||typeof session.key!=='string'||session.key.length>200||session.matching!==undefined&&typeof session.matching!=='boolean'))return;
-
-  const bs=p.boatSession;if(bs&&(!Array.isArray(bs.ids)||bs.ids.length!==2||new Set(bs.ids).size!==2||!bs.ids.every(__captureESMFunction((__esmLocal75=(id=>/^[1-9]\d{4,24}$/.test(String(id)))),""))||!bs.ids.includes(bs.leader)||bs.type!==4||bs.map!==2641||bs.tier!==1||typeof bs.key!=='string'||bs.key.length>200))return;
-  const role=p.role==='main'||p.role==='clone'?p.role:'';
-  S.peers.set(String(p.actor),{actor:String(p.actor),power:p.power,at:Date.now(),role,idle:p.idle===true,idleReason:String(p.idleReason||'unknown').slice(0,80),quotas:p.quotas.map(__captureESMFunction((__esmLocal76=(r=>[Number(r?.[0]),Number(r?.[1])])),"")),session:session?{leader:session.leader,ids:[...session.ids],type:session.type,map:session.map,tier:session.tier,key:session.key,createdAt:Number(session.createdAt)||0,inviteStartedAt:Number(session.inviteStartedAt)||0,abortSent:session.abortSent===true,matching:session.matching===true}:null,boatSession:bs?{leader:bs.leader,ids:[...bs.ids],type:4,map:2641,tier:1,key:bs.key,createdAt:Number(bs.createdAt)||0}:null});if(S.peers.size>32)S.peers.delete(S.peers.keys().next().value);
+  const session=p.session;
+  if(session){const ids=session.ids;
+   if(!Array.isArray(ids)||(ids.length!==2&&ids.length!==4)||ids.length===2&&session.type!==2||(session.type!==2&&session.type!==6)||session.map!==(session.type===2?2091:2702)||session.tier!==1||typeof session.key!=='string'||session.key.length>200||session.matching!==undefined&&typeof session.matching!=='boolean')return;
+   let leaderSeen=false;for(let i=0;i<ids.length;i++){if(!ACTOR_ID_RE.test(String(ids[i])))return;if(ids[i]===session.leader)leaderSeen=true;for(let j=i+1;j<ids.length;j++)if(ids[j]===ids[i])return;}
+   if(!leaderSeen)return;}
+  const bs=p.boatSession;
+  if(bs){const ids=bs.ids;
+   if(!Array.isArray(ids)||ids.length!==2||ids[0]===ids[1]||!ACTOR_ID_RE.test(String(ids[0]))||!ACTOR_ID_RE.test(String(ids[1]))||(ids[0]!==bs.leader&&ids[1]!==bs.leader)||bs.type!==4||bs.map!==2641||bs.tier!==1||typeof bs.key!=='string'||bs.key.length>200)return;}
+  const role=p.role==='main'||p.role==='clone'?p.role:'',quotas=[];
+  for(const r of p.quotas)quotas.push([Number(r?.[0]),Number(r?.[1])]);
+  S.peers.set(peerId,{actor:peerId,power:p.power,at:Date.now(),role,idle:p.idle===true,idleReason:String(p.idleReason||'unknown').slice(0,80),quotas,session:session?{leader:session.leader,ids:[...session.ids],type:session.type,map:session.map,tier:session.tier,key:session.key,createdAt:Number(session.createdAt)||0,inviteStartedAt:Number(session.inviteStartedAt)||0,abortSent:session.abortSent===true,matching:session.matching===true}:null,boatSession:bs?{leader:bs.leader,ids:[...bs.ids],type:4,map:2641,tier:1,key:bs.key,createdAt:Number(bs.createdAt)||0}:null});if(S.peers.size>32)S.peers.delete(S.peers.keys().next().value);
 
  }
 __esmLocal73=observe;
@@ -720,41 +745,66 @@ __esmLocal73=observe;
 
  if(typeof W.BroadcastChannel==='function'){S.channel=new W.BroadcastChannel('kvpv-active-party-v1');S.channel.onmessage=__captureESMFunction((__esmLocal77=(e=>observe(e?.data))),"onmessage");}
 
- function receive(rows){if(!S.enabled||!owned()||!Array.isArray(rows)||rows.length>32)return;S.relayAt=Date.now();try{for(const p of rows){if(!Number.isFinite(p?.at)||Date.now()-p.at>15000||p.at>Date.now()+2000)continue;observe(p);}}catch(e){S.error=String(e);}}
+ function receive(rows){if(!S.enabled||!owned()||!Array.isArray(rows)||rows.length>32)return;const now=Date.now();S.relayAt=now;try{for(const p of rows){if(!Number.isFinite(p?.at)||now-p.at>15000||p.at>now+2000)continue;observe(p);}}catch(e){S.error=String(e);}}
 __esmLocal78=receive;
 
 
- function remainingWork(){const items=[];let quality='ok',unknownReason=null;try{
+ function remainingWork(){const items=[],now=Date.now();let quality='ok',unknownReason=null;try{
   if(S.session)items.push({id:'team-session:'+S.session.type,label:'Đội type '+S.session.type,state:'actionable',reason:S.reason,nextAt:null,deadlineMs:S.session.inviteStartedAt?Number(S.session.inviteStartedAt)+(S.session.type===2?12000:60000):null,durationMs:120000,expectedValue:30,rank:30,owner:'team-coordinator'});
-  if(S.boatSession)items.push({id:'team-boat',label:'Thuyền rồng',state:'actionable',reason:S.boatReason,nextAt:Number(boat()?.getEnterCD?.())>0?Date.now()+Number(boat().getEnterCD())*1000:null,deadlineMs:null,durationMs:180000,expectedValue:30,rank:30,owner:'team-coordinator'});
+  if(S.boatSession){const cd=Number(boat()?.getEnterCD?.());items.push({id:'team-boat',label:'Thuyền rồng',state:'actionable',reason:S.boatReason,nextAt:cd>0?now+cd*1000:null,deadlineMs:null,durationMs:180000,expectedValue:30,rank:30,owner:'team-coordinator'});}
   if(S.lanhdiaSession)items.push({id:'team-lanhdia',label:'Lãnh Địa đội',state:'actionable',reason:S.lanhdiaReason,nextAt:null,deadlineMs:null,durationMs:120000,expectedValue:30,rank:30,owner:'team-coordinator'});
- }catch{quality='unknown';unknownReason='team-coordinator_remaining_error';}for(const it of items){it.actionable=it.state==='actionable'&&!(it.nextAt>Date.now());it.slackMs=it.deadlineMs?it.deadlineMs-Date.now()-it.durationMs:null;it.feasible=!it.deadlineMs||it.deadlineMs-Date.now()>=it.durationMs;}return{source:'team-coordinator',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items};}
+ }catch{quality='unknown';unknownReason='team-coordinator_remaining_error';}for(const it of items){it.actionable=it.state==='actionable'&&!(it.nextAt>now);it.slackMs=it.deadlineMs?it.deadlineMs-now-it.durationMs:null;it.feasible=!it.deadlineMs||it.deadlineMs-now>=it.durationMs;}return{source:'team-coordinator',actor,at:now,ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items};}
  W.KVPV_TEAM_COORDINATOR=Object.freeze({sync:tick,stop,receive,startExpGroup:requestExpGroup,setLanhDiaPair,remainingWork,status:__captureESMFunction((__esmLocal79=(()=>{let team=null;try{const p=party();
- const types=[1,2,4,5,6,7,8,9,10].filter(t=>p?.getHasTeamByType?.(t)===true);
- team={hasTeam:p?.getHasTeams?.()===true,teamtype:p?.teamtype??types[0]??null,
+ let teamtype=p?.teamtype??null;
+ if(teamtype===null)for(const t of [1,2,4,5,6,7,8,9,10])if(p?.getHasTeamByType?.(t)===true){teamtype=t;break;}
+ team={hasTeam:p?.getHasTeams?.()===true,teamtype,
   roomId:p?.roomId??null,roomMapId:p?.roomMapId??null,romAutoAgreState:p?.romAutoAgreState??null,romPrivState:p?.romPrivState??null,keepTeam:p?.keepTeam===true,isLeader:p?.isLeader===true,
   members:members().length};}catch{}
- const rw=(()=>{try{return remainingWork();}catch{return{items:[]};}})();const remaining={total:rw.items.length,actionable:rw.items.filter(x=>x.actionable).length,unknown:rw.items.filter(x=>x.state==='unknown').length,excluded:rw.items.filter(x=>x.state==='excluded').length,minSlackMs:rw.items.reduce((m,x)=>x.slackMs==null?m:Math.min(m,x.slackMs),Infinity)};if(!Number.isFinite(remaining.minSlackMs))remaining.minSlackMs=null;
-    remaining.urgentCount=rw.items.filter(x=>x.slackMs!=null&&x.slackMs<15*60*1000).length;
-    remaining.infeasibleCount=rw.items.filter(x=>x.feasible===false).length;
-    remaining.evTotal=rw.items.filter(x=>x.state!=='excluded').reduce((a,x)=>a+(Number(x.expectedValue)||0),0);
-    remaining.durationTotalMs=rw.items.filter(x=>x.state!=='excluded').reduce((a,x)=>a+(Number(x.durationMs)||0),0);
-    remaining.evPerHour=remaining.durationTotalMs>0?Math.round(remaining.evTotal/(remaining.durationTotalMs/3600000)):null;
-    remaining.coverage=rw.items.length?rw.items.filter(x=>x.durationMs&&x.expectedValue).length/rw.items.length:1;
-    remaining.deadlineCoverage=rw.items.length?rw.items.filter(x=>x.deadlineMs).length/rw.items.length:1;
-    remaining.nextAtCoverage=rw.items.length?rw.items.filter(x=>x.nextAt).length/rw.items.length:1;
-    remaining.rankCoverage=rw.items.length?rw.items.filter(x=>x.rank!=null).length/rw.items.length:1;
-    remaining.actionableCoverage=rw.items.length?rw.items.filter(x=>x.actionable).length/rw.items.length:0;
-    remaining.unknownCoverage=rw.items.length?rw.items.filter(x=>x.state==='unknown').length/rw.items.length:0;
-    remaining.excludedCoverage=rw.items.length?rw.items.filter(x=>x.state==='excluded').length/rw.items.length:0;
-    remaining.feasibleCoverage=rw.items.length?rw.items.filter(x=>x.feasible).length/rw.items.length:1;
-    remaining.slackCoverage=rw.items.length?rw.items.filter(x=>x.slackMs!=null).length/rw.items.length:0;
-    remaining.urgentCoverage=rw.items.length?rw.items.filter(x=>x.slackMs!=null&&x.slackMs<900000).length/rw.items.length:0;
-    remaining.infeasibleCoverage=rw.items.length?rw.items.filter(x=>x.feasible===false).length/rw.items.length:0;
-    remaining.reasonCoverage=rw.items.length?rw.items.filter(x=>x.reason).length/rw.items.length:1;
-    remaining.idCoverage=rw.items.length?rw.items.filter(x=>x.id).length/rw.items.length:1;
-    remaining.stateCoverage=rw.items.length?rw.items.filter(x=>x.state).length/rw.items.length:1;
-    remaining.labelCoverage=rw.items.length?rw.items.filter(x=>x.label).length/rw.items.length:1;
+ const rw=(()=>{try{return remainingWork();}catch{return{items:[]};}})();
+ const items=rw.items,total=items.length;
+ let actionable=0,unknown=0,excluded=0,minSlackMs=Infinity,urgent=0,infeasible=0,evTotal=0,durationTotalMs=0;
+ let covN=0,deadlineN=0,nextAtN=0,rankN=0,feasibleN=0,slackN=0,reasonN=0,idN=0,stateN=0,labelN=0;
+ let nextItem=null,nextRank=0,nextSlack=0,nextFound=false;
+ for(const x of items){
+  if(x.actionable)actionable++;
+  if(x.state==='unknown')unknown++;
+  if(x.state==='excluded')excluded++;
+  else{evTotal+=Number(x.expectedValue)||0;durationTotalMs+=Number(x.durationMs)||0;
+   const slack=x.slackMs??1e15;
+   if(!nextFound||x.rank<nextRank||x.rank===nextRank&&slack<nextSlack){nextFound=true;nextItem=x.id??null;nextRank=x.rank;nextSlack=slack;}}
+  if(x.slackMs!=null){if(x.slackMs<minSlackMs)minSlackMs=x.slackMs;if(x.slackMs<900000)urgent++;slackN++;}
+  if(x.feasible===false)infeasible++;
+  if(x.durationMs&&x.expectedValue)covN++;
+  if(x.deadlineMs)deadlineN++;
+  if(x.nextAt)nextAtN++;
+  if(x.rank!=null)rankN++;
+  if(x.feasible)feasibleN++;
+  if(x.reason)reasonN++;
+  if(x.id)idN++;
+  if(x.state)stateN++;
+  if(x.label)labelN++;
+ }
+ const remaining={total,actionable,unknown,excluded,minSlackMs:Number.isFinite(minSlackMs)?minSlackMs:null};
+    remaining.urgentCount=urgent;
+    remaining.infeasibleCount=infeasible;
+    remaining.evTotal=evTotal;
+    remaining.durationTotalMs=durationTotalMs;
+    remaining.evPerHour=durationTotalMs>0?Math.round(evTotal/(durationTotalMs/3600000)):null;
+    remaining.coverage=total?covN/total:1;
+    remaining.deadlineCoverage=total?deadlineN/total:1;
+    remaining.nextAtCoverage=total?nextAtN/total:1;
+    remaining.rankCoverage=total?rankN/total:1;
+    remaining.actionableCoverage=total?actionable/total:0;
+    remaining.unknownCoverage=total?unknown/total:0;
+    remaining.excludedCoverage=total?excluded/total:0;
+    remaining.feasibleCoverage=total?feasibleN/total:1;
+    remaining.slackCoverage=total?slackN/total:0;
+    remaining.urgentCoverage=total?urgent/total:0;
+    remaining.infeasibleCoverage=total?infeasible/total:0;
+    remaining.reasonCoverage=total?reasonN/total:1;
+    remaining.idCoverage=total?idN/total:1;
+    remaining.stateCoverage=total?stateN/total:1;
+    remaining.labelCoverage=total?labelN/total:1;
     remaining.sourceCoverage=rw.source?1:0;
     remaining.actorCoverage=rw.actor?1:0;
     remaining.atCoverage=rw.at?1:0;
@@ -769,9 +819,10 @@ __esmLocal78=receive;
     remaining.coverageScore=Math.round((remaining.itemCoverage+remaining.sliceCoverage)/2*100);
     remaining.coverageGrade=remaining.coverageScore>=80?'high':remaining.coverageScore>=50?'medium':'low';
     const health=remaining.infeasibleCount>0?'bad':(remaining.unknown>0||remaining.urgentCount>0)?'warn':'ok';
-    const nextItem=rw.items.filter(x=>x.state!=='excluded').sort((a,b)=>(a.rank-b.rank)||((a.slackMs??1e15)-(b.slackMs??1e15)))[0]?.id??null;
     const summaryLine=`team ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem??'-'} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour??'-'} dur=${remaining.durationTotalMs} slack=${remaining.minSlackMs??'-'} inf=${remaining.infeasibleCount} exc=${remaining.excluded} q=${rw.quality??'-'} ur=${rw.unknownReason??'-'} src=${rw.source??'-'} ttl=${rw.ttlMs??'-'} en=${rw.enabled??'-'} mo=${rw.manualOff??'-'} items=${rw.items.length} icov=${remaining.itemCoverage} scov=${remaining.sliceCoverage} dcov=${remaining.deadlineCoverage} ncov=${remaining.nextAtCoverage} rcov=${remaining.rankCoverage} acov=${remaining.actionableCoverage} ucov=${remaining.unknownCoverage} ecov=${remaining.excludedCoverage} fcov=${remaining.feasibleCoverage} slcov=${remaining.slackCoverage} urgcov=${remaining.urgentCoverage} infcov=${remaining.infeasibleCoverage} reasoncov=${remaining.reasonCoverage} idcov=${remaining.idCoverage} statecov=${remaining.stateCoverage} labelcov=${remaining.labelCoverage} srccov=${remaining.sourceCoverage} actorcov=${remaining.actorCoverage} atcov=${remaining.atCoverage} ttlcov=${remaining.ttlCoverage} encov=${remaining.enabledCoverage} mocov=${remaining.manualOffCoverage} qcov=${remaining.qualityCoverage} urcov=${remaining.unknownReasonCoverage} itemscov=${remaining.itemsCoverage} covbase=${remaining.coverage} health=${health} actor=${rw.actor?'y':'-'} at=${rw.at?'y':'-'} rsn=${S.reason??'-'} err=${S.error?'y':'-'} pend=${S.pending?'y':'-'} enab=${S.enabled?'y':'-'} nxt=${nextItem?'y':'-'} rem=${remaining?'y':'-'} rw=${rw?'y':'-'} hlth=${health?'y':'-'} ver=1 lane=19 scope=guild mods=5 kind=rw fmt=kv sep=space end=1 ok=1 live=unverified push=local spend=none pair=main alt=invite chat=none admin=manual stranger=none kick=none leave=none yield=rank popup=ok room=main invite=main accept=main`;
- return {remaining,health,summaryLine,nextItem,enabled:S.enabled,reason:S.reason,lastError:S.error,team,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession,isopen:boat()?.isopen===true,enterCD:boat()?.getEnterCD?.()??null,coin:boat()?.dragonBoatCoin??null,dayAssistCount:boat()?.dayAssistCount??null},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts:peers().map(__captureESMFunction((__esmLocal80=(p=>({actor:p.actor,power:p.power,role:p.role??'',idle:p.idle,idleReason:p.idleReason}))),"")),startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-Date.now()),allowKNB:false,scope:Date.now()-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'};})),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],actionAt:S.actionAt,actionAttempts:S.actionAttempts,actionGen:S.actionGen,seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,leaveAt:S.leaveAt,leaveTries:S.leaveTries,startKey:S.startKey,startAt:S.startAt,startTries:S.startTries,boatEnterKey:S.boatEnterKey,boatEnterAt:S.boatEnterAt,boatEnterTries:S.boatEnterTries,expFailUntil:S.expFailUntil}))),"_handoff")});
+ const b=boat(),now=Date.now(),accounts=[];
+ for(const peer of peers())accounts.push({actor:peer.actor,power:peer.power,role:peer.role??'',idle:peer.idle,idleReason:peer.idleReason});
+ return {remaining,health,summaryLine,nextItem,enabled:S.enabled,reason:S.reason,lastError:S.error,team,session:S.session,dragonBoat:{reason:S.boatReason,session:S.boatSession,isopen:b?.isopen===true,enterCD:b?.getEnterCD?.()??null,coin:b?.dragonBoatCoin??null,dayAssistCount:b?.dayAssistCount??null},lanhDia:{reason:S.lanhdiaReason,session:S.lanhdiaSession},self:S.peers.get(actor)??null,accounts,startHandlerVerified:!!S.hook,bossTeamReady:!!__getKVPV0(),expFailUntil:S.expFailUntil,expCooldownMs:Math.max(0,S.expFailUntil-now),allowKNB:false,scope:now-S.relayAt<15000?'local_machine_profiles':'same_origin_browser_profile'};})),"status"),_handoff:__captureESMFunction((__esmLocal81=(()=>({actor,session:S.session,boatSession:S.boatSession,locks:[...S.locks],actionAt:S.actionAt,actionAttempts:S.actionAttempts,actionGen:S.actionGen,seenBattle:S.seenBattle,joinedRoom:S.joinedRoom,leaveAt:S.leaveAt,leaveTries:S.leaveTries,startKey:S.startKey,startAt:S.startAt,startTries:S.startTries,boatEnterKey:S.boatEnterKey,boatEnterAt:S.boatEnterAt,boatEnterTries:S.boatEnterTries,expFailUntil:S.expFailUntil}))),"_handoff")});
 
  S.timer=(__getKVPV7()?.timers?.setInterval??W.setInterval)(tick,1000);tick();
 

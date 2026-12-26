@@ -4,10 +4,10 @@
  * Tắt dinhCaoClaimTop của config daily để không nhận trùng bằng đường khác.
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_PEAK_CHEST as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
-export function call_KVPV_PEAK_CHEST_sync(...args){const target=globalThis["KVPV_PEAK_CHEST"];const fn=globalThis["KVPV_PEAK_CHEST"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST.sync is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_PEAK_CHEST_stop(...args){const target=globalThis["KVPV_PEAK_CHEST"];const fn=globalThis["KVPV_PEAK_CHEST"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST.stop is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_PEAK_CHEST_status(...args){const target=globalThis["KVPV_PEAK_CHEST"];const fn=globalThis["KVPV_PEAK_CHEST"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST.status is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_PEAK_CHEST__handoff(...args){const target=globalThis["KVPV_PEAK_CHEST"];const fn=globalThis["KVPV_PEAK_CHEST"]?.["_handoff"];if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST._handoff is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_PEAK_CHEST_sync(...args){const target=globalThis.KVPV_PEAK_CHEST;const fn=target?.sync;if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST.sync is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_PEAK_CHEST_stop(...args){const target=globalThis.KVPV_PEAK_CHEST;const fn=target?.stop;if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST.stop is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_PEAK_CHEST_status(...args){const target=globalThis.KVPV_PEAK_CHEST;const fn=target?.status;if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST.status is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_PEAK_CHEST__handoff(...args){const target=globalThis.KVPV_PEAK_CHEST;const fn=target?._handoff;if(typeof fn!=='function')throw Error("KVPV_PEAK_CHEST._handoff is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -59,17 +59,17 @@ const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user")
 
 const own=__captureESMFunction((__esmLocal3=(()=>actor&&actor===String(user()?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"own");
 
-const inside=__captureESMFunction((__esmLocal4=(()=>Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7])===14&&Number(W._Ba?._$a?._yo?.ins?.intoSce?.[3])===9)),"inside");
+const inside=__captureESMFunction((__esmLocal4=(()=>Number(W._Ba?._$a?._yo?.ins?.intoSce?.[3])===9&&Number(W._ft?._po?.ins?.getCfgById?.(Number(W._C?._Mn?._Cn?.currentID))?.[7])===14)),"inside");
 
 const day=__captureESMFunction((__esmLocal5=(()=>__getKVPV1()?.key?.()??new Date(Date.now()+7200000).toISOString().slice(0,10))),"day");
 
-function expected(){const rank=Number(W._Ba?._CP?._n2t?.ins?.scenePromote?.[2]),rows=W._ft?._wHt?.ins?.getCfgByLevel?.(9)?.[8];if(!Number.isFinite(rank)||!Array.isArray(rows))return 0;for(let i=rows.length-1;i>=0;i--)if(Array.isArray(rows[i])&&rank>=Number(rows[i][0])){const n=Number(rows[i][1]);return Number.isSafeInteger(n)&&n>0?n:0;}return 0;}
+function expected(){const rank=Number(W._Ba?._CP?._n2t?.ins?.scenePromote?.[2]),rows=W._ft?._wHt?.ins?.getCfgByLevel?.(9)?.[8];if(!Number.isFinite(rank)||!Array.isArray(rows))return 0;for(let i=rows.length-1;i>=0;i--){const row=rows[i];if(Array.isArray(row)&&rank>=Number(row[0])){const n=Number(row[1]);return Number.isSafeInteger(n)&&n>0?n:0;}}return 0;}
 __esmLocal6=expected;
 
 
 const observer={};
 
-function ack(){const p=S.pending;if(!S.enabled||!own()||!inside()||!p||String(model()?.tNpcId)!==p.id)return;S.claimed.add(p.key);S.pending=null;S.confirmed++;S.reason='server_gather_confirmed';}
+function ack(){const p=S.pending;if(!S.enabled||!p||!own()||!inside()||String(model()?.tNpcId)!==p.id)return;S.claimed.add(p.key);S.pending=null;S.confirmed++;S.reason='server_gather_confirmed';}
 __esmLocal7=ack;
 
 
@@ -81,25 +81,31 @@ if(!S.listening&&typeof W._Sa?.notify?.on==='function'){const prev=W.__KVPV_LIST
 
 if(!inside()){S.reason='waiting_floor9';return;}
 
-const key=day()+'/peak-floor9';if(S.claimed.has(key)){S.reason='already_confirmed';return;}if(S.pending){if(Date.now()-Number(S.pending.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;S.reason='ack_timeout_will_retry';return;}S.reason='waiting_server_ack_no_retry';return;}
+const key=day()+'/peak-floor9';if(S.claimed.has(key)){S.reason='already_confirmed';return;}
 
-if(user()?.isDead!==false){S.reason='waiting_revive';return;}
+const now=Date.now();if(S.pending){if(now-Number(S.pending.at||0)>PENDING_ACK_TIMEOUT_MS){S.pending=null;S.reason='ack_timeout_will_retry';return;}S.reason='waiting_server_ack_no_retry';return;}
+
+const u=user();if(u?.isDead!==false){S.reason='waiting_revive';return;}
 
 const occ=expected();if(!occ){S.reason='waiting_rank_chest_config';return;}
 
-if(model()?.gathering===true){S.reason='native_gathering';return;}
+const m=model();if(m?.gathering===true){S.reason='native_gathering';return;}
 
-const manager=W._ft?._Y4n?.ins,panel=manager?.getPanelById?.(166),id=model()?.tNpcId,role=W._C?._Ba?.instance?.getRole?.(id);
+const manager=W._ft?._Y4n?.ins,id=m?.tNpcId;
 
-if(manager?.isOpened?.(166)===true&&panel?.parent&&panel.visible!==false&&String(panel._lhi)===String(id)&&Number(role?.property?.get?.('occ'))===occ&&typeof panel._tci==='function'&&Number(panel._sci)!==1){
+if(manager?.isOpened?.(166)===true){const panel=manager.getPanelById?.(166);
 
- if(!S.listening){S.reason='waiting_ack_observer';return;}
+ if(panel?.parent&&panel.visible!==false&&String(panel._lhi)===String(id)&&typeof panel._tci==='function'&&Number(panel._sci)!==1&&Number(W._C?._Ba?.instance?.getRole?.(id)?.property?.get?.('occ'))===occ){
 
- S.pending={key,id:String(id),occ,at:Date.now()};S.clicks++;S.reason='clicked_native_gather';panel._tci();return;
+  if(!S.listening){S.reason='waiting_ack_observer';return;}
+
+  S.pending={key,id:String(id),occ,at:now};S.clicks++;S.reason='clicked_native_gather';panel._tci();return;
+
+ }
 
 }
 
-if(Date.now()-S.lastSelect>=5000&&typeof user()?.selectTar==='function'){S.lastSelect=Date.now();user().selectTar(3,occ);}
+if(now-S.lastSelect>=5000&&typeof u?.selectTar==='function'){S.lastSelect=now;u.selectTar(3,occ);}
 
 S.reason='moving_to_chest_waiting_native_panel';
 
@@ -111,10 +117,10 @@ function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV3()?.timers?.clearIn
 __esmLocal9=stop;
 
 
-W.KVPV_PEAK_CHEST=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal10=(()=>({enabled:S.enabled,inside:inside(),reason:S.reason,lastError:S.error,pending:S.pending,clicks:S.clicks,confirmed:S.confirmed,expectedNpcType:inside()?expected():null}))),"status"),_handoff:__captureESMFunction((__esmLocal11=(()=>({actor,pending:S.pending,claimed:[...S.claimed],clicks:S.clicks,confirmed:S.confirmed}))),"_handoff")});
+W.KVPV_PEAK_CHEST=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal10=(()=>{const inn=inside();return {enabled:S.enabled,inside:inn,reason:S.reason,lastError:S.error,pending:S.pending,clicks:S.clicks,confirmed:S.confirmed,expectedNpcType:inn?expected():null};})),"status"),_handoff:__captureESMFunction((__esmLocal11=(()=>({actor,pending:S.pending,claimed:[...S.claimed],clicks:S.clicks,confirmed:S.confirmed}))),"_handoff")});
 
 S.timer=(__getKVPV3()?.timers?.setInterval??W.setInterval)(tick,30000);tick();
- try{W.KVPV_RED_DOT_BUS?.subscribe?.(()=>{try{tick();}catch(_ ){}});}catch(_ ){} // red-dot-driven wake (Abigail 2026-12-25); 30s timer is resync fallback only
+ try{W.KVPV_RED_DOT_BUS?.subscribe?.(tick);}catch(_ ){} // red-dot-driven wake (Abigail 2026-12-25); 30s timer is resync fallback only
 
 })),""))();
 

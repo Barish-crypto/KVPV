@@ -20,27 +20,29 @@ export {__esmLocal0 as local_anonymous_5_1_0};
 export {__esmLocal1 as local_canDailyInspireKNB_1};
 export function initialize(){
 
-/* General KNB spending stays disabled (allowKNB:false). Single exception
- * (Abigail 2026-12-25 16:57): normal daily-trial sweep KNB. KNB
- * inspiration and one-key AI quick sweep stay off. */
-
 (__captureESMFunction((__esmLocal0=(() => {
 
   const inspireMaps=Object.freeze([]);
-
-  // Policy dùng chung. Module tiêu tiền phải đọc object này trước khi gửi.
   // writable:false — phép gán thường không đè được policy/guard; initialize
   // lại (hot-reload) thay qua defineProperty configurable.
-  Object.defineProperty(window,'KVPV_SPENDING_POLICY',{value:Object.freeze({allowKNB:false,trialSweepKNB:true,
+  const install=(name,value)=>Object.defineProperty(window,name,
+    {value:Object.freeze(value),writable:false,configurable:true});
+  const safe=f=>{try{return f()??null;}catch(_){return null;}};
+  // Mảng tĩnh của plannerHints: dùng chung + đóng băng, status() không cấp
+  // phát lại mỗi lần gọi.
+  const costApis=Object.freeze(['getCostMoney','checkCostEnougth',
+    'getCostListByIdAndLv','getCostByIdStepAndStar']);
+  const bagApis=Object.freeze(['getBagLeftNumById','getItemsByBagType']);
+  const materialApis=Object.freeze(['getUPNeedByIdAndLv','getAllUpNeedGoodsID',
+    'checkIsEnoughUp','getItemCountById','checkSpirteEquipIsEnough','getNextNeedNum']);
 
+  install('KVPV_SPENDING_POLICY',{allowKNB:false,trialSweepKNB:true,
     dailyInspireKNBMaps:inspireMaps,
-
     canDailyInspireKNB:__captureESMFunction((__esmLocal1=(map=>inspireMaps.includes(Number(map)))),"canDailyInspireKNB"),
-
-    // One-call economy snapshot for monitor/lane17: policy + both guards'
-    // counters + effective smelt config as counts (never live sets).
-    status:()=>{const cfg=window.KVPV_SMELT_GUARD?.config?.();
-      const safe=f=>{try{return f()??null;}catch(_){return null;}};
+    // One-call economy snapshot: policy + counters của hai guard + config
+    // dung luyện hiệu lực dạng count (không lộ Set sống).
+    status:()=>{
+      const cfg=window.KVPV_SMELT_GUARD?.config?.();
       const out={allowKNB:false,
         smelt:safe(()=>window.KVPV_SMELT_GUARD?.stats?.()),
         itemUse:safe(()=>window.KVPV_ITEM_USE_GUARD?.stats?.()),
@@ -54,29 +56,32 @@ export function initialize(){
         bagOpen:safe(()=>window.KVPV_BAG_OPEN_SESSION?.status?.()?.stats),
         smeltConfig:cfg?{protectedItemIds:cfg.protectedItemIds.size,
           protectedUids:cfg.protectedUids.size}:null};
-      // Planner (làn 21) đọc ràng buộc kinh tế tại đây: không việc nào
-      // được xếp nếu cần KNB/tiền thật; reset ngày 05:00 giờ server.
+      // Planner đọc ràng buộc kinh tế tại đây: không việc nào được xếp nếu
+      // cần KNB/tiền thật; reset ngày 05:00 giờ server.
       out.plannerHints={allowKNB:false,trialSweepKNB:true,freeClaimOnly:true,
         noChoiceBoxOpen:true,noFireworksUse:true,dayResetHour:5,
-        costApis:['getCostMoney','checkCostEnougth','getCostListByIdAndLv','getCostByIdStepAndStar'],
+        costApis,
         bagFullPolicy:'smelt_all_native_eligible',
-        bagApis:['getBagLeftNumById','getItemsByBagType'],
+        bagApis,
         claimDeadlinePolicy:'free_claim_before_expiry_never_pay_to_extend',
         materialShortPolicy:'farm_or_wait_never_buy_missing',
-        materialApis:['getUPNeedByIdAndLv','getAllUpNeedGoodsID',
-          'checkIsEnoughUp','getItemCountById','checkSpirteEquipIsEnough','getNextNeedNum']};
-      out.sources=['smelt','itemUse','quickUse','materialReserve','bagOpen']
-        .filter(k=>out[k]!==null).length;
+        materialApis};
+      out.sources=(out.smelt!==null?1:0)+(out.itemUse!==null?1:0)+
+        (out.quickUse!==null?1:0)+(out.materialReserve!==null?1:0)+
+        (out.bagOpen!==null?1:0);
       return out;},
-    reason:'No KNB spending except normal daily-trial sweep (Abigail 2026-12-25). KNB inspiration and AI quick sweep are off.'}),writable:false,configurable:true});
+    reason:'No KNB spending except normal daily-trial sweep (Abigail 2026-12-25). KNB inspiration and AI quick sweep are off.'});
 
   // Smelt safety filter: Abigail 2026-12-26 "cứ có dung luyện là dung
   // luyện" — no tier/star value gate; every native-eligible row smelts.
   // Only explicit protected id/uid lists (union of both config sources)
   // plus the safety checks in filter() hold an item back.
   let smeltCacheSnap=null,smeltCacheValue=null;
-  const sameList=(a,b)=>a===b||(Array.isArray(a)&&Array.isArray(b)&&
-    a.length===b.length&&a.every((v,i)=>v===b[i]));
+  const sameList=(a,b)=>{
+    if(a===b)return true;
+    if(!Array.isArray(a)||!Array.isArray(b)||a.length!==b.length)return false;
+    for(let i=0;i<a.length;i++)if(a[i]!==b[i])return false;
+    return true;};
   const smeltConfig=()=>{
     const c=window.KVPV_DAILY?.config||{}, o=window.KVPV_SMELT_GUARD_CONFIG||{};
     const p=smeltCacheSnap;
@@ -100,76 +105,77 @@ export function initialize(){
     else useStats.allowed++;
     return v;};
   const normNameCache=new Map();
+  const ASCII_RE=/^[\x00-\x7F]*$/,DIACRITIC_RE=/[\u0300-\u036f]/g,D_STROKE_RE=/đ/gi;
   const normName=t=>{const raw=String(t??'');let v=normNameCache.get(raw);
-    if(v===undefined){v=/^[\x00-\x7F]*$/.test(raw)?raw.toLowerCase()
-      :raw.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+    if(v===undefined){v=ASCII_RE.test(raw)?raw.toLowerCase()
+      :raw.normalize('NFD').replace(DIACRITIC_RE,'').replace(D_STROKE_RE,'d').toLowerCase();
       if(normNameCache.size<256)normNameCache.set(raw,v);}
     return v;};
-  const isFireworksItem=(id,name)=>{
-    let raw=name;
-    if(raw==null){try{raw=window._et?.getNameById?.(Number(id));}catch(_){raw='';}}
-    const n=normName(raw??'');
-    return n.includes('que diem')||n.includes('phao hoa');
+  const FIREWORKS_RE=/(que|hop) diem|diem le|phao (hoa|bong|tet|sang)/;
+  const NO_TOUCH_SMELT_RE=/than binh|thoi trang|linh duc|linh ti|phi phong|boi duong linh thu|boi duong ngu thu/;
+  // Id tiền tệ lọt qua phép tính bậc (90140001 -> bậc 1); tiền không bao
+  // giờ dung luyện. Giữ đúng danh sách cũ của đường dung luyện.
+  const SMELT_CURRENCY_IDS=new Set([90140001,90240001,90330001,90530001,
+    92340001,93430001,91830001,91930001,94150001,94840001]);
+  const rawItemName=(id,name)=>{
+    if(name!=null)return name;
+    try{return window._et?.getNameById?.(Number(id));}catch(_){return '';}
   };
-  Object.defineProperty(window,'KVPV_SMELT_GUARD',{value:Object.freeze({
+  install('KVPV_SMELT_GUARD',{
     config:smeltConfig,
-    // rows: native bag rows [itemId, count, uid, ...]. Returns kept rows only.
     stats:()=>({...smeltStats}),
+    // rows: dòng túi native [itemId, count, uid, ...]. Trả về dòng được giữ.
     filter(rows){
       smeltStats.filterCalls++;
       if(!Array.isArray(rows))return [];
       smeltStats.rowsIn+=rows.length;
-      const cfg=smeltConfig(),seen=new Set();
-      const kept=rows.filter(row=>{
-        if(!Array.isArray(row)||row[2]==null||row[2]===''||row[2]===0)return false;
+      const cfg=smeltConfig(),seen=new Set(),kept=[];
+      for(const row of rows){
+        if(!Array.isArray(row)||row[2]==null||row[2]===''||row[2]===0)continue;
         const id=Number(row[0]),uid=String(row[2]);
-        if(!Number.isSafeInteger(id)||id<=0)return false; // unreadable id stays
-        if(seen.has(uid))return false; // same item twice in one batch
+        if(!Number.isSafeInteger(id)||id<=0)continue; // unreadable id stays
+        if(seen.has(uid))continue; // same item twice in one batch
         seen.add(uid);
-        const count=Number(row[1]);
-        // Only single items: whether the server consumes a whole stack or
-        // one piece is unverified, so count>1 stays in the bag (fail-closed).
-        if(count!==1)return false;
-        if(cfg.protectedItemIds.has(String(id))||cfg.protectedUids.has(uid))return false;
-        // Lane 20 round 24: fireworks matches never smelt either.
-        if(isFireworksItem(id))return false;
-        // Lane 20 round 53: no-touch system names never smelt.
-        if(/than binh|thoi trang|linh duc|linh ti|phi phong|boi duong linh thu|boi duong ngu thu/.test(normName(window._et?.getNameById?.(id)??'')))return false;
-        // Lane 20 round 32: currency ids pass stage arithmetic
-        // (90140001 -> stage 1); money never smelts.
-        if([90140001,90240001,90330001,90530001,92340001,93430001,91830001,91930001,94150001,94840001].includes(id))return false;
-        return true; // native-eligible: smelt regardless of tier/star
-      });
+        // Only single items: count>1 stays in the bag (fail-closed).
+        if(Number(row[1])!==1)continue;
+        if(cfg.protectedItemIds.has(String(id))||cfg.protectedUids.has(uid))continue;
+        // Name read once for both name gates; native throw keeps the row.
+        let label;
+        try{label=normName(window._et?.getNameById?.(id)??'');}
+        catch(_){continue;}
+        // Fireworks matches and no-touch systems never smelt.
+        if(FIREWORKS_RE.test(label))continue;
+        if(NO_TOUCH_SMELT_RE.test(label))continue;
+        // Currency ids pass stage arithmetic; money never smelts.
+        if(SMELT_CURRENCY_IDS.has(id))continue;
+        kept.push(row); // native-eligible: smelt regardless of tier/star
+      }
       smeltStats.kept+=kept.length;
       smeltStats.dropped+=rows.length-kept.length;
       return kept;
     },
-    // Abigail accumulates fireworks matches (que diêm) to open more layers:
-    // never auto-use matches / fireworks items from bag or quick-use popup.
-    isFireworksItem(id,name){
-      let raw=name;
-      if(raw==null){try{raw=window._et?.getNameById?.(Number(id));}catch(_){raw='';}}
-      const n=normName(raw??'');
-      return /(que|hop) diem|diem le|phao (hoa|bong|tet|sang)/.test(n);
-    },
-  }),writable:false,configurable:true});
+    // Abigail tích que diêm để mở thêm tầng: không bao giờ tự dùng que
+    // diêm/pháo hoa từ túi hay popup quick-use.
+    isFireworksItem:(id,name)=>FIREWORKS_RE.test(normName(rawItemName(id,name)??'')),
+  });
 
-  // Shared item-use gate (lane15): every auto-use path (quick-use popup,
-  // bag openers) asks here before consuming. Exact IDs first (KNB item and
-  // the seven no-touch/choice-box ids, duplicated from KVPV_REWARD_GUARD so
-  // the gate holds even if bot-manager has not installed yet), then the
-  // protected id/uid lists, then name keywords for self-choice/ingot bags.
-  // Unreadable id fails closed. Normal consumables pass untouched.
+  // Cổng dùng vật phẩm dùng chung: mọi đường tự dùng (popup quick-use, mở
+  // túi) hỏi tại đây trước khi tiêu. Id chính xác trước (KNB + bảy id
+  // no-touch/choice-box, chép từ KVPV_REWARD_GUARD để cổng đứng vững cả
+  // khi bot-manager chưa cài), rồi list bảo vệ, rồi từ khoá tên cho hộp tự
+  // chọn/túi nguyên bảo. Id không đọc được thì chặn; đồ tiêu hao thường
+  // qua nguyên vẹn.
   const noTouchUseIds=new Set([90140001,39950155,11430001,11930001,12430001,
     14230001,10930001,10530001,11430003]);
-  // Client getMoneyById table (17.6MB bundle): every currency id, KNB
-  // 90140001 and Tien Ngoc 94150001 included (90430001 excluded: it is
-  // EXP itself, _Y$[5], not money). Currency is spent through
-  // priced actions only, never auto-used as a bag item.
+  // Bảng getMoneyById của client: mọi id tiền tệ, gồm KNB 90140001 và
+  // Tiên Ngọc 94150001 (90430001 loại ra: đó là EXP, không phải tiền).
+  // Tiền chỉ tiêu qua hành động có giá, không tự dùng như vật phẩm túi.
   const currencyIds=new Set([90140001,90240001,90330001,90530001,
     92340001,91830001,91930001,93430001,94150001,94840001,95650001,96640001,
     96850001]);
-  Object.defineProperty(window,'KVPV_ITEM_USE_GUARD',{value:Object.freeze({
+  const PAID_NAME_RE=/(qua|goi|hop) nap|the (thang|quy|tuan)|nhan cuoi|ve quay|lenh quay/;
+  const CHOICE_BOX_RE=/(hop|tui|ruong|qua|goi|li xi|the|ve|bua|phu|lenh|sach|dan|cam nang)[^a-z]*([a-z]+ )*chon|chon ([a-z]+ )*(hop|tui|ruong|qua|goi|li xi|the|ve|bua|phu|lenh|sach|dan|cam nang)/;
+  install('KVPV_ITEM_USE_GUARD',{
     ids:Object.freeze([...noTouchUseIds]),
     currencies:Object.freeze([...currencyIds]),
     stats:()=>({checks:useStats.checks,blocked:useStats.blocked,
@@ -179,9 +185,9 @@ export function initialize(){
       if(!Number.isSafeInteger(n)||n<=0)return recordUse({blocked:true,itemId:null,reason:'item_id_unreadable'});
       if(noTouchUseIds.has(n))return recordUse({blocked:true,itemId:n,reason:n===90140001?'knb_item_never_auto_use':'no_touch_reward_choice_id'});
       if(currencyIds.has(n))return recordUse({blocked:true,itemId:n,reason:'currency_item_never_auto_use'});
-      // Client BeiBaoTool.isManualGift(id)=floor(id*1e-5)%100==99: the whole
-      // self-choice gift family carries subtype 99, known box or not.
-      // Native isManualGift/isManualGift2 (cfg package type 3) also blocks.
+      // Client BeiBaoTool.isManualGift(id)=floor(id*1e-5)%100==99: cả họ hộp
+      // quà tự chọn mang subtype 99, hộp lạ cũng chặn. Native
+      // isManualGift/isManualGift2 (cfg package type 3) cũng chặn.
       if(Math.floor(n*1e-5)%100===99)return recordUse({blocked:true,itemId:n,reason:'manual_gift_choice_box'});
       try{const tool=window._Ba?._Ic?.BeiBaoTool;
         if(tool?.isManualGift?.(n)===true||tool?.isManualGift2?.(n)===true)
@@ -189,25 +195,19 @@ export function initialize(){
       const cfg=smeltConfig();
       if(cfg.protectedItemIds.has(String(n)))return recordUse({blocked:true,itemId:n,reason:'protected_item_id'});
       if(uid!=null&&cfg.protectedUids.has(String(uid)))return recordUse({blocked:true,itemId:n,reason:'protected_item_uid'});
-      let raw=name;
-      if(raw==null){try{raw=window._et?.getNameById?.(n);}catch(_){raw='';}}
-      const label=normName(raw??'');
-      if(/(que|hop) diem|diem le|phao (hoa|bong|tet|sang)/.test(label))
+      const label=normName(rawItemName(n,name)??'');
+      if(FIREWORKS_RE.test(label))
         return recordUse({blocked:true,itemId:n,reason:'fireworks_match_reserved'});
-      // Abigail 2026-12-25 stone-accumulation strategy: today's dungeon
-      // stones are saved for tomorrow's accumulation quest (choose the
-      // stone type matching that day, e.g. Phi Phong stones on Phi Phong
-      // day). Upgrade/refine stones are never auto-used same-day through
-      // any path; the red-dot inventory handler already reserved them,
-      // this closes the shared quick-use/bag-opener path too.
+      // Chiến lược tích đá (Abigail 2026-12-25): đá phó bản hôm nay để dành
+      // cho nhiệm vụ tích luỹ ngày mai (chọn loại đá khớp ngày đó). Đá nâng
+      // cấp/luyện tinh không bao giờ tự dùng trong ngày qua bất cứ đường nào.
       if(label.includes('da tang cap')||label.includes('da luyen tinh'))
         return recordUse({blocked:true,itemId:n,reason:'upgrade_stone_reserved_for_accumulation'});
-      if(label.includes('tu chon')||label.includes('chon 1')||label.includes('nguyen bao')||label.includes('tien ngoc')||label.includes('knb')||/(qua|goi|hop) nap|the (thang|quy|tuan)|nhan cuoi|ve quay|lenh quay/.test(label)||
-        /(hop|tui|ruong|qua|goi|li xi|the|ve|bua|phu|lenh|sach|dan|cam nang)[^a-z]*([a-z]+ )*chon|chon ([a-z]+ )*(hop|tui|ruong|qua|goi|li xi|the|ve|bua|phu|lenh|sach|dan|cam nang)/.test(label))
+      if(label.includes('tu chon')||label.includes('chon 1')||label.includes('nguyen bao')||label.includes('tien ngoc')||label.includes('knb')||PAID_NAME_RE.test(label)||CHOICE_BOX_RE.test(label))
         return recordUse({blocked:true,itemId:n,reason:'choice_or_ingot_item_needs_decision'});
       return recordUse({blocked:false,itemId:n,reason:'item_use_allowed'});
     },
-  }),writable:false,configurable:true});
+  });
 
 })),""))();
 

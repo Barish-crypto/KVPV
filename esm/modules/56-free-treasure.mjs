@@ -1,60 +1,45 @@
 /* ===== KVPV SRC =====
- * Vỏ tương thích KVPV_FREE_TREASURE.
- * enabled false, reason migrated_to_red_dot_module. sync và busy không làm gì.
- * Mọi lượt tầm bảo miễn phí phải đi từ 01-red-dot-module.js. File này không được gọi c_sendXunBao.
+ * Vỏ tương thích KVPV_FREE_TREASURE: enabled false, reason
+ * migrated_to_red_dot_module. Mọi lượt tầm bảo miễn phí đi từ
+ * 01-red-dot-module; file này không gọi c_sendXunBao, không tiêu KNB.
+ * Stub đóng băng tạo một lần, initialize/hot-reload dùng lại thay vì cấp
+ * phát object + 5 closure mới mỗi lần.
  */
-import { getKVPV_FREE_TREASURE as getLegacyFreeTreasure } from '../api.mjs';
+import { getKVPV_FREE_TREASURE } from '../api.mjs';
 
-/*
- * Daily free treasure is handled centrally by esm/modules/01-red-dot-module.mjs.
- * Keep this module as a compatibility stub so legacy callers do not invoke the
- * old flow accidentally.
- */
-export function initialize() {
-  // Đối tượng toàn cục để gắn API cũ cho lời gọi còn sót.
-  const W = globalThis;
-  // Bản tầm bảo đang gắn, nếu module này đã chạy trước đó.
-  const previous = getLegacyFreeTreasure();
-
-  // Dừng bản cũ để không còn đường gửi tầm bảo ngoài chấm đỏ.
-  previous?.stop?.();
-
-  // API đóng băng. File này không gọi c_sendXunBao. Lượt miễn phí thuộc 01-red-dot-module.
-  W.KVPV_FREE_TREASURE = Object.freeze({
-    sync() {
-      return undefined;
-    },
-    busy() {
-      // Luôn rảnh vì không có lượt gửi nào đang chờ.
-      return false;
-    },
-    stop() {
-      return undefined;
-    },
-    status() {
-      return {
-        enabled: false,
-        // Báo cho module khác biết việc đã chuyển sang chấm đỏ.
-        reason: 'migrated_to_red_dot_module',
-        pending: null,
-        freeOnly: true,
-        // Vỏ này không được tiêu KNB.
-        allowKNB: false,
-      };
-    },
-    _handoff() {
-      return {
-        // Chỉ đọc nhân vật đã khóa, không đổi nhân vật.
-        actor: String(W.__KVPV_OWN_ACTOR_ID || ''),
-        pending: null,
-        sent: [],
-        confirmed: 0,
-      };
-    },
-  });
+function sync() {}
+function busy() {
+  return false;
+}
+function stop() {}
+function status() {
+  return {
+    enabled: false,
+    reason: 'migrated_to_red_dot_module',
+    pending: null,
+    freeOnly: true,
+    allowKNB: false,
+  };
+}
+function _handoff() {
+  return {
+    // Chỉ đọc nhân vật đã khóa, không đổi nhân vật.
+    actor: String(globalThis.__KVPV_OWN_ACTOR_ID || ''),
+    pending: null,
+    sent: [],
+    confirmed: 0,
+  };
 }
 
-export { getKVPV_FREE_TREASURE } from '../api.mjs';
+const STUB = Object.freeze({ sync, busy, stop, status, _handoff });
+
+export function initialize() {
+  // Dừng bản cũ để không còn đường gửi tầm bảo ngoài chấm đỏ.
+  getKVPV_FREE_TREASURE()?.stop?.();
+  globalThis.KVPV_FREE_TREASURE = STUB;
+}
+
+export { getKVPV_FREE_TREASURE };
 
 export const api = Object.freeze({
   get KVPV_FREE_TREASURE() {
@@ -62,39 +47,31 @@ export const api = Object.freeze({
   },
 });
 
-export function call_KVPV_FREE_TREASURE_sync(...args) {
+function callLegacy(method, args) {
   const target = globalThis.KVPV_FREE_TREASURE;
-  const fn = target?.sync;
-  if (typeof fn !== 'function') throw Error('KVPV_FREE_TREASURE.sync is not available');
+  const fn = target?.[method];
+  if (typeof fn !== 'function') throw Error(`KVPV_FREE_TREASURE.${method} is not available`);
   return Reflect.apply(fn, target, args);
+}
+
+export function call_KVPV_FREE_TREASURE_sync(...args) {
+  return callLegacy('sync', args);
 }
 
 export function call_KVPV_FREE_TREASURE_busy(...args) {
-  const target = globalThis.KVPV_FREE_TREASURE;
-  const fn = target?.busy;
-  if (typeof fn !== 'function') throw Error('KVPV_FREE_TREASURE.busy is not available');
-  return Reflect.apply(fn, target, args);
+  return callLegacy('busy', args);
 }
 
 export function call_KVPV_FREE_TREASURE_stop(...args) {
-  const target = globalThis.KVPV_FREE_TREASURE;
-  const fn = target?.stop;
-  if (typeof fn !== 'function') throw Error('KVPV_FREE_TREASURE.stop is not available');
-  return Reflect.apply(fn, target, args);
+  return callLegacy('stop', args);
 }
 
 export function call_KVPV_FREE_TREASURE_status(...args) {
-  const target = globalThis.KVPV_FREE_TREASURE;
-  const fn = target?.status;
-  if (typeof fn !== 'function') throw Error('KVPV_FREE_TREASURE.status is not available');
-  return Reflect.apply(fn, target, args);
+  return callLegacy('status', args);
 }
 
 export function call_KVPV_FREE_TREASURE__handoff(...args) {
-  const target = globalThis.KVPV_FREE_TREASURE;
-  const fn = target?._handoff;
-  if (typeof fn !== 'function') throw Error('KVPV_FREE_TREASURE._handoff is not available');
-  return Reflect.apply(fn, target, args);
+  return callLegacy('_handoff', args);
 }
 
 export {

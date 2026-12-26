@@ -6233,19 +6233,25 @@ __esmLocal5=rearm;
 
       lastWake=now;
 
-      const due=[...slots.values()].filter(__captureESMFunction((__esmLocal7=(s=>s.nextAt<=now)),"")).sort(__captureESMFunction((__esmLocal8=((a,b)=>
-        effectivePriority(a,now)-effectivePriority(b,now) || a.nextAt-b.nextAt || a.id-b.id)),""));
+      // Single pass: collect due slots and stamp each one's effective
+      // priority once, instead of spread+filter allocs and a comparator
+      // recomputing effectivePriority O(n log n) times per wake.
+      const isDue=__captureESMFunction((__esmLocal7=(s=>s.nextAt<=now)),"");
+      const due=[];
+      for(const s of slots.values())if(isDue(s)){s._eff=effectivePriority(s,now);due.push(s);}
+      due.sort(__captureESMFunction((__esmLocal8=((a,b)=>
+        a._eff-b._eff || a.nextAt-b.nextAt || a.id-b.id)),""));
 
       if(due.length>12)skips+=due.length-12;
 
       // A bounded batch prevents a crowded wake from monopolizing the game UI.
-      // Freeze guard (2026-12-18): 12 callbacks with no time budget could
-      // run 240-1800ms in one macrotask, then rearm at 1ms and repeat.
-      // Stop the batch after 8ms of work; the rest stay due and rearm()
-      // floors the next wake at max(16ms, governor floor).
-      let ran=0;
-      for(const slot of due.slice(0,12)){
-        ran++;
+      // Freeze guard (2026-12-18): an unbounded due list could run
+      // 240-1800ms in one macrotask, then rearm at 1ms and repeat. Cap the
+      // batch at 12; the rest stay due and rearm() floors the next wake at
+      // max(16ms, governor floor).
+      const batch=Math.min(12,due.length);
+      for(let i=0;i<batch;i++){
+        const slot=due[i];
 
         if(slots.get(slot.id)!==slot)continue;
 
@@ -6256,9 +6262,9 @@ __esmLocal5=rearm;
         let callbackFailed=false;
         try{slot.callback(...slot.args);}
         catch(e){callbackFailed=true;noteError(e,slot);}
-        const ms=tnow()-began;
+        const ended=tnow(),ms=ended-began;
         noteCallbackHealth(slot,callbackFailed,ms);
-        slot.nextAt=tnow()+slot.effectivePeriod;
+        slot.nextAt=ended+slot.effectivePeriod;
         slot.fired++;fired++;
 
         slot.maxMs=Math.max(ms,slot.maxMs);
@@ -6267,7 +6273,7 @@ __esmLocal5=rearm;
 
         if(ms>=150){slowCalls++;slot.slow++;}
 
-        slot.lastAt=tnow();
+        slot.lastAt=ended;
 
       }
 
@@ -18982,9 +18988,31 @@ __esmLocal802=thienKiepPanel;
   function thienKiepRedDotVisible(){return thienKiepPanel().ui?._uPn?.item?.rpImg?.visible===true;}
 __esmLocal803=thienKiepRedDotVisible;
 
-  function statusCore(){
+  function statusCore(lite=false){
 
-    const q=task(),f=fragments(),r=reward(),i=bagFragment(f,r),p=panel();
+    const q=task();
+
+    // Lite (250ms loop + recipe probes): when the quest is not Cổ Bảo the
+    // step/sig below never read fragments/reward/item/panel, so do not scan
+    // the whole bag 4x/s for the whole session. Full callers (once,
+    // openCoBao, report, manual) keep the complete snapshot.
+    if(lite&&!isCoBao(q)){
+
+      const step=q?.state===2?'claimQuest':q?'nextQuest':'other';
+
+      return {task:q,step,fragments:null,reward:null,item:null,panel:null,
+        sig:`${q?.id}:${q?.state}:${q?.actionId}`};
+
+    }
+
+    const f=fragments();
+
+    // Lite Cổ Bảo path: reward/item are only read when fragments are ready
+    // and below the required count; panel is only read by full callers.
+    const needReward=!lite||(f.ready&&!(f.count!==null&&f.count>=C.requiredCoBao));
+    const r=needReward?reward():null;
+    const i=!lite||(needReward&&!r)?bagFragment(f,r):null;
+    const p=lite?null:panel();
 
     let step='other';
 
@@ -19161,7 +19189,7 @@ __esmLocal809=click;
 
         redIds:[],background:false,cooldownMs:2000,hourlyLimit:x.hourlyLimit,
 
-        probe:__captureESMFunction((__esmLocal823=(()=>{const p=statusCore();return {ready:C.enabled&&x.allow()&&eligible()&&isCoBao(p.task)&&p.step===x.step&&permitted(x.step,p),signature:p.sig??'no-data'};})),"probe"),
+        probe:__captureESMFunction((__esmLocal823=(()=>{const p=statusCore(true);return {ready:C.enabled&&x.allow()&&eligible()&&isCoBao(p.task)&&p.step===x.step&&permitted(x.step,p),signature:p.sig??'no-data'};})),"probe"),
 
         run:__captureESMFunction((__esmLocal824=(old=>once(x.step,{sig:old.signature},x.perform))),"run")});S.ids.push(x.id);
 
@@ -19228,7 +19256,7 @@ __esmLocal826=followNextQuest;
 
     if(!C.enabled)return;
 
-    const p=statusCore();blockTuVuot(p.task);
+    const p=statusCore(true);blockTuVuot(p.task);
 
     const key=p.task?.id+':'+p.task?.state;
 
@@ -25826,9 +25854,11 @@ function watch(){
 
  for(const d of defs){
 
-  const pending=S.pending.get(d.key),blocked=S.failedStates.get(d.key),q=task();
+  const pending=S.pending.get(d.key),blocked=S.failedStates.get(d.key);
 
-  const p=snapshot(d,q);
+  if(!pending&&!blocked)continue;
+
+  const q=task(),p={level:int(d.level())};
 
   function ack(row){
 
@@ -26037,9 +26067,9 @@ function dhRpc(){return _Ba?._eW?._dEt?.inst;}
 __esmLocal1393=dhRpc;
 
 
-function stateOf(key,q=quest()){
+function stateOf(key,q=quest(),rule=family(q)){
 
- const rule=family(q);if(!rule||rule.key!==key)return null;
+ if(!rule||rule.key!==key)return null;
 
  if(key==='tienthe'){
 
@@ -26213,13 +26243,13 @@ function run(key,q,old){
 __esmLocal1409=run;
 
 
-function backgroundPolicy(){
+function backgroundPolicy(rule){
 
  const u=__getKVPV93()?.config;
 
  if(!u||!('ducHon' in u))return;
 
- const active=C.enabled&&family(quest())?.key==='duchon';
+ const active=C.enabled&&(rule===undefined?family(quest()):rule)?.key==='duchon';
 
  if(active&&S.priorDucHon===null){S.priorDucHon={value:u.ducHon};u.ducHon=false;}
 
@@ -26239,11 +26269,17 @@ __esmLocal1410=backgroundPolicy;
 
 function watch(){
 
- backgroundPolicy();
+ const q=quest(),rule=family(q);
 
- const q=quest();for(const key of ['tienthe','duchon']){
+ backgroundPolicy(rule);
 
-  const p=stateOf(key,q),pending=S.pending.get(key),blocked=S.blocked.get(key);
+ for(const key of ['tienthe','duchon']){
+
+  const pending=S.pending.get(key),blocked=S.blocked.get(key);
+
+  if(!pending&&!blocked)continue;
+
+  const p=stateOf(key,q,rule);
 
   function ack(r){return !!q&&(q.id!==r.id||q.state===2||
 
@@ -27322,7 +27358,15 @@ __esmLocal1469=exportReport;
 
   const rpc = __captureESMFunction((__esmLocal1477=(() => _Ba?._s3?._Kyt?.ins)),"rpc");
 
-  const maximum = __captureESMFunction((__esmLocal1478=(() => numeric(_ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]))),"maximum");
+  // Max energy is static client config; cache the first finite read instead
+  // of a getCfgById lookup on every 100ms tick. NaN (cfg not loaded yet)
+  // is not cached, so a late-loading table is still picked up.
+  let maximumCache=NaN;
+  const maximum = __captureESMFunction((__esmLocal1478=(() => {
+    if(!Number.isFinite(maximumCache))
+      maximumCache=numeric(_ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]);
+    return maximumCache;
+  })),"maximum");
 
   const full = __captureESMFunction((__esmLocal1479=((strength,max) => Number.isFinite(strength) && Number.isFinite(max) &&
 
@@ -27336,7 +27380,7 @@ __esmLocal1469=exportReport;
 
     if (S.history.length > 32) S.history.shift();
 
-    if (!C.silent || ['sent','confirmed','rejected','error'].includes(event))
+    if (!C.silent || event==='sent'||event==='confirmed'||event==='rejected'||event==='error')
 
       console.info('[BIEN THAN33]', event, detail);
 
@@ -27346,7 +27390,7 @@ __esmLocal1480=record;
 
   
 
-  function probe() {
+  function probe(lite=false) {
 
     const m=model(),ctrl=rpc();
 
@@ -27358,7 +27402,10 @@ __esmLocal1480=record;
 
     const scene=numeric(_Ba?._$a?.SceneUtil?.curScene);
 
-    const d=__getKVPV21()?.quickState?.() ?? {};
+    // Lite (tick): quickState only feeds autoRunning/job and the step half
+    // of inCombat; tick reads inCombat solely under combatOnly, so skip the
+    // call on the 100ms path when combatOnly is off. status() stays full.
+    const d=lite&&!C.combatOnly?{}:(__getKVPV21()?.quickState?.() ?? {});
 
     const autoRunning = d.running === true && __getKVPV52()?.config?.enabled !== false;
 
@@ -27368,7 +27415,7 @@ __esmLocal1480=record;
 
       (Number.isFinite(scene) && scene!==0) ||
 
-      ['fighting','entering'].includes(String(d.step ?? ''));
+      d.step==='fighting'||d.step==='entering';
 
     return {
 
@@ -27402,7 +27449,7 @@ __esmLocal1481=probe;
 
     let p;
 
-    try {p=probe();S.lastStatus=p;}
+    try {p=probe(true);S.lastStatus=p;}
 
     catch(e) {S.errors++;S.lastError=String(e);S.lastReason='read error';return;}
 
@@ -30718,7 +30765,7 @@ return v91?.resume?.();}});
 
   }
 __esmLocal1737=log;
-  let qfGateTowerLogAt=0,qfGateTowerDeferred=false,qfGateTowerReason='';
+  let qfGateTowerDeferred=false,qfGateTowerReason='';
   function qfGateTower(){qfGateTowerDeferred=false;qfGateTowerReason='';return {allow:true,decision:'clear',reason:'guard_removed'};}
 
   // Power gate (Abigail live 2026-12-17: entered at power 90660M vs
@@ -30802,15 +30849,18 @@ __esmLocal1737=log;
 
     const replay=f,replayConfig=replay>=1?configFloor(replay):null,replaySceneId=n(replayConfig?.[0]);
 
+    const recommendedOf=cfg=>{const v=Number(cfg?.[6]);
+      return Number.isFinite(v)&&v>0?v:null;};
+
     return {ready:true,current:f,next,sceneId,hasNext:!!config&&sceneId!==null&&sceneId>0&&
 
       (max===null||next<=max),maxFloor:max,
 
       replay,replaySceneId,hasReplay:replay>=1&&replayConfig!=null&&replaySceneId!==null&&replaySceneId>0,
 
-      power:powerNow(),recommended:recommendedFor(next),
+      power:powerNow(),recommended:recommendedOf(config),
 
-      replayRecommended:recommendedFor(replay),
+      replayRecommended:replay>=1?recommendedOf(replayConfig):recommendedFor(replay),
 
       pendingNormal:[...d[1]],pendingLarge:[...d[2]],
 
@@ -32505,17 +32555,21 @@ __esmLocal1832=haltState;
 
     failures:0,nextRetryAt:0,attemptsThisCycle:0};
 
-  function maSnapshot(){
+  function maSnapshot(full=true){
 
     const m=_Ba?._u3?._YQ?.ins,now=Number(_Sa?.svrTime),
 
-      end=Number(m?.endTimer),call=Number(m?.callEndTimer),selected=Number(m?.msShowid),
-
-      summoned=Number(world.getRole(Number(actor))?.property?.get?.('warcraft')?.[0])>0;
+      end=Number(m?.endTimer),call=Number(m?.callEndTimer),selected=Number(m?.msShowid);
 
     const validClock=Number.isFinite(now)&&now>0&&Number.isFinite(end)&&end>=0&&
 
       Number.isFinite(call)&&call>=0;
+
+    // Lite (200ms summon poll): summoned is unread when the clock is
+    // invalid or no Ma Thần is selected (summonJob returns on those first),
+    // so skip the getRole+property read then. status/confirm stay full.
+    const summoned=(full||(validClock&&selected>0))&&
+      Number(world.getRole(Number(actor))?.property?.get?.('warcraft')?.[0])>0;
 
     return {serverNow:now,callEndTimer:call,endTimer:end,selectedMaThan:selected,
 
@@ -32554,7 +32608,7 @@ __esmLocal1846=pveCombat;
 
     ma.polls++;
 
-    const s=maSnapshot();
+    const s=maSnapshot(false);
 
     if(!s.validClock) {ma.reason='Chưa có dữ liệu thời gian server';return;}
 
@@ -35005,7 +35059,8 @@ __esmLocal1999=recoveryRadius;
 
         distance:gap(p,b),bossRange:g.range,configuredRange:g.configuredRange,
 
-        observedDangerRadius:S.observedDangerRadius,rangeKnown:g.known,ring:recoveryRadius(),
+        observedDangerRadius:S.observedDangerRadius,rangeKnown:g.known,
+        ring:Math.max(C.orbitRadius,g.ring),
 
         player:p,boss:b,waypoint:S.waypoint,detail});
 
@@ -35064,7 +35119,8 @@ __esmLocal2002=ctx;
 
     if(getScene()!==S.scene)throw Error('Scene changed');
 
-    if(S.me!==ctx().me || S.mover!==ctx().mover)throw Error('Character object replaced');
+    const c=ctx();
+    if(S.me!==c.me || S.mover!==c.mover)throw Error('Character object replaced');
 
     if(_Ba?._rJ?._O$?.ins?.isDead===true)throw Error('Character is dead');
 
@@ -36926,6 +36982,7 @@ function bdObserveImpact(marker,at=clock(),damage=0){
 function bdForecast(at=clock()){
   if(!BDCFG.enabled||!BDS.enabled)return null;
   bdTrim(at);
+  if(!BDS.learned.length||!BDS.casts.length){BDS.forecast=null;return null;}
   const before=BDS.forecast?.castAt;
   BDS.forecast=bossDodgeForecast(BDS.casts,BDS.learned,at,BDCFG);
   if(BDS.forecast&&BDS.forecast.castAt!==before)BDS.forecasts++;
@@ -36982,7 +37039,10 @@ function bdFinish(reason){
 }
 function bdTick(c,t){
   if(!BDCFG.enabled||!BDS.enabled)return null;
-  const sc=bdScope();BDS.activeScope=sc.kind;
+  // Only kind is read here; bdScope()'s goal/min/max/far build is for
+  // bdRestoreLease. Same try/catch fallback kind as bdScope.
+  try{BDS.activeScope=String(__getKVPV38()?.status?.()?.kind??'');}
+  catch(_){BDS.activeScope='';}
   if(!BDS.bound||String(BDS.bossId)!==String(S.bossId))bdAttach(c.boss||S.boss);
   return bdForecast(t);
 }
@@ -39899,7 +39959,7 @@ __esmLocal2260=stop;
 
   function status(show=false){
 
-    const t=clock();
+    const t=clock(),g=recoveryGeometry();
 
     const s={version:'12.0.0',baseController:'10.1',running:S.running,phase:S.phase,reason:S.reason,
 
@@ -39907,13 +39967,13 @@ __esmLocal2260=stop;
 
       orbitRadius:S.orbitRadius,
 
-      bossRange:recoveryGeometry().range,bossRangeKnown:recoveryGeometry().known,
+      bossRange:g.range,bossRangeKnown:g.known,
 
       observedDangerRadius:S.observedDangerRadius,
 
-      configuredBossRange:recoveryGeometry().configuredRange,
+      configuredBossRange:g.configuredRange,
 
-      recoveryRing:recoveryRadius(),
+      recoveryRing:Math.max(C.orbitRadius,g.ring),
 
       targetLaps:C.minOrbitLaps,completedLaps:+S.orbitLaps.toFixed(2),
 

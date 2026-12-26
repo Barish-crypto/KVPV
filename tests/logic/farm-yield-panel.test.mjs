@@ -66,10 +66,10 @@ test('12: slice only on common-scene normal mobs; boss/road/mission/event exempt
 
 test('01: panel lock extends user-UI window, baseline HUD, 10min cap, 2s close grace', () => {
   assert.match(parallel, /PANEL_LOCK_CAP_MS = 600000, PANEL_LOCK_GRACE_MS = 2000, PANEL_LOCK_INPUT_MS = 15000/);
-  assert.match(parallel, /__KVPV_PANEL_LOCK_UNTIL = now \+ 6000/);
+  assert.match(parallel, /extendUserUi\(now, 6000\)/);
   assert.match(parallel, /now - L\.since < PANEL_LOCK_CAP_MS/);
-  assert.match(parallel, /__KVPV_PANEL_LOCK_UNTIL = now \+ PANEL_LOCK_GRACE_MS/);
-  assert.match(parallel, /ids\.filter\(id => !L\.baseline\.includes\(id\)\)/);
+  assert.match(parallel, /extendUserUi\(now, PANEL_LOCK_GRACE_MS\)/);
+  assert.match(parallel, /ids\.filter\(id => !baseline\.has\(id\)\)/);
   assert.match(parallel, /now - L\.lastInputAt <= PANEL_LOCK_INPUT_MS/);
   assert.match(parallel, /panelLock: \{ lockedIds:/);
 });

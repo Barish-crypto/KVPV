@@ -22,6 +22,6 @@ test('far-future panel lock does not exempt auction', async () => {
   const v = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction('panel', 903, []);
   assert.equal(v.blocked, true, JSON.stringify(v));
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
-  assert.match(s, /USER_UI_UNTIL\|\|0\)-now<=600000/);
+  assert.match(s, /uiUntil-now<=600000/);
   globalThis.__KVPV_USER_UI_UNTIL = 0;
 });

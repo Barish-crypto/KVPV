@@ -61,18 +61,33 @@ export function initialize(){
 
   const W=window;__getKVPV1()?.stop?.();
 
-  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:true,timer:null,lastError:''},rewardCache=new Map();
+  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),S={enabled:true,timer:null,lastError:''},rewardCache=new Map(),classifyCache=new Map();
 
   // Native _Rti routes: type0 ->93, type1 ->115, type2 ->116, type3 ->393.
   const categories=[{type:1,panel:115,name:'Đỉnh Cao'},{type:2,panel:116,name:'Chí Tôn'}];
+  const CATEGORY_TYPES=new Set(categories.map(d=>d.type));
 
-  const norm=__captureESMFunction((__esmLocal1=(x=>String(x||'').replace(/<[^>]*>/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase())),"norm");
+  // Material-dungeon allow/forbid tables, hoisted: materialPlan used to
+  // rebuild all three arrays and linear-scan them for every source way.
+  const ALLOWED_MAPS=[2051,2061,2721,2071,2081,2301,2331,2321,2311,2341],ALLOWED_MAP_SET=new Set(ALLOWED_MAPS);
+  const FORBIDDEN_MAPS=new Set([2301,2311,2321,2331,2721,2081,2071]),FORBIDDEN_ACTIONS=new Set([219,220,221,222,679,24,25]);
+  const TAG_RE=/<[^>]*>/g,MARK_RE=/[\u0300-\u036f]/g,D_RE=/đ/gi;
+  let registeredApi=null;
+
+  const norm=__captureESMFunction((__esmLocal1=(x=>String(x||'').replace(TAG_RE,'').normalize('NFD').replace(MARK_RE,'').replace(D_RE,'d').toLowerCase())),"norm");
 
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
-  function classify(name){const n=norm(name);if(/phap bao/.test(n))return 4;if(/phu van/.test(n))return 3;
+  // Pure function of the name, and the same quest names are reclassified on
+  // every allowed()/status() probe: memoize (bounded) instead of re-running
+  // the NFD strip + regex chain each time. Same match order as before.
+  function classify(name){const raw=String(name||'');let type=classifyCache.get(raw);if(type!==undefined)return type;
 
-    if(/dinh cao/.test(n))return 1;if(/chi ton/.test(n))return 2;if(/trang bi|vu khi|non|bao tay|day chuyen|vong tay/.test(n))return 0;return null;
+    const n=norm(raw);
+    type=n.includes('phap bao')?4:n.includes('phu van')?3:n.includes('dinh cao')?1:n.includes('chi ton')?2:
+      (n.includes('trang bi')||n.includes('vu khi')||n.includes('non')||n.includes('bao tay')||n.includes('day chuyen')||n.includes('vong tay'))?0:null;
+
+    if(classifyCache.size>=64)classifyCache.clear();classifyCache.set(raw,type);return type;
 
   }
 __esmLocal3=classify;
@@ -86,90 +101,129 @@ __esmLocal3=classify;
 __esmLocal4=task;
 
 
-  function objective(){const dependency=__getKVPV4()?.equipmentGoal?.();if(dependency)return {...dependency,type:classify(dependency.name)};const q=task();if(q&&[0,1,2,3].includes(q.state))return [0,1,3].includes(q.state)&&q.type!==null?q:null;
+  function xianweiGoal(){const rows=W._Ba?._G_n?._U_n?.ins?.tasks;if(!Array.isArray(rows))return null;
 
-    const rows=W._Ba?._G_n?._U_n?.ins?.tasks;
+    const cfgIns=W._ft?._mei?.ins;
 
-    for(const r of Array.isArray(rows)?rows:[]){if(Number(r?.[1])!==0)continue;
+    for(const r of rows){if(Number(r?.[1])!==0)continue;
 
-      const cfg=W._ft?._mei?.ins?.getXianweiTaskDataById?.(Number(r[0])),type=classify(cfg?.[3]);
+      const cfg=cfgIns?.getXianweiTaskDataById?.(Number(r[0])),type=classify(cfg?.[3]);
 
       if(type!==null)return {id:String(r[0]),state:0,type,name:String(cfg[3])};
 
     }return null;
 
   }
+
+  // One probe pass answers both objective() and allowed(type): allowed used
+  // to re-probe equipmentGoal()+task() and then call objective(), which
+  // probed both again plus the xianwei scan; status() did that per category
+  // and again inside materialPlan(). hasOnly=false is the no-goal fallback
+  // (allowed iff no quest priority), kept lazy so objective() alone still
+  // never probes hasPriority.
+  function resolveGoal(){const dependency=__getKVPV4()?.equipmentGoal?.();
+
+    if(dependency){const type=classify(dependency.name);return {goal:{...dependency,type},hasOnly:true,only:type};}
+
+    const q=task();
+
+    if(q&&(q.state===0||q.state===1||q.state===2||q.state===3)){const active=q.state!==2;
+
+      return {goal:active&&q.type!==null?q:null,hasOnly:true,only:active?q.type:null};}
+
+    const goal=xianweiGoal();return goal?{goal,hasOnly:true,only:goal.type}:{goal:null,hasOnly:false,only:null};
+
+  }
+
+  function objective(){return resolveGoal().goal;}
 __esmLocal5=objective;
 
 
-  function allowed(type){if(!S.enabled||!owned())return false;const dependency=__getKVPV4()?.equipmentGoal?.();if(dependency)return classify(dependency.name)===type;const q=task();
+  function allowed(type){if(!S.enabled||!owned())return false;const r=resolveGoal();
 
-    if(q&&[0,1,2,3].includes(q.state))return [0,1,3].includes(q.state)&&q.type===type;
-
-    const goal=objective();return goal?goal.type===type:!__getKVPV3()?.hasPriority?.();
+    return r.hasOnly?r.only===type:!__getKVPV3()?.hasPriority?.();
 
   }
 __esmLocal6=allowed;
 
 
-  function itemKnown(type,id){
+  function itemKnown(type,id){let ids=rewardCache.get(type);
 
-    if(!rewardCache.has(type)){
+    if(!ids){
 
-      const rows=W._ft?._oZ?.ins?.getItemShow?.(type),ids=new Set();
+      const rows=W._ft?._oZ?.ins?.getItemShow?.(type);ids=new Set();
 
       if(Array.isArray(rows))for(const r of rows){
 
-        for(const entry of Array.isArray(r?.[3])?r[3]:[])if(Number.isSafeInteger(Number(entry?.[0])))ids.add(Number(entry[0]));
+        if(Array.isArray(r?.[3]))for(const entry of r[3]){const n=Number(entry?.[0]);if(Number.isSafeInteger(n))ids.add(n);}
 
-        for(const item of Array.isArray(r?.[4])?r[4]:[])if(Number.isSafeInteger(Number(item)))ids.add(Number(item));
+        if(Array.isArray(r?.[4]))for(const item of r[4]){const n=Number(item);if(Number.isSafeInteger(n))ids.add(n);}
 
-      }if(ids.size)rewardCache.set(type,ids);
+      }if(ids.size)rewardCache.set(type,ids);else return false;
 
-    }return rewardCache.get(type)?.has(id)===true;
+    }return ids.has(id);
 
   }
 __esmLocal7=itemKnown;
 
 
-  function materialPlan(){
+  // inspectCache (status only) reuses the per-category inspectType result
+  // for the goal type instead of probing 34 a second time in one status().
+  function materialPlanFor(goal,inspectCache,canRun){
 
-    if(!S.enabled||!owned())return null;const goal=objective();if(!goal||!categories.some(__captureESMFunction((__esmLocal9=(x=>x.type===goal.type)),"")))return null;
+    if(!canRun||!goal||!CATEGORY_TYPES.has(goal.type))return null;
 
-    const info=__getKVPV2()?.inspectType?.(goal.type);if(!info||info.draw.ready||info.warehouse)return null;
+    const info=inspectCache?.has(goal.type)?inspectCache.get(goal.type):__getKVPV2()?.inspectType?.(goal.type);
+    if(!info||info.draw.ready||info.warehouse)return null;
 
-    const key=info.draw.key,item=W._ft?._mY?.ins?.getItemCfgById?.(key),ways=item?.[14],dungeons=__getKVPV0()?.status?.()?.dungeons??[];
+    const key=info.draw.key,item=W._ft?._mY?.ins?.getItemCfgById?.(key),ways=item?.[14],sources=[];
 
-    const sources=[];
+    if(Array.isArray(ways)&&ways.length){
 
-    for(const id of Array.isArray(ways)?ways:[]){const cfg=W._ft?._Bwt?.ins?.getCfgById?.(id);if(!cfg)continue;
+      const dungeons=__getKVPV0()?.status?.()?.dungeons??[],cfgIns=W._ft?._Bwt?.ins;
 
-      const action=Number(cfg[3]?.[0]),map=Number(cfg[5]),direct=!cfg[3]?.length&&!cfg[4]?.length;
+      for(const id of ways){const cfg=cfgIns?.getCfgById?.(id);if(!cfg)continue;
 
-      const d=dungeons.find(__captureESMFunction((__esmLocal10=(d=>direct?d.id===map:d.feature===action)),""));
+        const route=cfg[3],action=Number(route?.[0]),map=Number(cfg[5]),direct=!route?.length&&!cfg[4]?.length;
 
-      const forbidden=[2301,2311,2321,2331,2721,2081,2071].includes(Number(d?.id??map))||
-        [219,220,221,222,679,24,25].includes(action);
-      if(!forbidden&&[2051,2061,2721,2071,2081,2301,2331,2321,2311,2341].includes(Number(d?.id))&&d?.known&&d.unlocked&&d.taskAllowed&&d.remaining>0&&Number.isSafeInteger(d.level)&&d.level>0)sources.push({id,dungeon:d.id,key});
+        let d=null;for(const row of dungeons)if(direct?row.id===map:row.feature===action){d=row;break;}
+
+        if(FORBIDDEN_MAPS.has(Number(d?.id??map))||FORBIDDEN_ACTIONS.has(action))continue;
+
+        if(ALLOWED_MAP_SET.has(Number(d?.id))&&d.known&&d.unlocked&&d.taskAllowed&&d.remaining>0&&Number.isSafeInteger(d.level)&&d.level>0)sources.push({id,dungeon:d.id,key});
+
+      }
 
     }
 
     return {goal,key,sources,reason:sources.length?'farm_verified_key_source':'missing_key_source_not_supported'};
 
   }
+
+  function materialPlan(){return S.enabled&&owned()?materialPlanFor(resolveGoal().goal,null,true):null;}
 __esmLocal8=materialPlan;
 
 
   function materialDungeon(){const dungeon=materialPlan()?.sources?.[0]?.dungeon??null;
-    return [2051,2061,2721,2071,2081,2301,2331,2321,2311,2341].includes(Number(dungeon))?Number(dungeon):null;}
+    return ALLOWED_MAP_SET.has(Number(dungeon))?Number(dungeon):null;}
 __esmLocal11=materialDungeon;
+
+  // Registration objects are static: build once instead of spread + two
+  // fresh closures per category on every 1s sync().
+  const registrations=categories.map(d=>({...d,
+    allowed:__captureESMFunction((__esmLocal13=(()=>allowed(d.type))),"allowed"),
+    itemKnown:__captureESMFunction((__esmLocal14=(id=>itemKnown(d.type,id))),"itemKnown")}));
 
 
   function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}
 
     const api=__getKVPV2();if(!api?.registerType)return;
 
-    for(const d of categories)api.registerType({...d,allowed:__captureESMFunction((__esmLocal13=(()=>allowed(d.type))),"allowed"),itemKnown:__captureESMFunction((__esmLocal14=(id=>itemKnown(d.type,id))),"itemKnown")});
+    // registerType only stores into 34's private catalog; re-registering the
+    // same objects every second bought nothing. A hot-swapped 34 is a new
+    // api object, so identity change re-registers. Set only after the loop
+    // so a throwing registerType is retried next sync, as before.
+    if(api!==registeredApi){for(const d of registrations)api.registerType(d);registeredApi=api;}
 
     api.sync();
 
@@ -183,9 +237,21 @@ __esmLocal15=stop;
 
   W.KVPV_EQUIPMENT_TREASURE=Object.freeze({sync,stop,materialDungeon,
 
-    status:__captureESMFunction((__esmLocal16=(()=>({enabled:S.enabled,actor,objective:objective(),categories:categories.map(__captureESMFunction((__esmLocal17=(d=>({...d,allowed:allowed(d.type),...__getKVPV2()?.inspectType?.(d.type)}))),"")),
+    // One resolveGoal() + one inspectType per category for the whole
+    // status; allowed/materials derive from that snapshot instead of
+    // re-probing equipmentGoal/task/xianwei/inspect per category.
+    status:__captureESMFunction((__esmLocal16=(()=>{const r=resolveGoal(),canRun=!!(S.enabled&&owned()),
+      fallback=canRun&&!r.hasOnly?!__getKVPV3()?.hasPriority?.():false,
+      api=__getKVPV2(),inspectCache=new Map(),rows=[];
 
-      materials:materialPlan(),lastError:S.lastError,allowKNB:false}))),"status")});
+      for(const d of categories){const info=api?.inspectType?.(d.type);inspectCache.set(d.type,info);
+
+        rows.push({...d,allowed:canRun&&(r.hasOnly?r.only===d.type:fallback),...info});}
+
+      return {enabled:S.enabled,actor,objective:r.goal,categories:rows,
+        materials:materialPlanFor(r.goal,inspectCache,canRun),lastError:S.lastError,allowKNB:false};
+
+    })),"status")});
 
   S.timer=(__getKVPV5()?.timers?.setInterval??W.setInterval)(sync,1000);sync();
 

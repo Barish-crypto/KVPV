@@ -410,9 +410,9 @@ const S={timer:null,lastTick:0,lastAction:0,actor:who,errors:0,lastError:'',
 
 const now=__captureESMFunction((__esmLocal1=(()=>Date.now())),"now");
 
-const number=__captureESMFunction((__esmLocal2=(x=>Number.isFinite(Number(x))?Number(x):null)),"number");
+const number=__captureESMFunction((__esmLocal2=(x=>{const n=Number(x);return Number.isFinite(n)?n:null;})),"number");
 
-const int=__captureESMFunction((__esmLocal3=(x=>Number.isSafeInteger(Number(x))?Number(x):null)),"int");
+const int=__captureESMFunction((__esmLocal3=(x=>{const n=Number(x);return Number.isSafeInteger(n)?n:null;})),"int");
 
 const escort=__captureESMFunction((__esmLocal4=(()=>_Ba?._m8?._gmi?.ins)),"escort");
 
@@ -438,38 +438,42 @@ const isIdle=__captureESMFunction((__esmLocal12=((allowKey)=>{const q=D.quickSta
  const holdKey=window.KVPV_EVENT_PRIORITY?.hold?.()?.key;
  return (!holdKey||holdKey===allowKey)&&(q?.running!==true||q?.job==='rảnh')&&isCommon()&&!isBusy();})),"isIdle");
 
-let kvpvClockSec=-1,kvpvClockParts=null,kvpvClockFmt=null;
+let kvpvClockSec=-1,kvpvClockValue=null,kvpvClockFmt=null;
 function clock(){
 
  const sec=Math.floor(Date.now()/1000);
 
  if(sec!==kvpvClockSec){
 
-  kvpvClockSec=sec;
-
   kvpvClockFmt=kvpvClockFmt||new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',
 
   year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 
-  kvpvClockParts=Object.fromEntries(kvpvClockFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal14=(x=>[x.type,x.value])),"")));
+  const parts=Object.fromEntries(kvpvClockFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal14=(x=>[x.type,x.value])),"")));
+
+  // Cache the derived primitives for this second; callers still get a
+  // fresh object so nobody can mutate the shared snapshot.
+  kvpvClockValue={date:`${parts.year}-${parts.month}-${parts.day}`,
+
+   day:new Date(Date.UTC(+parts.year,+parts.month-1,+parts.day)).getUTCDay(),
+
+   minute:+parts.hour*60+(+parts.minute),second:+parts.second};
+
+  kvpvClockSec=sec;
 
  }
 
- const parts=kvpvClockParts;
+ const v=kvpvClockValue;
 
- const y=+parts.year,m=+parts.month,d=+parts.day;
-
- return {date:`${parts.year}-${parts.month}-${parts.day}`,day:new Date(Date.UTC(y,m-1,d)).getUTCDay(),
-
- minute:+parts.hour*60+(+parts.minute),second:+parts.second};
+ return {date:v.date,day:v.day,minute:v.minute,second:v.second};
 
 }
 __esmLocal13=clock;
 
 
-function range(s,c){const [a,b]=s.split('-');if(!a||!b)return false;
+const conv=__captureESMFunction((__esmLocal16=(z=>{const [h,m]=z.split(':').map(Number);return h*60+m;})),"conv");
 
- const conv=__captureESMFunction((__esmLocal16=(z=>{const [h,m]=z.split(':').map(Number);return h*60+m;})),"conv");
+function range(s,c){const [a,b]=s.split('-');if(!a||!b)return false;
 
  const from=conv(a),to=conv(b);
  // Overnight slots (e.g. 06:00-03:00 in the Daily calendar) wrap midnight;
@@ -480,15 +484,21 @@ function range(s,c){const [a,b]=s.split('-');if(!a||!b)return false;
 __esmLocal15=range;
 
 
-function eventTime(item,c){
+function eventTime(item,c,parsed){
 
  if(!item)return {active:false,reason:'not-in-schedule'};
 
  if(item.days?.length&&!item.days.includes(c.day))return {active:false,reason:'not-scheduled-day'};
 
- const active=(item.slots||[]).some(__captureESMFunction((__esmLocal18=(x=>range(x,c))),""));
+ // describe() passes the parsed schedule so watch/status probes do not
+ // re-split slot strings every poll; direct callers keep the raw path.
+ const active=parsed?parsed.slotRanges.some(([from,to])=>from<=to?c.minute>=from&&c.minute<to:c.minute>=from||c.minute<to)
 
- const instant=(item.instants||[]).some(__captureESMFunction((__esmLocal19=(x=>{const [h,m]=x.split(':').map(Number);return c.minute===h*60+m;})),""));
+  :(item.slots||[]).some(__captureESMFunction((__esmLocal18=(x=>range(x,c))),""));
+
+ const instant=parsed?parsed.instantMins.some(m=>c.minute===m)
+
+  :(item.instants||[]).some(__captureESMFunction((__esmLocal19=(x=>conv(x)===c.minute)),""));
 
  return {active:active||instant,reason:active?'inside-window':instant?'at-announcement':'outside-window'};
 
@@ -497,32 +507,74 @@ __esmLocal17=eventTime;
 
 
 let lichCache=null,lichCacheAt=0;
+// lichEvents() returns shallow copies sharing the slots/instants arrays, so
+// identity of those arrays is a sound cache key for the parsed schedule
+// (slot ranges, instant minutes, sorted start minutes, display times).
+// watch() probes every key each poll; parsing/sorting per probe was pure
+// repeated work. name/priority/days are still read fresh from the source.
+const scheduleCache=new Map();
+function scheduleOf(k,source){
+
+ const slots=source?.slots,instants=source?.instants,hit=scheduleCache.get(k);
+
+ if(hit&&hit.slots===slots&&hit.instants===instants)return hit.parsed;
+
+ const slotList=slots||[],instantList=instants||[],slotRanges=[];
+
+ for(const x of slotList){const [a,b]=x.split('-');if(a&&b)slotRanges.push([conv(a),conv(b)]);}
+
+ const parsed={slotRanges,instantMins:instantList.map(conv),
+
+  starts:[...slotList.map(x=>x.split('-')[0]),...instantList].map(conv)
+
+   .filter(x=>Number.isFinite(x)).sort((a,b)=>a-b),
+
+  times:[...slotList,...instantList]};
+
+ scheduleCache.set(k,{slots,instants,parsed});
+
+ return parsed;
+
+}
 function describe(k){
 
  // watch() probes every key each poll; lichEvents() rebuilds the whole
  // calendar per call. Cache it for 1s (slots are minute-granular).
- if(!lichCache||Date.now()-lichCacheAt>1000){lichCache=D.lichEvents?.()||[];lichCacheAt=Date.now();}
- const source=lichCache.find(__captureESMFunction((__esmLocal21=(x=>x.key===k)),"")), t=eventTime(source,clock());
+ const t0=Date.now();
 
- const c=clock(),allStarts=[...(source?.slots||[]).map(x=>x.split('-')[0]),...(source?.instants||[])]
-  .map(x=>{const [h,m]=x.split(':').map(Number);return h*60+m;})
-  .filter(x=>Number.isFinite(x)).sort((a,b)=>a-b);
+ if(!lichCache||t0-lichCacheAt>1000){lichCache=D.lichEvents?.()||[];lichCacheAt=t0;}
+
+ const source=lichCache.find(__captureESMFunction((__esmLocal21=(x=>x.key===k)),""));
+
+ const c=clock(),parsed=scheduleOf(k,source),t=eventTime(source,c,parsed),allStarts=parsed.starts;
+
  // Weekday-scheduled events: countdown must count whole days to the next
  // scheduled day, not read tomorrow's slot as minutes away today.
  const days=Array.isArray(source?.days)&&source.days.length?source.days:null;
+
  let starts=allStarts.filter(x=>x>c.minute);
+
  if(days&&!days.includes(c.day))starts=[];
+
  if(!starts.length&&allStarts.length){
+
   let ahead=1;while(ahead<=7&&days&&!days.includes((c.day+ahead)%7))ahead++;
+
   starts=[allStarts[0]+1440*ahead];
+
  }
- return {key:k,name:source?.name||labels[k],mode:capability[k][0],note:capability[k][1],
+
+ const cap=capability[k];
+
+ return {key:k,name:source?.name||labels[k],mode:cap[0],note:cap[1],
 
   active:t.active,reason:t.reason,dayList:source?.days??null,
-  priority:Number.isFinite(Number(source?.priority))?Number(source.priority):99,
+
+  priority:number(source?.priority)??99,
+
   minutesUntilNext:t.active?0:(starts.length?starts[0]-c.minute:null),
 
-  times:[...(source?.slots||[]),...(source?.instants||[])]};
+  times:[...parsed.times]};
 
 }
 __esmLocal20=describe;
@@ -538,9 +590,12 @@ function freshDay(){let date=clock().date;if(date!==S.escortDay){S.escortDay=dat
 __esmLocal23=freshDay;
 
 
+let escortTimesCfg=null;
 function stateEscort(){freshDay();const m=escort(),f=escortRpc();if(!m||!f)return {ready:false,reason:'missing-model-or-rpc'};
 
- const times=int(_ft?._gY?.ins?.getCfgById?.(31005)?.[2]?.[0]);
+ if(escortTimesCfg===null)escortTimesCfg=int(_ft?._gY?.ins?.getCfgById?.(31005)?.[2]?.[0]);
+
+ const times=escortTimesCfg;
 
  const count=int(m.escort),left=times!==null&&count!==null?times-count:null;
 
@@ -568,13 +623,16 @@ function stateBoat(){const b=boat(),rpc=boatRpc();if(!b||!rpc)return {ready:fals
 __esmLocal25=stateBoat;
 
 
+let siegePhaseCfg=null;
 function stateSiege(){const row=sceneData(65),rpc=siegeRpc();
 
  const start=number(row?.[4]),end=number(row?.[5]),t=number(_Sa?.svrTime);
 
  const stateOk=Array.isArray(row)&&Number(row[0])===65&&start!==null&&end!==null&&t!==null&&t>start&&t<end;
 
- const phaseBoundary=number(_ft?._gY?.ins?.getCfgById?.(243800)?.[2]?.[0]);
+ if(siegePhaseCfg===null)siegePhaseCfg=number(_ft?._gY?.ins?.getCfgById?.(243800)?.[2]?.[0]);
+
+ const phaseBoundary=siegePhaseCfg;
 
  const phaseMs=phaseBoundary!==null&&phaseBoundary>=0?phaseBoundary*1000:300000;
 
@@ -615,17 +673,19 @@ function probeEvent(k){
 
  if(k==='ho_tong'){
 
-  const x=stateEscort();const claim=x.state===2&&config.autoEscortClaim&&typeof escortRpc()?.getFairyAward==='function';
+  const x=stateEscort(),rpc=escortRpc();const claim=x.state===2&&config.autoEscortClaim&&typeof rpc?.getFairyAward==='function';
 
   const start=x.state===0&&x.left>0&&x.fairy>0&&x.isDouble&&e.active&&
 
      S.escortStarts<config.maxEscortStartsPerDay&&config.autoEscortFree&&
 
-     typeof escortRpc()?.escortFairy==='function';
+     typeof rpc?.escortFairy==='function';
 
-  return {...base,...x,executable:!!(claim||(start&&isIdle())||!e.active),action:claim?'claim':start?'start':!e.active?'delegated_upcoming':'wait',
+  const idle=!claim&&isIdle();
 
-   blocked:claim||(start&&isIdle())?'':start?'waiting_idle_context':!config.autoEscortFree&&x.state===0?'Can xac minh chi phi roi bat autoEscortFree':x.state===2?'waiting_claim_ack_or_config':!e.active?'waiting_escort_x2_window':!x.isDouble?'waiting_double_flag':x.left===0?'Het luot':x.state===1?'Dang ho tong':!(x.fairy>0)?'waiting_fairy_id':S.escortStarts>=config.maxEscortStartsPerDay?'escort_start_limit_today':!isIdle()?'waiting_idle_context':'Khong co dieu kien send/claim'};
+  return {...base,...x,executable:!!(claim||(start&&idle)||!e.active),action:claim?'claim':start?'start':!e.active?'delegated_upcoming':'wait',
+
+   blocked:claim||(start&&idle)?'':start?'waiting_idle_context':!config.autoEscortFree&&x.state===0?'Can xac minh chi phi roi bat autoEscortFree':x.state===2?'waiting_claim_ack_or_config':!e.active?'waiting_escort_x2_window':!x.isDouble?'waiting_double_flag':x.left===0?'Het luot':x.state===1?'Dang ho tong':!(x.fairy>0)?'waiting_fairy_id':S.escortStarts>=config.maxEscortStartsPerDay?'escort_start_limit_today':!idle?'waiting_idle_context':'Khong co dieu kien send/claim'};
 
  }
 
@@ -660,7 +720,7 @@ function probeEvent(k){
  // Auto/partial-auto events have a verified entry owner elsewhere; they
  // are executable work for the planner active or upcoming (reserve next),
  // not schedule-only rows. Entry itself stays with the owning module.
- if(['auto','partial-auto'].includes(capability[k][0]))
+ const mode=capability[k][0];if(mode==='auto'||mode==='partial-auto')
   return {...base,executable:true,action:e.active?'delegated_entry':'delegated_upcoming',blocked:''};
  return {...base,blocked:capability[k][1]};
 
@@ -701,6 +761,8 @@ const defs=[
  })),"fn"),max:3,spend:'none'}
 
 ];
+
+const LEGACY_E23=new Set(['e23_escort_claim','e23_boat_rank','e23_siege_enter','e23_escort_start']);
 
 function pluginProbe(d){if(!config.enabled||(d.kind!=='claim'&&!isIdle(d.k==='sa_thanh'?'sa_thanh':null)))return {ready:false,signature:'inactive'};
 
@@ -748,17 +810,26 @@ for(const d of defs){
 
 function watch(){if(!config.enabled || String(_Ba?._rJ?._O$?.ins?.actorId??'')!==ACTOR)return;
 
- const rows=keys.map(probeEvent);S.snapshot=rows;S.lastTick=now();
+ const rows=keys.map(probeEvent),t=now();S.snapshot=rows;S.lastTick=t;
+
+ let date=null;
 
  for(const r of rows){
 
    if(!r.active)continue;
 
-   const id=`${clock().date}:${r.key}:${r.mode}`;
+   if(date===null){date=clock().date;
 
-   const t=S.alerts.get(id)||0;
+     // Alert ids embed the date; yesterday's can never match again.
+     if(S.alertDay!==date){S.alertDay=date;
 
-   if(now()-t>config.noticeMs){S.alerts.set(id,now());
+       for(const id of S.alerts.keys())if(!id.startsWith(date+':'))S.alerts.delete(id);}
+
+   }
+
+   const id=`${date}:${r.key}:${r.mode}`;
+
+   if(t-(S.alerts.get(id)||0)>config.noticeMs){S.alerts.set(id,t);
 
      console.info(`[EVENTS13] ${r.name}: ${r.mode}${r.executable?' (ready)':''}`,
 
@@ -776,11 +847,13 @@ __esmLocal36=watch;
 
 function start(){if(S.timer)return true;config.enabled=true;S.stopped=false;
 
+ const has25=!!__getKVPV4();
+
  for(const id of S.plugins.keys()){
 
    // V9: ACK-guarded V8.6.25 owns these actions, never run two senders.
 
-   if(__getKVPV4() && ['e23_escort_claim','e23_boat_rank','e23_siege_enter','e23_escort_start'].includes(id)){
+   if(has25&&LEGACY_E23.has(id)){
 
      try{V.toggle(id,false);}catch(_){__getKVPV6()?.diagnostics?.record(_);}continue;
 
@@ -813,50 +886,119 @@ __esmLocal39=stop;
 
 function status(print=false){const rows=keys.map(probeEvent);
 
+ // One pass for every derived count/candidate; this used to re-filter and
+ // re-sort the same 13 rows ~30 times per status/statusLite call.
+ let exec=0,active=0,activeExec=0,verifiedAuto=0,trace=0,schedule=0,readySoon=false;
+
+ let nextExec=null,nextExecKey=0,nextEvent=null;
+
+ for(const x of rows){
+
+  if(x.executable){exec++;
+
+   if(x.active){activeExec++;readySoon=true;}
+
+   else if(x.minutesUntilNext!=null&&x.minutesUntilNext<=30)readySoon=true;
+
+   if(x.active||x.minutesUntilNext!=null){
+
+    const key=x.active?0:x.minutesUntilNext,pri=x.priority??99;
+
+    if(!nextExec||key<nextExecKey||(key===nextExecKey&&pri<(nextExec.priority??99))){
+
+     nextExec=x;nextExecKey=key;}
+
+   }
+
+  }
+
+  if(x.active)active++;
+
+  else if(x.minutesUntilNext!=null){
+
+   const pri=x.priority??99;
+
+   if(!nextEvent||x.minutesUntilNext<nextEvent.minutesUntilNext||
+
+      (x.minutesUntilNext===nextEvent.minutesUntilNext&&pri<(nextEvent.priority??99)))nextEvent=x;
+
+  }
+
+  if(x.mode==='auto'||x.mode==='partial-auto')verifiedAuto++;
+
+  else if(x.mode==='trace')trace++;
+
+  else if(x.mode==='schedule')schedule++;
+
+ }
+
+ const total=rows.length,enough=exec>=3,anyActiveExec=activeExec>0;
+
+ const samplePct=Math.min(100,Math.round(exec/3*100));
+
  const out={enabled:config.enabled,actor:S.actor,autoDaily:D.quickState(),
 
-  pluginCount:S.plugins.size,ready:rows.filter(x=>x.active&&x.executable).length,
+  pluginCount:S.plugins.size,ready:activeExec,
 
-  activeExecutableEvents:rows.filter(x=>x.active&&x.executable).length,
-executableEvents:rows.filter(x=>x.executable).length,
-totalEvents:rows.length,
-inactiveEvents:rows.filter(x=>!x.active).length,
-activePct:rows.length?Math.round(rows.filter(x=>x.active).length/rows.length*1000)/10:0,
-scheduleOnlyPct:rows.length?Math.round(rows.filter(x=>!x.executable).length/rows.length*1000)/10:0,
-executableCoveragePct:rows.length?Math.round(rows.filter(x=>x.executable).length/rows.length*1000)/10:0,
-  activeEvents:rows.filter(x=>x.active).length,
-  verifiedAutoEvents:rows.filter(x=>x.mode==='auto'||x.mode==='partial-auto').length,
-  traceEvents:rows.filter(x=>x.mode==='trace').length,scheduleOnlyEvents:rows.filter(x=>x.mode==='schedule').length,
-  sampleEnough:rows.filter(x=>x.executable).length>=3,
-sampleNeeded:Math.max(0,3-rows.filter(x=>x.executable).length),
-samplePct:Math.min(100,Math.round(rows.filter(x=>x.executable).length/3*100)),
-plannerTrust:rows.filter(x=>x.executable).length>=3?'trusted':'learning',
-trustScore:Math.min(100,Math.round(rows.filter(x=>x.executable).length/3*100)),
-confidence:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&x.active)?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
-readinessScore:Math.round((Math.min(100,rows.filter(x=>x.executable).length/3*100)+(rows.length?rows.filter(x=>x.executable).length/rows.length*100:0))/2),
-plannerAction:rows.some(x=>x.executable&&x.active)?'run':rows.filter(x=>x.executable).length>=3?'wait_next':'build_entry',
-nextStep:rows.some(x=>x.executable&&x.active)?'enter_active':rows.filter(x=>x.executable).length>=3?'reserve_next':'verify_entry_path',
-blocker:rows.filter(x=>x.executable).length<3?'entry_paths_too_few':rows.some(x=>x.executable&&x.active)?null:'no_active_executable',
-plannerPriority:rows.some(x=>x.executable&&x.active)?5:rows.filter(x=>x.executable).length>=3?10:35,
-urgency:rows.some(x=>x.executable&&x.active)?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
-expectedValue:rows.filter(x=>x.executable).length>=3?Math.round(rows.filter(x=>x.executable).length/(rows.length||1)*100):0,
-evTier:rows.some(x=>x.executable&&x.active)?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
-plannerRank:rows.some(x=>x.executable&&x.active)?1:rows.filter(x=>x.executable).length>=3?2:3,
-decision:rows.some(x=>x.executable&&x.active)?'go':rows.filter(x=>x.executable).length>=3?'hold':'skip',
-go:rows.some(x=>x.executable&&x.active),
-hold:!rows.some(x=>x.executable&&x.active)&&rows.filter(x=>x.executable).length>=3,
-skip:rows.filter(x=>x.executable).length<3,
-active:rows.some(x=>x.executable&&x.active),
-idle:!rows.some(x=>x.executable&&x.active),
-plannerTier:rows.filter(x=>x.executable).length>=3&&rows.filter(x=>x.executable).length/rows.length>=0.5?'high':rows.filter(x=>x.executable).length>=3?'mid':'low',
-plannerScore:rows.filter(x=>x.executable).length>=3?Math.round(rows.filter(x=>x.executable).length/rows.length*100):0,
-plannerReady:rows.filter(x=>x.executable).length>=3&&rows.some(x=>x.executable&&(x.active||(x.minutesUntilNext!=null&&x.minutesUntilNext<=30))),
-plannerNextExecutable:rows.filter(x=>x.executable&&(x.active||x.minutesUntilNext!=null))
-   .sort((a,b)=>((a.active?0:a.minutesUntilNext)-(b.active?0:b.minutesUntilNext))||((a.priority??99)-(b.priority??99)))
-   .map(x=>({key:x.key,active:x.active,minutesUntilNext:x.minutesUntilNext,priority:x.priority??99}))[0]||null,
-  nextEvent:rows.filter(x=>!x.active&&x.minutesUntilNext!=null)
-   .sort((a,b)=>(a.minutesUntilNext-b.minutesUntilNext)||((a.priority??99)-(b.priority??99)))
-   .map(x=>({key:x.key,name:x.name,mode:x.mode,executable:x.executable,minutesUntilNext:x.minutesUntilNext,priority:x.priority??99}))[0]||null,
+  activeExecutableEvents:activeExec,executableEvents:exec,totalEvents:total,
+
+  inactiveEvents:total-active,
+
+  activePct:total?Math.round(active/total*1000)/10:0,
+
+  scheduleOnlyPct:total?Math.round((total-exec)/total*1000)/10:0,
+
+  executableCoveragePct:total?Math.round(exec/total*1000)/10:0,
+
+  activeEvents:active,verifiedAutoEvents:verifiedAuto,
+
+  traceEvents:trace,scheduleOnlyEvents:schedule,
+
+  sampleEnough:enough,sampleNeeded:Math.max(0,3-exec),samplePct,
+
+  plannerTrust:enough?'trusted':'learning',trustScore:samplePct,
+
+  confidence:enough&&anyActiveExec?'high':enough?'mid':'low',
+
+  readinessScore:Math.round((samplePct+(total?exec/total*100:0))/2),
+
+  plannerAction:anyActiveExec?'run':enough?'wait_next':'build_entry',
+
+  nextStep:anyActiveExec?'enter_active':enough?'reserve_next':'verify_entry_path',
+
+  blocker:!enough?'entry_paths_too_few':anyActiveExec?null:'no_active_executable',
+
+  plannerPriority:anyActiveExec?5:enough?10:35,
+
+  urgency:anyActiveExec?'high':enough?'mid':'low',
+
+  expectedValue:enough?Math.round(exec/(total||1)*100):0,
+
+  evTier:anyActiveExec?'high':enough?'mid':'low',
+
+  plannerRank:anyActiveExec?1:enough?2:3,
+
+  decision:anyActiveExec?'go':enough?'hold':'skip',
+
+  go:anyActiveExec,hold:!anyActiveExec&&enough,skip:!enough,
+
+  active:anyActiveExec,idle:!anyActiveExec,
+
+  plannerTier:enough&&exec/total>=0.5?'high':enough?'mid':'low',
+
+  plannerScore:enough?Math.round(exec/total*100):0,
+
+  plannerReady:enough&&readySoon,
+
+  plannerNextExecutable:nextExec?{key:nextExec.key,active:nextExec.active,
+
+   minutesUntilNext:nextExec.minutesUntilNext,priority:nextExec.priority??99}:null,
+
+  nextEvent:nextEvent?{key:nextEvent.key,name:nextEvent.name,mode:nextEvent.mode,
+
+   executable:nextEvent.executable,minutesUntilNext:nextEvent.minutesUntilNext,
+
+   priority:nextEvent.priority??99}:null,
 
   sent:S.sent,errors:S.errors,lastError:S.lastError,rows};
 
@@ -880,7 +1022,7 @@ function inspect(k,verbose=false){if(!keys.includes(k))throw Error('Unknown even
 __esmLocal43=inspect;
 
 
-function summary(){const r=status(false);const cnt={total:r.rows.length,verifiedNative:r.rows.filter(x=>x.mode==='auto').length,verifiedAuto:r.rows.filter(x=>x.mode==='auto'||x.mode==='partial-auto').length,
+function summary(precomputed){const r=Array.isArray(precomputed)?{rows:precomputed}:status(false);const cnt={total:r.rows.length,verifiedNative:r.rows.filter(x=>x.mode==='auto').length,verifiedAuto:r.rows.filter(x=>x.mode==='auto'||x.mode==='partial-auto').length,
 
   fullCombatAutomation:0,partialAuto:r.rows.filter(__captureESMFunction((__esmLocal45=(x=>['auto','partial-auto'].includes(x.mode))),"")).length,
 
@@ -898,9 +1040,11 @@ __esmLocal44=summary;
 
 function exportReport(){
 
+ const st=status(false);
+
  const content=JSON.stringify({version:'8.6.23',at:new Date().toISOString(),actor:S.actor,
 
-  summary:summary(),status:status(false),logs:S.records.slice(-70)},null,2);
+  summary:summary(st.rows),status:st,logs:S.records.slice(-70)},null,2);
 
  const blob=new Blob([content],{type:'application/json;charset=utf-8'}),url=URL.createObjectURL(blob);
 
@@ -914,7 +1058,7 @@ __esmLocal48=exportReport;
 
 W.KVPV_EVENTS13={__build:window.__KVPV_BUNDLE_BUILD,config,keys:[...keys],start,stop,status,statusLite:()=>{const st=status(false);return {enabled:st.enabled,ready:st.ready,activeEvents:st.activeEvents,activeExecutableEvents:st.activeExecutableEvents,plannerReady:st.plannerReady,plannerNextExecutable:st.plannerNextExecutable,nextEvent:st.nextEvent,sent:st.sent,errors:st.errors,executableEvents:st.executableEvents,totalEvents:st.totalEvents,scheduleOnlyEvents:st.scheduleOnlyEvents,verifiedAutoEvents:st.verifiedAutoEvents,traceEvents:st.traceEvents,activePct:st.activePct,inactiveEvents:st.inactiveEvents,executableCoveragePct:st.executableCoveragePct,scheduleOnlyPct:st.scheduleOnlyPct,plannerScore:st.plannerScore,plannerTier:st.plannerTier,decision:st.decision,confidence:st.confidence,urgency:st.urgency,expectedValue:st.expectedValue,evTier:st.evTier,plannerRank:st.plannerRank,go:st.go,hold:st.hold,skip:st.skip,active:st.active,idle:st.idle,sampleEnough:st.sampleEnough,sampleNeeded:st.sampleNeeded,samplePct:st.samplePct,plannerTrust:st.plannerTrust,trustScore:st.trustScore,readinessScore:st.readinessScore,plannerAction:st.plannerAction,nextStep:st.nextStep,blocker:st.blocker,plannerPriority:st.plannerPriority,lastError:st.lastError};},summary,inspect,probe:probeEvent,
 
-  diagnostics:__captureESMFunction((__esmLocal50=(()=>({summary:summary(),status:status(false),logs:S.records.slice(-40),plugins:[...S.plugins.keys()]}))),"diagnostics"),
+  diagnostics:__captureESMFunction((__esmLocal50=(()=>{const st=status(false);return {summary:summary(st.rows),status:st,logs:S.records.slice(-40),plugins:[...S.plugins.keys()]};})),"diagnostics"),
 
   exportReport,refresh:watch,version:'8.6.23'};
 
@@ -1004,7 +1148,7 @@ console.log('[V8.6.23] 13 su kien da dang ky. 3 co native actions an toan (Ho To
 
   const vnDay=__captureESMFunction((__esmLocal57=(()=>__getKVPV1()?.key?.()??new Date(Date.now()+2*3600000).toISOString().slice(0,10))),"vnDay");
 
-  const N=__captureESMFunction((__esmLocal58=(x=>Number.isFinite(Number(x))?Number(x):null)),"N");
+  const N=__captureESMFunction((__esmLocal58=(x=>{const n=Number(x);return Number.isFinite(n)?n:null;})),"N");
 
   
 
@@ -1098,15 +1242,15 @@ __esmLocal60=getState;
 
   function claimProbe(k){
 
-    const p=getState(k),lock=S.locks[k],t=now();
+    const p=getState(k),lock=S.locks[k],t=now(),today=vnDay();
 
     if(!C.enabled||S.disabled||!safeIdle())return {ready:false,signature:p.signature};
 
-    if((k==='rank'||k==='kill'||k==='lucky')&&S.lastAckDay[k]===vnDay())
+    if((k==='rank'||k==='kill'||k==='lucky')&&S.lastAckDay[k]===today)
 
       return {ready:false,signature:p.signature,reason:'Already confirmed reward claim today'};
 
-    if(lock&&k!=='info'&&lock.at&&vnDay()===lock.day){
+    if(lock&&k!=='info'&&lock.at&&today===lock.day){
 
       return {ready:false,signature:p.signature,reason:'Claim sent; wait for ACK or next day'};
 
@@ -1290,6 +1434,10 @@ __esmLocal67=install;
 
     const b=E.status(false);
 
+    // One getState per action, reused for the diet_tho_hao row flag and the
+    // actions block (was 3 extra probes inside the row map).
+    const actions={rank:getState('rank'),kill:getState('kill'),lucky:getState('lucky'),info:getState('info')};
+
     const rows=b.rows.map(__captureESMFunction((__esmLocal73=(x=>({
 
       key:x.key,event:x.name,time:x.times.join(', '),active:x.active,
@@ -1298,7 +1446,7 @@ __esmLocal67=install;
 
       readyNative:x.executable===true||x.key==='diet_tho_hao'&&
 
-        (getState('rank').ready||getState('kill').ready||getState('lucky').ready),
+        (actions.rank.ready||actions.kill.ready||actions.lucky.ready),
 
       details:categories[x.key]??x.blocked}))),""));
 
@@ -1306,9 +1454,7 @@ __esmLocal67=install;
 
       eventCount:rows.length,registered:S.registrations.length,
 
-      actions:{rank:getState('rank'),kill:getState('kill'),lucky:getState('lucky'),info:getState('info')},
-
-      acks:{...S.acks},locks:{...S.locks},errors:S.errors,
+      actions,acks:{...S.acks},locks:{...S.locks},errors:S.errors,
 
       lastError:S.lastError,rows};
 
@@ -1322,7 +1468,7 @@ __esmLocal67=install;
 __esmLocal72=status;
 
 
-  function missing(){const x=status(false).rows.filter(__captureESMFunction((__esmLocal76=(y=>!['auto','partial-auto','auto-reward-only'].includes(y.mode))),""));
+  function missing(){const x=status(false).rows.filter(__captureESMFunction((__esmLocal76=(y=>y.mode!=='auto'&&y.mode!=='partial-auto'&&y.mode!=='auto-reward-only')),""));
 
     console.table(x);return x;}
 __esmLocal75=missing;
@@ -1475,9 +1621,9 @@ __esmLocal89=save;
 
   function load(){if(!cfg.persistLocks)return;
 
-    try{const row=JSON.parse(sessionStorage.getItem(storeKey)||'null');
+    try{const row=JSON.parse(sessionStorage.getItem(storeKey)||'null'),today=day();
 
-      if(row?.locks&&typeof row.locks==='object')S.locks=Object.fromEntries(Object.entries(row.locks).filter(__captureESMFunction((__esmLocal91=(([,lock])=>row.day===day()||['waiting','unconfirmed'].includes(lock?.status))),"")));
+      if(row?.locks&&typeof row.locks==='object')S.locks=Object.fromEntries(Object.entries(row.locks).filter(__captureESMFunction((__esmLocal91=(([,lock])=>row.day===today||lock?.status==='waiting'||lock?.status==='unconfirmed')),"")));
 
     }catch(_){__getKVPV6()?.diagnostics?.record(_);}}
 __esmLocal90=load;
@@ -1525,7 +1671,7 @@ __esmLocal99=soloIdle;
 
   function lockState(k){const l=S.locks[k];if(!l)return null;
 
-    if(l.day!==day()&&!['waiting','unconfirmed'].includes(l.status)){delete S.locks[k];save();return null;}
+    if(l.day!==day()&&l.status!=='waiting'&&l.status!=='unconfirmed'){delete S.locks[k];save();return null;}
 
     return l;}
 __esmLocal101=lockState;
@@ -1547,12 +1693,12 @@ __esmLocal103=makePending;
 __esmLocal104=confirm;
 
 
-  function checkExpired(){for(const [k,l] of Object.entries(S.locks)){
+  function checkExpired(entries,t){for(const [k,l] of entries){
 
       // Scan locks, not only S.pending: a 'waiting' lock restored from
       // sessionStorage after reload has no pending entry, so it never
       // expired and locked the action forever.
-      if(l.status==='waiting'&&now()-l.at>=cfg.ackDeadlineMs){l.status='unconfirmed';delete S.pending[k];save();
+      if(l.status==='waiting'&&t-l.at>=cfg.ackDeadlineMs){l.status='unconfirmed';delete S.pending[k];save();
 
         note('UNCONFIRMED; bounded retry after second deadline '+k,{sentAt:l.at});
 
@@ -1608,7 +1754,9 @@ __esmLocal108=siegeState;
 __esmLocal110=state;
 
 
-  function observe(){checkExpired();
+  function observe(){const entries=Object.entries(S.locks),t=now();
+
+    checkExpired(entries,t);
 
     const b=boatState(),f=escortState(),s=scene();
 
@@ -1624,7 +1772,9 @@ __esmLocal110=state;
 
     const siegeMap=Number(_Ba?._$a?._yo?.ins?.intoSce?.[0]);
 
-    if(S.pending.siege&&s===65&&[3101,3102].includes(siegeMap))
+    const onSiegeMap=siegeMap===3101||siegeMap===3102;
+
+    if(S.pending.siege&&s===65&&onSiegeMap)
 
       confirm('siege','server confirmed castle scene 65 / map '+siegeMap);
 
@@ -1635,13 +1785,13 @@ __esmLocal110=state;
     // clear the lock for one bounded retry; the V8 hourly limits and the
     // pre-send state checks still guard duplicates. Same principle as
     // EVENTS24 noAckLockMs (user-approved 2026-12-10).
-    for(const [k,l] of Object.entries(S.locks)){
+    for(const [k,l] of entries){
 
-      if(l.status!=='unconfirmed'||now()-l.at<2*cfg.ackDeadlineMs)continue;
+      if(l.status!=='unconfirmed'||t-l.at<2*cfg.ackDeadlineMs)continue;
 
       const notDone=k==='boat'?!b.claimed:k==='escort'?f.sendState===2:
 
-        k==='siege'?!([3101,3102].includes(siegeMap)):true;
+        k==='siege'?!onSiegeMap:true;
 
       if(notDone){delete S.locks[k];save();
 
@@ -1707,9 +1857,9 @@ if(S.pending.info)confirm('info','native notify 6310: rank data updated');}};
 
     }else if(k==='info'){
 
-      const b=boat();const r=E.probe('dua_thuyen');
+      const b=boat(),api=boatApi();const r=E.probe('dua_thuyen');
 
-      if(!cfg.boatInfoRefresh||typeof boatApi()?.GetDragonBoatRandData!=='function'||
+      if(!cfg.boatInfoRefresh||typeof api?.GetDragonBoatRandData!=='function'||
 
          !r?.active||now()-S.lastInfo<cfg.infoCooldownMs||!b)reason='Race inactive / refresh cooldown';
 
@@ -1879,7 +2029,7 @@ __esmLocal124=status;
 
   function missing(){const x=__getKVPV3().status(false).rows.filter(__captureESMFunction((__esmLocal127=(y=>
 
-      !['auto','partial-auto','auto-reward-only'].includes(y.mode))),""));
+      y.mode!=='auto'&&y.mode!=='partial-auto'&&y.mode!=='auto-reward-only')),""));
 
     console.table(x.map(__captureESMFunction((__esmLocal128=(y=>({Event:y.event,Mode:y.mode,Missing:y.details}))),"")));return x;}
 __esmLocal126=missing;
@@ -1923,7 +2073,7 @@ __esmLocal131=exportReport;
 __esmLocal135=__captureESMMethod(this,"clearUnconfirmed","init");
 
 
-      if(!['boat','escort','siege','info'].includes(k))throw Error('Unknown key');
+      if(k!=='boat'&&k!=='escort'&&k!=='siege'&&k!=='info')throw Error('Unknown key');
 
       // Do not permit immediate re-issue after no ACK: only clear after server changed
 

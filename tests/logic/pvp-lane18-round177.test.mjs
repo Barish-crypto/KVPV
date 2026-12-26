@@ -11,6 +11,6 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 test('role guard', () => {
   const s = fs.readFileSync(
     path.join(ROOT, 'esm/modules/86-tien-duyen-dai-chien.mjs'), 'utf8');
-  assert.match(s, /validId\(m\)&&validId\(c\)&&m!==c/);
+  assert.match(s, /ID_RE\.test\(m\)&&ID_RE\.test\(c\)&&m!==c/);
   assert.match(s, /account_not_assigned/);
 });

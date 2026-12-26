@@ -68,8 +68,10 @@ test('04 death transition logs once, status exposes lastDeath, no revive', () =>
 test('Linh Lung floor/safeToEnter/sendFloor/revisit all power-gated', () => {
   assert.match(engine, /power=_Ba\._qo\._Ro\.ins\.fight|_Ba\?\._qo\?\._Ro\?\.\ins\?\.\fight/);
   assert.match(engine, /recommendedFor\(f\)\{const v=Number\(configFloor\(f\)\?\.\[6\]\)/);
-  assert.match(engine, /power:powerNow\(\),recommended:recommendedFor\(next\)/);
-  assert.match(engine, /replayRecommended:recommendedFor\(replay\)/);
+  // floor() reuses the config rows it already loaded instead of re-running
+  // configFloor via recommendedFor; same cfg[6] finite/>0 guard.
+  assert.match(engine, /power:powerNow\(\),recommended:recommendedOf\(config\)/);
+  assert.match(engine, /replayRecommended:replay>=1\?recommendedOf\(replayConfig\):recommendedFor\(replay\)/);
   // safeToEnter: isDead + power gate; low HP never waits to heal
   assert.match(engine, /function safeToEnter\(p\)\{[\s\S]{0,900}isDead===true[\s\S]{0,900}powerGateFor\(p\.replay,'replay'\)/);
   assert.doesNotMatch(engine, /hpPct!==null&&hpPct<=35\)return false/);

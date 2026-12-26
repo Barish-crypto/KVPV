@@ -17,22 +17,21 @@ function generate(root = path.resolve(__dirname, '..')) {
   if (globals.some(name => !/^KVPV_[A-Z0-9_]+$/.test(name)) || new Set(globals).size !== globals.length)
     throw Error('Duplicate or invalid KVPV global in module scenario config');
 
+  // Compact JSON: the config file stays the readable source of truth, the
+  // generated module is bundle payload, so pretty-printing it only costs
+  // bytes and parse time in every tab.
   const body = `/* GENERATED from config/module-scenarios.json — do not edit by hand. */
-'use strict';
-const SCENARIOS=${JSON.stringify(config, null, 2)};
 function deepFreeze(value){
   if(value&&typeof value==='object'&&!Object.isFrozen(value)){
-    for(const key of Object.keys(value))deepFreeze(value[key]);
+    for(const key in value)deepFreeze(value[key]);
     Object.freeze(value);
   }
   return value;
 }
-export function initialize(){
-  const W=window;
-  // Hot-reload must replace the contract: a stale scenarios object from the
-  // old bundle would pin old expectations until a manual F5.
-  W.KVPV_MODULE_SCENARIOS=deepFreeze(SCENARIOS);
-}
+// Frozen once at load; initialize() only publishes it. Hot-reload re-evaluates
+// this module, so the new contract still replaces a stale one without F5.
+const SCENARIOS=deepFreeze(${JSON.stringify(config)});
+export function initialize(){window.KVPV_MODULE_SCENARIOS=SCENARIOS;}
 export const api=Object.freeze({get KVPV_MODULE_SCENARIOS(){return globalThis.KVPV_MODULE_SCENARIOS;}});
 `;
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });

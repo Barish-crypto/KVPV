@@ -6,12 +6,12 @@
  * Không dùng KNB và không dùng vật phẩm hồi thể lực.
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_GUILD_BOSS as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TEAM_COORDINATOR as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
-export function call_KVPV_BOSS_TEAM_sync(...args){const target=globalThis["KVPV_BOSS_TEAM"];const fn=globalThis["KVPV_BOSS_TEAM"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.sync is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_BOSS_TEAM_stop(...args){const target=globalThis["KVPV_BOSS_TEAM"];const fn=globalThis["KVPV_BOSS_TEAM"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.stop is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_BOSS_TEAM_ownsBossTeams(...args){const target=globalThis["KVPV_BOSS_TEAM"];const fn=globalThis["KVPV_BOSS_TEAM"]?.["ownsBossTeams"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.ownsBossTeams is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_BOSS_TEAM_priority(...args){const target=globalThis["KVPV_BOSS_TEAM"];const fn=globalThis["KVPV_BOSS_TEAM"]?.["priority"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.priority is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_BOSS_TEAM_status(...args){const target=globalThis["KVPV_BOSS_TEAM"];const fn=globalThis["KVPV_BOSS_TEAM"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.status is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_BOSS_TEAM__handoff(...args){const target=globalThis["KVPV_BOSS_TEAM"];const fn=globalThis["KVPV_BOSS_TEAM"]?.["_handoff"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM._handoff is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_TEAM_sync(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["sync"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.sync is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_TEAM_stop(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.stop is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_TEAM_ownsBossTeams(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["ownsBossTeams"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.ownsBossTeams is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_TEAM_priority(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["priority"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.priority is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_TEAM_status(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["status"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.status is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_BOSS_TEAM__handoff(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["_handoff"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM._handoff is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -85,49 +85,64 @@ export function initialize(){
  // Bounded retries must self-recover: a create/invite budget spent on a
  // refused or swallowed ACK used to be final until F5 (create) or an
  // unbounded 15s invite spam (clone). Cooldown, then a fresh budget.
- const CREATE_COOLDOWN_MS=300000,INVITE_MAX=8,INVITE_COOLDOWN_MS=300000;
- const S={enabled:true,timer:null,locks:new Set(same?carry.locks:[]),pending:same?carry.pending:null,leader:same?carry.leader:null,roster:same?carry.roster:[],saved:same?carry.saved:null,inviteAt:same&&carry.inviteAt?carry.inviteAt:{},inviteCounts:same&&carry.inviteCounts?carry.inviteCounts:{},inviteCooldownUntil:same&&carry.inviteCooldownUntil?carry.inviteCooldownUntil:{},createKey:same?carry.createKey||'':'',createAttempts:same?Number(carry.createAttempts)||0:0,createAt:same?Number(carry.createAt)||0:0,createGen:same?Number(carry.createGen)||0:0,privateKey:same?carry.privateKey||'':'',privateAt:same?Number(carry.privateAt)||0:0,privateTries:same?Number(carry.privateTries)||0:0,reason:'waiting_boss',error:'',refreshAt:0};while(S.locks.size>128)S.locks.delete(S.locks.values().next().value);
+ const CREATE_COOLDOWN_MS=300000,INVITE_MAX=8,INVITE_COOLDOWN_MS=300000,RETRY_MS=15000;
+ const ACTOR_ID_RE=/^[1-9]\d{4,24}$/,INVITE_FEATURES=Object.freeze([657,307]);
+ const carried=same?carry:{};
+ const S={enabled:true,timer:null,locks:new Set(same?carry.locks:[]),pending:same?carry.pending:null,leader:same?carry.leader:null,roster:same?carry.roster:[],saved:same?carry.saved:null,inviteAt:carried.inviteAt||{},inviteCounts:carried.inviteCounts||{},inviteCooldownUntil:carried.inviteCooldownUntil||{},createKey:carried.createKey||'',createAttempts:Number(carried.createAttempts)||0,createAt:Number(carried.createAt)||0,createGen:Number(carried.createGen)||0,privateKey:carried.privateKey||'',privateAt:Number(carried.privateAt)||0,privateTries:Number(carried.privateTries)||0,reason:'waiting_boss',error:'',refreshAt:0};pruneLocks();
 
  const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._MT?.the_secret_of_the_stars?._Gvt?.instance)),"model"),rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._MT?.the_secret_of_the_stars?._jvt?.ins)),"rpc");
 
- const scene=__captureESMFunction((__esmLocal4=(()=>Number(W._Ba?._$a?.SceneUtil?.curScene))),"scene"),common=__captureESMFunction((__esmLocal5=(()=>W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true)),"common");
+ const scene=__captureESMFunction((__esmLocal4=(()=>Number(W._Ba?._$a?.SceneUtil?.curScene))),"scene"),common=__captureESMFunction((__esmLocal5=(()=>{const a=W._Ba?._$a;return a?.SceneUtil?.isCommonScene===true&&a?._yo?.ins?.isInMission!==true;})),"common");
 
- const owned=__captureESMFunction((__esmLocal6=(()=>actor&&actor===String(user()?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+ const owned=__captureESMFunction((__esmLocal6=(()=>actor&&!W.__KVPV_UNIVERSAL_HALTED&&actor===String(user()?.actorId??''))),"owned");
 
- const rows=__captureESMFunction((__esmLocal7=(()=>Array.isArray(model()?.teamPlayerData)?model().teamPlayerData.filter(__captureESMFunction((__esmLocal8=(row=>/^[1-9]\d{4,24}$/.test(String(row?.[0]??'')))),"")):[])),"rows");
+ const validTeamRow=__captureESMFunction((__esmLocal8=(row=>ACTOR_ID_RE.test(String(row?.[0]??'')))),"");
+ const teamRows=team=>{if(!Array.isArray(team))return[];const out=[];for(const row of team)if(validTeamRow(row))out.push(row);return out;};
+ const rows=__captureESMFunction((__esmLocal7=(()=>teamRows(model()?.teamPlayerData))),"rows");
+ const peerActor=__captureESMFunction((__esmLocal15=(p=>String(p.actor))),"");
+ const rowId=__captureESMFunction((__esmLocal16=(row=>String(row?.[0]))),"");
+ const actorLeaderRow=__captureESMFunction((__esmLocal17=(row=>String(row?.[0])===actor&&Number(row?.[7])===1)),"");__esmLocal18=actorLeaderRow;
 
- function localRole(){const explicit=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
-  const main=String(__getKVPV1()?.config?.tinhThanMainId??'').trim(),clone=String(__getKVPV1()?.config?.tinhThanCloneId??'').trim();
-  return actor===main?'main':actor===clone?'clone':'';}
+ function configuredPair(){const config=__getKVPV1()?.config;return [String(config?.tinhThanMainId??'').trim(),String(config?.tinhThanCloneId??'').trim()];}
+ function localRole(confMain,confClone){const explicit=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
+  if(confMain===undefined)[confMain,confClone]=configuredPair();
+  return actor===confMain?'main':actor===confClone?'clone':'';}
 
- function resolveBossPair(peers,incoming){
-  const accounts=(Array.isArray(peers)?peers:[]).map(p=>({actor:String(p?.actor??''),role:p?.role==='main'||p?.role==='clone'?p.role:'',power:Number(p?.power)||0})).filter(p=>/^[1-9]\d{4,24}$/.test(p.actor));
-  const others=accounts.filter(p=>p.actor!==actor),ids=accounts.map(p=>p.actor);
-  const confMain=String(__getKVPV1()?.config?.tinhThanMainId??'').trim(),confClone=String(__getKVPV1()?.config?.tinhThanCloneId??'').trim();
-  const peerMain=accounts.find(p=>p.role==='main'&&p.actor!==actor)?.actor??'';
-  const peerClone=accounts.find(p=>p.role==='clone'&&p.actor!==actor)?.actor??'';
-  const role=localRole();
-  if(role==='main')return {leader:actor,clone:peerClone||(confClone&&confClone!==actor?confClone:others.length===1?others[0].actor:'')};
+ function resolveBossPair(peers,incoming,confMain,confClone,role){
+  // One pass over the roster: no mapped/filtered account arrays, and the
+  // power fallback only ever needs the first two valid accounts.
+  let count=0,hasActor=false,otherCount=0,firstOther='',peerMain='',peerClone='',first=null,second=null;
+  if(Array.isArray(peers))for(const p of peers){
+   const id=String(p?.actor??'');if(!ACTOR_ID_RE.test(id))continue;
+   count++;
+   if(count===1)first={actor:id,power:Number(p?.power)||0};
+   else if(count===2)second={actor:id,power:Number(p?.power)||0};
+   if(id===actor)hasActor=true;
+   else{otherCount++;if(!firstOther)firstOther=id;
+    if(p?.role==='main'&&!peerMain)peerMain=id;
+    else if(p?.role==='clone'&&!peerClone)peerClone=id;}
+  }
+  const soleOther=otherCount===1?firstOther:'';
+  if(role==='main')return {leader:actor,clone:peerClone||(confClone&&confClone!==actor?confClone:soleOther)};
   if(role==='clone')return {leader:peerMain||(confMain&&confMain!==actor?confMain:incoming?String(incoming[0]??''):''),clone:actor};
-  if(confMain===actor)return {leader:actor,clone:confClone&&confClone!==actor?confClone:others.length===1?others[0].actor:''};
+  if(confMain===actor)return {leader:actor,clone:confClone&&confClone!==actor?confClone:soleOther};
   if(confClone===actor)return {leader:confMain&&confMain!==actor?confMain:incoming?String(incoming[0]??''):'',clone:actor};
   if(peerClone||peerMain){if(peerClone===actor)return {leader:peerMain,clone:actor};if(peerMain===actor)return {leader:actor,clone:peerClone};}
-  if(accounts.length===2&&ids.includes(actor)){
-   const sorted=[...accounts].sort((a,b)=>b.power-a.power||a.actor.localeCompare(b.actor));
-   const leader=sorted[0]?.actor??actor,other=sorted.find(p=>p.actor!==leader)?.actor??'';
+  if(count===2&&hasActor){
+   const compare=(a,b)=>b.power-a.power||a.actor.localeCompare(b.actor);
+   const leader=(compare(first,second)<=0?first:second).actor;
+   const other=first.actor!==leader?first.actor:second.actor!==leader?second.actor:'';
    return actor===leader?{leader,clone:other}:{leader,clone:actor};
   }
   return {leader:'',clone:''};
  }
 
  function pruneLocks(){while(S.locks.size>128)S.locks.delete(S.locks.values().next().value);}
- function call(key,method,...args){if(S.locks.has(key)||typeof rpc()?.[method]!=='function')return false;S.locks.add(key);pruneLocks();rpc()[method](...args);return true;}
+ function call(key,method,...args){if(S.locks.has(key))return false;const target=rpc(),fn=target?.[method];if(typeof fn!=='function')return false;S.locks.add(key);pruneLocks();Reflect.apply(fn,target,args);return true;}
 __esmLocal9=call;
 
-
- function refresh(){if(Date.now()<S.refreshAt)return;S.refreshAt=Date.now()+10000;rpc()?.GetSelfStarsSecretTeamInfo?.();}
+ function refresh(){const now=Date.now();if(now<S.refreshAt)return;S.refreshAt=now+10000;rpc()?.GetSelfStarsSecretTeamInfo?.();}
 __esmLocal10=refresh;
-
 
  function eligible(map){if(map===2711){const h=W._Ba?._Dvt?._Hvt?.ins;
   // Client checkCanEnterSenceTeam: challenge OR help strength opens 2711
@@ -140,31 +155,34 @@ __esmLocal10=refresh;
   return map===2371&&Number(model()?.strengthvalue)>0;}
 __esmLocal11=eligible;
 
-
+ function releaseInviteLease(){const sceneApi=W.KVPV?.core?.scene;if((sceneApi?.statusLite?.()??sceneApi?.status?.())?.tag==='boss-private-invite')sceneApi.release?.('combat');}
  function hold(){
   // Acquire the scene lease FIRST, like 48-guild-boss. Stopping stage/TQ
   // without owning the lease killed main combat while another module still
   // legitimately sent commands.
-  if(W.KVPV?.core?.scene?.acquire?.('combat','boss-private-invite')!==true)return false;
-  W.KVPV?.core?.scene?.renew?.('combat');
+  const sceneApi=W.KVPV?.core?.scene;
+  if(sceneApi?.acquire?.('combat','boss-private-invite')!==true)return false;
+  sceneApi.renew?.('combat');
 
-  if(!S.saved)S.saved={stage:W._Ba?._Co?._Mo?.ins?.auto===true,armed:(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.autoMaintain===true};
+  const st=W._Ba?._Co?._Mo?.ins,mode=__getKVPV6();
+  let autoMaintain,savedNow=false;
+  if(!S.saved){autoMaintain=(mode?.statusLite?.()??mode?.status?.(false))?.autoMaintain;S.saved={stage:st?.auto===true,armed:autoMaintain===true};savedNow=true;}
 
-  const st=W._Ba?._Co?._Mo?.ins;if(st)W.KVPV_STAGE_AUTO?.request?.(st,'47-boss-team',false,{priority:80,ttlMs:180000});
+  if(st)W.KVPV_STAGE_AUTO?.request?.(st,'47-boss-team',false,{priority:80,ttlMs:180000});
 
-  if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running||(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.autoMaintain)__getKVPV6()?.stop?.('priority_private_boss_invitation');
+  const hitrun=__getKVPV5();
+  if((hitrun?.statusLite?.()??hitrun?.status?.(false))?.running||(savedNow?autoMaintain:(mode?.statusLite?.()??mode?.status?.(false))?.autoMaintain))mode?.stop?.('priority_private_boss_invitation');
   return true;
  }
 __esmLocal12=hold;
 
-
  function restore(){if(!S.saved||!common()||S.pending)return;const saved=S.saved;S.saved=null;
 
-  if(saved.stage&&W._Ba?._Co?._Mo?.ins&&!__getKVPV3()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('47-boss-team',W._Ba._Co._Mo.ins,true);if(saved.armed)__getKVPV6()?.armTianQuan?.();
+  const st=W._Ba?._Co?._Mo?.ins;
+  if(saved.stage&&st&&!__getKVPV3()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('47-boss-team',st,true);if(saved.armed)__getKVPV6()?.armTianQuan?.();
 
  }
 __esmLocal13=restore;
-
 
  function tick(){if(__getKVPV2()?.manual===true)return;try{
 
@@ -175,7 +193,7 @@ __esmLocal13=restore;
   if(S.pending){const p=S.pending,started=Number(p.at||0); // TTL from invitation time; join retries must not renew it
    if(started>0&&Date.now()-started>PENDING_TTL_MS){
     S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);
-    S.pending=null;if((W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');
+    S.pending=null;releaseInviteLease();
     S.reason='private_boss_invitation_expired';restore();
     if((W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true&&!__getKVPV3()?.hold?.()){
      const st=W._Ba?._Co?._Mo?.ins;if(st)W.KVPV_STAGE_AUTO?.release?.('47-boss-team',st,true);__getKVPV6()?.armTianQuan?.();}
@@ -184,80 +202,93 @@ __esmLocal13=restore;
   if(__getKVPV4()?.active?.()){S.reason='guild_boss_priority';return;}
   restore();const peers=__getKVPV7()?.status?.()?.accounts??[];
 
-  const peerIds=peers.map(__captureESMFunction((__esmLocal15=(p=>String(p.actor))),""));
+  const peerIds=peers.map(peerActor),peerSet=new Set(peerIds);
   // Scenario: a stranger invite listed before the main's must not shadow
   // it (first-row pick made incoming null and wedged the clone as leader).
-  const confMainEarly=String(__getKVPV1()?.config?.tinhThanMainId??'').trim();
-  let rawInvite=null;
-  for(const feature of [657,307])for(const row of model()?.getInvitedList?.(feature)??[]){
-   const map=Number(row?.[2]),from=String(row?.[0]??'');
-   if(from!==actor&&(peerIds.includes(from)||from===confMainEarly)&&((feature===657&&map===2711)||(feature===307&&map===2371))){rawInvite=row;break;}
+  // Cache each native invite list for this tick: the accept scan below used
+  // to probe both features a second time. Only arrays are cached, so a
+  // missing/non-array native answer is still re-probed exactly as before.
+  const [confMain,confClone]=configuredPair(),inviteModel=model(),inviteLists=[undefined,undefined];
+  const invitedList=(source,index)=>{if(inviteLists[index]!==undefined)return inviteLists[index];const list=source?.getInvitedList?.(INVITE_FEATURES[index]);if(Array.isArray(list))inviteLists[index]=list;return list??[];};
+  let rawInvite=null,rawFrom='';
+  for(let index=0;index<INVITE_FEATURES.length;index++){
+   const feature=INVITE_FEATURES[index],wantedMap=feature===657?2711:2371;
+   for(const row of invitedList(inviteModel,index)){
+    const from=String(row?.[0]??'');
+    if(from!==actor&&(peerSet.has(from)||from===confMain)&&Number(row?.[2])===wantedMap){rawInvite=row;rawFrom=from;break;}
+   }
   }
-  const pair=resolveBossPair(peers,rawInvite),clone=pair.clone,main=pair.leader;
-  const confMain=String(__getKVPV1()?.config?.tinhThanMainId??'').trim();
-  const incoming=rawInvite&&(peerIds.includes(String(rawInvite[0]))||String(rawInvite[0])===main||String(rawInvite[0])===confMain)?rawInvite:null;
-  const verifiedClone=/^[1-9]\d{4,24}$/.test(clone)&&clone!==actor&&peerIds.includes(clone);
-  const verifiedLeader=/^[1-9]\d{4,24}$/.test(main)&&main!==clone&&actor===main&&verifiedClone;
-  const verifiedPair=verifiedClone&&(localRole()==='main'||peerIds.includes(actor));
+  const role=localRole(confMain,confClone);
+  const pair=resolveBossPair(peers,rawInvite,confMain,confClone,role),clone=pair.clone,main=pair.leader;
+  const incoming=rawInvite&&(peerSet.has(rawFrom)||rawFrom===main||rawFrom===confMain)?rawInvite:null;
+  const verifiedClone=ACTOR_ID_RE.test(clone)&&clone!==actor&&peerSet.has(clone);
+  const verifiedLeader=ACTOR_ID_RE.test(main)&&main!==clone&&actor===main&&verifiedClone;
+  const verifiedPair=verifiedClone&&(role==='main'||peerSet.has(actor));
   if(verifiedLeader||verifiedPair){S.leader=actor;S.roster=[actor,clone];}
   else if(incoming){S.leader=String(incoming[0]);S.roster=[S.leader,actor];}
   else if(peers.length===4){if(!S.leader){S.leader=peerIds[0];S.roster=peerIds;}}
   else {S.leader=null;S.roster=[];S.reason='waiting_verified_main_clone_invitation';return;}
 
-  const m=model(),r=rpc();if(!m||!r){S.reason='waiting_native_boss_team_model';return;}
+  const m=inviteModel||model(),r=rpc();if(!m||!r){S.reason='waiting_native_boss_team_model';return;}
 
-  const data=rows(),ids=data.map(__captureESMFunction((__esmLocal16=(row=>String(row?.[0]))),""));
+  const data=teamRows(m.teamPlayerData),idSet=new Set();let actorLeader=false;
+  for(const row of data){idSet.add(rowId(row));if(!actorLeader&&actorLeaderRow(row))actorLeader=true;}
 
   if(actor===S.leader){
-
-   if(![34,55].includes(scene())){if(!data.length){S.leader=null;S.roster=[];}S.reason='leader_waiting_boss_map';return;}
+   const currentScene=scene();
+   if(currentScene!==34&&currentScene!==55){if(!data.length){S.leader=null;S.roster=[];}S.reason='leader_waiting_boss_map';return;}
 
    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='user_interaction';return;}
 
-   const key=[scene(),m.curmapidScene,m.curMapLvScene,m.curlineScene].join('/');
+   const key=[currentScene,m.curmapidScene,m.curMapLvScene,m.curlineScene].join('/');
 
    if(!data.length){
+    const now=Date.now();
     if(S.createKey!==key){S.createKey=key;S.createAttempts=0;S.createAt=0;}
     if(S.createAttempts>=4){
-     if(Date.now()-S.createAt<CREATE_COOLDOWN_MS){refresh();S.reason='create_ack_timeout_cooldown';return;}
+     if(now-S.createAt<CREATE_COOLDOWN_MS){refresh();S.reason='create_ack_timeout_cooldown';return;}
      // Fresh budget under a new generation: the carried locks still hold
      // the old attempt keys, and reusing them would wedge create forever.
      S.createAttempts=0;S.createAt=0;S.createGen++;
     }
-    if(S.createAttempts===0||Date.now()-S.createAt>=15000){
+    if(S.createAttempts===0||now-S.createAt>=RETRY_MS){
      const attempt=S.createAttempts+1;
      if(call(key+'/create/'+S.createGen+'/'+attempt,'CreateStarsSecretTeam')){S.createAttempts=attempt;S.createAt=Date.now();}
     }
     refresh();S.reason='waiting_boss_team_create_ack';return;
    }
-   if(ids.includes(actor)&&data.some(__captureESMFunction((__esmLocal17=(row=>String(row?.[0])===actor&&Number(row?.[7])===1)),""))){S.createKey='';S.createAttempts=0;S.createAt=0;}
+   if(actorLeader){S.createKey='';S.createAttempts=0;S.createAt=0;}
 
-   if(!data.some(__captureESMFunction((__esmLocal18=(row=>String(row?.[0])===actor&&Number(row?.[7])===1)),""))){S.reason='foreign_boss_leader_preserved';return;}
+   if(!actorLeader){S.reason='foreign_boss_leader_preserved';return;}
 
    if(Number(m.autoAgreeApplyStarsSecretTeam)===1){
     // Bounded retry: one swallowed ACK used to leave the team public and
     // the leader waiting forever, never inviting the clone. After 4 sends
     // exit the public team so a fresh private one can be created; never
     // invite while auto-agree is still on (stranger auto-join).
+    const now=Date.now();
     if(S.privateKey!==key){S.privateKey=key;S.privateAt=0;S.privateTries=0;}
-    if(S.privateTries>=4&&Date.now()-S.privateAt>=15000){
+    if(S.privateTries>=4&&now-S.privateAt>=RETRY_MS){
      if(typeof r.ExitStarsSecretTeam==='function')r.ExitStarsSecretTeam();
      S.privateKey='';S.privateAt=0;S.privateTries=0;S.createKey='';S.createAttempts=0;S.createAt=0;S.createGen++;
      S.reason='private_setting_ack_timeout_exit';return;}
-    if(S.privateTries===0||Date.now()-S.privateAt>=15000){
-     if(typeof r.setAutoAgreeApplyStarsSecretTeam==='function'){S.privateAt=Date.now();S.privateTries++;r.setAutoAgreeApplyStarsSecretTeam(0);}}
+    if(S.privateTries===0||now-S.privateAt>=RETRY_MS){
+     if(typeof r.setAutoAgreeApplyStarsSecretTeam==='function'){S.privateAt=now;S.privateTries++;r.setAutoAgreeApplyStarsSecretTeam(0);}}
     S.reason='waiting_private_team_setting';return;}
    if(S.privateKey===key){S.privateKey='';S.privateAt=0;S.privateTries=0;}
 
-   let inviteCooldown=false;
-   for(const id of S.roster.filter(__captureESMFunction((__esmLocal19=(id=>id!==actor&&!ids.includes(id))),""))){
-    if(Date.now()<Number(S.inviteCooldownUntil[id]||0)){inviteCooldown=true;continue;}
-    if(Date.now()-Number(S.inviteAt[id]||0)<15000||typeof r.InviteOutMapUserJoinTeam!=='function')continue;
-    if(Number(S.inviteCounts[id]||0)>=INVITE_MAX){S.inviteCounts[id]=0;S.inviteCooldownUntil[id]=Date.now()+INVITE_COOLDOWN_MS;inviteCooldown=true;continue;}
-    S.inviteAt[id]=Date.now();S.inviteCounts[id]=Number(S.inviteCounts[id]||0)+1;r.InviteOutMapUserJoinTeam(Number(id));
+   let inviteCooldown=false,complete=true;
+   const now=Date.now(),invite=r.InviteOutMapUserJoinTeam;
+   for(const id of S.roster){
+    if(idSet.has(id))continue;
+    complete=false;
+    if(id===actor)continue;
+    if(now<Number(S.inviteCooldownUntil[id]||0)){inviteCooldown=true;continue;}
+    if(now-Number(S.inviteAt[id]||0)<RETRY_MS||typeof invite!=='function')continue;
+    if(Number(S.inviteCounts[id]||0)>=INVITE_MAX){S.inviteCounts[id]=0;S.inviteCooldownUntil[id]=now+INVITE_COOLDOWN_MS;inviteCooldown=true;continue;}
+    S.inviteAt[id]=now;S.inviteCounts[id]=Number(S.inviteCounts[id]||0)+1;r.InviteOutMapUserJoinTeam(Number(id));
    }
 
-   const complete=S.roster.every(__captureESMFunction((__esmLocal20=(id=>ids.includes(id))),""));
    if(complete)for(const id of S.roster){delete S.inviteCounts[id];delete S.inviteCooldownUntil[id];delete S.inviteAt[id];}
    S.reason=complete?'private_boss_team_complete':inviteCooldown?'clone_invitation_cooldown':'private_clone_invitations_sent';return;
 
@@ -265,23 +296,28 @@ __esmLocal13=restore;
 
   if(S.pending){
 
-   const p=S.pending,atBoss=scene()===(p.map===2711?55:34),joined=atBoss&&ids.includes(actor)&&ids.includes(p.leader)&&Number(m.curmapidScene)===p.map&&Number(m.curMapLvScene)===p.level&&Number(m.curlineScene)===p.line;
+   const p=S.pending,atBoss=scene()===(p.map===2711?55:34);
+   const inPendingRoom=atBoss&&Number(m.curmapidScene)===p.map&&Number(m.curMapLvScene)===p.level&&Number(m.curlineScene)===p.line;
+   const joined=inPendingRoom&&idSet.has(actor)&&idSet.has(p.leader);
 
-   if(joined){S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);S.pending=null;if((W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');S.reason='private_boss_team_join_confirmed';return;}
+   if(joined){S.locks.delete('accept/'+p.map+'/'+p.level+'/'+p.line+'/'+p.team);S.pending=null;releaseInviteLease();S.reason='private_boss_team_join_confirmed';return;}
 
-   if(!hold()){S.reason='combat_scene_lease_denied';return;}if(data.length&&!ids.includes(p.leader)){
+   if(!hold()){S.reason='combat_scene_lease_denied';return;}
+   const now=Date.now(),retryReady=(sentKey,atKey)=>!p[sentKey]||now-Number(p[atKey]||0)>=RETRY_MS;
+   if(data.length&&!idSet.has(p.leader)){
 
-    if(typeof r.ExitStarsSecretTeam==='function'&&(!p.oldTeamLeaveSent||Date.now()-Number(p.oldTeamLeaveAt||0)>=15000)){p.oldTeamLeaveSent=true;p.oldTeamLeaveAt=Date.now();r.ExitStarsSecretTeam();}S.reason='waiting_old_boss_team_exit_ack';return;
+    if(typeof r.ExitStarsSecretTeam==='function'&&retryReady('oldTeamLeaveSent','oldTeamLeaveAt')){p.oldTeamLeaveSent=true;p.oldTeamLeaveAt=now;r.ExitStarsSecretTeam();}S.reason='waiting_old_boss_team_exit_ack';return;
 
    }
 
    if(user()?.isDead===true){S.reason='waiting_revive_for_boss_invitation';return;}
 
-   if(!common()&&!(atBoss&&Number(m.curmapidScene)===p.map&&Number(m.curMapLvScene)===p.level&&Number(m.curlineScene)===p.line)){
+   if(!common()&&!inPendingRoom){
 
     // Exit sends retry like the join send: one refused rqEtScene(0) used to
     // burn the whole 120s pending TTL with the clone profile yielded.
-    if(typeof W._Ba?._sst?._Cht?.inst?.rqEtScene==='function'&&(!p.exitSent||Date.now()-Number(p.exitAt||0)>=15000)){p.exitSent=true;p.exitAt=Date.now();W._Ba._sst._Cht.inst.rqEtScene(0);}
+    const exitApi=W._Ba?._sst?._Cht?.inst;
+    if(typeof exitApi?.rqEtScene==='function'&&retryReady('exitSent','exitAt')){p.exitSent=true;p.exitAt=now;exitApi.rqEtScene(0);}
 
     S.reason='waiting_current_activity_exit_ack';return;
 
@@ -291,14 +327,14 @@ __esmLocal13=restore;
 
    if(ordinary?.getHasTeams?.()===true){const type=Number(ordinary.teamtype),leave=W._Ba?._cm?._u3t?.ins;
 
-    if(Number.isSafeInteger(type)&&type>0&&typeof leave?.exitSerAreRoom==='function'&&(!p.roomLeaveSent||Date.now()-Number(p.roomLeaveAt||0)>=15000)){p.roomLeaveSent=true;p.roomLeaveAt=Date.now();leave.exitSerAreRoom([type]);}
+    if(Number.isSafeInteger(type)&&type>0&&typeof leave?.exitSerAreRoom==='function'&&retryReady('roomLeaveSent','roomLeaveAt')){p.roomLeaveSent=true;p.roomLeaveAt=now;leave.exitSerAreRoom([type]);}
 
     S.reason='waiting_old_dungeon_team_exit_ack';return;
 
    }
 
-   if(eligible(p.map)&&typeof r.checkCanEnterSenceTeam==='function'&&(!p.joinSent||Date.now()-Number(p.joinAt||0)>=15000)){
-    p.joinSent=true;p.joinAt=Date.now();r.checkCanEnterSenceTeam([p.map,p.level,p.line,p.team]);
+   if(eligible(p.map)&&typeof r.checkCanEnterSenceTeam==='function'&&retryReady('joinSent','joinAt')){
+    p.joinSent=true;p.joinAt=now;r.checkCanEnterSenceTeam([p.map,p.level,p.line,p.team]);
    }
 
    refresh();S.reason='waiting_native_boss_join_ack';return;
@@ -307,11 +343,12 @@ __esmLocal13=restore;
 
   // Native inviter row: [actor,name,map,level,line,teamId,...]. Only accept the elected main.
 
-  for(const feature of [657,307])for(const row of m.getInvitedList?.(feature)??[]){
+  for(let index=0;index<INVITE_FEATURES.length;index++)for(const row of invitedList(m,index)){
 
-   if(String(row?.[0])!==S.leader||![2371,2711].includes(Number(row?.[2])))continue;
+   const map=Number(row?.[2]);
+   if(String(row?.[0])!==S.leader||(map!==2371&&map!==2711))continue;
 
-   const map=Number(row[2]),level=Number(row[3]),line=Number(row[4]),team=String(row[5]??'').trim();
+   const level=Number(row[3]),line=Number(row[4]),team=String(row[5]??'').trim();
 
    if(!Number.isSafeInteger(level)||level<=0||!Number.isSafeInteger(line)||line<0||!team||team==='0'||team.length>128||!eligible(map))continue;
 
@@ -323,62 +360,84 @@ __esmLocal13=restore;
 
   }
 
-  if(![34,55].includes(scene())&&!data.length){S.leader=null;S.roster=[];}S.reason='waiting_private_main_invitation';
+  const currentScene=scene();
+  if(currentScene!==34&&currentScene!==55&&!data.length){S.leader=null;S.roster=[];}S.reason='waiting_private_main_invitation';
 
  }catch(e){S.error=String(e);S.reason='error_no_retry';__getKVPV8()?.diagnostics?.record?.(e);}}
 __esmLocal14=tick;
 
-
- function stop(reason='manual'){S.enabled=false;if(reason!=='reload'&&(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.tag==='boss-private-invite')W.KVPV.core.scene.release?.('combat');if(S.timer!==null)(__getKVPV8()?.timers?.clearInterval??W.clearInterval)(S.timer);if(reason!=='reload')restore();}
+ function stop(reason='manual'){S.enabled=false;if(reason!=='reload')releaseInviteLease();if(S.timer!==null)(__getKVPV8()?.timers?.clearInterval??W.clearInterval)(S.timer);if(reason!=='reload')restore();}
 __esmLocal21=stop;
 
-
- function remainingWork(){const items=[];let quality='ok',unknownReason=null;try{
-  for(const map of [2711,2371])if(eligible(map))
-   items.push({id:'boss-team:'+map,label:'Boss đội map '+map,state:'actionable',reason:'eligible',nextAt:Math.max(0,...Object.values(S.inviteCooldownUntil||{}).map(Number).filter(v=>v>Date.now()))||null,deadlineMs:null,durationMs:180000,expectedValue:50,rank:30,owner:'boss-team'});
-  if(S.pending)items.push({id:'boss-team-pending',label:'Boss đội đang chờ',state:'actionable',reason:'pending_invitation',nextAt:Number(S.pending.joinAt||S.pending.at||0)>0?Number(S.pending.joinAt||S.pending.at)+15000:null,deadlineMs:Number(S.pending.at)>0?Number(S.pending.at)+PENDING_TTL_MS:null,durationMs:180000,expectedValue:50,rank:30,owner:'boss-team'});
- }catch{quality='unknown';unknownReason='boss-team_remaining_error';}for(const it of items){it.actionable=it.state==='actionable'&&!(it.nextAt>Date.now());it.slackMs=it.deadlineMs?it.deadlineMs-Date.now()-it.durationMs:null;it.feasible=!it.deadlineMs||it.deadlineMs-Date.now()>=it.durationMs;}return{source:'boss-team',actor,at:Date.now(),ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items};}
- W.KVPV_BOSS_TEAM=Object.freeze({sync:tick,stop,remainingWork,ownsBossTeams:__captureESMFunction((__esmLocal22=(()=>S.enabled)),"ownsBossTeams"),priority:__captureESMFunction((__esmLocal23=(()=>S.enabled&&(!!S.pending||__getKVPV4()?.priority?.()===true))),"priority"),status:__captureESMFunction((__esmLocal24=(()=>{let bossTeam=null;try{bossTeam={eligible2711:eligible(2711),eligible2371:eligible(2371),
- challengePhyStren:W._Ba?._Dvt?._Hvt?.ins?.challengePhyStren??null,
- helpPhyStren:W._Ba?._Dvt?._Hvt?.ins?.helpPhyStren??null,
- strengthvalue:model()?.strengthvalue??null,autoAgree:model()?.autoAgreeApplyStarsSecretTeam??null,curBosslayerScene:model()?.curBosslayerScene??null,
- curmapidScene:model()?.curmapidScene??null,teamLength:Array.isArray(model()?.teamPlayerData)?model().teamPlayerData.filter(r=>Number(r?.[0])!==0).length:0};}catch{}
- const rw=(()=>{try{return remainingWork();}catch{return{items:[]};}})();const remaining={total:rw.items.length,actionable:rw.items.filter(x=>x.actionable).length,unknown:rw.items.filter(x=>x.state==='unknown').length,excluded:rw.items.filter(x=>x.state==='excluded').length,minSlackMs:rw.items.reduce((m,x)=>x.slackMs==null?m:Math.min(m,x.slackMs),Infinity)};if(!Number.isFinite(remaining.minSlackMs))remaining.minSlackMs=null;
-    remaining.urgentCount=rw.items.filter(x=>x.slackMs!=null&&x.slackMs<15*60*1000).length;
-    remaining.infeasibleCount=rw.items.filter(x=>x.feasible===false).length;
-    remaining.evTotal=rw.items.filter(x=>x.state!=='excluded').reduce((a,x)=>a+(Number(x.expectedValue)||0),0);
-    remaining.durationTotalMs=rw.items.filter(x=>x.state!=='excluded').reduce((a,x)=>a+(Number(x.durationMs)||0),0);
-    remaining.evPerHour=remaining.durationTotalMs>0?Math.round(remaining.evTotal/(remaining.durationTotalMs/3600000)):null;
-    remaining.coverage=rw.items.length?rw.items.filter(x=>x.durationMs&&x.expectedValue).length/rw.items.length:1;
-    remaining.deadlineCoverage=rw.items.length?rw.items.filter(x=>x.deadlineMs).length/rw.items.length:1;
-    remaining.nextAtCoverage=rw.items.length?rw.items.filter(x=>x.nextAt).length/rw.items.length:1;
-    remaining.rankCoverage=rw.items.length?rw.items.filter(x=>x.rank!=null).length/rw.items.length:1;
-    remaining.actionableCoverage=rw.items.length?rw.items.filter(x=>x.actionable).length/rw.items.length:0;
-    remaining.unknownCoverage=rw.items.length?rw.items.filter(x=>x.state==='unknown').length/rw.items.length:0;
-    remaining.excludedCoverage=rw.items.length?rw.items.filter(x=>x.state==='excluded').length/rw.items.length:0;
-    remaining.feasibleCoverage=rw.items.length?rw.items.filter(x=>x.feasible).length/rw.items.length:1;
-    remaining.slackCoverage=rw.items.length?rw.items.filter(x=>x.slackMs!=null).length/rw.items.length:0;
-    remaining.urgentCoverage=rw.items.length?rw.items.filter(x=>x.slackMs!=null&&x.slackMs<900000).length/rw.items.length:0;
-    remaining.infeasibleCoverage=rw.items.length?rw.items.filter(x=>x.feasible===false).length/rw.items.length:0;
-    remaining.reasonCoverage=rw.items.length?rw.items.filter(x=>x.reason).length/rw.items.length:1;
-    remaining.idCoverage=rw.items.length?rw.items.filter(x=>x.id).length/rw.items.length:1;
-    remaining.stateCoverage=rw.items.length?rw.items.filter(x=>x.state).length/rw.items.length:1;
-    remaining.labelCoverage=rw.items.length?rw.items.filter(x=>x.label).length/rw.items.length:1;
-    remaining.sourceCoverage=rw.source?1:0;
-    remaining.actorCoverage=rw.actor?1:0;
-    remaining.atCoverage=rw.at?1:0;
-    remaining.ttlCoverage=rw.ttlMs?1:0;
-    remaining.enabledCoverage='enabled'in rw?1:0;
-    remaining.manualOffCoverage='manualOff'in rw?1:0;
-    remaining.qualityCoverage='quality'in rw?1:0;
-    remaining.unknownReasonCoverage='unknownReason'in rw?1:0;
-    remaining.itemsCoverage=Array.isArray(rw.items)?1:0;
-    remaining.sliceCoverage=(remaining.sourceCoverage+remaining.actorCoverage+remaining.atCoverage+remaining.ttlCoverage+remaining.enabledCoverage+remaining.manualOffCoverage+remaining.qualityCoverage+remaining.unknownReasonCoverage+remaining.itemsCoverage)/9;
-    remaining.itemCoverage=(remaining.coverage+remaining.deadlineCoverage+remaining.nextAtCoverage+remaining.rankCoverage+remaining.reasonCoverage+remaining.idCoverage+remaining.stateCoverage+remaining.labelCoverage)/8;
-    remaining.coverageScore=Math.round((remaining.itemCoverage+remaining.sliceCoverage)/2*100);
-    remaining.coverageGrade=remaining.coverageScore>=80?'high':remaining.coverageScore>=50?'medium':'low';
-    const health=remaining.infeasibleCount>0?'bad':(remaining.unknown>0||remaining.urgentCount>0)?'warn':'ok';
-    const nextItem=rw.items.filter(x=>x.state!=='excluded').sort((a,b)=>(a.rank-b.rank)||((a.slackMs??1e15)-(b.slackMs??1e15)))[0]?.id??null;
+ function remainingWork(known2711,known2371){
+  // One clock and one cooldown scan per call; status() passes the
+  // eligibility it already probed so the native model is not re-read.
+  const now=Date.now(),items=[];let quality='ok',unknownReason=null;
+  try{
+   let nextAt=null,nextAtReady=false;
+   const addEligible=(map,known)=>{if(!(typeof known==='boolean'?known:eligible(map)))return;
+    if(!nextAtReady){nextAtReady=true;for(const value of Object.values(S.inviteCooldownUntil||{})){const until=Number(value);if(until>now&&(nextAt===null||until>nextAt))nextAt=until;}}
+    items.push({id:'boss-team:'+map,label:'Boss đội map '+map,state:'actionable',reason:'eligible',nextAt,deadlineMs:null,durationMs:180000,expectedValue:50,rank:30,owner:'boss-team'});};
+   addEligible(2711,known2711);addEligible(2371,known2371);
+   if(S.pending){const joinBase=Number(S.pending.joinAt||S.pending.at||0),pendingAt=Number(S.pending.at);
+    items.push({id:'boss-team-pending',label:'Boss đội đang chờ',state:'actionable',reason:'pending_invitation',nextAt:joinBase>0?joinBase+RETRY_MS:null,deadlineMs:pendingAt>0?pendingAt+PENDING_TTL_MS:null,durationMs:180000,expectedValue:50,rank:30,owner:'boss-team'});}
+  }catch{quality='unknown';unknownReason='boss-team_remaining_error';}
+  for(const it of items){it.actionable=it.state==='actionable'&&!(it.nextAt>now);it.slackMs=it.deadlineMs?it.deadlineMs-now-it.durationMs:null;it.feasible=!it.deadlineMs||it.deadlineMs-now>=it.durationMs;}
+  return{source:'boss-team',actor,at:now,ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items};
+ }
+ W.KVPV_BOSS_TEAM=Object.freeze({sync:tick,stop,remainingWork,ownsBossTeams:__captureESMFunction((__esmLocal22=(()=>S.enabled)),"ownsBossTeams"),priority:__captureESMFunction((__esmLocal23=(()=>S.enabled&&(!!S.pending||__getKVPV4()?.priority?.()===true))),"priority"),status:__captureESMFunction((__esmLocal24=(()=>{let bossTeam=null;try{
+    // One native snapshot for eligibility and the reported fields.
+    const h=W._Ba?._Dvt?._Hvt?.ins,m=model();
+    const challengePhyStren=h?.challengePhyStren??null,helpPhyStren=h?.helpPhyStren??null,strengthvalue=m?.strengthvalue??null;
+    let teamLength=0;const team=m?.teamPlayerData;
+    if(Array.isArray(team))for(let i=0;i<team.length;i++)if(i in team&&Number(team[i]?.[0])!==0)teamLength++;
+    bossTeam={eligible2711:Number(challengePhyStren)>0||Number(helpPhyStren)>0,eligible2371:Number(strengthvalue)>0,
+     challengePhyStren,helpPhyStren,strengthvalue,autoAgree:m?.autoAgreeApplyStarsSecretTeam??null,
+     curBosslayerScene:m?.curBosslayerScene??null,curmapidScene:m?.curmapidScene??null,teamLength};
+   }catch{}
+   const rw=(()=>{try{return remainingWork(bossTeam?.eligible2711,bossTeam?.eligible2371);}catch{return{items:[]};}})();
+   // Single pass over remaining items instead of a filter/reduce/sort per
+   // reported counter; every value and property order is unchanged.
+   const items=rw.items,total=items.length;
+   let actionable=0,unknown=0,excluded=0,minSlackMs=Infinity,urgentCount=0,infeasibleCount=0,evTotal=0,durationTotalMs=0;
+   let coverageCount=0,deadlineCount=0,nextAtCount=0,rankCount=0,feasibleCount=0,slackCount=0,reasonCount=0,idCount=0,stateCount=0,labelCount=0,next=null;
+   for(const x of items){
+    if(x.actionable)actionable++;
+    if(x.state==='unknown')unknown++;
+    if(x.state==='excluded')excluded++;
+    else{evTotal+=Number(x.expectedValue)||0;durationTotalMs+=Number(x.durationMs)||0;
+     if(!next||((x.rank-next.rank)||((x.slackMs??1e15)-(next.slackMs??1e15)))<0)next=x;}
+    if(x.slackMs!=null){slackCount++;minSlackMs=Math.min(minSlackMs,x.slackMs);if(x.slackMs<900000)urgentCount++;}
+    if(x.feasible===false)infeasibleCount++;
+    if(x.durationMs&&x.expectedValue)coverageCount++;
+    if(x.deadlineMs)deadlineCount++;
+    if(x.nextAt)nextAtCount++;
+    if(x.rank!=null)rankCount++;
+    if(x.feasible)feasibleCount++;
+    if(x.reason)reasonCount++;
+    if(x.id)idCount++;
+    if(x.state)stateCount++;
+    if(x.label)labelCount++;
+   }
+   if(!Number.isFinite(minSlackMs))minSlackMs=null;
+   const remaining={total,actionable,unknown,excluded,minSlackMs,urgentCount,infeasibleCount,evTotal,durationTotalMs,
+    evPerHour:durationTotalMs>0?Math.round(evTotal/(durationTotalMs/3600000)):null,
+    coverage:total?coverageCount/total:1,deadlineCoverage:total?deadlineCount/total:1,
+    nextAtCoverage:total?nextAtCount/total:1,rankCoverage:total?rankCount/total:1,
+    actionableCoverage:total?actionable/total:0,unknownCoverage:total?unknown/total:0,
+    excludedCoverage:total?excluded/total:0,feasibleCoverage:total?feasibleCount/total:1,
+    slackCoverage:total?slackCount/total:0,urgentCoverage:total?urgentCount/total:0,
+    infeasibleCoverage:total?infeasibleCount/total:0,reasonCoverage:total?reasonCount/total:1,
+    idCoverage:total?idCount/total:1,stateCoverage:total?stateCount/total:1,
+    labelCoverage:total?labelCount/total:1,sourceCoverage:rw.source?1:0,actorCoverage:rw.actor?1:0,
+    atCoverage:rw.at?1:0,ttlCoverage:rw.ttlMs?1:0,enabledCoverage:'enabled'in rw?1:0,
+    manualOffCoverage:'manualOff'in rw?1:0,qualityCoverage:'quality'in rw?1:0,
+    unknownReasonCoverage:'unknownReason'in rw?1:0,itemsCoverage:Array.isArray(items)?1:0};
+   remaining.sliceCoverage=(remaining.sourceCoverage+remaining.actorCoverage+remaining.atCoverage+remaining.ttlCoverage+remaining.enabledCoverage+remaining.manualOffCoverage+remaining.qualityCoverage+remaining.unknownReasonCoverage+remaining.itemsCoverage)/9;
+   remaining.itemCoverage=(remaining.coverage+remaining.deadlineCoverage+remaining.nextAtCoverage+remaining.rankCoverage+remaining.reasonCoverage+remaining.idCoverage+remaining.stateCoverage+remaining.labelCoverage)/8;
+   remaining.coverageScore=Math.round((remaining.itemCoverage+remaining.sliceCoverage)/2*100);
+   remaining.coverageGrade=remaining.coverageScore>=80?'high':remaining.coverageScore>=50?'medium':'low';
+   const health=infeasibleCount>0?'bad':(unknown>0||urgentCount>0)?'warn':'ok',nextItem=next?.id??null;
     const summaryLine=`boss-team ${health} total=${remaining.total} act=${remaining.actionable} unk=${remaining.unknown} urg=${remaining.urgentCount} next=${nextItem??'-'} ev=${remaining.evTotal} cov=${remaining.coverageScore} grade=${remaining.coverageGrade} evh=${remaining.evPerHour??'-'} dur=${remaining.durationTotalMs} slack=${remaining.minSlackMs??'-'} inf=${remaining.infeasibleCount} exc=${remaining.excluded} q=${rw.quality??'-'} ur=${rw.unknownReason??'-'} src=${rw.source??'-'} ttl=${rw.ttlMs??'-'} en=${rw.enabled??'-'} mo=${rw.manualOff??'-'} items=${rw.items.length} icov=${remaining.itemCoverage} scov=${remaining.sliceCoverage} dcov=${remaining.deadlineCoverage} ncov=${remaining.nextAtCoverage} rcov=${remaining.rankCoverage} acov=${remaining.actionableCoverage} ucov=${remaining.unknownCoverage} ecov=${remaining.excludedCoverage} fcov=${remaining.feasibleCoverage} slcov=${remaining.slackCoverage} urgcov=${remaining.urgentCoverage} infcov=${remaining.infeasibleCoverage} reasoncov=${remaining.reasonCoverage} idcov=${remaining.idCoverage} statecov=${remaining.stateCoverage} labelcov=${remaining.labelCoverage} srccov=${remaining.sourceCoverage} actorcov=${remaining.actorCoverage} atcov=${remaining.atCoverage} ttlcov=${remaining.ttlCoverage} encov=${remaining.enabledCoverage} mocov=${remaining.manualOffCoverage} qcov=${remaining.qualityCoverage} urcov=${remaining.unknownReasonCoverage} itemscov=${remaining.itemsCoverage} covbase=${remaining.coverage} health=${health} actor=${rw.actor?'y':'-'} at=${rw.at?'y':'-'} rsn=${S.reason??'-'} err=${S.error?'y':'-'} pend=${S.pending?'y':'-'} enab=${S.enabled?'y':'-'} nxt=${nextItem?'y':'-'} rem=${remaining?'y':'-'} rw=${rw?'y':'-'} hlth=${health?'y':'-'} ver=1 lane=19 scope=guild mods=5 kind=rw fmt=kv sep=space end=1 ok=1 live=unverified push=local spend=none pair=main alt=invite chat=none admin=manual stranger=none kick=none leave=none yield=rank popup=ok room=main invite=main accept=main`;
  return {remaining,health,summaryLine,nextItem,enabled:S.enabled,role:localRole(),leader:S.leader,roster:S.roster,pending:S.pending,createAttempts:S.createAttempts,reason:S.reason,bossTeam,lastError:S.error,allowKNB:false};})),"status"),
 
@@ -387,7 +446,6 @@ __esmLocal21=stop;
  S.timer=(__getKVPV8()?.timers?.setInterval??W.setInterval)(tick,500);tick();
 
 })),""))();
-
 
 }
 export {getKVPV_BOSS_TEAM} from '../api.mjs';

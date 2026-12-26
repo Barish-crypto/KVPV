@@ -7,5 +7,6 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/05-event-manager.mjs', import.meta.url), 'utf8');
 test('traceEvents counted', () => {
   assert.doesNotMatch(src, /traceEvents:1,/);
-  assert.match(src, /traceEvents:rows\.filter\(x=>x\.mode==='trace'\)\.length/);
+  assert.match(src, /else if\(x\.mode==='trace'\)trace\+\+/);
+  assert.match(src, /traceEvents:trace,/);
 });

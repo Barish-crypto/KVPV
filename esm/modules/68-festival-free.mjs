@@ -4,11 +4,11 @@
  * Một pending một lần gửi, chờ ACK rồi mới nhận món kế.
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_FABAO_TREASURE as __getKVPV1,getKVPV_FESTIVAL_FREE as __getKVPV2,getKVPV_FREE_TREASURE as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
-export function call_KVPV_FESTIVAL_FREE_sync(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=globalThis["KVPV_FESTIVAL_FREE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.sync is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_FESTIVAL_FREE_busy(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=globalThis["KVPV_FESTIVAL_FREE"]?.["busy"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.busy is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_FESTIVAL_FREE_stop(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=globalThis["KVPV_FESTIVAL_FREE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.stop is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_FESTIVAL_FREE_status(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=globalThis["KVPV_FESTIVAL_FREE"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.status is not available");return Reflect.apply(fn,target,args);}
-export function call_KVPV_FESTIVAL_FREE__handoff(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=globalThis["KVPV_FESTIVAL_FREE"]?.["_handoff"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE._handoff is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_FESTIVAL_FREE_sync(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=target?.["sync"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.sync is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_FESTIVAL_FREE_busy(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=target?.["busy"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.busy is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_FESTIVAL_FREE_stop(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=target?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.stop is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_FESTIVAL_FREE_status(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=target?.["status"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE.status is not available");return Reflect.apply(fn,target,args);}
+export function call_KVPV_FESTIVAL_FREE__handoff(...args){const target=globalThis["KVPV_FESTIVAL_FREE"];const fn=target?.["_handoff"];if(typeof fn!=='function')throw Error("KVPV_FESTIVAL_FREE._handoff is not available");return Reflect.apply(fn,target,args);}
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -55,11 +55,9 @@ export {__esmLocal18 as local_status_18};
 export {__esmLocal19 as local__handoff_19};
 export function initialize(){
 
-/* Native festival claims / free Dbao / existing seasonal tokens. No purchase paths. */
-
 (__captureESMFunction((__esmLocal0=(() => {
 
-'use strict';const W=window,old=__getKVPV2(),c=old?._handoff?.();old?.stop?.();const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
+const W=window,old=__getKVPV2(),c=old?._handoff?.();old?.stop?.();const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
 
 const S={enabled:true,timer:null,pending:same?c.pending:null,sent:new Set(same?c.sent:[]),attempts:new Map(same&&Array.isArray(c.attempts)?c.attempts:[]),queries:new Set(),last:-Infinity,requests:same?c.requests:0,confirmed:same?c.confirmed:0,reason:'waiting',error:''};
 
@@ -75,13 +73,13 @@ const state=__captureESMFunction((__esmLocal7=((act,id)=>ns()?.sea_login_award?.
 
 const bag=__captureESMFunction((__esmLocal9=(id=>Number(W._Ba?._Ic?._aQ?.ins?.getItemCountById?.(id)))),"bag");
 
-function send(key,p,fn){S.sent.add(key);if(S.sent.size>200)S.sent.delete(S.sent.values().next().value);S.pending={...p,key,at:Date.now()};S.last=Date.now();S.requests++;fn();S.reason='sent_'+p.kind;}
+function send(key,p,fn){S.sent.add(key);if(S.sent.size>200)S.sent.delete(S.sent.values().next().value);const now=Date.now();S.pending={...p,key,at:now};S.last=now;S.requests++;fn();S.reason='sent_'+p.kind;}
 __esmLocal10=send;
 
 
 function tick(){try{
 
-if(!S.enabled||!own())return;const dbao=W._Ba?._EEt?._GEt?.inst,guide=ns()?.activity_guide?._ue?.instance,treasure=W._Ba?._ze?._Ve?.ins;
+if(!S.enabled||!own())return;const ba=W._Ba,n=ba?.__1,dbao=ba?._EEt?._GEt?.inst,guide=n?.activity_guide?._ue?.instance,treasure=ba?._ze?._Ve?.ins;
 
 if(S.pending){const p=S.pending;let ok=false;
 
@@ -105,39 +103,41 @@ else if(Date.now()-p.at>=30000){
 }
 else{S.reason='waiting_'+p.kind+'_ack_no_retry';return;}}
 
-const __q=__getKVPV0()?.quickState?.();if(!(__q?.running===true||__q?.owner==='red-dot')||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(Date.now()-S.last<3000)return;
+const __q=__getKVPV0()?.quickState?.(),now=Date.now();if(!(__q?.running===true||__q?.owner==='red-dot')||now<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='yield_user_or_disabled_daily';return;}if(now-S.last<3000)return;const today=day(),r=rpc(),model=actModel(),guideRpc=n?.activity_guide?._lin?.instance,dbaoRpc=ba?._EEt?._OEt?.inst;
 
-const login=ns()?.sea_login_award,m=login?._m1?.instance;
+const login=n?.sea_login_award,m=login?._m1?.instance;
 
-for(const a of Object.keys({...login?.FitActIdToDatas,...login?.FitActIdToDatasHQ}).map(Number)){if(!active(a))continue;
+if(typeof r?.getFestivalLoginReward==='function')for(const k of Object.keys({...login?.FitActIdToDatas,...login?.FitActIdToDatasHQ})){const a=Number(k);if(model?.getActIsOpen?.(a)!==true)continue;
 
-for(const row of m?.getStateList?.(a)??[]){const id=Number(row?.[0]),key=day()+'/login/'+a+'/'+id;if(Number.isSafeInteger(id)&&id>0&&row[1]===1&&!S.sent.has(key)&&typeof rpc()?.getFestivalLoginReward==='function'){send(key,{kind:'login',act:a,id},__captureESMFunction((__esmLocal12=(()=>rpc().getFestivalLoginReward(id))),""));return;}}}
+for(const row of m?.getStateList?.(a)??[]){const id=Number(row?.[0]);if(Number.isSafeInteger(id)&&id>0&&row[1]===1){const key=today+'/login/'+a+'/'+id;if(!S.sent.has(key)){send(key,{kind:'login',act:a,id},__captureESMFunction((__esmLocal12=(()=>r.getFestivalLoginReward(id))),""));return;}}}}
 
-const a=Number(guide?.curActId),gkey=day()+'/guide/'+a;
+const a=Number(guide?.curActId);
 
-if(a>0&&active(a)&&guide.getAwardState?.(a)===1&&!S.sent.has(gkey)&&typeof ns()?.activity_guide?._lin?.instance?.c2sGetAward==='function'){send(gkey,{kind:'guide',act:a},__captureESMFunction((__esmLocal13=(()=>ns().activity_guide._lin.instance.c2sGetAward(a))),""));return;}
+if(a>0&&model?.getActIsOpen?.(a)===true&&guide.getAwardState?.(a)===1&&typeof guideRpc?.c2sGetAward==='function'){const gkey=today+'/guide/'+a;if(!S.sent.has(gkey)){send(gkey,{kind:'guide',act:a},__captureESMFunction((__esmLocal13=(()=>guideRpc.c2sGetAward(a))),""));return;}}
 
 // Refresh read-only state once per calendar day, independent of whether its panel is open.
 
-if(!S.queries.has(day())){S.queries.add(day());S.last=Date.now();rpc()?.getFestivalLoginRewardInfo?.();W._Ba?._EEt?._OEt?.inst?.GetDbaoInfo?.();ns()?.activity_guide?._lin?.instance?.c2sGetInfo?.();S.reason='querying_free_event_state';return;}
+if(!S.queries.has(today)){S.queries.add(today);S.last=now;r?.getFestivalLoginRewardInfo?.();dbaoRpc?.GetDbaoInfo?.();guideRpc?.c2sGetInfo?.();S.reason='querying_free_event_state';return;}
 
-const server=Number(W._Sa?.svrTime),count=Number(dbao?.fTimes),dkey=day()+'/dbao/'+dbao?.restTm+'/'+count;
+const server=Number(W._Sa?.svrTime),count=Number(dbao?.fTimes);
 
-if(Number.isInteger(count)&&count>0&&dbao?.oState===1&&Number(dbao.restTm)>server&&W._Ba?._Do?._Ho?.inst?.getFcIsOpen?.(217)===true&&!S.sent.has(dkey)&&typeof W._Ba?._EEt?._OEt?.inst?.DbaoRun==='function'){send(dkey,{kind:'dbao',count,reply:dbao.noteLst},__captureESMFunction((__esmLocal14=(()=>W._Ba._EEt._OEt.inst.DbaoRun(0))),""));return;}
+if(Number.isInteger(count)&&count>0&&dbao?.oState===1&&Number(dbao.restTm)>server&&ba?._Do?._Ho?.inst?.getFcIsOpen?.(217)===true&&typeof dbaoRpc?.DbaoRun==='function'){const dkey=today+'/dbao/'+dbao.restTm+'/'+count;if(!S.sent.has(dkey)){send(dkey,{kind:'dbao',count,reply:dbao.noteLst},__captureESMFunction((__esmLocal14=(()=>dbaoRpc.DbaoRun(0))),""));return;}}
 
 if(__getKVPV3()?.busy?.()||__getKVPV1()?.status?.()?.pending){S.reason='waiting_other_treasure';return;}
 
-const season=ns()?.sea_treasure,sm=season?._v1?.instance;
+const season=n?.sea_treasure,sm=season?._v1?.instance,datas=season?.FitActIdToDatas,run=ba?._ze?._pmt?.ins;
 
-for(const [id,meta]of Object.entries(season?.FitActIdToDatas??{})){const act=Number(id);const end=Number(sm?.getEndTm?.(act));if(!active(act)||!Number.isFinite(server)||!Number.isFinite(end)||end<=server)continue;
+if(datas&&typeof run?.runXunbao==='function'){let cfg;const costs=W._ft?._oZ?.ins,bagIns=ba?._Ic?._aQ?.ins;
 
-const type=W._ft?._gY?.ins?.getCfgById?.(66068)?.[2]?.[meta[0]];if(!Number.isSafeInteger(type))continue;
+for(const id of Object.keys(datas)){const act=Number(id),meta=datas[id],end=Number(sm?.getEndTm?.(act));if(model?.getActIsOpen?.(act)!==true||!Number.isFinite(server)||!Number.isFinite(end)||end<=server)continue;
 
-const cost=W._ft?._oZ?.ins?.getQDXBCostNumList?.(type)?.[0];if(!Array.isArray(cost))continue;const item=Number(cost[0]),qty=Number(cost[1]),have=bag(item),key=day()+'/token/'+act+'/'+type+'/'+have;
+const type=(cfg??=W._ft?._gY?.ins?.getCfgById?.(66068)?.[2])?.[meta[0]];if(!Number.isSafeInteger(type))continue;
 
-if(!Number.isSafeInteger(item)||item<=0||item>=90000000||!Number.isSafeInteger(qty)||qty<=0||!Number.isInteger(have)||have<qty||S.sent.has(key)||typeof W._Ba?._ze?._pmt?.ins?.runXunbao!=='function')continue;
+const cost=costs?.getQDXBCostNumList?.(type)?.[0];if(!Array.isArray(cost))continue;const item=Number(cost[0]),qty=Number(cost[1]),have=Number(bagIns?.getItemCountById?.(item));
 
-send(key,{kind:'token',type,item,count:have,reply:treasure?.xbRep},__captureESMFunction((__esmLocal15=(()=>W._Ba._ze._pmt.ins.runXunbao(type,0,false))),""));return;}
+if(!Number.isSafeInteger(item)||item<=0||item>=90000000||!Number.isSafeInteger(qty)||qty<=0||!Number.isInteger(have)||have<qty)continue;const key=today+'/token/'+act+'/'+type+'/'+have;if(S.sent.has(key))continue;
+
+send(key,{kind:'token',type,item,count:have,reply:treasure?.xbRep},__captureESMFunction((__esmLocal15=(()=>run.runXunbao(type,0,false))),""));return;}}
 
 S.reason='no_eligible_free_rewards_or_tokens';
 

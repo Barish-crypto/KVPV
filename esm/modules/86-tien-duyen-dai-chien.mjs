@@ -80,12 +80,13 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
  const W=window,K=W.KVPV||(W.KVPV={}),old=__getKVPV1();
  const carry=old?._handoff?.();try{old?.stop?.('reload');}catch(_){}
- const BOSS=2812,STAGES=[2811,2813];
- const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor,S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,packageHeld:0,sweep:{},error:'',entryPending:same?carry.entryPending===true:false,entryAt:same?carry.entryAt||0:0,entryMap:same?carry.entryMap||0:0,entrySent:same?carry.entrySent||0:0,entryConfirmed:same?carry.entryConfirmed||0:0,entryAttempts:same?carry.entryAttempts||0:0,entryNextRetry:same?carry.entryNextRetry||0:0,dayKey:same?carry.dayKey||'':'',doneDay:same?carry.doneDay||'':'',wasInBoss:same?carry.wasInBoss===true:false,enteredToday:same?carry.enteredToday===true:false,nextDelayMs:250};
+ const BOSS=2812,ID_RE=/^[1-9]\d{4,24}$/;
+ let snap=null; // per-tick {c,inside,open} snapshot, consumed by nextDelay()
+ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor,S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,packageHeld:0,sweep:{},error:'',entryPending:same?carry.entryPending===true:false,entryAt:same?carry.entryAt||0:0,entryMap:same?carry.entryMap||0:0,entrySent:same?carry.entrySent||0:0,entryConfirmed:same?carry.entryConfirmed||0:0,entryAttempts:same?carry.entryAttempts||0:0,entryNextRetry:same?carry.entryNextRetry||0:0,dayKey:same?carry.dayKey||'':'',doneDay:same?carry.doneDay||'':'',wasInBoss:same?carry.wasInBoss===true:false,enteredToday:same?carry.enteredToday===true:false,lastPackageCastAt:0,nextDelayMs:250};
  // Reload used to lose doneDay/entryAttempts: after boss exit a reload
  // inside the window re-entered the finished event, and the entry
  // batch reset. Handoff preserves both (syncDay clears on new day).
- const G={selector:null,combat:null};
+ const G={selector:null,combat:null},actorNum=Number(actor);
  // marryBattle keeps a per-tab default (mainId = the actor owning this tab), so
  // reading marryBattle.config first made the clone tab resolve mainId to itself
  // and run the MAIN branch: it attacked the Boss and never gathered a chest.
@@ -93,37 +94,46 @@ export function initialize(){
  // then the local defaults, so every connected actor still runs the event
  // without a hardcoded ID whitelist.
  const controlRole=()=>{try{const r=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();return r==='main'||r==='clone'?r:'';}catch(_){return '';}};
- const validId=x=>/^[1-9]\d{4,24}$/.test(String(x||'').trim());
- const confPair=()=>{const m=String(__getKVPV0()?.config?.tinhThanMainId||'').trim(),c=String(__getKVPV0()?.config?.tinhThanCloneId||'').trim();return validId(m)&&validId(c)&&m!==c?{main:m,clone:c}:null;};
- const mainId=()=>{const p=confPair();if(p)return p.main;if(controlRole()==='clone')return '';return String(__getKVPV0()?.config?.tinhThanMainId||actor||'');};
- const cloneId=()=>{const p=confPair();if(p)return p.clone;if(controlRole()==='clone')return actor;return String(__getKVPV0()?.config?.tinhThanCloneId||'');};
+ // One snapshot per caller: configured pair wins, then explicit desktop
+ // role, then local defaults (untrimmed, exactly as the old fallbacks).
+ // control:null marks the pair path, where controlRole() was never probed.
+ const resolveIds=()=>{const cfg=__getKVPV0()?.config,mRaw=String(cfg?.tinhThanMainId||''),cRaw=String(cfg?.tinhThanCloneId||''),m=mRaw.trim(),c=cRaw.trim();
+  if(ID_RE.test(m)&&ID_RE.test(c)&&m!==c)return{main:m,clone:c,control:null};
+  const control=controlRole();
+  return{main:control==='clone'?'':(mRaw||actor),clone:control==='clone'?actor:cRaw,control};};
+ const roleOf=ids=>actor===ids.main?'main':actor===ids.clone?'clone':'none';
  const owned=__captureESMFunction((__esmLocal1=(()=>!!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
- const role=__captureESMFunction((__esmLocal2=(()=>actor===mainId()?'main':actor===cloneId()?'clone':'none')),"role");
+ const role=__captureESMFunction((__esmLocal2=(()=>roleOf(resolveIds()))),"role");
  const map=__captureESMFunction((__esmLocal3=(()=>Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??W._C?._Mn?._Cn?.currentID))),"map");
- const inEvent=__captureESMFunction((__esmLocal4=(()=>[...STAGES,BOSS].includes(map()))),"inEvent");
+ const inEvent=__captureESMFunction((__esmLocal4=((m=map())=>m===2811||m===2813||m===BOSS)),"inEvent");
  const common=__captureESMFunction((__esmLocal5=(()=>{try{return W._Ba?._$a?.SceneUtil?.isCommonSceneByType?.(W._Ba?._$a?.SceneUtil?.curScene)===true;}catch(_){return W._Ba?._$a?.SceneUtil?.isCommonScene===true;}})),"common");
  const hasTeam=__captureESMFunction((__esmLocal6=(()=>!!W._Ba?._cm?._q3t?.ins?.getHasTeams?.())),"hasTeam");
  const married=__captureESMFunction((__esmLocal7=(()=>W._Ba?._Yo?._tdt?.instance?.isMarry?.()===true)),"married");
  const entryRpc=__captureESMFunction((__esmLocal8=(()=>W._Ba?._sst?._Cht?.inst)),"entryRpc");
  const vnFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
- function clock(){const p=Object.fromEntries(vnFmt.formatToParts(new Date()).map(x=>[x.type,x.value]));
-  const dayKey=p.year+'-'+p.month+'-'+p.day;
-  const weekday=new Date(Date.UTC(+p.year,+p.month-1,+p.day)).getUTCDay();
-  return {dayKey,weekday,minute:+p.hour*60+(+p.minute),second:+p.second};}
+ let clockSec=-1,clockVal=null;
+ function clock(){const sec=Math.floor(Date.now()/1000);if(sec===clockSec)return clockVal;
+  let year,month,day,hour,minute,second;
+  for(const x of vnFmt.formatToParts(new Date(sec*1000)))switch(x.type){
+   case 'year':year=x.value;break;case 'month':month=x.value;break;case 'day':day=x.value;break;
+   case 'hour':hour=x.value;break;case 'minute':minute=x.value;break;case 'second':second=x.value;break;}
+  clockSec=sec;
+  return clockVal={dayKey:year+'-'+month+'-'+day,weekday:new Date(Date.UTC(+year,+month-1,+day)).getUTCDay(),minute:+hour*60+(+minute),second:+second};}
  function syncDay(){const c=clock();if(S.dayKey!==c.dayKey){S.dayKey=c.dayKey;S.entryAttempts=0;S.entryNextRetry=0;S.entryPending=false;S.doneDay='';S.wasInBoss=false;S.enteredToday=false;}return c;}
  // Monday 20:00-20:25 VN, same slot as EVENT_SCHEDULE tien_duyen_tac_chien.
  function weekdayWindow(c=clock()){return c.weekday===1&&c.minute>=1200&&c.minute<1225;}
  function doneToday(){return S.doneDay!==''&&S.doneDay===S.dayKey;}
 
- function enterEvent(){
-  if(!eventOpen()||inEvent()){S.reason=inEvent()?'event_scene_confirmed':'waiting_tien_duyen_tac_chien_window';return false;}
+ const retryDelay=longCap=>longCap&&S.entryAttempts>=6?300000:Math.min(30000,10000*Math.max(1,S.entryAttempts));
+ function enterEvent(ctx){
+  const open=ctx?ctx.open:eventOpen(),inside=ctx?ctx.inside:inEvent(),now=Date.now();
+  if(!open||inside){S.reason=inside?'event_scene_confirmed':'waiting_tien_duyen_tac_chien_window';return false;}
   if(S.entryPending){
-   if(inEvent()){S.entryPending=false;S.entryConfirmed++;S.entryAttempts=0;S.entryNextRetry=0;return true;}
-   if(Date.now()-S.entryAt<30000){S.reason='waiting_event_entry_ack';return false;}
+   if(now-S.entryAt<30000){S.reason='waiting_event_entry_ack';return false;}
    // ACK never arrived. Attempts count real sends only (incremented at
    // send below); a timeout just schedules the next bounded retry.
    S.entryPending=false;
-   S.entryNextRetry=Date.now()+(S.entryAttempts>=6?300000:Math.min(30000,10000*Math.max(1,S.entryAttempts)));
+   S.entryNextRetry=now+retryDelay(true);
    S.reason=S.entryAttempts>=6?'event_entry_retry_limit':'event_entry_timeout_will_retry';return false;
   }
   if(doneToday()){S.reason='done_today';return false;}
@@ -131,10 +141,10 @@ export function initialize(){
    // Six failed sends used to latch the whole 25-minute window even if
    // the server recovered minutes later. Cool down 5 minutes, then a
    // fresh bounded batch while the window is still open.
-   if(Date.now()<S.entryNextRetry){S.reason='event_entry_retry_limit';return false;}
+   if(now<S.entryNextRetry){S.reason='event_entry_retry_limit';return false;}
    S.entryAttempts=0;
   }
-  if(Date.now()<S.entryNextRetry){S.reason='event_entry_backoff';return false;}
+  if(now<S.entryNextRetry){S.reason='event_entry_backoff';return false;}
   if(!common()){S.reason='waiting_common_scene';return false;}
   const holdKey=W.KVPV_EVENT_PRIORITY?.hold?.()?.key;
   if(holdKey&&holdKey!=='tien_duyen_tac_chien'){S.reason='waiting_event_hold';return false;}
@@ -143,21 +153,22 @@ export function initialize(){
   if(W._rka?.inst?.getFcIsOpen?.(859)!==true){S.reason='event_feature_859_closed';return false;}
   const rpc=entryRpc();if(typeof rpc?.rqEtScene!=='function'){S.reason='native_entry_rpc_unavailable';return false;}
   const target=W._Ba?._B_?._I_t?.ins?.getIsCrossGlobal?.()===true?2813:2811;
-  S.entryPending=true;S.entryAt=Date.now();S.entryMap=target;S.entrySent++;S.entryAttempts++;
+  S.entryPending=true;S.entryAt=now;S.entryMap=target;S.entrySent++;S.entryAttempts++;
   try{const ok=rpc.rqEtScene(target);if(ok===false){S.entryPending=false;
    // Local reject (transient team/cooldown) counted as an attempt and
    // retried next tick: six rejects burned the batch in seconds.
-   S.entryNextRetry=Date.now()+(S.entryAttempts>=6?300000:Math.min(30000,10000*Math.max(1,S.entryAttempts)));
+   S.entryNextRetry=now+retryDelay(true);
    S.reason='event_entry_rejected_locally';return false;}}
-  catch(e){S.entryPending=false;S.entryNextRetry=Date.now()+Math.min(30000,10000*Math.max(1,S.entryAttempts));throw e;}
+  catch(e){S.entryPending=false;S.entryNextRetry=now+retryDelay(false);throw e;}
   S.reason='event_entry_requested';return false;
  }
 __esmLocal9=enterEvent;
 
- function eventOpen(){if(weekdayWindow())return true;try{return __getKVPV0()?.lichData?.()?.active?.some(__captureESMFunction((__esmLocal11=(e=>e?.key==='tien_duyen_tac_chien')),""))===true;}catch(_){return false;}}
+ const isTienDuyen=__captureESMFunction((__esmLocal11=(e=>e?.key==='tien_duyen_tac_chien')),"");
+ function eventOpen(c){if(weekdayWindow(c))return true;try{return __getKVPV0()?.lichData?.()?.active?.some(isTienDuyen)===true;}catch(_){return false;}}
 __esmLocal10=eventOpen;
 
- const component=__captureESMFunction((__esmLocal12=((key)=>{const r=W._C?._Ba?.instance?.getRole?.(Number(actor)),id=W._d?._Yct?.[key];return id?r?.getComponent?.(id):null;})),"component");
+ const component=__captureESMFunction((__esmLocal12=((key,roleObj)=>{const r=roleObj===undefined?W._C?._Ba?.instance?.getRole?.(actorNum):roleObj,id=W._d?._Yct?.[key];return id?r?.getComponent?.(id):null;})),"component");
  function restore(h){if(!h?.obj)return;if(h.chain&&W.KVPV_HOOK_CHAIN?.remove?.(h.obj,h.key,'86-tien-duyen-dai-chien'))return;if(h.obj[h.key]!==h.wrapper)return;try{if(h.descriptor)Object.defineProperty(h.obj,h.key,h.descriptor);else delete h.obj[h.key];}catch(e){S.error=String(e?.message??e);}}
 __esmLocal13=restore;
 
@@ -177,7 +188,7 @@ __esmLocal14=releaseHooks;
  }
 __esmLocal15=hook;
 
- function mainBoss(){return S.enabled&&owned()&&role()!=='none'&&map()===BOSS;}
+ function mainBoss(r){return S.enabled&&owned()&&(r??role())!=='none'&&map()===BOSS;}
 __esmLocal16=mainBoss;
 
  // The clone's job in this event is the chest, not the Boss. Casting the shared
@@ -185,12 +196,12 @@ __esmLocal16=mainBoss;
  // yields while a gather runs, a selection is pending, or a free chest waits.
  // That was the "acc phụ không nhặt đồ" symptom: the main was fine because it
  // only attacks.
- function cloneChestWork(){
-  if(role()!=='clone')return false;
-  const battle=K.marryBattle?.status?.();
+ function cloneChestWork(r,battleStatus){
+  if((r??role())!=='clone')return false;
+  const battle=battleStatus===undefined?K.marryBattle?.status?.():battleStatus;
   if(battle?.gameGathering===true||battle?.pendingId!=null)return true;
-  const chests=Array.isArray(battle?.chests)?battle.chests:[];
-  for(const chest of chests){if(Number(chest?.owner)===0||String(chest?.owner)===actor)return true;}
+  const chests=battle?.chests;
+  if(Array.isArray(chests))for(const chest of chests){const owner=chest?.owner;if(Number(owner)===0||String(owner)===actor)return true;}
   return false;
  }
 
@@ -203,13 +214,13 @@ __esmLocal16=mainBoss;
  // wrapper through the native picker and crash with _h._mvt is not a function.
  // marryBattle keeps its native chest/auto-attack path untouched; this is an
  // additional package cast through the shared verified-cast helper.
- function castPackage(){
-  if(!mainBoss())return;
-  if(cloneChestWork()){S.packageHeld++;S.reason='clone_collecting_chest';return;}
-  const combat=component('_Het'),selector=component('_Eet');
-  if(!combat||!selector||combat.isValidTarget?.()===false||combat.isCooldown?.()===true)return;
+ function castPackage(r,battleStatus){
+  if(!mainBoss(r))return;
+  if(cloneChestWork(r,battleStatus)){S.packageHeld++;S.reason='clone_collecting_chest';return;}
   const now=Date.now();
-  if(now-Number(S.lastPackageCastAt||0)<300)return;
+  if(now-S.lastPackageCastAt<300)return;
+  const roleObj=W._C?._Ba?.instance?.getRole?.(actorNum),combat=component('_Het',roleObj),selector=component('_Eet',roleObj);
+  if(!combat||!selector||combat.isValidTarget?.()===false||combat.isCooldown?.()===true)return;
   const askPrior=W.KVPV_PLAYER_ASK_AT,gap=Number(W.KVPV_ASK_GAP_MS??50);
   if(now-Number(askPrior??-Infinity)<gap)W.KVPV_PLAYER_ASK_AT=now-gap-1;
   let selected=-1;
@@ -218,7 +229,8 @@ __esmLocal16=mainBoss;
   if(selected<=0||W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(S.sweep,selected)!==true){
    S.packageFallback++;return;
   }
-  if(typeof W.KVPV?.core?.scene?.combat?.claim==='function'&&W.KVPV.core.scene.combat.claim('86-tien-duyen',85)!==true){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(selected);S.reason='player_lane_busy';return;}
+  const combatLane=W.KVPV?.core?.scene?.combat;
+  if(typeof combatLane?.claim==='function'&&combatLane.claim('86-tien-duyen',85)!==true){W.KVPV_MAP_SKILL_SWEEP_ABORT?.(selected);S.reason='player_lane_busy';return;}
   S.lastPackageCastAt=now;S.skillCalls++;S.packageCasts++;
   try{
    if(typeof W.KVPV_SKILL_CAST_VERIFY?.cast==='function'){W.KVPV_SKILL_CAST_VERIFY.cast(selected,combat.target,combat,'86-tien-duyen');W.KVPV_MAP_SKILL_SWEEP_CASTED?.(selected);}
@@ -230,50 +242,60 @@ __esmLocal16=mainBoss;
 __esmLocal17=castPackage;
 
  function reconcile(){
-  syncDay();
+  const c=syncDay();snap={c,inside:false,open:null};
   if(!owned()){releaseHooks();K.marryBattle?.stop?.();S.reason='actor_changed_or_halted';return;}
  if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='waiting_revive';return;} // dead: entry sends only burn the batch
-  if(role()==='none'){releaseHooks();K.marryBattle?.stop?.();S.reason='account_not_assigned';return;}
-  if(map()===BOSS){S.wasInBoss=true;S.enteredToday=true;}
-  else if(inEvent())S.enteredToday=true;
+  const ids=resolveIds(),r=roleOf(ids);
+  if(r==='none'){releaseHooks();K.marryBattle?.stop?.();S.reason='account_not_assigned';return;}
+  const m=map(),inside=inEvent(m);snap.inside=inside;
+  if(m===BOSS){S.wasInBoss=true;S.enteredToday=true;}
+  else if(inside)S.enteredToday=true;
   // Boss dead -> server exits the event (~20:12 live). That is completion,
   // not a kick: latch done for the day so the still-open window until
   // 20:25 does not re-enter. Leaving a stage map before the boss does not
   // latch; bounded re-entry still applies there.
-  if(S.wasInBoss&&!inEvent()&&!doneToday()){S.doneDay=S.dayKey;S.entryPending=false;}
+  if(S.wasInBoss&&!inside&&!doneToday()){S.doneDay=S.dayKey;S.entryPending=false;}
   if(doneToday()){const battle=K.marryBattle;if(battle?.status?.().enabled===true)battle.stop();S.reason='done_today';return;}
-  if(eventOpen()&&!inEvent()){enterEvent();castPackage();return;}
-  if(inEvent()){
+  const open=inside?null:eventOpen(c);snap.open=open;
+  if(open&&!inside){enterEvent(snap);castPackage(r);return;}
+  let battleStatus;
+  if(inside){
    const battle=K.marryBattle;
    if(!battle||battle.version!=='11.8.0'){S.reason='native_battle_module_unavailable';return;}
-   battle.config.mainId=mainId();battle.config.cloneId=cloneId();
+   battle.config.mainId=ids.main;battle.config.cloneId=ids.clone;
    if(S.entryPending){S.entryPending=false;S.entryConfirmed++;S.entryAttempts=0;S.entryNextRetry=0;}
-   if(battle.status?.().enabled!==true)battle.start();
-   S.reason=map()===BOSS?'boss_skill_package':'native_20_box_stage';
+   battleStatus=battle.status?.();
+   // Fresh status after start() may carry new gather/chest state; only an
+   // already-enabled snapshot is safe to reuse in cloneChestWork().
+   if(battleStatus?.enabled!==true){battle.start();battleStatus=undefined;}
+   S.reason=m===BOSS?'boss_skill_package':'native_20_box_stage';
   }else{
    const battle=K.marryBattle;
    if(battle?.status?.().enabled===true)battle.stop();
    S.reason='waiting_tien_duyen_tac_chien_window';
   }
-  castPackage();
+  castPackage(r,battleStatus);
  }
 __esmLocal24=reconcile;
 
  function tick(){try{reconcile();}catch(e){S.error=String(e?.message??e);S.reason='error';}}
 __esmLocal25=tick;
 
- function nextDelay(){try{if(inEvent()||eventOpen())return 250;const c=clock();
-   if(c.weekday===1&&c.minute<1200){const mins=1200-c.minute;return mins<=1?250:Math.min(30000,mins*60000);}
-   return 30000;}catch(_){return 30000;}}
+ function mondayDelay(c){if(c.weekday===1&&c.minute<1200){const mins=1200-c.minute;return mins<=1?250:Math.min(30000,mins*60000);}return 30000;}
+ function nextDelay(){try{const s=snap;
+   if(s?.inside||s?.open)return 250;
+   if(s?.open===false)return mondayDelay(s.c);
+   if(inEvent()||eventOpen())return 250;
+   return mondayDelay(clock());}catch(_){return 30000;}}
  function scheduleNext(){if(!S.enabled||S.timer!==null)return;S.nextDelayMs=nextDelay();
    S.timer=(__getKVPV2()?.timers?.setTimeout??W.setTimeout)(()=>{S.timer=null;tick();scheduleNext();},S.nextDelayMs);}
  function start(){S.enabled=true;if(S.timer!==null){(__getKVPV2()?.timers?.clearTimeout??W.clearTimeout)(S.timer);S.timer=null;}tick();scheduleNext();return status();}
 __esmLocal26=start;
 
- function stop(reason='manual'){S.enabled=false;if(S.timer!==null){(__getKVPV2()?.timers?.clearTimeout??W.clearTimeout)(S.timer);S.timer=null;}releaseHooks();if(K.marryBattle?.status?.().enabled===true)K.marryBattle.stop();S.reason=reason;return status();}
+ function stop(reason='manual'){S.enabled=false;if(S.timer!==null){(__getKVPV2()?.timers?.clearTimeout??W.clearTimeout)(S.timer);S.timer=null;}releaseHooks();const battle=K.marryBattle;if(battle?.status?.().enabled===true)battle.stop();S.reason=reason;return status();}
 __esmLocal27=stop;
 
- function status(){return {enabled:S.enabled,actor,role:role(),roleSource:controlRole()||'actor_id_pair',mainId:mainId(),cloneId:cloneId(),map:map(),eventOpen:eventOpen(),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,maxAttempts:6,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},dayKey:S.dayKey,doneToday:doneToday(),enteredToday:S.enteredToday,weekdayWindow:weekdayWindow(),nextDelayMs:S.nextDelayMs,mainSkill:null,filtered:S.filtered,skillCalls:S.skillCalls,packageCasts:S.packageCasts,packageFallback:S.packageFallback,packageHeld:S.packageHeld,battle:K.marryBattle?.status?.()??null,error:S.error};}
+ function status(){const ids=resolveIds(),c=clock();return {enabled:S.enabled,actor,role:roleOf(ids),roleSource:(ids.control??controlRole())||'actor_id_pair',mainId:ids.main,cloneId:ids.clone,map:map(),eventOpen:eventOpen(c),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,maxAttempts:6,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},dayKey:S.dayKey,doneToday:doneToday(),enteredToday:S.enteredToday,weekdayWindow:weekdayWindow(c),nextDelayMs:S.nextDelayMs,mainSkill:null,filtered:S.filtered,skillCalls:S.skillCalls,packageCasts:S.packageCasts,packageFallback:S.packageFallback,packageHeld:S.packageHeld,battle:K.marryBattle?.status?.()??null,error:S.error};}
 __esmLocal28=status;
 
  W.KVPV_TIEN_DUYEN_DAI_CHIEN=Object.freeze({start,stop,tick,status,_handoff:()=>({actor,dayKey:S.dayKey,doneDay:S.doneDay,wasInBoss:S.wasInBoss,enteredToday:S.enteredToday,entryPending:S.entryPending,entryAt:S.entryAt,entryMap:S.entryMap,entryAttempts:S.entryAttempts,entryNextRetry:S.entryNextRetry,entrySent:S.entrySent,entryConfirmed:S.entryConfirmed})});

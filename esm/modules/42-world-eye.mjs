@@ -49,20 +49,22 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
-  const S={enabled:true,timer:null,map:null,task:null,taskDirty:false,inventoryDirty:false,lastInventory:-Infinity,lastRead:-Infinity,scans:0,changes:0,groups:{},actions:[],errors:{},history:[],
+  const S={enabled:true,timer:null,map:null,task:null,taskParts:null,taskDirty:false,inventoryDirty:false,lastInventory:-Infinity,lastRead:-Infinity,scans:0,changes:0,groups:{},actions:[],errors:{},history:[],
     hookKey:null,hookRetry:false,hookOwned:new Map(),hookDone:new Map(),hookLast:[],hookAt:0,hookScene:null,hookLabel:'waiting'};
 
-  const listener={},notify=W._Sa?.notify??(typeof _Sa!=='undefined'?_Sa.notify:null);
+  const listener={},notify=W._Sa?.notify??(typeof _Sa!=='undefined'?_Sa.notify:null),NOTIFY_IDS=[5074,5079],
+    INVENTORY_SYNC=['KVPV_APPEARANCE_AUTO','KVPV_SKILL_REWARDS','KVPV_FABAO_FAST','KVPV_SOUL_STONE_FAST','KVPV_PARALLEL_ACTIONS'];
 
-  const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+  const owned=__captureESMFunction((__esmLocal1=(()=>{if(!actor)return actor;const id=W._Ba?._rJ?._O$?.ins?.actorId;
+    return (id===actor||String(id??'')===actor)&&!W.__KVPV_UNIVERSAL_HALTED;})),"owned");
 
   const groups={boss:['KVPV_BASIC10','KVPV_HITRUN_AUTO'],dungeons:['KVPV_DAILY_TRIAL','KVPV_RUNE_BOSS','KVPV_SUMMON_BOSS','KVPV_BEAST_ISLAND'],
 
     bagSmeltCraft:['KVPV_BG_RESOURCES','KVPV_QUICK_USE','KVPV_CRAFT_LOW'],skillsCharacterPets:['KVPV_APPEARANCE_AUTO','KVPV_SKILL_REWARDS'],
 
-    equipment:['KVPV_FABAO_FAST','KVPV_SOUL_STONE_FAST'],quests:['KVPV_QUEST_PRIORITY','KVPV_REBORN_GOALS','KVPV_SEASON_REWARDS']};
+    equipment:['KVPV_FABAO_FAST','KVPV_SOUL_STONE_FAST'],quests:['KVPV_QUEST_PRIORITY','KVPV_REBORN_GOALS','KVPV_SEASON_REWARDS']},groupEntries=Object.entries(groups);
 
-  function call(name,method){try{const api=W[name];if(typeof api?.[method]==='function')return api[method](false);}catch(e){S.errors[name]=String(e).slice(0,200);}return null;}
+  function call(name,method){try{const api=W[name],fn=api?.[method];if(typeof fn==='function')return fn.call(api,false);}catch(e){S.errors[name]=String(e).slice(0,200);}return null;}
 __esmLocal2=call;
 
 
@@ -70,23 +72,28 @@ __esmLocal2=call;
 __esmLocal3=note;
 
 
+  const KEY_RE=/btn|button|box|panel|item|list|view|tab/i;
+
   function discover(){const ui=W._ft?._Y4n?.ins,out=[];
 
-    const ids=Object.keys(ui?.openTable??ui?._H$t??{}).slice(0,80);
+    const ids=Object.keys(ui?.openTable??ui?._H$t??{});
 
-    for(const raw of ids){try{const id=Number(raw);if(!Number.isSafeInteger(id)||ui?.isOpened?.(id)!==true)continue;
+    for(let idIndex=0;idIndex<ids.length&&idIndex<80;idIndex++){try{const id=Number(ids[idIndex]);if(!Number.isSafeInteger(id)||ui?.isOpened?.(id)!==true)continue;
 
       const p=ui.getPanelById?.(id)||ui.getDialogById?.(id);if(!p?.parent||p.visible===false)continue;
 
-      const queue=[{node:p,path:'',depth:0}],seen=new Set();let visited=0;
+      // Head index instead of shift(): same FIFO order, no O(n) reindex per node.
+      const queue=[{node:p,path:'',depth:0}],seen=new Set();let visited=0,head=0,className=null;
 
-      while(queue.length&&visited++<160){const {node:b,path:key,depth}=queue.shift();
+      while(head<queue.length&&visited++<160){const {node:b,path:key,depth}=queue[head++];
 
         if(!b||typeof b!=='object'||seen.has(b)||b.visible===false||b.destroyed===true)continue;seen.add(b);
 
         if(depth<4){
 
-          for(const k of Object.keys(b).filter(__captureESMFunction((__esmLocal5=(k=>/btn|button|box|panel|item|list|view|tab/i.test(k))),"")).slice(0,40)){
+          const keys=[];for(const k of Object.keys(b)){if(KEY_RE.test(k)){keys.push(k);if(keys.length>=40)break;}}
+
+          for(const k of keys){
 
             const child=b[k];if(child&&typeof child==='object'&&!Array.isArray(child))queue.push({node:child,path:key?key+'.'+k:k,depth:depth+1});
 
@@ -94,21 +101,25 @@ __esmLocal3=note;
 
           const children=b._children??b._childs;
 
-          if(Array.isArray(children))for(const [i,child]of children.slice(0,40).entries())queue.push({node:child,path:key+'.children['+i+']',depth:depth+1});
+          if(Array.isArray(children))for(let i=0;i<children.length&&i<40;i++)queue.push({node:children[i],path:key+'.children['+i+']',depth:depth+1});
 
         }
 
         if(!key)continue;
 
-        const label=String(b.label??'').slice(0,100),n=label.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
+        const label=String(b.label??'').slice(0,100);
 
         if(!label||b.visible===false||b.destroyed===true)continue;
+
+        const n=label.normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();
 
         const kind=/huy|cau cuu/.test(n)?'manual_control':/mua|nap|knb|nguyen bao/.test(n)?'paid_or_currency':/nhan/.test(n)?'claim':/dung luyen/.test(n)?'smelt':/dung/.test(n)?'use':/tang cap|tang nhanh|tang bac|kich hoat/.test(n)?'upgrade':/den|khieu chien/.test(n)?'navigate':'unknown';
 
         const ready=b.disabled!==true&&b.gray!==true&&b.mouseEnabled!==false;
 
-        out.push({panel:id,className:String(p.constructor?.name??'').slice(0,80),key,label,kind,ready,
+        if(className===null)className=String(p.constructor?.name??'').slice(0,80);
+
+        out.push({panel:id,className,key,label,kind,ready,
 
           decision:kind==='manual_control'?'manual_only':kind==='paid_or_currency'?'blocked_currency':!ready?'waiting_native_condition':'needs_verified_handler'});
 
@@ -122,22 +133,27 @@ __esmLocal3=note;
 __esmLocal4=discover;
 
 
-  function read(){const cfg=__getKVPV0()?.config;S.groups.homeForge={available:!!cfg,managedBy:'KVPV_UPGRADES',claims:cfg?.tienPhu,upgrades:cfg?.phongThuy};for(const [group,names]of Object.entries(groups))S.groups[group]=names.map(__captureESMFunction((__esmLocal7=(name=>{
+  function read(){const cfg=__getKVPV0()?.config;S.groups.homeForge={available:!!cfg,managedBy:'KVPV_UPGRADES',claims:cfg?.tienPhu,upgrades:cfg?.phongThuy};
 
-    const r=call(name,'status');return {name,available:!!W[name],reason:String(r?.reason??r?.phase??'').slice(0,160),enabled:r?.enabled,
+    for(const [group,names]of groupEntries){const rows=[];
 
-      pending:!!r?.pending,requests:r?.requests,confirmed:r?.confirmed,error:String(r?.lastError??r?.error??'').slice(0,160)};
+      for(const name of names){const r=call(name,'status');
 
-  })),""));}
+        rows.push({name,available:!!W[name],reason:String(r?.reason??r?.phase??'').slice(0,160),enabled:r?.enabled,
+
+          pending:!!r?.pending,requests:r?.requests,confirmed:r?.confirmed,error:String(r?.lastError??r?.error??'').slice(0,160)});}
+
+      S.groups[group]=rows;}}
 __esmLocal6=read;
 
 
   function sceneNow(){
-    const live=Number(W._C?._Mn?._Cn?.currentID),entry=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+    const sceneRoot=W._Ba?._$a,into=sceneRoot?._yo?.ins?.intoSce,sceneUtil=sceneRoot?.SceneUtil;
+    const live=Number(W._C?._Mn?._Cn?.currentID),entry=Number(into?.[0]);
     const map=Number.isFinite(live)&&live>0?live:entry;
-    const cfgType=Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]),cur=Number(W._Ba?._$a?.SceneUtil?.curScene);
-    const scene=Number.isFinite(cfgType)?cfgType:cur,common=W._Ba?._$a?.SceneUtil?.isCommonScene===true;
-    const floor=Number(W._Ba?._$a?._yo?.ins?.intoSce?.[3]);
+    const cfgType=Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]),cur=Number(sceneUtil?.curScene);
+    const scene=Number.isFinite(cfgType)?cfgType:cur,common=sceneUtil?.isCommonScene===true;
+    const floor=Number(into?.[3]);
     const agreed=!Number.isFinite(cfgType)||!Number.isFinite(cur)||cfgType===cur;
     const stable=Number.isSafeInteger(map)&&map>0&&map===entry&&agreed;
     return {map:Number.isFinite(map)?map:null,entry:Number.isFinite(entry)?entry:null,
@@ -180,33 +196,37 @@ __esmLocal6=read;
     {id:'basic-outside',api:'KVPV_BASIC10',method:'sync',match:s=>s.stable&&s.common}
   ];
 
-  function hookBlocked(){
-    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return 'dead';
-    return '';
+  const routeById=new Map(mapRoutes.map(route=>[route.id,route]));
+
+  function hookBlocked(){return W._Ba?._rJ?._O$?.ins?.isDead===true?'dead':'';}
+
+  function stopRoute(route,id,reason){
+    try{W[route?.api]?.stop?.(reason);return true;}
+    catch(e){S.errors[route?.api||id]=String(e).slice(0,160);return false;}
   }
 
   function releaseOwned(reason){
-    for(const id of [...S.hookOwned.keys()]){
-      const route=mapRoutes.find(row=>row.id===id);
-      try{W[route?.api]?.stop?.(reason);}catch(e){S.errors[route?.api||id]=String(e).slice(0,160);}
-      S.hookOwned.delete(id);
-    }
+    for(const id of [...S.hookOwned.keys()]){stopRoute(routeById.get(id),id,reason);S.hookOwned.delete(id);}
   }
 
   function dispatchMapTasks(){
-    const snap=sceneNow(),key=[snap.map,snap.entry,snap.scene,snap.common,snap.floor,snap.stable].join('/');
-    if(key===S.hookKey&&!S.hookRetry)return snap;
+    const snap=sceneNow(),prev=S.hookScene;
+    // Unchanged settled scene: field compare instead of building the join key
+    // every 100ms tick; the key string is only needed once work actually runs.
+    if(prev&&!S.hookRetry&&snap.map===prev.map&&snap.entry===prev.entry&&snap.scene===prev.scene&&
+      snap.common===prev.common&&snap.floor===prev.floor&&snap.stable===prev.stable)return snap;
+    const key=[snap.map,snap.entry,snap.scene,snap.common,snap.floor,snap.stable].join('/');
     const block=hookBlocked();let retry=false;const ran=[],acted=[];
     for(const route of mapRoutes){
       const on=route.match(snap)===true;
       if(route.own){
-        if(!on){if(S.hookOwned.has(route.id)){try{W[route.api]?.stop?.('left_map');acted.push(route.id+':stop');}catch(e){S.errors[route.api]=String(e).slice(0,160);}S.hookOwned.delete(route.id);}
+        if(!on){if(S.hookOwned.has(route.id)){if(stopRoute(route,route.id,'left_map'))acted.push(route.id+':stop');S.hookOwned.delete(route.id);}
           continue;}
         if(block){retry=true;ran.push(route.id+':'+block);continue;}
         if(S.hookOwned.get(route.id)===key)continue;
-        const start=W[route.api]?.start;
+        const api=W[route.api],start=api?.start;
         if(typeof start!=='function'){retry=true;ran.push(route.id+':waiting_module');continue;}
-        try{const st=start.call(W[route.api]);
+        try{const st=start.call(api);
           if(st?.reason==='waiting_actor'){retry=true;ran.push(route.id+':waiting_actor');}
           else{S.hookOwned.set(route.id,key);acted.push(route.id+':start');}
         }catch(e){retry=true;S.errors[route.api]=String(e).slice(0,160);}
@@ -214,9 +234,9 @@ __esmLocal6=read;
       }
       if(!on||S.hookDone.get(route.id)===key)continue;
       if(block&&route.id!=='mode'){retry=true;ran.push(route.id+':'+block);continue;}
-      const fn=W[route.api]?.[route.method];
+      const api=W[route.api],fn=api?.[route.method];
       if(typeof fn!=='function'){retry=true;ran.push(route.id+':waiting_module');continue;}
-      try{fn.call(W[route.api]);S.hookDone.set(route.id,key);acted.push(route.id+':'+route.method);}
+      try{fn.call(api);S.hookDone.set(route.id,key);acted.push(route.id+':'+route.method);}
       catch(e){retry=true;S.errors[route.api]=String(e).slice(0,160);}
     }
     S.hookScene=snap;S.hookLabel=mapLabel(snap);S.hookKey=key;S.hookRetry=retry;S.hookLast=acted.length?acted:ran;S.hookAt=Date.now();
@@ -232,7 +252,17 @@ __esmLocal6=read;
 
     const now=Date.now(),map=String(W._C?._Mn?._Cn?.currentID??''),q=W._Ba?._zIt?._FIt?.ins?.taskInfo;
 
-    const task=JSON.stringify(Array.isArray(q)?q.slice(0,3):null);
+    // taskInfo is [id,state,progress]: compare the primitive parts and only
+    // re-stringify on a real change. Object/function parts are never cached,
+    // so in-place mutation still goes through JSON exactly as before.
+    let task;
+    if(Array.isArray(q)){
+      const len=q.length<3?q.length:3,a=q[0],b=q[1],c=q[2],p=S.taskParts;
+      if(p&&p[0]===len&&p[1]===a&&p[2]===b&&p[3]===c)task=S.task;
+      else{task=JSON.stringify(q.slice(0,3));
+        const prim=v=>v===null||(typeof v!=='object'&&typeof v!=='function');
+        S.taskParts=prim(a)&&prim(b)&&prim(c)?[len,a,b,c]:null;}
+    }else{task='null';S.taskParts=null;}
 
     if(map!==S.map){S.map=map;note('map',map);}
     dispatchMapTasks();
@@ -245,7 +275,7 @@ __esmLocal6=read;
 
     if(!userBusy&&S.inventoryDirty&&now-S.lastInventory>=500){S.inventoryDirty=false;S.lastInventory=now;note('inventory','changed');
 
-      for(const name of ['KVPV_APPEARANCE_AUTO','KVPV_SKILL_REWARDS','KVPV_FABAO_FAST','KVPV_SOUL_STONE_FAST','KVPV_PARALLEL_ACTIONS'])call(name,'sync');
+      for(const name of INVENTORY_SYNC)call(name,'sync');
 
     }
 
@@ -257,11 +287,11 @@ __esmLocal8=tick;
 
   listener.changed=__captureESMFunction((__esmLocal9=(()=>{S.inventoryDirty=true;})),"changed");
 
-  if(typeof notify?.on==='function')for(const id of [5074,5079])notify.on(id,listener,listener.changed);
+  if(typeof notify?.on==='function')for(const id of NOTIFY_IDS)notify.on(id,listener,listener.changed);
 
   function stop(){S.enabled=false;releaseOwned('world_eye_stop');if(S.timer!==null)(__getKVPV1()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;
 
-    if(typeof notify?.off==='function')for(const id of [5074,5079])notify.off(id,listener,listener.changed);
+    if(typeof notify?.off==='function')for(const id of NOTIFY_IDS)notify.off(id,listener,listener.changed);
 
   }
 __esmLocal10=stop;
@@ -269,7 +299,7 @@ __esmLocal10=stop;
 
   W.KVPV_WORLD_EYE=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal11=(()=>({enabled:S.enabled,mapPollMs:100,modelPollMs:2000,inventoryDebounceMs:500,
 
-    map:S.map,scans:S.scans,changes:S.changes,groups:S.groups,actions:S.actions.map(__captureESMFunction((__esmLocal12=(a=>({...a}))),"")),errors:{...S.errors},history:S.history.slice(),mapHook:hookStatus()}))),"status")});
+    map:S.map,scans:S.scans,changes:S.changes,groups:S.groups,actions:S.actions.map(a=>({...a})),errors:{...S.errors},history:S.history.slice(),mapHook:hookStatus()}))),"status")});
   W.KVPV_MAP_HOOK=Object.freeze({sync:dispatchMapTasks,status:hookStatus,stop:__captureESMFunction((()=>releaseOwned('map_hook_stop')),"stop")});
 
   S.timer=(__getKVPV1()?.timers?.setInterval??W.setInterval)(tick,100);tick();

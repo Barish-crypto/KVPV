@@ -10,7 +10,7 @@
  *   CHỈ khi nhân vật đang đứng trong Thiên Quan.
  * Never: không gọi API nhận thưởng, không gửi lệnh map, không tiêu KNB, không
  *   vá khi manual/halted/sai map.
- * Watch: patch={proto,key,original,descriptor,held}; release() chỉ khôi phục nếu
+ * Watch: patch={proto,descriptor,held}; release() chỉ khôi phục nếu
  *   held function vẫn là bản đang cài; reasonCode giải thích lý do không vá.
  * Debug: KVPV_FREE_TQ_REWARDS.status() -> patched, scope/inside, holds, ticks,
  *   lastError.
@@ -20,6 +20,8 @@
 const API_NAME = 'KVPV_FREE_TQ_REWARDS';
 const HOLD_LABEL = 'Nhận(10)';
 const POLL_MS = 1000;
+const KEY = '_meh';
+const hasOwn = Object.prototype.hasOwnProperty;
 // Marker sống trên prototype vì API global có thể bị thay bởi một instance
 // module khác cùng chạy. initialize() phải tìm thấy bản hold cũ qua marker
 // này, nếu không `proto._meh` bị đọc nhầm thành original của bản mới.
@@ -37,22 +39,17 @@ function activeWindow() {
   return typeof window !== 'undefined' ? window : globalThis;
 }
 
-function scopeOf(W) {
-  const scope = W?.KVPV_FAR_SCOPE?.status?.();
-  return {
-    kind: String(scope?.kind ?? ''),
-    inside: scope?.inside === true,
-    scope
-  };
+function recordError(error) {
+  lastError = String(error?.message ?? error);
 }
 
 function inThienQuan(W) {
-  const owner = String(W?.__KVPV_OWN_ACTOR_ID ?? '');
-  if (!owner) return false;
+  const owner = W?.__KVPV_OWN_ACTOR_ID;
+  if (owner == null || owner === '') return false;
   if (W?.__KVPV_UNIVERSAL_HALTED === true) return false;
   if (W?.KVPV_ENTRY_POLICY?.manual === true) return false;
-  const scope = scopeOf(W);
-  return scope.inside && scope.kind === 'THIEN_QUAN';
+  const scope = W?.KVPV_FAR_SCOPE?.status?.();
+  return scope?.inside === true && scope.kind === 'THIEN_QUAN';
 }
 
 function popupPrototype(W) {
@@ -60,17 +57,19 @@ function popupPrototype(W) {
   return proto && typeof proto === 'object' ? proto : null;
 }
 
+function setHandoff(proto, value) {
+  Object.defineProperty(proto, HANDOFF_KEY, {
+    value, writable: true, enumerable: false, configurable: true
+  });
+}
+
 function clearHandoff(proto, held) {
   if (!proto || typeof proto !== 'object') return;
   try {
     const marker = proto[HANDOFF_KEY];
-    if (marker && (!held || marker.held === held)) {
-      Object.defineProperty(proto, HANDOFF_KEY, {
-        value: null, writable: true, enumerable: false, configurable: true
-      });
-    }
+    if (marker && (!held || marker.held === held)) setHandoff(proto, null);
   } catch (error) {
-    lastError = String(error?.message ?? error);
+    recordError(error);
   }
 }
 
@@ -78,46 +77,48 @@ function releaseStrayHold(proto) {
   if (!proto || typeof proto !== 'object') return false;
   try {
     const stray = proto[HANDOFF_KEY];
-    const key = stray?.key === '_meh' ? '_meh' : null;
-    const current = key ? proto[key] : null;
+    if (!stray || stray.key !== KEY) return false;
+    const current = proto[KEY];
+    const currentIsHold = typeof current === 'function' &&
+      current.name === 'holdTQRewardCountdown';
     // Nhiều rebuild có thể để lại các hàm hold khác nhau nhưng cùng chung
     // marker. Chỉ cần marker còn trỏ descriptor native là trả lại descriptor
     // đó, kể cả hàm hold hiện tại không còn đúng `stray.held` nữa.
-    if (stray && typeof stray === 'object' && key && stray.descriptor &&
-        (current === stray.held ||
-         (typeof current === 'function' && current.name === 'holdTQRewardCountdown'))) {
-      Object.defineProperty(proto, key, stray.descriptor);
+    if (typeof stray === 'object' && stray.descriptor &&
+        (current === stray.held || currentIsHold)) {
+      Object.defineProperty(proto, KEY, stray.descriptor);
       clearHandoff(proto, stray.held);
       return true;
     }
     // `_meh` đã về native nhưng marker còn sót là rác của rebuild trước.
-    if (stray && key && !(typeof current === 'function' &&
-        current.name === 'holdTQRewardCountdown')) {
-      clearHandoff(proto, stray.held);
-    }
+    if (!currentIsHold) clearHandoff(proto, stray.held);
   } catch (error) {
-    lastError = String(error?.message ?? error);
+    recordError(error);
   }
   return false;
 }
 
-function release(nextReason = 'released') {
+// knownProto: prototype caller đã probe sẵn (kể cả null) để khỏi probe lại;
+// undefined nghĩa là chưa probe.
+function release(nextReason = 'released', knownProto) {
   if (!patch) {
     // Instance mới chưa từng install vẫn phải dọn bản hold mà rebuild trước
     // để lại trên prototype; nếu không `_meh` không bao giờ về native.
-    releaseStrayHold(popupPrototype(activeWindow()));
+    releaseStrayHold(knownProto === undefined
+      ? popupPrototype(activeWindow()) : knownProto);
     reasonCode = nextReason;
     return false;
   }
+  const current = patch;
   try {
-    if (patch.proto[patch.key] === patch.held) {
-      Object.defineProperty(patch.proto, patch.key, patch.descriptor);
-      clearHandoff(patch.proto, patch.held);
+    if (current.proto[KEY] === current.held) {
+      Object.defineProperty(current.proto, KEY, current.descriptor);
+      clearHandoff(current.proto, current.held);
     }
   } catch (error) {
-    lastError = String(error?.message ?? error);
+    recordError(error);
   }
-  releaseStrayHold(patch?.proto);
+  releaseStrayHold(current.proto);
   patch = null;
   reasonCode = nextReason;
   return true;
@@ -126,64 +127,70 @@ function release(nextReason = 'released') {
 function install(W) {
   const proto = popupPrototype(W);
   if (!proto) {
-    release('waiting_tq_reward_popup');
+    // Chưa có prototype thì không có stray nào để dọn; chỉ release patch cũ.
+    if (patch) release('waiting_tq_reward_popup');
+    else reasonCode = 'waiting_tq_reward_popup';
     return false;
   }
-  const key = '_meh';
   // Bản hold của chính instance này phải được giữ nguyên; chỉ dọn bản hold
   // mà một rebuild trước đó để lại khi không còn patch đang active.
-  const active = patch && patch.proto === proto && patch.key === key &&
-    proto[key] === patch.held;
-  if (active) {
+  if (patch && patch.proto === proto && proto[KEY] === patch.held) {
     reasonCode = 'holding_tq_reward_popup';
     return true;
   }
   releaseStrayHold(proto);
-  const original = proto[key];
+  const original = proto[KEY];
   if (typeof original !== 'function') {
-    release('waiting_tq_reward_countdown');
+    // Stray trên proto này vừa dọn ở trên; release() chỉ còn việc khôi phục
+    // patch cũ (nếu có), không cần dọn stray lần hai.
+    if (patch) release('waiting_tq_reward_countdown');
+    else reasonCode = 'waiting_tq_reward_countdown';
     return false;
   }
-  release('popup_model_changed');
+  if (patch) release('popup_model_changed');
 
-  const descriptor = Object.getOwnPropertyDescriptor(proto, key) || {
+  const descriptor = Object.getOwnPropertyDescriptor(proto, KEY) || {
     value: original, writable: true, enumerable: true, configurable: true
   };
   const held = function holdTQRewardCountdown() {
     holdTicks++;
     try {
       this._LK = 10;
-      if (this.btn && Object.prototype.hasOwnProperty.call(this.btn, 'label')) {
-        this.btn.label = HOLD_LABEL;
-      }
+      const btn = this.btn;
+      if (btn && hasOwn.call(btn, 'label')) btn.label = HOLD_LABEL;
     } catch (error) {
-      lastError = String(error?.message ?? error);
+      recordError(error);
     }
   };
   try {
-    Object.defineProperty(proto, key, { ...descriptor, value: held });
-    Object.defineProperty(proto, HANDOFF_KEY, {
-      value: { key, descriptor, held }, writable: true, enumerable: false, configurable: true
-    });
+    Object.defineProperty(proto, KEY, { ...descriptor, value: held });
+    setHandoff(proto, { key: KEY, descriptor, held });
   } catch (error) {
-    lastError = String(error?.message ?? error);
+    recordError(error);
     reasonCode = 'popup_patch_failed';
     return false;
   }
-  patch = { proto, key, original, descriptor, held };
+  patch = { proto, descriptor, held };
   holdCount++;
   reasonCode = 'holding_tq_reward_popup';
   return true;
 }
 
-function tick() {
-  if (!running) return status();
+// Timer 1s chỉ cần chạy việc, không ai đọc status trả về: tách khỏi tick()
+// để mỗi nhịp khỏi probe scope lần hai và cấp phát object status.
+function tickOnce() {
+  if (!running) return;
   const W = activeWindow();
   if (!inThienQuan(W)) {
-    release(popupPrototype(W) ? 'outside_thien_quan' : 'waiting_thien_quan');
-    return status();
+    const proto = popupPrototype(W);
+    release(proto ? 'outside_thien_quan' : 'waiting_thien_quan', proto);
+    return;
   }
   install(W);
+}
+
+function tick() {
+  tickOnce();
   return status();
 }
 
@@ -192,7 +199,7 @@ export function start() {
   running = true;
   lastError = '';
   const W = activeWindow();
-  timer = (W?.KVPV_V1?.timers?.setInterval ?? W.setInterval.bind(W))(tick, POLL_MS);
+  timer = (W?.KVPV_V1?.timers?.setInterval ?? W.setInterval.bind(W))(tickOnce, POLL_MS);
   return tick();
 }
 
@@ -212,43 +219,37 @@ export function sync() {
 }
 
 export function status() {
-  const W = activeWindow();
-  const scope = scopeOf(W);
+  const scope = activeWindow()?.KVPV_FAR_SCOPE?.status?.();
   return {
     enabled: running,
     reason: reasonCode,
     patched: patch !== null,
-    scope: scope.kind,
-    inside: scope.inside,
+    scope: String(scope?.kind ?? ''),
+    inside: scope?.inside === true,
     holds: holdCount,
     ticks: holdTicks,
     lastError
   };
 }
 
-export function call_KVPV_FREE_TQ_REWARDS_start(...args) {
+function callApi(method, args) {
   const target = globalThis[API_NAME];
-  const fn = globalThis[API_NAME]?.start;
-  if (typeof fn !== 'function') throw Error(API_NAME + '.start is not available');
+  const fn = target?.[method];
+  if (typeof fn !== 'function') throw Error(`${API_NAME}.${method} is not available`);
   return Reflect.apply(fn, target, args);
+}
+
+export function call_KVPV_FREE_TQ_REWARDS_start(...args) {
+  return callApi('start', args);
 }
 export function call_KVPV_FREE_TQ_REWARDS_stop(...args) {
-  const target = globalThis[API_NAME];
-  const fn = globalThis[API_NAME]?.stop;
-  if (typeof fn !== 'function') throw Error(API_NAME + '.stop is not available');
-  return Reflect.apply(fn, target, args);
+  return callApi('stop', args);
 }
 export function call_KVPV_FREE_TQ_REWARDS_sync(...args) {
-  const target = globalThis[API_NAME];
-  const fn = globalThis[API_NAME]?.sync;
-  if (typeof fn !== 'function') throw Error(API_NAME + '.sync is not available');
-  return Reflect.apply(fn, target, args);
+  return callApi('sync', args);
 }
 export function call_KVPV_FREE_TQ_REWARDS_status(...args) {
-  const target = globalThis[API_NAME];
-  const fn = globalThis[API_NAME]?.status;
-  if (typeof fn !== 'function') throw Error(API_NAME + '.status is not available');
-  return Reflect.apply(fn, target, args);
+  return callApi('status', args);
 }
 
 export function initialize() {
@@ -262,7 +263,7 @@ export function initialize() {
   // page reload — the trap documented in the header above.
   const previous = W?.[API_NAME] ?? globalThis[API_NAME];
   try { previous?.stop?.('reload'); }
-  catch (error) { lastError = String(error?.message ?? error); }
+  catch (error) { recordError(error); }
   globalThis[API_NAME] = Object.freeze({ start, stop, sync, status });
   if (W !== globalThis) W[API_NAME] = globalThis[API_NAME];
   start();

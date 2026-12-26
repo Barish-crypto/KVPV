@@ -190,9 +190,8 @@ export function initialize(){
   const INFINITE_CYCLE_MS=3*3600000,LONG_PHACH_TRIAL_MS=60000,
     LONG_PHACH_RESPAWN_MS=2*3600000,BOSS_RESPAWN_MS=2*3600000;
 
-  const mainId=()=>String(__getKVPV2()?.config?.tinhThanMainId||actor||'');
-  const cloneId=()=>String(__getKVPV2()?.config?.tinhThanCloneId||'');
-  const mainActor=actor===mainId(),cloneActor=actor===cloneId();
+  const mainActor=actor===String(__getKVPV2()?.config?.tinhThanMainId||actor||'');
+  const BOSS_LEVELS=new Set([500,700,750,800,850,900]);
 
   // Boss level is per account: the main actor kills the lv900 row, the clone
   // only the lv800 row (persisted as KVPV_BEAST_BOSS_OVERRIDE_<actor> by
@@ -211,7 +210,7 @@ export function initialize(){
 
   let bossLevel=bossOrder[0],manualBossLevel=null;
 
-  try{const saved=Number(W.localStorage?.getItem('KVPV_BEAST_BOSS_OVERRIDE_'+actor));if([500,700,750,800,850,900].includes(saved))manualBossLevel=saved;}catch(_){}
+  try{const saved=Number(W.localStorage?.getItem('KVPV_BEAST_BOSS_OVERRIDE_'+actor));if(BOSS_LEVELS.has(saved))manualBossLevel=saved;}catch(_){}
 
   if(carry?.actor===actor&&Number.isFinite(carry.manualBossLevel))manualBossLevel=carry.manualBossLevel;
 
@@ -257,7 +256,24 @@ export function initialize(){
       redDots.blocksProgressionAfterWait()===true:redDots?.blocksProgression?.()===true;
   }
 
-  const norm=__captureESMFunction((__esmLocal9=(x=>String(x||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())),"norm");
+  const NORM_RE=/[\u0300-\u036f]/g;
+  let normIn,normOut='';
+  const norm=__captureESMFunction((__esmLocal9=(x=>{if(x===normIn)return normOut;normIn=x;
+    return normOut=String(x||'').normalize('NFD').replace(NORM_RE,'').toLowerCase();})),"norm");
+  // Boss row level by occ id is static cfg; memoize finite hits only, so a
+  // not-yet-loaded cfg (NaN) is retried next snapshot instead of sticking.
+  const bossLevelByOcc=new Map();
+  function quota(m,known,row,cap,kind,rawBossUsed){
+    const used=known&&row?Number(kind===1?rawBossUsed:m?.getNpcCollectionNum?.(row[4])):NaN;
+    const max=row?Number(kind===1?m?.getMAMaxPsNum?.():m?.getNpcCollectionMaxNum?.(row[4])):NaN;
+    const valid=known&&!!row&&Number.isFinite(used)&&used>=0&&Number.isFinite(max)&&max>0;
+    // Native max is authoritative (boss cfg 232003 via getMAMaxPsNum,
+    // collection max via getNpcCollectionMaxNum): a hard bot cap goes
+    // stale when the game retunes quotas. Cap is only the fallback
+    // display limit while native data is not yet valid.
+    return {row,used,max,limit:valid?max:cap,remaining:valid?Math.max(0,max-used):null};
+  }
+__esmLocal23=quota;
 
   function snapshot(){
 
@@ -269,12 +285,19 @@ export function initialize(){
 
     const bossRows=[...(c?.getMABosss?.(1)||[]),...rows];
 
-    const candidates=bossRows.filter(__captureESMFunction((__esmLocal11=(r=>Number(r?.[3])===1)),"")).map(__captureESMFunction((__esmLocal12=(row=>({
-      row,level:Number(W._ft?._tY?.ins?.getCfgById?.(row[4])?.[6])
-    }))),"")).filter(__captureESMFunction((__esmLocal13=(x=>Number.isFinite(x.level)&&x.level>0)),"")).sort(__captureESMFunction((__esmLocal14=((a,b)=>a.level-b.level)),""));
-    S.bossCandidates=[...new Set(candidates.map(__captureESMFunction((__esmLocal15=(x=>x.level)),"")))];
-    const pool=candidates.filter(__captureESMFunction((__esmLocal16=(x=>Number(x.row[1])===bossLayer())),""));
-    const used=Number(m?.getMACurPsNum?.())||0;
+    const candidates=bossRows.filter(__captureESMFunction((__esmLocal11=(r=>Number(r?.[3])===1)),"")).map(__captureESMFunction((__esmLocal12=(row=>{
+      let level=bossLevelByOcc.get(row[4]);
+      if(level===undefined){level=Number(W._ft?._tY?.ins?.getCfgById?.(row[4])?.[6]);
+        if(Number.isFinite(level)&&level>0)bossLevelByOcc.set(row[4],level);}
+      return {row,level};
+    })),"")).filter(__captureESMFunction((__esmLocal13=(x=>Number.isFinite(x.level)&&x.level>0)),"")).sort(__captureESMFunction((__esmLocal14=((a,b)=>a.level-b.level)),""));
+    // Candidates are level-sorted, so unique levels are adjacent duplicates.
+    const dedupeLevels=__captureESMFunction((__esmLocal15=(list=>{const out=[];
+      for(const x of list)if(out[out.length-1]!==x.level)out.push(x.level);return out;})),"");
+    S.bossCandidates=dedupeLevels(candidates);
+    const layer=bossLayer();
+    const pool=candidates.filter(__captureESMFunction((__esmLocal16=(x=>Number(x.row[1])===layer)),""));
+    const rawUsed=Number(m?.getMACurPsNum?.()),used=rawUsed||0;
     const wanted=manualBossLevel??(S.bossAdaptedLevel||bossOrder[Math.min(used,bossOrder.length-1)]);
     const preferred=pool.find(__captureESMFunction((__esmLocal17=(x=>x.level===wanted)),""))||pool.find(__captureESMFunction((__esmLocal18=(x=>x.level>wanted)),""))||pool[0];
     const boss=preferred?.row;
@@ -297,37 +320,23 @@ export function initialize(){
 
     // Scene ID and native configured map IDs are authoritative even if
     // the floor model has not synchronized after a manual teleport.
-    const inside=type===49&&bossRows.some(__captureESMFunction((__esmLocal19=(r=>Number(r?.[0])===map&&[1,2].includes(Number(r?.[1])))),""));
+    const inside=type===49&&bossRows.some(__captureESMFunction((__esmLocal19=(r=>{const l=Number(r?.[1]);
+      return Number(r?.[0])===map&&(l===1||l===2);})),""));
 
-    const nodes=rows.filter(__captureESMFunction((__esmLocal20=(r=>r[3]===2)),""));
+    const isNode=__captureESMFunction((__esmLocal20=(r=>r[3]===2)),"");
 
-    const phoenix=nodes.find(__captureESMFunction((__esmLocal21=(r=>norm(W._ft?._Xpt?.ins?.getCfgById?.(r[4])?.[4]).includes('phuong huyet'))),""));
+    const phoenix=rows.find(__captureESMFunction((__esmLocal21=(r=>isNode(r)&&norm(W._ft?._Xpt?.ins?.getCfgById?.(r[4])?.[4]).includes('phuong huyet'))),""));
 
-    const dragon=nodes.find(__captureESMFunction((__esmLocal22=(r=>Number(r[4])===Number(m?.dragonOcc))),""));
+    const dragonOcc=Number(m?.dragonOcc);
+    const dragon=rows.find(__captureESMFunction((__esmLocal22=(r=>isNode(r)&&Number(r[4])===dragonOcc)),""));
 
     const known=Array.isArray(m?._c_a)&&Number.isFinite(Number(m._c_a[0]))&&Array.isArray(m._c_a[1]);
 
-    const quota=__captureESMFunction((__esmLocal23=((row,cap,kind)=>{
-
-      const used=known&&row?Number(kind===1?m?.getMACurPsNum?.():m?.getNpcCollectionNum?.(row[4])):NaN;
-
-      const max=row?Number(kind===1?m?.getMAMaxPsNum?.():m?.getNpcCollectionMaxNum?.(row[4])):NaN;
-
-      const valid=known&&!!row&&Number.isFinite(used)&&used>=0&&Number.isFinite(max)&&max>0;
-
-      // Native max is authoritative (boss cfg 232003 via getMAMaxPsNum,
-      // collection max via getNpcCollectionMaxNum): a hard bot cap goes
-      // stale when the game retunes quotas. Cap is only the fallback
-      // display limit while native data is not yet valid.
-      return {row,used,max,limit:valid?max:cap,remaining:valid?Math.max(0,max-used):null};
-
-    })),"quota");
-
     // A temporarily missing Long Phách row must not freeze Phượng Huyết:
     // treat it as already satisfied so the crystal path can continue.
-    const dragonQuota=dragon?quota(dragon,limits.dragon,2):
+    const dragonQuota=dragon?quota(m,known,dragon,limits.dragon,2):
       {row:null,used:0,max:limits.dragon,limit:limits.dragon,remaining:0};
-    return {map,type,inside,known,phoenix:quota(phoenix,limits.phoenix,2),dragon:dragonQuota,boss:quota(boss,limits.boss,1)};
+    return {map,type,inside,known,phoenix:quota(m,known,phoenix,limits.phoenix,2),dragon:dragonQuota,boss:quota(m,known,boss,limits.boss,1,rawUsed)};
 
   }
 __esmLocal10=snapshot;
@@ -337,21 +346,27 @@ __esmLocal10=snapshot;
 
   
 
-  function infiniteData(){
+  function infiniteData(scene){
 
-    const m=model(),c=cfg(),rows=m?.getSingleBossInfoArr?.()||[],tab=c?.getTabs?.().find(__captureESMFunction((__esmLocal25=(x=>Number(x.type)===48)),""));
+    const m=model(),c=cfg(),rows=m?.getSingleBossInfoArr?.()||[];
 
-    const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+    // tick already probed map/type in snapshot() with the same formula.
+    const map=scene?scene.map:Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
 
-    const type=Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]??W._Ba?._$a?.SceneUtil?.curScene);
+    const type=scene?scene.type:Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]??W._Ba?._$a?.SceneUtil?.curScene);
 
-    const all=Array.isArray(rows)?rows.map(__captureESMFunction((__esmLocal26=(x=>({area:x?.[0],id:x?.[1],rawState:x?.[2]}))),"")).filter(__captureESMFunction((__esmLocal27=(x=>x.area!=null&&x.id!=null)),"")):[];
+    const rowOf=__captureESMFunction((__esmLocal26=(x=>({area:x?.[0],id:x?.[1],rawState:x?.[2]}))),"");
+    const rowOk=__captureESMFunction((__esmLocal27=(x=>x.area!=null&&x.id!=null)),"");
+    const areaKey=__captureESMFunction((__esmLocal28=(x=>String(x.area))),"");
+    const all=[],areas=new Set();
+    if(Array.isArray(rows))for(const raw of rows){const x=rowOf(raw);
+      if(rowOk(x)){all.push(x);areas.add(areaKey(x));}}
 
     // SceneUtil.curScene can lag behind a floor-2 teleport; the authoritative
     // map config type must be the only scene-48 authority.
     const inside=type===48;
 
-    return {m,c,tab,all,map,inside,valid:all.length===3&&new Set(all.map(__captureESMFunction((__esmLocal28=(x=>String(x.area))),""))).size===3};
+    return {m,c,all,map,inside,valid:all.length===3&&areas.size===3};
 
   }
 __esmLocal24=infiniteData;
@@ -376,16 +391,19 @@ __esmLocal24=infiniteData;
     const until=storedAt(longPhachKey);
     return {waitUntil:until||null,remainingMs:until?Math.max(0,until-now):0,ready:!until||now>=until,retryMs:LONG_PHACH_RESPAWN_MS};
   }
-  function markLongPhachWait(now){try{W.localStorage?.setItem(longPhachKey,String(now+LONG_PHACH_RESPAWN_MS));}catch(_){}}
-  function clearLongPhachWait(){try{W.localStorage?.removeItem(longPhachKey);}catch(_){}}
+  // null = storage state unknown this instance; clear once, then only after
+  // a mark, instead of removeItem on every tick while quota sits at zero.
+  let longPhachWaitArmed=null,bossRespawnWaitArmed=null;
+  function markLongPhachWait(now){longPhachWaitArmed=true;try{W.localStorage?.setItem(longPhachKey,String(now+LONG_PHACH_RESPAWN_MS));}catch(_){}}
+  function clearLongPhachWait(){if(longPhachWaitArmed===false)return;longPhachWaitArmed=false;try{W.localStorage?.removeItem(longPhachKey);}catch(_){}}
   function bossRespawnWindow(now=Date.now()){
     const until=storedAt(bossRespawnKey);
     return {waitUntil:until||null,remainingMs:until?Math.max(0,until-now):0,ready:!until||now>=until,retryMs:BOSS_RESPAWN_MS};
   }
-  function markBossRespawnWait(now){try{W.localStorage?.setItem(bossRespawnKey,String(now+BOSS_RESPAWN_MS));}catch(_){}}
-  function clearBossRespawnWait(){try{W.localStorage?.removeItem(bossRespawnKey);}catch(_){}}
+  function markBossRespawnWait(now){bossRespawnWaitArmed=true;try{W.localStorage?.setItem(bossRespawnKey,String(now+BOSS_RESPAWN_MS));}catch(_){}}
+  function clearBossRespawnWait(){if(bossRespawnWaitArmed===false)return;bossRespawnWaitArmed=false;try{W.localStorage?.removeItem(bossRespawnKey);}catch(_){}}
   // Kept as a status alias for older dashboards; the real gate is the 3-hour cycle.
-  function infiniteDoneToday(){return !infiniteCycle().ready;}
+  function infiniteDoneToday(cycle){return !(cycle||infiniteCycle()).ready;}
 __esmLocal29=infiniteDoneToday;
 
 
@@ -408,13 +426,14 @@ __esmLocal29=infiniteDoneToday;
 __esmLocal30=completeInfinite;
 
 
-  function handleInfinite(now){
+  function handleInfinite(now,scene){
 
-    const q=infiniteData(),state=S.infinite;
+    const q=infiniteData(scene),state=S.infinite;
 
     if(!q.m||!q.c)return false;
 
-    if(__getKVPV2()?.quickState?.()?.job==='thanthu')__getKVPV2()?.delegateThanThu?.();
+    const daily=__getKVPV2();
+    if(daily?.quickState?.()?.job==='thanthu')daily?.delegateThanThu?.();
 
     if(!q.inside&&state.donePending){
 
@@ -500,9 +519,9 @@ __esmLocal30=completeInfinite;
 
       if(arb()?.renew?.('combat')!==true){release();S.reason='infinite_lease_lost';return true;}
 
-      const byArea=new Map(q.all.map(__captureESMFunction((__esmLocal32=(x=>[String(x.area),x])),"")));
+      const areaOf=__captureESMFunction((__esmLocal32=(x=>String(x.area))),"");
 
-      for(const b of q.all){const key=String(b.area),row=byArea.get(key),raw=Number(row?.rawState);
+      for(const b of q.all){const key=areaOf(b),raw=Number(b.rawState);
 
         if(raw===0){state.witnessed[key]=true;delete state.diedAt[key];delete state.unseenAt[key];}
 
@@ -531,9 +550,10 @@ __esmLocal30=completeInfinite;
 
       }
 
-      if(Object.keys(state.defeated).length>=3){completeInfinite();return true;}
+      const defeatedCount=Object.keys(state.defeated).length;
+      if(defeatedCount>=3){completeInfinite();return true;}
 
-      const next=q.all.find(__captureESMFunction((__esmLocal33=(b=>!state.defeated[String(b.area)]&&Number(byArea.get(String(b.area))?.rawState)===0)),""));
+      const next=q.all.find(__captureESMFunction((__esmLocal33=(b=>!state.defeated[String(b.area)]&&Number(b.rawState)===0)),""));
       S.infiniteFight=!!next;
       S.bossCombatOcc=next?Number(next.id):null;
 
@@ -543,7 +563,7 @@ __esmLocal30=completeInfinite;
 
       }
 
-      S.reason='infinite_bosses_'+Object.keys(state.defeated).length+'_of_3';
+      S.reason='infinite_bosses_'+defeatedCount+'_of_3';
 
       return true;
 
@@ -568,9 +588,12 @@ __esmLocal30=completeInfinite;
 
     }
 
-    if(!q.valid||!q.tab){S.reason='infinite_waiting_native_config';return true;}
+    const tab=q.valid?q.c.getTabs?.().find(__captureESMFunction((__esmLocal25=(x=>Number(x.type)===48)),"")):null;
+    if(!q.valid||!tab){S.reason='infinite_waiting_native_config';return true;}
 
-    const live=q.all.find(__captureESMFunction((__esmLocal34=(x=>q.m.getSingleLiveAndFollow?.(x.area)&&Number(q.c.getSingleInfo?.(x.id)?.[0])>0)),""));
+    let liveInfo=null;
+    const live=q.all.find(__captureESMFunction((__esmLocal34=(x=>{if(!q.m.getSingleLiveAndFollow?.(x.area))return false;
+      const info=q.c.getSingleInfo?.(x.id);if(Number(info?.[0])>0){liveInfo=info;return true;}return false;})),""));
 
     if(!live){S.reason='infinite_waiting_followed_live_boss';return true;}
 
@@ -579,9 +602,12 @@ __esmLocal30=completeInfinite;
     const entryBackoff=state.entryAcked?INFINITE_ENTRY_BACKOFF_MS:60000;
     if(now-S.lastEntry<entryBackoff){S.reason='infinite_entry_backoff';return true;}
 
-    if(typeof rpc()?.rqEtScene!=='function'||!reserve()){S.reason='infinite_scene_reserved';return true;}
+    const r=rpc();
+    if(typeof r?.rqEtScene!=='function'||!reserve()){S.reason='infinite_scene_reserved';return true;}
 
-    state.witnessed=Object.fromEntries(q.all.map(__captureESMFunction((__esmLocal35=(x=>[String(x.area),Number(x.rawState)===0])),"")));
+    const witnessedOf=__captureESMFunction((__esmLocal35=(all=>{const out={};
+      for(const x of all)out[String(x.area)]=Number(x.rawState)===0;return out;})),"");
+    state.witnessed=witnessedOf(q.all);
 
     state.defeated={};state.diedAt={};state.unseenAt={};state.selected=live.id;state.lastSelectAt=now;state.donePending=false;
     state.exitAt=0;state.exitAttempts=0;state.blockedAt=0;state.gaveUp=false;
@@ -589,7 +615,7 @@ __esmLocal30=completeInfinite;
     q.m.setTempTargetOcc?.(live.id,1);S.phase='ENTERING';S.lastEntry=now;state.entryAcked=false;
     markInfiniteEntry(now);state.entryMarked=true;
 
-    rpc().rqEtScene(Number(q.c.getSingleInfo(live.id)[0]),Number(q.tab.lv)||0);
+    r.rqEtScene(Number(liveInfo[0]),Number(tab.lv)||0);
 
     S.reason='infinite_entry_requested';return true;
 
@@ -613,9 +639,14 @@ __esmLocal36=hook;
 
     hook('MASequenceAutoFight',__captureESMFunction((__esmLocal39=(()=>false)),""));
 
+    const matchCollection=__captureESMFunction((__esmLocal41=((d,occ)=>{const o=Number(occ);
+      return (d.phoenix.remaining>0&&Number(d.phoenix.row?.[0])===d.map&&Number(d.phoenix.row?.[4])===o)||
+        (d.dragon.remaining>0&&Number(d.dragon.row?.[0])===d.map&&Number(d.dragon.row?.[4])===o);})),"");
+__esmLocal43=matchCollection;
+
     hook('setNpcMovePoint',__captureESMFunction((__esmLocal40=((point,occ)=>{if(point===null)return true;const d=snapshot();
 
-      return d.inside&&[d.phoenix,d.dragon].some(__captureESMFunction((__esmLocal41=(q=>q.remaining>0&&Number(q.row?.[0])===d.map&&Number(q.row?.[4])===Number(occ))),""));})),""));
+      return d.inside&&matchCollection(d,occ);})),""));
 
     hook('setTarget',__captureESMFunction((__esmLocal42=((occ,kind,scene)=>{if(scene!==49)return true;const d=snapshot();
 
@@ -623,13 +654,13 @@ __esmLocal36=hook;
 
       return kind===1?d.boss.remaining>0&&Number(d.boss.row?.[0])===d.map&&Number(occ)===Number(d.boss.row?.[4]):
 
-        kind===3&&[d.phoenix,d.dragon].some(__captureESMFunction((__esmLocal43=(q=>q.remaining>0&&Number(q.row?.[0])===d.map&&Number(q.row?.[4])===Number(occ))),""));})),""));
+        kind===3&&matchCollection(d,occ);})),""));
 
   }
 __esmLocal38=installGuards;
 
 
-  function release(){if(S.lease&&arb()?.status?.().tag===tag)arb()?.release?.('combat');S.lease=false;
+  function release(){const a=arb();if(S.lease&&a?.status?.().tag===tag)a?.release?.('combat');S.lease=false;
 
     const stage=W._Ba?._Co?._Mo?.ins;if(owned()&&S.stageAuto===true&&stage?.auto===false&&!__getKVPV5()?.hold?.())W.KVPV_STAGE_AUTO?.release?.('23-beast-island',stage,true);
 
@@ -641,7 +672,8 @@ __esmLocal44=release;
 
   function reserve(){const a=arb(),l=a?.status?.();
 
-    if(!a||l?.owner&&l.tag!==tag||(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.running)return false;
+    const hitrun=__getKVPV6();
+    if(!a||l?.owner&&l.tag!==tag||(hitrun?.statusLite?.()??hitrun?.status?.(false))?.running)return false;
 
     const stage=W._Ba?._Co?._Mo?.ins;
 
@@ -651,7 +683,7 @@ __esmLocal44=release;
 __esmLocal45=reserve;
 
 
-  function refresh(){if(Date.now()-S.lastRefresh<30000)return;S.lastRefresh=Date.now();
+  function refresh(){const now=Date.now();if(now-S.lastRefresh<30000)return;S.lastRefresh=now;
 
     const n=W._Ba?._dP?._l0n?.ins;n?.GetMythicalAnimalCopyInfo?.();n?.GetMythicalAnimalNpcRefreshInfo?.();}
 __esmLocal46=refresh;
@@ -669,11 +701,11 @@ __esmLocal47=exit;
 
     const d=snapshot(),now=Date.now();refresh();
     if(W.KVPV_TQ_FOCUS?.nightWindow?.()===true){
-      if(!d.inside&&!infiniteData().inside){if(S.lease)release();S.reason='night_tq_only';return;}
+      if(!d.inside&&d.type!==48){if(S.lease)release();S.reason='night_tq_only';return;}
     }
     const eventHold=__getKVPV5()?.hold?.();
     if(eventHold){
-      const infInside=infiniteData().inside,inside=d.inside||infInside;
+      const inside=d.inside||d.type===48;
       if(!inside){
         S.infiniteFight=false;S.bossCombatOcc=null;
         if(S.lease)release();
@@ -683,13 +715,14 @@ __esmLocal47=exit;
       if(eventHold.phase==='opening'){
         S.infiniteFight=false;S.bossCombatOcc=null;S.manualInside=false;
         if(S.lease)release();
-        if(now-(S.eventExitAt||0)>=15000&&typeof rpc()?.rqEtScene==='function'){
-          S.eventExitAt=now;rpc().rqEtScene(0);
+        const r=rpc();
+        if(now-(S.eventExitAt||0)>=15000&&typeof r?.rqEtScene==='function'){
+          S.eventExitAt=now;r.rqEtScene(0);
         }
         S.reason='event_exit_'+(eventHold.key||'');return;
       }
     }
-    if(handleInfinite(now))return;
+    if(handleInfinite(now,d))return;
     if(d.inside&&!S.lease&&S.phase!=='ENTERING'){if(!S.manualInside)S.manualInsideSince=now;S.manualInside=true;}
     if(!d.inside){S.manualInside=false;S.manualInsideSince=0;}
     if(d.known&&d.boss.remaining!==null){
@@ -746,7 +779,8 @@ __esmLocal47=exit;
     // Red-dot progression no longer outranks Beast. The helper is kept in
     // status() only to show whether that gate would otherwise be active.
 
-    if(!d.known||[d.phoenix,d.dragon,d.boss].some(__captureESMFunction((__esmLocal49=(q=>q.remaining===null)),""))){
+    const quotaUnknown=__captureESMFunction((__esmLocal49=(d=>d.phoenix.remaining===null||d.dragon.remaining===null||d.boss.remaining===null)),"");
+    if(!d.known||quotaUnknown(d)){
 
       S.reason='waiting_native_config_and_server_quotas';return;
 
@@ -781,7 +815,9 @@ __esmLocal47=exit;
 
     
 
-    const todo=(bossLevel===500&&collections.length?collections:[d.phoenix,d.dragon,d.boss]).filter(__captureESMFunction((__esmLocal51=(q=>q.remaining>0)),""));
+    // collections already passed remaining>0, so the lv500 todo is itself.
+    const todo=bossLevel===500&&collections.length?collections:
+      [d.phoenix,d.dragon,d.boss].filter(__captureESMFunction((__esmLocal51=(q=>q.remaining>0)),""));
 
     if(!d.inside){
 
@@ -792,10 +828,12 @@ __esmLocal47=exit;
       const lp=longPhachWindow(now),br=bossRespawnWindow(now);
       // Gate each target by its own cooldown instead of blocking all of floor 2
       // when another quota (Phoenix, Dragon, or Boss) is ready and live.
-      const readyTodo=todo.filter(q=>(q!==d.dragon||lp.ready)&&(q!==d.boss||br.ready));
+      const readyTodo=[];let dragonTodo=false,bossTodo=false;
+      for(const q of todo){if(q===d.dragon)dragonTodo=true;else if(q===d.boss)bossTodo=true;
+        if((q!==d.dragon||lp.ready)&&(q!==d.boss||br.ready))readyTodo.push(q);}
       if(!readyTodo.length){
-        if(todo.includes(d.dragon)&&!lp.ready){S.reason='long_phach_waiting_cooldown';return;}
-        if(todo.includes(d.boss)&&!br.ready){S.reason='boss_waiting_respawn';return;}
+        if(dragonTodo&&!lp.ready){S.reason='long_phach_waiting_cooldown';return;}
+        if(bossTodo&&!br.ready){S.reason='boss_waiting_respawn';return;}
         S.reason='waiting_respawn';return;
       }
 
@@ -803,7 +841,8 @@ __esmLocal47=exit;
 
       if(W._Ba?._$a?.SceneUtil?.isCommonScene!==true||W._Ba?._$a?._yo?.ins?.isInMission===true||W.KVPV_FAR_SCOPE?.status?.()?.inside===true){S.reason='other_activity';return;}
 
-      const next=readyTodo.find(__captureESMFunction((__esmLocal52=(q=>model()?.getMABossIsLive?.(q.row[4],q===d.boss?1:2,q.row[1])===true)),""));
+      const m=model();
+      const next=readyTodo.find(__captureESMFunction((__esmLocal52=(q=>m?.getMABossIsLive?.(q.row[4],q===d.boss?1:2,q.row[1])===true)),""));
 
       if(!next){S.reason='waiting_respawn';return;}
 
@@ -811,13 +850,14 @@ __esmLocal47=exit;
 
       if(!tab||W._Ba?._Do?._Ho?.inst?.getFcIsOpen?.(tab.actionOpenId)!==true){S.reason='target_layer_locked';return;}
 
-      if(typeof rpc()?.rqEtScene!=='function'||!reserve()){S.reason='scene_reserved';return;}
+      const r=rpc();
+      if(typeof r?.rqEtScene!=='function'||!reserve()){S.reason='scene_reserved';return;}
 
       S.phase='ENTERING';S.lastEntry=now;
       if(next===d.boss||br.ready){clearBossRespawnWait();S.bossRespawnPending=false;S.lastBossTargetLevel=0;}
       if(next===d.dragon&&lp.ready)clearLongPhachWait();
 
-      model().setTempTargetOcc(next.row[4],next===d.boss?1:3);rpc().rqEtScene(next.row[0],next.row[1]);return;
+      model().setTempTargetOcc(next.row[4],next===d.boss?1:3);r.rqEtScene(next.row[0],next.row[1]);return;
 
     }
 
@@ -890,7 +930,7 @@ __esmLocal47=exit;
 
     
 
-    const target=user()?.selectTarget;
+    const target=kind===1?user()?.selectTarget:null;
 
     // Crystal collection has no target-selection step. A stale movePoint or
     // an unrelated valid native target must not suppress a fresh waypoint to
@@ -907,7 +947,7 @@ __esmLocal47=exit;
 
     if(kind===3){
 
-      let point=m.getNpcPos?.(occ);const nc=cfg()?.getNpcInfo?.(occ);
+      let point=m.getNpcPos?.(occ);const nc=point?null:cfg()?.getNpcInfo?.(occ);
 
       if(!point&&nc?.[5]===1&&Array.isArray(nc[4])&&W.Laya?.Point)point=new W.Laya.Point(nc[4][0],nc[4][1]);
 
@@ -916,7 +956,10 @@ __esmLocal47=exit;
       m.setNpcMovePoint(point,occ);
 
     }else{
-      S.lastBossTargetLevel=Number(W._ft?._tY?.ins?.getCfgById?.(Number(occ))?.[6])||0;
+      let targetLevel=bossLevelByOcc.get(occ);
+      if(targetLevel===undefined){targetLevel=Number(W._ft?._tY?.ins?.getCfgById?.(Number(occ))?.[6]);
+        if(Number.isFinite(targetLevel)&&targetLevel>0)bossLevelByOcc.set(occ,targetLevel);}
+      S.lastBossTargetLevel=targetLevel||0;
       m.setTarget(occ,1,49);
     }
 
@@ -932,7 +975,7 @@ __esmLocal48=tick;
 
     level=Number(level);
 
-    if(![500,700,750,800,850,900].includes(level))throw Error('Boss level: 500, 700, 750, 800, 850, or 900');
+    if(!BOSS_LEVELS.has(level))throw Error('Boss level: 500, 700, 750, 800, 850, or 900');
 
     bossLevel=level;manualBossLevel=level;bossOrder.fill(level);
 
@@ -948,13 +991,15 @@ __esmLocal56=setBossLevel;
 
 
 
-  function basicCombatReady(target){
-    if(!owned()||!S.enabled||!S.lease||S.phase!=='ACTIVE'||S.bossCombatOcc===null||
+  // prechecked: basicBossTick just verified owned/enabled/lease/phase/occ
+  // in the same synchronous tick; the post-sweep recheck stays full.
+  function basicCombatReady(target,prechecked){
+    if((prechecked!==true&&(!owned()||!S.enabled||!S.lease||S.phase!=='ACTIVE'||S.bossCombatOcc===null))||
        user()?.isDead===true||W._Ba?._K_t?._Z7t?.ins?.gathering===true||
        arb()?.status?.()?.tag!==tag||!target||target.isValid===false)return false;
-    const occ=Number(target.property?.get?.('occ'));
-    if(occ!==S.bossCombatOcc||Number(target.property?.get?.('type'))!==1)return false;
-    const hp=target.property?.get?.('hp');if(Array.isArray(hp)&&Number(hp[0])<=0)return false;
+    const prop=target.property,occ=Number(prop?.get?.('occ'));
+    if(occ!==S.bossCombatOcc||Number(prop?.get?.('type'))!==1)return false;
+    const hp=prop?.get?.('hp');if(Array.isArray(hp)&&Number(hp[0])<=0)return false;
     const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
     const scene=Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]);
     return S.infiniteFight===true?scene===48:scene===49;
@@ -962,8 +1007,10 @@ __esmLocal56=setBossLevel;
 __esmLocal57=basicCombatReady;
 
   const B={guard:null,casts:0,moves:0,distance:null,reason:'waiting_boss',filtered:0,lastMove:0,lastMainTick:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
-  const component=__captureESMFunction((__esmLocal58=((role,key)=>{const id=W._d?._Yct?.[key];return id?role?.getComponent?.(id):null;})),"component");
-  const rolePos=__captureESMFunction((__esmLocal59=(r=>{const p=r?.property?.get?.('position');return Number.isFinite(Number(p?.x))&&Number.isFinite(Number(p?.y))?{x:Number(p.x),y:Number(p.y)}:null;})),"rolePos");
+  const component=__captureESMFunction((__esmLocal58=((role,key,ids)=>{const id=(ids||W._d?._Yct)?.[key];return id?role?.getComponent?.(id):null;})),"component");
+  const posA={x:0,y:0},posB={x:0,y:0};
+  const rolePos=__captureESMFunction((__esmLocal59=((r,out)=>{const p=r?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);
+    if(!Number.isFinite(x)||!Number.isFinite(y))return null;out.x=x;out.y=y;return out;})),"rolePos");
   function releaseBasicGuard(){const g=B.guard;if(!g)return;try{if(!(g.chain&&W.KVPV_HOOK_CHAIN?.remove?.(g.combat,'combat','23-beast-island'))&&g.combat.combat===g.wrap){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.lastError=String(e?.message||e);}B.guard=null;}
 __esmLocal60=releaseBasicGuard;
 
@@ -983,23 +1030,24 @@ __esmLocal61=installBasicGuard;
   function basicBossTick(){
     try{
       if(!owned()||!S.enabled||!S.lease||S.phase!=='ACTIVE'||S.bossCombatOcc===null){releaseBasicGuard();B.reason='boss_not_active';return;}
-      const target=user()?.selectTarget,role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=component(role,'_Het'),selector=component(role,'_Eet'),mover=component(role,'_zet');
-      if(!basicCombatReady(target)){B.reason='waiting_native_boss_target';return;}
+      const target=user()?.selectTarget,role=W._C?._Ba?.instance?.getRole?.(Number(actor)),ids=W._d?._Yct,combat=component(role,'_Het',ids),selector=component(role,'_Eet',ids),mover=component(role,'_zet',ids);
+      if(!basicCombatReady(target,true)){B.reason='waiting_native_boss_target';return;}
       if(combat?.target!==target&&typeof combat?.setTarget==='function')combat.setTarget(target);
       if(combat?.target!==target){B.reason='waiting_native_boss_target';return;}
       if(W.KVPV?.core?.scene?.combat?.claim?.('23-beast-island',85)!==true){releaseBasicGuard();B.reason='combat_dispatch_wait';return;}
       if(!installBasicGuard(combat)){B.reason='basic_guard_unavailable';return;}
-      const a=rolePos(role),b=rolePos(target);if(!a||!b){B.reason='waiting_position';return;}
-      const d=Math.hypot(a.x-b.x,a.y-b.y);B.distance=Math.round(d*100)/100;
+      const a=rolePos(role,posA),b=rolePos(target,posB);if(!a||!b){B.reason='waiting_position';return;}
+      const dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy);B.distance=Math.round(d*100)/100;
       if(d<1){B.reason='invalid_distance';return;}
       // Hand movement to the orbit so the character circles the ring while casting.
-      if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
+      const ma=W.KVPV_MOVE_ATTACK;
+      if((ma?.statusLite?.()??ma?.status?.())?.owner!==true)ma?.owner?.(true,310);
       if(Math.abs(d-310)>5){
-        if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-B.lastMove>=800&&mover.running?.()!==true){mover.moveTo(b.x+(a.x-b.x)*310/d,b.y+(a.y-b.y)*310/d);B.moves++;B.lastMove=Date.now();}
+        if(ma?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-B.lastMove>=800&&mover.running?.()!==true){mover.moveTo(b.x+dx*310/d,b.y+dy*310/d);B.moves++;B.lastMove=Date.now();}
         // Same dead time as 84-basic310-universal: the walk back to the ring
         // used to drop every cast. Keep casting while still farther than the
         // ring; the native range gate below decides whether it lands.
-        if(d<=310+5){B.reason=W.KVPV_MOVE_ATTACK?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;}
+        if(d<=310+5){B.reason=ma?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;}
       }
       if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){B.reason='native_range';return;}
       if(typeof selector?._f7t!=='function'){B.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
@@ -1013,9 +1061,36 @@ __esmLocal63=basicBossTick;
   // One Vietnamese sentence for the infinite map. "Kẹt" almost always means a
   // `reason` the player cannot read, so the blocking gate is spelled out here
   // instead of leaving a raw key in the dashboard.
-  function infiniteDiagnosis(){
-    const r=String(S.reason||''),state=S.infinite,defeated=Object.keys(state.defeated||{}).length;
-    const cycle=infiniteCycle(),lp=longPhachWindow();
+  const FLOOR2_DIAGNOSIS=Object.freeze({
+    red_dot_first_then_native_stage:'chờ xử lý chấm đỏ xong rồi mới vào map',
+    waiting_native_config_and_server_quotas:'client chưa trả đủ hạn mức Phượng Huyết / Long Phách / boss',
+    waiting_respawn:'chờ hồi sinh nhưng vẫn giữ map tầng 2, chỉ thoát khi xong nhiệm vụ hoặc chờ Long Phách',
+    entry_backoff:'vừa xin vào map, chờ 60 giây',
+    other_activity:'đang làm việc khác hoặc không ở cảnh thường',
+    target_layer_locked:'tầng boss chưa mở',
+    scene_reserved:'module khác đang giữ lượt scene',
+    waiting_native_revive:'đang chờ hồi sinh',
+    waiting_native_revive_timeout:'chờ hồi sinh quá 45 giây trong map thủ công, không tự thoát',
+    revive_timeout_exit:'chờ hồi sinh quá 45 giây, đã thoát map nhường việc khác',
+    native_gathering:'nhân vật đang hái (native gathering)',
+    priority_quest:'nhường cho nhiệm vụ ưu tiên',
+    waiting_exit_confirmation:'chờ server xác nhận thoát map',
+    switch_to_target_layer:'đang chuyển sang tầng boss khác',
+    long_phach_wait_over_60s:'chờ Long Phách quá 60 giây, đã thoát map và sẽ vào lại sau khi hồi',
+    respawn_wait_release_map:'đang chờ hồi sinh, vẫn giữ map tầng 2',
+    boss_stall_max_retries:'boss tầng 2 đứng quá lâu, đang thử lại tại chỗ (không thoát map)',
+    phoenix_collect_recheck:'Phượng Huyết không báo sống, đang làm mới bảng node native',
+    phoenix_collect_stall_90s:'Phượng Huyết không acknowledged sau 90 giây, đang vào lại map để dựng lại node',
+    boss_respawn_wait_exit:'chờ boss hồi quá 90 giây, đã thoát map nhường việc khác, boss sống lại sẽ vào',
+    server_daily_quotas_completed:'đã xong hạn mức ngày',
+    three_server_confirmed_boss_kills_daily_continue:'đã đủ 3 boss, chuyển việc khác',
+    manual_floor2_complete_no_auto_exit:'map thủ công: xong nhưng không tự thoát',
+    manual_floor2_keep_scene:'map thủ công: giữ nguyên map'
+  });
+  function infiniteDiagnosis(lp,defeated){
+    const r=String(S.reason||''),state=S.infinite;
+    if(lp===undefined)lp=longPhachWindow();
+    if(defeated===undefined)defeated=Object.keys(state.defeated||{}).length;
     if(r==='long_phach_waiting_cooldown')return 'Long Phách đang hồi 2 tiếng, còn '+Math.ceil(lp.remainingMs/60000)+' phút rồi vào lại tầng 2';
     if(r==='boss_waiting_respawn')return 'boss '+bossLevel+' vừa hạ, đang chờ hồi 2 tiếng rồi vào lại tầng 2';
     if(r==='boss_wait_respawn_exit'||r==='waiting_boss_respawn_exit')return 'đã hạ boss '+bossLevel+', đang xin thoát map để chờ hồi 2 tiếng';
@@ -1043,33 +1118,7 @@ __esmLocal63=basicBossTick;
     // The map also stalls on floor-2 reasons, and those were the ones the
     // dashboard showed as an empty line. Anything unknown still prints, so the
     // panel never goes blank while the module is alive.
-    const floor2={
-      red_dot_first_then_native_stage:'chờ xử lý chấm đỏ xong rồi mới vào map',
-      waiting_native_config_and_server_quotas:'client chưa trả đủ hạn mức Phượng Huyết / Long Phách / boss',
-      waiting_respawn:'chờ hồi sinh nhưng vẫn giữ map tầng 2, chỉ thoát khi xong nhiệm vụ hoặc chờ Long Phách',
-      entry_backoff:'vừa xin vào map, chờ 60 giây',
-      other_activity:'đang làm việc khác hoặc không ở cảnh thường',
-      target_layer_locked:'tầng boss chưa mở',
-      scene_reserved:'module khác đang giữ lượt scene',
-      waiting_native_revive:'đang chờ hồi sinh',
-      waiting_native_revive_timeout:'chờ hồi sinh quá 45 giây trong map thủ công, không tự thoát',
-      revive_timeout_exit:'chờ hồi sinh quá 45 giây, đã thoát map nhường việc khác',
-      native_gathering:'nhân vật đang hái (native gathering)',
-      priority_quest:'nhường cho nhiệm vụ ưu tiên',
-      waiting_exit_confirmation:'chờ server xác nhận thoát map',
-      switch_to_target_layer:'đang chuyển sang tầng boss khác',
-      long_phach_wait_over_60s:'chờ Long Phách quá 60 giây, đã thoát map và sẽ vào lại sau khi hồi',
-      respawn_wait_release_map:'đang chờ hồi sinh, vẫn giữ map tầng 2',
-      boss_stall_max_retries:'boss tầng 2 đứng quá lâu, đang thử lại tại chỗ (không thoát map)',
-      phoenix_collect_recheck:'Phượng Huyết không báo sống, đang làm mới bảng node native',
-      phoenix_collect_stall_90s:'Phượng Huyết không acknowledged sau 90 giây, đang vào lại map để dựng lại node',
-      boss_respawn_wait_exit:'chờ boss hồi quá 90 giây, đã thoát map nhường việc khác, boss sống lại sẽ vào',
-      server_daily_quotas_completed:'đã xong hạn mức ngày',
-      three_server_confirmed_boss_kills_daily_continue:'đã đủ 3 boss, chuyển việc khác',
-      manual_floor2_complete_no_auto_exit:'map thủ công: xong nhưng không tự thoát',
-      manual_floor2_keep_scene:'map thủ công: giữ nguyên map'
-    };
-    if(floor2[r])return floor2[r];
+    if(FLOOR2_DIAGNOSIS[r])return FLOOR2_DIAGNOSIS[r];
     if(r.startsWith('native_boss_'))return 'đang đánh boss tầng '+bossLevel;
     if(r==='native_collect_path')return 'đang đi thu thập Phượng Huyết / Long Phách';
     if(r.startsWith('yield_event_'))return 'nhường cho sự kiện';
@@ -1078,6 +1127,8 @@ __esmLocal63=basicBossTick;
   }
 
   function status(){
+    const now=Date.now(),cycle=infiniteCycle(now),lp=longPhachWindow(now),br=bossRespawnWindow(now);
+    const defeatedCount=Object.keys(S.infinite.defeated||{}).length,catalog=W.KVPV_SKILL_CATALOG;
 
     return {
 
@@ -1091,20 +1142,20 @@ __esmLocal63=basicBossTick;
 
       bossLevel,
       bossSelection:manualBossLevel!==null?'manual_override':'lv900_only_by_ack',
-      bossOrder:bossOrder.slice(),infiniteFirst:true,infiniteDoneToday:infiniteDoneToday(),
+      bossOrder:bossOrder.slice(),infiniteFirst:true,infiniteDoneToday:infiniteDoneToday(cycle),
       priority:{highest:false,overEvent:false,overQuest:true,overRedDot:true,redDotWouldBlock:redDotBlocksProgression()},
-      infiniteCycle:infiniteCycle(),longPhachWait:longPhachWindow(),boss900RespawnWait:bossRespawnWindow(),
-      nextBossEtaMs:(()=>{const etas=[bossRespawnWindow().remainingMs,longPhachWindow().remainingMs].filter(v=>v>0);return etas.length?Math.min(...etas):0;})(),
+      infiniteCycle:cycle,longPhachWait:lp,boss900RespawnWait:br,
+      nextBossEtaMs:br.remainingMs>0&&lp.remainingMs>0?Math.min(br.remainingMs,lp.remainingMs):Math.max(br.remainingMs,lp.remainingMs),
       diagnosis:S.manualInside?'map thủ công, không tự thoát':
         S.phase==='ACTIVE'?'đang đánh boss/nhặt quota Thần Thú Đảo':
         S.phase==='ENTERING'?'đang vào Thần Thú Đảo':
         S.phase==='EXITING'?'đang thoát Thần Thú Đảo nhường việc khác':'đang chờ boss/quota Thần Thú Đảo tới giờ',
       bossRespawnPending:S.bossRespawnPending===true,lastBossTargetLevel:S.lastBossTargetLevel||0,
-      infiniteProgress:Object.keys(S.infinite.defeated||{}).length+'/3',
-      infiniteDiagnosis:infiniteDiagnosis(),
-      infiniteExit:{pending:S.infinite.donePending===true,attempts:Number(S.infinite.exitAttempts)||0,maxAttempts:INFINITE_EXIT_MAX_TRIES,nextRetryInMs:S.infinite.exitAt?Math.max(0,INFINITE_EXIT_RETRY_MS-(Date.now()-Number(S.infinite.exitAt))):0},
+      infiniteProgress:defeatedCount+'/3',
+      infiniteDiagnosis:infiniteDiagnosis(lp,defeatedCount),
+      infiniteExit:{pending:S.infinite.donePending===true,attempts:Number(S.infinite.exitAttempts)||0,maxAttempts:INFINITE_EXIT_MAX_TRIES,nextRetryInMs:S.infinite.exitAt?Math.max(0,INFINITE_EXIT_RETRY_MS-(now-Number(S.infinite.exitAt))):0},
       infiniteUnseen:Object.keys(S.infinite.unseenAt||{}).length,
-      availableBossLevels:[...S.bossCandidates],bossFailures:S.bossFailures,
+      availableBossLevels:S.bossCandidates.slice(),bossFailures:S.bossFailures,
 
       bossLayer:bossLayer(),manualInside:S.manualInside,manualInsideAgeMs:S.manualInside&&S.manualInsideSince?Date.now()-S.manualInsideSince:0,bossWanted:S.bossWanted,bossMismatch:S.bossMismatch,bossMismatchCount:S.bossMismatchCount,bossAdaptedLevel:S.bossAdaptedLevel||null,
       // Server-written native auto flag: distinguishes "native auto off"
@@ -1117,7 +1168,7 @@ __esmLocal63=basicBossTick;
       lastError:S.lastError,
 
       allowKNB:false,
-      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[...(W.KVPV_SKILL_CATALOG?.basicIds??[]),...(W.KVPV_SKILL_CATALOG?.activeIds??[])],goal:310,pollMs:100,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
+      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[...(catalog?.basicIds??[]),...(catalog?.activeIds??[])],goal:310,pollMs:100,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
 
     };
 
@@ -1135,17 +1186,17 @@ __esmLocal65=status;
     const later=W.setTimeout;
     if(typeof later==='function')later(()=>{if(S.enabled)tick();});
   }
-  const thanThuListener={on:thanThuTable};
+  const thanThuListener={on:thanThuTable},THAN_THU_CODES=[6304,6305,6306];
   function watchThanThu(){
     const notify=W._Sa?.notify;
     if(S.tableHook||typeof notify?.on!=='function'||typeof notify?.off!=='function')return;
-    for(const code of [6304,6305,6306])notify.on(code,thanThuListener,thanThuListener.on);
+    for(const code of THAN_THU_CODES)notify.on(code,thanThuListener,thanThuListener.on);
     S.tableHook=true;
   }
   function unwatchThanThu(){
     const notify=W._Sa?.notify;
     if(!S.tableHook||typeof notify?.off!=='function')return;
-    for(const code of [6304,6305,6306])notify.off(code,thanThuListener,thanThuListener.on);
+    for(const code of THAN_THU_CODES)notify.off(code,thanThuListener,thanThuListener.on);
     S.tableHook=false;
   }
 

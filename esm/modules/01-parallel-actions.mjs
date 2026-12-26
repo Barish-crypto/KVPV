@@ -129,12 +129,22 @@ export function initialize(){
     definitions: new Map(same ? carry.definitions : []), pending: new Map(same ? carry.pending : []),
     
     hooks: [], v8: null, upgrades: null, legacyBlocked: false, reason: 'waiting_core', sent: same ? carry.sent : 0, confirmed: same ? carry.confirmed : 0, lastError: '',
-    panelLock: { baseline: null, lockedIds: [], since: 0, lastInputAt: 0 }
+    retryDay: 0, retryCounts: new Map(), expired: 0,
+    panelLock: { baseline: null, lockedIds: [], since: 0, lastInputAt: 0, preOpen: null, preOpenAt: 0 }
   };
   
   const owned = __captureESMFunction((__esmLocal1=(() => actor && actor === String(W._Ba?._rJ?._O$?.ins?.actorId ?? '') && !W.__KVPV_UNIVERSAL_HALTED)),"owned");
   
   const rewardSources = new Set(['dailyExpedition', 'limitedExpedition', 'expeditionMilestone']);
+  const NO_TOUCH_MAPS = new Set([2301, 2311, 2321, 2331, 2721, 2081, 2071]);
+  const NO_TOUCH_FEATURES = new Set([219, 220, 221, 222, 679, 24, 25]);
+  const NO_TOUCH_NAME = /than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu|pho ban linh thu|pho ban thu cuoi|pho server (?:linh thu|thu cuoi|ngu thu)/;
+  const DIACRITICS = /[\u0300-\u036f]/g, D_STROKE = /đ/gi;
+  const CAPTURE_SPEND = new Set(['none', 'materials', undefined]);
+  const BLOCKED_STEPS = new Set(['entering', 'exiting', 'matching', 'result']);
+  const IDLE_JOBS = new Set(['rảnh', 'ranh']);
+  const RW_SIGNATURE = /^[a-z0-9_-]{1,32}$/i;
+  const RW_UNKNOWN = /missing|unavailable|unknown|waiting_model|waiting_rpc|no_model|no_rpc/i;
   const reserve = __captureESMFunction((__esmLocal2=(() => __getKVPV7()?.active === true)),"reserve");
   
   function rewardPolicy(d) {
@@ -153,20 +163,21 @@ __esmLocal3=rewardPolicy;
   
   const userInput = __captureESMFunction((__esmLocal4=(e => {
     if (!e?.isTrusted) return;
+    const now = Date.now();
     if (e.type === 'pointerdown') {
       const marker = W.__KVPV_SELF_CLICK;
-      if (marker && Date.now() - Number(marker.at || 0) < 1000 &&
+      if (marker && now - Number(marker.at || 0) < 1000 &&
           Math.abs(Number(e.clientX) - Number(marker.x)) < 4 &&
           Math.abs(Number(e.clientY) - Number(marker.y)) < 4) {
         delete W.__KVPV_SELF_CLICK;
         return;
       }
     }
-    W.__KVPV_USER_UI_UNTIL = Date.now() + 5000;
+    W.__KVPV_USER_UI_UNTIL = now + 5000;
     // Lane 20 round 33: keydown (WASD) owns UI but is not a
     // purchase click -- only pointerdown arms manual exempt.
-    if (e.type === 'pointerdown' && (e.button === 0 || e.button === undefined)) W.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-    S.panelLock.lastInputAt = Date.now();
+    if (e.type === 'pointerdown' && (e.button === 0 || e.button === undefined)) W.__KVPV_LAST_TRUSTED_INPUT_AT = now;
+    S.panelLock.lastInputAt = now;
     panelLockTick();
   })),"userInput");
 
@@ -199,26 +210,26 @@ __esmLocal3=rewardPolicy;
   function publishPanelLockIds() {
     try { W.__KVPV_PANEL_LOCK_IDS = S.panelLock.lockedIds.join(','); } catch (_) { }
   }
+  function extendUserUi(now, ms) {
+    W.__KVPV_PANEL_LOCK_UNTIL = now + ms;
+    W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + ms);
+  }
   function panelLockTick() {
     try {
       const now = Date.now(), ids = openPanelIds(); if (!ids) { publishPanelLockIds(); return; }
-      const L = S.panelLock;
+      const L = S.panelLock, open = new Set(ids);
       if (L.lockedIds.length) {
-        const still = L.lockedIds.filter(id => ids.includes(id));
+        const still = L.lockedIds.filter(id => open.has(id));
         if (still.length) {
           L.lockedIds = still;
           // Trusted input renews the cap: a user actively reading for
           // >10min must not lose the lock mid-panel.
           if (now - L.lastInputAt <= PANEL_LOCK_INPUT_MS) L.since = Math.max(L.since, L.lastInputAt);
-          if (now - L.since < PANEL_LOCK_CAP_MS) {
-            W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
-            W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
-          }
+          if (now - L.since < PANEL_LOCK_CAP_MS) extendUserUi(now, 6000);
           publishPanelLockIds(); return;
         }
         L.lockedIds = []; L.since = 0; L.baseline = ids;
-        W.__KVPV_PANEL_LOCK_UNTIL = now + PANEL_LOCK_GRACE_MS;
-        W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + PANEL_LOCK_GRACE_MS);
+        extendUserUi(now, PANEL_LOCK_GRACE_MS);
         publishPanelLockIds(); return;
       }
       if (L.baseline === null) { L.baseline = ids; L.preOpen = ids; L.preOpenAt = now; publishPanelLockIds(); return; }
@@ -227,8 +238,9 @@ __esmLocal3=rewardPolicy;
       // 15s quiet confirms it as HUD/bot baseline.
       if (L.preOpen?.length && now - L.preOpenAt > PANEL_LOCK_INPUT_MS &&
           L.lastInputAt <= L.preOpenAt) L.preOpen = [];
-      const fresh = ids.filter(id => !L.baseline.includes(id));
-      const preOpenFresh = L.preOpen?.filter(id => ids.includes(id)) || [];
+      const baseline = new Set(L.baseline);
+      const fresh = ids.filter(id => !baseline.has(id));
+      const preOpenFresh = L.preOpen?.filter(id => open.has(id)) || [];
       // Input handler ticks immediately, before the clicked panel opens:
       // locking preOpen then would lock HUD baseline. Wait 1s for a fresh
       // panel to appear; only then lock the pre-open panel itself.
@@ -236,8 +248,7 @@ __esmLocal3=rewardPolicy;
         (now - L.lastInputAt <= PANEL_LOCK_INPUT_MS && now - L.lastInputAt >= 1000 ? preOpenFresh : []);
       if (lockIds.length && now - L.lastInputAt <= PANEL_LOCK_INPUT_MS) {
         L.lockedIds = lockIds; L.since = now; L.preOpen = [];
-        W.__KVPV_PANEL_LOCK_UNTIL = now + 6000;
-        W.__KVPV_USER_UI_UNTIL = Math.max(Number(W.__KVPV_USER_UI_UNTIL || 0), now + 6000);
+        extendUserUi(now, 6000);
         publishPanelLockIds(); return;
       }
       if (now - L.lastInputAt > PANEL_LOCK_INPUT_MS) L.baseline = ids;
@@ -260,19 +271,27 @@ __esmLocal6=hook;
   // Hard policy: appearance-auto owns the seven no-touch systems; parallel
   // dispatch must never run its definitions even if a stale toggle enabled
   // them. They stay catalog-only in the red-dot module.
+  const noTouchCache = new WeakMap();
   function noTouch(d) {
-    if (String(d?.id ?? '').startsWith('appearance_auto_')) return true;
-    if ([2301,2311,2321,2331,2721,2081,2071].includes(Number(d?.map??d?.mapId??d?.sceneId))) return true;
-    if ([219,220,221,222,679,24,25].includes(Number(d?.feature??d?.fc??d?.actionId))) return true;
-    const n = String(d?.name ?? d?.label ?? '').normalize('NFD')
-      .replace(/[\u0300-\u036f]/g, '').replace(/đ/gi, 'd').toLowerCase();
-    return /than binh|thoi trang|linh duc|linh ti\b|phi phong|boi duong linh thu|boi duong ngu thu|pho ban linh thu|pho ban thu cuoi|pho server (?:linh thu|thu cuoi|ngu thu)/.test(n);
+    if (!d || typeof d !== 'object') return false;
+    const map = d.map ?? d.mapId ?? d.sceneId, feature = d.feature ?? d.fc ?? d.actionId, name = d.name ?? d.label;
+    const hit = noTouchCache.get(d);
+    if (hit && hit.id === d.id && hit.map === map && hit.feature === feature && hit.name === name) return hit.result;
+    let result = String(d.id ?? '').startsWith('appearance_auto_') ||
+      NO_TOUCH_MAPS.has(Number(map)) || NO_TOUCH_FEATURES.has(Number(feature));
+    if (!result) {
+      const n = String(name ?? '').normalize('NFD')
+        .replace(DIACRITICS, '').replace(D_STROKE, 'd').toLowerCase();
+      result = NO_TOUCH_NAME.test(n);
+    }
+    noTouchCache.set(d, { id: d.id, map, feature, name, result });
+    return result;
   }
 
   function canCapture(d) {
-    return d && !noTouch(d) && d.verified === true && ['none', 'materials', undefined].includes(d.spend) &&
-      
-      ['claim', 'work'].includes(d.kind) && !(d.kind === 'claim' && d.spend === 'materials') && typeof d.probe === 'function' && typeof d.run === 'function';
+    return d && !noTouch(d) && d.verified === true && CAPTURE_SPEND.has(d.spend) &&
+      (d.kind === 'claim' || d.kind === 'work') && !(d.kind === 'claim' && d.spend === 'materials') &&
+      typeof d.probe === 'function' && typeof d.run === 'function';
   }
 __esmLocal8=canCapture;
 
@@ -302,7 +321,7 @@ __esmLocal8=canCapture;
     
     hook(v, 'provide', __captureESMFunction((__esmLocal12=(function (mode) { return S.enabled && S.taken ? null : provide.call(v, mode); })),""));
     
-    if (typeof report === 'function') hook(v, 'report', __captureESMFunction((__esmLocal13=(function () { const r = report.call(v); return { ...r, plugins: r.plugins?.map(__captureESMFunction((__esmLocal14=(p => S.definitions.has(p.id) ? { ...p, enabled: S.definitions.get(p.id).enabled, redIds: S.definitions.get(p.id).redIds ?? [] } : p)),"")) }; })),""));
+    if (typeof report === 'function') hook(v, 'report', __captureESMFunction((__esmLocal13=(function () { const r = report.call(v); return { ...r, plugins: r.plugins?.map(__captureESMFunction((__esmLocal14=(p => { const d = S.definitions.get(p.id); return d ? { ...p, enabled: d.enabled, redIds: d.redIds ?? [] } : p; })),"")) }; })),""));
     
     // Definitions carried across reload remain disabled in the original queue.
     
@@ -340,18 +359,21 @@ __esmLocal15=wrapUpgrades;
 __esmLocal17=watchGlobal;
 
   
-  let directFrame;
+  let directFrame, quickFrame, activityFrame;
   
   function canDirectDuringPve(q = __getKVPV4()?.quickState?.()) {
     
-    if (q?.running !== true || q.owner === 'red-dot' || ['entering', 'exiting', 'matching', 'result'].includes(q.step)) return false;
+    if (q?.running !== true || q.owner === 'red-dot' || BLOCKED_STEPS.has(q.step)) return false;
     if (W._Ba?._rJ?._O$?.ins?.isDead === true) return false;
-    
-    if (__getKVPV3()?.activity?.().direct === true) return true;
-    
+
+    // One activity snapshot per tick, like directFrame below: dispatch
+    // asks this once per definition.
+    if (S.busy && activityFrame === undefined) activityFrame = __getKVPV3()?.activity?.().direct === true;
+    if ((S.busy ? activityFrame : __getKVPV3()?.activity?.().direct === true)) return true;
+
     if (q.step === 'fighting') return true;
-    
-    if (!['rảnh', 'ranh'].includes(q.job) || W._Ba?._$a?._yo?.ins?.isInMission !== true) return false;
+
+    if (!IDLE_JOBS.has(q.job) || W._Ba?._$a?._yo?.ins?.isInMission !== true) return false;
     
     const lease = (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
     
@@ -366,13 +388,16 @@ __esmLocal21=canDirectDuringPve;
 
   
   function context(d) {
-    const q = __getKVPV4()?.quickState?.(); if (q?.running !== true || q.owner === 'red-dot') return false;
-    
-    if (['entering', 'exiting', 'matching', 'result'].includes(q.step)) return false;
-    
+    // quickState is a per-tick snapshot: dispatch asks once per definition.
+    if (S.busy && quickFrame === undefined) quickFrame = __getKVPV4()?.quickState?.();
+    const q = S.busy ? quickFrame : __getKVPV4()?.quickState?.();
+    if (q?.running !== true || q.owner === 'red-dot') return false;
+
+    if (BLOCKED_STEPS.has(q.step)) return false;
+
     if (d.background === true && d.directDuringPve === true && canDirectDuringPve(q)) return true;
-    
-    if (['rảnh', 'ranh'].includes(q.job)) return W._Ba?._$a?.SceneUtil?.isCommonScene === true && W._Ba?._$a?._yo?.ins?.isInMission !== true;
+
+    if (IDLE_JOBS.has(q.job)) return W._Ba?._$a?.SceneUtil?.isCommonScene === true && W._Ba?._$a?._yo?.ins?.isInMission !== true;
     
     return d.background === true && q.step === 'fighting' && __getKVPV14()?.config?.backgroundJobs?.includes(q.job) === true;
     
@@ -400,41 +425,42 @@ __esmLocal22=context;
 __esmLocal23=evidence;
 
   
-  function retryDay(){return new Date(Date.now()+7*3600000).toISOString().slice(0,10);}
+  // VN (UTC+7) day number; only ever compared for equality, never displayed.
+  function dayKey(now) { return Math.floor((now + 25200000) / 86400000); }
   function observe() {
-    if(S.retryDay!==retryDay()){S.retryDay=retryDay();S.retryCounts=new Map();}
+    const now = Date.now(), today = dayKey(now);
+    if (S.retryDay !== today) { S.retryDay = today; S.retryCounts.clear(); }
     for (const [id, p] of S.pending) {
       try {
-        
         const after = p.probe(), confirmed = evidence(id), nativeAck = Number.isFinite(p.evidence) && Number.isFinite(confirmed) && confirmed > p.evidence;
-        
+
         if (nativeAck || after !== null && after !== undefined && String(after) !== p.before) {
-          
-          S.pending.delete(id); S.confirmed++; S.retryCounts?.delete(id); p.done?.();
-          
+
+          S.pending.delete(id); S.confirmed++; S.retryCounts.delete(id); p.done?.();
+
           if (p.legacy && p.restoreEnabled && !S.definitions.has(id)) S.v8?.toggle.call(S.v8.object, id, true);
-          
-        } else if (Date.now() - p.at > 600000) {
+
+        } else if (now - p.at > 600000) {
           // Pending TTL: silent server reject must not kill the function
           // until tab reload. Expire after 10min; dispatch re-probes ready
           // before any resend, and retry cap below bounds the day.
-          S.pending.delete(id); S.expired=(S.expired||0)+1;
-          S.retryCounts=S.retryCounts||new Map();
-          S.retryCounts.set(id,(S.retryCounts.get(id)||0)+1);
-        } else if (Date.now() - p.at > 30000) p.reason = 'waiting_ack_no_retry';
-        
+          S.pending.delete(id); S.expired++;
+          S.retryCounts.set(id, (S.retryCounts.get(id) || 0) + 1);
+        } else if (now - p.at > 30000) p.reason = 'waiting_ack_no_retry';
+
       } catch (e) { p.reason = 'probe_error_no_retry'; p.error = String(e); }
     }
   }
 __esmLocal24=observe;
 
   
-  function dispatch(d) {
-    if (reserve() && d.spend === 'materials') return;
+  function dispatch(d, reserved) {
+    if (reserved && d.spend === 'materials') return;
     if (noTouch(d) || !d.enabled || S.pending.has(d.id) || !context(d)) return;
-    if ((S.retryCounts?.get(d.id)||0) >= 3) return; // expired-pending retry cap
-    
-    if (d.claimGroup && [...S.pending].some(__captureESMFunction((__esmLocal26=(([id, p]) => (p.claimGroup ?? S.definitions.get(id)?.claimGroup) === d.claimGroup)),""))) return;
+    if ((S.retryCounts.get(d.id) || 0) >= 3) return; // expired-pending retry cap
+
+    if (d.claimGroup) for (const [id, p] of S.pending)
+      if ((p.claimGroup ?? S.definitions.get(id)?.claimGroup) === d.claimGroup) return;
     
     const state = d.probe(); if (state?.ready !== true || state.signature == null) return;
     
@@ -452,16 +478,27 @@ __esmLocal24=observe;
 __esmLocal25=dispatch;
 
   
-  function legacy() {
+  function legacy(reserved) {
     const v = S.v8; if (S.legacyBlocked || !v?.provide || !v.report) return;
-    
-    for (const mode of (reserve() ? ['claim'] : ['claim', 'work'])) for (let i = 0; i < 64; i++) {
-      
+
+    // One report snapshot per call, indexed by action name (null = duplicate
+    // name, which the old per-action filter also refused). Pending only
+    // grows inside this loop, so a toggled plugin cannot be re-provided
+    // and read back with a stale enabled flag.
+    let byName = null;
+    for (const mode of (reserved ? ['claim'] : ['claim', 'work'])) for (let i = 0; i < 64; i++) {
+
       const action = v.provide.call(v.object, mode); if (!action) break;
-      
-      const matches = (v.report.call(v.object).plugins ?? []).filter(__captureESMFunction((__esmLocal30=(p => 'V8 ' + p.name === action.what)),""));
-      
-      if (matches.length !== 1) break; const d = matches[0]; if (noTouch(d) || d.verified !== true || d.spend === 'premium' || reserve() && d.spend === 'materials') break; if (S.definitions.has(d.id) || S.pending.has(d.id)) break;
+
+      if (!byName) {
+        byName = new Map();
+        for (const plugin of v.report.call(v.object).plugins ?? []) {
+          const key = 'V8 ' + plugin.name;
+          byName.set(key, byName.has(key) ? null : plugin);
+        }
+      }
+      const d = byName.get(action.what); if (!d) break;
+      if (noTouch(d) || d.verified !== true || d.spend === 'premium' || reserved && d.spend === 'materials') break; if (S.definitions.has(d.id) || S.pending.has(d.id)) break;
       
       const p = { legacy: true, restoreEnabled: d.enabled, before: String(action.before), at: Date.now(), reason: 'waiting_server', probe: action.probe, done: action.done };
       
@@ -495,25 +532,27 @@ __esmLocal29=legacy;
     // Panel protection runs even while parallel dispatch is held/disabled;
     // it only extends the user-UI window, never dispatches anything.
     panelLockTick();
-    if (!S.enabled || S.busy) return; S.busy = true; directFrame = undefined; try {
-      
+    if (!S.enabled || S.busy) return; S.busy = true; directFrame = quickFrame = activityFrame = undefined; try {
+
       if (!owned()) { stop(); return; }
-      const activeRedIds = new Set(__getKVPV10()?.activeIds?.() ?? []);
       wrapV8(__getKVPV16()); wrapUpgrades(__getKVPV14());
       
       if (!S.v8 || !S.upgrades) { S.reason = 'waiting_core'; return; }
       
       if (!S.taken) { if (S.upgrades.busy.call(S.upgrades.object)) { S.reason = 'finishing_previous_shared_request'; return; } S.taken = true; }
       
+      // One reserve snapshot for the whole tick (config, dispatch, legacy,
+      // run/reason below all read the same value).
+      const reserved = reserve();
       const u = __getKVPV14()?.config;
-      
-      if (u && !reserve()) {
+
+      if (u && !reserved) {
         u.checkMs = 1000; u.backgroundGapMs = 1000; u.noActivityNearEvents = false;
-        
+
         if (u.maxRequestsPerHour) for (const k of Object.keys(u.maxRequestsPerHour)) u.maxRequestsPerHour[k] = 3600;
       }
-      
-      const resources = __getKVPV1()?.config; if (resources && !reserve()) resources.minBetweenMs = 0;
+
+      const resources = __getKVPV1()?.config; if (resources && !reserved) resources.minBetweenMs = 0;
       
       observe();
 
@@ -526,13 +565,18 @@ __esmLocal29=legacy;
       if (uiLease && uiLease.ok === false) { S.reason = uiLease.reason; return; }
       
       if (S.v8.object.config?.enabled !== false && S.v8.object.config?.autoExecuteVerified !== false) {
-        
-        const priority = __captureESMFunction((__esmLocal32=(d => (d.redIds?.some(__captureESMFunction((__esmLocal33=(id => activeRedIds.has(id))),"")) ? 2 : 0) + (d.kind === 'claim' ? 1 : 0))),"priority");
-        
-        for (const d of [...S.definitions.values()].sort(__captureESMFunction((__esmLocal34=((a, b) => priority(b) - priority(a))),""))) try { dispatch(d); } catch (e) { S.lastError = String(e); }
-        
-        try { legacy(); } catch (e) { if (e instanceof RangeError || /Maximum call stack/.test(String(e))) { S.legacyBlocked = true; S.lastError = 'Legacy provider recursion isolated'; } else throw e; }
-        
+
+        // Priority is 0..3 (red-dot 2 + claim 1): one bucketing pass keeps
+        // the old stable-sort order without recomputing priority per compare.
+        const activeRedIds = new Set(__getKVPV10()?.activeIds?.() ?? []);
+        const buckets = [[], [], [], []];
+        for (const d of S.definitions.values())
+          buckets[(d.redIds?.some(id => activeRedIds.has(id)) ? 2 : 0) + (d.kind === 'claim' ? 1 : 0)].push(d);
+        for (let rank = 3; rank >= 0; rank--)
+          for (const d of buckets[rank]) try { dispatch(d, reserved); } catch (e) { S.lastError = String(e); }
+
+        try { legacy(reserved); } catch (e) { if (e instanceof RangeError || /Maximum call stack/.test(String(e))) { S.legacyBlocked = true; S.lastError = 'Legacy provider recursion isolated'; } else throw e; }
+
       }
       
       // The legacy core retains native providers and per-request ACK. Poll promptly
@@ -541,8 +585,8 @@ __esmLocal29=legacy;
       
       if (S.legacyBlocked && S.v8.object.provide !== S.v8.isolatedProvide) { S.v8.isolatedProvide ??= __captureESMFunction((__esmLocal35=(() => null)),"isolatedProvide"); S.v8.object.provide = S.v8.isolatedProvide; }
       
-      if (!reserve()) { __getKVPV14()?.run?.(); __getKVPV1()?.tick?.(); }
-      S.reason = reserve() ? 'materials_reserved_for_so_tai' : 'independent_functions';
+      if (!reserved) { __getKVPV14()?.run?.(); __getKVPV1()?.tick?.(); }
+      S.reason = reserved ? 'materials_reserved_for_so_tai' : 'independent_functions';
       
     } catch (e) { S.lastError = String(e?.stack ?? e); S.reason = 'error'; } finally { S.busy = false; }
   }
@@ -609,7 +653,7 @@ __esmLocal37=start;
       ...base, quality: 'unknown', unknownReason: gateReason,
       items: [item('parallel', 'Hành động song song', 'unknown', gateReason)]
     };
-    const items = [], seen = new Set(), retryFresh = S.retryDay === retryDay();
+    const items = [], seen = new Set(), retryFresh = S.retryDay === dayKey(now); let reserved;
     for (const d of S.definitions.values()) {
       if (items.length >= 256) {
         items.push(item('parallel_truncated', 'Hành động song song (còn nữa)', 'unknown', 'parallel_items_truncated'));
@@ -625,9 +669,9 @@ __esmLocal37=start;
       if (!S.enabled) { items.push(item(d.id, label, 'unknown', 'parallel_disabled_unproven')); continue; }
       if (d.verified !== true) { items.push(item(d.id, label, 'unknown', 'unverified_definition')); continue; }
       if (d.spend === 'premium') { items.push(item(d.id, label, 'excluded', 'spend_premium')); continue; }
-      if (!['none', 'materials', undefined].includes(d.spend)) { items.push(item(d.id, label, 'unknown', 'spend_unclassified')); continue; }
-      if (!['claim', 'work'].includes(d.kind)) { items.push(item(d.id, label, 'unknown', 'definition_kind_unclassified')); continue; }
-      if (retryFresh && (S.retryCounts?.get(d.id) || 0) >= 3) {
+      if (!CAPTURE_SPEND.has(d.spend)) { items.push(item(d.id, label, 'unknown', 'spend_unclassified')); continue; }
+      if (d.kind !== 'claim' && d.kind !== 'work') { items.push(item(d.id, label, 'unknown', 'definition_kind_unclassified')); continue; }
+      if (retryFresh && (S.retryCounts.get(d.id) || 0) >= 3) {
         items.push(item(d.id, label, 'deferred', 'retry_cap', rwNextRetryDay(now))); continue;
       }
       if (typeof d.probe !== 'function') { items.push(item(d.id, label, 'unknown', 'probe_unavailable')); continue; }
@@ -645,14 +689,14 @@ __esmLocal37=start;
       }
       if (state.ready === true) {
         if (state.signature == null) items.push(item(d.id, label, 'unknown', 'probe_ready_without_signature'));
-        else if (d.spend === 'materials' && reserve()) items.push(item(d.id, label, 'deferred', 'materials_reserved', now + 60000));
+        else if (d.spend === 'materials' && (reserved ??= reserve())) items.push(item(d.id, label, 'deferred', 'materials_reserved', now + 60000));
         else items.push(item(d.id, label, 'actionable', 'probe_ready'));
         continue;
       }
-      const signature = typeof state.signature === 'string' && /^[a-z0-9_-]{1,32}$/i.test(state.signature)
+      const signature = typeof state.signature === 'string' && RW_SIGNATURE.test(state.signature)
         ? state.signature : '';
       const reason = String(state.reason || signature || 'probe_not_ready').slice(0, 80);
-      if (/missing|unavailable|unknown|waiting_model|waiting_rpc|no_model|no_rpc/i.test(reason))
+      if (RW_UNKNOWN.test(reason))
         items.push(item(d.id, label, 'unknown', reason));
       else items.push(item(d.id, label, 'deferred',
         reason === 'probe_not_ready' ? reason : 'probe_not_ready:' + reason,

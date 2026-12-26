@@ -11,6 +11,6 @@ test('09-modes maintenance stamps lastMaintenanceAt', () => {
 // reached fresh, so blind accrued on the first pass despite a live boss.
 test('09-modes bossProof uses fresh proof on the same pass', () => {
   assert.doesNotMatch(src, /_cachedBossProof\?\?/);
-  assert.match(src, /const freshProof=isTq&&__getKVPV10\(\)\?\.status\?\.\(\)\?\.stageBossMatches===true;/);
-  assert.match(src, /const bossProof=isTq&&\(S\._cachedBossProof===true\|\|freshProof\);/);
+  assert.match(src, /const freshProof=__getKVPV10\(\)\?\.status\?\.\(\)\?\.stageBossMatches===true;/);
+  assert.match(src, /const bossProof=S\._cachedBossProof===true\|\|freshProof;/);
 });

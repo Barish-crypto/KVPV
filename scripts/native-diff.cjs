@@ -523,12 +523,14 @@ const TAIL_REASONS = {
   '_Ba._R1a': 'model daily-sign chưa anchor tách',
   '_Ba._S5n': 'api daily-sign chưa anchor tách',
   '_Ba._We._Oe': 'lilian-team fr model chưa anchor tách',
+  '_Ba._YJ': 'mount blessing namespace chưa anchor tách',
+  '_Ba._gg': 'cross-server namespace chưa anchor tách',
 };
 // Vòng 113: rủi ro đuôi theo lượt gọi (refs) — refs càng cao càng nguy.
 const TAIL_RISK = { '_ft._HZ':2,'_ft._RZ':2,'_ft._GZ':2,'_ft._FZ':2,
   '_Ba._CP._K1i._E1i':2,'_ft._JZ':1,'_Ba._dat._PYn':1,'_Ba._LJ._eBi':1,
   '_Ba._LJ._fBi':1,'_Ba._Ytt._yti':1,'_ft._Xpt':1,'_ft._iSn':1,
-  '_ft._sbt':1,'_Ba._R1a':1,'_Ba._S5n':1,'_Ba._We._Oe':2 };
+  '_ft._sbt':1,'_Ba._R1a':1,'_Ba._S5n':1,'_Ba._We._Oe':2,'_Ba._YJ':1,'_Ba._gg':1 };
 // Vòng 114: anchor theo nhóm module để biết mất anchor nào đau đâu.
 const ANCHOR_GROUPS = {
   user: ['actorId','isDead','selectTar','selectSkill','skills','cooldowns','curLv'],
