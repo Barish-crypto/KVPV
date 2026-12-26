@@ -1298,7 +1298,11 @@ export function initialize(){
   // splices the v3 closure out instead of keeping it live.
   // v5: manual TQ direct entry rqEtScene(2011,curLv) exempt from
   // that hold (2011 is the stage cfg scene); bump splices v4 out.
-  const GUARD_VERSION=5;
+  // v6: same-map reenter exempt from the hold -- 11 resets a repeat
+  // entry state (intoSce/_hut=2011, live stage map, 'mapId:2011 is
+  // repeat' 2026-12-26 08:28) by re-entering the current
+  // true-common map; that is not a farm hop. Bump splices v5 out.
+  const GUARD_VERSION=6;
   function wrapNative(owner,key,check,via){
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top
@@ -1351,6 +1355,7 @@ export function initialize(){
       // window; callers retry on their own ticks after it closes.
       // Exit (0) and big timed events (event-first) always pass.
       if(via==='rqEtScene'&&Number(args[0])!==0&&Number(args[0])!==2011&&!isBigEvent&&
+         Number(args[0])!==Number(W._C?._Mn?._Cn?.currentID)&&
          Date.now()<Number(W.__KVPV_TQ_MANUAL_FORCE_UNTIL||0)){
         try{attr?.record?.({kind:'scene.entry_defer',
           module:attr.current?.()?.module||null,reason:'tq_manual_force_hold',

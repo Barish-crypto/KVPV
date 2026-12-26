@@ -1231,6 +1231,9 @@ __esmLocal1=activity;
         ' direct:'+(mf.directEntries??0)+'/'+(mf.directRejects??0)+
         '/'+(mf.directNext?'next':mf.directTried?'tried':'-')+
         (mf.directArgs?' directArgs:'+mf.directArgs:'')+
+        ' freeze:'+(mf.freeze?'on':'off')+
+        ' trueCommon:'+(mf.trueCommon?'yes':'no')+
+        ' repeat:'+(mf.entryState?.repeat??'-')+
         (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
         (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
         (mf.exitFirst?.landing?' landing:'+mf.exitFirst.landing.map+

@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -430,6 +430,46 @@ export function initialize(){
     return scene?.isInMission===true||
       W._Ba?._$a?.SceneUtil?.isCommonScene!==true;
   }
+  // Live 2026-12-26 08:26-08:29 build 14b1a4f87ac5: map
+  // unknown_scene_2999_type_35 #2999 [common], direct
+  // ReqEnterScene 2011 1 answered immediately 'mapId:2011 is
+  // repeat', exit ReqEnterScene 0 1 did not clear it, CONTEXT
+  // stayed 2999 into give-up. Client entry state (intoSce[0] /
+  // controller last target _hut) still says 2011 while the live
+  // map is a type-35/135 stage map the client calls common:
+  // challenge/direct from there is a repeat refusal, never entry.
+  // Manual entry therefore only presses from a verified
+  // true-common map (common, non-mission, cfg type not 35/135),
+  // exit-first until there, and a repeat entry state is reset by
+  // re-entering the current true-common map itself (native
+  // stuck-common recovery form) before direct retries.
+  function liveMapId(scope){
+    return Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;}
+  function entryState(scope){
+    const scene=W._Ba?._$a?._yo?.ins,rpc=W._Ba?._sst?._Cht?.inst;
+    const live=liveMapId(scope);
+    const entry=Number(scene?.intoSce?.[0])||0;
+    const lastTarget=Number(rpc?._hut)||0;
+    return {live:live||null,entry:entry||null,
+      curSceneId:Number(scene?.curSceneId)||null,
+      lastTarget:lastTarget||null,pending:rpc?._Wot===true,
+      type:live?mapType(live):0,
+      mission:scene?.isInMission===true,
+      common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,
+      repeat:(entry>0&&entry!==live)?entry:
+        (lastTarget>0&&lastTarget!==live&&
+         (entry===lastTarget||!entry))?lastTarget:null};
+  }
+  function trueCommon(scope){
+    const st=entryState(scope);
+    return st.live>0&&st.common&&!st.mission&&
+      st.type!==35&&st.type!==135;
+  }
+  function repeatEntry(mapId,scope){
+    if(!(mapId>0))return false;
+    const st=entryState(scope);
+    return st.live!==mapId&&(st.entry===mapId||st.lastTarget===mapId);
+  }
   // 03 tuVuotIdle also refuses in team; 11 never checked, so a team
   // refusal looked like a silent no-op. Report it; do not leave the
   // team (pair content owns it).
@@ -443,7 +483,13 @@ export function initialize(){
   // of racing the exit-first path into their tower (live 2026-12-26
   // 07:44 exit_first_sent -> press_sent -> landed Linh Lung train).
   function publishManualForce(){
-    W.__KVPV_TQ_MANUAL_FORCE_UNTIL=autoVuot.manualForceUntil;}
+    W.__KVPV_TQ_MANUAL_FORCE_UNTIL=autoVuot.manualForceUntil;
+    // Freeze signal for the same 120s window: 02-scene defers every
+    // non-exit, non-big-event rqEtScene (farm/train/daily entry,
+    // event-first still passes) and 43 farRingGate holds armed
+    // Linh Lung/Phu Van, so farm map-hopping cannot re-land the
+    // actor on a stage map between exit and direct entry.
+    W.__KVPV_TQ_MANUAL_FREEZE_UNTIL=autoVuot.manualForceUntil;}
   // A sent press is not entry. Rejection evidence: landed inside a
   // different far ring, or no verified TQ inside 10s after a manual
   // press (native challenge refused silently in an instance).
@@ -484,7 +530,7 @@ export function initialize(){
         autoVuot.manualRetryExitFirst=false;
         autoVuot.manualDirectNext=true;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_direct_entry:'+cur;
-      }else if(!foreignInstance()&&cur&&autoVuot.manualExit.futileMap===cur){
+      }else if(trueCommon()&&cur&&autoVuot.manualExit.futileMap===cur){
         autoVuot.manualRetryExitFirst=false;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_press:'+cur;
       }else{
@@ -515,13 +561,15 @@ export function initialize(){
     // the manual rank-1 order carries tqManualForce; native
     // checkEnterScene(0) in 02 stays final authority.
     const forced=autoVuot.manualRetryExitFirst===true;
-    if(!foreignInstance()&&!forced){
+    // Stage maps the client calls common (2999/t35, 2996/t135) are
+    // not a press/direct origin: exit until verified true-common.
+    if(trueCommon(scope)&&!forced){
       // Exit landed verified common between ticks: record landing
       // before clearing awaiting, or panel never shows Dung Lu.
       const ex0=autoVuot.manualExit;
       if(ex0.awaitingSince){
         const cur0=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
-        if(cur0)ex0.landing={map:cur0,mission:false,common:true,type:mapType(cur0),at:Date.now()};
+        if(cur0)ex0.landing={map:cur0,mission:false,common:true,type:mapType(cur0),trueCommon:true,at:Date.now()};
       }
       ex0.awaitingSince=0;return false;}
     if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='manual_tq_exit_first_denied:event_hold';return true;}
@@ -551,8 +599,9 @@ export function initialize(){
       // Dung Lu Thanh, exits then cycled foreign boss maps att 2
       // exit 8 with no landing evidence to diagnose from.
       ex.landing={map:cur,mission:W._Ba?._$a?._yo?.ins?.isInMission===true,
-        common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,type:mapType(cur),at:now};
-      if(!foreignInstance()){
+        common:W._Ba?._$a?.SceneUtil?.isCommonScene===true,type:mapType(cur),
+        trueCommon:trueCommon(scope),at:now};
+      if(trueCommon(scope)){
         ex.awaitingSince=0;ex.count=0;autoVuot.manualRetryExitFirst=false;return false;}
       ex.awaitingSince=0;ex.count++;
       autoVuot.lastReason='manual_tq_exit_first_landed_foreign_instance:'+cur;
@@ -566,10 +615,10 @@ export function initialize(){
       // exit 5 no_map_change give-up, att 1): route to a bounded
       // re-press from common this same tick instead of repeating
       // the exit into the failed-exit budget.
-      if(forced&&!foreignInstance()){
+      if(forced&&trueCommon(scope)){
         ex.futileMap=ex.fromMap;
         ex.landing={map:ex.fromMap,mission:false,common:true,
-          type:mapType(ex.fromMap),at:now};
+          type:mapType(ex.fromMap),trueCommon:true,at:now};
         autoVuot.manualRetryExitFirst=false;
         autoVuot.lastReason='manual_tq_exit_first_no_map_change:'+
           ex.fromMap+'_retry_press';
@@ -624,9 +673,10 @@ export function initialize(){
     // Press only from verified common/non-mission. A manual press
     // inside a foreign instance is refused silently by the client;
     // route back through exit-first instead of sending it.
-    if(manualForce&&foreignInstance()&&!autoVuot.manualDirectNext){
+    if(manualForce&&!trueCommon(scope)&&!autoVuot.manualDirectNext){
       autoVuot.manualRetryExitFirst=true;
-      autoVuot.lastReason='manual_tq_press_rejected:foreign_instance';
+      autoVuot.lastReason='manual_tq_press_rejected:not_true_common:'+
+        liveMapId(scope)+'/t'+mapType(liveMapId(scope));
       autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
@@ -644,6 +694,52 @@ export function initialize(){
       let mapId=NaN;
       try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(gate.m.curLv)?.[0]);}catch(_){}
       if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(gate.m._Vit?.[0]);
+      // Never direct from a stage map (2999/t35 live repeat refusal):
+      // exit-first owns getting to verified true-common, direct
+      // stays armed for the tick that lands there.
+      if(!trueCommon(scope)){
+        gate.scene?.release?.('stage');
+        autoVuot.manualRetryExitFirst=true;
+        autoVuot.lastReason='manual_tq_direct_entry_waiting_true_common:'+
+          liveMapId(scope)+'/t'+mapType(liveMapId(scope));
+        autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
+      // Repeat entry state on true-common: intoSce/_hut still 2011,
+      // exit 0:1 never cleared it (live 08:28). Reset once per
+      // window by re-entering the current true-common map itself
+      // (02 hold exempts same-map reenter); verify next tick, a
+      // still-repeat state is a named bounded reject, not a send
+      // into 'mapId:2011 is repeat'.
+      if(mapId>0&&repeatEntry(mapId,scope)){
+        const rpc0=W._Ba?._sst?._Cht?.inst,live=liveMapId(scope);
+        if(autoVuot.manualDirectResets<1&&live>0&&
+           typeof rpc0?.rqEtScene==='function'){
+          let reset=false;
+          try{reset=rpc0.rqEtScene(live,1);}catch(_){reset=false;}
+          gate.scene?.release?.('stage');
+          if(reset===false){
+            autoVuot.manualDirectRejects++;
+            autoVuot.lastReason='manual_tq_entry_state_reset_rejected:'+live;
+            autoVuot.manualLastDeny=autoVuot.lastReason;
+            if(autoVuot.manualDirectRejects>=3){
+              autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+              autoVuot.manualRetryExitFirst=true;}
+            return false;}
+          autoVuot.manualDirectResets++;
+          autoVuot.manualEntryResetAt=Date.now();
+          autoVuot.lastReason='manual_tq_entry_state_reset:'+live+
+            ':repeat:'+mapId;
+          autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
+        gate.scene?.release?.('stage');
+        if(Date.now()-autoVuot.manualEntryResetAt<3000){
+          autoVuot.lastReason='manual_tq_direct_entry_waiting_repeat_clear:'+mapId;
+          autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
+        autoVuot.manualDirectRejects++;
+        autoVuot.lastReason='manual_tq_direct_entry_repeat:'+mapId;
+        autoVuot.manualLastDeny=autoVuot.lastReason;
+        if(autoVuot.manualDirectRejects>=3){
+          autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+          autoVuot.manualRetryExitFirst=true;}
+        return false;}
       // Direct false = nothing sent (native pending gate throttle /
       // arbiter defer). Live 08:15-08:18 direct may have burned its
       // 3 rejects in 3 one-second ticks inside one throttle window
@@ -848,10 +944,12 @@ export function initialize(){
         autoVuot.lastReason='manual_tq_force_waiting_stack';
         autoVuot.manualLastDeny=autoVuot.lastReason;return;}
       if(tuVuotWaveReady(wave,needed)){
-        // Direct armed: exit-first must not eat the tick/window
-        // before rqEtScene sends (live 08:15 exit_first_sent ->
-        // awaiting_map_change:1007 -> giveUp, no direct seen).
-        if(!autoVuot.manualDirectNext&&manualExitFirst(scope)){
+        // Direct armed on true-common: exit-first must not eat the
+        // tick/window before rqEtScene sends (live 08:15). Direct
+        // armed on a stage map: exit-first owns the tick until a
+        // verified true-common landing (live 08:28 repeat refusal).
+        if((!autoVuot.manualDirectNext||!trueCommon(scope))&&
+           manualExitFirst(scope)){
           if(/denied|waiting/.test(autoVuot.lastReason)&&
              !/landed_foreign/.test(autoVuot.manualLastDeny))
             autoVuot.manualLastDeny=autoVuot.lastReason;
@@ -1089,6 +1187,7 @@ export function initialize(){
           autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=false;
           autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;autoVuot.manualDirectLastAt=0;
           autoVuot.manualDirectArgs='';autoVuot.manualDirectRefreshed=false;
+          autoVuot.manualDirectResets=0;autoVuot.manualEntryResetAt=0;
           autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.manualPanelPreempt='';
@@ -1141,6 +1240,10 @@ export function initialize(){
           directRejects:autoVuot.manualDirectRejects,
           directTried:autoVuot.manualDirectTried===true,
           directArgs:autoVuot.manualDirectArgs||null,
+          directResets:autoVuot.manualDirectResets,
+          freeze:Date.now()<autoVuot.manualForceUntil,
+          trueCommon:trueCommon(),
+          entryState:entryState(),
           lastDeny:autoVuot.manualLastDeny||null,
           scenePreempt:autoVuot.manualScenePreempt||null,
           stagePreempt:autoVuot.manualStagePreempt||null,
