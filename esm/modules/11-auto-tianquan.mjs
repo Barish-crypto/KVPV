@@ -508,8 +508,18 @@ export function initialize(){
   }
   function repeatEntry(mapId,scope){
     if(!(mapId>0))return false;
-    const st=entryState(scope);
-    return st.live!==mapId&&(st.entry===mapId||st.lastTarget===mapId);
+    // Live 2026-12-26 10:27-10:30 build 798ec3477fcb: att 2 exit 2
+    // direct 2/2 futile 2992 landing 2992/common/135 repeat:- yet
+    // denied entry_state_reset_rejected, never entered. _hut (last
+    // rqEtScene target) stays 2011 after a refused direct while
+    // intoSce already updated to the live stage map, so head repeat
+    // reads '-'; the old check treated stale _hut alone as repeat
+    // state and reset by reentering the live map, which native
+    // refuses (same-map repeat) -- reset_rejected loop, direct
+    // 2011 never sent. Repeat is only the entryState.repeat the
+    // head shows: intoSce=2011 (or _hut=2011 with intoSce absent/
+    // matching), the state native answers 'mapId:2011 is repeat'.
+    return entryState(scope).repeat===mapId;
   }
   // 03 tuVuotIdle also refuses in team; 11 never checked, so a team
   // refusal looked like a silent no-op. Report it; do not leave the
@@ -937,7 +947,15 @@ export function initialize(){
         const rpc0=W._Ba?._sst?._Cht?.inst,live=liveMapId(scope);
         if(autoVuot.manualDirectResets<1&&live>0&&
            typeof rpc0?.rqEtScene==='function'){
-          let reset=false;
+          // Reset false = nothing sent (native pending gate), same
+          // as direct false: space sends >=3s or 3 one-second ticks
+          // burn every reject inside one throttle window.
+          if(autoVuot.manualDirectRejects>0&&
+             Date.now()-autoVuot.manualDirectLastAt<3000){
+            gate.scene?.release?.('stage');
+            autoVuot.lastReason='manual_tq_direct_entry_waiting_retry';
+            autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
+          let reset=false;autoVuot.manualDirectLastAt=Date.now();
           try{reset=rpc0.rqEtScene(live,1);}catch(_){reset=false;}
           gate.scene?.release?.('stage');
           if(reset===false){
@@ -952,9 +970,12 @@ export function initialize(){
             ':repeat:'+mapId;
           autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
         gate.scene?.release?.('stage');
-        if(Date.now()-autoVuot.manualEntryResetAt<3000){
+        if(Date.now()-autoVuot.manualEntryResetAt<3000||
+           (autoVuot.manualDirectRejects>0&&
+            Date.now()-autoVuot.manualDirectLastAt<3000)){
           autoVuot.lastReason='manual_tq_direct_entry_waiting_repeat_clear:'+mapId;
           autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
+        autoVuot.manualDirectLastAt=Date.now();
         autoVuot.manualDirectRejects++;
         autoVuot.lastReason='manual_tq_direct_entry_repeat:'+mapId;
         autoVuot.manualLastDeny=autoVuot.lastReason;

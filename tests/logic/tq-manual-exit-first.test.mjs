@@ -1248,6 +1248,33 @@ test('futile stage + repeat: reset reenters stage map, then direct', async () =>
   } finally { Date.now = realNow; }
 });
 
+/* Live 2026-12-26 10:27-10:30 build 798ec3477fcb: att 2 exit 2
+ * direct 2/2 futile 2992 landing 2992/common/135 repeat:- denied
+ * entry_state_reset_rejected. _hut stayed 2011 (last direct target)
+ * while intoSce already read the live map 2992; stale _hut alone
+ * triggered a same-map reset native refuses, direct never sent. */
+test('stale _hut only (repeat:-): no reset, direct sends from futile stage', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 2992, proof: null },
+      mission: false, common: true, mapTypes: { 2992: 135 },
+      entryId: 2992, lastTarget: 2011,
+      directImpl: a => a !== 2992, // same-map reset would be refused
+      exitImpl: () => ({ ok: true, reason: 'requested' }),
+    });
+    ctl.start({ manual: true });
+    now += 11000; tick(); // futile exit -> direct, no reset detour
+    assert.deepEqual(order,
+      ['exit:tq_manual_force_exit_first', 'refresh', 'direct:2011,1'],
+      'stale _hut is not repeat state: direct 2011 sends, no reset');
+    assert.equal(ctl.status().manualForce.entryState.repeat, null);
+    assert.match(ctl.status().reason,
+      /manual_tq_direct_entry_sent:2011:1:from_futile_stage:2992/);
+    assert.equal(ctl.status().manualForce.directRejects, 0);
+  } finally { Date.now = realNow; }
+});
+
 test('source pin: panel head shows futile stage route', () => {
   const brain43 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
