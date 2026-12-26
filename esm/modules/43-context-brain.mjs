@@ -2168,8 +2168,49 @@ __esmLocal2=plan;
   const MODULE_PANEL_KEY='kvpv_module_panel_v1';
   const modulePanelLocked=name=>false;
   const modulePanelManual=name=>false;
-  function modulePanelState(){try{return JSON.parse(W.localStorage?.getItem(MODULE_PANEL_KEY)||'{}')||{};}catch(_){return {};}}
+  function modulePanelRawState(){try{return JSON.parse(W.localStorage?.getItem(MODULE_PANEL_KEY)||'{}')||{};}catch(_){return {};}}
+  // Manual-off registry (Abigail 2026-12-26: "tắt ở UI là tắt thật,
+  // không tự bật lại"). This localStorage map is the ONE explicit
+  // on/off source: panel writes it, mount reapplies saved-off after
+  // hot-swap, range default-on and 72-desktop-control both honor it
+  // over profile/always-on. Only states stamped __manualOffV2 count:
+  // pre-fix entries (stale presets/bulk states that once killed
+  // cast/scene on load) are migrated away once, defaults stay ON,
+  // and every explicit toggle after that persists across builds.
+  function modulePanelState(){const raw=modulePanelRawState();
+    return raw.__manualOffV2===2?raw:{};}
   function modulePanelSave(state){try{W.localStorage?.setItem(MODULE_PANEL_KEY,JSON.stringify(state));}catch(_){}}
+  function modulePanelMigrate(){try{const raw=modulePanelRawState();
+    if(raw.__manualOffV2===2)return;
+    const next={__manualOffV2:2};
+    if(typeof raw.KVPV_DEBUG_TOOLS==='boolean')next.KVPV_DEBUG_TOOLS=raw.KVPV_DEBUG_TOOLS;
+    modulePanelSave(next);}catch(_){}}
+  // Panel rows are globals (KVPV_*) or FILE_<base>; 72's schema maps
+  // '<base>.js' -> [globals]. Link both spellings so a toggle under
+  // either name is honored by panel render, mount and 72 alike.
+  function modulePanelGlobalsForFile(base){const out=[];
+    const alias=MODULE_FILE_ALIAS[base];if(alias)out.push(alias);
+    const names=W.__KVPV_CONTROL_SCHEMA?.[base+'.js'];
+    for(const n of (Array.isArray(names)?names:names?[names]:[]))
+      if(!out.includes(n))out.push(n);
+    return out;}
+  function modulePanelFileForGlobal(name){const schema=W.__KVPV_CONTROL_SCHEMA||{};
+    for(const file of Object.keys(schema)){const names=schema[file];
+      if((Array.isArray(names)?names:[names]).includes(name))
+        return file.replace(/\.js$/,'');}
+    for(const [base,alias] of Object.entries(MODULE_FILE_ALIAS))
+      if(alias===name)return base;
+    return null;}
+  function modulePanelLinkedKeys(name){const keys=[name];
+    if(name.startsWith('FILE_')){const base=name.slice(5);
+      for(const g of modulePanelGlobalsForFile(base))if(!keys.includes(g))keys.push(g);}
+    else{const base=modulePanelFileForGlobal(name);
+      if(base&&!keys.includes('FILE_'+base))keys.push('FILE_'+base);}
+    return keys;}
+  function modulePanelExplicit(name){const st=modulePanelState();
+    for(const k of modulePanelLinkedKeys(name))
+      if(typeof st[k]==='boolean')return st[k];
+    return undefined;}
   const ALL_MODULE_FILES=["00-account-policy", "00-boss-recovery", "00-boss-session", "00-bot-manager", "00-combat-metrics", "00-daily-clock", "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter", "00-preflight", "00-skill-async-observer", "00-skill-pacing", "00-spending-policy", "00-territory-loot", "00-thienquan-scope", "00-tq-basic-profile", "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core", "03-timeline", "04-engine", "05-event-manager", "06-range", "07-hitrun-compat", "07-tuyet-hoc", "08-range-evidence", "09-boss-unified", "09-combat-engine", "09-modes", "09-range-keeper310", "09-tq-ma-than", "10-experimental-boost", "11-auto-tianquan", "12-basic-outside", "13-transform-skills", "14-eight-floor", "15-honor-targets", "16-phu-van-th", "16-strongest-team", "17-linh-lung-th", "18-supervisors", "19-account-features", "20-daily-trial", "21-quick-use", "22-confirm-popups", "23-beast-island", "24-summon-boss", "25-rune-boss", "26-fabao-fast", "27-craft-low", "28-appearance-auto", "29-quest-goals", "30-tienvi-goals", "31-cuu-tieu-lenh", "31-four-async-scans", "31-map-task-radar", "31-skill-rewards", "32-combat-stall", "32-xa-menh-lv2-cd0", "33-progress-planner", "34-co-bao-native", "34-fabao-treasure", "35-equipment-treasure", "37-reborn-goals", "38-reborn-executors", "40-soul-stone-fast", "41-season-rewards", "42-world-eye", "43-context-brain", "44-red-navigator", "45-monster-plate", "46-team-coordinator", "47-boss-team", "48-guild-boss", "49-adventure", "50-companion-combat", "51-demon-king-recovery", "52-item-trace", "55-crystal-capture", "56-free-treasure", "57-free-daily-bag", "58-idle-daily", "59-road-cadence", "60-quiz-auto", "61-peak-chest", "62-event-priority", "62-resume-stage", "63-peak-completion", "64-eight-chest", "65-marry-arena", "66-pet-travel", "67-login-streak", "68-festival-free", "69-marry-rewards", "70-four-worship", "71-kiem-khieu-basic", "71-kiem-khieu", "72-bag-open-session", "72-desktop-control", "73-frame-click", "74-tien-ton-native-auto", "75-dragon-boat-auto", "79-honghoang-map-ready", "79-mathan-rage", "80-diet-tho-hao-auto", "82-move-visual99", "83-movement-observer", "84-basic310-universal", "85-le-hoi-khu-thu-boss", "86-dinh-cao-basic-combo", "86-tien-duyen-dai-chien", "86-xianfu-tasks", "87-crossserver-achievements", "88-lilian-team-rewards", "89-free-daily-sign", "90-self-invincibility", "91-free-tq-rewards", "93-freeze-heal", "99-manual-entry", "99-z-pb-boss-daily"];
   // Range modules live under globals whose names do not contain the
   // file name, so the FILE_ fallback duplicated them as unsupported
@@ -2183,33 +2224,56 @@ __esmLocal2=plan;
     out.push({name,locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:typeof mod.start!=='function'&&typeof mod.stop!=='function'});}}catch(_){}
     for(const f of ALL_MODULE_FILES)if(!out.some(m=>m.name.includes(f)||m.name===MODULE_FILE_ALIAS[f]))out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});const rank=n=>/SMELT|DUNG/.test(n)?1:/EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:/TRIAL/.test(n)?6:/POPUP|CONFIRM/.test(n)?10:/COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:/DAILY|QUEST/.test(n)?30:/RED_DOT/.test(n)?35:/FARM|TRAIN/.test(n)?40:50;return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));}
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
-    try{const mod=W[name];let p=null;
-      if(on&&typeof mod?.start==='function')p=mod.start();
-      if(!on&&typeof mod?.stop==='function')p=mod.stop();
-      const state=modulePanelState();state[name]=on===true;modulePanelSave(state);
+    try{let p=null;
+      // FILE_<base> rows have no global of their own: drive the
+      // schema globals for that file so the toggle is real, and
+      // persist every linked spelling for 72/mount/render.
+      const globals=name.startsWith('FILE_')
+        ?modulePanelGlobalsForFile(name.slice(5)):[name];
+      for(const g of globals){const mod=W[g];
+        if(on&&typeof mod?.start==='function')p=mod.start();
+        if(!on&&typeof mod?.stop==='function')p=mod.stop();}
+      const state=modulePanelState();state.__manualOffV2=2;
+      for(const k of modulePanelLinkedKeys(name))state[k]=on===true;
+      modulePanelSave(state);
       return p&&typeof p.then==='function'?p.then(()=>true,()=>true):true;}
     catch(_){return false;}}
+  // Hot-swap/build mới: module autostart on init, so reapply every
+  // explicit saved-off after init (mount + retries). Explicit ON
+  // needs no reapply: autostart/profile already start it, and 72
+  // honors explicit ON over a profile-off.
+  function modulePanelApplySavedOff(){try{
+    const st=modulePanelState();
+    for(const [name,on] of Object.entries(st)){
+      if(on!==false||name.startsWith('__'))continue;
+      const globals=name.startsWith('FILE_')
+        ?modulePanelGlobalsForFile(name.slice(5)):[name];
+      for(const g of globals){const mod=W[g];
+        if(typeof mod?.stop==='function'){
+          try{const stt=mod.statusLite?.()??mod.status?.();
+            if(stt?.enabled===false)continue;}catch(_){}
+          try{mod.stop();}catch(_){}}}}
+  }catch(_){}}
   // Range default ON, really (live 2026-12-26 09:31-09:33 build
   // 56b561782cc3: RANGE_KEEP310 checked but basic310:off). Mount
   // start loop never ran: hot-swap keeps the old panel button so
   // mount early-returned, 43 inits before 84 so start hit the old
-  // stopped basic310 (no start() pre-fix), and a stale explicit-off
-  // in panel state skipped it. Force-on once per build (stamp),
-  // clear stale off, retry after 84 inits; explicit off later in
-  // the same build is respected.
+  // stopped basic310 (no start() pre-fix). Retry after 84 inits;
+  // explicit off in the manual-off registry always wins.
   function rangeDefaultOn(){try{
-    const st=modulePanelState(),build=String(W.__KVPV_BUNDLE_BUILD||'?');
-    const fresh=st.__rangeDefaultBuild!==build;
+    // Default ON only when Abigail never explicitly toggled it.
+    // An explicit off in the registry survives every build; no
+    // per-build force-on stamp (that resurrected range after she
+    // turned it off in the UI).
     for(const n of Object.values(MODULE_FILE_ALIAS)){
-      if(fresh)st[n]=true;
-      if(st[n]!==false&&typeof W[n]?.start==='function'&&
+      if(modulePanelExplicit(n)!==false&&typeof W[n]?.start==='function'&&
          W[n]?.status?.()?.enabled!==true)W[n].start();}
-    if(fresh){st.__rangeDefaultBuild=build;modulePanelSave(st);}
   }catch(_){}}
   function modulePanelMount(){try{
-    rangeDefaultOn();
+    modulePanelMigrate();
+    rangeDefaultOn();modulePanelApplySavedOff();
     for(const ms of [1500,4000,10000])
-      try{W.setTimeout?.(rangeDefaultOn,ms);}catch(_){}
+      try{W.setTimeout?.(()=>{rangeDefaultOn();modulePanelApplySavedOff();},ms);}catch(_){}
     if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
     const btn=W.document.createElement('button');btn.id='kvpv-module-panel-btn';
     btn.textContent='⚙ Module';
@@ -2225,7 +2289,7 @@ __esmLocal2=plan;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
         const box=W.document.createElement('input');box.type='checkbox';
-        box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();
+        box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{const explicit=modulePanelExplicit(m.name);if(typeof explicit==='boolean')return explicit;try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();
         box.disabled=false;
         box.addEventListener('change',()=>{const r=modulePanelToggle(m.name,box.checked);
           if(r&&typeof r.then==='function')r.then(render);});
@@ -2254,10 +2318,11 @@ __esmLocal2=plan;
     btn.addEventListener('click',togglePanel);
     W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();togglePanel();}});
     W.document.body.append(btn,panel);
-    rangeDefaultOn();
-    // No saved-off reapply at mount (lane11 audit 2026-12-23): stale
-    // preset off-states in localStorage killed cast/movement/scene on
-    // every load. Manual toggle in this panel is the only off switch.
+    rangeDefaultOn();modulePanelApplySavedOff();
+    // Saved-off reapply at mount (Abigail 2026-12-26): explicit UI
+    // off persists across hot-swap/builds. Pre-fix stale states are
+    // migrated away by modulePanelMigrate, so only her real toggles
+    // are honored.
   }catch(_){}}
 
   // Debug tools (Abigail 2026-12-24): Eruda in-page console + Chii remote
@@ -2463,7 +2528,7 @@ __esmLocal2=plan;
   W.KVPV_DEBUG_TOOLS=Object.freeze({start:debugStart,stop:debugStop,
     status:debugStatus,configure:debugConfigure});
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
-    mount:modulePanelMount,state:modulePanelState});
+    mount:modulePanelMount,state:modulePanelState,explicit:modulePanelExplicit,applySavedOff:modulePanelApplySavedOff});
   modulePanelMount();
   initializeAutoPve();startFarOverlay();
 

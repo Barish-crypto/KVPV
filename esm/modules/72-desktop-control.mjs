@@ -99,7 +99,7 @@ export function initialize(){
     if(!names.some(name=>typeof W[name]?.start==='function'))continue;
     const staleMs=Math.max(30000,Math.min(180000,(owned.maxDelay||1000)*3));
     const r=bm.registerHealth({file,staleMs,
-     check:()=>states.get(file)===true,
+     check:()=>states.get(file)===true&&panelExplicit(file)!==false,
      restart:()=>{for(const name of names){if(typeof W[name]?.start==='function')withAttr(file,'health-restart',()=>W[name].start());}}});
     if(r?.ok)healthEnrolled.add(file);
    }
@@ -116,6 +116,28 @@ export function initialize(){
  let desired=carry?.actor===actor?carry.desired:null,applied='',timer=null,continuationTimer=null,reason='waiting_desktop',error='',questFirstDeferred=false,questFirstReason='',questFirstLogAt=0,combatApi=null,redDotsApi=null,redDotsRevision='',comboApi=null,comboRevision='',holyTagAppliedKey='',selfInvApi=null,selfInvRevision='',stageRevision='',failedRetryAt=0,failedRevision=carry?.actor===actor&&!retryablePreviousFailure?carry.failedRevision:'',reloadRequired=false,startErrors=[],pendingModules=[],rejectedProfile='',profileSource='none';
 
  const targets=new Map(),states=new Map(),stoppedApis=new Map(),installRetryAt=new Map();
+ // Manual-off registry (Abigail 2026-12-26: panel UI off is really
+ // off, never resurrect). 43's panel writes explicit on/off to
+ // localStorage 'kvpv_module_panel_v1' (stamped __manualOffV2);
+ // explicit state wins over desktop profile AND always-on here:
+ // no start, no rearm, no health-restart for explicit-off, and
+ // explicit-on starts even if the profile says off. No explicit
+ // entry = old behavior (profile, missing=ON, always-on 08/50).
+ let manualOffRaw=null,manualOffState={};
+ function panelExplicit(file){
+  try{const raw=W.localStorage?.getItem('kvpv_module_panel_v1')||'{}';
+   if(raw!==manualOffRaw){manualOffRaw=raw;
+    const parsed=JSON.parse(raw)||{};
+    manualOffState=parsed.__manualOffV2===2?parsed:{};}}catch(_){manualOffState={};}
+  const base=file.replace(/\.js$/,'');
+  const names=Array.isArray(schema[file])?schema[file]:schema[file]?[schema[file]]:[];
+  const keys=['FILE_'+base,file,...names];
+  if(file==='08-range-evidence.js')keys.push('KVPV_SKILL_PACKAGE_PLAYER');
+  if(file==='09-range-keeper310.js')keys.push('KVPV_RANGE_KEEP310');
+  if(file==='84-basic310-universal.js')keys.push('KVPV_BASIC310_UNIVERSAL');
+  for(const k of keys)if(typeof manualOffState[k]==='boolean')return manualOffState[k];
+  return undefined;
+ }
 
  let roadApi=null;
 
@@ -348,7 +370,7 @@ __esmLocal10=receive;
   // checks it directly: repair dead polling, restart SCAN if stopped.
   try{
    const sp=W.KVPV_SKILL_PACKAGE_PLAYER;
-   if(sp&&desired&&W.KVPV_COMPANION_COMBAT&&Date.now()-(rearmCheckedAt.get('08-range-evidence.js')||0)>=REARM_CHECK_MS){
+   if(sp&&desired&&panelExplicit('08-range-evidence.js')!==false&&W.KVPV_COMPANION_COMBAT&&Date.now()-(rearmCheckedAt.get('08-range-evidence.js')||0)>=REARM_CHECK_MS){
     rearmCheckedAt.set('08-range-evidence.js',Date.now());
     if(typeof sp.repairPolling==='function')sp.repairPolling();
     let st=null;try{st=sp.status?.(false);}catch(_){}
@@ -358,8 +380,14 @@ __esmLocal10=receive;
     }
    }
   }catch(_){}
+  try{if(panelExplicit('08-range-evidence.js')===false){
+   const sp=W.KVPV_SKILL_PACKAGE_PLAYER;let st=null;try{st=sp?.status?.(false);}catch(_){}
+   if(sp&&typeof sp.stop==='function'&&st?.enabled!==false)sp.stop();
+  }}catch(_){}
   const moduleSettings=desired?.modules??{};
-  const moduleOn=file=>ALWAYS_ON_FILES.has(file)||moduleSettings[file]!==false; // missing = ON, same as host/monitor (sparse profile must not flap-stop everything)
+  const moduleOn=file=>{const explicit=panelExplicit(file);
+   if(typeof explicit==='boolean')return explicit; // UI toggle is authoritative
+   return ALWAYS_ON_FILES.has(file)||moduleSettings[file]!==false;}; // missing = ON, same as host/monitor (sparse profile must not flap-stop everything)
   for(const file of tierOrder(schemaFiles,true)){
    if(moduleOn(file))continue;
    const names=[...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[]),...(Array.isArray(schema[file])?schema[file]:[schema[file]])],stopped=stoppedApis.get(file)||new Set();

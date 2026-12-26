@@ -22,10 +22,11 @@ test('module toggle panel pins', () => {
   assert.doesNotMatch(src, /MODULE_PRESETS/);
   assert.doesNotMatch(src, /MODULE_CATALOG/);
   assert.doesNotMatch(src, /TQ_ONLY_ON/);
-  // Lane11 audit: saved-off must never reapply at mount (stale preset
-  // off-states killed cast/movement/scene on every load).
-  assert.doesNotMatch(src, /Apply persisted off-states/);
-  assert.match(src, /No saved-off reapply at mount/);
+  // Abigail 2026-12-26 supersedes lane11 audit: explicit UI off
+  // reapplies at mount; pre-fix stale states migrate away (v2 stamp)
+  // so stale presets still cannot kill cast/movement/scene.
+  assert.match(src, /Saved-off reapply at mount \(Abigail 2026-12-26\)/);
+  assert.match(src, /__manualOffV2/);
 });
 
 test('choose returns allowed/activity that shadowSample consumes', () => {
