@@ -847,16 +847,6 @@ export function initialize(){
     return isFiniteNum(d)&&isFiniteNum(goal)&&d>=goal-FAR_SETTLE_EPSILON&&d<=goal+TQ_CAST_BAND;
   }
   function atFarGoal(d,goal){return isFiniteNum(d)&&isFiniteNum(goal)&&near(d,goal,FAR_SETTLE_EPSILON);}
-  // Move-once latch (Abigail 2026-12-26): arrive within 10 -> stand cast;
-  // drift inside [goal-25,goal+15] on same target+map never nudges again.
-  function ringLatched(d,goal){
-   if(!isFiniteNum(d)||!isFiniteNum(goal)||!ST.target)return false;
-   const map=numOf(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-   if(Math.abs(d-goal)<=10){ST.ringLatchTarget=ST.target;ST.ringLatchMap=map;ST.ringLatchGoal=goal;}
-   if(ST.ringLatchTarget!==ST.target||ST.ringLatchMap!==map||ST.ringLatchGoal!==goal)return false;
-   if(d<goal-25||d>goal+15)return false;
-   ST.ringLatchHolds=(numOf(ST.ringLatchHolds)||0)+1;return true;
-  }
   function resetRingRecovery(){
     ST.ringRecoveryAt=null;ST.ringRecoveryDistance=null;ST.ringRecoveryRetries=0;ST.ringRecoveryFrom=null;
   }
@@ -1083,7 +1073,7 @@ __esmLocal43=setScanInterval;
     arrivalSample:null,arrivalSnap:false,positionSample:null,positionRetries:0,positionOffset:0,positionCommands:0,positionPause:null,positionRecovery:0,movement:[],positioning:true,ownMove:false,moveGoal:null,lastInvocation:-Infinity,lastTHAt:-Infinity,fastCasts:0,blockedSteering:0,tqWeaveTuyet:false,tqTuyetCursor:0,askTries:0,askFallbacks:0,askMisses:0,askFirstHit:0,thCooldownSkips:0,thCooldownBasicFills:0,thBasicFirstSkips:0,thCastAt:{},extraHits:0,jumpInBasicSkips:0,farRingJumpSkips:0,burstThSkips:0,foreignHits:0,foreignDamage:0,foreignById:{},foreignByIdCount:0,zeroById:{},zeroByIdCount:0,zeroOwner:null,unconfirmedById:{},thHitAt:[],thSeen:0,thLanded:0,
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
-    ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,ringRecoveryFrom:null,ringLatchTarget:null,ringLatchMap:null,ringLatchGoal:null,ringLatchHolds:0,
+    ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,ringRecoveryFrom:null,
     lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null,moveAt:0},
     castBlock:null,blockedBy:{},history:[],lastBasicId:0,lastBasicCastAt:0,lastThId:0,lastThCastAt:0,lastCloakId:0,lastCloakAt:0};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:2,maxUnconfirmedPerSkill:3};
@@ -2423,7 +2413,7 @@ __esmLocal175=tqActiveExtraIds;
     if(moveAttack()?.allow?.(d,goal)===true){gapRetreat.until=0;moveAttack()?.hold?.();return false;}
     if(isFiniteNum(d)&&d<close)gapRetreat.sawClose=true;
     if(nowMs()-gapRetreat.armed<400)return true;
-    const settle=farRingBoss()&&!farStandoffOff()?10:8;
+    const settle=farRingBoss()&&!farStandoffOff()?FAR_SETTLE_EPSILON:8;
     if(isFiniteNum(d)&&near(d,goal,settle)&&(gapRetreat.sawClose||nowMs()-gapRetreat.armed>700)){gapRetreat.until=0;return false;}
     moveToRing();return true;
   }
@@ -6389,7 +6379,7 @@ __esmLocal266=bind;
       // Cast-band arrival is not standing arrival: if the actor is castable
       // but off 305 by more than the settle epsilon, fall through to the
       // standstill correction below while continuing to cast.
-      if(atPosition(r)&&!(tqStandStill()&&!atFarGoal(d,goal)&&!ringLatched(d,goal))){
+      if(atPosition(r)&&!(tqStandStill()&&!atFarGoal(d,goal))){
 
         // Arrival is measured from the moving Boss, not from path completion.
 
@@ -6411,12 +6401,12 @@ __esmLocal266=bind;
           // Continuous keeping: do not require mover idle - a running mover
           // here is usually the native inward chase, and the radial moveTo
           // replaces that path. Arm ring recovery so guards whitelist it.
-          const nudge=!ringLatched(d,goal)&&Math.abs(d-goal)>10&&nowMs()-ST.lastMove>=3000;
+          const nudge=!atFarGoal(d,goal)&&nowMs()-ST.lastMove>=700;
           // On the ring: stop all paths and cast from the fixed standoff spot.
           if(ST.positioning&&ST.moveGoal&&!nudge){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
           resetRingRecovery();
           ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
-          ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;setReason('standing_latched_cast');
+          ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;setReason('standing_still');
           if(nudge){
             const a=loc(r.a),b=loc(r.c?.target);
             if(a&&b&&isFn(r.m.moveTo)){

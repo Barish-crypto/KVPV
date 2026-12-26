@@ -39,20 +39,20 @@ const importModule = name =>
 
 /* ---------------- source pins: 04 HP retreat + death ---------------- */
 
-test('bossSurvival.fight retreats at HP<=35 or predicted hit >= HP', () => {
-  assert.match(engine, /hpRetreatPct:35,hpResumePct:80/);
+test('bossSurvival.fight never retreats to heal at low HP (Abigail 2026-12-26)', () => {
+  assert.match(engine, /hpRetreatPct:0,hpResumePct:0/);
   assert.match(engine, /function fight\(\{at,hpPct\}\)/);
-  assert.match(engine, /const lowHp=Number\.isFinite\(hp\)&&hp<=retreatPct;/);
-  assert.match(engine, /eta<=c\.boss9022LeadMs&&strong>=hp/);
-  assert.doesNotMatch(engine, /return \{retreat:false,predicted:false,forecastRisk:false,eta,strong\};/);
+  assert.match(engine, /return \{retreat:false,predicted,/);
+  assert.match(engine, /fight_low_hp_no_wait/);
+  assert.doesNotMatch(engine, /const lowHp=Number\.isFinite\(hp\)&&hp<=retreatPct;/);
+  assert.doesNotMatch(engine, /retreat:lowHp\|\|predicted/);
 });
 
-test('RETREAT is not forced back to FIGHT until HP>=80 or laps exhausted', () => {
-  assert.doesNotMatch(engine, /No HP-regeneration retreat phase remains/);
-  assert.match(engine, /if\(h\.pct>=resumePct\|\|lapsDone\)/);
-  assert.match(engine, /\[KVPV HP\] RETREAT->FIGHT/);
-  assert.match(engine, /\[KVPV HP\] FIGHT->RETREAT/);
-  assert.match(engine, /measureOrbit\(p,b\)/);
+test('legacy RETREAT leaves immediately, no HP>=80 heal-wait', () => {
+  assert.match(engine, /low_hp_wait_removed/);
+  assert.match(engine, /leaveRetreat\('low_hp_wait_removed'\)/);
+  assert.doesNotMatch(engine, /h\.pct>=resumePct\|\|lapsDone/);
+  assert.doesNotMatch(engine, /hp_resume/);
   // Far-ring FIGHT ring goal untouched: keeper goal still 305
   // (correction tolerance 25 since c747e5026 TQ move once).
   assert.match(keeper, /farDistance:305,farTolerance:25/);
@@ -70,8 +70,9 @@ test('Linh Lung floor/safeToEnter/sendFloor/revisit all power-gated', () => {
   assert.match(engine, /recommendedFor\(f\)\{const v=Number\(configFloor\(f\)\?\.\[6\]\)/);
   assert.match(engine, /power:powerNow\(\),recommended:recommendedFor\(next\)/);
   assert.match(engine, /replayRecommended:recommendedFor\(replay\)/);
-  // safeToEnter: isDead + HP + power gate when a floor plan is supplied
-  assert.match(engine, /function safeToEnter\(p\)\{[\s\S]{0,600}isDead===true[\s\S]{0,300}hpPct<=35[\s\S]{0,600}powerGateFor\(p\.replay,'replay'\)/);
+  // safeToEnter: isDead + power gate; low HP never waits to heal
+  assert.match(engine, /function safeToEnter\(p\)\{[\s\S]{0,900}isDead===true[\s\S]{0,900}powerGateFor\(p\.replay,'replay'\)/);
+  assert.doesNotMatch(engine, /hpPct!==null&&hpPct<=35\)return false/);
   // sendFloor blocks before rqEtScene with logged reason
   assert.match(engine, /S\.phase='power-gate';S\.reason='linh_lung_power_gate';/);
   assert.match(engine, /linh_lung_power_gate power='\+gate\.power/);
@@ -119,7 +120,7 @@ test('keeper throttled [KVPV RING] enter/settle log + distanceAt status', () => 
 
 /* ---------------- functional: 84 HP gate + death log ---------------- */
 
-test('84: HP<=35 stops cast with reason/log; death logs once', async () => {
+test('84: HP<=35 keeps fighting (no stop-cast); death logs once', async () => {
   const hp = [30, 100];
   const role = {
     property: { get: k => (k === 'hp' ? hp : null) },
@@ -132,11 +133,11 @@ test('84: HP<=35 stops cast with reason/log; death logs once', async () => {
   const mod = await importModule('84-basic310-universal.mjs');
   const { lines } = captureConsole(() => mod.initialize());
   const api = globalThis.KVPV_BASIC310_UNIVERSAL;
-  assert.equal(api.status().reason, 'hp_low_stop_cast');
-  assert.equal(api.status().casts, 0);
-  assert.equal(api.status().hpGate.active, true);
+  assert.notEqual(api.status().reason, 'hp_low_stop_cast');
+  assert.equal(api.status().hpGate.active, false);
+  assert.equal(api.status().hpGate.reason, 'low_hp_wait_removed');
   assert.equal(api.status().hpPct, 30);
-  assert.ok(lines.some(l => l.includes('[KVPV HP] hp_low_stop_cast')), lines.join('\n'));
+  assert.ok(!lines.some(l => l.includes('hp_low_stop_cast')), lines.join('\n'));
 
   // Death: log once across repeated ticks, lastDeath in status.
   hp[0] = 0;

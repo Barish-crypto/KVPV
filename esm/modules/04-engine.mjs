@@ -30976,9 +30976,8 @@ __esmLocal1744=actorOK;
 
     if(_Ba?._rJ?._O$?.ins?.isDead===true)return false;
 
-    const hpPct=hpPctNow();
-
-    if(hpPct!==null&&hpPct<=35)return false;
+    // Abigail 2026-12-26 "bỏ cái thấp máu chờ hồi đi": low HP never waits
+    // to enter/fight; only actual death (isDead above) blocks entry.
 
     if(inOtherJob())return false;
 
@@ -34844,7 +34843,7 @@ __esmLocal1960=stop;
 
     boss9022LeadMs:850,boss9022AfterMs:400,boss9022RiskBufferPct:8,
 
-    minOrbitLaps:2,bossSurvival:true,hpRetreatPct:35,hpResumePct:80
+    minOrbitLaps:2,bossSurvival:true,hpRetreatPct:0,hpResumePct:0
 
   });
 
@@ -34936,24 +34935,21 @@ __esmLocal1972=next9022;
 
       const eta=next9022(at),strong=strongest(at);
 
-      const hp=Number(hpPct),retreatPct=Number(c.hpRetreatPct)||35;
+      const hp=Number(hpPct);
 
-      // Real HP escape (Abigail live 2026-12-17: died farming, no retreat):
-      // retreat at/below the HP floor, or when a predicted 9022 hit is at
-      // least the remaining HP (strongest observed hit % >= hpPct) and due
-      // within the lead window. Far-ring FIGHT ring stays exactly 305;
-      // retreat is the existing HitRun orbit, not a ring-goal change.
-      const lowHp=Number.isFinite(hp)&&hp<=retreatPct;
-
+      // Abigail 2026-12-26 "bỏ cái thấp máu chờ hồi đi": no low-HP retreat
+      // and no predicted-hit retreat-to-heal. Keep fighting/casting in
+      // place at any HP above death; 9022 forecast stays telemetry for the
+      // dodge path, it never sends the actor into a heal-wait orbit.
       const predicted=Number.isFinite(hp)&&eta!==null&&eta<=c.boss9022LeadMs&&strong>=hp;
 
-      return {retreat:lowHp||predicted,predicted,
+      return {retreat:false,predicted,
 
         forecastRisk:Number.isFinite(hp)&&strong+(Number(c.damageBufferPct)||0)>=hp,
 
         eta,strong,hpPct:Number.isFinite(hp)?hp:null,
 
-        reason:lowHp?'hp_low':predicted?'predicted_hit_ge_hp':'fight'};
+        reason:Number.isFinite(hp)&&hp<=35?'fight_low_hp_no_wait':'fight'};
 
     }
 __esmLocal1976=fight;
@@ -35030,9 +35026,9 @@ const C = {
 
   minOrbitLaps: 2,
 
-  hpRetreatPct: 35,
+  hpRetreatPct: 0, // low-HP heal-wait removed 2026-12-26
 
-  hpResumePct: 80,
+  hpResumePct: 0,
 
 
 
@@ -39897,40 +39893,16 @@ function tick(){
     }
 
 
-    // HP retreat is real: stay in RETREAT (existing orbit mover) until HP
-    // recovers to hpResumePct or the orbit laps are exhausted. Never force
-    // FIGHT on the next tick at low HP (that is how the character died).
+    // Low-HP heal-wait removed (Abigail 2026-12-26): a legacy RETREAT phase
+    // surviving hot-swap leaves immediately and fighting resumes in place,
+    // whatever the HP or orbit laps. No new RETREAT is ever entered.
     if(S.phase==='RETREAT'){
 
-      const p=pos(c.me),b=pos(c.boss);
+      console.log('[KVPV HP] RETREAT->FIGHT hp='+h.pct.toFixed(1)+
 
-      if(p&&b)measureOrbit(p,b);
+        '% reason=low_hp_wait_removed');
 
-      const resumePct=Number(C.hpResumePct)||80;
-
-      const lapsNeeded=Math.max(1,Number(C.minOrbitLaps)||0);
-
-      const lapsDone=S.orbitLaps>=lapsNeeded;
-
-      if(h.pct>=resumePct||lapsDone){
-
-        console.log('[KVPV HP] RETREAT->FIGHT hp='+h.pct.toFixed(1)+
-
-          '% laps='+S.orbitLaps.toFixed(2)+' reason='+(h.pct>=resumePct?'hp_resume':'laps_exhausted'));
-
-        leaveRetreat(h.pct>=resumePct?'hp_resume':'laps_exhausted');
-
-        return;
-
-      }
-
-      if(p&&b&&(S.mover.running?.()!==true||!S.waypoint||
-
-         gap(p,S.waypoint)<=C.nearWaypoint||t-Number(S.lastMoveAt||0)>=C.repathMs)){
-
-        newWaypoint(b,p,t);sendMove(t);
-
-      }
+      leaveRetreat('low_hp_wait_removed');
 
       return;
 
@@ -40186,7 +40158,7 @@ __esmLocal2260=stop;
 
       bossSurvival:S._bossSurvival?.status(t)||null,
 
-      hpRetreatPct:Number(C.hpRetreatPct)||35,hpResumePct:Number(C.hpResumePct)||80,
+      hpRetreatPct:Number(C.hpRetreatPct)||0,hpResumePct:Number(C.hpResumePct)||0,
 
       lastDeath:S.lastDeath||null,
 

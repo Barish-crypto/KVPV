@@ -177,7 +177,7 @@ const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,r
   owner:false,ownerAt:0,ownerReason:'no_lease',owning:false,
   ticks:0,lastTickAt:0,errors:0,lastError:'',startedAt:0,castTimes:[],
   dwellSector:-1,dwellAt:0,spotHolds:0,farScope:'',
-  stillPoint:null,stillSamples:0,selfLeases:0,pvpGuard:'',announced:false,stillScope:'',ringWaitSince:0,ringWaitRecoveries:0,ringLatchKey:'',ringLatchGoal:null,ringLatchHolds:0,
+  stillPoint:null,stillSamples:0,selfLeases:0,pvpGuard:'',announced:false,stillScope:'',ringWaitSince:0,ringWaitRecoveries:0,
   skips:{disabled:0,halted:0,hidden:0,user_ui:0,manual:0,event_priority:0,tq_transit_hold:0,no_lease:0,no_context:0,invalid_point:0,move_error:0,still_scope:0}};
 // Cast-rate window: answers "how fast is it actually going" without the user
 // having to diff two snapshots by hand.
@@ -238,17 +238,7 @@ function farGoal(far){
 function farMin(){return Number(window.KVPV_FAR_STANDOFF?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
 function farMax(){return Number(window.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
 function farSettleEpsilon(){const n=Number(window.KVPV_FAR_STANDOFF?.settleEpsilon);return Number.isFinite(n)&&n>=0&&n<=2?n:FAR_SETTLE_EPSILON;}
-// Move-once latch (Abigail 2026-12-26): arrive within 10 of goal -> stand
-// and cast; re-move only on large drift (<goal-25 or >goal+15) or a new
-// target/map key. No 0.5-epsilon nhich qua lai.
-function farOffGoal(distance,far,key){
- if(!far||farStandoffOff())return false;
- const d=Number(distance),goal=farGoal(far);
- if(!Number.isFinite(d))return false;
- if(Math.abs(d-goal)<=10){orbit.ringLatchKey=key||orbit.ringLatchKey;orbit.ringLatchGoal=goal;}
- if(key&&orbit.ringLatchKey===key&&orbit.ringLatchGoal===goal&&d>=goal-25&&d<=goal+15){orbit.ringLatchHolds=Math.min(orbit.ringLatchHolds+1,1e9);return false;}
- return Math.abs(d-goal)>10;
-}
+function farOffGoal(distance,far){return !!far&&!farStandoffOff()&&Math.abs(Number(distance)-farGoal(far))>farSettleEpsilon();}
 function bosslessStageWave(scope){
   return scope?.inside===true&&String(scope?.kind??'')==='THIEN'+'_QUAN'&&
     Number(scope?.type)===35&&scope?.stageBossMatches===false;
@@ -586,7 +576,7 @@ function orbitTickUnsafe(forTimer=false){
     // moved. An armed window only earns a short grace: still off-band after
     // 700 ms means the owner did not move, so fall through to the hard
     // standoff below and issue the exact-goal waypoint here.
-    const ringOffBand=farOffGoal(distance,far,ctx.key);
+    const ringOffBand=farOffGoal(distance,far);
     if(maRingRecovery()&&ringOffBand&&!maCenterTap()){
       if(!orbit.ringWaitSince)orbit.ringWaitSince=now;
       if(now-orbit.ringWaitSince<700)return maSkip('still_scope','ring_recovery');
@@ -599,19 +589,19 @@ function orbitTickUnsafe(forTimer=false){
     // any drift beyond the 0.5 arrival epsilon falls through to the hard
     // standoff below, which re-issues the exact 305 waypoint. A deliberate
     // centre tap still owns the inbound leg.
-    const offBand=farOffGoal(distance,far,ctx.key);
+    const offBand=farOffGoal(distance,far);
     if(!offBand||maCenterTap()){
-      if(farOffGoal(distance,far,ctx.key))
+      if(Math.abs(distance-farGoal(far))>farSettleEpsilon())
         return maSkip('still_scope','waiting_ring_recovery');
       if(typeof ctx.mover.stop==='function'&&!maCenterTap()&&window.KVPV?.core?.scene?.combat?.forceClaim?.('00-skill-pacing-orbit',70,'movement')!==false){try{ctx.mover.stop();}catch(_){}}
-      return maSkip('still_scope','standing_latched_cast');
+      return maSkip('still_scope','standing_still');
     }
   }
   // Hard standoff for the three far-ring Bosses. This must run even for the
   // stationary scopes: the range keeper yields whenever the orbit timer is
   // alive, so if the Boss drags us inside the cast band nobody else backs off
   // and the standing combat stalls forever.
-  if(farOffGoal(distance,far,ctx.key)){
+  if(farOffGoal(distance,far)){
     if(now-orbit.lastAt<ma.intervalMs)return forTimer?maLite():maStatus(scope);
     spots.holding=false;
     const angle=Math.atan2(ctx.a.y-ctx.b.y,ctx.a.x-ctx.b.x);

@@ -3,8 +3,7 @@
  * wider while correcting, but every movement waypoint/settle condition is
  * the single 305 point, never 309/310 or a band. Keeper correction
  * tolerance widened to 25 by c747e5026 (TQ move once): goal stays 305,
- * keeper only re-moves when |d-305|>25. Abigail 2026-12-26 move-once latch:
- * arrive within 10, stand cast, re-move only <280 or >320 / target-map change. */
+ * keeper only re-moves when |d-305|>25. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -33,7 +32,7 @@ test('single source is exactly 305 for all three far rings', () => {
 
 test('orbit standstill falls through to hard standoff when off goal', () => {
   assert.match(pacing, /const FAR_RING_GOAL=305;/);
-  assert.match(pacing, /const offBand=farOffGoal\(distance,far,ctx\.key\);/);
+  assert.match(pacing, /const offBand=farOffGoal\(distance,far\);/);
   assert.doesNotMatch(pacing, /FAR_RING_SLACK/);
   assert.match(pacing, /if\(!offBand\|\|maCenterTap\(\)\)/);
   // standoff waypoint arms recovery window so guards whitelist it
@@ -43,12 +42,10 @@ test('orbit standstill falls through to hard standoff when off goal', () => {
 });
 
 test('keeper corrects both sides of 305 outside 25 tolerance (TQ move once)', () => {
-  assert.match(keeper, /farDistance:305,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000/);
-  assert.match(keeper, /function ringLatched\(target,d,hold\)/);
-  assert.match(keeper, /d<hold-C\.latchIn\|\|d>hold\+C\.latchOut/);
-  assert.match(keeper, /ring_latched_cast/);
+  assert.match(keeper, /farDistance:305,farTolerance:25/);
+  assert.match(keeper, /if\(absNum\(d-hold\)>C\.farTolerance\)\{/);
   assert.doesNotMatch(keeper, /d<hold-5|d<hold-2|d>hold\+5/);
-  assert.match(keeper, /ringRecoveryFixAt\|\|0\)>3000/);
+  assert.match(keeper, /ringRecoveryFixAt\|\|0\)>700/);
   assert.match(keeper, /too_close_waiting_recovery/);
   assert.match(keeper, /too_far_waiting_recovery/);
   // Recovery guard whitelists only the exact 305-radius waypoint.
@@ -59,7 +56,7 @@ test('keeper corrects both sides of 305 outside 25 tolerance (TQ move once)', ()
 test('08 recovery issues waypoint on first off-band tick, nudge armed', () => {
   assert.match(range, /const firstRecovery=ST\.ringRecoveryAt==null;/);
   assert.match(range, /if\(!stalled&&!firstRecovery\)/);
-  assert.match(range, /const nudge=!ringLatched\(d,goal\)&&Math\.abs\(d-goal\)>10&&nowMs\(\)-ST\.lastMove>=3000;/);
+  assert.match(range, /const nudge=!atFarGoal\(d,goal\)&&nowMs\(\)-ST\.lastMove>=700;/);
   assert.match(range, /beginRingRecovery\?\.\(\);\s*\n\s*ST\.ownMove=true;\s*\n\s*try\{r\.m\.stop\?\.\(\);r\.m\.moveTo\(x,y\)/);
 });
 
@@ -74,7 +71,7 @@ test('armed recovery window cannot circular-wait the orbit forever', () => {
 });
 
 test('keeper self-moves radially when off 305 and nobody else did', () => {
-  assert.match(keeper, /if\(ringLatched\(target,d,hold\)\)\{S\.offBandSince=0;S\.reason='ring_latched_cast';return false;\}/);
+  assert.match(keeper, /if\(absNum\(d-hold\)<=C\.farTolerance\)\{S\.offBandSince=0;return false;\}/);
   assert.match(keeper, /if\(centreTapActive&&offBandAge<5000\)return false;/);
   assert.match(keeper, /if\(offBandAge<700\|\|nowMs\(\)-numOf\(S\.lastMoveAt\|\|0\)<C\.minMoveMs\)return false;/);
   assert.match(keeper, /ring_self_recovery_too_close/);
@@ -108,7 +105,7 @@ test('08 cast band never settles movement off 305', () => {
   assert.match(range, /if\(goal<CFG\.min\)/);
   assert.doesNotMatch(range, /if\(goal<=CFG\.min\)/);
   // atPosition/cast acceptance cannot short-circuit correction at 306..310.
-  assert.match(range, /atPosition\(r\)&&!\(tqStandStill\(\)&&!atFarGoal\(d,goal\)&&!ringLatched\(d,goal\)\)/);
+  assert.match(range, /atPosition\(r\)&&!\(tqStandStill\(\)&&!atFarGoal\(d,goal\)\)/);
   assert.match(range, /radial_inward_nudge/);
   // Centre-tap exit and watchdog recovery complete at settle, not cast band.
   assert.match(range, /const inBand=atFarGoal\(d,goal\);/);

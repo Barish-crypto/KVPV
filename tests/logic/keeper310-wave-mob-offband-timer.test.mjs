@@ -102,10 +102,9 @@ test('wave-mob off-band timer matures across 250ms ticks and path is not cancell
   assert.equal(running, true);
   assert.equal(moves.length, 1, 'minMoveMs throttle still respected');
 
-  // Move-once latch spacing: no re-issue before minMoveMs 3000.
+  // Next mature gate re-issues (stopping the stale path inside
+  // tryRingSelfMove only, immediately before the fresh waypoint).
   st = tick(500);
-  assert.equal(moves.length, 1, 'no re-move inside 3000ms latch spacing');
-  st = tick(2000);
   assert.equal(moves.length, 2);
   assert.equal(stops, 1);
 

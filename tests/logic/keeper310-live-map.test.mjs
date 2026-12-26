@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/09-range-keeper310.mjs', import.meta.url), 'utf8');
 test('keeper liveMapId helper', () => {
-  assert.equal((src.match(/liveMapId\(/g) || []).length, 2);
+  assert.equal((src.match(/liveMapId\(/g) || []).length, 1);
 });

@@ -49,7 +49,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,old=__getKVPV0();old?.stop?.('reload');
 let actor=String(W.__KVPV_OWN_ACTOR_ID??'');
-const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,wasDead:false,lastDeath:null,deathCandidateAt:0,lastMap:null,mapChangedAt:0,ringLatchTarget:null,ringLatchMap:null,ringLatchHolds:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
+const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,wasDead:false,lastDeath:null,deathCandidateAt:0,lastMap:null,mapChangedAt:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const BASIC_IDS=Object.freeze(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]),CRYSTAL_MAP=2992,CRYSTAL_SCENE=35;
 const G={combat:null,wrapper:null,descriptor:null,chain:false};
 const own=__captureESMFunction((__esmLocal1=(()=>{const live=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
@@ -155,12 +155,7 @@ function tick(){try{
  const a=pos(role),b=pos(target);if(!a||!b){S.reason='waiting_positions';return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
  if(d<1){S.reason='overlap';return;}
- // Move-once latch (Abigail 2026-12-26): arrive 310±10 -> stand cast;
- // re-move only on large drift (<285 or >325) or target/map change.
- if(Math.abs(d-310)<=10){S.ringLatchTarget=target;S.ringLatchMap=curMap;}
- const ringLatched=S.ringLatchTarget===target&&S.ringLatchMap===curMap&&d>=285&&d<=325;
- if(ringLatched)S.ringLatchHolds++;
- if(!ringLatched&&Math.abs(d-310)>10&&!(W.KVPV_MOVE_ATTACK?.standStill?.()===true&&d>=295)){
+ if(Math.abs(d-310)>5&&!(W.KVPV_MOVE_ATTACK?.standStill?.()===true&&d>=295)){
   const standStill=W.KVPV_MOVE_ATTACK?.standStill?.()===true;
   // Thiên Quan stand-still policy: never issue a recovery moveTo here.
   // Live 2026-12-23: keeper holds exactly 305 (d=304) but this controller
@@ -174,7 +169,7 @@ function tick(){try{
   if(W.KVPV?.core?.scene?.combat?.claim?.('84-basic310-universal',50,'movement')!==true){S.reason='movement_dispatch_wait';return;}
   // The active orbit owns the ring path; let it walk the character back in.
   if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
-  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMoveAt>=3000&&mover.running?.()!==true){
+  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMoveAt>=800&&mover.running?.()!==true){
    const x=b.x+(a.x-b.x)*310/d,y=b.y+(a.y-b.y)*310/d;
    if(Number.isFinite(x)&&Number.isFinite(y)){mover.moveTo(x,y);S.moves++;S.lastMoveAt=Date.now();}
   }
