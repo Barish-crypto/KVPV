@@ -79,13 +79,13 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualDirectNext:false,manualChallengeNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
-    loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,pendingEntryMap:0,entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},flip:{last:null,times:[],until:0,trips:0},
+    loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,pendingEntryMap:0,pendingEntryKind:'',entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},flip:{last:null,times:[],until:0,trips:0},
     autoLatch:{key:'',since:0,at:0,clears:0},tqStall:{key:'',bestHp:null,progressAt:0,at:0,recovers:0,softAt:0,castRecovers:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -546,13 +546,14 @@ export function initialize(){
   // 00-thienquan-scope entry_press proof requires current!==FROM, so
   // a refused press standing on its origin map can never read inside
   // (live 2026-12-26 10:14 overlay/scene dien dao qua lai).
-  function setEntryPending(scope){
+  function setEntryPending(scope,kind='challenge'){
     autoVuot.loop.pendingEntryAt=Date.now();
+    autoVuot.loop.pendingEntryKind=kind;
     autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
     W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
     W.__KVPV_TQ_ENTRY_PENDING_FROM=autoVuot.loop.pendingEntryMap;}
   function clearEntryPending(){
-    autoVuot.loop.pendingEntryAt=0;
+    autoVuot.loop.pendingEntryAt=0;autoVuot.loop.pendingEntryKind='';
     W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;
     W.__KVPV_TQ_ENTRY_PENDING_FROM=0;}
   // Inside-flip circuit breaker: verified-inside flipping >=4 times in
@@ -570,7 +571,7 @@ export function initialize(){
         autoVuot.loop.entryBackoffUntil=Math.max(autoVuot.loop.entryBackoffUntil,F.until);
         clearEntryPending();
         autoVuot.manualForceUntil=0;publishManualForce();
-        autoVuot.manualRetryExitFirst=false;autoVuot.manualDirectNext=false;
+        autoVuot.manualRetryExitFirst=false;autoVuot.manualDirectNext=false;autoVuot.manualChallengeNext=false;
         autoVuot.manualGiveUpReason='tq_inside_flip_guard_backoff';
         autoVuot.lastReason='tq_inside_flip_guard_backoff';
         try{console?.warn?.('[KVPV TQ] inside flip guard: entry/exit paused 60s');}catch(_){}}}
@@ -605,6 +606,7 @@ export function initialize(){
     // Preserve the named reject cond: exit-first/direct routing in
     // the same tick overwrites lastReason/lastDeny, and the live
     // give-up was the only place still_foreign ever surfaced.
+    const pendingKind=autoVuot.loop.pendingEntryKind;
     clearEntryPending();
     autoVuot.entryArmed=false;
     if(Date.now()>=autoVuot.manualForceUntil){
@@ -644,7 +646,31 @@ export function initialize(){
       // instead, whatever the cond prefix; bounded by attempts<3 and
       // the per-window re-arm cap in manualExitFirst.
       const onFutile=cur>0&&autoVuot.manualExit.futileMap===cur;
-      if((cond==='no_verified_entry'||
+      // Live 2026-12-26 10:40-10:42 build b947dccc8d63: att 1 exit 3
+      // direct 1/0 futile 2997, direct_entry_sent:2011:1:
+      // from_futile_stage:2997, landing 2997/common/135, give-up
+      // landed_stage_unverified:2997/t35/from2997. Direct sent FROM
+      // the futile stage map itself: FROM===current, so entry_press
+      // proof (real transition, or stack consumed) can never fire
+      // for a silently refused direct -- proof is correct, the actor
+      // is not inside. The bug is routing: this reject re-armed the
+      // same direct (manualDirectTried reset on stage-cycle), so
+      // attempts burned direct->direct->direct and the Tu Vuot
+      // challenge press was never tried. Alternate entry kinds on
+      // futile/stage-cycle: direct reject -> challenge press from
+      // the futile map, challenge reject -> direct, att bound 3.
+      if(pendingKind==='direct'&&(stageCycleMap(cur)||onFutile)&&
+         (cond.startsWith('landed_stage_unverified')||
+          cond==='no_verified_entry'||
+          cond.startsWith('still_foreign_instance')||onFutile)){
+        autoVuot.manualExit.futileMap=cur;
+        autoVuot.manualExit.awaitingSince=0;
+        autoVuot.manualRetryExitFirst=false;
+        autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
+        autoVuot.manualChallengeNext=true;
+        autoVuot.lastReason='manual_tq_press_rejected:'+cond+
+          '_retry_challenge_entry:'+cur;
+      }else if((cond==='no_verified_entry'||
           cond.startsWith('still_foreign_instance')||
           cond.startsWith('landed_stage_unverified')||onFutile)&&
          (!autoVuot.manualDirectTried||stageCycleMap(cur)||onFutile)){
@@ -655,7 +681,7 @@ export function initialize(){
           autoVuot.manualDirectResets=0;
           autoVuot.manualDirectRejects=0;}
         autoVuot.manualRetryExitFirst=false;
-        autoVuot.manualDirectNext=true;
+        autoVuot.manualDirectNext=true;autoVuot.manualChallengeNext=false;
         autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_direct_entry:'+cur;
       }else if(trueCommon()&&cur&&autoVuot.manualExit.futileMap===cur){
         autoVuot.manualRetryExitFirst=false;
@@ -666,6 +692,7 @@ export function initialize(){
       }
     }else{
       autoVuot.manualForceUntil=0;publishManualForce();
+      autoVuot.manualChallengeNext=false;autoVuot.manualDirectNext=false;
       // No immediate auto re-press after manual give-up.
       autoVuot.loop.entryBackoffUntil=Date.now()+120000;
       autoVuot.manualGiveUpReason='manual_tq_press_rejected:'+cond+'_give_up'+
@@ -741,7 +768,7 @@ export function initialize(){
     const cur=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;
     // Direct armed from a futile stage map owns the tick: exit here
     // already proved it does not move the map (live 08:42 below).
-    if(autoVuot.manualDirectNext&&cur&&ex.futileMap===cur)return false;
+    if((autoVuot.manualDirectNext||autoVuot.manualChallengeNext)&&cur&&ex.futileMap===cur)return false;
     // Live 2026-12-26 10:05 build 8f96e689a185: direct from futile
     // 2997 rejected/false-exhausted, retryExitFirst then exited the
     // same futile map again (awaiting_map_change:2997, exit 6) into
@@ -901,7 +928,7 @@ export function initialize(){
     // Press only from verified common/non-mission. A manual press
     // inside a foreign instance is refused silently by the client;
     // route back through exit-first instead of sending it.
-    if(manualForce&&!trueCommon(scope)&&!autoVuot.manualDirectNext){
+    if(manualForce&&!trueCommon(scope)&&!autoVuot.manualDirectNext&&!autoVuot.manualChallengeNext){
       autoVuot.manualRetryExitFirst=true;
       autoVuot.lastReason='manual_tq_press_rejected:not_true_common:'+
         liveMapId(scope)+'/t'+mapType(liveMapId(scope));
@@ -1028,7 +1055,7 @@ export function initialize(){
               'manual_tq_force_entry_press_sent:native_denied_direct:'+
               autoVuot.manualDirectArgs,true)){
             autoVuot.manualForceAttempts++;autoVuot.loop.enters++;
-            setEntryPending(scope);autoVuot.loop.lastAt=Date.now();
+            setEntryPending(scope,'challenge');autoVuot.loop.lastAt=Date.now();
             return true;}
           autoVuot.manualDirectRejects++;
           directRejectExhausted(futileStage);
@@ -1059,15 +1086,19 @@ export function initialize(){
       // not resurrect awaiting_map_change after it (live 10:05).
       autoVuot.manualExit.awaitingSince=0;
       autoVuot.manualDirectEntries++;autoVuot.manualForceAttempts++;
-      autoVuot.loop.enters++;setEntryPending(scope);
+      autoVuot.loop.enters++;setEntryPending(scope,'direct');
       autoVuot.loop.lastAt=Date.now();
       autoVuot.lastReason='manual_tq_direct_entry_sent:'+autoVuot.manualDirectArgs+
         (futileStage?':from_futile_stage:'+liveMapId(scope):'');
       return true;
     }
-    if(!pressStageAuto(gate.m,gate.scene,'entries',manualForce?'manual_tq_force_entry_press_sent':'entry_pressed',true))return false;
+    const challengeRetry=manualForce&&autoVuot.manualChallengeNext===true;
+    if(!pressStageAuto(gate.m,gate.scene,'entries',challengeRetry?
+        'manual_tq_force_entry_press_sent:direct_rejected_challenge:'+liveMapId(scope):
+        manualForce?'manual_tq_force_entry_press_sent':'entry_pressed',true))return false;
     if(manualForce)autoVuot.manualForceAttempts++;
-    autoVuot.loop.enters++;setEntryPending(scope);autoVuot.loop.lastAt=Date.now();
+    autoVuot.manualChallengeNext=false;
+    autoVuot.loop.enters++;setEntryPending(scope,'challenge');autoVuot.loop.lastAt=Date.now();
     return true;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
@@ -1484,7 +1515,7 @@ export function initialize(){
         }else{
           autoVuot.manualForceUntil=Date.now()+120000;
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
-          autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=false;
+          autoVuot.manualDirectNext=false;autoVuot.manualChallengeNext=false;autoVuot.manualDirectTried=false;
           autoVuot.manualDirectEntries=0;autoVuot.manualDirectRejects=0;autoVuot.manualDirectRearms=0;autoVuot.manualDirectLastAt=0;
           autoVuot.manualDirectArgs='';autoVuot.manualDirectRefreshed=false;
           autoVuot.manualDirectResets=0;autoVuot.manualEntryResetAt=0;
@@ -1537,6 +1568,8 @@ export function initialize(){
           panelLockIds:W.__KVPV_PANEL_LOCK_IDS??null,
           retryExitFirst:autoVuot.manualRetryExitFirst===true,
           directNext:autoVuot.manualDirectNext===true,
+          challengeNext:autoVuot.manualChallengeNext===true,
+          pendingKind:autoVuot.loop.pendingEntryKind||null,
           directEntries:autoVuot.manualDirectEntries,
           directRejects:autoVuot.manualDirectRejects,
           directRearms:autoVuot.manualDirectRearms,
