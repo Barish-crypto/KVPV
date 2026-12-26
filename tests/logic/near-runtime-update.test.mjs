@@ -1,7 +1,7 @@
 import test from 'node:test';import assert from 'node:assert/strict';import fs from 'node:fs';
 const read=p=>fs.readFileSync(new URL('../../'+p,import.meta.url),'utf8');
 test('near-runtime update cadence',()=>{
- assert.match(read('edge-addon/native/host.cjs'),/setInterval\(checkGit,30000\);setTimeout\(checkGit,5000\)/);
+ assert.match(read('edge-addon/native/host.cjs'),/setInterval\(checkGit,10000\);setTimeout\(checkGit,2000\)/);
  assert.match(read('live/git-autoupdate.cjs'),/KVPV_UPDATE_FULL_TEST==='1'/);
  assert.match(read('edge-addon/background.js'),/sinceReload<10000/);
 });
@@ -12,7 +12,7 @@ test('git-sync poller uses the same fast gate, not the full suite per SHA',()=>{
  // quarantined pushed builds before they reached the tab (2026-12-26).
  assert.equal((s.match(/KVPV_UPDATE_FULL_TEST==='1'/g)||[]).length,2);
  assert.match(s,/readArtifact\(scratch\)/);
- assert.match(s,/KVPV_GIT_SYNC_MS\)\|\|30000/);
+ assert.match(s,/KVPV_GIT_SYNC_MS\)\|\|10000/);
 });
 test('stale updater processes restart themselves after a merge',()=>{
  const s=read('git-sync/auto-pull.cjs');
@@ -36,7 +36,7 @@ test('quarantine is bounded cooldown, not permanent (live 09:01 build stuck)', a
   const sha = 'a'.repeat(40), t0 = Date.parse('2026-12-26T02:01:00Z');
   const failed = n => ({ sha, reason: 'build: timeout', failures: n,
     at: new Date(t0).toISOString() });
-  assert.equal(quarantineDecision({ remoteHead: sha, failed: failed(1), now: t0 + 60000 }).quarantined, true,
+  assert.equal(quarantineDecision({ remoteHead: sha, failed: failed(1), now: t0 + 30000 }).quarantined, true,
     'fresh failure still quarantined');
   const retry = quarantineDecision({ remoteHead: sha, failed: failed(1), now: t0 + QUARANTINE_RETRY_MS });
   assert.equal(retry.quarantined, false, 'transient gate failure retries after cooldown, no DUYET by hand');
@@ -52,5 +52,27 @@ test('scratch gate build uses warm cargo target, fetch bounded', () => {
   assert.match(read('build.cjs'), /KVPV_CARGO_TARGET_DIR/);
   assert.match(read('build.cjs'), /timeout:150000/, 'cargo spawn bounded');
   assert.match(read('live/git-autoupdate.cjs'), /fetch','--no-tags','origin','main'\],root,45000/);
-  assert.match(read('live/update-approval.cjs'), /10 \* 60 \* 1000/, 'update.lock stale 10min not 30');
+  assert.match(read('live/update-approval.cjs'), /5 \* 60 \* 1000/, 'update.lock stale 5min with heartbeat');
+});
+
+test('update stuck >4min round: cargo skip, 60s cooldown, lock heartbeats, fast retry', async () => {
+  const { createRequire } = await import('node:module');
+  const { QUARANTINE_RETRY_MS } =
+    createRequire(import.meta.url)('../../live/update-approval.cjs');
+  assert.equal(QUARANTINE_RETRY_MS, 60000, 'single transient gate failure costs 60s, not 5min');
+  const build = read('build.cjs');
+  assert.match(build, /kvpv-rust-inputs\.sha256/, 'cargo skipped when rust inputs unchanged');
+  assert.match(build, /rustStamp!==rustInputsHash/, 'rust change still runs cargo');
+  assert.match(build, /5\*60\*1000/, 'build.lock orphaned/PID-reused steal after 5min');
+  const approval = read('live/update-approval.cjs');
+  assert.match(approval, /function touchUpdateLock/, 'update.lock heartbeat exported');
+  assert.match(read('live/git-autoupdate.cjs'), /setInterval\(\(\)=>touchUpdateLock\(root\),30000\)/);
+  assert.match(read('live/git-autoupdate.cjs'), /retryAt:quarantine\.retryAt/);
+  const pull = read('git-sync/auto-pull.cjs');
+  assert.match(pull, /holdingUpdateLock/, 'auto-pull heartbeats only its own lock');
+  assert.match(pull, /10\*60\*1000/, 'instance pid lock stale by heartbeat mtime, not 24h age');
+  const host = read('edge-addon/native/host.cjs');
+  assert.match(host, /scheduleGitRetry\(3000\)/, 'busy lock retries in 3s, not next poll');
+  assert.match(host, /r\.retryAt-Date\.now\(\)\+250/, 'quarantine retry scheduled at cooldown end');
+  assert.match(read('live/verify.cjs'), /5\*60\*1000/, 'verify.lock stale 5min');
 });

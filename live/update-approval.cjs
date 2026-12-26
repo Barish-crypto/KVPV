@@ -163,7 +163,7 @@ function recordFailedUpdate(root, { sha, reason }) {
     reason: String(reason || 'verify_failed').slice(0, 500),
     at: new Date().toISOString(),
     failures: previous && previous.sha === clean ? previous.failures + 1 : 1,
-    retry: 'Run DUYET_CAP_NHAT.bat to explicitly re-approve this commit; it will not be retried automatically.'
+    retry: 'Retried automatically after the 60s quarantine cooldown (bounded attempts); DUYET_CAP_NHAT.bat re-approves explicitly.'
   };
   try {
     fs.mkdirSync(stateDir(root), { recursive: true });
@@ -183,11 +183,14 @@ function clearFailedUpdate(root) {
 // failure (scratch cargo cold-compile timeout / build lock / network)
 // quarantined that SHA forever: no retry until DUYET_CAP_NHAT.bat by
 // hand, exactly the manual step Abigail banned. Quarantine is now a
-// bounded cooldown: retry after 5 min, hard-stop only after 5 failed
+// bounded cooldown: retry after 60 s, hard-stop only after 5 failed
 // attempts of the same SHA (a genuinely broken build still stops;
 // pre-merge gate failures never merged, post-merge failures rolled
-// back, so a bounded retry cannot leave broken code as HEAD).
-const QUARANTINE_RETRY_MS = 5 * 60 * 1000;
+// back, so a bounded retry cannot leave broken code as HEAD). The
+// first cooldown was 5 min; live 2026-12-26 09:48 build
+// 0a874ebb609a was still not in the tab at 09:52, so a single
+// transient gate failure must not cost 5 minutes of near-runtime.
+const QUARANTINE_RETRY_MS = 60 * 1000;
 const QUARANTINE_MAX_FAILURES = 5;
 function quarantineDecision({ remoteHead, failed, now = Date.now() }) {
   if (failed && shaMatches(failed.sha, remoteHead)) {
@@ -264,17 +267,31 @@ function acquireUpdateLock(root) {
         old = Number(parts[0]); startedAt = Number(parts[1]) || 0;
       } catch (_) {}
       if (old === process.pid) return () => {};
-      // An update cycle is bounded to minutes (fetch 45s + scratch
-      // build 180s + verify 240s worst case); a lock older than 10 min
-      // is orphaned (killed holder or reused PID -- Windows reuses PIDs
-      // fast, so pidAlive alone kept a dead holder 'alive' for the old
-      // 30 min stale window, live 2026-12-26 build stuck 16+ min).
-      const stale = startedAt > 0 && (Date.now() - startedAt > 10 * 60 * 1000 || startedAt - Date.now() > 10 * 60 * 1000);
+      // Holders heartbeat the lock mtime (touchUpdateLock: host every
+      // 30 s, auto-pull at every stage), and the longest single
+      // blocking step is the 180 s gate build, so a lock untouched
+      // for 5 min is orphaned (killed holder or reused PID -- Windows
+      // reuses PIDs fast, so pidAlive alone kept a dead holder
+      // 'alive' for the old 30 min, then 10 min, stale window; live
+      // 2026-12-26 builds stuck 16+ min and again >4 min).
+      let mtimeMs = 0;
+      try { mtimeMs = fs.statSync(lock).mtimeMs; } catch (_) {}
+      const touchedAt = Math.max(startedAt, mtimeMs);
+      const stale = touchedAt > 0 && (Date.now() - touchedAt > 5 * 60 * 1000 || touchedAt - Date.now() > 5 * 60 * 1000);
       if (pidAlive(old) && !stale) return null;
       try { fs.unlinkSync(lock); } catch (_) { return null; }
     }
   }
   return null;
+}
+
+// Heartbeat for the shared update lock: only the holder may call this
+// (touching another updater's lock would keep a dead lock alive).
+function touchUpdateLock(root) {
+  try {
+    const now = new Date();
+    fs.utimesSync(path.join(stateDir(root), 'update.lock'), now, now);
+  } catch (_) {}
 }
 
 // Rollback after a failed verify is only safe when HEAD is still exactly the
@@ -303,5 +320,6 @@ module.exports = { APPROVAL_TTL_MS, QUARANTINE_RETRY_MS, QUARANTINE_MAX_FAILURES
   consumeApproval,
   readSyncState,
   acquireUpdateLock,
+  touchUpdateLock,
   rollbackDecision
 };

@@ -149,7 +149,7 @@ test('round4: sync-press shock reduction', () => {
 
 test('round5: autoupdate execFile callback not eaten by comment', () => {
   const src = read('live/git-autoupdate.cjs');
-  assert.match(src, /NODE_PATH:path\.join\(root,'node_modules'\)\}\},\(error,stdout,stderr\)=>/);
+  assert.match(src, /NODE_PATH:path\.join\(root,'node_modules'\),KVPV_CARGO_TARGET_DIR:path\.join\(root,'rust-core','target'\)\}\},\(error,stdout,stderr\)=>/);
   assert.doesNotMatch(src, /root\(error,stdout,stderr\)/);
 });
 

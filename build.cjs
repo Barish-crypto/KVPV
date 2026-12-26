@@ -19,17 +19,30 @@ if(fs.existsSync(path.join(root,'.kvpv-live','maintenance.lock'))&&process.env.K
 
 fs.mkdirSync(liveDir,{recursive:true});
 function acquireBuildLock(){
+  const mine=process.pid+'@'+Date.now();
   for(let attempt=0;attempt<2;attempt++){
     let fd;
     try{
       fd=fs.openSync(buildLock,'wx');
-      fs.writeFileSync(fd,String(process.pid));
+      fs.writeFileSync(fd,mine);
       fs.closeSync(fd);
-      return;
+      return mine;
     }catch(error){
       if(fd!==undefined)try{fs.closeSync(fd);}catch{}
       if(error.code!=='EEXIST')throw error;
-      const owner=Number(fs.readFileSync(buildLock,'utf8'));
+      let raw='',mtimeMs=0;
+      try{raw=fs.readFileSync(buildLock,'utf8').trim();mtimeMs=fs.statSync(buildLock).mtimeMs;}catch(_){}
+      const parts=raw.split('@');
+      const owner=Number(parts[0]);
+      const startedAt=Number(parts[1])||mtimeMs;
+      // A build is bounded by the 180s gate timeout; a lock older than
+      // 5 min is orphaned (holder SIGKILLed on timeout so the exit
+      // handler never ran, or the PID was reused by an unrelated
+      // process on Windows). Without this every later build threw
+      // 'Another build is already running' and the SHA quarantined
+      // (live 2026-12-26 build stuck >4 min in the tab).
+      const stale=startedAt>0&&(Date.now()-startedAt>5*60*1000||startedAt-Date.now()>5*60*1000);
+      if(stale){try{fs.unlinkSync(buildLock);continue;}catch(_){}}
       if(!Number.isSafeInteger(owner)||owner<=0)throw Error('Build lock exists with an invalid owner; inspect '+buildLock);
       try{process.kill(owner,0);}
       catch(ownerError){
@@ -44,9 +57,9 @@ function acquireBuildLock(){
   }
   throw Error('Could not acquire build lock: '+buildLock);
 }
-acquireBuildLock();
+const buildLockOwner=acquireBuildLock();
 process.once('exit',()=>{
-  try{if(fs.readFileSync(buildLock,'utf8')===String(process.pid))fs.unlinkSync(buildLock);}catch{}
+  try{if(fs.readFileSync(buildLock,'utf8').trim()===buildLockOwner)fs.unlinkSync(buildLock);}catch{}
 });
 
 function writeArtifactsAtomically(artifacts){
@@ -154,9 +167,32 @@ delete cargoEnv.CARGO_BUILD_LOCKED;
 // Updaters pass a shared warm target dir under the real root's
 // .kvpv-live; cargo's own target lock serializes concurrent builds.
 const cargoTargetDir=process.env.KVPV_CARGO_TARGET_DIR||path.join(rustDir,'target');
-const rustBuild=spawnSync(cargoCommand,['build','--manifest-path',path.join(rustDir,'Cargo.toml'),'--target','wasm32-unknown-unknown','--release','--offline','--target-dir',cargoTargetDir],{cwd:rustDir,encoding:'utf8',env:cargoEnv,timeout:150000});
-if(rustBuild.error)throw Error('Rust/WASM build failed: '+rustBuild.error.message);
-if(rustBuild.status!==0)throw Error('Rust/WASM build failed:\n'+(rustBuild.stderr||rustBuild.stdout||'cargo exited '+rustBuild.status));
+// Skip cargo entirely when the rust inputs are unchanged and the wasm
+// from the last successful cargo run is still in the (shared warm)
+// target dir. Every update gate ran cargo even for JS-only pushes:
+// scratch gate + root verify contended on cargo's target lock, one
+// waited past the 150s spawn timeout, the gate failed and the SHA
+// quarantined -- pushed build never reached the tab (live 2026-12-26
+// 09:48 build 0a874ebb609a still not in tab at 09:52). The stamp is
+// the hash of exactly the rust inputs; any rust change re-runs cargo.
+const rustInputsHash=(()=>{const h=crypto.createHash('sha256');
+  for(const f of [path.join(rustDir,'Cargo.toml'),path.join(rustDir,'Cargo.lock'),
+      path.join(root,'rust-toolchain.toml'),path.join(rustDir,'src','lib.rs')]){
+    h.update(path.basename(f)+'\0');
+    try{h.update(fs.readFileSync(f,'utf8').replace(/\r\n?/g,'\n'));}catch(_){h.update('missing');}
+    h.update('\0');
+  }
+  return h.digest('hex');})();
+const rustStampFile=path.join(cargoTargetDir,'kvpv-rust-inputs.sha256');
+const rustWasmFile=path.join(cargoTargetDir,'wasm32-unknown-unknown','release','kvpv_rust_core.wasm');
+let rustStamp='';
+try{rustStamp=fs.readFileSync(rustStampFile,'utf8').trim();}catch(_){}
+if(rustStamp!==rustInputsHash||!fs.existsSync(rustWasmFile)){
+  const rustBuild=spawnSync(cargoCommand,['build','--manifest-path',path.join(rustDir,'Cargo.toml'),'--target','wasm32-unknown-unknown','--release','--offline','--target-dir',cargoTargetDir],{cwd:rustDir,encoding:'utf8',env:cargoEnv,timeout:150000});
+  if(rustBuild.error)throw Error('Rust/WASM build failed: '+rustBuild.error.message);
+  if(rustBuild.status!==0)throw Error('Rust/WASM build failed:\n'+(rustBuild.stderr||rustBuild.stdout||'cargo exited '+rustBuild.status));
+  try{fs.mkdirSync(cargoTargetDir,{recursive:true});fs.writeFileSync(rustStampFile,rustInputsHash+'\n');}catch(_){}
+}
 
 const rustWasm=fs.readFileSync(path.join(cargoTargetDir,'wasm32-unknown-unknown','release','kvpv_rust_core.wasm'));
 const rustCoreHash=crypto.createHash('sha256').update(rustWasm).digest('hex');

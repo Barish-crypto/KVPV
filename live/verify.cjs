@@ -32,7 +32,7 @@ async function main(){
   catch(e){if(e.code!=='EEXIST')throw e;
 
    try{const raw=fs.readFileSync(lock,'utf8');let pid=Number(raw),startedAt=0;try{const j=JSON.parse(raw);pid=Number(j.pid);startedAt=Number(j.startedAt)||0;}catch(_){}
-    const stale=startedAt>0&&Date.now()-startedAt>10*60*1000;
+    const stale=startedAt>0&&Date.now()-startedAt>5*60*1000; // verify deadline is 240s; older lock is orphaned/PID-reused
     if(stale)fs.unlinkSync(lock);
     else if(Number.isSafeInteger(pid)&&pid>0){try{process.kill(pid,0);}catch(error){if(error.code==='ESRCH')fs.unlinkSync(lock);}}}catch(_){}
 

@@ -12,13 +12,15 @@ const processLock=path.join(stateDir,'git-auto-sync.pid');
 const maintenance=path.join(stateDir,'maintenance.lock');
 const statusFile=path.join(stateDir,'git-auto-sync-status.json');
 const logFile=path.join(stateDir,'git-auto-sync.log');
-const intervalMs=Number(process.env.KVPV_GIT_SYNC_MS)||30000; // near-runtime (Abigail 2026-12-25), same cadence as the native host
+const intervalMs=Number(process.env.KVPV_GIT_SYNC_MS)||10000; // near-runtime (Abigail 2026-12-25), same cadence as the native host
 const {blockingTrackedChanges}=require('./generated-changes.cjs');
 const {readArtifact}=require('../live/project.cjs');
-const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,rollbackDecision,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval,readAutoOptIn,readSyncState}=require('../live/update-approval.cjs');
+const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,touchUpdateLock,rollbackDecision,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval,readAutoOptIn,readSyncState}=require('../live/update-approval.cjs');
 const {buildOpsStatus,maintenanceLockDecision}=require('../live/ops-state.cjs');
 fs.mkdirSync(stateDir,{recursive:true});
+let holdingUpdateLock=false;
 function writeStatus(status,detail=''){
+ if(holdingUpdateLock)touchUpdateLock(root);
  const data={at:new Date().toISOString(),status,detail:String(detail).slice(0,1000)};
  try{fs.writeFileSync(statusFile+'.tmp',JSON.stringify(data,null,2)+'\n');fs.renameSync(statusFile+'.tmp',statusFile);}catch(_){}
  try{
@@ -51,7 +53,11 @@ function pidAlive(pid){if(!Number.isSafeInteger(pid)||pid<1)return false;try{pro
 function acquireInstance(){
  try{const fd=fs.openSync(processLock,'wx');fs.writeFileSync(fd,process.pid+'@'+Date.now());fs.closeSync(fd);return true;}
  catch(e){if(e.code!=='EEXIST')throw e;
-  try{const parts=fs.readFileSync(processLock,'utf8').trim().split('@');const old=/^[1-9]\d*$/.test(parts[0])?Number(parts[0]):NaN;const stale=Number(parts[1])>0&&Date.now()-Number(parts[1])>24*60*60*1000;if(pidAlive(old)&&!stale){writeStatus('already_running',`PID ${old}`);return false;}}catch(_){}
+  // Heartbeat: the running poller touches this file every check, so
+  // an untouched lock >10 min means the holder died and its PID was
+  // reused (Windows) -- the old 24h age stale kept a dead poller
+  // 'already_running' for a day and no build ever landed.
+  try{const parts=fs.readFileSync(processLock,'utf8').trim().split('@');const old=/^[1-9]\d*$/.test(parts[0])?Number(parts[0]):NaN;const touched=Math.max(Number(parts[1])||0,fs.statSync(processLock).mtimeMs);const stale=touched>0&&Date.now()-touched>10*60*1000;if(pidAlive(old)&&!stale){writeStatus('already_running',`PID ${old}`);return false;}}catch(_){}
   try{fs.unlinkSync(processLock);}catch(_){}
   try{const fd=fs.openSync(processLock,'wx');fs.writeFileSync(fd,process.pid+'@'+Date.now());fs.closeSync(fd);return true;}catch(_){return false;}
  }
@@ -86,12 +92,14 @@ let checking=false,closed=false;
 function check(){
  if(checking||closed)return;
  restartIfSelfChanged();
+ try{const now=new Date();fs.utimesSync(processLock,now,now);}catch(_){}
  checking=true;
  let ownedMaintenance=false,releaseUpdateLock=null;
  try{
   // Shared with live/git-autoupdate.cjs: the two updaters must never race.
   releaseUpdateLock=acquireUpdateLock(root);
   if(!releaseUpdateLock){writeStatus('busy','Một updater khác đang chạy (update.lock)');return;}
+  holdingUpdateLock=true;
   if(fs.existsSync(maintenance)){
    // Orphaned maintenance lock (holder killed mid-merge) must not pause
    // updates forever: stale after 30 minutes.
@@ -129,7 +137,7 @@ function check(){
   const quarantine=checkQuarantine(root,remote);
   if(quarantine.quarantined){
     recordPending(root,{from:head,to:remote});
-    writeStatus('quarantined',`commit ${remote.slice(0,12)} đã fail ${quarantine.failures} lần (${quarantine.reason}); không tự retry, chạy DUYET_CAP_NHAT.bat để duyệt lại tường minh`);
+    writeStatus('quarantined',`commit ${remote.slice(0,12)} đã fail ${quarantine.failures} lần (${quarantine.reason}); tự retry sau cooldown 60s`);
     return;
   }
   const approval=checkApproval(root,remote);
@@ -176,7 +184,7 @@ function check(){
     const detail=String(e.stderr||e.message).slice(-800);
     recordFailedUpdate(root,{sha:remote,reason:'merge: '+detail.slice(0,400)});
     consumeApproval(root,remote);
-    writeStatus('quarantined',`${remote.slice(0,12)} merge fail, đã quarantine, không tự retry; ${detail}`);
+    writeStatus('quarantined',`${remote.slice(0,12)} merge fail, đã quarantine, tự retry sau cooldown 60s; ${detail}`);
     return;
   }
   // Release lock before verify: build.cjs explicitly refuses to run with this lock held.
@@ -206,15 +214,15 @@ function check(){
     }catch(rollbackError){detail+='; rollback lỗi: '+String(rollbackError.stderr||rollbackError.message).slice(-300);}
     recordFailedUpdate(root,{sha:remote,reason:'verify: '+detail.slice(0,400)});
     consumeApproval(root,remote);
-    writeStatus('verification_failed',`${remote.slice(0,12)}; đã quarantine, không tự retry (DUYET_CAP_NHAT.bat để duyệt lại); bản game đang chạy được giữ nguyên; ${detail}`);
+    writeStatus('verification_failed',`${remote.slice(0,12)}; đã quarantine, tự retry sau cooldown 60s; bản game đang chạy được giữ nguyên; ${detail}`);
   }
  }catch(e){writeStatus('error',String(e.stderr||e.message||e).slice(-900));}
- finally{if(ownedMaintenance){try{fs.unlinkSync(maintenance);}catch(_){}}if(releaseUpdateLock)releaseUpdateLock();checking=false;}
+ finally{if(ownedMaintenance){try{fs.unlinkSync(maintenance);}catch(_){}}holdingUpdateLock=false;if(releaseUpdateLock)releaseUpdateLock();try{const now=new Date();fs.utimesSync(processLock,now,now);}catch(_){}checking=false;}
 }
 if(!acquireInstance())process.exit(0);
 process.on('exit',release);
 process.on('SIGINT',()=>{closed=true;release();process.exit(0);});
 process.on('SIGTERM',()=>{closed=true;release();process.exit(0);});
 check();
-if(!process.argv.includes('--once'))setInterval(check,Math.max(30000,intervalMs));
+if(!process.argv.includes('--once'))setInterval(check,Math.max(10000,intervalMs));
 else release();

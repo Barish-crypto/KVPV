@@ -633,9 +633,11 @@ test('round39: update lock exclusive, stale reclaim, owner-only release', () => 
     const release2 = acquireUpdateLock(root);
     assert.equal(typeof release2, 'function');
     release2();
-    // Stale lock from a dead pid older than 30m is reclaimed.
+    // Stale lock untouched >5m (heartbeat mtime + start both old) is reclaimed.
     const dir = path.join(root, '.kvpv-live');
     fs.writeFileSync(path.join(dir, 'update.lock'), '1@' + (Date.now() - 31 * 60 * 1000));
+    const old = new Date(Date.now() - 31 * 60 * 1000);
+    fs.utimesSync(path.join(dir, 'update.lock'), old, old);
     const release3 = acquireUpdateLock(root);
     assert.equal(typeof release3, 'function');
     release3();
@@ -660,10 +662,10 @@ test('round40: quarantine counts failures, clears cleanly', () => {
 
 test('round41: host relay/heartbeat/checkGit cadence invariants', () => {
   const host = read('edge-addon/native/host.cjs');
-  assert.ok(host.includes('updateTimer=setInterval(checkGit,30000)')); // near-runtime cadence (Abigail 2026-12-25)
-  assert.ok(host.includes('setTimeout(checkGit,5000)'));
+  assert.ok(host.includes('updateTimer=setInterval(checkGit,10000)')); // near-runtime cadence (Abigail 2026-12-25/26)
+  assert.ok(host.includes('setTimeout(checkGit,2000)'));
   assert.ok(host.includes("heartbeatTimer=setInterval(()=>send({type:'heartbeat',at:Date.now()}),30000)"));
-  assert.ok(host.includes('relayDue=Date.now()-lastRelayBuildAt>=60000||disk!==lastRelayDisk'));
+  assert.ok(host.includes('relayDue=Date.now()-lastRelayBuildAt>=30000||disk!==lastRelayDisk'));
   assert.ok(host.includes('}},3000);'));
 });
 

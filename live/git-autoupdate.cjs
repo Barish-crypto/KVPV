@@ -5,7 +5,7 @@ const {execFile}=require('node:child_process');
 const root=path.resolve(__dirname,'..');
 const {readArtifact}=require('./project.cjs');
 const {maintenanceLockDecision}=require('./ops-state.cjs');
-const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval}=require('./update-approval.cjs');
+const {isExpectedRemote,checkApproval,recordPending,clearPending,acquireUpdateLock,touchUpdateLock,checkQuarantine,recordFailedUpdate,clearFailedUpdate,consumeApproval}=require('./update-approval.cjs');
 const gitCandidates=[
  process.env.KVPV_GIT_PATH,
  'git',
@@ -20,7 +20,7 @@ const gitCandidates=[
 const run=(cmd,args,cwd=root,timeout=180000)=>new Promise((resolve,reject)=>
  execFile(cmd==='git'?(gitCandidates.find(x=>x!=='git'&&fs.existsSync(x))||'git'):cmd,args,{cwd,windowsHide:true,timeout,maxBuffer:1024*1024,env:{...process.env,NODE_PATH:path.join(root,'node_modules'),KVPV_CARGO_TARGET_DIR:path.join(root,'rust-core','target')}},(error,stdout,stderr)=>
   error?reject(Error(String(stderr||error.message).slice(-700))):resolve(String(stdout).replace(/\s+$/,'')))); // no leading trim: porcelain first line starts with a space
-let inFlight=false;
+let inFlight=false,lockHeartbeat=null;
 async function update(){
  if(inFlight)return {status:'busy'};
  inFlight=true;let scratch='',added=false,releaseLock=null,approvedHead='',stage='check';
@@ -28,6 +28,7 @@ async function update(){
   // Shared with git-sync/auto-pull.cjs: the two updaters must never race.
   releaseLock=acquireUpdateLock(root);
   if(!releaseLock)return {status:'busy'};
+  lockHeartbeat=setInterval(()=>touchUpdateLock(root),30000);
   const maintenanceLock=path.join(root,'.kvpv-live','maintenance.lock');
   if(fs.existsSync(maintenanceLock)){
     let mtimeMs=0;try{mtimeMs=fs.statSync(maintenanceLock).mtimeMs;}catch(_){}
@@ -76,7 +77,7 @@ async function update(){
   const quarantine=checkQuarantine(root,remoteHead);
   if(quarantine.quarantined){
     recordPending(root,{from:local,to:remoteHead});
-    return {status:'quarantined',head:remoteHead.slice(0,12),current:local.slice(0,12),error:quarantine.reason,failures:quarantine.failures};
+    return {status:'quarantined',head:remoteHead.slice(0,12),current:local.slice(0,12),error:quarantine.reason,failures:quarantine.failures,retryAt:quarantine.retryAt||null};
   }
   const approval=checkApproval(root,remoteHead);
   if(!approval.approved){
@@ -85,7 +86,7 @@ async function update(){
   }
   approvedHead=remoteHead;stage='build';
   scratch=fs.mkdtempSync(path.join(os.tmpdir(),'kvpv-update-'));
-  await run('git',['worktree','add','--detach',scratch,remoteHead]);
+  await run('git',['worktree','add','--detach',scratch,remoteHead],root,60000);
   added=true;
   // Build and validate the disposable worktree before merging its source.
   await run(process.execPath,['build.cjs'],scratch);
@@ -109,8 +110,8 @@ async function update(){
   return {status:'updated',head:remoteHead.slice(0,12)};
  }catch(e){const message=String(e.message||e);
   // A build/verify/merge failure of an approved SHA quarantines it and
-  // consumes the approval: no 5-minute retry loop. DUYET_CAP_NHAT.bat
-  // re-approving the same SHA is the only way back.
+  // consumes the approval; quarantineDecision retries after the 60s
+  // cooldown, bounded attempts, then DUYET_CAP_NHAT.bat is the way back.
   if(approvedHead&&(stage==='build'||stage==='merge')){
     const failed=recordFailedUpdate(root,{sha:approvedHead,reason:stage+': '+message.slice(0,400)});
     consumeApproval(root,approvedHead);
@@ -118,8 +119,9 @@ async function update(){
   }
   return /spawn git ENOENT|ENOENT.*git/i.test(message)?{status:'git_not_installed',error:'Git for Windows not found; install Git or set KVPV_GIT_PATH'}:{status:'kept_current',error:message.slice(0,500)};}
  finally{
-  if(added)try{await run('git',['worktree','remove','--force',scratch]);}catch(_){}
+  if(added)try{await run('git',['worktree','remove','--force',scratch],root,60000);}catch(_){}
   if(scratch)try{fs.rmSync(scratch,{recursive:true,force:true});}catch(_){}
+  if(lockHeartbeat){clearInterval(lockHeartbeat);lockHeartbeat=null;}
   if(releaseLock)releaseLock();
   inFlight=false;
  }

@@ -107,10 +107,17 @@ function emitSyncState(force=false){
   if(!force&&signature===lastSyncSignature)return;
   lastSyncSignature=signature;send(message);writeOpsStatus();
 }
+let gitRetryTimer=null;
+function scheduleGitRetry(ms){if(gitRetryTimer)return;gitRetryTimer=setTimeout(()=>{gitRetryTimer=null;checkGit();},Math.max(1000,Math.min(70000,ms)));if(gitRetryTimer.unref)gitRetryTimer.unref();}
 function checkGit(){const startedAt=Date.now();void gitAutoUpdate().then(r=>{lastGitCheck={status:String(r.status||''),at:Date.now()};writeOpsStatus();
+  // Near-runtime: don't wait for the next poll tick when the other
+  // updater held the lock or a quarantine cooldown is about to end
+  // (live 2026-12-26 build pushed 09:48 still not in tab 09:52).
+  if(r.status==='busy')scheduleGitRetry(3000);
+  else if(r.status==='quarantined'&&r.retryAt)scheduleGitRetry(r.retryAt-Date.now()+250);
   if(r.status==='updated'){updateCycleStartAt=startedAt;lastPendingHead='';state('GitHub: updated '+r.head+'; đang build và nạp bản mới vào tab…');emitSyncState(true);build();}
   else if(r.status==='pending_approval'&&r.head!==lastPendingHead){lastPendingHead=r.head;state('GitHub: commit '+r.head+' đang chờ phê duyệt. Chạy DUYET_CAP_NHAT.bat trong thư mục KVPV để duyệt áp dụng, hoặc đặt KVPV_UPDATE_AUTO=1 nếu muốn tự động hoàn toàn.');emitSyncState(true);}
-  else if(r.status==='quarantined'){state('GitHub: commit '+r.head+' đã fail build/verify và bị quarantine (không tự retry). Chạy DUYET_CAP_NHAT.bat để duyệt lại tường minh. Lý do: '+String(r.error||'').slice(0,300));emitSyncState(true);}
+  else if(r.status==='quarantined'){state('GitHub: commit '+r.head+' đã fail build/verify, quarantine cooldown 60s rồi tự retry. Lý do: '+String(r.error||'').slice(0,300));emitSyncState(true);}
   else if(r.status==='kept_current')state('GitHub update skipped; current V1 Full retained: '+r.error);
   else if(!['current','busy'].includes(r.status))state('GitHub update chưa áp dụng ('+r.status+')'+(r.error?': '+String(r.error).slice(0,300):'')+(Array.isArray(r.files)&&r.files.length?': '+r.files.join(', ').slice(0,300):'')+'; bản đang chạy được giữ nguyên.');
   else emitSyncState();
@@ -201,7 +208,7 @@ function cleanStaleTmp(){try{for(const f of fs.readdirSync(path.join(root,'.kvpv
 function start(){cleanStaleTmp();if(active){if(current&&!building)emitFull();return;}active=true;hostStartAt=Date.now();hostBootMs=null;repairHostManifestFile();repairRegistry();repairNodePath();
 
  watchers=AUTO_REBUILD_ON_FILE_CHANGE?watchSources(root,changed):[];
- updateTimer=setInterval(checkGit,30000);setTimeout(checkGit,5000); // near-runtime: Abigail 2026-12-25 thao tác gần như phải là runtime
+ updateTimer=setInterval(checkGit,10000);setTimeout(checkGit,2000); // near-runtime: Abigail 2026-12-25 thao tác gần như phải là runtime
  relayTimer=setInterval(()=>{try{
   /* Path A (git-sync poller) merges+builds on disk without telling the host.
      Poll the disk MANIFEST: a new disk build must reach the running tab. */
@@ -209,8 +216,8 @@ function start(){cleanStaleTmp();if(active){if(current&&!building)emitFull();ret
   const disk=diskBuild();
   // Build-failure backoff: retrying a failing build every 3s spawned
   // verify forever and ate CPU. Same disk build retries at most 1/min;
-  // a changed disk build retries immediately.
-  const relayDue=Date.now()-lastRelayBuildAt>=60000||disk!==lastRelayDisk;
+  // a changed disk build retries immediately. Backoff 60s->30s:
+  const relayDue=Date.now()-lastRelayBuildAt>=30000||disk!==lastRelayDisk;
   if(disk&&current&&disk!==current.build&&!building&&relayDue){lastRelayBuildAt=Date.now();lastRelayDisk=disk;state('Phát hiện bản mới trên đĩa '+disk+'; đang nạp vào tab…');build();}
   else if(!current&&!building&&relayDue){lastRelayBuildAt=Date.now();lastRelayDisk=disk;build();}
   emitSyncState();
