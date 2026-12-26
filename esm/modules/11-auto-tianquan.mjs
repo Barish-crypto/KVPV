@@ -79,7 +79,7 @@ export function initialize(){
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
   const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelSince:0,manualPanelPreempt:'',manualStagePreempt:'',
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelSince:0,manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
@@ -429,6 +429,40 @@ export function initialize(){
   function inTeam(){
     try{return W._Ba?._cm?._q3t?.ins?.getHasTeams?.()===true;}catch(_){return false;}
   }
+  // Cheap rank-1 signal for 43 farRingGate: while a manual TQ order
+  // is in its window, armed Linh Lung/Phu Van sessions wait instead
+  // of racing the exit-first path into their tower (live 2026-12-26
+  // 07:44 exit_first_sent -> press_sent -> landed Linh Lung train).
+  function publishManualForce(){
+    W.__KVPV_TQ_MANUAL_FORCE_UNTIL=autoVuot.manualForceUntil;}
+  // A sent press is not entry. Rejection evidence: landed inside a
+  // different far ring, or no verified TQ inside 10s after a manual
+  // press (native challenge refused silently in an instance).
+  // Retry exit-first in the same window, bound by the 3-press
+  // attempt count; give up loudly with the condition named.
+  function manualPressRejected(cond){
+    autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;
+    autoVuot.entryArmed=false;
+    if(Date.now()>=autoVuot.manualForceUntil){
+      autoVuot.loop.entryBackoffUntil=Date.now()+30000;
+      autoVuot.lastReason='entry_rejected:'+cond;return false;}
+    if(autoVuot.manualForceAttempts<3){
+      autoVuot.manualRetryExitFirst=true;
+      autoVuot.lastReason='manual_tq_press_rejected:'+cond+'_retry_exit_first';
+    }else{
+      autoVuot.manualForceUntil=0;publishManualForce();
+      // No immediate auto re-press after manual give-up.
+      autoVuot.loop.entryBackoffUntil=Date.now()+120000;
+      autoVuot.manualGiveUpReason='manual_tq_press_rejected:'+cond+'_give_up'+
+        (inTeam()?':in_team':'');
+      autoVuot.lastReason=autoVuot.manualGiveUpReason;
+    }
+    autoVuot.manualLastDeny=autoVuot.lastReason;
+    __getKVPV9()?.diagnostics?.record?.({type:'tq_manual_press_rejected',
+      cond,attempts:autoVuot.manualForceAttempts,at:Date.now()});
+    try{console?.warn?.('[KVPV TQ] press rejected: '+autoVuot.lastReason);}catch(_){}
+    return true;
+  }
   function manualExitFirst(scope){
     // Live 2026-12-26 07:14: click on the Vua Server village map
     // (common-looking, non-mission) pressed challenge, server refused
@@ -457,7 +491,17 @@ export function initialize(){
     // change); map-change progress and a sent press reset the count.
     // The 120s window + 3-press bound still cap the loop.
     if(ex.awaitingSince&&cur&&cur!==ex.fromMap){
-      ex.awaitingSince=0;ex.count=0;autoVuot.manualRetryExitFirst=false;return false;}
+      // Map change alone is not progress: live 2026-12-26 07:44 the
+      // exit landed in Linh Lung train (armed session raced entry),
+      // this returned false and enterFromCommon pressed challenge
+      // inside that instance. Only a verified common/non-mission
+      // landing counts; a foreign landing is a failed exit, retry.
+      if(!foreignInstance()){
+        ex.awaitingSince=0;ex.count=0;autoVuot.manualRetryExitFirst=false;return false;}
+      ex.awaitingSince=0;ex.count++;
+      autoVuot.lastReason='manual_tq_exit_first_landed_foreign_instance';
+      autoVuot.manualLastDeny=autoVuot.lastReason;
+    }
     if(ex.awaitingSince&&now-ex.awaitingSince<10000){
       autoVuot.lastReason='manual_tq_exit_first_waiting:awaiting_map_change';return true;}
     if(ex.awaitingSince){ex.awaitingSince=0;ex.count++;}
@@ -469,10 +513,12 @@ export function initialize(){
       return true;
     }
     if(now-ex.lastAt<3000){
-      autoVuot.lastReason='manual_tq_exit_first_waiting:exit_throttle';return true;}
+      autoVuot.lastReason='manual_tq_exit_first_waiting:exit_throttle'+
+        (/landed_foreign/.test(autoVuot.manualLastDeny)?'_after_landed_foreign':'');
+      return true;}
     ex.lastAt=now;ex.fromMap=cur;
     const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('tq_manual_force_exit_first',{tqManualForce:true});
-    if(exit?.ok===true){ex.awaitingSince=now;
+    if(exit?.ok===true){ex.awaitingSince=now;ex.sent=(ex.sent||0)+1;
       autoVuot.lastReason=forced?'manual_tq_retry_exit_first_sent':'manual_tq_exit_first_sent';}
     else{ex.awaitingSince=0;ex.count++;
       autoVuot.lastReason='manual_tq_exit_first_denied:'+String(exit?.reason||'exit_unavailable');}
@@ -485,14 +531,22 @@ export function initialize(){
     if((scope?.inside===true||FAR_SCOPES.includes(String(scope?.kind??'')))&&!manualForce)return false;
     if(autoVuot.loop.pendingEntryAt){autoVuot.lastReason='entry_pending';return false;}
     if(Date.now()<autoVuot.loop.entryBackoffUntil){autoVuot.lastReason='entry_backoff';return false;}
+    // Press only from verified common/non-mission. A manual press
+    // inside a foreign instance is refused silently by the client;
+    // route back through exit-first instead of sending it.
+    if(manualForce&&foreignInstance()){
+      autoVuot.manualRetryExitFirst=true;
+      autoVuot.lastReason='manual_tq_press_rejected:foreign_instance';
+      autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
     if(!pressStageAuto(gate.m,gate.scene,'entries',manualForce?'manual_tq_force_entry_press_sent':'entry_pressed',true))return false;
-    if(manualForce){autoVuot.manualForceAttempts++;autoVuot.manualExit.count=0;}
-    autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
+    if(manualForce)autoVuot.manualForceAttempts++;
+    autoVuot.loop.enters++;autoVuot.loop.pendingEntryAt=Date.now();autoVuot.loop.pendingEntryMap=Number(W._C?._Mn?._Cn?.currentID)||Number(scope?.current)||0;autoVuot.loop.lastAt=Date.now();W.__KVPV_TQ_ENTRY_PENDING_UNTIL=Date.now()+30000;
     return true;
   }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
+    publishManualForce();
     autoVuot.lastReason='idle';autoVuot.ready=false;
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
     // Track last live wave on EVERY tick, not only while quest gate is
@@ -556,7 +610,13 @@ export function initialize(){
       // inside scope confirms the pending entry press. An unverified
       // inside claim (generic boss map misread as TQ) must not confirm
       // or clear the pending press -- that was the 2026-12-26 no-op.
-      if(autoVuot.loop.pendingEntryAt&&(verifiedInsideTQ(scope)||String(scope.kind)!==STAGE_KIND)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;autoVuot.manualExit={count:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';}
+      if(autoVuot.loop.pendingEntryAt&&verifiedInsideTQ(scope)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();autoVuot.loop.pendingEntryAt=0;W.__KVPV_TQ_ENTRY_PENDING_UNTIL=0;autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;publishManualForce();autoVuot.manualRetryExitFirst=false;autoVuot.manualExit.awaitingSince=0;autoVuot.manualGiveUpReason='';}
+      // Inside a DIFFERENT far ring after a TQ press is rejection,
+      // not confirmation. Live 2026-12-26 07:44 this confirmed on
+      // Linh Lung inside, cleared manualForce and reset attempts/
+      // exit to 0, so panel read att 0 exit 0 after exit+press sent.
+      else if(autoVuot.loop.pendingEntryAt&&String(scope.kind)!==STAGE_KIND){
+        manualPressRejected('landed_'+String(scope.kind).toLowerCase());}
       if(autoVuot.loop.wasInside&&autoVuot.loop.insideKey&&autoVuot.loop.insideKey!==String(scope.kind)){
         autoVuot.loop.exits++;autoVuot.loop.scopeChanges++;autoVuot.loop.lastAt=Date.now();
       }
@@ -568,6 +628,13 @@ export function initialize(){
     // Pending entry press unconfirmed for 30s is a failed entry, not a
     // wait: clear it so enterFromCommon can press again instead of the
     // stale press masking a stuck entry forever.
+    if(!verifiedInsideTQ(scope)&&autoVuot.loop.pendingEntryAt&&
+       Date.now()<autoVuot.manualForceUntil&&
+       Date.now()-autoVuot.loop.pendingEntryAt>=10000){
+      // Manual press unconfirmed 10s: rejected (silent native
+      // refusal), not a 30s wait eating the 120s window.
+      manualPressRejected(foreignInstance()?'still_foreign_instance':'no_verified_entry');
+    }
     if(!verifiedInsideTQ(scope)&&autoVuot.loop.pendingEntryAt&&Date.now()-autoVuot.loop.pendingEntryAt>=30000){
       autoVuot.loop.pendingEntryAt=0;autoVuot.loop.entryTimeouts++;
       // Repeated unconfirmed entries back off exponentially (30s,60s,
@@ -613,11 +680,12 @@ export function initialize(){
         autoVuot.manualLastDeny=autoVuot.lastReason;return;}
       if(tuVuotWaveReady(wave,needed)){
         if(manualExitFirst(scope)){
-          if(/denied|waiting/.test(autoVuot.lastReason))
+          if(/denied|waiting/.test(autoVuot.lastReason)&&
+             !/landed_foreign/.test(autoVuot.manualLastDeny))
             autoVuot.manualLastDeny=autoVuot.lastReason;
           return;}
         if(enterFromCommon(scope))return;
-        if(autoVuot.lastReason!=='entry_pending')
+        if(autoVuot.lastReason!=='entry_pending'&&!autoVuot.lastReason.startsWith('manual_tq_press_rejected:'))
           autoVuot.lastReason='manual_tq_force_entry_denied:'+autoVuot.lastReason;
         autoVuot.manualLastDeny=autoVuot.lastReason;
         return;
@@ -842,11 +910,11 @@ export function initialize(){
         }else{
           autoVuot.manualForceUntil=Date.now()+120000;
           autoVuot.manualForceAttempts=0;autoVuot.manualRetryExitFirst=false;
-          autoVuot.manualExit={count:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';
+          autoVuot.manualExit={count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0};autoVuot.manualGiveUpReason='';
           autoVuot.manualLastDeny='';autoVuot.manualScenePreempt='';
           autoVuot.manualPanelSince=0;autoVuot.manualPanelPreempt='';
           autoVuot.manualStagePreempt='';
-          autoVuot.lastReason='manual_tq_force_entry';
+          autoVuot.lastReason='manual_tq_force_entry';publishManualForce();
         }}
       W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:true,get distance(){return farStandoffGoal();},heal:false});
       const qf=questFirstGate();
@@ -893,7 +961,7 @@ export function initialize(){
           stagePreempt:autoVuot.manualStagePreempt||null,
           panelPreempt:autoVuot.manualPanelPreempt||null,
           giveUpReason:autoVuot.manualGiveUpReason||null,
-          exitFirst:{count:autoVuot.manualExit.count,
+          exitFirst:{count:autoVuot.manualExit.count,sent:autoVuot.manualExit.sent||0,
             awaiting:autoVuot.manualExit.awaitingSince>0,
             fromMap:autoVuot.manualExit.fromMap||null},
           remainingMs:Math.max(0,autoVuot.manualForceUntil-Date.now())},

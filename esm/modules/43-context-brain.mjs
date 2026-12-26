@@ -1226,7 +1226,7 @@ __esmLocal1=activity;
       const st=W.KVPV_TQ_AUTO_CONTROL?.status?.(),mf=st?.manualForce||{};
       return 'build '+build+' · TQ '+(st?.lastReason||'?')+
         ' · force '+(mf.active?'on':'off')+' att '+(mf.attempts??0)+
-        ' exit '+(mf.exitFirst?.count??0)+
+        ' exit '+(mf.exitFirst?.sent??mf.exitFirst?.count??0)+
         (mf.retryExitFirst?' retryExitFirst':'')+(mf.inTeam?' inTeam':'')+
         (mf.giveUpReason?' · giveUp '+mf.giveUpReason:'');
     }catch(_){return 'build '+build+' · TQ ?';}
@@ -1300,6 +1300,17 @@ __esmLocal1=activity;
     try{
       const work=remainingWork(options);
       const manual=manualFarStatus();
+      // Rank-1 manual TQ order in flight: armed Linh Lung/Phu Van
+      // sessions wait (session stays armed, resumes after) instead
+      // of racing TQ exit-first into their tower. Live 2026-12-26
+      // 07:44 exit_first_sent -> press_sent -> landed Linh Lung.
+      const want0=options?.kind?String(options.kind):null;
+      if((want0==='LINH'+'_LUNG'||want0==='PHU'+'_VAN')&&
+         Date.now()<Number(W.__KVPV_TQ_MANUAL_FORCE_UNTIL||0))
+        return {...work,decision:'blocked',allow:false,
+          reason:'manual_overlay_wait_tq_manual_force',
+          manualKind:manual.kind,manualKinds:manual.kinds,
+          stack:tuVuotStack(),questFirstReason:work.reason};
       if(manual.kinds.length){
         const now=Date.now(),scope=readScope();
         const insideKind=verifiedInsideKind(scope);

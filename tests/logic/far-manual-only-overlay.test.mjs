@@ -166,3 +166,25 @@ test('Linh Lung va Phu Van giu phien doc lap, khong loai tru nhau', () => {
   assert.deepEqual(brain.manualFarStatus().kinds, ['PHU_VAN']);
   brain.requestFarRing('PHU_VAN');
 });
+
+test('Linh Lung armed + TQ manualForce: TQ thang, entry Linh Lung cho', () => {
+  // Live 2026-12-26 07:44: armed Linh Lung session raced TQ
+  // exit-first and the actor landed in Linh Lung train instead.
+  globalThis.KVPV_LINHLUNG_TH = { start: () => {}, stop: () => {} };
+  globalThis.KVPV_RUNE_BOSS = { start: () => {}, stop: () => {} };
+  brain.requestFarRing('LINH_LUNG');
+  brain.requestFarRing('PHU_VAN');
+  globalThis.__KVPV_TQ_MANUAL_FORCE_UNTIL = Date.now() + 120000;
+  for (const kind of ['LINH_LUNG', 'PHU_VAN']) {
+    const gate = brain.farRingGate({ force: true, kind });
+    assert.equal(gate.allow, false, kind + ' cho TQ manualForce');
+    assert.equal(gate.reason, 'manual_overlay_wait_tq_manual_force');
+  }
+  assert.equal(brain.farRingGate({ force: true, kind: 'THIEN_QUAN' }).allow,
+    true, 'Thien Quan khong bi chan boi chinh manualForce');
+  delete globalThis.__KVPV_TQ_MANUAL_FORCE_UNTIL;
+  assert.equal(brain.farRingGate({ force: true, kind: 'LINH_LUNG' }).allow,
+    true, 'het cua so TQ: phien Linh Lung armed chay tiep');
+  brain.requestFarRing('LINH_LUNG');
+  brain.requestFarRing('PHU_VAN');
+});

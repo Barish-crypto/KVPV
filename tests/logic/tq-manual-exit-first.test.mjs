@@ -93,6 +93,8 @@ test('manual 3/3 from boss instance: exit-first, then press in same window', asy
   assert.equal(ctl.status().manualForce.attempts, 1);
   assert.equal(ctl.status().manualForce.exitFirst.count, 0,
     'count charges failed exits only; this exit moved the map');
+  assert.equal(ctl.status().manualForce.exitFirst.sent, 1,
+    'sent exits displayed even when none failed');
 });
 
 test('common-looking map press rejected silently: retry exit-first, then press; bounded 3, give up with reason', async () => {
@@ -123,7 +125,8 @@ test('common-looking map press rejected silently: retry exit-first, then press; 
       'successful exit-first retries do not eat the failure budget');
     assert.equal(ctl.status().manualForce.attempts, 3);
     assert.equal(ctl.status().manualForce.active, false, 'window closed');
-    assert.match(ctl.status().manualForce.giveUpReason, /entry_rejected_give_up/);
+    assert.match(ctl.status().manualForce.giveUpReason,
+    /manual_tq_press_rejected:no_verified_entry_give_up/);
     now += 31000; tick();
     assert.equal(order.filter(x => x === 'challenge').length, 3,
       'no press after give-up');
@@ -431,4 +434,134 @@ test('source pins: panel/overlay show build + TQ manualForce reason; 02 exit all
   assert.match(scene02, /tqManualForce/, '02 exit lifts not_in_mission only for manual TQ force');
   assert.match(scene02, /checkEnterScene\(0,false\)!==true/,
     'native checkEnterScene(0) stays final authority');
+});
+
+/* Live 2026-12-26 07:43-07:45: build bfe00748fc4e, click TQ once:
+ * exit_first_sent -> press_sent, landed Linh Lung train 305, warning
+ * "Trong pho ban khong the doi sang pho ban khac", head att 0 exit 0.
+ * Exit map-change counted as progress whatever the destination, the
+ * press went out inside the Linh Lung instance, and inside-Linh-Lung
+ * then "confirmed" the pending TQ entry and reset att/exit. */
+test('exit lands Linh Lung instance: no press, retry exit, then press', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const scope = { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null };
+    let exits = 0;
+    const { ctl, order, tick } = await loadCtl({
+      scope, mission: true, common: false,
+      exitImpl: ({ scene, util, setMap }) => {
+        exits++;
+        if (exits === 1) { // armed Linh Lung session races entry
+          scene.isInMission = true; util.isCommonScene = false;
+          scope.kind = 'LINH_LUNG'; scope.inside = true; scope.current = 2201;
+          setMap(2201);
+        } else {
+          scene.isInMission = false; util.isCommonScene = true;
+          scope.kind = 'COMMON'; scope.inside = false; scope.current = 1001;
+          setMap(1001);
+        }
+        return { ok: true, reason: 'requested' };
+      },
+    });
+    ctl.start({ manual: true });
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first']);
+    tick();
+    assert.deepEqual(order, ['exit:tq_manual_force_exit_first'],
+      'no challenge press inside the Linh Lung instance');
+    assert.match(ctl.status().manualForce.lastDeny,
+      /manual_tq_exit_first_landed_foreign_instance/);
+    now += 4000; tick();
+    assert.deepEqual(order,
+      ['exit:tq_manual_force_exit_first', 'exit:tq_manual_force_exit_first'],
+      'foreign landing retries exit-first');
+    tick();
+    assert.deepEqual(order,
+      ['exit:tq_manual_force_exit_first', 'exit:tq_manual_force_exit_first',
+       'challenge'],
+      'press only after verified common landing');
+    assert.equal(ctl.status().manualForce.attempts, 1);
+    assert.equal(ctl.status().manualForce.exitFirst.sent, 2);
+    assert.equal(ctl.status().manualForce.exitFirst.count, 1,
+      'landed-foreign charged as one failed exit');
+  } finally { Date.now = realNow; }
+});
+
+test('press lands Linh Lung: press_rejected retry exit-first, att kept', async () => {
+  const scope = { kind: 'COMMON', inside: false, current: 1001, proof: null };
+  const { ctl, order, tick } = await loadCtl({
+    scope, mission: false, common: true,
+    exitImpl: ({ scene, util, setMap }) => {
+      scene.isInMission = false; util.isCommonScene = true;
+      scope.kind = 'COMMON'; scope.inside = false; scope.current = 1002;
+      setMap(1002);
+      return { ok: true, reason: 'requested' };
+    },
+  });
+  ctl.start({ manual: true });
+  assert.deepEqual(order, ['challenge']);
+  // Press "succeeds" into the wrong tower.
+  scope.kind = 'LINH_LUNG'; scope.inside = true; scope.current = 2201;
+  globalThis._C._Mn._Cn.currentID = 2201;
+  globalThis._Ba._$a._yo.ins.isInMission = true;
+  globalThis._Ba._$a.SceneUtil.isCommonScene = false;
+  tick();
+  assert.match(ctl.status().manualForce.lastDeny,
+    /manual_tq_press_rejected:landed_linh_lung_retry_exit_first/);
+  assert.equal(ctl.status().manualForce.attempts, 1,
+    'attempts not reset by wrong-tower landing');
+  assert.equal(ctl.status().manualForce.active, true, 'window stays armed');
+  assert.deepEqual(order, ['challenge', 'exit:tq_manual_force_exit_first'],
+    'rejection retries exit-first in the same window');
+  tick();
+  assert.deepEqual(order,
+    ['challenge', 'exit:tq_manual_force_exit_first', 'challenge']);
+  assert.equal(ctl.status().manualForce.attempts, 2);
+  assert.equal(ctl.status().manualForce.exitFirst.sent, 1);
+});
+
+test('manual press unconfirmed 10s: press_rejected, retry exit-first', async () => {
+  const realNow = Date.now; let now = realNow(); Date.now = () => now;
+  try {
+    const { ctl, order, tick } = await loadCtl({
+      scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
+      mission: false, common: true,
+      exitImpl: ({ setMap }) => { setMap(1002); return { ok: true }; },
+    });
+    ctl.start({ manual: true });
+    assert.deepEqual(order, ['challenge']);
+    now += 11000; tick();
+    assert.match(ctl.status().manualForce.lastDeny,
+      /manual_tq_press_rejected:no_verified_entry_retry_exit_first/);
+    assert.deepEqual(order, ['challenge', 'exit:tq_manual_force_exit_first'],
+      'no 30s pending wait eating the manual window');
+    assert.equal(ctl.status().manualForce.attempts, 1);
+  } finally { Date.now = realNow; }
+});
+
+test('press lands verified TQ: confirmed, att/exit kept for panel', async () => {
+  const scope = { kind: 'THIEN_QUAN', inside: true, current: 2998, proof: null };
+  const { ctl, order, tick } = await loadCtl({
+    scope, mission: true, common: false,
+    exitImpl: ({ scene, util, setMap }) => {
+      scene.isInMission = false; util.isCommonScene = true;
+      scope.kind = 'COMMON'; scope.inside = false; scope.current = 1001;
+      setMap(1001);
+      return { ok: true, reason: 'requested' };
+    },
+  });
+  ctl.start({ manual: true });
+  tick();
+  assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge']);
+  scope.kind = 'THIEN_QUAN'; scope.inside = true;
+  scope.current = 1001; scope.proof = 'stage_boss';
+  globalThis._Ba._$a._yo.ins.isInMission = true;
+  tick();
+  assert.equal(ctl.status().manualForce.active, false, 'order complete');
+  assert.equal(ctl.status().manualForce.attempts, 1,
+    'panel att shows the press that entered, not reset to 0');
+  assert.equal(ctl.status().manualForce.exitFirst.sent, 1);
+  assert.equal(ctl.status().loop.confirmedEnters, 1);
+  tick();
+  assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge'],
+    'verified inside: no retry press');
 });
