@@ -7,6 +7,12 @@
  * KVPV_FAR_SCOPE (ba map tháp) hoặc currentID (map thường), rồi chỉ gọi các
  * controller đã có sẵn gate. Router không tự rqEtScene, không bỏ qua event,
  * manual policy, lease, user UI hay actor ownership.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. KVPV_MAP_TASK_RADAR: khởi tạo, đọc cảnh, priority, tick
+ *   2. KVPV_MAP_TASK_ROUTER: routeGate, routes, register / unregister
+ *   3. Bộ chạy: runHandler, runTower, runGeneric, dispatch
+ *   4. routerStart / routerStop + api
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FOUR_SCANS as __getKVPV4,getKVPV_MAP_TASK_RADAR as __getKVPV5,getKVPV_QUEST_GOALS as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_MAP_TASK_RADAR_start(...args){const target=globalThis["KVPV_MAP_TASK_RADAR"];const fn=globalThis["KVPV_MAP_TASK_RADAR"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_MAP_TASK_RADAR.start is not available");return Reflect.apply(fn,target,args);}
@@ -42,6 +48,7 @@ export {__esmLocal8 as local_stop_8};
 export {__esmLocal9 as local_start_9};
 export {__esmLocal10 as local_status_10};
 export {__esmLocal11 as local__handoff_11};
+/* ---- [1] KVPV_MAP_TASK_RADAR: khởi tạo, đọc cảnh, priority, tick ---- */
 export function initialize(){
 /* Cross-map task radar: observes native state on every scene without taking combat or scene ownership.
  * Event/daily executors remain authoritative; no unsolicited RPC, spending or scene exits. */
@@ -152,6 +159,7 @@ __esmLocal10=status;
  // with no caster. Never re-run entry gates on this recovery path.
  const SAME_KEY_REARM_MS=3000;
  const oldRouter=W.KVPV_MAP_TASK_ROUTER,carryRouter=oldRouter?._handoff?.();
+/* ---- [2] KVPV_MAP_TASK_ROUTER: routeGate, routes, register / unregister ---- */
  const R={enabled:carryRouter?.enabled!==false,
   cooldownMs:Number.isFinite(carryRouter?.cooldownMs)?Math.max(0,Math.min(60000,carryRouter.cooldownMs)):1000,
   timer:null,busy:false,key:carryRouter?.key??null,lastAt:Number(carryRouter?.lastAt)||0,
@@ -209,6 +217,7 @@ __esmLocal10=status;
   }
   return routerStatus();
  }
+/* ---- [3] Bộ chạy: runHandler, runTower, runGeneric, dispatch ---- */
  function runHandler(spec,context){
   if(!spec)return null;
   if(spec.type==='function')return spec.handler(context);
@@ -317,6 +326,7 @@ __esmLocal10=status;
   finally{R.busy=false;}
   return routerStatus();
  }
+/* ---- [4] routerStart / routerStop + api ---- */
  function routerStart(){R.enabled=true;W.KVPV_MAP_TASK_RADAR?.start?.();return routerStatus();}
  function routerStop(){R.enabled=false;return routerStatus();}
  W.KVPV_MAP_TASK_ROUTER=Object.freeze({start:routerStart,stop:routerStop,dispatch,register,unregister,

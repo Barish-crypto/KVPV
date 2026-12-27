@@ -3,6 +3,18 @@
  * Đọc tín hiệu cast gốc, gồm 1039 của chính actor, map, và lịch sử skill có giới hạn.
  * Không đổi thứ tự chọn skill, không sửa hồi chiêu, không trở thành người gửi đòn thứ hai.
  * PvP và controller từng map vẫn giữ quyền gửi.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Trạng thái S + rotation + verify
+ *   2. Lane đồng hành: đo damage, trạng thái (companionLanes)
+ *   3. Visual hook: wrapper, sync, release
+ *   4. Visual governor (sampleVisualGovernor, configureVisual)
+ *   5. Chain kiểm chứng cast (chainGate, chainBegin, chainArm)
+ *   6. Theo dõi cast: attachRole, expectCast, castWithVerify, observeCast
+ *   7. Dọn verify + onServerDamage
+ *   8. Hit watch: attachHit, syncHitWatch, onNativeCast
+ *   9. scan + stop / start / status
+ *   10. KVPV_SKILL_CAST_VERIFY / KVPV_SKILL_ASYNC_OBSERVER / KVPV_COMBAT_VISUAL
  */
 import {getKVPV_SKILL_ASYNC_OBSERVER as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_SKILL_ASYNC_OBSERVER_scan(...args){const target=globalThis["KVPV_SKILL_ASYNC_OBSERVER"];const fn=globalThis["KVPV_SKILL_ASYNC_OBSERVER"]?.["scan"];if(typeof fn!=='function')throw Error("KVPV_SKILL_ASYNC_OBSERVER.scan is not available");return Reflect.apply(fn,target,args);}
@@ -51,6 +63,7 @@ export function initialize(){
  const actorNum=Number(actor),actorIdNum=String(actorNum)===actor?actorNum:NaN;
  const catalog=W.KVPV_SKILL_CATALOG;
  const ids=catalog?[...catalog.basicIds,...catalog.activeIds]:[8001,8002,8003,8004,8005,8007,8008,8009,8006,1001,1002,1003,1004,1005,1006,1007,1008];
+/* ---- [1] Trạng thái S + rotation + verify ---- */
  const S={timer:null,enabled:true,busy:false,checks:0,updatedAt:0,reason:'waiting_role',skills:[],nativeSkills:[],error:''};
  const rotation={owner:{},role:null,total:0,lastAt:0,lastMap:null,lastSkill:null,repeatStreak:0,
    recent:[],byMap:new Map(),error:''};
@@ -67,6 +80,7 @@ const SERVER_DAMAGE_FLAGS=4|16|32|64|128|256;
 // Companion damage is filtered out of player-hit verification, but it is the
 // only authoritative signal for allocating companion cast budget. Attribute by
 // source context id first, client flags second, then ride vs Thần Thú by skill.
+/* ---- [2] Lane đồng hành: đo damage, trạng thái ---- */
 const companionLanes={enabled:true,windowMs:5000,lanes:['pet','fuwa','ride','than_thu'],
   damage:Object.create(null),events:Object.create(null),skills:Object.create(null),lastAt:0,lastLane:'',recent:[]};
 function companionSkillRow(lane,id){
@@ -163,6 +177,7 @@ const CHAIN_KEYS=new Set(['strictChain','chainTimeoutMs','chainMaxMisses','chain
 // tweens need a finite timeScale, and beyond this cap a clip already finishes
 // within one frame, so there is no visual benefit to a larger number.
 const VISUAL_MAX_FACTOR=1000000000;
+/* ---- [3] Visual hook: wrapper, sync, release ---- */
 function normalizeVisualFactor(value){
   if(value===Infinity||value==='max'||value==='unlimited'||value==='infinite')
     return {factor:VISUAL_MAX_FACTOR,requested:Infinity,unlimited:true};
@@ -338,6 +353,7 @@ function syncVisualHook(){
 // enough; no cooldown, RPC or damage value is ever modified.
 // Governor slice only: the 100ms timer sample used to build the whole
 // visualStatus (observed slice, mateHooks map) just to return .governor.
+/* ---- [4] Visual governor (sampleVisualGovernor, configureVisual) ---- */
 function governorStatus(){const g=visual.governor;return {enabled:g.enabled,active:g.active,
   baselineMs:g.baselineMs,currentGapMs:Number(W.KVPV_ASK_GAP_MS??g.baselineMs),
   throttleMs:g.throttleMs,appliedPerSec:g.rate,
@@ -422,6 +438,7 @@ function startVisual(){
   syncVisualHook();
   return visualStatus();
 }
+/* ---- [5] Chain kiểm chứng cast (chainGate, chainBegin, chainArm) ---- */
 function validChainConfig(config){
   if(!config||typeof config!=='object'||Array.isArray(config))return false;
   let count=0;
@@ -515,6 +532,7 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
  ];
  const owned=__captureESMFunction((__esmLocal1=(()=>!!ownIns()&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
  const role=__captureESMFunction((__esmLocal2=(()=>{const world=W._C?._Ba?.instance;return world?.getRole?.(Number(actor))??world?.getRole?.(actor);})),"role");
+/* ---- [6] Theo dõi cast: attachRole, expectCast, castWithVerify, observeCast ---- */
  function detachRole(){
    const bound=rotation.role;rotation.role=null;
    if(bound){try{bound.off?.(1039,rotation.owner,onNativeCast);}catch(e){rotation.error=String(e?.message??e).slice(0,160);}}
@@ -624,6 +642,7 @@ function trackCast(skillId,target,call,meta){
     strictChain:chainStatus(),
     note:'1039 is client emission only. serverDamageConfirmed requires a unique server Trts/1012 direct-hit marker matching the expected skill and target; an accepted cast that deals no damage is unobservable. Strict chain can only wait for that proof, never force a server hit.'};
  }
+/* ---- [7] Dọn verify + onServerDamage ---- */
  function sweepVerify(now=Date.now()){
    // Keep confirmed/canceled tokens until TTL: the server damage marker
    // (1012) can arrive well after the 1039 emission proof, and dropping a
@@ -697,6 +716,7 @@ function trackCast(skillId,target,call,meta){
   // produces more damage (and fewer misses) instead of orbiting blindly.
   try{W.KVPV_MOVE_ATTACK?.recordDamage?.(amount,id);}catch(_){}
  }
+/* ---- [8] Hit watch: attachHit, syncHitWatch, onNativeCast ---- */
  function detachHit(){
    const bound=verify.hitWatch.target;verify.hitWatch.target=null;verify.hitWatch.attached=false;
    if(bound){try{bound.off?.(1012,verify.hitWatch.owner,onServerDamage);}catch(e){verify.lastError=String(e?.message??e).slice(0,160);}}
@@ -739,6 +759,7 @@ function trackCast(skillId,target,call,meta){
    rotation.recent.push({at:now,mapId,skillId:id});
    if(rotation.recent.length>64)rotation.recent.splice(0,16);
  }
+/* ---- [9] scan + stop / start / status ---- */
  async function scan(){
    if(!S.enabled||S.busy)return;
    // Health watchdog (full-automation baseline): beat + drive peer restart.
@@ -852,6 +873,7 @@ __esmLocal10=status;
    return suiteCache;
  }
 
+/* ---- [10] KVPV_SKILL_CAST_VERIFY / KVPV_SKILL_ASYNC_OBSERVER / KVPV_COMBAT_VISUAL ---- */
  W.KVPV_SKILL_CAST_VERIFY=Object.freeze({expect:expectCast,cancel:cancelCast,track:trackCast,cast:castWithVerify,observe:observeCast,observeDamage:onServerDamage,status:verifyStatus,
    configureChain,chainGate,chainBegin,chainArm,chainStatus,resetChain});
  W.KVPV_SKILL_ASYNC_OBSERVER=Object.freeze({scan,start,stop,status,suiteStatus,

@@ -7,6 +7,16 @@
  *
  * Bundle dở dang: host rebuild ~150 ms sau mỗi lần lưu file, nên receive() bọc
  * try/catch để một lần rebuild giữa chừng không ném lỗi ra frame game.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. withAttr + healthTick
+ *   2. Kiểm tra cấu hình (panelExplicit, validCombatProfiles, valid*)
+ *   3. Nhả lease + dừng module (releaseLeases, stopEnabledModules, invalidReason)
+ *   4. Revision + mainProfileRow
+ *   5. receive — nhận lệnh điều khiển
+ *   6. selfStopped / modeNeedsRestart
+ *   7. tick
+ *   8. stop + KVPV_DESKTOP_CONTROL
  */
 import {getKVPV_DESKTOP_CONTROL as __getKVPV0,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_ROAD_CADENCE as __getKVPV2,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_DESKTOP_CONTROL_receive(...args){const target=globalThis["KVPV_DESKTOP_CONTROL"];const fn=globalThis["KVPV_DESKTOP_CONTROL"]?.["receive"];if(typeof fn!=='function')throw Error("KVPV_DESKTOP_CONTROL.receive is not available");return Reflect.apply(fn,target,args);}
@@ -67,6 +77,7 @@ export function initialize(){
  // Attribution (lane11 round 5): install/start/restart run inside
  // attribution.with(file) so timers created there capture their owner
  // and native chokepoints name the module instead of native_unknown.
+/* ---- [1] withAttr + healthTick ---- */
  const withAttr=(file,reason,fn)=>{const a=W.KVPV_ATTRIBUTION;return a?.with?a.with(file,reason,fn):fn();};
  // Health enrollment (lane11 round 6): registerHealth covered only the
  // 3 self-registering 00-* modules (3/124). Desktop already knows which
@@ -124,6 +135,7 @@ export function initialize(){
  // explicit-on starts even if the profile says off. No explicit
  // entry = old behavior (profile, missing=ON, always-on 08/50).
  let manualOffRaw=null,manualOffState={};
+/* ---- [2] Kiểm tra cấu hình (panelExplicit, valid*) ---- */
  function panelExplicit(file){
   try{const raw=W.localStorage?.getItem('kvpv_module_panel_v1')||'{}';
    if(raw!==manualOffRaw){manualOffRaw=raw;
@@ -199,6 +211,7 @@ __esmLocal6=scopeProfile;
 __esmLocal7=valid;
 
 
+/* ---- [3] Nhả lease + dừng module (releaseLeases, stopEnabledModules, invalidReason) ---- */
  function releaseLeases(file){for(const res of ['scene','ui','progression','movement','cast'])try{W.KVPV_BOT_MANAGER?.release?.(res,file);}catch(_){}}
  function stopEnabledModules(){for(const file of tierOrder([...states.keys()],true)){const on=states.get(file);if(!on)continue;const names=[...(W.__KVPV_AUX_STOP_SCHEMA?.[file]??[]),...(Array.isArray(schema[file])?schema[file]:[schema[file]])];for(const name of names){try{(W[name]?.stop??W[name]?.stopMonitor)?.call(W[name]);}catch(_){}}releaseLeases(file);states.set(file,false);}targets.clear();stoppedApis.clear();}
 
@@ -231,6 +244,7 @@ __esmLocal7=valid;
 
  // Deterministic 32-hex revision for a merged profile: apply again when either
  // the main module set or the actor's own settings change.
+/* ---- [4] Revision + mainProfileRow ---- */
  function syncRevision(...parts){
   const text=parts.map(x=>String(x??'')).join('|');let out='';
   for(let seed=0;seed<4;seed++){
@@ -256,6 +270,7 @@ __esmLocal7=valid;
  // out of receive() into the page ("FRAME ERROR: ReferenceError: X is not
  // defined") and stop the whole control profile. A failed apply must degrade to
  // a reported error instead of breaking the frame.
+/* ---- [5] receive — nhận lệnh điều khiển ---- */
  function receive(rows){try{
   if(!Array.isArray(rows)||rows.length>8)return false;
   let p=rows.find(__captureESMFunction((__esmLocal11=(x=>String(x?.actor)===actor)),""));
@@ -321,6 +336,7 @@ __esmLocal10=receive;
  // start/stop loop is the flapping seen in the monitor. One rearm attempt
  // per file per 15s; profile-off (user toggle) never rearms.
  const rearmAt=new Map(),REARM_COOLDOWN_MS=15000,rearmCheckedAt=new Map(),REARM_CHECK_MS=5000;
+/* ---- [6] selfStopped / modeNeedsRestart ---- */
  function selfStopped(file,apis){
   // Principle, not allowlist: any profile-ON module that self-stopped
   // (actor/halt flicker) rearms with cooldown. Manual-off never reaches
@@ -358,6 +374,7 @@ __esmLocal10=receive;
   return true;
  }
 
+/* ---- [7] tick ---- */
  function tick(){let operation='profile update';try{
 
   if(String(W._Ba?._rJ?._O$?.ins?.actorId??'')!==actor||W.__KVPV_UNIVERSAL_HALTED)return;
@@ -570,6 +587,7 @@ __esmLocal10=receive;
 __esmLocal12=tick;
 
 
+/* ---- [8] stop + KVPV_DESKTOP_CONTROL ---- */
  function stop(){if(timer!==null)(__getKVPV4()?.timers?.clearInterval??W.clearInterval)(timer);timer=null;}
 __esmLocal13=stop;
 

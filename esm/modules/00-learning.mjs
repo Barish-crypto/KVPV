@@ -9,6 +9,20 @@
  * An toàn: domain allowlist (không học tiêu tiền/mở đồ hiếm), reward
  * kẹp biên, bonus khám phá có trần, arm lạ không bao giờ được chọn,
  * snapshot/restore/reset để quay lui, không guard chặn ai.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo: LIMITS, trạng thái S, đồng hồ server
+ *   2. Thống kê nhánh (armStats, journalStats, discoveryCounts)
+ *   3. Journal + armKey
+ *   4. Tiến độ mục tiêu (goalProgress)
+ *   5. Nhận thức native + autoGoal
+ *   6. So sánh bóng (shadowCompare) + ingestReasons
+ *   7. Nhịp não (brainTick)
+ *   8. Báo cáo lệch + goalReport + summary
+ *   9. Xuất journal + plannerFeed
+ *   10. Tự kiểm (selfTest)
+ *   11. Lưu / tải + KVPV_LEARNING
+ *   12. api công khai
  */
 export function call_KVPV_LEARNING_observe(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["observe"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.observe is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_LEARNING_rank(...args){const target=globalThis["KVPV_LEARNING"];const fn=globalThis["KVPV_LEARNING"]?.["rank"];if(typeof fn!=='function')throw Error("KVPV_LEARNING.rank is not available");return Reflect.apply(fn,target,args);}
@@ -52,6 +66,7 @@ export {__esmLocal14 as local_setGoal_14};
 export {__esmLocal15 as local_planGoal_15};
 export {__esmLocal16 as local_discover_16};
 export {__esmLocal17 as local_selfEvaluate_17};
+/* ---- [1] Khởi tạo: LIMITS, trạng thái S, đồng hồ server ---- */
 export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
  'use strict';const W=window;
@@ -84,6 +99,7 @@ export function initialize(){
  // Thống kê arm/journal/discovery trong MỘT vòng quét: trước đây
  // plannerFeed/summary/selfTest gọi hàng chục helper, mỗi helper lại
  // quét toàn bộ arms (tới 4000) + journal — chẩn đoán tự nó thành tải.
+/* ---- [2] Thống kê nhánh (armStats, journalStats, discoveryCounts) ---- */
  function armStats(now){
    const st={count:0,volatile:0,byDomain:{},newestAt:0,
      stale14:0,expired30:0,fresh1:0,ageDaysSum:0,dailyOrder:false};
@@ -128,6 +144,7 @@ export function initialize(){
  // (goldNotEnghAlert), 90530001 skill-up currency.
  const CURRENCY_IDS={'90140001':'gold','90530001':'skillCurrency'};
  const clampReward=v=>Math.max(-LIMITS.reward,Math.min(LIMITS.reward,v));
+/* ---- [3] Journal + armKey ---- */
  const armKey=(d,c,a)=>d+'|'+c+'|'+a;
  function journal(kind,detail){
    S.journal.push({at:Date.now(),kind,...detail});
@@ -371,6 +388,7 @@ export function initialize(){
  // Tiến độ/ETA thuần đo, không kèm planDay: goalReport/plannerFeed gọi
  // mỗi tick mà planDay ghi journal — trước đây báo cáo tự spam journal
  // plan_day và đẩy mất chẩn đoán thật khỏi vòng 200 mục.
+/* ---- [4] Tiến độ mục tiêu (goalProgress) ---- */
  const goalProgress=(goal)=>{
    const cur=S.perception?.[goal.metric];
    let first=null,last=null;
@@ -434,6 +452,7 @@ export function initialize(){
  // perceive() nguồn thật: đọc qua KVPV_NATIVE (adapter một cửa) — hp dạng
  // [cur,max] như 50 defensiveHold, mapId từ scene.curSceneId. Trường nào
  // không đọc được thì bỏ trống, completeness tự phản ánh.
+/* ---- [5] Nhận thức native + autoGoal ---- */
  const perceiveNative=(extra)=>{
    const user=(()=>{try{return W.KVPV_NATIVE?.user();}catch(_){return null;}})();
    const scene=(()=>{try{return W.KVPV_NATIVE?.scene();}catch(_){return null;}})();
@@ -484,6 +503,7 @@ export function initialize(){
  // basic/TH dùng bản này): đo lệch pick của lõi so với pick thật của
  // module chủ, không đổi hành vi. Chỉ thay cơ chế khi divergence thấp
  // và mean của lõi không thua — số nằm ở status().shadow.
+/* ---- [6] So sánh bóng (shadowCompare) + ingestReasons ---- */
  const shadowCompare=(domain,context,actualArm,arms,opts)=>{
    const mine=pick(domain,context,arms,opts);
    if(!mine||actualArm===undefined||actualArm===null)return null;
@@ -509,6 +529,7 @@ export function initialize(){
  // Nhịp bộ não 60s (vòng 9): nhận thức định kỳ + nạp reason chờ từ
  // context-brain/daily + autoGoal. Chỉ đọc/ghi nhớ, không đổi hành vi
  // module nào. Lỗi từng nguồn bị nuốt riêng, nhịp không bao giờ chết.
+/* ---- [7] Nhịp não (brainTick) ---- */
  const brainTick=()=>{
    const tickT0=Date.now();
    S.brainTicks++;S.lastBrainTickAt=serverNow();
@@ -644,6 +665,7 @@ export function initialize(){
  // Báo cáo divergence tổng hợp (vòng 13): một chỗ cho làn tích hợp đọc,
  // kèm phán quyết thay mầm: đủ 200 lần so + lệch <5% = sẵn sàng bàn thay;
  // lệch >=20% = lõi đang học khác hẳn mầm, giữ shadow điều tra.
+/* ---- [8] Báo cáo lệch + goalReport + summary ---- */
  const divergenceReport=()=>{
    // Vol trung bình theo context gom một vòng quét arms.
    const volByContext=new Map();
@@ -735,6 +757,7 @@ export function initialize(){
  // Export journal cho làn 17 (vòng 18): redact mọi khoá định danh
  // (actor/account/token/uid/id dài) đệ quy, cap 200 mục.
  let exporting=false;
+/* ---- [9] Xuất journal + plannerFeed ---- */
  const exportJournal=()=>{
    // Guard đệ quy (vòng 91): export gọi summary/selfTest/plannerFeed.
    if(exporting)return {v:2,recursive:true};
@@ -919,6 +942,7 @@ export function initialize(){
      msToReset:(resetAt>now?resetAt:resetAt+DAY_MS)-now,
      frequentUnknown:disc.frequentUnknown};
  };
+/* ---- [10] Tự kiểm (selfTest) ---- */
  const selfTestWith=(feed)=>{
    const checks=[];
    const add=(name,ok)=>checks.push({name,ok:!!ok});
@@ -1026,6 +1050,7 @@ export function initialize(){
  // Bền qua phiên: IndexedDB như quiz; lỗi IDB thì localStorage; cả hai
  // lỗi thì chạy bộ nhớ và báo ở status, không ném lỗi ra ngoài.
  let saveTimer=null,idb=null;
+/* ---- [11] Lưu / tải + KVPV_LEARNING ---- */
  function scheduleSave(){
    if(saveTimer)return;
    saveTimer=setTimeout(()=>{saveTimer=null;save().catch(()=>{});},2000);
@@ -1076,6 +1101,7 @@ export function initialize(){
 })),""))();
 }
 export {getKVPV_LEARNING} from '../api.mjs';
+/* ---- [12] api công khai ---- */
 export const api=Object.freeze({
   get KVPV_LEARNING(){return globalThis.KVPV_LEARNING;},
 });

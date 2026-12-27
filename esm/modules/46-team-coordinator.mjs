@@ -3,6 +3,16 @@
  * Các tab tool đang mở bầu actor mạnh nhất. Hành động phòng gốc chờ đúng roster.
  * Liên lạc qua BroadcastChannel và quan sát native-host có giới hạn giữa các profile. Không mời công khai và không phát lệnh ra ngoài nhóm đã cấu hình.
  * Có session thuyền riêng, boatSession, khi sự kiện thuyền cần đội.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Trạng thái S + defFor / quota / idle
+ *   2. Thành viên, room, gửi tin (members, peers, send, sendRetry)
+ *   3. Xin nhóm thí luyện (requestExpGroup, localRole, announce)
+ *   4. Đua thuyền rồng (dragonBoatTick)
+ *   5. Lãnh địa (readLanhDiaPair, setLanhDiaPair, lanhdiaSession, lanhdiaTick, lanhdiaTeamStep)
+ *   6. attach + tick
+ *   7. stop / observe / receive
+ *   8. remainingWork + KVPV_TEAM_COORDINATOR
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_CLOCK as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_RED_DOT as __getKVPV5,getKVPV_TEAM_COORDINATOR as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_TEAM_COORDINATOR_sync(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["sync"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.sync is not available");return Reflect.apply(fn,target,args);}
@@ -191,6 +201,7 @@ export function initialize(){
  const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
  const ACTOR_ID_RE=/^[1-9]\d{4,24}$/;
 
+/* ---- [1] Trạng thái S + defFor / quota / idle ---- */
  const S={enabled:true,timer:null,channel:null,peers:new Map(),session:same?carry.session:null,boatSession:same?carry.boatSession:null,lanhdiaSession:null,lanhdiaReason:'outside_window',boatReason:'waiting_event',locks:new Set(same?carry.locks:[]),actionAt:same&&carry.actionAt?carry.actionAt:{},actionAttempts:same&&carry.actionAttempts?carry.actionAttempts:{},actionGen:same&&carry.actionGen?carry.actionGen:{},relayAt:0,reason:'discovering_accounts',error:'',born:Date.now(),seenBattle:same?carry.seenBattle:false,joinedRoom:same?carry.joinedRoom:null,leaveAt:same?Number(carry.leaveAt)||0:0,leaveTries:same?Number(carry.leaveTries)||0:0,startKey:same?String(carry.startKey||''):'',startAt:same?Number(carry.startAt)||0:0,startTries:same?Number(carry.startTries)||0:0,boatEnterKey:same?String(carry.boatEnterKey||''):'',boatEnterAt:same?Number(carry.boatEnterAt)||0:0,boatEnterTries:same?Number(carry.boatEnterTries)||0:0,hook:null,expFailUntil:same?Number(carry.expFailUntil)||0:0,expRequestAt:0,applyListAt:0};while(S.locks.size>256)S.locks.delete(S.locks.values().next().value);
 
  const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),party=__captureESMFunction((__esmLocal2=(()=>W._Ba?._cm?._q3t?.ins)),"party"),rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._cm?._u3t?.ins)),"rpc");
@@ -230,6 +241,7 @@ __esmLocal11=quota;
   return 'idle';}
 __esmLocal12=idleReason;
 
+/* ---- [2] Thành viên, room, gửi tin (members, peers, send, sendRetry) ---- */
  function idle(){return idleReason()==='idle';}
 __esmLocal13=idle;
 
@@ -273,6 +285,7 @@ __esmLocal22=send;
 __esmLocal23=sendRetry;
 
 
+/* ---- [3] Xin nhóm thí luyện (requestExpGroup, localRole, announce) ---- */
  function requestExpGroup(){
   const main=expMain(),clone=expClone();
   if(!owned()||actor!==main)return {started:false,reason:'waiting_main_account'};
@@ -307,6 +320,7 @@ __esmLocal24=requestExpGroup;
 __esmLocal31=announce;
 
 
+/* ---- [4] Đua thuyền rồng (dragonBoatTick) ---- */
  function dragonBoatTick(live,main,clone){
   // 75-dragon-boat-auto is the single owner when installed (solo + main/alt
   // invite + capped alt cheer); this pair-only path stays as fallback.
@@ -371,6 +385,7 @@ __esmLocal33=dragonBoatTick;
  // in-memory default that is lost on reload. The main/clone pair therefore has
  // its own persisted record, written once through setLanhDiaPair().
  const LANHDIA_PAIR_KEY='kvpv.lanhdia.pair';
+/* ---- [5] Lãnh địa (readLanhDiaPair, setLanhDiaPair, lanhdiaSession, lanhdiaTick, lanhdiaTeamStep) ---- */
  function readLanhDiaPair(){
   try{
    const raw=W.localStorage?.getItem?.(LANHDIA_PAIR_KEY);if(!raw)return null;
@@ -459,6 +474,7 @@ __esmLocal33=dragonBoatTick;
  }
 
 
+/* ---- [6] attach + tick ---- */
  function exact(p=party(),rows=members()){const s=S.session;if(!s||p?.getHasTeamByType?.(s.type)!==true||!roomMapMatches(p,s)||Number(p?.mapLve??p?.roomMapLv)!==s.tier||s.ids.length<2||p?.isLeader!==true)return false;
   if(s.matching===true){if(rows.length<s.ids.length||rows.length>4)return false;}else if(rows.length!==s.ids.length)return false;
   for(const id of s.ids)if(!rows.includes(id))return false;return true;}
@@ -714,6 +730,7 @@ __esmLocal49=attach;
 __esmLocal52=tick;
 
 
+/* ---- [7] stop / observe / receive ---- */
  function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV7()?.timers?.clearInterval??W.clearInterval)(S.timer);S.channel?.close?.();
 
   const h=S.hook;if(h&&h.r.startTeamBossCopy===h.fn){if(h.descriptor)Object.defineProperty(h.r,'startTeamBossCopy',h.descriptor);else delete h.r.startTeamBossCopy;}}
@@ -749,6 +766,7 @@ __esmLocal73=observe;
 __esmLocal78=receive;
 
 
+/* ---- [8] remainingWork + KVPV_TEAM_COORDINATOR ---- */
  function remainingWork(){const items=[],now=Date.now();let quality='ok',unknownReason=null;try{
   if(S.session)items.push({id:'team-session:'+S.session.type,label:'Đội type '+S.session.type,state:'actionable',reason:S.reason,nextAt:null,deadlineMs:S.session.inviteStartedAt?Number(S.session.inviteStartedAt)+(S.session.type===2?12000:60000):null,durationMs:120000,expectedValue:30,rank:30,owner:'team-coordinator'});
   if(S.boatSession){const cd=Number(boat()?.getEnterCD?.());items.push({id:'team-boat',label:'Thuyền rồng',state:'actionable',reason:S.boatReason,nextAt:cd>0?now+cd*1000:null,deadlineMs:null,durationMs:180000,expectedValue:30,rank:30,owner:'team-coordinator'});}

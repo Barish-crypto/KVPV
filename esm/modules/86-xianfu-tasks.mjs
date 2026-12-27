@@ -6,6 +6,14 @@
  * scene+ui, selectTar(1,-1) event2/3 hoặc selectTar(3,gatherId) event4/5,
  * progress -> claim -> exit/release. cfg[6]=1 chỉ claim, không xây/tiêu.
  * Chấm đỏ 84 claim-only đi cùng đường thưởng. Không nâng nhà/mua/xây.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S + lưu / đọc
+ *   2. Đọc sự kiện / cảnh / nhiệm vụ (eventIsOpen, query, sceneProof2241, taskDetail)
+ *   3. Lease + thoát cảnh (acquireLeases, releaseLeases, exitScene)
+ *   4. Xử lý cảnh + cổng executor (handleScene, executorGate, maybeEnter)
+ *   5. goTask + tick
+ *   6. start / stop / status + KVPV_XIANFU_TASKS
  */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_RED_DOT_MODULE as __getKVPV1,getKVPV_V1 as __getKVPV2,getKVPV_XIANFU_TASKS as __getKVPV3} from '../api.mjs';
 export function call_KVPV_XIANFU_TASKS_start(...args){const target=globalThis["KVPV_XIANFU_TASKS"];const fn=globalThis["KVPV_XIANFU_TASKS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_XIANFU_TASKS.start is not available");return Reflect.apply(fn,target,args);}
@@ -51,6 +59,7 @@ export {__esmLocal13 as local_stop_13};
 export {__esmLocal14 as local_status_14};
 export {__esmLocal15 as local_anonymous_93_33_15};
 export {__esmLocal16 as local__handoff_16};
+/* ---- [1] Khởi tạo + trạng thái S + lưu / đọc ---- */
 export function initialize(){
 /* Auto-claim only verified, completed Immortal Home tasks.
  * Read task state from the native model and use the game's reward API.
@@ -83,6 +92,7 @@ __esmLocal6=persist;
   }
 __esmLocal7=restore;
 
+/* ---- [2] Đọc sự kiện / cảnh / nhiệm vụ ---- */
   function eventIsOpen(conf){
     const type=Number(conf?.[6]);
     if(type===1)return true;
@@ -126,6 +136,7 @@ __esmLocal9=query;
     const nextThreshold=thresholds.find((t,i)=>Number.isFinite(t)&&t>value&&!claimed.includes(i))??null;
     return {value:Number.isFinite(value)?value:null,thresholds,claimedIndexes:claimed,nextThreshold};
   }
+/* ---- [3] Lease + thoát cảnh ---- */
   function acquireLeases(){
     const bm=W.KVPV_BOT_MANAGER;if(!bm?.acquire)return true; // offline tests
     const scene=bm.acquire('scene',FILE,30000);
@@ -170,6 +181,7 @@ __esmLocal9=query;
     return Number.isSafeInteger(id)&&id>0?id:null;
   }
   // Inside 2241 owner. Returns true when tick is consumed.
+/* ---- [4] Xử lý cảnh + cổng executor ---- */
   function handleScene(now){
     const m=model(),rows=m?.taskList;
     if(currentMap()!==2241){
@@ -258,6 +270,7 @@ __esmLocal9=query;
     S.reason='xianfu_entered_2241_task_'+candidate.id+'_event_'+candidate.eventId;
     return true;
   }
+/* ---- [5] goTask + tick ---- */
   function goTask(id){
     const m=model(),rows=m?.taskList;
     const row=Array.isArray(rows)?rows.find(r=>Number(r?.[0])===Number(id)):null;
@@ -348,6 +361,7 @@ __esmLocal9=query;
   }
 __esmLocal10=tick;
 
+/* ---- [6] start / stop / status + KVPV_XIANFU_TASKS ---- */
   function start(){if(S.timer!==null)return status();S.enabled=true;
     S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,5000);tick();return status();}
 __esmLocal12=start;

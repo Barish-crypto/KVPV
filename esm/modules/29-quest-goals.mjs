@@ -2,6 +2,13 @@
  * Đọc nhiệm vụ chính và điều phối mục tiêu đang có. KVPV_QUEST_GOALS.
  * Cổ Bảo: tạm khóa questFirst của V866, treo Tự Vượt nếu config yêu cầu, rồi trả lại cờ khi xong hoặc khi chờ ACK mảnh.
  * Đủ tầng hoặc nhiệm vụ state 2 thì dừng tháp đang sở hữu và chờ thưởng gốc, không tự nhận thay.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S
+ *   2. Nhận dạng nhiệm vụ (questFirstGate, mainTask, task, recognize, restoreCo, note)
+ *   3. Tháp + điều kiện tiên quyết (tower, stopOwnedTower, idle, prerequisites, restoreStage)
+ *   4. acquireFragment + tick
+ *   5. stop / start + KVPV_QUEST_GOALS + api
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_LINHLUNG922 as __getKVPV4,getKVPV_LINHLUNG_TH as __getKVPV5,getKVPV_QUEST_GOALS as __getKVPV6,getKVPV_REBORN_GOALS as __getKVPV7,getKVPV_TIENVI_GOALS as __getKVPV8,getKVPV_UPGRADES as __getKVPV9,getKVPV_V1 as __getKVPV10,getKVPV_V864 as __getKVPV11,getKVPV_V866 as __getKVPV12} from '../api.mjs';
 export function call_KVPV_QUEST_GOALS_start(...args){const target=globalThis["KVPV_QUEST_GOALS"];const fn=globalThis["KVPV_QUEST_GOALS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_QUEST_GOALS.start is not available");return Reflect.apply(fn,target,args);}
@@ -62,6 +69,7 @@ export {__esmLocal20 as local_start_20};
 export {__esmLocal21 as local_status_21};
 export {__esmLocal22 as local_anonymous_243_139_22};
 export {__esmLocal23 as local__handoff_23};
+/* ---- [1] Khởi tạo + trạng thái S ---- */
 export function initialize(){
 
 
@@ -85,6 +93,7 @@ export function initialize(){
     questFirstDeferred:false,questFirstReason:'',questFirstLogAt:0};
   // Quest-first: the Cổ Bảo fragment path must not farm Thiên Quan while
   // other quest/task/daily/free red/mail work is unfinished.
+/* ---- [2] Nhận dạng nhiệm vụ (questFirstGate, mainTask, task, recognize) ---- */
   function questFirstGate(){S.questFirstDeferred=false;S.questFirstReason='';return {allow:true,decision:'clear',reason:'guard_removed'};}
 
   const owned=__captureESMFunction((__esmLocal1=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
@@ -132,6 +141,7 @@ __esmLocal6=restoreCo;
 __esmLocal7=note;
 
 
+/* ---- [3] Tháp + điều kiện tiên quyết (tower, stopOwnedTower, idle, prerequisites, restoreStage) ---- */
   function tower(){return __getKVPV4();}
 __esmLocal8=tower;
 
@@ -216,6 +226,7 @@ __esmLocal11=prerequisites;
 __esmLocal14=restoreStage;
 
 
+/* ---- [4] acquireFragment + tick ---- */
   function acquireFragment(p){
 
     S.dependency=prerequisites(p);
@@ -332,6 +343,7 @@ __esmLocal15=acquireFragment;
 __esmLocal18=tick;
 
 
+/* ---- [5] stop / start + KVPV_QUEST_GOALS + api ---- */
   function stop(reason='manual'){S.enabled=false;
 
     if(S.timer!==null)(__getKVPV10()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;

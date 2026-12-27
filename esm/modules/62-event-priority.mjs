@@ -5,6 +5,18 @@
  * Thoát gốc thất bại thì chỉ trả cờ stage-auto khi còn cùng cảnh, cùng actor, đúng preference daily cũ, và người chơi không đụng tay ở giữa.
  * Không bịa RPC hoàn thành. Tranh Bá và Chiến Đội chưa có nút vào gốc đã kiểm thì hold chỉ là nhắc, không tự vào.
  * Vào được khi đã kiểm: Tiên Ma, Diệt Thổ Hào 2411/2412, Tiên Duyên qua KVPV_TIEN_DUYEN_DAI_CHIEN.start().
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Cấu hình C + trạng thái S + ENTRY
+ *   2. RPC / trạng thái công thành + cờ ưu tiên
+ *   3. Ghi lịch sử + hủy (note, unwatch, watch, cancel)
+ *   4. Chờ cổng (guardPending, manualReservation, verifiedUnlock)
+ *   5. Hoạt động đang quan sát (observedCache, observedActivities)
+ *   6. Giữ sự kiện (chooseReservation, hold)
+ *   7. Nhường stage (yieldStage, resumeIfSafe, owner, restorePausedAuto)
+ *   8. Vào sự kiện (insideEventMap, entryPlan, resetEntry, enterOpening)
+ *   9. tick / start / stop / status / canStageNow
+ *   10. KVPV_EVENT_PRIORITY
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_EVENT_PRIORITY_hold(...args){const target=globalThis["KVPV_EVENT_PRIORITY"];const fn=globalThis["KVPV_EVENT_PRIORITY"]?.["hold"];if(typeof fn!=='function')throw Error("KVPV_EVENT_PRIORITY.hold is not available");return Reflect.apply(fn,target,args);}
@@ -95,6 +107,7 @@ old?.stop?.('reload');
 const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 // Only manually attended large events verified in the existing Daily schedule.
 // This is a scene reservation, NOT an event-entry executor or a reward request.
+/* ---- [1] Cấu hình C + trạng thái S + ENTRY ---- */
 const C={enabled:true,pollMs:1000,cacheMs:1000,exitRetryMs:3000,exitStageForEvent:true,
  manualLeadMinutes:same?(carry?.manualLeadMinutes??5):5,
  manualPriorityKeys:{
@@ -128,6 +141,7 @@ const stageMap=__captureESMFunction((__esmLocal5=(()=>Number(W._ft?._h$?.ins?.ge
 // Verified Sa Thành path from the checked-in client: rqEtScene(3101/3102)
 // behind fc 874, scene-state type 65 and the Dcs model's round/join/cooldown.
 // Read-only: this never sends a request itself.
+/* ---- [2] RPC / trạng thái công thành + cờ ưu tiên ---- */
 const siegeRpc=()=>W._Ba?._sst?._Cht?.inst;
 function siegeState(){
  const row=W._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(65);
@@ -173,6 +187,7 @@ function farBossInside(){
  const scope=__getKVPV4()?.status?.();
  return scope?.inside===true&&FAR_BOSS_KINDS.includes(scope.kind);
 }
+/* ---- [3] Ghi lịch sử + hủy (note, unwatch, watch, cancel) ---- */
 function note(kind,detail){S.history.push({at:Date.now(),kind,detail:String(detail||'').slice(0,150)});if(S.history.length>60)S.history.shift();}
 __esmLocal6=note;
 
@@ -202,6 +217,7 @@ function sameStage(p){
 }
 __esmLocal11=sameStage;
 
+/* ---- [4] Chờ cổng (guardPending, manualReservation, verifiedUnlock) ---- */
 function guardPending(){
  const p=S.pending;if(!p)return false;
  if(!owned()){cancel('actor_changed');return false;}
@@ -270,6 +286,7 @@ function manualReservation(daily){
 }
 __esmLocal13=manualReservation;
 
+/* ---- [5] Hoạt động đang quan sát (observedCache, observedActivities) ---- */
 let observedCache={at:0,value:[]};
 function observedActivities(){
  if(Date.now()-observedCache.at<1000)return observedCache.value;
@@ -301,6 +318,7 @@ __esmLocal22=chooseReservation;
 // is dead: the first is always false, the second always true. Ten such gates
 // existed across 02/08/09/38/73/79 and none of them ever fired, which is why
 // timed events kept losing the stage. Compare by truthiness or `!=null`.
+/* ---- [6] Giữ sự kiện (chooseReservation, hold) ---- */
 function hold(){
  if(!C.enabled||!owned()||__getKVPV2()?.manual===true){try{globalThis.KVPV_BOT_MANAGER?.release?.('scene','62-event-priority.js');}catch(_){}S.hold=null;return null;}
  const now=Date.now();if(now-S.cachedAt<C.cacheMs)return S.hold;
@@ -346,6 +364,7 @@ function hold(){
 }
 __esmLocal23=hold;
 
+/* ---- [7] Nhường stage (yieldStage, resumeIfSafe, owner, restorePausedAuto) ---- */
 function yieldStage(event=hold()){
  if(!event||!owned()||__getKVPV2()?.manual===true)return false;
  if(deferInBossScope()&&event?.requiresManualEntry!==true&&!isBigEvent(event)){S.reason='event_deferred_uninterruptible_boss';return false;}
@@ -449,6 +468,7 @@ function restorePausedAuto(){
 // entryPlan(): its tien_ma/diet_tho_hao branches return null precisely when
 // already inside, so plan.inside() could never confirm a successful entry
 // and the pending state timed out and re-sent after leaving.
+/* ---- [8] Vào sự kiện (insideEventMap, entryPlan, resetEntry, enterOpening) ---- */
 function insideEventMap(event){
  const map=currentMap(),type=Number(scene()?.SceneUtil?.curScene);
  // Delegated timeline events: entry owners live in daily/other modules, but
@@ -590,6 +610,7 @@ function enterOpening(event){
  }catch(err){state.attempts++;state.nextRetryAt=now+ENTRY.retryMs;state.lastReason='entry_send_error';
   S.lastError=String(err?.message||err);S.reason='event_entry_send_error';}
 }
+/* ---- [9] tick / start / stop / status / canStageNow ---- */
 function tick(){
  if(!C.enabled||!owned()){cancel('disabled_or_actor_changed');restorePausedAuto();return;}
  const event=hold();
@@ -637,6 +658,7 @@ function canStageNow(owner='stage'){
  return far&&String(owner).startsWith('far:')&&h.requiresManualEntry!==true;
 }
 
+/* ---- [10] KVPV_EVENT_PRIORITY ---- */
 W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canStageNow,yieldStage,tick,start,stop,status,
  // Radar/entry gates only need reason/hold/entry key; full status probes
  // observedActivities + server clock and copies history.

@@ -2,6 +2,13 @@
  * Đỉnh Cao đánh bằng bộ skill chung, sàn hỏi KVPV_ASK_GAP_MS.
  * Việc biết Đỉnh Cao đã xong trong ngày nằm ở src/63-peak-completion.js. Rương tầng 9 nằm ở src/61-peak-chest.js.
  * Đoạn này chỉ cast khi đang ở map Đỉnh Cao và controller này đang giữ quyền.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + cấu hình C + trạng thái S
+ *   2. Adaptive: prop, adaptiveKey, adaptiveProfile, adaptiveHit
+ *   3. Hook selector / combat (hookLive, restoreHook, restoreMove, attachSelector, attachCombat)
+ *   4. approach + tick
+ *   5. start / stop / status + api
  */
 import {getKVPV_EIGHT_FLOOR as __getKVPV0,getKVPV_EVENTS13 as __getKVPV1,getKVPV_EXPERIMENTAL_BOOST as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 function __captureESMFunction(fn,name){
@@ -66,6 +73,7 @@ export {__esmLocal25 as local_anonymous_76_152_25};
 export {__esmLocal26 as local_start_26};
 export {__esmLocal27 as local_stop_27};
 export {__esmLocal28 as local_status_28};
+/* ---- [1] Khởi tạo + cấu hình C + trạng thái S ---- */
 export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
  'use strict';
@@ -93,6 +101,7 @@ export function initialize(){
  const inside=__captureESMFunction((__esmLocal11=(()=>{const nowMs=Date.now();if(nowMs===insideMemoAt)return insideMemo;insideMemoAt=nowMs;insideMemo=peakInside()||eightInside()||siegeInside()||honorInside();return insideMemo;})),"inside");
  const role=__captureESMFunction((__esmLocal12=(()=>W._C?._Ba?.instance?.getRole?.(Number(actor))??W._C?._Ba?.instance?.getRole?.(actor))),"role");
  const component=__captureESMFunction((__esmLocal13=((r,k)=>{const t=W._d?._Yct?.[k];return t?r?.getComponent?.(t):null;})),"component");
+/* ---- [2] Adaptive: prop, adaptiveKey, adaptiveProfile, adaptiveHit ---- */
  const prop=(o,k)=>o?.property?.get?.(k),entityId=o=>String(prop(o,'id')??o?.id??'');
  function adaptiveKey(target){return map()+'/'+Number(W._Ba?._$a?.SceneUtil?.curScene)+'/'+entityId(target);}
  function adaptiveProfile(target){
@@ -143,6 +152,7 @@ export function initialize(){
    skills:profile?[...profile.skills.values()].map(s=>({id:s.id,attempts:s.attempts,matchedHits:s.hits,matchedDamage:s.damage,meanDamage:s.hits?s.damage/s.hits:null})):[],
    note:'Only matched direct damage ranks skills; an unconfirmed cast is not treated as a miss.'};
  }
+/* ---- [3] Hook selector / combat (hookLive, restoreHook, restoreMove, attachSelector) ---- */
  function hookLive(key){const obj=H[key],fn=H[key+'Fn'],prop=key==='selector'?'_f7t':'combat';return !!obj&&!!fn&&(obj[prop]===fn||(H[key+'Chain']===true&&W.KVPV_HOOK_CHAIN?.status?.(obj,prop)?.some(e=>e.owner==='86-dinh-cao-basic-combo'&&e.enabled)===true));}
  function restoreHook(key){const obj=H[key],fn=H[key+'Fn'],descriptor=H[key+'Descriptor'],prop=key==='selector'?'_f7t':'combat';if(obj&&fn&&!(H[key+'Chain']&&W.KVPV_HOOK_CHAIN?.remove?.(obj,prop,'86-dinh-cao-basic-combo'))&&obj[prop]===fn){if(descriptor)Object.defineProperty(obj,prop,descriptor);else delete obj[prop];}H[key]=null;H[key+'Fn']=null;H[key+'Descriptor']=null;H[key+'Chain']=false;}
 __esmLocal14=restoreHook;
@@ -191,6 +201,7 @@ __esmLocal17=attachSelector;
   Object.defineProperty(combat,'combat',{value:legacy,writable:true,configurable:true,enumerable:!!descriptor?.enumerable});H.combat=combat;H.combatFn=legacy;H.combatDescriptor=descriptor;H.combatChain=false;}
 __esmLocal21=attachCombat;
 
+/* ---- [4] approach + tick ---- */
  function approach(self,combat,target){if(!target||target.isValid===false||combat?.isValidTarget?.()!==true||combat?.isValidRange?.()===true)return;
   const p=self?.property?.get?.('position'),q=target?.property?.get?.('position'),mover=component(self,'_zet');
   if(!p||!q||![p.x,p.y,q.x,q.y].every(Number.isFinite)||typeof mover?.moveTo!=='function'||Date.now()-S.lastMoveAt<C.moveGapMs)return;
@@ -239,6 +250,7 @@ __esmLocal23=approach;
   }catch(e){S.lastError=String(e?.message??e);S.reason='error';}}
 __esmLocal24=tick;
 
+/* ---- [5] start / stop / status + api ---- */
  function start(){if(!own()){S.reason='waiting_actor';return status();}C.enabled=true;scheduleTick(C.pollMs);tick();return status();}
 __esmLocal26=start;
 

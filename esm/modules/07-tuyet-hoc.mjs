@@ -1,6 +1,16 @@
 /* ===== KVPV SRC =====
  * Chế độ chỉ đánh tuyệt học. Chỉ chạy khi được bật tay.
  * Không tự bật trên map thường. Bộ skill chung ở đoạn 08 mới là đường PvE đang dùng, và đường đó đan 3 skill thường rồi 1 tuyệt học.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Cấu hình CFG + trạng thái S
+ *   2. Đọc native: prop, point, current, stageOcc, sceneOk
+ *   3. log + restore
+ *   4. Hook selector / combat (hook, unbind, bind)
+ *   5. Gắn mục tiêu: detachTarget, onHit, attachTarget
+ *   6. tick
+ *   7. status / start / stop
+ *   8. api công khai
  */
 import {getKVPV_HITRUN1 as __getKVPV0,getKVPV_MODE as __getKVPV1,getKVPV_V1 as __getKVPV2,getKVPV_V127_BASIC as __getKVPV3} from '../api.mjs';
 function __captureESMFunction(fn,name){
@@ -99,6 +109,7 @@ export function initialize(){
 
   const TH=new Set([1001,1002,1003,1004,1005,1006,1007,1008]);
 
+/* ---- [1] Cấu hình CFG + trạng thái S ---- */
   const CFG={goal:280.4,tolerance:0.45,moveIntervalMs:1500,
 
     scanMs:500,closeGuard:330};
@@ -115,6 +126,7 @@ export function initialize(){
 
     hookChanges:0,interval:null,seenIds:new Set(),history:[]};
 
+/* ---- [2] Đọc native: prop, point, current, stageOcc, sceneOk ---- */
   function prop(o,k){try{return o?.property?.get?.(k)??null;}catch(_){return null;}}
 __esmLocal1=prop;
 
@@ -159,6 +171,7 @@ __esmLocal6=sceneOk;
 
   
 
+/* ---- [3] log + restore ---- */
   function log(type,detail=''){S.history.push({at:Date.now(),type,detail});
 
     if(S.history.length>35)S.history.shift();}
@@ -181,6 +194,7 @@ __esmLocal7=log;
 __esmLocal8=restore;
 
 
+/* ---- [4] Hook selector / combat (hook, unbind, bind) ---- */
   function hook(obj,key,fn){if(typeof obj?.[key]!=='function')return null;
 
     const own=Object.getOwnPropertyDescriptor(obj,key);
@@ -285,6 +299,7 @@ __esmLocal10=unbind;
 __esmLocal11=bind;
 
 
+/* ---- [5] Gắn mục tiêu: detachTarget, onHit, attachTarget ---- */
   function detachTarget(){if(S.target){try{S.target.off?.(1012,S.owner,onHit);}catch(_){__getKVPV2()?.diagnostics?.record(_);}}
 
     S.target=null;S.bossId='';S.bossName='';}
@@ -327,6 +342,7 @@ __esmLocal20=attachTarget;
 
   
 
+/* ---- [6] tick ---- */
   function tick(){if(!S.running)return;
 
     try{
@@ -404,6 +420,7 @@ __esmLocal21=tick;
 
   
 
+/* ---- [7] status / start / stop ---- */
   function status(show=true){
 
     const c=current();const ids=[];
@@ -478,6 +495,7 @@ __esmLocal25=start;
 __esmLocal26=stop;
 
 
+/* ---- [8] api công khai ---- */
   const api={start,stop,status,history:__captureESMFunction((__esmLocal27=(()=>S.history.slice())),"history")};
 
   W[NAME]=api;

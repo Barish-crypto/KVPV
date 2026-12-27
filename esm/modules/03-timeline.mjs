@@ -3,6 +3,17 @@
  * Đọc EVENT_SCHEDULE từ Daily đang sống rồi lập thời khóa biểu. Không tạo timer, không RPC, không chuyển cảnh, không xin thưởng.
  * 62-event-priority.js dùng lịch này để biết sự kiện nào tới giờ.
  * Thứ tự chọn: event **đang mở** thắng event chưa mở; giữa hai event cùng đang mở thì cột `priority` của EVENT_SCHEDULE quyết định (số nhỏ = quan trọng hơn), `end` chỉ còn là tie-break; giữa hai event chưa mở thì giờ bắt đầu gần nhất thắng vì trễ cửa là mất lượt.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Cấu hình + flags + flagSignature
+ *   2. Giờ / ngày (parseMinute, readParts, dayAt)
+ *   3. Lịch + readiness + enabledFor
+ *   4. Lần xuất hiện (occurrences)
+ *   5. Xếp hạng planner + activeAuto
+ *   6. Giữ chỗ (reservation)
+ *   7. Server time + thống kê hoàn thành + DAILY_TO_EVENT
+ *   8. Ước lượng thời lượng + shadowPlan
+ *   9. status
  */
 import {getKVPV_DAILY as __getKVPV0} from '../api.mjs';
 function __captureESMFunction(fn,name){
@@ -82,6 +93,7 @@ export function initialize(){
 
   if(NS.timeline?.version==='10.2.23')return;
 
+/* ---- [1] Cấu hình + flags + flagSignature ---- */
   const config={enabled:true, plannerLive:true, activeHoldMs:90000, maxPreview:12,
 
     leadMinutes:{
@@ -127,6 +139,7 @@ export function initialize(){
   
 
   // Tương đương regex ^(?:[01]\d|2[0-3]):[0-5]\d$ nhưng không split/map.
+/* ---- [2] Giờ / ngày (parseMinute, readParts, dayAt) ---- */
   function parseMinute(t){
     const s=String(t);
     if(s.length!==5||s.charCodeAt(2)!==58)return null;
@@ -168,6 +181,7 @@ __esmLocal3=dayAt;
 
   
 
+/* ---- [3] Lịch + readiness + enabledFor ---- */
   function setSchedule(source){
 
     if(!Array.isArray(source))return false;
@@ -240,6 +254,7 @@ __esmLocal8=isReady;
 
   // conflict() asks reservation() on every scene probe; occurrences only
   // change per second (epochMinute granularity) and per flag toggle.
+/* ---- [4] Lần xuất hiện (occurrences) ---- */
   let occCache={sec:-1,sig:0,len:-1,value:null};
   function occurrences(atMs=Date.now(),cfg=null){
     const sec=Math.floor(atMs/1000),sig=flagSignature(cfg);
@@ -284,6 +299,7 @@ __esmLocal9=occurrences;
   // shadowPlan cache theo phút nên cùng một object quay lại nhiều probe:
   // rank Map dựng một lần cho object đó, không dựng lại mỗi reservation().
   let rankCacheShadow=null,rankCacheMap=null;
+/* ---- [5] Xếp hạng planner + activeAuto ---- */
   function plannerRank(atMs,cfg){
     if(!config.plannerLive)return null;
     try{
@@ -333,6 +349,7 @@ __esmLocal11=activeAuto;
   
 
   const FOR_TASKS=new Set(['long','combat','stage','honghoang']);
+/* ---- [6] Giữ chỗ (reservation) ---- */
   function reservation({atMs:atMsIn,flags:cfg=null,excludeKeys=[],forTask='long'}={}){
     if(!config.enabled||!FOR_TASKS.has(forTask))return null;
     const atMs=serverNowMs(atMsIn);
@@ -385,6 +402,7 @@ __esmLocal15=reservation;
   // (priority 1 -> 20, priority 20 -> 1). Coverage is therefore 1 for this
   // owner instead of the round-6 default estimates. Shadow only: the
   // reservation order above remains the live decision.
+/* ---- [7] Server time + thống kê hoàn thành + DAILY_TO_EVENT ---- */
   let shadowCache={minute:-1,len:-1,sig:0,value:null};
   // Client has no getServerTime API; _Sa.svrTime (seconds) is the clock.
   let lastServerMs=0;
@@ -445,6 +463,7 @@ __esmLocal15=reservation;
     dinhcao:'tranh_ba_dinh_cao',honghoang:'honghoang',tientuyen:'tientuyen',
     lanhdia:'lanhdia'};
   const pendingStarts=new Map();let producerLearned=0;
+/* ---- [8] Ước lượng thời lượng + shadowPlan ---- */
   function observeRemainingWork(items,atMs=Date.now()){
     if(!Array.isArray(items))return 0;
     let learned=0;
@@ -586,6 +605,7 @@ __esmLocal15=reservation;
   }
 
 
+/* ---- [9] status ---- */
   function status(atMsIn,cfg=__getKVPV0()?.config||null){
 
     const atMs=serverNowMs(atMsIn);

@@ -1,6 +1,13 @@
 /* ===== KVPV SRC =====
  * Lập bước nâng Pháp Bảo khi thiếu nguyên liệu. KVPV_PROGRESS_PLANNER.
  * Có chìa tầm bảo thì chuyển sang KVPV_FABAO_TREASURE. Việc ngày khác đang active thì dừng tháp đang sở hữu và kiểm lại túi.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S
+ *   2. Mục tiêu + nguồn (goals, sources)
+ *   3. inspect + phó bản nguyên liệu
+ *   4. Tháp farm (stopOwnedTower, farmTower)
+ *   5. sync / stop + KVPV_PROGRESS_PLANNER
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_FABAO_FAST as __getKVPV3,getKVPV_FABAO_TREASURE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_LINHLUNG922 as __getKVPV6,getKVPV_PROGRESS_PLANNER as __getKVPV8,getKVPV_REBORN_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11} from '../api.mjs';
 export function call_KVPV_PROGRESS_PLANNER_sync(...args){const target=globalThis["KVPV_PROGRESS_PLANNER"];const fn=globalThis["KVPV_PROGRESS_PLANNER"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_PROGRESS_PLANNER.sync is not available");return Reflect.apply(fn,target,args);}
@@ -61,6 +68,7 @@ export {__esmLocal20 as local_sync_20};
 export {__esmLocal21 as local_stop_21};
 export {__esmLocal22 as local_status_22};
 export {__esmLocal23 as local__handoff_23};
+/* ---- [1] Khởi tạo + trạng thái S ---- */
 export function initialize(){
 
 
@@ -87,6 +95,7 @@ export function initialize(){
 
   const owned=__captureESMFunction((__esmLocal4=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
+/* ---- [2] Mục tiêu + nguồn (goals, sources) ---- */
   function goals(){
 
     const dependency=__getKVPV9()?.fabaoGoal?.();if(dependency)return [dependency];
@@ -158,6 +167,7 @@ __esmLocal5=goals;
 __esmLocal6=sources;
 
 
+/* ---- [3] inspect + phó bản nguyên liệu ---- */
   function inspect(){
 
     const goal=goals()[0];if(!goal)return {reason:'no_fabao_cultivation_goal',goal:null,upgrades:[]};
@@ -218,6 +228,7 @@ __esmLocal9=inspect;
 __esmLocal17=materialDungeon;
 
 
+/* ---- [4] Tháp farm (stopOwnedTower, farmTower) ---- */
   function stopOwnedTower(){
 
     if(!S.towerOwned)return true;
@@ -266,6 +277,7 @@ __esmLocal18=stopOwnedTower;
 __esmLocal19=farmTower;
 
 
+/* ---- [5] sync / stop + KVPV_PROGRESS_PLANNER ---- */
   function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}
     if(W.KVPV_TQ_FOCUS?.nightWindow?.()===true){S.reason='night_tq_only';return;}
 

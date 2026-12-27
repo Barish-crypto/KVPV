@@ -6,9 +6,23 @@
  * Cast gọi combat.combat(id) rồi KVPV_GAP_SKILL_RETREAT. Hook _f7t chỉ gọi sweep khi isValidRange. selectSkill của tick bị thay bằng KVPV_MAP_SKILL_SWEEP khi ở ngoài và trong tầm.
  * castGap theo KVPV_ASK_GAP_MS (mặc định 50 ms). Khối cưỡng bức cooldown và animation giữ nguyên dạng false && để không bao giờ chạy.
  * Skill nhảy 8006 có trong combo; sau khi nhảy thật, không hỏi skill mới cho đến khi đứng lại trên vòng 310.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Hàm thuần xuất khẩu: estimateRecentDamage, rankAdaptiveSkills
+ *   2. Khởi tạo: trạng thái S, cache hold
+ *   3. Đường road: tốc độ, animation, selector
+ *   4. Farm map thường: area, anchor, farmGate
+ *   5. Sức khỏe lane 8 + chẩn đoán farm
+ *   6. Tiếp cận mục tiêu (approachRoad / approachNormalMap)
+ *   7. Hồ sơ thích nghi (adaptive profile, lưu localStorage)
+ *   8. Ép chuyển động + hook / bind native
+ *   9. Canh kẹt ngoài map + tick
+ *   10. status / stop / start / setSkillPriority
+ *   11. KVPV_BASIC10 + api công khai
  */
 import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_BEAST_ISLAND as __getKVPV2,getKVPV_BOSS_TEAM as __getKVPV3,getKVPV_DAILY as __getKVPV4,getKVPV_EIGHT_CHEST as __getKVPV5,getKVPV_EVENT_PRIORITY as __getKVPV6,getKVPV_FAR_SCOPE as __getKVPV7,getKVPV_PEAK_CHEST as __getKVPV8,getKVPV_ROAD_CADENCE as __getKVPV9,getKVPV_TERRITORY_LOOT as __getKVPV10,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV11,getKVPV_TQ_SCOPE as __getKVPV12,getKVPV_TRANSFORM10 as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
 import {call_KVPV_TRANSFORM10_select as __callKVPV0} from "./13-transform-skills.mjs";
+/* ---- [1] Hàm thuần xuất khẩu: estimateRecentDamage, rankAdaptiveSkills ---- */
 export function estimateRecentDamage(recent,lifetimeMean){
   const fallback=Number.isFinite(lifetimeMean)?lifetimeMean:null;
   const values=Array.isArray(recent)?recent.slice(-12).map(Number).filter(value=>Number.isFinite(value)&&value>0):[];
@@ -192,6 +206,7 @@ export {__esmLocal66 as local_schedule_66};
 export {__esmLocal67 as local_start_67};
 export {__esmLocal68 as local_setSkillPriority_68};
 export {__esmLocal69 as local_isForceActive_69};
+/* ---- [2] Khởi tạo: trạng thái S, cache hold ---- */
 export function initialize(){
 
 /* Outside far-map combo: 4ms active poll, 16ms idle, Road-native cadence preserved. */
@@ -284,6 +299,7 @@ export function initialize(){
 
   const roadSpeedClips=new Map();
   const roadAnimationSpeed=__captureESMFunction((__esmLocal15=(()=>Number((__getKVPV11()?.statusLite?.()??__getKVPV11()?.status?.(false))?.basicAnimationSpeed??1))),"roadAnimationSpeed");
+/* ---- [3] Đường road: tốc độ, animation, selector ---- */
   function restoreRoadSpeed(){for(const [clip,state] of roadSpeedClips)try{if(clip._nt===state.applied)clip.timeScale=state.before;}catch(e){S.lastError=String(e);}roadSpeedClips.clear();}
 __esmLocal16=restoreRoadSpeed;
 
@@ -336,6 +352,7 @@ __esmLocal23=syncRoadSelector;
   // native-jumping. Native selectTar(1,id) is the client's specific-target
   // call (client-files-game); selectTar(1,-1) is its any-monster scan.
   const AREA_RADIUS=380,AREA_TTL_MS=15000,AREA_CHASE_LIMIT=600,AREA_EMPTY_REANCHOR_MS=20000;
+/* ---- [4] Farm map thường: area, anchor, farmGate ---- */
   function farmScene(){
     return normalMapClear()&&!road()&&cachedScope()?.inside!==true&&
       W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true;
@@ -547,6 +564,7 @@ __esmLocal23=syncRoadSelector;
       if(uiHolder&&uiHolder!=='12-basic-outside.js'&&uiHolder!=='01-parallel-actions.js')return 'ui_lease';}catch(_){}
     return '';
   }
+/* ---- [5] Sức khỏe lane 8 + chẩn đoán farm ---- */
   function lane8Health(){const F=S.farm;
     return Math.max(0,100-(F.watchdogRests||0)*5-(S.area.moveFails||0)*5-(((F.trainMs+F.restMs)>0&&F.trainMs/(F.trainMs+F.restMs)>0.5)?20:0));}
   function gradeLabel(h){return h>=90?'xuất sắc':h>=70?'ổn':h>=50?'yếu':'nguy cấp';}
@@ -728,6 +746,7 @@ __esmLocal23=syncRoadSelector;
     return '';
   }
 
+/* ---- [6] Tiếp cận mục tiêu (approachRoad / approachNormalMap) ---- */
   function roadDistance(role,combat){const a=position(role),b=position(combat?.target);return a&&b&&[a.x,a.y,b.x,b.y].every(Number.isFinite)?Math.hypot(a.x-b.x,a.y-b.y):null;}
 __esmLocal28=roadDistance;
 
@@ -803,6 +822,7 @@ __esmLocal31=approachNormalMap;
   const liveScene=__captureESMFunction((__esmLocal33=(()=>String(W._Ba?._$a?._yo?.ins?.intoSce?.[0]??''))),"liveScene");
   const prop=__captureESMFunction((__esmLocal70=((o,k)=>o?.property?.get?.(k))),"prop");
   const entityId=__captureESMFunction((__esmLocal71=(o=>String(prop(o,'id')??o?.id??''))),"entityId");
+/* ---- [7] Hồ sơ thích nghi (adaptive profile, lưu localStorage) ---- */
   const adaptive={enabled:true,minHits:2,exploreEvery:7,ttlMs:3500,maxPending:64,maxContexts:16,maxSkillsPerContext:32,
     storageKey:'KVPV_ADAPTIVE_COMBO_V1:'+encodeURIComponent(actor),storageLoaded:false,storageStatus:'not_loaded',
     storageError:'',storageRecoveredFrom:'',persistTimer:null,owner:{},target:null,key:'',pending:[],contexts:new Map(),matchedHits:0,ambiguousHits:0,lastError:''};
@@ -978,6 +998,7 @@ __esmLocal31=approachNormalMap;
   // Wrapper callbacks only read cached primitive eligibility. Never call
   // isCooldown/status/sync or scope.status from the forced getters.
   const forceReady=__captureESMFunction((__esmLocal34=(c=>false)),"forceReady");
+/* ---- [8] Ép chuyển động + hook / bind native ---- */
   function restoreForcedTween(){
     const h=forcedTween;forcedTween=null;if(!h)return;
     try{
@@ -1189,6 +1210,7 @@ __esmLocal47=bind;
   // clear, detach/rebind our hooks, reopen the cast gap and make at most three
   // native target selections for this target generation. No new timer, no new
   // sender, and no override of manual/event/UI/dead/hidden policy.
+/* ---- [9] Canh kẹt ngoài map + tick ---- */
   function observeOutsideStall(now,role,selector,combat){
     const target=combat?.target;
     const targetKey=[String(target?.property?.get?.('occ')??''),
@@ -1406,6 +1428,7 @@ __esmLocal63=tick;
 
   
 
+/* ---- [10] status / stop / start / setSkillPriority ---- */
   function status(){return {enabled:S.enabled,active:S.hooks.length>0&&outside(),intervalMs:S.timerMs,activePollMs:skillPriority==='basic_force_default'?1:4,idlePollMs:16,roadPollMs:100,rapidPoll:S.rapidPoll,skillClientWaitMs:null,combo:road()?'native_combat':skillPriority,skillPriority,nextPreferred:skillPriority==='basic_force_default'?'basic':skillPriority==='interleaved'?S.prefer:'tuyet_hoc',
     defaultBasicForce:{enabled:skillPriority==='basic_force_default',active:S.forceActive,skillIds:(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006,8010,8011,8012,8013]).slice(),cooldownFalseReturns:S.forceCooldownReads,animationFalseReads:S.forceAnimationReads,animationPatched:S.forceAnimationPatched,animationForced:!!forcedTween,serverCooldownModified:false},basicClientWaitMs:road()?null:castGap(),basicAttempts:S.basicAttempts,tuyetHocAttempts:S.tuyetHocAttempts,
 
@@ -1438,6 +1461,7 @@ __esmLocal67=start;
 __esmLocal68=setSkillPriority;
 
   function setAdaptiveRanking(enabled=true){adaptive.enabled=!!enabled;if(!adaptive.enabled){detachAdaptiveTarget();flushAdaptivePersistence();}else syncAdaptiveTarget(S.role?.getComponent?.(W._d?._Yct?._Het)?.target);return adaptiveStatus();}
+/* ---- [11] KVPV_BASIC10 + api công khai ---- */
   W.KVPV_BASIC10=Object.freeze({start,stop,status,release,sync:tick,setSkillPriority,setAdaptiveRanking,clearAdaptiveProfile,isForceActive:__captureESMFunction((__esmLocal69=(()=>S.forceActive&&roadForce())),"isForceActive")});start();
 
 })),""))();

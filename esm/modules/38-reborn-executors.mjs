@@ -2,6 +2,12 @@
  * Làm từng node chuyển sinh. KVPV_REBORN_EXECUTORS.
  * Dùng dữ liệu Cổ Bảo gốc và danh sách mảnh đã kiểm. Không ghi đè taskInfo của nhiệm vụ chính.
  * Đấu trường trong node chỉ dùng lượt gốc còn miễn phí. Không mua lượt.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S
+ *   2. Cổ Bảo: coPlan, cobaoStageGoal, observeCo, coProbe, coRun, coAllowed, fastCo
+ *   3. Đấu trường: arenaPlan, arenaYield, observeArena, arenaProbe, arenaRun
+ *   4. sync / stop / KVPV_REBORN_EXECUTORS
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_PARALLEL_ACTIONS as __getKVPV6,getKVPV_QUEST_PRIORITY as __getKVPV7,getKVPV_REBORN_EXECUTORS as __getKVPV8,getKVPV_REBORN_GOALS as __getKVPV9,getKVPV_RED_DOT_MODULE as __getKVPV10,getKVPV_V1 as __getKVPV11,getKVPV_V8 as __getKVPV12,getKVPV_V864 as __getKVPV13,getKVPV_V865 as __getKVPV14} from '../api.mjs';
 export function call_KVPV_REBORN_EXECUTORS_sync(...args){const target=globalThis["KVPV_REBORN_EXECUTORS"];const fn=globalThis["KVPV_REBORN_EXECUTORS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_REBORN_EXECUTORS.sync is not available");return Reflect.apply(fn,target,args);}
@@ -107,6 +113,7 @@ export {__esmLocal41 as local_status_41};
 export {__esmLocal42 as local__handoff_42};
 export {__esmLocal43 as local_probe_43};
 export {__esmLocal44 as local_run_44};
+/* ---- [1] Khởi tạo + trạng thái S ---- */
 export function initialize(){
 
 /* Separate era-node executors. Reuse native CoBao data/validated fragment
@@ -144,6 +151,7 @@ export function initialize(){
 __esmLocal7=idle;
 
 
+/* ---- [2] Cổ Bảo: coPlan, cobaoStageGoal, observeCo, coProbe, coRun ---- */
   function coPlan(){const eraGoal=__getKVPV9()?.cobaoGoal?.();
 
     const p=__getKVPV13()?.plan?.(),f=p?.fragments;
@@ -273,6 +281,7 @@ __esmLocal25=coAllowed;
 __esmLocal26=fastCo;
 
 
+/* ---- [3] Đấu trường: arenaPlan, arenaYield, observeArena, arenaProbe, arenaRun ---- */
   function arenaPlan(){const questGoal=__getKVPV9()?.arenaGoal?.(),m=W._Ba?._tjt?._ljt?.ins,t=m?.times,rows=m?.objs;
 
     const attempts=Number(t?.[2]),max=Number(t?.[1]),until=Number(t?.[0]),svr=Number(W._Sa?.svrTime),power=Number(W._Ba?._qo?._Ro?.ins?.fight),rank=Number(rows?.[3]?.[4]);
@@ -343,6 +352,7 @@ __esmLocal36=arenaProbe;
 __esmLocal38=arenaRun;
 
 
+/* ---- [4] sync / stop / KVPV_REBORN_EXECUTORS ---- */
   function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}observeCo();observeArena();
 
     const c=coPlan();

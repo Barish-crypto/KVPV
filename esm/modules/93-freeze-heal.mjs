@@ -31,6 +31,16 @@
  * (null) không tính treo. Map common không mục tiêu + daily rảnh quá
  * idleWorkMs: tự chọn việc qua API chủ sở hữu (manual train / Tự Vượt khi
  * cổng mở / train map thường BASIC10), không tự cast/move/select.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Trạng thái S
+ *   2. Đọc cảnh / controller (actorId, readScene, readControllers, castSum, casterOn)
+ *   3. Việc đang làm: dailyJob, farRing
+ *   4. Ghi nhận + chữa mềm (record, softHeal, sceneHeal, pickIdleWork)
+ *   5. scan
+ *   6. trigger + configure
+ *   7. Đo hiệu năng (perfObserve, perfTick)
+ *   8. start / stop / status
  */
 export function initialize(){
   const W = window;
@@ -41,6 +51,7 @@ export function initialize(){
   try { W[KEY]?.stop?.('reinstall'); } catch (_) {}
 
   const previousActor = String(W.__KVPV_OWN_ACTOR_ID || '');
+/* ---- [1] Trạng thái S ---- */
   const S = {
     enabled: false,
     running: false,
@@ -79,6 +90,7 @@ export function initialize(){
     perf: { level: 0, scanFloorMs: 0, frameGapEmaMs: 0, driftEmaMs: 0, longFrames: 0, longMs: 0, probeDriftEmaMs: 0, probeAt: 0, probeTimer: null, levelSince: 0, shedLoggedAt: 0, healthySince: 0, observer: null }
   };
 
+/* ---- [2] Đọc cảnh / controller (actorId, readScene, readControllers, castSum, casterOn) ---- */
   function actorId(){
     try { return String(W._Ba?._rJ?._O$?.ins?.actorId ?? ''); } catch (_) { return ''; }
   }
@@ -165,6 +177,7 @@ c.companion?.enabled === true ||
       c.mode?.combatRunning === true;
   }
 
+/* ---- [3] Việc đang làm: dailyJob, farRing ---- */
   function dailyJob(){
     try {
       const job = String(W.KVPV_DAILY?.quickState?.()?.job ?? '');
@@ -183,6 +196,7 @@ c.companion?.enabled === true ||
     } catch (_) { return { inside: false, kind: '', floor: '' }; }
   }
 
+/* ---- [4] Ghi nhận + chữa mềm (record, softHeal, sceneHeal, pickIdleWork) ---- */
   function record(entry){
     const item = { at: Date.now(), state: S.state, idleMs: Math.round(S.idleMs), map: S.map, ...entry };
     S.lastAction = item;
@@ -281,6 +295,7 @@ c.companion?.enabled === true ||
     return actions;
   }
 
+/* ---- [5] scan ---- */
   function scan(){
     if (!S.enabled) return;
     try {
@@ -480,6 +495,7 @@ c.companion?.enabled === true ||
     }
   }
 
+/* ---- [6] trigger + configure ---- */
   function trigger(reason = 'manual'){
     const blocked = hardBlock();
     if (blocked) return { ok: false, reason: blocked, summary: 'bị chặn: ' + blocked };
@@ -530,6 +546,7 @@ c.companion?.enabled === true ||
   // 1 = 25ms, 2 = 50ms, 3 = 100ms floor for 08/50 combat scans. Recovers
   // one level per 10s healthy; hidden tab never escalates. No rAF loop:
   // canonical modules must not add a per-frame callback.
+/* ---- [7] Đo hiệu năng (perfObserve, perfTick) ---- */
   function perfObserve(){
     const P = S.perf;
     if (P.observer || typeof W.PerformanceObserver !== 'function') return;
@@ -581,6 +598,7 @@ c.companion?.enabled === true ||
     if (P.level > 0) S.classification = 'frame_budget_level_' + P.level;
   }
 
+/* ---- [8] start / stop / status ---- */
   function start(){
     S.enabled = true;
     S.running = true;

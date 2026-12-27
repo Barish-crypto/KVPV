@@ -2,6 +2,12 @@
  * Bốn lượt quét độc lập: luyen_khi 1500 ms, phap_thuat 1700 ms, tui 1200 ms, tien_phu 1900 ms.
  * Mỗi lane một trạng thái riêng, chờ adapter. Adapter đã kiểm mới được gửi việc gốc của lane đó.
  * Không mua, không nâng cấp trả phí, không gửi RPC chưa có adapter. Halt hoặc sai actor thì không quét.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + intervals + observer
+ *   2. Đăng ký adapter / reader (registerAdapter, registerReader)
+ *   3. scan + cơ hội (computeOpportunities, refreshOpportunities)
+ *   4. status / stop / start + KVPV_FOUR_SCANS
  */
 import {getKVPV_CRAFT_LOW as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FABAO_FAST as __getKVPV4,getKVPV_FOUR_SCANS as __getKVPV5,getKVPV_FREE_DAILY_BAG as __getKVPV6,getKVPV_MATERIAL_RESERVE as __getKVPV7,getKVPV_QUICK_USE as __getKVPV8,getKVPV_SKILL_REWARDS as __getKVPV9,getKVPV_SOUL_STONE_FAST as __getKVPV10,getKVPV_V1 as __getKVPV11} from '../api.mjs';
 export function call_KVPV_FOUR_SCANS_start(...args){const target=globalThis["KVPV_FOUR_SCANS"];const fn=globalThis["KVPV_FOUR_SCANS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_FOUR_SCANS.start is not available");return Reflect.apply(fn,target,args);}
@@ -73,6 +79,7 @@ export {__esmLocal24 as local_anonymous_164_60_24};
 export {__esmLocal25 as local_anonymous_165_42_25};
 export {__esmLocal26 as local_anonymous_166_43_26};
 export {__esmLocal27 as local_anonymous_167_43_27};
+/* ---- [1] Khởi tạo + intervals + observer ---- */
 export function initialize(){
 /* Four independent async observers + guarded native task executors.
  * Never buys, upgrades, spends currency or sends unverified RPC. */
@@ -100,6 +107,7 @@ export function initialize(){
  const safeTask=__captureESMFunction((__esmLocal4=(t=>t&&typeof t.key==='string'&&t.key.length>0&&t.key.length<=180&&
    allowed.has(t.action)&&!forbidden.has(t.action)&&t.free===true&&t.costVerified===true&&
    t.requiresCurrency!==true&&t.requiresMaterials!==true&&t.requiresKNB!==true)),"safeTask");
+/* ---- [2] Đăng ký adapter / reader (registerAdapter, registerReader) ---- */
  function registerAdapter(key,adapter){
    if(!keys.includes(key)||!adapter||['inspect','execute','confirm'].some(__captureESMFunction((__esmLocal6=(k=>typeof adapter[k]!=='function')),"")))
      throw Error('Verified native inspect/execute/confirm adapter required');
@@ -141,6 +149,7 @@ __esmLocal7=registerReader;
    return daily?{available:true,dailyStatus:{running:daily.running,job:daily.job},
      note:'no verified Tien Phu-specific native executor',tasks:[]}:null;
  })),"inspect")};
+/* ---- [3] scan + cơ hội (computeOpportunities, refreshOpportunities) ---- */
  async function scan(key){
    if(!keys.includes(key))throw Error('Unknown scan lane');
    const lane=lanes[key];if(!enabled||lane.busy)return;
@@ -235,6 +244,7 @@ __esmLocal16=refreshOpportunities;
  function opportunities(){return observer.snapshot??computeOpportunities();}
 __esmLocal17=opportunities;
 
+/* ---- [4] status / stop / start + KVPV_FOUR_SCANS ---- */
  function status(){return {enabled,actor,readOnly:false,allowKNB:false,autoUpgrades:false,
    observer:{busy:observer.busy,count:observer.count,updatedAt:observer.updatedAt,reason:observer.reason,error:observer.error},
    lanes:Object.fromEntries(keys.map(__captureESMFunction((__esmLocal19=(k=>[k,{...lanes[k],intervalMs:intervals[k],

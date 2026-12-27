@@ -10,6 +10,26 @@
  * scanMates để trống. ensureScanMates xóa timer và đặt KVPV_SKILL_PACKAGE_PLAYER_SCAN_MATES=false. Module này không nhường pet, phúc oa, thú cưỡi cho cờ scan đó.
  * Phi Phong không có nhịp hỏi riêng. Không có người gửi skill người chơi thứ hai ở đây.
  * Trước selectSkill phải đọc trạng thái selector của đúng companion, đặt target, qua tầm và hồi gốc. selectSkill một lần. Kết quả khác bản xem trước thì không cast. Đúng thì combat() của cùng companion ngay trong lần gọi đồng bộ đó.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo: trạng thái S, refreshActor
+ *   2. Gói skill hiệu lực + chọn mục tiêu
+ *   3. Mansion, tầm ngắm, thứ tự companion
+ *   4. Tiếp cận mục tiêu (approachTarget — native moveTo)
+ *   5. Chẩn đoán stack lỗi
+ *   6. Xoay chiêu theo loại companion (Linh Thú / Phúc Oa / Ngự Thú / mansion)
+ *   7. Hồi chiêu + chọn skill (cooldownWaitMs, companionSkillPick)
+ *   8. Phòng thủ + hạn mức tốc độ (rateAllow, adaptiveRateTick)
+ *   9. Hồi phục stack (scheduleStackRecovery, blockOnStackError)
+ *   10. Tín hiệu cast người chơi + preview native
+ *   11. Nhịp quét + tín hiệu cưỡi / mansion
+ *   12. Gửi đòn: dispatchNativeCompanions + dispatchRoad
+ *   13. Giữ máu + follow / followBurst
+ *   14. Hủy đăng ký + sync
+ *   15. Cấu hình (validateConfigure, configure)
+ *   16. Trạng thái + start / stop
+ *   17. Gói skill người chơi: kiểm tra, drift, áp dụng, chẩn đoán
+ *   18. KVPV_SKILL_PACKAGE + api công khai
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: companion cast (Linh Thú 2, Phúc Oa 9, Ngự Thú 7, mansion 12) theo
@@ -86,6 +106,7 @@ export {__esmLocal23 as local_anonymous_158_259_23};
 export {__esmLocal24 as local_stop_24};
 export {__esmLocal25 as local__handoff_25};
 export {__esmLocal26 as local_anonymous_164_76_26};
+/* ---- [1] Khởi tạo: trạng thái S, refreshActor ---- */
 export function initialize(){
 
 
@@ -320,6 +341,7 @@ export function initialize(){
   const packageRuntime={cloneSafe:false,actorRole:'main',maThan:true,transform:true};
   // Trừ Tiên is a basic-only PvP map: forcing Tuyệt Học there makes the server
   // reject the cast with "tham số vô hiệu". The rest of the package still applies.
+/* ---- [2] Gói skill hiệu lực + chọn mục tiêu ---- */
   function isTruTien(){return String(W.KVPV_FAR_SCOPE?.status?.()?.kind??'')==='TRU_TIEN';}
   function effectivePackage(){
     const control=(W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())??{};
@@ -378,6 +400,7 @@ export function initialize(){
 
   const component=__captureESMFunction((__esmLocal3=((r,k)=>types()?.[k]?r?.getComponent?.(types()[k]):null)),"component");
 
+/* ---- [3] Mansion, tầm ngắm, thứ tự companion ---- */
   function mansionAvatar(context){return prop(context,'avatar')??component(context,'_Het')?._Qrt??null;}
   function keepMansionVisible(context){
     if(mansionVisual.enabled!==true){mansionVisual.lastReason='visual_disabled';return false;}
@@ -430,6 +453,7 @@ export function initialize(){
   // outside its own attack band even though the player target is verified.
   // Use the companion's own native mover and stop short of the boss; cast gates
   // and the server still decide whether any skill lands.
+/* ---- [4] Tiếp cận mục tiêu (approachTarget — native moveTo) ---- */
   function approachTarget(key,context,target){
     if(key!=='pet'&&key!=='fuwa')return false;
     if(approach.enabled!==true){S.approachReason[key]='approach_disabled';return false;}
@@ -499,6 +523,7 @@ export function initialize(){
     return true;
   }
 
+/* ---- [5] Chẩn đoán stack lỗi ---- */
   function isStackError(e){return e instanceof RangeError||/Maximum call stack|stack size/i.test(String(e?.message??e));}
   function stackFrameLines(e){const raw=String(e?.stack??'');if(!raw)return [];return raw.split('\n').slice(1,1+Math.max(1,Math.min(40,Number(stackDiag.frames)||12))).map(line=>String(line).trim()).filter(Boolean);}
   function sampleStackDepth(force=false){if(!stackDiag.enabled)return 0;const now=Date.now();if(!force&&now-stackDiag.lastSampleAt<250)return stackDiag.lastDepth;stackDiag.lastSampleAt=now;const raw=String(new Error().stack??'');const depth=raw?Math.max(0,raw.split('\n').length-1):0;stackDiag.lastDepth=depth;if(depth>stackDiag.maxDepth)stackDiag.maxDepth=depth;stackDiag.samples++;return depth;}
@@ -525,6 +550,7 @@ export function initialize(){
   // (rate.petBasicGapMs) is the throttle, and a pet cast does not consume the
   // character cast budget. Pet skills keep the native cooldown instead.
   const petBasicFocus={skillId:8012,cooldownMs:0,readyAt:0,casts:0};
+/* ---- [6] Xoay chiêu theo loại companion ---- */
   function rotatePhucOaSkill(selector){
     const rows=Array.isArray(selector?._rtt)?selector._rtt.filter(row=>
       PHUCOA_SKILL_IDS.has(Number(row?.[0]))):[];
@@ -663,6 +689,7 @@ export function initialize(){
     }
     return {id,row:[id,0,len>0?len:0],cursorKey,cursorValue:picked.cursor};
   }
+/* ---- [7] Hồi chiêu + chọn skill ---- */
   function skillCooldownMs(id){
     const n=Number(id);
     if(Object.prototype.hasOwnProperty.call(COMPANION_CD_MS,n))return COMPANION_CD_MS[n];
@@ -758,6 +785,7 @@ export function initialize(){
   // moment they matter. Hold until own HP drops (or unreadable = cast,
   // fail-open so a missing hp property never disables the skill).
   const DEFENSIVE_HOLD_PCT=Object.freeze({7703:50,5613:70});
+/* ---- [8] Phòng thủ + hạn mức tốc độ ---- */
   function defensiveHold(id){
     const pct=DEFENSIVE_HOLD_PCT[Number(id)];if(!pct)return false;
     const hp=prop((W.KVPV_NATIVE?.user()??W._Ba?._rJ?._O$?.ins),'hp');
@@ -913,6 +941,7 @@ export function initialize(){
     adaptiveLanes.history.push({at:now,scores:{...scores},gaps:{...adaptiveLanes.gaps}});
     if(adaptiveLanes.history.length>16)adaptiveLanes.history.shift();
   }
+/* ---- [9] Hồi phục stack ---- */
   function clearStackRecoveryTimer(){
     if(stackRecovery.timer===null)return;
     (W.clearTimeout??clearTimeout).call(W,stackRecovery.timer);
@@ -944,6 +973,7 @@ export function initialize(){
     return true;
   }
 
+/* ---- [10] Tín hiệu cast người chơi + preview native ---- */
   function playerSkill(role,id){const s=component(role,'_Eet');if(!Number.isSafeInteger(id)||id<=0)return false;const hit=__captureESMFunction((__esmLocal11=(r=>Number(r?.[0])===id)),"");return (s?._rtt??[]).some(hit)||(s?._wet??[]).some(hit);}
 __esmLocal10=playerSkill;
 
@@ -994,6 +1024,7 @@ __esmLocal10=playerSkill;
   // Context slot names are fixed, so keep them module-scope instead of building
   // "key + 'Context'" for every selector on every scan tick.
   const SCAN_CONTEXT_KEYS=['petContext','fuwaContext','rideContext','mansionContext'];
+/* ---- [11] Nhịp quét + tín hiệu cưỡi / mansion ---- */
   function nextScanInterval(){try{
     const now=Date.now();
     let nearestReadyMs=Infinity;
@@ -1111,6 +1142,7 @@ __esmLocal15=onPlayerCast;
 
   // Pet / Fuwa / Ride native selector autonomously chooses normal attacks
   // and special skills; only native readiness, animation and range admit casts.
+/* ---- [12] Gửi đòn: dispatchNativeCompanions + dispatchRoad ---- */
   function dispatchNativeCompanions(role,target){
     if(S.dispatching)stackDiag.reentries++;
     if(!S.enabled||S.dispatching||S.stackBlocked||!owned()||!(scope()||globalScope(role))||inRoad()||
@@ -1152,6 +1184,7 @@ __esmLocal17=dispatchRoad;
   // 10-22% all bosses / 25% all targets) — they are finishers, holding them
   // because the target is nearly dead wastes exactly their best window.
   const PCT_HP_FINISHER_IDS=new Set([7701,7702,7708]);
+/* ---- [13] Giữ máu + follow / followBurst ---- */
   function hpGateCompanionHold(key,id,target,targetKind){
     if(targetKind!==0||PCT_HP_FINISHER_IDS.has(Number(id)))return false;
     const over=W.KVPV_HP_GATE;
@@ -1414,6 +1447,7 @@ __esmLocal18=follow;
     return casts;
   }
 
+/* ---- [14] Hủy đăng ký + sync ---- */
   function unbind(){S.pendingCastByCompanion={};S.role?.off?.(1039,S,onPlayerCast);S.role=null;setRide(null);setMansion(null);for(const [k,ctx] of [...signalBound]){if(k.endsWith('Handler'))continue;const h=signalBound.get(k+'Handler');try{ctx?.off?.(1039,S,h);}catch(_){}}signalBound.clear();}
 __esmLocal19=unbind;
 
@@ -1570,6 +1604,7 @@ __esmLocal20=sync;
   // late invalid field cannot leave earlier fields half-applied (a stale
   // half-config is a stuck state nobody can see). Mirrors configure()'s
   // throw conditions; apply code below stays the single mutation path.
+/* ---- [15] Cấu hình (validateConfigure, configure) ---- */
   function validateConfigure(config){
     const bad=(field,rule)=>{throw Error('Combat companion '+field+' must be '+rule);};
     const bool=(v,f)=>{if(v!==undefined&&typeof v!=='boolean')bad(f,'boolean');};
@@ -1726,6 +1761,7 @@ __esmLocal20=sync;
       for(const key of ['scanMs','readyWindowMs','castsPerPoll','boostFactor'])if(t[key]!==undefined)tempo[key]=t[key];if(!S.stackBlocked)scheduleScan(nextScanInterval());}
     return status();}
   let statusCache={at:0,value:null};
+/* ---- [16] Trạng thái + start / stop ---- */
   function status(){
     if(statusCache.value&&Number(W.__KVPV_PERF_GOVERNOR?.level)>=1&&Date.now()-statusCache.at<250)return statusCache.value;
     const value=statusImpl();statusCache={at:Date.now(),value};return value;
@@ -1770,6 +1806,7 @@ __esmLocal24=stop;
   // so normal maps and event maps kept the companion half of the package but
   // not the Skill Package basic/Tuyet Hoc profile. Re-apply the full package whenever
   // map or far-scope kind changes, on every map including events.
+/* ---- [17] Gói skill người chơi: kiểm tra, drift, áp dụng, chẩn đoán ---- */
   function packageScopeCheck(){
     const sc=W.KVPV_FAR_SCOPE?.status?.();const kind=String(sc?.effectiveKind??sc?.kind??'OUTSIDE');
     const map=Number((W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.intoSce?.[0]??W._C?._Mn?._Cn?.currentID??0);
@@ -2108,6 +2145,7 @@ __esmLocal24=stop;
     applySkillPackage();
     return {applied:true,scope,goal:standoff,allowTuyetHoc};
   }
+/* ---- [18] KVPV_SKILL_PACKAGE + api công khai ---- */
   W.KVPV_SKILL_PACKAGE=Object.freeze({...SKILL_PACKAGE,apply:applySkillPackage,reset:applySkillPackage,applyToScope,drift:packageDrift,status:skillPackageStatus,diagnosis:skillPackageDiagnosis,configure:configureSkillPackage});
 
   // Apply the packaged skill policy on every map by default. Later map modules

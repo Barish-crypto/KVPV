@@ -2,6 +2,21 @@
  * Chuyên gia đăng ký vai trò hẹp; manager chỉ phân việc và chống quá tải.
  * Không gọi combat(), selectSkill(), moveTo(), RPC, không chọn target, không giữ lane.
  * Không tạo timer; hết hạn được dọn lazily khi delegate/status/finish được gọi.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Tiện ích nhỏ: clampInt, kindOf, ownsOf, snapshot, record, expireStale
+ *   2. Bảng tier / rank / priority (tierOf, orderByTier, effectivePriority)
+ *   3. Lập kế hoạch việc (planJobs)
+ *   4. Việc còn lại + trọng tài (shadowRemainingWork, arbitrateWork, liveRemainingWork)
+ *   5. Theo dõi hoàn tất (observeWorkCompletion, observeWorkItems)
+ *   6. contextSummary + xác nhận quyết định planner
+ *   7. Khóa / lease (liveReservation, acquire, release, canRun, leaseStatus)
+ *   8. Attribution + reward guard
+ *   9. API bot: register, delegate, finish, revoke
+ *   10. Sức khỏe: registerHealth, heartbeat, netStatus, sweepNet, sweepGameClock
+ *   11. status + stop
+ *   12. Planner: registerPlanner, planNext, plannerStatus
+ *   13. initialize + KVPV_ATTRIBUTION / KVPV_BOT_MANAGER
  */
 'use strict';
 const W = globalThis;
@@ -27,6 +42,7 @@ try {
         {n, durationMs: d, expectedValue: Number(est.expectedValue) || 1});
   }
 } catch (_) {}
+/* ---- [1] Tiện ích nhỏ: clampInt, kindOf, ownsOf, snapshot, record, expireStale ---- */
 function clampInt(value, min, max, fallback) {
   const n = Number(value);
   if (!Number.isFinite(n)) return fallback;
@@ -125,6 +141,7 @@ const MODULE_TIERS = Object.freeze({
 const TIER_OF = new Map();
 for (const [tier, files] of Object.entries(MODULE_TIERS))
   for (const file of files) TIER_OF.set(file, Number(tier));
+/* ---- [2] Bảng tier / rank / priority ---- */
 function tierOf(file) {
   return TIER_OF.get(String(file ?? '')) ?? 1; // all P1, unknown included
 }
@@ -363,6 +380,7 @@ const RANK_BY_SOURCE = {daily_trial: 6, trial: 6, smelt_bag_full: 2, smelt: 2, e
 // the urgent window go by slack, the rest by expected value per minute with
 // at most +50% aging credit after an hour of waiting. Deadlines and `now`
 // are caller-supplied so event planning can anchor to server time.
+/* ---- [3] Lập kế hoạch việc (planJobs) ---- */
 function planJobs(jobs, options = {}) {
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   const urgentSlackMs = clampInt(options.urgentSlackMs, 0, 86400000, 900000);
@@ -589,6 +607,7 @@ function planJobs(jobs, options = {}) {
 // counted as coverage gaps instead of being silently invented. Deferred
 // nextAt becomes releaseMs. Divergence from input order is reported as an
 // inversion count so a future live switch can be judged on measured change.
+/* ---- [4] Việc còn lại + trọng tài (shadowRemainingWork, arbitrateWork, liveRemainingWork) ---- */
 function shadowRemainingWork(remaining, options = {}) {
   const now = Number.isFinite(Number(options.now)) ? Number(options.now) : Date.now();
   const estimates = options.estimates && typeof options.estimates === 'object'
@@ -764,6 +783,7 @@ function planRemainingWork(remaining, options = {}) {
 // only when estimate coverage >= 0.5 and no unknown blocking item exists;
 // otherwise the owner's input order stands. Returns the next job for the
 // owning module to execute; never sends anything itself.
+/* ---- [5] Theo dõi hoàn tất (observeWorkCompletion, observeWorkItems) ---- */
 function observeWorkCompletion(key, durationMs, confirmed, expectedValue, atMs = Date.now()) {
   if (confirmed !== true) return false;
   const id = String(key || '').slice(0, 100), duration = Number(durationMs);
@@ -817,6 +837,7 @@ function observeWorkItems(items, atMs = Date.now()) {
 // remainingWork, team/alt, spending risk, learning. Pure summary for
 // planner + panel: what is present, what is missing, next work.
 const CONTEXT_LAYERS=['character','map','time','remainingWork','team','risk','learning'];
+/* ---- [6] contextSummary + xác nhận quyết định planner ---- */
 function contextSummary(ctx={}){try{
   const present=[], missing=[];
   for (const k of CONTEXT_LAYERS)
@@ -1132,6 +1153,7 @@ const leases = new Map();
 // renews it; stopping polling frees it within 1.5s.
 const reservations = new Map();
 let reservationsDenied = 0;
+/* ---- [7] Khóa / lease (liveReservation, acquire, release, canRun, leaseStatus) ---- */
 function liveReservation(name, now) {
   const r = reservations.get(name);
   if (!r) return null;
@@ -1285,6 +1307,7 @@ if(!W.__KVPV_TABLE_GUARD&&typeof W.console?.table==='function'){
     if(seen.size>128){let pruned=0;for(const k of seen.keys()){if(++pruned>64)break;seen.delete(k);}}
     return origTable(...args);};
 }
+/* ---- [8] Attribution + reward guard ---- */
 function attrTrunc(v,n=120){return v==null?null:String(v).slice(0,n);}
 function panelManager(){try{return W._ft?._Y4n?.ins||W._j?.ins||null;}catch(_){return null;}}
 function attrSnapshot(){
@@ -1374,6 +1397,7 @@ function rewardGuardCheck(itemId,options){
 }
 const rewardGuard=Object.freeze({check:rewardGuardCheck,ids:Object.freeze([...NO_TOUCH_REWARD_IDS.keys()]),
   panels:Object.freeze([138,1766])});
+/* ---- [9] API bot: register, delegate, finish, revoke ---- */
 function register(spec) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return {ok: false, reason: 'invalid-spec'};
   const id = String(spec.id ?? '').trim().slice(0, 80);
@@ -1515,6 +1539,7 @@ function revoke(id) {
 // restart-looping; every restart is attributed.
 const health = new Map();
 let lastHealthSweepAt = 0;
+/* ---- [10] Sức khỏe: registerHealth, heartbeat, netStatus, sweepNet, sweepGameClock ---- */
 function registerHealth(spec) {
   if (!spec || typeof spec !== 'object' || Array.isArray(spec)) return {ok: false, reason: 'invalid-spec'};
   const file = String(spec.file ?? '').trim().slice(0, 80);
@@ -1728,6 +1753,7 @@ function healthStatus() {
 // leases/waiters/health/history/attribution per call cost ~0.11ms each
 // (bench x5000 = 570ms). Cache the snapshot 250ms.
 let statusCache=null,statusCacheAt=0;
+/* ---- [11] status + stop ---- */
 function status(force=false) {
   const nowMs=Date.now();
   if(!force&&statusCache&&nowMs-statusCacheAt>=0&&nowMs-statusCacheAt<250)return statusCache;
@@ -1774,6 +1800,7 @@ const plannerLearn = globalThis.__KVPV_PLANNER_LEARN_V1 ??=
   {durations: new Map(), okRates: new Map()};
 const plannerDurations = plannerLearn.durations;
 const plannerOkRates = plannerLearn.okRates;
+/* ---- [12] Planner: registerPlanner, planNext, plannerStatus ---- */
 function registerPlanner(fn, options = {}) {
   if (typeof fn !== 'function') return {ok: false, reason: 'invalid-planner'};
   plannerFn = fn;
@@ -1873,6 +1900,7 @@ function plannerStatus() {
     lastNext: plannerDecisions.at(-1)?.next ?? null,
     learnedJobs: plannerDurations.size, okRateJobs: plannerOkRates.size};
 }
+/* ---- [13] initialize + KVPV_ATTRIBUTION / KVPV_BOT_MANAGER ---- */
 export function initialize() {
   const stamp=String(W.__KVPV_BUNDLE_BUILD||W.KVPV_V1?.build?.id||W.KVPV_V1?.id||'');
   if (W.KVPV_BOT_MANAGER&&W.__KVPV_BOT_MANAGER_STAMP===stamp&&stamp!=='') return;

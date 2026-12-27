@@ -3,6 +3,18 @@
  * Mỗi hàm một pending riêng, không dùng chung một hàng ACK. Tài nguyên đã có giữ batch ACK và UID của chính nó.
  * Chấm đỏ mới không đăng ký thêm ở đây. Catalog và handler nằm ở 01-red-dot-module.js.
  * Không chạy plugin trả phí chưa xác minh. Đổi actor thì bỏ handoff cũ.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Trạng thái S + rewardPolicy
+ *   2. Khóa panel UI (openPanelIds, publishPanelLockIds, extendUserUi, panelLockTick)
+ *   3. Hook native (hook, noTouch, canCapture)
+ *   4. Bọc module khác (wrapV8, wrapUpgrades, watchGlobal)
+ *   5. Được chạy trực tiếp khi PvE (canDirectDuringPve)
+ *   6. Bối cảnh + bằng chứng (context, evidence, dayKey, observe)
+ *   7. Điều phối (dispatch, legacy)
+ *   8. Lý do giữ + tick
+ *   9. stop / start
+ *   10. remainingWork + KVPV_PARALLEL_ACTIONS
  */
 import {getKVPV_APPEARANCE_AUTO as __getKVPV0,getKVPV_BG_RESOURCES as __getKVPV1,getKVPV_CONFIRM_POPUPS as __getKVPV2,getKVPV_CONTEXT_BRAIN as __getKVPV3,getKVPV_DAILY as __getKVPV4,getKVPV_FABAO_TREASURE as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_MATERIAL_RESERVE as __getKVPV7,getKVPV_PARALLEL_ACTIONS as __getKVPV8,getKVPV_REBORN_EXECUTORS as __getKVPV9,getKVPV_RED_DOT as __getKVPV10,getKVPV_RED_DOT_MODULE as __getKVPV11,getKVPV_SEASON_REWARDS as __getKVPV12,getKVPV_SKILL_REWARDS as __getKVPV13,getKVPV_UPGRADES as __getKVPV14,getKVPV_V1 as __getKVPV15,getKVPV_V8 as __getKVPV16} from '../api.mjs';
 export function call_KVPV_PARALLEL_ACTIONS_start(...args){const target=globalThis["KVPV_PARALLEL_ACTIONS"];const fn=globalThis["KVPV_PARALLEL_ACTIONS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_PARALLEL_ACTIONS.start is not available");return Reflect.apply(fn,target,args);}
@@ -123,6 +135,7 @@ export function initialize(){
   
   const actor = String(W.__KVPV_OWN_ACTOR_ID || ''), same = carry?.actor === actor;
   
+/* ---- [1] Trạng thái S + rewardPolicy ---- */
   const S = {
     enabled: false, manualOffAt: 0, timer: null, taken: same ? carry.taken : false, busy: false,
     
@@ -192,6 +205,7 @@ __esmLocal3=rewardPolicy;
   // lease-protected instead); a bot panel opening within 15s of a user
   // click can false-lock, bounded by the cap and released on close.
   const PANEL_LOCK_CAP_MS = 600000, PANEL_LOCK_GRACE_MS = 2000, PANEL_LOCK_INPUT_MS = 15000;
+/* ---- [2] Khóa panel UI (openPanelIds, extendUserUi, panelLockTick) ---- */
   function openPanelIds() {
     try {
       const ui = W._ft?._Y4n?.ins; if (!ui) return null;
@@ -264,6 +278,7 @@ __esmLocal3=rewardPolicy;
     
   }
   
+/* ---- [3] Hook native (hook, noTouch, canCapture) ---- */
   function hook(object, key, fn) { const original = object[key]; object[key] = fn; S.hooks.push(__captureESMFunction((__esmLocal7=(() => { if (object[key] === fn) object[key] = original; })),"")); return original; }
 __esmLocal6=hook;
 
@@ -331,6 +346,7 @@ __esmLocal8=canCapture;
 __esmLocal9=wrapV8;
 
   
+/* ---- [4] Bọc module khác (wrapV8, wrapUpgrades, watchGlobal) ---- */
   function wrapUpgrades(u) {
     if (!u?.busy || S.upgrades?.object === u) return;
     
@@ -361,6 +377,7 @@ __esmLocal17=watchGlobal;
   
   let directFrame, quickFrame, activityFrame;
   
+/* ---- [5] Được chạy trực tiếp khi PvE (canDirectDuringPve) ---- */
   function canDirectDuringPve(q = __getKVPV4()?.quickState?.()) {
     
     if (q?.running !== true || q.owner === 'red-dot' || BLOCKED_STEPS.has(q.step)) return false;
@@ -387,6 +404,7 @@ __esmLocal17=watchGlobal;
 __esmLocal21=canDirectDuringPve;
 
   
+/* ---- [6] Bối cảnh + bằng chứng (context, evidence, dayKey, observe) ---- */
   function context(d) {
     // quickState is a per-tick snapshot: dispatch asks once per definition.
     if (S.busy && quickFrame === undefined) quickFrame = __getKVPV4()?.quickState?.();
@@ -454,6 +472,7 @@ __esmLocal23=evidence;
 __esmLocal24=observe;
 
   
+/* ---- [7] Điều phối (dispatch, legacy) ---- */
   function dispatch(d, reserved) {
     if (reserved && d.spend === 'materials') return;
     if (noTouch(d) || !d.enabled || S.pending.has(d.id) || !context(d)) return;
@@ -516,6 +535,7 @@ __esmLocal29=legacy;
   // beside PvE combat (context/directDuringPve), but new dispatch yields to
   // timed-event holds and to whoever holds the scene lease. Pending ACK
   // observation above the gate keeps running so sent work is never starved.
+/* ---- [8] Lý do giữ + tick ---- */
   function holdReason() {
     const eventHold = W.KVPV_EVENT_PRIORITY?.hold?.();
     if (eventHold) return 'event_priority_' + (eventHold.mode || 'auto') + '_' + String(eventHold.key || 'scheduled');
@@ -593,6 +613,7 @@ __esmLocal29=legacy;
 __esmLocal31=tick;
 
   
+/* ---- [9] stop / start ---- */
   function stop(reason) {
     // A stop observed while owned and not halted is the manual/profile-off
     // proof remainingWork() needs; reload and actor-mismatch stops do not
@@ -638,6 +659,7 @@ __esmLocal37=start;
   // legacy pending) are reported, and a blocked legacy provider is
   // surfaced as unknown instead of a false clear.
   const rwProbeCache = new Map();
+/* ---- [10] remainingWork + KVPV_PARALLEL_ACTIONS ---- */
   function rwNextRetryDay(now) {
     const shifted = now + 7 * 3600000;
     return Math.floor(shifted / 86400000) * 86400000 + 86400000 - 7 * 3600000;

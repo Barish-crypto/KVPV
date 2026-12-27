@@ -6,6 +6,18 @@
  * hold() sự kiện: chưa vào 48/49 thì nhả lease và chờ. Đang ở trong và phase opening thì rqEtScene(0) tối đa một lần mỗi 15 giây. Trong 5 phút dẫn trước giờ mở, nếu đã ở trong map thì vẫn làm tiếp.
  * Engine daily không tự vào scene 48 khi handlesInfinite() đã true.
  * Bảng Thần Thú đi theo notify 6304, 6305 và 6306, rồi gọi tick sau khi game ghi xong.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo: trạng thái S, quota, snapshot
+ *   2. Đảo vô hạn: mốc chờ boss, hoàn thành ngày
+ *   3. Xử lý đảo vô hạn (handleInfinite)
+ *   4. Hook native + giữ chỗ (installGuards, reserve, refresh, exit)
+ *   5. Vòng chính tick
+ *   6. Boss level + basicBossTick
+ *   7. Chẩn đoán + status
+ *   8. Bảng Thần Thú + watchThanThu
+ *   9. stop / start
+ *   10. KVPV_BEAST_ISLAND + api công khai
  */
 import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_DAILY_CLOCK as __getKVPV3,getKVPV_ENTRY_POLICY as __getKVPV4,getKVPV_EVENT_PRIORITY as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_RED_DOT as __getKVPV8,getKVPV_RED_DOT_MODULE as __getKVPV9,getKVPV_V1 as __getKVPV10} from '../api.mjs';
 export function call_KVPV_BEAST_ISLAND_start(...args){const target=globalThis["KVPV_BEAST_ISLAND"];const fn=globalThis["KVPV_BEAST_ISLAND"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_BEAST_ISLAND.start is not available");return Reflect.apply(fn,target,args);}
@@ -162,6 +174,7 @@ export {__esmLocal67 as local_start_67};
 export {__esmLocal68 as local_anonymous_555_88_68};
 export {__esmLocal69 as local_handlesInfinite_69};
 export {__esmLocal70 as local__handoff_70};
+/* ---- [1] Khởi tạo: trạng thái S, quota, snapshot ---- */
 export function initialize(){
 
 
@@ -346,6 +359,7 @@ __esmLocal10=snapshot;
 
   
 
+/* ---- [2] Đảo vô hạn: mốc chờ boss, hoàn thành ngày ---- */
   function infiniteData(scene){
 
     const m=model(),c=cfg(),rows=m?.getSingleBossInfoArr?.()||[];
@@ -426,6 +440,7 @@ __esmLocal29=infiniteDoneToday;
 __esmLocal30=completeInfinite;
 
 
+/* ---- [3] Xử lý đảo vô hạn (handleInfinite) ---- */
   function handleInfinite(now,scene){
 
     const q=infiniteData(scene),state=S.infinite;
@@ -623,6 +638,7 @@ __esmLocal30=completeInfinite;
 __esmLocal31=handleInfinite;
 
 
+/* ---- [4] Hook native + giữ chỗ (installGuards, reserve, refresh, exit) ---- */
   function hook(key,filter){const m=model(),original=m?.[key];if(typeof original!=='function')return;
 
     const wrapped=__captureESMFunction((__esmLocal37=(function(next,...args){if(S.lease&&!filter(...args))return false;return next(...args);})),"wrapped");
@@ -693,6 +709,7 @@ __esmLocal46=refresh;
 __esmLocal47=exit;
 
 
+/* ---- [5] Vòng chính tick ---- */
   function tick(){if(__getKVPV4()?.manual===true)return;S.bossCombatOcc=null;try{
 
     if(__getKVPV1()?.beforeTask?.()===true){S.reason='priority_agree_popup';return;}
@@ -971,6 +988,7 @@ __esmLocal48=tick;
 
   
 
+/* ---- [6] Boss level + basicBossTick ---- */
   function setBossLevel(level){
 
     level=Number(level);
@@ -1087,6 +1105,7 @@ __esmLocal63=basicBossTick;
     manual_floor2_complete_no_auto_exit:'map thủ công: xong nhưng không tự thoát',
     manual_floor2_keep_scene:'map thủ công: giữ nguyên map'
   });
+/* ---- [7] Chẩn đoán + status ---- */
   function infiniteDiagnosis(lp,defeated){
     const r=String(S.reason||''),state=S.infinite;
     if(lp===undefined)lp=longPhachWindow();
@@ -1178,6 +1197,7 @@ __esmLocal65=status;
 
 
 
+/* ---- [8] Bảng Thần Thú + watchThanThu ---- */
   function thanThuTable(){
     if(!S.enabled)return;
     const at=Date.now();
@@ -1200,6 +1220,7 @@ __esmLocal65=status;
     S.tableHook=false;
   }
 
+/* ---- [9] stop / start ---- */
   function stop(){
 
     S.enabled=false;unwatchThanThu();
@@ -1240,6 +1261,7 @@ __esmLocal67=start;
 
 
 
+/* ---- [10] KVPV_BEAST_ISLAND + api công khai ---- */
   W.KVPV_BEAST_ISLAND=Object.freeze({
 
     start,

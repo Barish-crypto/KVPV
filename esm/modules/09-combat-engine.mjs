@@ -2,6 +2,16 @@
  * Một người gửi cho người chơi. Gọi claim() và chỉ cast khi giữ lane người chơi.
  * Ngoài lúc biến thân thì dùng bộ skill chung của đoạn 08. Lúc biến thân kiểm đồng hồ KVPV_ASK_GAP_MS trước selectSkill, rồi chỉ gửi skill dạng hiện tại.
  * Không thêm người gửi thứ hai. Companion có lane riêng.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Helper nhỏ + đọc native
+ *   2. Vòng 310: ringGoalFor, MOVE, scopeStatus, ring
+ *   3. Trạng thái S + sao chép dữ liệu
+ *   4. Skill biến thân + preview native
+ *   5. Di chuyển: restoreMove, applyMove, canBoostMove
+ *   6. state + recordReason + pollInterval
+ *   7. Hẹn giờ + tick
+ *   8. stop / start / statusLite + KVPV_COMBAT_ENGINE
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_COMBAT_ENGINE as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_FAR_SCOPE as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_V1 as __getKVPV9,getKVPV_TRANSFORM10 as __getKVPV10} from '../api.mjs';
 export function call_KVPV_COMBAT_ENGINE_start(...args){const target=globalThis["KVPV_COMBAT_ENGINE"];const fn=globalThis["KVPV_COMBAT_ENGINE"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_COMBAT_ENGINE.start is not available");return Reflect.apply(fn,target,args);}
@@ -66,6 +76,7 @@ export function initialize(){
  const isFn=v=>typeof v==='function';
  const isObj=v=>typeof v==='object';
  const lenOf=v=>v?.length??0;
+/* ---- [1] Helper nhỏ + đọc native ---- */
  const pushTo=(list,v)=>list.push(v);
  const nowMs=()=>Date.now();
  const distXY=(x1,y1,x2,y2)=>Math.hypot(x1-x2,y1-y2);
@@ -121,6 +132,7 @@ export function initialize(){
  // movement corrects beyond 0.5, while casts may continue at 300..310 during
  // that correction instead of freezing.
  const ringGoal=310,ringTolerance=5,moveFactor=5;
+/* ---- [2] Vòng 310: ringGoalFor, MOVE, scopeStatus, ring ---- */
  function ringGoalFor(kind){
   const explicit=farGoalRaw(kind);
   return isFiniteNum(explicit)&&explicit>0?explicit:ringGoal;
@@ -152,6 +164,7 @@ export function initialize(){
  }
 __esmLocal2=ring;
 
+/* ---- [3] Trạng thái S + sao chép dữ liệu ---- */
  const S={enabled:false,armed:false,busy:false,timer:null,timerMs:10,lastTimerTickAt:null,schedulerLagMs:0,casts:0,checks:0,lastSkill:null,reason:'off',error:'',cursor:0,sweep:{cursor:0,basicCursor:0,basicStreak:0,weave:false,lastAt:-Infinity,pending:null},lastTargetSearchAt:0,targetSearches:0,reasonCounts:nullObj(),lastCastAt:0,lastCooldown:null,lastCooldownAt:0,lastTargetType:null,knownSkillIds:[],filteredCloseSkillIds:[],lastNativeSelectedSkill:null,lastNativeSelectionPreview:null,nativeSelectionWaitMs:null,confirmedRangedAvailable:[],ringDistance:null,ringReady:false,ringGoal:null,lastRange:null,moveBase:null,moveApplied:null,errorStreak:0,_knownBeforeCache:null,_skillRowsVersion:0,_selectionKnownCache:null,_selectionVersion:0};
  const fastPollReasons=newSet(['native_cast_requested','native_selection_boundary','native_selection_changed','no_native_ready_skill','native_skill_not_enabled','filtered_close_range_skill']);
  // native_cast_requested is intentionally polled at 16ms by the explicit branch
@@ -210,6 +223,7 @@ __esmLocal2=ring;
  }
  function copyObj(obj){const out={};
   if(obj&&isObj(obj))for(const k in obj)out[k]=obj[k];return out;}
+/* ---- [4] Skill biến thân + preview native ---- */
  function activeTransformSkillIds(rows){
   const transform=__getKVPV10();
   if(transform?.isEnabled?.()!==true||transform.transformed?.()!==true)return [];
@@ -271,6 +285,7 @@ __esmLocal2=ring;
   const boundary=isFiniteNum(selectedReadyAt)&&selectedReadyAt>now&&selectedReadyAt<=now+25;
   return {id,rows:allRows,boundary,waitMs:boundary?selectedReadyAt-now:null};
  }
+/* ---- [5] Di chuyển: restoreMove, applyMove, canBoostMove ---- */
  function restoreMove(){
   try{if(MOVE.obj&&MOVE.obj.speed===MOVE.applied)MOVE.obj.speed=MOVE.base;}
   catch(error){S.error=errStr(error);S.reason='movement_restore_error';}
@@ -291,6 +306,7 @@ __esmLocal2=ring;
  function canBoostMove(role){
   return S.enabled&&valid()&&!actorDead()&&role!==null&&role!==undefined;
  }
+/* ---- [6] state + recordReason + pollInterval ---- */
  function state(){return {enabled:S.enabled,armed:S.armed,busy:S.busy,actor,casts:S.casts,checks:S.checks,lastSkill:S.lastSkill,reason:S.reason,error:S.error,singleSender:true,legacyModes:false,pollIntervalMs:S.timerMs,askGapMs:askGap(),schedulerLagMs:S.schedulerLagMs,targetSearches:S.targetSearches,lastCastAt:S.lastCastAt,lastCooldown:S.lastCooldown,lastCooldownAt:S.lastCooldownAt,lastTargetType:S.lastTargetType,knownSkillIds:copyList(S.knownSkillIds),filteredCloseSkillIds:copyList(S.filteredCloseSkillIds),lastNativeSelectedSkill:S.lastNativeSelectedSkill,lastNativeSelectionPreview:S.lastNativeSelectionPreview,nativeSelectionWaitMs:S.nativeSelectionWaitMs,confirmedRangedAvailable:copyList(S.confirmedRangedAvailable),ringDistance:S.ringDistance,ringReady:S.ringReady,ringGoal:isFiniteNum(S.ringGoal)?S.ringGoal:ringGoal,ringTolerance,lastRange:S.lastRange,movementSpeed:{factor:moveFactor,active:MOVE.obj!==null,base:S.moveBase,applied:MOVE.applied,clientSide:true,serverAcceptedUnverified:true},reasonCounts:copyObj(S.reasonCounts)};}
 __esmLocal6=state;
 
@@ -313,6 +329,7 @@ __esmLocal7=recordReason;
    return maxNum(1,minNum(4,ceilNum(S.nativeSelectionWaitMs*0.75-minNum(4,S.schedulerLagMs))));
   return hasIn(fastPollReasons,S.reason)?4:hasIn(targetPollReasons,S.reason)?4:10;
  }
+/* ---- [7] Hẹn giờ + tick ---- */
  function observeTimer(ms){
   const now=nowMs();
   if(S.lastTimerTickAt!==null){
@@ -494,6 +511,7 @@ __esmLocal7=recordReason;
  }
 __esmLocal8=tick;
 
+/* ---- [8] stop / start / statusLite + KVPV_COMBAT_ENGINE ---- */
  function stop(){S.enabled=false;S.armed=false;restoreMove();
   if(S.timer!==null){clearTimer(S.timer);S.timer=null;}S.timerMs=16;S.lastTimerTickAt=null;S.schedulerLagMs=0;
   S.reason='stopped';return state();}

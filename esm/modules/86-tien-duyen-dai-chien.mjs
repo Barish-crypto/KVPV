@@ -7,6 +7,14 @@
  * trong cửa/trong cảnh, ngủ tối đa 30s ngoài cửa. Boss chết rời map 2812 =
  * done latch cả ngày, không vào lại. Attempts reset theo ngày, tối đa 6 lần
  * gửi/ngày. Không tiêu KNB.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + cấu hình G
+ *   2. Vai trò + cửa sổ ngày (controlRole, resolveIds, clock, syncDay, weekdayWindow, doneToday)
+ *   3. Vào sự kiện (enterEvent, eventOpen, restore, releaseHooks, hook)
+ *   4. Việc chính + clone (mainBoss, cloneChestWork, castPackage)
+ *   5. reconcile + tick
+ *   6. start / stop / status + KVPV_TIEN_DUYEN_DAI_CHIEN
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_TIEN_DUYEN_DAI_CHIEN as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_TIEN_DUYEN_DAI_CHIEN_start(...args){const target=globalThis["KVPV_TIEN_DUYEN_DAI_CHIEN"];const fn=globalThis["KVPV_TIEN_DUYEN_DAI_CHIEN"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_TIEN_DUYEN_DAI_CHIEN.start is not available");return Reflect.apply(fn,target,args);}
@@ -75,6 +83,7 @@ export {__esmLocal25 as local_tick_25};
 export {__esmLocal26 as local_start_26};
 export {__esmLocal27 as local_stop_27};
 export {__esmLocal28 as local_status_28};
+/* ---- [1] Khởi tạo + cấu hình G ---- */
 export function initialize(){
  
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
@@ -93,6 +102,7 @@ export function initialize(){
  // Resolve the explicit desktop role first, then the configured pair, and only
  // then the local defaults, so every connected actor still runs the event
  // without a hardcoded ID whitelist.
+/* ---- [2] Vai trò + cửa sổ ngày (controlRole, resolveIds, clock, syncDay) ---- */
  const controlRole=()=>{try{const r=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();return r==='main'||r==='clone'?r:'';}catch(_){return '';}};
  // One snapshot per caller: configured pair wins, then explicit desktop
  // role, then local defaults (untrimmed, exactly as the old fallbacks).
@@ -125,6 +135,7 @@ export function initialize(){
  function doneToday(){return S.doneDay!==''&&S.doneDay===S.dayKey;}
 
  const retryDelay=longCap=>longCap&&S.entryAttempts>=6?300000:Math.min(30000,10000*Math.max(1,S.entryAttempts));
+/* ---- [3] Vào sự kiện (enterEvent, eventOpen, restore, releaseHooks, hook) ---- */
  function enterEvent(ctx){
   const open=ctx?ctx.open:eventOpen(),inside=ctx?ctx.inside:inEvent(),now=Date.now();
   if(!open||inside){S.reason=inside?'event_scene_confirmed':'waiting_tien_duyen_tac_chien_window';return false;}
@@ -188,6 +199,7 @@ __esmLocal14=releaseHooks;
  }
 __esmLocal15=hook;
 
+/* ---- [4] Việc chính + clone (mainBoss, cloneChestWork, castPackage) ---- */
  function mainBoss(r){return S.enabled&&owned()&&(r??role())!=='none'&&map()===BOSS;}
 __esmLocal16=mainBoss;
 
@@ -241,6 +253,7 @@ __esmLocal16=mainBoss;
  }
 __esmLocal17=castPackage;
 
+/* ---- [5] reconcile + tick ---- */
  function reconcile(){
   const c=syncDay();snap={c,inside:false,open:null};
   if(!owned()){releaseHooks();K.marryBattle?.stop?.();S.reason='actor_changed_or_halted';return;}
@@ -289,6 +302,7 @@ __esmLocal25=tick;
    return mondayDelay(clock());}catch(_){return 30000;}}
  function scheduleNext(){if(!S.enabled||S.timer!==null)return;S.nextDelayMs=nextDelay();
    S.timer=(__getKVPV2()?.timers?.setTimeout??W.setTimeout)(()=>{S.timer=null;tick();scheduleNext();},S.nextDelayMs);}
+/* ---- [6] start / stop / status + KVPV_TIEN_DUYEN_DAI_CHIEN ---- */
  function start(){S.enabled=true;if(S.timer!==null){(__getKVPV2()?.timers?.clearTimeout??W.clearTimeout)(S.timer);S.timer=null;}tick();scheduleNext();return status();}
 __esmLocal26=start;
 

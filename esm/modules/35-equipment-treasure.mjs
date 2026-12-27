@@ -3,6 +3,13 @@
  * Dùng chung khóa gửi và ACK với loại 4. Không tạo worker RPC thứ hai. Không đụng loại tiền sự kiện từ 9 trở đi.
  * Pool quà lấy từ getItemShow gốc, không đoán theo kiểu id.
  * Lượt đầu miễn phí mỗi ngày là chấm đỏ 260-267 và 680 trong 01-red-dot-module.js.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo
+ *   2. Phân loại + nhiệm vụ (classify, task, xianweiGoal, resolveGoal)
+ *   3. Mục tiêu + vật phẩm (objective, allowed, itemKnown)
+ *   4. Kế hoạch nguyên liệu (materialPlanFor, materialPlan, materialDungeon)
+ *   5. sync / stop + KVPV_EQUIPMENT_TREASURE
  */
 import {getKVPV_DAILY_TRIAL as __getKVPV0,getKVPV_EQUIPMENT_TREASURE as __getKVPV1,getKVPV_FABAO_TREASURE as __getKVPV2,getKVPV_QUEST_PRIORITY as __getKVPV3,getKVPV_REBORN_GOALS as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_EQUIPMENT_TREASURE_sync(...args){const target=globalThis["KVPV_EQUIPMENT_TREASURE"];const fn=globalThis["KVPV_EQUIPMENT_TREASURE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_EQUIPMENT_TREASURE.sync is not available");return Reflect.apply(fn,target,args);}
@@ -49,6 +56,7 @@ export {__esmLocal14 as local_itemKnown_14};
 export {__esmLocal15 as local_stop_15};
 export {__esmLocal16 as local_status_16};
 export {__esmLocal17 as local_anonymous_116_89_17};
+/* ---- [1] Khởi tạo ---- */
 export function initialize(){
 
 /* Native regular treasure categories only. Shares the type4 sender/ACK lock;
@@ -81,6 +89,7 @@ export function initialize(){
   // Pure function of the name, and the same quest names are reclassified on
   // every allowed()/status() probe: memoize (bounded) instead of re-running
   // the NFD strip + regex chain each time. Same match order as before.
+/* ---- [2] Phân loại + nhiệm vụ (classify, task, xianweiGoal, resolveGoal) ---- */
   function classify(name){const raw=String(name||'');let type=classifyCache.get(raw);if(type!==undefined)return type;
 
     const n=norm(raw);
@@ -135,6 +144,7 @@ __esmLocal4=task;
 
   }
 
+/* ---- [3] Mục tiêu + vật phẩm (objective, allowed, itemKnown) ---- */
   function objective(){return resolveGoal().goal;}
 __esmLocal5=objective;
 
@@ -169,6 +179,7 @@ __esmLocal7=itemKnown;
 
   // inspectCache (status only) reuses the per-category inspectType result
   // for the goal type instead of probing 34 a second time in one status().
+/* ---- [4] Kế hoạch nguyên liệu (materialPlanFor, materialPlan, materialDungeon) ---- */
   function materialPlanFor(goal,inspectCache,canRun){
 
     if(!canRun||!goal||!CATEGORY_TYPES.has(goal.type))return null;
@@ -215,6 +226,7 @@ __esmLocal11=materialDungeon;
     itemKnown:__captureESMFunction((__esmLocal14=(id=>itemKnown(d.type,id))),"itemKnown")}));
 
 
+/* ---- [5] sync / stop + KVPV_EQUIPMENT_TREASURE ---- */
   function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}
 
     const api=__getKVPV2();if(!api?.registerType)return;

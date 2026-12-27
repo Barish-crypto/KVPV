@@ -3,6 +3,12 @@
  * Đọc model dạng gốc, chọn qua selector gốc, kiểm hồi và tầm gốc. Không gửi 8001-8005 hay 1001-1008 trong lúc form còn active.
  * Vẫn tôn trọng đồng hồ hỏi KVPV_ASK_GAP_MS của người chơi. Hết biến thì bộ skill chung nhận lại.
  * Không tiêu KNB để giữ dạng.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + actor (liveActorId, refreshActor)
+ *   2. Đọc bảng skill
+ *   3. select / cast / activate
+ *   4. schedule + KVPV_TRANSFORM10
  */
 import {getKVPV_DINH_CAO_BASIC_COMBO as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_KIEM_KHIEU_BASIC as __getKVPV4,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_TRANSFORM10 as __getKVPV10,getKVPV_V1 as __getKVPV13,getKVPV_TQ_MA_THAN as __getKVPV14} from '../api.mjs';
 export function call_KVPV_TRANSFORM10_has(...args){const target=globalThis["KVPV_TRANSFORM10"];const fn=globalThis["KVPV_TRANSFORM10"]?.["has"];if(typeof fn!=='function')throw Error("KVPV_TRANSFORM10.has is not available");return Reflect.apply(fn,target,args);}
@@ -71,6 +77,7 @@ export {__esmLocal19 as local_start_19};
 export {__esmLocal20 as local_stop_20};
 export {__esmLocal21 as local_status_21};
 export {__esmLocal22 as local_anonymous_152_285_22};
+/* ---- [1] Khởi tạo + actor (liveActorId, refreshActor) ---- */
 export function initialize(){
 
 /* Native transformation skills: use native selection, timing and animation. */
@@ -127,6 +134,7 @@ export function initialize(){
   const coordinatedPvp=__captureESMFunction((__esmLocal5=(()=>skillCoordinators()[0]??null)),"coordinatedPvp");
   
 
+/* ---- [2] Đọc bảng skill ---- */
   function skills(){if(!transformed()){cachedSkills=[];cachedSkillIds.clear();skillsCachedAt=-Infinity;return [];}try{
 
     
@@ -164,6 +172,7 @@ __esmLocal6=skills;
 
   
   // Do not rewrite timestamps, cooldown duration, or skill order.
+/* ---- [3] select / cast / activate ---- */
   function select(native,selector,active,common,mode){
     if(typeof native!=='function')return -1;
     const id=native.call(selector,active,common,mode);
@@ -249,6 +258,7 @@ __esmLocal12=cast;
 __esmLocal13=activate;
 
 
+/* ---- [4] schedule + KVPV_TRANSFORM10 ---- */
   function schedule(){try{const every=__getKVPV13()?.timers?.setInterval??W.setInterval;
 
     if(timer==null&&typeof every==='function')timer=every(__captureESMFunction((__esmLocal15=(()=>{try{

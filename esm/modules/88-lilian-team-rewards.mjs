@@ -3,6 +3,16 @@
  * Cổng đỏ getRpKeyState và state model phải đạt trước khi gọi RPC nhận của chính UI đó.
  * Lian _$qt._tKt và TemperCrtl. Đội _Zpt._Jpt.
  * Không vào hoạt động, không tạo hoặc xin đội, không tiêu tiền.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Trạng thái S + dayKey
+ *   2. owned / persist / restore / ack
+ *   3. Ứng viên nhận thưởng (candidates)
+ *   4. tick
+ *   5. start / stop
+ *   6. Điểm Lilian + tiến độ + remainingWork
+ *   7. guildSummary + status
+ *   8. KVPV_LILIAN_TEAM_REWARDS
  */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_LILIAN_TEAM_REWARDS as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_LILIAN_TEAM_REWARDS_start(...args){const target=globalThis["KVPV_LILIAN_TEAM_REWARDS"];const fn=globalThis["KVPV_LILIAN_TEAM_REWARDS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_LILIAN_TEAM_REWARDS.start is not available");return Reflect.apply(fn,target,args);}
@@ -70,6 +80,7 @@ export function initialize(){
   'use strict';
   const W=window,old=__getKVPV1(),carry=old?._handoff?.();old?.stop?.('reload');
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),storageKey='KVPV_LILIAN_TEAM_REWARDS_V1_'+actor;
+/* ---- [1] Trạng thái S + dayKey ---- */
   const S={enabled:true,timer:null,lastClaim:{lian:0,team:0},sentAt:[],locks:new Map(),retryCounts:new Map(),exhausted:new Set(),exhaustedAt:new Map(),acked:0,reason:'waiting_models',lastError:'',day:''};
   // Task ids repeat daily; exhausted/retry state must not leak across days
   // in a tab that stays open (or in sessionStorage after a reload).
@@ -81,6 +92,7 @@ export function initialize(){
   const team=__captureESMFunction((__esmLocal4=(()=>W._Ba?._Zpt?._Jpt?.inst)),"team");
   const teamRpc=__captureESMFunction((__esmLocal5=(()=>W._Ba?._Zpt?._nZt?.ins)),"teamRpc");
   const t=__captureESMFunction((__esmLocal6=(()=>Date.now())),"t");
+/* ---- [2] owned / persist / restore / ack ---- */
   function owned(){return !!actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&
     !W.__KVPV_UNIVERSAL_HALTED&&__getKVPV0()?.manual!==true;}
 __esmLocal7=owned;
@@ -101,6 +113,7 @@ __esmLocal9=restore;
   function ack(key){if(S.locks.delete(key)){S.acked++;S.exhausted.delete(key);S.exhaustedAt.delete(key);S.retryCounts.delete(key);persist();}}
 __esmLocal10=ack;
 
+/* ---- [3] Ứng viên nhận thưởng (candidates) ---- */
   function candidates(){
     const out=[],l=lian(),lr=lianRpc(),tm=team(),tr=teamRpc();
     if(l&&lr){
@@ -187,6 +200,7 @@ __esmLocal10=ack;
   }
 __esmLocal11=candidates;
 
+/* ---- [4] tick ---- */
   function tick(){
     if(!S.enabled)return;
     if(!owned()){S.reason=actor?'actor_or_manual_guard':'waiting_actor';return;}
@@ -248,6 +262,7 @@ __esmLocal11=candidates;
   }
 __esmLocal16=tick;
 
+/* ---- [5] start / stop ---- */
   function start(){if(S.timer!==null)return status();S.enabled=true;
     S.timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(tick,5000);tick();return status();}
 __esmLocal19=start;
@@ -258,6 +273,7 @@ __esmLocal20=stop;
 
   // Client lilian_task points (DAILY_CLIENT_MAP): visibility only, no RPC.
   // 1002 = spend 200 NB, never suggested; 300đ top milestone is free.
+/* ---- [6] Điểm Lilian + tiến độ + remainingWork ---- */
   const LILIAN_POINTS={1001:10,1002:20,1003:10,1004:10,1005:10,1006:10,1007:10,1008:10,1009:10,1010:20,1011:20,1012:30,1013:30,1014:30,1015:30,1016:30,1017:30,1018:30,1019:20,1020:20,1021:20,1022:30,1023:20,1024:30,1025:20};
   function lilianProgress(){
     const rows=lian()?.tasks;if(!Array.isArray(rows))return null;
@@ -405,6 +421,7 @@ __esmLocal20=stop;
       return slice('unknown','remaining_work_error');
     }
   }
+/* ---- [7] guildSummary + status ---- */
   function guildSummary(){try{const fm=W._Ba?._We?._eJ?.inst;if(!fm)return null;
     const boxes=[...(Array.isArray(fm.mineBoxLst)?fm.mineBoxLst:[]),
       ...(Array.isArray(fm.tpBox)?fm.tpBox:[])];
@@ -463,6 +480,7 @@ __esmLocal20=stop;
 __esmLocal21=status;
 
   restore();
+/* ---- [8] KVPV_LILIAN_TEAM_REWARDS ---- */
   W.KVPV_LILIAN_TEAM_REWARDS=Object.freeze({start,stop,tick,status,remainingWork,
     _handoff:__captureESMFunction((__esmLocal23=(()=>({actor,day:S.day,sentAt:S.sentAt,locks:[...S.locks.entries()],acked:S.acked,retryCounts:[...S.retryCounts],exhausted:[...S.exhausted],exhaustedAt:[...S.exhaustedAt]}))),"_handoff")});
   start();

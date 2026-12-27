@@ -7,6 +7,17 @@
  * rqEtScene/swpCpy/openByActionId để chặn 7 phó bản cấm + poll thoát nếu
  * đã ở trong. Chỉ exit() mới xin
  * thoát phó bản, và chỉ khi caller đã xác định ải đóng băng (xem 09-modes).
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Bộ điều phối combat 3 lane: player / companion / movement (createCombatDispatcher)
+ *   2. Sở hữu stage: resume ải và thí luyện không giành stage.auto của nhau (createStageOwnership)
+ *   3. Giữ tiến độ combat (combatProgressHoldDecision)
+ *   4. Trọng tài vào cảnh, trọng tài mở panel, hook chain
+ *   5. Cổng stage.auto (createStageAutoGate)
+ *   6. Khởi tạo: KVPV_STAGE_OWNERSHIP + KVPV_STAGE_AUTO
+ *   7. KVPV_NO_TOUCH_SCENE — blacklist 7 phó bản cấm
+ *   8. KVPV_SCENE_ENTRY_GUARD — cổng vào cảnh
+ *   9. api công khai
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: trọng tài lease cảnh, 3 lane combat (player/companion/movement) và
@@ -79,6 +90,7 @@ const SENDER_RE=/^[a-z0-9._-]{1,64}$/i;
 const OWNER_RE=/^[a-z0-9._:-]{1,64}$/i;
 const COMBAT_CHANNELS=new Set(['player','companion','movement','manual','speed']);
 
+/* ---- [1] Bộ điều phối combat 3 lane: player / companion / movement ---- */
 export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250,ttlMs=1200}={}){
   if(typeof now!=='function'||typeof context!=='function'||
      !Number.isFinite(settleMs)||settleMs<0||
@@ -218,6 +230,7 @@ export function createCombatDispatcher({now=Date.now,context=()=>'',settleMs=250
   return Object.freeze({claim,forceClaim,withdraw,status,reset});
 }
 
+/* ---- [2] Sở hữu stage (createStageOwnership) ---- */
 export function createStageOwnership({now=Date.now,ttlMs=15000}={}){
   if(typeof now!=='function'||!Number.isFinite(ttlMs)||ttlMs<1000)
     throw new TypeError('Invalid stage ownership options');
@@ -318,6 +331,7 @@ export const BIG_EVENT_ENTRY_MAPS=Object.freeze([2141,2151,2152,2161,2162,2164,2
 // real (not sticky), exit/foreign entry is held outright -- manual TQ
 // force and trusted bot clicks do NOT pass -- except death, stage
 // complete (qua ai, empty at wave>=needed) or a rank-1 event hold.
+/* ---- [3] Giữ tiến độ combat (combatProgressHoldDecision) ---- */
 export function combatProgressHoldDecision(args,sig={}){
   const target=Number(args?.[0]??0);
   if(!Number.isSafeInteger(target))return {hold:false,reason:'bad_target'};
@@ -339,6 +353,7 @@ export function combatProgressHoldDecision(args,sig={}){
   return {hold:true,reason:'combat_progress_hold',progressIdleMs:Math.round(idleMs)};
 }
 const BIG_EVENT_MAP_SET=new Set(BIG_EVENT_ENTRY_MAPS);
+/* ---- [4] Trọng tài vào cảnh / mở panel / hook chain ---- */
 export function createSceneEntryArbiter({now=Date.now}={}){
   if(typeof now!=='function')throw new TypeError('Invalid scene entry arbiter options');
   const BYPASS=new Set([2241,2281,...BIG_EVENT_ENTRY_MAPS]);
@@ -553,6 +568,7 @@ export function createHookChain(){
 // owner + priority + ttl; a live higher/equal-priority holder denies a
 // conflicting write with a named reason, the pause owner releases with its
 // saved value, and `force` preserves the native rewrite-at-equality trigger.
+/* ---- [5] Cổng stage.auto (createStageAutoGate) ---- */
 export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null,seedHolder=null}={}){
   if(typeof now!=='function')throw new TypeError('Invalid stage auto gate options');
   const validOwner=value=>typeof value==='string'&&OWNER_RE.test(value);
@@ -756,6 +772,7 @@ export function createStageAutoGate({now=Date.now,canRestore=null,questGate=null
   return Object.freeze({request,release,status,reset,questFirstGate:true,gateVersion:2});
 }
 
+/* ---- [6] Khởi tạo: KVPV_STAGE_OWNERSHIP + KVPV_STAGE_AUTO ---- */
 export function initialize(){
 
 
@@ -1709,6 +1726,7 @@ export function initialize(){
     try{log('no-touch-scene-exit','scene',verdict.reason+' map '+verdict.map);}catch(_){}
     return {inside:true,exiting:true,...verdict};
   }
+/* ---- [7] KVPV_NO_TOUCH_SCENE — blacklist 7 phó bản cấm ---- */
   W.KVPV_NO_TOUCH_SCENE=Object.freeze({check:noTouchScene,checkFeature:noTouchFeature,
     checkGather:noTouchGather,interruptGather:interruptNoTouchGather,checkAuction:auctionVerdict,closeAuction:closeAuctionPanels,checkSpend:checkSpendWatchdog,auctionPanels:Object.freeze([...AUCTION_PANELS]),auctionRpc:Object.freeze([...AUCTION_RPC]),purchaseRpc:Object.freeze([...PURCHASE_RPC]),destructiveRpc:Object.freeze([...DESTRUCTIVE_RPC]),
     install:installNoTouchGuard,checkInside:checkNoTouchInside,
@@ -2277,6 +2295,7 @@ export function initialize(){
       kind,
       known,isKnown:known,isUnknown:!known,isEvent:isEv,isDefault:isDef,summary,toString:()=>summary,valueOf:()=>summary,json:()=>({map:id||null,cfgType:type,label,kind,known,summary})});
   }
+/* ---- [8] KVPV_SCENE_ENTRY_GUARD — cổng vào cảnh ---- */
   W.KVPV_SCENE_ENTRY_GUARD=Object.freeze({status:sceneEntryStatus,decision:entryDecision,
     plan:scenePlan,sceneLabel,knownSceneLabels:KNOWN_SCENE_LABELS,exemptTypes:Object.freeze([...UNKNOWN_EXIT_EXEMPT_TYPES]),eventMaps:Object.freeze([...EVENT_MAPS]),autoRecover,plannerJob,plannerJobs,plannerJobsSummary,mapContext,version:460,outcomes:()=>sceneOutcomes.slice(),
     outcomeStats(){const by={};for(const o of sceneOutcomes){
@@ -2624,5 +2643,6 @@ return {version:'10.2.0',enabled:opts.enabled,scene:scene.status()};}
       return typeof status==='function'?{ok:true,status:status()}:{ok:false,reason:'unavailable'};}});
 
 }
+/* ---- [9] api công khai ---- */
 export const api=Object.freeze({
 });

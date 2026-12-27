@@ -2,6 +2,13 @@
  * Quan sát map và túi, KVPV_WORLD_EYE.
  * Khi map hoặc nhiệm vụ đổi, đánh thức executor đang có. Không phải người gửi skill thứ hai, không moveTo, không RPC mới.
  * Đếm scan và change theo nhóm. Sai actor thì dừng.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S + listener
+ *   2. Dò bảng cảnh (discover, read, sceneNow, mapLabel)
+ *   3. Hook + điều phối việc map (hookBlocked, stopRoute, releaseOwned, dispatchMapTasks)
+ *   4. tick / stop
+ *   5. KVPV_WORLD_EYE / KVPV_MAP_HOOK + api
  */
 import {getKVPV_UPGRADES as __getKVPV0,getKVPV_V1 as __getKVPV1,getKVPV_WORLD_EYE as __getKVPV2} from '../api.mjs';
 export function call_KVPV_WORLD_EYE_sync(...args){const target=globalThis["KVPV_WORLD_EYE"];const fn=globalThis["KVPV_WORLD_EYE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_WORLD_EYE.sync is not available");return Reflect.apply(fn,target,args);}
@@ -37,6 +44,7 @@ export {__esmLocal9 as local_changed_9};
 export {__esmLocal10 as local_stop_10};
 export {__esmLocal11 as local_status_11};
 export {__esmLocal12 as local_anonymous_122_84_12};
+/* ---- [1] Khởi tạo + trạng thái S + listener ---- */
 export function initialize(){
 
 /* Continuous observer, not a second sender. On a settled map, wake the existing in-map task once. */
@@ -74,6 +82,7 @@ __esmLocal3=note;
 
   const KEY_RE=/btn|button|box|panel|item|list|view|tab/i;
 
+/* ---- [2] Dò bảng cảnh (discover, read, sceneNow, mapLabel) ---- */
   function discover(){const ui=W._ft?._Y4n?.ins,out=[];
 
     const ids=Object.keys(ui?.openTable??ui?._H$t??{});
@@ -198,6 +207,7 @@ __esmLocal6=read;
 
   const routeById=new Map(mapRoutes.map(route=>[route.id,route]));
 
+/* ---- [3] Hook + điều phối việc map (hookBlocked, stopRoute, releaseOwned, dispatchMapTasks) ---- */
   function hookBlocked(){return W._Ba?._rJ?._O$?.ins?.isDead===true?'dead':'';}
 
   function stopRoute(route,id,reason){
@@ -248,6 +258,7 @@ __esmLocal6=read;
     owned:[...S.hookOwned.keys()],retry:S.hookRetry,allowKNB:false,
     note:'Recognizes the settled native map, then calls the existing task for that map. It does not enter maps or add a combat sender.'};}
 
+/* ---- [4] tick / stop ---- */
   function tick(){if(!S.enabled)return;if(!owned()){stop();return;}S.scans++;
 
     const now=Date.now(),map=String(W._C?._Mn?._Cn?.currentID??''),q=W._Ba?._zIt?._FIt?.ins?.taskInfo;
@@ -297,6 +308,7 @@ __esmLocal8=tick;
 __esmLocal10=stop;
 
 
+/* ---- [5] KVPV_WORLD_EYE / KVPV_MAP_HOOK + api ---- */
   W.KVPV_WORLD_EYE=Object.freeze({sync:tick,stop,status:__captureESMFunction((__esmLocal11=(()=>({enabled:S.enabled,mapPollMs:100,modelPollMs:2000,inventoryDebounceMs:500,
 
     map:S.map,scans:S.scans,changes:S.changes,groups:S.groups,actions:S.actions.map(a=>({...a})),errors:{...S.errors},history:S.history.slice(),mapHook:hookStatus()}))),"status")});

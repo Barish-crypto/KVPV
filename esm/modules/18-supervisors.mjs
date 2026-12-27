@@ -1,6 +1,17 @@
 /* ===== KVPV SRC =====
  * Giám sát lịch và tháp. KVPV V11.0 rồi V11.1.
  * Watchdog và combat/tower guard chỉ quan sát. Không gửi RPC, không sửa thuộc tính game, không đổi timer gốc, không tự restart module đã dừng, không tự nhận kết quả server.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. V11_STABLE: cấu hình + state
+ *   2. V11_STABLE: cảnh báo, check, occurrence
+ *   3. V11_STABLE: eventScan / combatScan / towerScan / scan
+ *   4. V11_STABLE: loop / onWake / status / stop / start
+ *   5. KVPV_V11_STABLE
+ *   6. V111_COMBAT: cấu hình + state
+ *   7. V111_COMBAT: note, scan, loop
+ *   8. V111_COMBAT: status / stop / start
+ *   9. KVPV_V111_COMBAT
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_HITRUN1 as __getKVPV1,getKVPV_HITRUN_AUTO as __getKVPV2,getKVPV_LINHLUNG922 as __getKVPV3,getKVPV_V1 as __getKVPV4,getKVPV_V111_COMBAT as __getKVPV5,getKVPV_V11_STABLE as __getKVPV6} from '../api.mjs';
 import {call_KVPV_HITRUN_AUTO_repairPolling as __callKVPV0} from "./07-hitrun-compat.mjs";
@@ -147,6 +158,7 @@ export function initialize(){
 
   }
 
+/* ---- [1] V11_STABLE: cấu hình + state ---- */
   const C={
 
     enabled:true, normalTickMs:4000, nearEventTickMs:1000,
@@ -189,6 +201,7 @@ export function initialize(){
 
   const valid=__captureESMFunction((__esmLocal4=(()=>expected===actor() && !W.__KVPV_UNIVERSAL_HALTED)),"valid");
 
+/* ---- [2] V11_STABLE: cảnh báo, check, occurrence ---- */
   function oneNotice(key,msg,kind='info'){
 
     if(state.notices[key])return false;
@@ -287,6 +300,7 @@ __esmLocal6=check;
 __esmLocal9=occurrence;
 
 
+/* ---- [3] V11_STABLE: eventScan / combatScan / towerScan / scan ---- */
   function eventScan(t){
 
     const events=__getKVPV0()?.lichEvents?.();
@@ -461,6 +475,7 @@ __esmLocal19=towerScan;
 __esmLocal20=scan;
 
 
+/* ---- [4] V11_STABLE: loop / onWake / status / stop / start ---- */
   function nextDelay(){
 
     if(!state.nearest)return C.normalTickMs;
@@ -561,6 +576,7 @@ __esmLocal28=stop;
 __esmLocal29=start;
 
 
+/* ---- [5] KVPV_V11_STABLE ---- */
   W.KVPV_V11_STABLE=Object.freeze({version:VERSION,config:C,start,stop,scan,status,
 
     history:__captureESMFunction((__esmLocal30=(()=>state.history.slice())),"history"),eventPlan:__captureESMFunction((__esmLocal31=(()=>state.nearest)),"eventPlan")});
@@ -596,6 +612,7 @@ __esmLocal29=start;
 
   }
 
+/* ---- [6] V111_COMBAT: cấu hình + state ---- */
   const C={
 
     regularScanMs:2000, towerScanMs:750,
@@ -626,6 +643,7 @@ __esmLocal29=start;
 
   
 
+/* ---- [7] V111_COMBAT: note, scan, loop ---- */
   function note(level,msg){
 
     S.history.push({time:new Date().toISOString(),level,msg});
@@ -767,6 +785,7 @@ __esmLocal43=loop;
 
   
 
+/* ---- [8] V111_COMBAT: status / stop / start ---- */
   function status(print=false){
 
     const out={version:VERSION,running:S.running,actor,scans:S.scans,
@@ -815,6 +834,7 @@ __esmLocal45=stop;
 __esmLocal46=start;
 
 
+/* ---- [9] KVPV_V111_COMBAT ---- */
   W.KVPV_V111_COMBAT=Object.freeze({version:VERSION,config:C,
 
     start,stop,scan,status,history:__captureESMFunction((__esmLocal47=(()=>S.history.slice())),"history")});

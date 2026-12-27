@@ -21,9 +21,18 @@
  * không cần BroadcastChannel.
  * Poll thích ứng như 74-tien-ton: 250ms trong cửa, tối đa 30s ngoài cửa,
  * thức đúng 15:00. Sai actor/halt thì không chạy. allowKNB=false.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + cấu hình C + trạng thái S
+ *   2. Đọc model / party / rpc (model, party, rpc, owned, boatRpc, role, members)
+ *   3. Lịch + ghi nhận (clock, nextDelay, scheduleNext, note, data)
+ *   4. Cổ vũ + altTick
+ *   5. tick
+ *   6. status / stop / start + KVPV_DRAGON_BOAT_AUTO
  */
 import {getKVPV_DAILY as __getDaily,getKVPV_DRAGON_BOAT_AUTO as __getSelf,getKVPV_V1 as __getV1} from '../api.mjs';
 
+/* ---- [1] Khởi tạo + cấu hình C + trạng thái S ---- */
 export function initialize(){
   'use strict';
   const W=window,NS=W.KVPV||(W.KVPV={}),actor=String(W.__KVPV_OWN_ACTOR_ID||'');
@@ -51,6 +60,7 @@ export function initialize(){
     cheerSpentKnb:same?carry.cheerSpentKnb:0,cheerAt:0,
     history:same?carry.history.slice(-30):[],clockCache:null,clockCacheAt:0,
     nextDelayMs:C.idlePollMs};
+/* ---- [2] Đọc model / party / rpc ---- */
   const model=()=>W._Ba?._htt?._stt?.inst;
   const party=()=>W._Ba?._cm?._q3t?.ins;
   const rpc=()=>W._Ba?._cm?._u3t?.ins;
@@ -78,6 +88,7 @@ export function initialize(){
   const formatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',
     hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',
     hour:'2-digit',minute:'2-digit',second:'2-digit'});
+/* ---- [3] Lịch + ghi nhận (clock, nextDelay, scheduleNext, note, data) ---- */
   function clock(){const now=Date.now();
     if(S.clockCache&&now-S.clockCacheAt<900)return S.clockCache;
     const sv=Number(W._Sa?.svrTime);
@@ -119,6 +130,7 @@ export function initialize(){
     note(reason);}
   const cheerKey=day=>'KVPV_DRAGON_CHEER_'+actor+'_'+day;
   function cheerPersist(d){try{localStorage.setItem(cheerKey(d.day),JSON.stringify({cheers:S.cheers,spent:S.cheerSpentKnb}));}catch(_){}}
+/* ---- [4] Cổ vũ + altTick ---- */
   function cheer(d){
     if(S.cheerDay!==d.day){S.cheerDay=d.day;S.cheers=0;S.cheerSpentKnb=0;
       try{const x=JSON.parse(localStorage.getItem(cheerKey(d.day))||'null');
@@ -164,6 +176,7 @@ export function initialize(){
     S.joinKey=key;S.inviteAt=Date.now();S.phase='joining';
     rpc().agrInviUSARoom([C.teamType,invite[2],invite[4]]);
     S.reason='alt_accepting_invite';note('alt_accept_invite');return true;}
+/* ---- [5] tick ---- */
   function tick(){if(!C.enabled)return;try{
     if(!owned()){S.reason='actor_changed';return;}
     const d=data(),daily=__getDaily(),q=daily?.quickState?.();
@@ -254,6 +267,7 @@ export function initialize(){
     S.enteredAt=Date.now();S.phase='racing';
     S.reason='race_entry_requested';note('race_entry_requested');
   }catch(e){S.lastError=String(e.message||e).slice(0,300);S.reason='error';}}
+/* ---- [6] status / stop / start + KVPV_DRAGON_BOAT_AUTO ---- */
   function status(){let d=null;try{d=data();}catch(_){}
     return {version:'1.0.0',actor,enabled:C.enabled,timerActive:S.timer!==null,
       reason:S.reason,lastError:S.lastError,phase:S.phase,

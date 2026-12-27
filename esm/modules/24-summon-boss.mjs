@@ -3,6 +3,12 @@
  * Model _F_t._E_t, UI _ft._Y4n. Trong map khi scene config cột 7 bằng 45.
  * Đếm vé đang có trước khi vào. Lease cảnh và nhớ stageAuto để trả lại khi xong.
  * Chế độ adaptive chuyển manual khi Thần Thú Đảo báo bossLevel 500. Không mua vé.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S
+ *   2. Vé + giữ chỗ (tickets, release, disableAuto, reserve, panel)
+ *   3. tick
+ *   4. stop / start + KVPV_SUMMON_BOSS
  */
 import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_SUMMON_BOSS as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_SUMMON_BOSS_start(...args){const target=globalThis["KVPV_SUMMON_BOSS"];const fn=globalThis["KVPV_SUMMON_BOSS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_SUMMON_BOSS.start is not available");return Reflect.apply(fn,target,args);}
@@ -62,6 +68,7 @@ export {__esmLocal16 as local_start_16};
 export {__esmLocal17 as local_status_17};
 export {__esmLocal18 as local_setMode_18};
 export {__esmLocal19 as local__handoff_19};
+/* ---- [1] Khởi tạo + trạng thái S ---- */
 export function initialize(){
 
 
@@ -99,6 +106,7 @@ export function initialize(){
 
   const manual=__captureESMFunction((__esmLocal7=(()=>S.mode==='manual'||S.mode==='adaptive'&&__getKVPV0()?.status?.().bossLevel===500)),"manual");
 
+/* ---- [2] Vé + giữ chỗ (tickets, release, disableAuto, reserve, panel) ---- */
   function tickets(){
 
     const m=model(),bag=W._Ba?._Ic?._aQ?.ins;
@@ -167,6 +175,7 @@ __esmLocal12=reserve;
 __esmLocal13=panel;
 
 
+/* ---- [3] tick ---- */
   function tick(){if(__getKVPV3()?.manual===true)return;try{
 
     if(!S.enabled)return;
@@ -286,6 +295,7 @@ __esmLocal13=panel;
 __esmLocal14=tick;
 
 
+/* ---- [4] stop / start + KVPV_SUMMON_BOSS ---- */
   function stop(){S.enabled=false;
 
     if(S.timer!==null)(__getKVPV8()?.timers?.clearInterval??W.clearInterval)(S.timer);

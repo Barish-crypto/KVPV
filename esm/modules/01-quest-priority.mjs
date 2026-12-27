@@ -4,6 +4,13 @@
  * farm EXP; nó chỉ báo remainingWork() cho gate và trả lại cài đặt phụ
  * (sides/director) đã lưu bởi chính sách farm cấp cũ.
  * Đọc taskInfo từ _Ba._zIt._FIt và tên từ getTaskCfgById.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S + BLOCK_PATTERNS
+ *   2. Đọc nhiệm vụ (task, sampleExp, levelGoal, noExecutorQuest, nextDailyResetAt)
+ *   3. Ưu tiên (hasPriority, blocks, pauseSides, restore)
+ *   4. sync + remainingWork
+ *   5. stop / start + KVPV_QUEST_PRIORITY
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_REBORN_GOALS as __getKVPV7,getKVPV_RED_DOT_MODULE as __getKVPV8,getKVPV_TIENVI_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11,getKVPV_V866 as __getKVPV12} from '../api.mjs';
 export function call_KVPV_QUEST_PRIORITY_start(...args){const target=globalThis["KVPV_QUEST_PRIORITY"];const fn=globalThis["KVPV_QUEST_PRIORITY"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_QUEST_PRIORITY.start is not available");return Reflect.apply(fn,target,args);}
@@ -51,6 +58,7 @@ export {__esmLocal13 as local_stop_13};
 export {__esmLocal14 as local_start_14};
 export {__esmLocal15 as local_status_15};
 export {__esmLocal16 as local__handoff_16};
+/* ---- [1] Khởi tạo + trạng thái S + BLOCK_PATTERNS ---- */
 export function initialize(){
 
 
@@ -75,6 +83,7 @@ export function initialize(){
   const norm=__captureESMFunction((__esmLocal1=(x=>{if(x===normIn)return normOut;normIn=x;
     return normOut=String(x||'').replace(/<[^>]*>/g,'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').replace(/đ/gi,'d').toLowerCase();})),"norm");
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
+/* ---- [2] Đọc nhiệm vụ (task, sampleExp, levelGoal, noExecutorQuest) ---- */
   function task(){const row=W._Ba?._zIt?._FIt?.ins?.taskInfo;if(!Array.isArray(row)||row[0]==null)return null;
     const cfg=W._ft?.__Z?.ins?.getTaskCfgById?.(row[0]);if(!cfg)return null;
     // Client taskInfo=[id,state,progress]; a level quest carries
@@ -154,6 +163,7 @@ __esmLocal4=levelGoal;
     if(reset<=now)reset+=86400000;
     return reset;
   }
+/* ---- [3] Ưu tiên (hasPriority, blocks, pauseSides, restore) ---- */
   function hasPriority(q){if(!S.enabled||!owned())return false;
     if(q===undefined)q=task();
     return !!(q&&QUEST_STATES.has(q.state)&&!noExecutorQuest(q))||!!__getKVPV9()?.goal?.();
@@ -208,6 +218,7 @@ __esmLocal9=safe;
   }
 __esmLocal10=hongOpen;
 
+/* ---- [4] sync + remainingWork ---- */
   function sync(){sampleExp();if(__getKVPV3()?.manual===true)return;try{
     if(!S.enabled)return;if(__getKVPV0()?.priority?.()){S.reason='private_boss_invitation_priority';return;}if(!owned()){stop();return;}
     if(__getKVPV8()?.ownsProgression?.()){restore();S.reason='red_dot_first';return;}
@@ -279,6 +290,7 @@ __esmLocal11=sync;
     }
   }
 
+/* ---- [5] stop / start + KVPV_QUEST_PRIORITY ---- */
   function stop(reason='manual'){S.enabled=false;if(S.timer!==null)(__getKVPV11()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;if(reason!=='reload')restore();}
 __esmLocal13=stop;
 

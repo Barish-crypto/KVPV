@@ -3,6 +3,16 @@
  * Hàng tiến cấp gốc cho trang bị, thú cưỡi và linh thú được duyệt. Một pending chung chặn gửi trùng. Cấp và EXP server là ACK. Pending sống qua hot reload.
  * Thần Binh, Linh Dực, Thời Trang, Linh Tí, Phi Phong và đá nuôi thú cưỡi hoặc linh thú bị loại khỏi hàng tự nâng cấp.
  * Chấm đỏ ảo hóa mới nằm ở 01-red-dot-module.js. Sender nuôi cũ chỉ tắt sau khi pending cũ xả hết.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Trạng thái S
+ *   2. Đọc dữ liệu: arrayIllusions, soulLevel, skillRows, skillLevel, illusion
+ *   3. snapshot + observe
+ *   4. takeover
+ *   5. safe / probe / run
+ *   6. tick
+ *   7. stop / start
+ *   8. KVPV_APPEARANCE_AUTO
  */
 import {getKVPV_APPEARANCE_AUTO as __getKVPV0,getKVPV_BG_RESOURCES as __getKVPV1,getKVPV_CONFIRM_POPUPS as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_FABAO_FAST as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_PARALLEL_ACTIONS as __getKVPV6,getKVPV_RED_DOT as __getKVPV7,getKVPV_UPGRADES as __getKVPV8,getKVPV_V1 as __getKVPV9,getKVPV_V8 as __getKVPV10,getKVPV_V875 as __getKVPV11,getKVPV_V877 as __getKVPV12,getKVPV_V880 as __getKVPV13} from '../api.mjs';
 export function call_KVPV_APPEARANCE_AUTO_start(...args){const target=globalThis["KVPV_APPEARANCE_AUTO"];const fn=globalThis["KVPV_APPEARANCE_AUTO"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_APPEARANCE_AUTO.start is not available");return Reflect.apply(fn,target,args);}
@@ -280,6 +290,7 @@ export function initialize(){
 
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 
+/* ---- [1] Trạng thái S ---- */
   const S={enabled:true,timer:null,pending:same?carry.pending:null,saved:same?carry.saved:null,savedPet:same?(carry.savedPet??null):null,savedMount:same?(carry.savedMount??null):null,
 
     requests:same?carry.requests:0,confirmed:same?carry.confirmed:0,reason:'waiting',lastError:'',registered:false,lastMountRefresh:-Infinity};
@@ -364,6 +375,7 @@ export function initialize(){
 
     {key:'jewelry_skill',label:'Kỹ năng Trang Sức',skill:true,model:__captureESMFunction((__esmLocal59=(()=>W._Ba?.__W?._$J?.inst)),"model"),list:__captureESMFunction((__esmLocal60=(m=>m?.hlInfo?.[2])),"list"),rpc:__captureESMFunction((__esmLocal61=(()=>W._Ba?.__W?._Kon?.inst)),"rpc"),method:'addHlSkillLv',scalar:true});
 
+/* ---- [2] Đọc dữ liệu: arrayIllusions, soulLevel, skillRows, illusion ---- */
   function arrayIllusions(rows){return Array.isArray(rows)?{keys:rows.map(__captureESMFunction((__esmLocal63=(r=>r[0])),"")),get:__captureESMFunction((__esmLocal64=(id=>rows.find(__captureESMFunction((__esmLocal65=(r=>Number(r?.[0])===Number(id))),"")))),"get")}:null;}
 __esmLocal62=arrayIllusions;
 
@@ -538,6 +550,7 @@ __esmLocal100=illusion;
 
   const owned=__captureESMFunction((__esmLocal102=(()=>{const id=W._Ba?._rJ?._O$?.ins?.actorId;return actor!==''&&(id===actor||String(id??'')===actor)&&!W.__KVPV_UNIVERSAL_HALTED;})),"owned");
 
+/* ---- [3] snapshot + observe ---- */
   function snapshot(d){
     const redPointKeys=d.redPointKeys??(d.redPointKey===undefined?null:[d.redPointKey]);
     if(redPointKeys?.length){const redApi=__getKVPV7(),rpA=W._Ba?._Ic?._Xo?._Ko?.instance,rpB=W._Ba?._Xo?._Ko?.instance;
@@ -587,6 +600,7 @@ __esmLocal105=observe;
 
   const groupBusy=__captureESMFunction((__esmLocal108=(g=>g.pending||g.blocked)),"");
 
+/* ---- [4] takeover ---- */
   function takeover(){
 
     const legacy=__getKVPV13(),groups=legacy?.status?.(false)?.groups;
@@ -625,6 +639,7 @@ __esmLocal105=observe;
 __esmLocal107=takeover;
 
 
+/* ---- [5] safe / probe / run ---- */
   function safe(){
 
     if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||!owned()||W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
@@ -675,6 +690,7 @@ __esmLocal110=probe;
 __esmLocal112=run;
 
 
+/* ---- [6] tick ---- */
   function tick(){try{
 
     if(!S.enabled)return;if(!owned()){stop();return;}
@@ -695,6 +711,7 @@ __esmLocal112=run;
 __esmLocal114=tick;
 
 
+/* ---- [7] stop / start ---- */
   function stop(reason='manual'){
 
     S.enabled=false;if(S.timer!==null)(__getKVPV9()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;
@@ -747,6 +764,7 @@ __esmLocal115=stop;
 __esmLocal116=start;
 
 
+/* ---- [8] KVPV_APPEARANCE_AUTO ---- */
   W.KVPV_APPEARANCE_AUTO=Object.freeze({start,stop,sync:tick,_probe:probe,_run:run,
 
     status:__captureESMFunction((__esmLocal119=(()=>({enabled:S.enabled,actor,registered:S.registered,reason:S.reason,requests:S.requests,confirmed:S.confirmed,

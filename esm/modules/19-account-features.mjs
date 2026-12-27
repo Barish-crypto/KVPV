@@ -3,6 +3,18 @@
  * Tắt marryBattle và macLan nếu config còn cloneId. Xóa tinhThanCloneId khi id clone trống, không đúng dạng, hoặc trùng actor chính.
  * install(name, fn) giữ module đang running hoặc còn pending. Chỉ cài lại khi module cũ đã dừng sạch.
  * Các tính năng bên dưới chỉ dành cho account đã cấu hình trong file, không copy sang account khác.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khung account: kiểm tra actor, install(), sleep()
+ *   2. KVPV_FAST927 — cấu hình clone, tắt marryBattle/macLan (9.2.7)
+ *   3. KVPV_ASYNC928 — quét async, pauseStage/resumeStage, history (9.2.8)
+ *   4. KVPV_QUEST929 — lane nhiệm vụ: taskLane / queueLane / healthLane (9.2.9)
+ *   5. KVPV_RUNES930 — rune: recipe, preview, ACK
+ *   6. KVPV_RUNE_INLAY931 — khảm rune
+ *   7. KVPV_STAR_REWARD932 — thưởng sao
+ *   8. KVPV_BEAUTY933 — ngoại hình / kích hoạt
+ *   9. KVPV_ESCORT934 — hộ tống tiên nữ (chỉ x2)
+ *   10. api công khai (Object.freeze)
  */
 import {getKVPV_ASYNC928 as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_EVENTS25 as __getKVPV3,getKVPV_FAST927 as __getKVPV4,getKVPV_QUEST929 as __getKVPV5,getKVPV_RUNES930 as __getKVPV6,getKVPV_RUNE_INLAY931 as __getKVPV7,getKVPV_STAR_REWARD932 as __getKVPV8,getKVPV_TD925 as __getKVPV9,getKVPV_TOWER_MANUAL925 as __getKVPV10,getKVPV_UPGRADES as __getKVPV11,getKVPV_V1 as __getKVPV12,getKVPV_V8 as __getKVPV13,getKVPV_V86 as __getKVPV14,getKVPV_V866 as __getKVPV15,getKVPV_V873 as __getKVPV16,getKVPV_V876 as __getKVPV17,getKVPV_V924_STAR as __getKVPV18} from '../api.mjs';
 export function call_KVPV_ACCOUNT_FEATURES_status(...args){const target=globalThis["KVPV_ACCOUNT_FEATURES"];const fn=globalThis["KVPV_ACCOUNT_FEATURES"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_ACCOUNT_FEATURES.status is not available");return Reflect.apply(fn,target,args);}
@@ -513,6 +525,7 @@ export function initialize(){
 
 
 
+/* ---- [1] Khung account: kiểm tra actor, install(), sleep() ---- */
 (__captureESMFunction((__esmLocal0=(() => {
 
   const W=window,actor=String(W.__KVPV_OWN_ACTOR_ID||''),results=[];
@@ -573,6 +586,7 @@ __esmLocal1=install;
   }
 __esmLocal2=sleep;
 
+/* ---- [2] KVPV_FAST927 — cấu hình clone, tắt marryBattle/macLan (9.2.7) ---- */
   install("KVPV_FAST927",__captureESMFunction((__esmLocal5=(()=>{
 
 (__captureESMFunction((__esmLocal6=(() => {
@@ -816,6 +830,7 @@ const c=__getKVPV2()?.config;
 
   })),""));
 
+/* ---- [3] KVPV_ASYNC928 — quét async, pauseStage/resumeStage, history (9.2.8) ---- */
   install("KVPV_ASYNC928",__captureESMFunction((__esmLocal25=(()=>{
 
 (__captureESMFunction((__esmLocal26=(() => {
@@ -1161,6 +1176,7 @@ __esmLocal49=start;
 
   })),""));
 
+/* ---- [4] KVPV_QUEST929 — lane nhiệm vụ: taskLane / queueLane / healthLane (9.2.9) ---- */
   install("KVPV_QUEST929",__captureESMFunction((__esmLocal51=(()=>{
 
 (__captureESMFunction((__esmLocal52=(() => {
@@ -1574,6 +1590,7 @@ return start();}});
 
   })),""));
 
+/* ---- [5] KVPV_RUNES930 — rune: recipe, preview, ACK ---- */
   install("KVPV_RUNES930",__captureESMFunction((__esmLocal84=(()=>{
 
 (__captureESMFunction((__esmLocal85=(() => {
@@ -1942,6 +1959,7 @@ const x=status();console.table([x]);return x;}};
 
   })),""));
 
+/* ---- [6] KVPV_RUNE_INLAY931 — khảm rune ---- */
   install("KVPV_RUNE_INLAY931",__captureESMFunction((__esmLocal114=(()=>{
 
 (__captureESMFunction((__esmLocal115=(() => {
@@ -2322,6 +2340,7 @@ const x=status();console.table([x]);return x;}};
 
   })),""));
 
+/* ---- [7] KVPV_STAR_REWARD932 — thưởng sao ---- */
   install("KVPV_STAR_REWARD932",__captureESMFunction((__esmLocal144=(()=>{
 
 (__captureESMFunction((__esmLocal145=(() => {
@@ -2718,6 +2737,7 @@ __esmLocal167=__captureESMMethod(this,"report","init");
 
   })),""));
 
+/* ---- [8] KVPV_BEAUTY933 — ngoại hình / kích hoạt ---- */
   install("KVPV_BEAUTY933",__captureESMFunction((__esmLocal168=(()=>{
 
 (__captureESMFunction((__esmLocal169=(() => {
@@ -3072,6 +3092,7 @@ const s=status();console.table([{
 
   })),""));
 
+/* ---- [9] KVPV_ESCORT934 — hộ tống tiên nữ (chỉ x2) ---- */
   install("KVPV_ESCORT934",__captureESMFunction((__esmLocal193=(()=>{
 
 (__captureESMFunction((__esmLocal194=(() => {
@@ -3570,6 +3591,7 @@ export {getKVPV_RUNES930} from '../api.mjs';
 export {getKVPV_RUNE_INLAY931} from '../api.mjs';
 export {getKVPV_STAR_REWARD932} from '../api.mjs';
 export {getKVPV_TD925} from '../api.mjs';
+/* ---- [10] api công khai (Object.freeze) ---- */
 export const api=Object.freeze({
   get KVPV_ACCOUNT_FEATURES(){return globalThis.KVPV_ACCOUNT_FEATURES;},
   get KVPV_ASYNC928(){return globalThis.KVPV_ASYNC928;},

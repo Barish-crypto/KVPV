@@ -8,6 +8,13 @@
  * Policy (Abigail, 2026-12-17): 17 ON only arms combat while already inside Linh Lung;
  * auto-entry (replay/challenge/revisit) goes only through the 04 power gate
  * (power >= cfg[floor][6] recommended) with a logged linh_lung_power_gate reason when blocked.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + lưu cờ tắt (offStore)
+ *   2. Cổng vào (questFirstGate, liveMonsters, finishingFloor, entryGate)
+ *   3. Hẹn giờ + hook focus (armTimer, armFocusHook, focusOff)
+ *   4. applyProfile + KVPV_LINHLUNG_TH
+ *   5. Tự bật lại (autoArmBlock, autoArmGate, autoArm) + api
  */
 import {getKVPV_FAR_SCOPE as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV1,getKVPV_MODE as __getKVPV3,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_LINHLUNG_TH_start(...args){const target=globalThis["KVPV_LINHLUNG_TH"];const fn=globalThis["KVPV_LINHLUNG_TH"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_LINHLUNG_TH.start is not available");return Reflect.apply(fn,target,args);}
@@ -36,6 +43,7 @@ export {__esmLocal2 as local_start_2};
 export {__esmLocal3 as local_stop_3};
 export {__esmLocal4 as local_status_4};
 export {__esmLocal5 as local_anonymous_32_1_5};
+/* ---- [1] Khởi tạo + lưu cờ tắt (offStore) ---- */
 export function initialize(){
   const old=globalThis.KVPV_LINHLUNG_TH;try{old?.stop?.(true);}catch(e){try{globalThis.KVPV_INIT_ERRORS['17-linh-lung-th.js:oldStop']=String(e?.message??e);}catch(_){}}
 
@@ -64,6 +72,7 @@ export function initialize(){
     try{return W.KVPV_CONTEXT_BRAIN?.manualFarStatus?.()?.kinds?.includes('LINH'+'_LUNG');}
     catch(_){return false;}
   }
+/* ---- [2] Cổng vào (questFirstGate, liveMonsters, finishingFloor, entryGate) ---- */
   function questFirstGate(){
     let g=null;try{g=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:'LINH'+'_LUNG'});}catch(_){g=null;}
         questFirstDeferred=false;questFirstReason='';
@@ -79,6 +88,7 @@ export function initialize(){
   }
   const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
   const clearSchedule=__getKVPV5()?.timers?.clearInterval??W.clearInterval;
+/* ---- [3] Hẹn giờ + hook focus (armTimer, armFocusHook, focusOff) ---- */
   function armTimer(){if(timer!=null||typeof schedule!=='function')return;timer=schedule(()=>{autoArm();
     if(questFirstWanted&&!manualStopped&&questFirstGate().allow){
       questFirstWanted=false;
@@ -108,6 +118,7 @@ export function initialize(){
   function farStandoffGoal(){
     return Number(W.KVPV_FAR_STANDOFF?.goalFor?.('LINH'+'_LUNG')??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
   }
+/* ---- [4] applyProfile + KVPV_LINHLUNG_TH ---- */
   function applyProfile(){
     if(focusOff()||!__getKVPV4())return true;
     if(!questFirstGate().allow&&!finishingFloor())return true;
@@ -201,6 +212,7 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
   // Linh Lung by another route left Skill Package/HitRun disarmed while companions
   // still attacked, so the main character looked frozen. Auto-arm on map entry
   // unless the user explicitly stopped the tower.
+/* ---- [5] Tự bật lại (autoArmBlock, autoArmGate, autoArm) + api ---- */
   function autoArmBlock(reason){lastAutoBlocked=reason;return reason;}
   // Force-all activation means this timer runs on every actor. It must not
   // arm Linh Lung while another task, event, manual UI or far-ring scope owns

@@ -4,7 +4,15 @@
  * scene whitelist, through the real combat/selector objects. Never fakes buffs,
  * never uses GM/debug commands, never spends KNB, never casts proc rows.
  * Default: disabled.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Hằng số: SELF_INVINCIBILITY_SKILLS, thời lượng, passive
+ *   2. Hàm thuần: hpPercent, scene, learned, level, candidate
+ *   3. initialize + trạng thái S + status / start / stop / configure
+ *   4. farRingBossPriority + tick
+ *   5. KVPV_SELF_INVINCIBILITY + api
  */
+/* ---- [1] Hằng số: SELF_INVINCIBILITY_SKILLS, thời lượng, passive ---- */
 export const SELF_INVINCIBILITY_SKILLS = Object.freeze([
   Object.freeze({ id: 9152, scenes: Object.freeze([2163, 2165, 8002, 8003]), label: 'Vô Địch' }),
   Object.freeze({ id: 7708, scenes: Object.freeze([2691, 2692]), label: 'Thí Thần Lực' }),
@@ -52,6 +60,7 @@ export function call_KVPV_SELF_INVINCIBILITY_status(...args) {
   return Reflect.apply(fn, target, args);
 }
 
+/* ---- [2] Hàm thuần: hpPercent, scene, learned, level, candidate ---- */
 export function selfInvincibilityHpPercent(actor) {
   const hp = actor?.property?.get?.('hp');
   if (Array.isArray(hp) && hp.length >= 2) {
@@ -125,6 +134,7 @@ export function selfInvincibilityCandidate(W, id, scene) {
   };
 }
 
+/* ---- [3] initialize + trạng thái S + status / start / stop / configure ---- */
 export function initialize() {
   const W = window;
   const actorId = String(W.__KVPV_OWN_ACTOR_ID || W._Ba?._rJ?._O$?.ins?.actorId || '');
@@ -299,6 +309,7 @@ export function initialize() {
   // low-HP trigger (and an explicit request) intact.
   const FAR_RING_KINDS = new Set(['THIEN' + '_QUAN', 'LINH' + '_LUNG', 'PHU' + '_VAN']);
   const FAR_COMBAT_MODES = new Set(['BOSS_TH', 'BOSS_SKILL', 'BOSS_SKILL_SCAN']);
+/* ---- [4] farRingBossPriority + tick ---- */
   function farRingBossPriority() {
     const scope = globalThis.KVPV_FAR_SCOPE?.status?.();
     if (!scope || scope.inside !== true || !FAR_RING_KINDS.has(String(scope.kind ?? ''))) return false;
@@ -370,6 +381,7 @@ export function initialize() {
     return status();
   }
 
+/* ---- [5] KVPV_SELF_INVINCIBILITY + api ---- */
   W.KVPV_SELF_INVINCIBILITY = Object.freeze({
     configure,
     enable,

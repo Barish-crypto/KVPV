@@ -2,6 +2,18 @@
  * Giữ nhịp hỏi skill để không hỏi dồn đến mức ngắt kết nối.
  * Nhịp dựa trên các phát đánh trúng đã quan sát xong, không dựa trên số lần gửi.
  * Người chơi PvE dùng sàn hỏi chung `KVPV_ASK_GAP_MS`, mặc định 10 ms (profile thử nghiệm) — nhanh hơn bản 100 ms nhưng vẫn chậm hơn bản 8 ms từng gây disconnect. Có thể đổi trong console (`window.KVPV_ASK_GAP_MS=2000` để chậm hơn, hoặc `=8` để về bản nhanh cũ). File nhịp này không bỏ qua hồi của Linh Thú, Phúc Oa, Phi Phong, Ngự Thú.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo: hằng số, th policy, MOVE_ATTACK
+ *   2. Tuyệt Học policy: thParams / thAllow / thRecord / thConfigure / KVPV_TH_POLICY
+ *   3. MOVE_ATTACK state: center tap, ring recovery, maLite
+ *   4. Vòng xa 310: FAR_RING_GOAL/MIN/MAX, farGoal, farMin/Max
+ *   5. Phạm vi + cổng: maFarScope, maAllow, maGate, maContext
+ *   6. Chọn điểm đứng: sector, farArc, dodgePressure, maSpotTarget
+ *   7. Vòng quay: orbitTick, maStartOrbit, maStopOrbit, maConfigure
+ *   8. Ghi nhận + chẩn đoán: maHold, maCast, maDiagnosis, maStatus
+ *   9. API công khai: KVPV_MOVE_ATTACK + KVPV_SKILL_PACING
+ *   10. api công khai
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: nhịp hỏi skill dựa trên hit ĐÃ QUAN SÁT, cửa sổ Tuyệt Học và moveTo
@@ -41,6 +53,7 @@ export {__esmLocal2 as local_context_2};
 export {__esmLocal3 as local_observe_3};
 export {__esmLocal4 as local_pace_4};
 export {__esmLocal5 as local_status_5};
+/* ---- [1] Khởi tạo: hằng số, th policy, MOVE_ATTACK ---- */
 export function initialize(){
 
 
@@ -100,6 +113,7 @@ const th={enabled:prevTh?prevTh.enabled!==false:true,
 const thTower={minGapMs:Number.isSafeInteger(prevTh?.tower?.minGapMs)?prevTh.tower.minGapMs:10,
   basicStreak:Number.isSafeInteger(prevTh?.tower?.basicStreak)?prevTh.tower.basicStreak:1};
 const FAST_TH_SCOPES=FAR_RING_SCOPES; // same three scopes, one list to keep in sync
+/* ---- [2] Tuyệt Học policy: thParams / thAllow / thRecord / thConfigure / KVPV_TH_POLICY ---- */
 function thParams(){return FAST_TH_SCOPES.includes(window.KVPV_FAR_SCOPE?.status?.()?.kind)&&th.enabled?thTower:th;}
 function thAllow(now=Date.now()){
   if(!th.enabled)return true;
@@ -154,6 +168,7 @@ window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thC
 // basic-first sweep fires. Only native moveTo/speed are used; no RPC/cooldown/
 // range/target/animation value is changed. This is a client path, server still
 // decides which attacks land.
+/* ---- [3] MOVE_ATTACK state: center tap, ring recovery, maLite ---- */
 const ma={enabled:(()=>{try{return window.KVPV_MOVE_ATTACK?.enabled?.()!==false;}catch(_){return true;}})(),goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true};
 // Bounded radial recovery to the exact 310 far ring. Only the range controller may set
 // this; it never grants orbit/back-arc movement.
@@ -213,6 +228,7 @@ const MA_PVP_KEYS=Object.freeze([]); // PvP modules removed from source
 // Far-ring standing point: exactly 310 on all three scopes (Abigail
 // 2026-12-16). Map-ordinary 310 movement is untouched. The settle epsilon
 // is only arrival noise around the 310 waypoint, never a standing band.
+/* ---- [4] Vòng xa 310: FAR_RING_GOAL/MIN/MAX, farGoal, farMin/Max ---- */
 const FAR_RING_GOAL=310;
 const FAR_RING_MIN=310;
 const FAR_RING_MAX=310;
@@ -256,6 +272,7 @@ function farOffGoal(distance,far,key){
  if(key&&orbit.ringLatchKey===key&&orbit.ringLatchGoal===goal&&d>=goal-25&&d<=goal+15){orbit.ringLatchHolds=Math.min(orbit.ringLatchHolds+1,1e9);return false;}
  return Math.abs(d-goal)>10;
 }
+/* ---- [5] Phạm vi + cổng: maFarScope, maAllow, maGate, maContext ---- */
 function maFarScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
   const kind=String(scope?.effectiveKind??scope?.kind??'');
   return FAR_RING_SCOPES.includes(kind)?kind:'';
@@ -378,6 +395,7 @@ function maContext(){
 // time in each 45-degree sector around the Boss. A sector that misses more
 // often simply accumulates less damage for the same dwell, so the score folds
 // power and accuracy into one number without ever touching cooldown or RPC.
+/* ---- [6] Chọn điểm đứng: sector, farArc, dodgePressure, maSpotTarget ---- */
 const SPOT_SECTORS=8;
 // Far-ring "back arc": sweep only the 180 degrees opposite the Boss face.
 // Every waypoint is generated on the 310 ring, so the path never cuts across
@@ -554,6 +572,7 @@ function maSpotTarget(ctx,bucket,sector,distance,now){
   return {sector:target,best,mode:'scan'};
 }
 
+/* ---- [7] Vòng quay: orbitTick, maStartOrbit, maStopOrbit, maConfigure ---- */
 function orbitTick(forTimer=false){
   try{window.KVPV_BOT_MANAGER?.heartbeat?.('00-skill-pacing.js');
     window.KVPV_BOT_MANAGER?.healthSweep?.();}catch(_){}
@@ -848,6 +867,7 @@ function maConfigure(config={}){
   if(ma.enabled)maStartOrbit();else maStopOrbit('disabled');
   return maLite();
 }
+/* ---- [8] Ghi nhận + chẩn đoán: maHold, maCast, maDiagnosis, maStatus ---- */
 function maHold(){ma.holds = Math.min(ma.holds + 1, 1e9);return maLite();}
 function maCast(){
   ma.castsWhileMoving = Math.min(ma.castsWhileMoving + 1, 1e9);
@@ -952,6 +972,7 @@ function maStatus(scope=window.KVPV_FAR_SCOPE?.status?.()){
     note:'Issues bounded native moveTo waypoints around the boss while the basic-first sweep fires. Native cooldown/range/target and client cast acceptance are unchanged; server still confirms hits.'};
 }
 try{window.KVPV_MOVE_ATTACK?.stop?.('reload');}catch(_){} // prev orbit timer must die before overwrite, else duplicate moveTo senders
+/* ---- [9] API công khai: KVPV_MOVE_ATTACK + KVPV_SKILL_PACING ---- */
 window.KVPV_MOVE_ATTACK=Object.freeze({enabled:()=>ma.enabled,allow:maAllow,configure:maConfigure,
   status:maStatus,
   // Owner-lease checks run per tick in five modules; full status builds
@@ -1037,6 +1058,7 @@ return this.status();},
 
 }
 export {getKVPV_SKILL_PACING} from '../api.mjs';
+/* ---- [10] api công khai ---- */
 export const api=Object.freeze({
   get KVPV_SKILL_PACING(){return globalThis.KVPV_SKILL_PACING;},
 });

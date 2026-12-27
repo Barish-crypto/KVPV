@@ -9,6 +9,14 @@
  * ~20 filter/reduce/sort, bỏ recheck live/canFight chết sau common(),
  * gộp nhánh hết hạn native-auto/manual, prune parse key không split.
  * Behavior, guard không mua cổ vũ/KNB và mọi mốc retry giữ nguyên.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S + dữ liệu
+ *   2. Giữ chỗ / nhường stage (release, exitRetry, hold, restore)
+ *   3. Vào boss (failEntry, pruneExpired)
+ *   4. tick
+ *   5. stop / remainingWork
+ *   6. KVPV_GUILD_BOSS + api
  */
 import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_GUILD_BOSS as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_MODE as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 function callGuildBoss(method,args){
@@ -67,6 +75,7 @@ export {__esmLocal16 as local_active_16};
 export {__esmLocal17 as local_priority_17};
 export {__esmLocal18 as local_status_18};
 export {__esmLocal19 as local__handoff_19};
+/* ---- [1] Khởi tạo + trạng thái S + dữ liệu ---- */
 export function initialize(){
 
 /* Native Fight Team Boss rally: event 6763 + server inspireEndTime, map 3301.
@@ -99,6 +108,7 @@ export function initialize(){
 __esmLocal8=data;
 
 
+/* ---- [2] Giữ chỗ / nhường stage (release, exitRetry, hold, restore) ---- */
  function release(){const sc=scene();if(sc?.status?.()?.tag==='guild-boss-priority')sc.release?.('combat');}
 __esmLocal9=release;
 
@@ -153,6 +163,7 @@ __esmLocal11=restore;
  // Seen is marked before entry ACK; a rejected/timed-out entry must not
  // suppress retry for the whole 30m inspiration window. Clear seen and
  // count the failure; after 2 failed entries for the same key, stop.
+/* ---- [3] Vào boss (failEntry, pruneExpired) ---- */
  function failEntry(p){S.pending=null;if(p?.key){S.seen.delete(p.key);
   S.entryFails.set(p.key,(S.entryFails.get(p.key)||0)+1);
   while(S.entryFails.size>32)S.entryFails.delete(S.entryFails.keys().next().value);}}
@@ -170,6 +181,7 @@ __esmLocal11=restore;
   for(const k of S.seen)if(k!==pendingKey&&expired(k))S.seen.delete(k);
   for(const k of S.entryFails.keys())if(expired(k))S.entryFails.delete(k);
  }
+/* ---- [4] tick ---- */
  function tick(){if(__getKVPV0()?.manual===true)return;if(S.busy||!S.enabled)return;S.busy=true;try{
   const now=Date.now();
   if(!owned())return;restore();pruneExpired();const m=model(),d=data(m),rpc=W._Ba?._sst?._Cht?.inst;
@@ -302,6 +314,7 @@ __esmLocal12=tick;
 
 
  const EVENT_IDS=[6763,6762,6765];
+/* ---- [5] stop / remainingWork ---- */
  function stop(reason='manual'){S.enabled=false;if(S.timer!==null)(__getKVPV5()?.timers?.clearInterval??W.clearInterval)(S.timer);
 
   for(const id of EVENT_IDS)W._Sa?.notify?.off?.(id,S,S.listener);W._Sa?.notify?.off?.(5112,S,S.endListener);if(reason!=='reload'){release();restore();}}
@@ -324,6 +337,7 @@ __esmLocal13=stop;
    for(const idx of claimable??idxs)if(claimable||Number(m.getStateByIdx(idx))===1){const rec=S.rewardSends.get(idx),exhausted=!!rec&&rec.tries>=3;
     items.push({id:'warbond:'+idx,label:'WarBond tầng '+idx,state:exhausted?'unknown':'actionable',reason:exhausted?'claim_exhausted_unverified':'claimable',nextAt:rec?rec.at+(exhausted?30*60*1000:60000):null,deadlineMs,durationMs:5000,expectedValue:10,rank:30,owner:'guild-boss'});}}
  }catch{quality='unknown';unknownReason='guild_boss_remaining_error';}for(const it of items){it.actionable=it.state==='actionable'&&!(it.nextAt>now);it.slackMs=it.deadlineMs?it.deadlineMs-now-it.durationMs:null;it.feasible=!it.deadlineMs||it.deadlineMs-now>=it.durationMs;}return{source:'guild-boss',actor,at:now,ttlMs:5000,enabled:S.enabled,manualOff:!S.enabled,quality,unknownReason,items};}
+/* ---- [6] KVPV_GUILD_BOSS + api ---- */
  W.KVPV_GUILD_BOSS=Object.freeze({sync:tick,stop,remainingWork,active:__captureESMFunction((__esmLocal16=(()=>S.enabled&&!!S.pending)),"active"),priority:__captureESMFunction((__esmLocal17=(()=>S.enabled&&!!S.pending&&!S.pending.entered)),"priority"),
 
   status:__captureESMFunction((__esmLocal18=(()=>{let boss=null,pre=null;try{const m=model(),t=team();

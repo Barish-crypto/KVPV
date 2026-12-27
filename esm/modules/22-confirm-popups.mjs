@@ -3,6 +3,15 @@
  * Chỉ bấm nút label khớp "dong y" và nút đang bật. Đọc nội dung hộp.
  * Chữ knb, nguyen bao, tien ngoc, kim cuong, yuanbao, ingot, nap tien, thanh toan, mua, tieu hao, tieu ton, phi (trừ mien phi), gia mua/ban, su dung vat pham thì để người chơi tự bấm, kể cả khi hộp ghi Chi tiêu 0. Label Đồng ý (-số lớn) là phí trong nút, không bấm (đếm ngược âm vài giây thì vẫn bấm). allowKNB=false, phí không rõ để manual.
  * Dung luyện: không chạy handler gốc (tự chọn cả đồ bậc cao); chỉ gửi c2sOneKeyFusion với đồ qua KVPV_SMELT_GUARD (bậc<=10, sao<=1), không có đồ an toàn thì đóng hộp. Hộp kết quả trận và lời mời tổ đội miễn phí khi đúng panel gốc. Poll 200 ms.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Trạng thái S + cấu hình
+ *   2. Xử lý ngắt kết nối (disconnectNotice, confirmDisconnect, detach)
+ *   3. Luật đóng popup (mayClose, pushHistory, closeOnce, noteSkip)
+ *   4. Lịch + attach + tick
+ *   5. beforeTask()
+ *   6. status / statusLite / summary / stop / start
+ *   7. KVPV_CONFIRM_POPUPS
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_V1 as __getKVPV1} from '../api.mjs';
 export function call_KVPV_CONFIRM_POPUPS_start(...args){const target=globalThis["KVPV_CONFIRM_POPUPS"];const fn=globalThis["KVPV_CONFIRM_POPUPS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_CONFIRM_POPUPS.start is not available");return Reflect.apply(fn,target,args);}
@@ -84,6 +93,7 @@ export function initialize(){
   // unbounded array; keep only the newest 200 entries (LRU tail).
   const carryMap=entries=>new Map(carry?.actor===actor&&Array.isArray(entries)?entries.slice(-200):[]);
 
+/* ---- [1] Trạng thái S + cấu hình ---- */
   const S={enabled:true,confirmAll:carry?.actor===actor?carry.confirmAll!==false:true,timer:null,soon:null,hook:null,busy:false,lastPriorityScan:-Infinity,priorityUntil:0,gateCalls:0,gateHits:0,ticks:0,
 
     generations:carryMap(carry?.generations),seen:carryMap(carry?.seen),
@@ -127,6 +137,7 @@ export function initialize(){
   // a large negative figure is a cost baked into the button label and
   // is rejected in tick() before any agree click (lane 20 safety).
   const agree=__captureESMFunction((__esmLocal4=(button=>button&&button.visible!==false&&button.disabled!==true&&button.gray!==true&&/^(?:dong y|ok)\s*(?:\(\s*-?\d+(?:\.\d+)?\s*s?\s*\))?$/.test(norm(button.label)))),"agree");
+/* ---- [2] Xử lý ngắt kết nối (disconnectNotice, confirmDisconnect, detach) ---- */
   const disconnectNotice=(id,title,content)=>{const heading=norm(title);const body=norm(content);return S.disconnectAuto===true&&id===675&&(!heading||/nhac nho/.test(heading))&&/^ngat ket noi voi server\s*!?\s*$/.test(body);};
   function confirmDisconnect(panel){const id=675,button=panel?.okBtn;
     if(!panel||panel.destroyed===true||panel.visible===false||!panel.parent||!agree(button)||typeof button.event!=='function')return false;
@@ -146,6 +157,7 @@ __esmLocal5=detach;
   // unbounded 0ms tick loop on the game main thread. Floor the wake at
   // 50ms and rate-limit repeat closes of the same panel to 1/s; the 200ms
   // poll still catches a genuinely re-opened panel.
+/* ---- [3] Luật đóng popup (mayClose, pushHistory, closeOnce, noteSkip) ---- */
   function mayClose(id){return true;}
   // Dedupe (not a blocking guard): the explicit-close branches below had no
   // seen-tracking, so a close() that is async or a no-op re-entered tick via
@@ -210,6 +222,7 @@ __esmLocal5=detach;
     }
     S.requests++;
     S.priorityUntil=now+10;schedule();return true;}
+/* ---- [4] Lịch + attach + tick ---- */
   function schedule(){if(!S.enabled||S.soon!==null)return;try{S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),0);}catch(e){S.soon=null;S.lastError=String(e?.message||e);}}
 __esmLocal6=schedule;
 
@@ -800,6 +813,7 @@ __esmLocal10=tick;
 
   
 
+/* ---- [5] beforeTask() ---- */
   function beforeTask(){
     // Halt is checked first and never cached; inside the 10ms priority
     // window the answer is already true, so 66 callers skip owned().
@@ -816,6 +830,7 @@ __esmLocal13=beforeTask;
   // Cached by the fields that can change between reads: monitor polls
   // status() and copying 60 history + skipped objects each time was churn.
   let statusCache=null;
+/* ---- [6] status / statusLite / summary / stop / start ---- */
   function status(){
     const last=S.history[S.history.length-1];
     if(statusCache&&statusCache.skipped===S.skipped&&
@@ -898,6 +913,7 @@ __esmLocal17=stop;
 __esmLocal18=start;
 
 
+/* ---- [7] KVPV_CONFIRM_POPUPS ---- */
   W.KVPV_CONFIRM_POPUPS=Object.freeze({start,stop,status,statusLite,summary,sync:schedule,beforeTask,
     configure(config={}){if(!config||typeof config!=='object'||Array.isArray(config))throw Error('Confirm popups config must be an object');let da,ms;try{da=config.disconnectAuto;ms=config.skippedCloseMs;}catch(e){throw Error('Confirm popups config unreadable');}if(da!==undefined&&typeof da!=='boolean')throw Error('Confirm popups disconnectAuto must be boolean');if(ms!==undefined){ms=Number(ms);if(!Number.isFinite(ms)||ms<0||ms>30000)throw Error('Confirm popups skippedCloseMs must be 0..30000');}if(da!==undefined){S.disconnectAuto=da;S.skipCache.clear();}if(ms!==undefined)S.skippedCloseMs=ms;schedule();return status();},
 

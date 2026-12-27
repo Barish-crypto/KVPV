@@ -11,6 +11,14 @@
  * Làn 16: dự phòng quét sâu 2 cấp theo anchor prototype (không khởi tạo
  * singleton hàng loạt), cache đường đã giải, status() báo path thật;
  * diff bundle offline bằng scripts/native-diff.cjs.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Dò native: protoScore, rootIndex, scanRoot, cache, discover
+ *   2. Dự phòng + đăng ký: fallback, register, define
+ *   3. Hàm đọc native (sceneId, ...)
+ *   4. resources()
+ *   5. peek()
+ *   6. api + KVPV_NATIVE
  */
 export function call_KVPV_NATIVE_user(...args){const target=globalThis["KVPV_NATIVE"];const fn=globalThis["KVPV_NATIVE"]?.["user"];if(typeof fn!=='function')throw Error("KVPV_NATIVE.user is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_NATIVE_scene(...args){const target=globalThis["KVPV_NATIVE"];const fn=globalThis["KVPV_NATIVE"]?.["scene"];if(typeof fn!=='function')throw Error("KVPV_NATIVE.scene is not available");return Reflect.apply(fn,target,args);}
@@ -62,6 +70,7 @@ export function initialize(){
  // Điểm anchor trên prototype/class, không chạm .ins (tránh khởi tạo
  // singleton hàng loạt). min cho phép dừng sớm khi phần còn lại không
  // đủ kéo điểm lên ngưỡng; ứng viên đạt ngưỡng vẫn được chấm đủ để xếp hạng.
+/* ---- [1] Dò native: protoScore, rootIndex, scanRoot, cache, discover ---- */
  const protoScore=(cls,anchors,min)=>{
    if(!isObj(cls))return 0;
    const proto=safe(()=>cls.prototype);
@@ -205,6 +214,7 @@ export function initialize(){
    }
    return null;
  };
+/* ---- [2] Dự phòng + đăng ký: fallback, register, define ---- */
  const fallback=(kind,root,anchors,min,knownMid,knownLeaf,looks,vias)=>{
    const hit=cached(kind,looks);
    if(hit)return hit;
@@ -261,6 +271,7 @@ export function initialize(){
  })),"panelManager");
  register('panelManager',PANEL_PATH,looksPanel,panelManager);
  const sceneClass=define('sceneClass','_C'+'._Mn'+'._Cn',v=>isObj(v)&&'currentID' in v&&'effectConfig' in v,()=>W._C?._Mn?._Cn,'_C',['currentID','effectConfig','currentType'],2,'_Mn','_Cn',['self']);
+/* ---- [3] Hàm đọc native (sceneId, ...) ---- */
  const sceneId=()=>safe(()=>sceneClass()?.currentID)??null;
  const stageModel=define('stageModel','_Ba'+'._Co'+'._Mo.ins',v=>isObj(v)&&'curLv' in v&&'curWare' in v,()=>W._Ba?._Co?._Mo?.ins,'_Ba',['curLv','curWare','auto'],2,'_Co','_Mo');
  const bag=define('bag','_Ba'+'._Ic'+'._aQ.ins',v=>isObj(v)&&typeof v.getItemCountById==='function'&&(typeof v.getItemsByBagType==='function'||'isBagInited' in v),()=>W._Ba?._Ic?._aQ?.ins,'_Ba',['getItemCountById','getItemsByBagType','isBagInited'],2,'_Ic','_aQ');
@@ -569,6 +580,7 @@ export function initialize(){
  // Đọc performance entries (read-only, không network) lấy hash version.bin
  // + đếm resource có hash; hash đổi = game vừa update resource. Cache 10s.
  let resourceCache=null;
+/* ---- [4] resources() ---- */
  const resources=()=>{
    const now=Date.now();
    if(resourceCache&&now-resourceCache.at<10000)return resourceCache.value;
@@ -617,6 +629,7 @@ export function initialize(){
  // user/scene/panelManager giữ hành vi cũ (caller nóng đã dùng). Đường
  // chính viết thẳng ở từng dòng probe để census native-hooks thấy đúng
  // lượt đọc này, không giấu sau thunk dùng chung.
+/* ---- [5] peek() ---- */
  const peek=(def,primary)=>{
    if(def.looks(primary)){remember(def.kind,def.path);return primary;}
    return cached(def.kind,def.looks)??primary??null;
@@ -952,6 +965,7 @@ export function initialize(){
  })),"status");
  // Thứ tự key KVPV_NATIVE giữ nguyên như trước: ba resolver gốc,
  // selectorRows/status, sceneClass/sceneId, phần còn lại theo registry.
+/* ---- [6] api + KVPV_NATIVE ---- */
  const api={};
  for(const def of defs){
    api[def.kind]=def.resolve;

@@ -2,6 +2,13 @@
  * Đánh trong Kiếm Khiếu bằng bộ skill thường và tuyệt học. KVPV_KIEM_KHIEU_BASIC.
  * Dùng sweep chung, sàn hỏi KVPV_ASK_GAP_MS. Có tăng hình di chuyển cục bộ cho một cast rồi trả method gốc ngay.
  * Việc vào phiên và cửa sổ server nằm ở src/71-kiem-khieu.js. Đoạn này chỉ đánh khi đã ở trong map.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + cấu hình C + trạng thái S
+ *   2. Adaptive: prop, adaptiveKey, adaptiveProfile, adaptiveHit
+ *   3. castSkill + giữ vị trí (restoreMove, applyMove)
+ *   4. Guard + tick (ensureGuard, releaseGuard, scheduleTick, tick)
+ *   5. API (mode, setAdaptiveRanking, stop, status) + KVPV_KIEM_KHIEU_BASIC
  */
 // Scene-84 combo and movement controller; separate from the Kiếm Khiêu event/window flow.
 import {getKVPV_EXPERIMENTAL_BOOST as __getKVPV0,getKVPV_KIEM_KHIEU_BASIC as __getKVPV1,getKVPV_MODE as __getKVPV2,getKVPV_TRANSFORM10 as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
@@ -58,6 +65,7 @@ export {__esmLocal19 as local_stop_19};
 export {__esmLocal20 as local_status_20};
 export {__esmLocal21 as local_anonymous_102_136_21};
 export {__esmLocal22 as local_anonymous_102_541_22};
+/* ---- [1] Khởi tạo + cấu hình C + trạng thái S ---- */
 export function initialize(){
 /* Kiem Khieu Quan Hung: native Tian Quan Tuyet Hoc-first combo and local movement boost.
  * Isolated to client scene type 84. Native target, cooldown, range and selector retained. */
@@ -75,6 +83,7 @@ const own=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._r
 const comp=__captureESMFunction((__esmLocal3=((r,n)=>{const key=W._d?._Yct?.[n];return key?r?.getComponent?.(key):null;})),"comp");
 const transformSkill=__captureESMFunction((__esmLocal4=(id=>__getKVPV3()?.transformed?.()===true&&__getKVPV3()?.has?.(Number(id))===true)),"transformSkill");
 const allowed=__captureESMFunction((__esmLocal5=(id=>C.skills.includes(Number(id))||C.tuyetHoc.includes(Number(id))||transformSkill(id))),"allowed");
+/* ---- [2] Adaptive: prop, adaptiveKey, adaptiveProfile, adaptiveHit ---- */
 const prop=(o,k)=>o?.property?.get?.(k),entityId=o=>String(prop(o,'id')??o?.id??'');
 function adaptiveKey(target){return String(W._C?._Mn?._Cn?.currentID??'')+'/'+type()+'/'+entityId(target);}
 function adaptiveProfile(target){
@@ -139,6 +148,7 @@ function adaptiveStatus(){
 }
 // Visual-only acceleration for one native cast; restore the original tween method immediately.
 let visualTweenSeq=0;
+/* ---- [3] castSkill + giữ vị trí (restoreMove, applyMove) ---- */
 function castSkill(combat,skill){
  if(W.KVPV_COMBAT_VISUAL?.enabled?.())return (W.KVPV_SKILL_CAST_VERIFY?.cast?W.KVPV_SKILL_CAST_VERIFY.cast(skill,combat.target,combat,'71-kiem-khieu'):combat.combat(skill));
  // 82 already owns the visual hook. Stacking a second getActionTween wrapper
@@ -191,6 +201,7 @@ function applyMove(role){const mover=comp(role,'_zet'),shared=__getKVPV0()?.stat
  mover.speed=MOVE.applied;S.moveBase=MOVE.base;S.moveApplied=MOVE.applied;return 'local_x99';}
 __esmLocal9=applyMove;
 
+/* ---- [4] Guard + tick (ensureGuard, releaseGuard, scheduleTick, tick) ---- */
 function releaseGuard(){
  const g=S.guard;if(!g)return;
  try{if(!(g.chain&&W.KVPV_HOOK_CHAIN?.remove?.(g.combat,'combat','71-kiem-khieu-basic'))&&g.combat.combat===g.wrap){if(g.descriptor)Object.defineProperty(g.combat,'combat',g.descriptor);else delete g.combat.combat;}}catch(e){S.error=String(e?.message??e);}
@@ -280,6 +291,7 @@ function tick(){if(!S.enabled){detachAdaptiveTarget();return;}
 }
 __esmLocal13=tick;
 
+/* ---- [5] API (mode, setAdaptiveRanking, stop, status) + KVPV_KIEM_KHIEU_BASIC ---- */
 function setAdaptiveRanking(enabled=true){adaptive.enabled=!!enabled;if(!adaptive.enabled)detachAdaptiveTarget();else syncAdaptiveTarget(comp(W._C?._Ba?.instance?.getRole?.(Number(actor)),'_Het')?.target);return adaptiveStatus();}
 function stop(reason='stopped'){S.enabled=false;detachAdaptiveTarget();releaseGuard();restoreMove();const clear=__getKVPV4()?.timers?.clearInterval??W.clearInterval;if(S.timer!=null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal19=stop;

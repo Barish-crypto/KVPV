@@ -2,6 +2,13 @@
  * Đấu hôn nhân. KVPV_MARRY_ARENA, model marryFight _Z9t, rpc _qGt.
  * Dùng lượt và lượt làm mới miễn phí getCanRef đang có. Đọc sức mạnh đội getTotalFightVal và lượt còn getRemainCount.
  * Không mua lượt và không tiêu KNB. allowKNB false trong status.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S
+ *   2. Thưởng + release (awardKey, awardDeferred, release, safe)
+ *   3. tick
+ *   4. stop + hàm phụ (beatableCount, segAwardsClaimable, countdownSec)
+ *   5. KVPV_MARRY_ARENA
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_MARRY_ARENA as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_MARRY_ARENA_sync(...args){const target=globalThis["KVPV_MARRY_ARENA"];const fn=target?.["sync"];if(typeof fn!=='function')throw Error("KVPV_MARRY_ARENA.sync is not available");return Reflect.apply(fn,target,args);}
@@ -42,6 +49,7 @@ export {__esmLocal11 as local_anonymous_47_66_11};
 export {__esmLocal12 as local_stop_12};
 export {__esmLocal13 as local_status_13};
 export {__esmLocal14 as local__handoff_14};
+/* ---- [1] Khởi tạo + trạng thái S ---- */
 export function initialize(){
 
  
@@ -64,6 +72,7 @@ const PENDING_ACK_TIMEOUT_MS=30000,PENDING_ACK_RETRY_MS=30000,QUERY_STALE_MS=600
 // a 30s claim-wait loop forever, and the battle code below the award
 // block never ran. Count failures per kind/seg; after AWARD_MAX_FAILS
 // defer that award 10 minutes so free battle turns proceed first.
+/* ---- [2] Thưởng + release (awardKey, awardDeferred, release, safe) ---- */
 const awardKey=(kind,seg)=>kind+'/'+seg;
 const awardDeferred=(kind,seg,now=Date.now())=>Number(S.awardFails[awardKey(kind,seg)]?.retryAfter||0)>now;
 const wonRow=__captureESMFunction((__esmLocal8=((x,tier)=>Number(x?.[2])===tier&&Number(x?.[3])===1)),"");
@@ -89,6 +98,7 @@ function safe(now=Date.now()){const b=W._Ba;
 __esmLocal6=safe;
 
 
+/* ---- [3] tick ---- */
 function tick(){try{
 
 if(!own()){S.reason='waiting_actor';return;}const m=model(),r=rpc();if(!m||!r){S.reason='waiting_native_model';return;}
@@ -218,6 +228,7 @@ S.pending={kind:'refresh',list,at:now};S.lastAction=now;S.refreshes++;r.FlushMar
 __esmLocal7=tick;
 
 
+/* ---- [4] stop + hàm phụ ---- */
 function stop(reason){if(S.timer!==null){const timers=__getKVPV5()?.timers;(timers?.clearInterval??W.clearInterval)(S.timer);}S.timer=null;if(reason!=='reload')release();}
 __esmLocal12=stop;
 
@@ -231,6 +242,7 @@ function segAwardsClaimable(){const m=model(),lev=Number(m?.getCurLev?.()),claim
 function countdownSec(ts){const t=Number(ts);if(!Number.isFinite(t))return null;
  const svr=Number(W._Sa?.svrTime);
  return Number.isFinite(svr)?Math.max(0,Math.ceil((t-svr)/1000)):null;}
+/* ---- [5] KVPV_MARRY_ARENA ---- */
 W.KVPV_MARRY_ARENA=Object.freeze({sync:tick,stop,statusLite:()=>({enabled:true,reason:S.reason,running:!!S.pending,entries:S.entries,confirmed:S.confirmed,plannerReady:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses,remainTurns:model()?.getRemainCount?.()??null,freeRefreshInSec:countdownSec(model()?.getRefFightCtDown?.()),segAwardsClaimable:segAwardsClaimable(),dailyAward:model()?.hasDailyAwd?.()===true,seasonAward:model()?.hasLastTimeReward?.()===true,wins:S.outcomes.wins,losses:S.outcomes.losses,entryTimeouts:S.entryTimeouts||0,curLev:Number(model()?.getCurLev?.())||null,curScore:Number(model()?.getCurScore?.())||0,teamPower:Number(model()?.getTotalFightVal?.())||0,beatableCount:beatableCount(),turnRestoreInSec:countdownSec(model()?.getFightFlushTime?.()),rankName:model()?.getCurRankName?.(Number(model()?.getCurLev?.()))||null,segName:model()?.getCurSegName?.()||null,winRatePct:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*1000)/10:null,plannerScore:S.outcomes.wins>=3&&(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*100):0,plannerTier:S.outcomes.wins>=3&&(S.outcomes.wins+S.outcomes.losses)&&S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)>=0.75?'high':S.outcomes.wins>=3?'mid':'low',decision:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'go':S.outcomes.wins>=3?'hold':'skip',confidence:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'high':S.outcomes.wins>=3?'mid':'low',urgency:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'mid':'low',expectedValue:S.outcomes.wins>=3&&(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*100):0,evTier:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'high':S.outcomes.wins>=3?'mid':'low',plannerRank:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?1:S.outcomes.wins>=3?2:3,go:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses,hold:S.outcomes.wins>=3&&S.outcomes.wins<S.outcomes.losses,skip:S.outcomes.wins<3,active:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses,idle:!(S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses),sampleEnough:S.outcomes.wins>=3,sampleNeeded:Math.max(0,3-S.outcomes.wins),samplePct:Math.min(100,Math.round(S.outcomes.wins/3*100)),plannerTrust:S.outcomes.wins>=3?'trusted':'learning',trustScore:Math.min(100,Math.round(S.outcomes.wins/3*100)),readinessScore:Math.round((Math.min(100,S.outcomes.wins/3*100)+((S.outcomes.wins+S.outcomes.losses)?S.outcomes.wins/(S.outcomes.wins+S.outcomes.losses)*100:0))/2),plannerAction:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'run':S.outcomes.wins>=3?'learn_losses':'collect_wins',nextStep:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?'fight_weaker':S.outcomes.wins>=3?'skip_bad_tiers':'fight_weakest',blocker:S.outcomes.wins<3?'wins_too_few':S.outcomes.wins<S.outcomes.losses?'losses_exceed_wins':null,plannerPriority:S.outcomes.wins>=3&&S.outcomes.wins>=S.outcomes.losses?10:35,lastError:S.error,freeRefreshes:S.refreshes,retryInMs:Math.max(0,S.retryAfter-Date.now()),segAward:model()?.hasSatgeAwd?.()===true,upNeedScore:Number(model()?.getUpNeedScore?.())||null,curProScore:Number(model()?.getCurProScore?.())||0,dailySeg:Number(model()?.getDailyState?.()?.seg)||0,dailyState:Number(model()?.getDailyState?.()?.state)||0,myRankLevel:Number(model()?.getMyRankLevel?.())||0,myRankSmallLev:Number(model()?.getMyRankSmalLev?.())||0,teamRank:Number(model()?.getTeamRank?.())||0,teamRankScore:Number(model()?.getTeamRankScore?.())||0,lastTimeRank:Number(model()?.getLasTimetRank?.())||0,myScoreDetail:Number(model()?.getScoreDetail?.()?.[0])||0,wifeScoreDetail:Number(model()?.getScoreDetail?.()?.[1])||0,lastWinRankScore:Array.isArray(model()?.winAwdScore)?Number(model().winAwdScore[0])||0:null,lastWinSegScore:Array.isArray(model()?.winAwdScore)?Number(model().winAwdScore[1])||0:null,remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,pending:S.pending?{kind:S.pending.kind,tier:S.pending.tier,at:S.pending.at}:null,award:S.award?{kind:S.award.kind,seg:S.award.seg,at:S.award.at}:null,winsToPromotion:(()=>{const need=Number(model()?.getUpNeedScore?.()),pro=Number(model()?.getCurProScore?.());const avg=S.outcomes.wins>0?S.outcomes.scoreGain/S.outcomes.wins:0;return Number.isFinite(need)&&need>pro&&avg>0?Math.ceil((need-pro)/avg):null;})(),powerMarginPct:(()=>{const l=model()?.getFightInfo?.(),tp=Number(model()?.getTotalFightVal?.());if(!Array.isArray(l)||!(tp>0))return null;const ps=l.filter(x=>Array.isArray(x)&&Number(x[3])===0&&Number(x[1])<tp).map(x=>Number(x[1]));return ps.length?Math.round((tp/Math.max(...ps)-1)*1000)/10:null;})(),weakestOpponentPower:(()=>{const l=model()?.getFightInfo?.();if(!Array.isArray(l))return null;const ps=l.filter(x=>Array.isArray(x)&&Number(x[3])===0).map(x=>Number(x[1])).filter(Number.isFinite);return ps.length?Math.min(...ps):null;})(),strongestWeakerPower:(()=>{const l=model()?.getFightInfo?.(),tp=Number(model()?.getTotalFightVal?.());if(!Array.isArray(l)||!(tp>0))return null;const ps=l.filter(x=>Array.isArray(x)&&Number(x[3])===0&&Number(x[1])<tp).map(x=>Number(x[1]));return ps.length?Math.max(...ps):null;})(),avgBattleMs:S.outcomes.battleCount?Math.round(S.outcomes.battleMs/S.outcomes.battleCount):null,avgBattleSec:S.outcomes.battleCount?Math.round(S.outcomes.battleMs/S.outcomes.battleCount/100)/10:null,gainPerBattle:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.scoreGain/(S.outcomes.wins+S.outcomes.losses)*10)/10:null,winsNeededForProven:Math.max(0,3-S.outcomes.wins),proven:S.outcomes.wins>=3&&S.outcomes.losses*3<=S.outcomes.wins,lossRatePct:(S.outcomes.wins+S.outcomes.losses)?Math.round(S.outcomes.losses/(S.outcomes.wins+S.outcomes.losses)*1000)/10:null,battles:S.outcomes.wins+S.outcomes.losses,gainPerMinute:S.outcomes.battleMs?Math.round(S.outcomes.scoreGain/(S.outcomes.battleMs/60000)*10)/10:null,avgGainPerWin:S.outcomes.wins?Math.round(S.outcomes.scoreGain/S.outcomes.wins*10)/10:null,scoreGain:S.outcomes.scoreGain,lastTier:S.outcomes.lastTier,lastWon:S.outcomes.lastWon,battleMs:S.outcomes.battleMs,battleCount:S.outcomes.battleCount,byTier:S.outcomes.byTier,allowKNB:false,selectedAccount:selectedAccount()}),status:__captureESMFunction((__esmLocal13=(()=>({enabled:true,reason:S.reason,lastError:S.error,entries:S.entries,freeRefreshes:S.refreshes,confirmed:S.confirmed,beatableCount:beatableCount(),
 remaining:model()?.getRemainCount?.()??null,freeRefresh:model()?.getCanRef?.()===true,
 freeRefreshInSec:countdownSec(model()?.getRefFightCtDown?.()),

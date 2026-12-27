@@ -5,6 +5,18 @@
  * Map thường 310 latch tương tự, poll 1000 ms, lệnh di chuyển cách nhau ít nhất 3000 ms.
  * Map tinh thể 2992 scene 35 và đoạn kết tháp cận chiến không bị chặn cả loạt. Skill Package SCAN khi bắt đầu vẫn được phép stop keeper. Vị trí trong tháp lúc scan thuộc Skill Package.
  * Không gọi claim(). Không giả tầm skill.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Helper nhỏ + đọc native
+ *   2. Cấu hình C + trạng thái S
+ *   3. Phạm vi giữ 310: crystalMap, keeperScope, targetEligible, holdDistance
+ *   4. Dừng đường tự đi + chặn theo lý do (stopOwnPath, blockedByReason, stall, releaseHook)
+ *   5. Chặn tiến sát (guardApproach)
+ *   6. Boss native + resync anchor (nativeBoss, resyncAnchor, registerResyncTap)
+ *   7. resyncWalk / resyncExit
+ *   8. Ghi nhận vòng + tick (noteRing, tick)
+ *   9. status / stop / start / statusLite
+ *   10. KVPV_RANGE_KEEP310
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: hook mover.moveTo để giữ player ở vòng 310 far-ring / 310 map thường,
@@ -62,6 +74,7 @@ export function initialize(){
 const strRaw=v=>String(v);
 const W=window;let actor=strRaw(W.__KVPV_OWN_ACTOR_ID||'');const prev=__getKVPV5();
 const numOf=v=>Number(v);
+/* ---- [1] Helper nhỏ + đọc native ---- */
 const nowMs=()=>Date.now();
 const absNum=v=>Math.abs(v);
 const hypotNum=(x,y)=>Math.hypot(x,y);
@@ -121,6 +134,7 @@ const moveOwning=()=>W.KVPV_MOVE_ATTACK?.owning?.()===true;
 const moveOrbit=()=>W.KVPV_MOVE_ATTACK?.orbitActive?.()===true;
 const moveAttack=()=>W.KVPV_MOVE_ATTACK;
 prev?.stop?.();
+/* ---- [2] Cấu hình C + trạng thái S ---- */
 const C={distance:310,tolerance:2,farDistance:310,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,ringLatchTarget:null,ringLatchMap:null,ringLatchGoal:null,ringLatchAt:0,ringLatchHolds:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
 const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
@@ -133,6 +147,7 @@ const owned=__captureESMFunction((__esmLocal1=(()=>{const live=liveActorId();
  if(live&&actor!==live&&strRaw(W.__KVPV_OWN_ACTOR_ID||'')===live)actor=live;
  return actor&&actor===live&&!halted();})),"owned");
 const pos=__captureESMFunction((__esmLocal2=(o=>{const p=o?.property?.get?.('position');return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&isFiniteNum(numOf(p.x))&&isFiniteNum(numOf(p.y))?{x:numOf(p.x),y:numOf(p.y)}:null;})),"pos");
+/* ---- [3] Phạm vi giữ 310: crystalMap, keeperScope, targetEligible, holdDistance ---- */
 function crystalMap(){const into=intoSceneMap();
  const id=numOf(liveMapRaw()??into);
  return id===2992&&mapCfgType(id)===35&&into===id;}
@@ -172,6 +187,7 @@ function holdDistance(scope,target,currentDistance){
  const distance=numOf(__getKVPV3()?.expeditionCastDistance?.(target));
  return isFiniteNum(distance)&&distance>0?distance:null;
 }
+/* ---- [4] Dừng đường tự đi + chặn theo lý do ---- */
 function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=errStr(e);}ownPath=null;S.ownMovePending=false;}
 // Intercept only native auto-approach toward the selected PvE target at the ring.
 // Preserve manual input and recovery movement; never fake movement or skill reach.
@@ -195,6 +211,7 @@ function releaseHook(){if(!hook)return;const h=hook;hook=null;
 }
 __esmLocal3=releaseHook;
 
+/* ---- [5] Chặn tiến sát (guardApproach) ---- */
 function guardApproach(mover,role,target){
  // The guard closure captures role/target: a boss handoff on the same mover
  // must re-install, else boss!==captured target makes safe=false and every
@@ -269,6 +286,7 @@ __esmLocal4=guardApproach;
 //    (`selectTarType=_t`, not an assignment) - clears the target again a moment
 //    later. Nothing can select a boss the client no longer knows about, so the
 //    actor has to walk back into the client's sync radius. That is the freeze.
+/* ---- [6] Boss native + resync anchor ---- */
 function nativeBoss(role,occ){
  const manager=W._C?._Ba?.instance,a=pos(role);
  if(!manager||!a||!isFn(manager.findNearMonster))return null;
@@ -388,6 +406,7 @@ function resyncWalk(mover,role,now){
 // Second half of the order: after the core is touched, run back out to the ring.
 // The standstill scope parks every other keeper waypoint, so this is the only
 // module that can bring the actor back to 310 after a core touch.
+/* ---- [7] resyncWalk / resyncExit ---- */
 function resyncExit(mover,role,target,now){
  const touched=numOf(S.resyncTouchedAt||0);
  if(!touched)return false;
@@ -492,6 +511,7 @@ function tryRingSelfMove(mover,target,a,b,d,hold){
 }
 
 // Ring evidence log (throttled): far-scope enter + settle at exactly 310.
+/* ---- [8] Ghi nhận vòng + tick (noteRing, tick) ---- */
 function noteRing(scope,d,goal,reason){
  const kind=strRaw(scope?.effectiveKind??scope?.kind??'');
  if(scope?.inside!==true||!hasIn(FAR_KINDS,kind))return;
@@ -771,6 +791,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
 }
 __esmLocal6=tick;
 
+/* ---- [9] status / stop / start / statusLite ---- */
 function status(){const scope=__getKVPV3()?.status?.();const far=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));return {...S,actor,goal:far?farGoal(scope.effectiveKind??scope.kind,C.farDistance):(isFiniteNum(S.holdDistance)?S.holdDistance:C.distance),tolerance:far&&!farStandoffOff()?C.farTolerance:C.tolerance,timer:S.timer!==null,liveScope:scope?.kind??'UNKNOWN',liveInside:scope?.inside===true,liveMap:scope?.current??null,scopeSampleAgeMs:S.lastScopeAt?nowMs()-S.lastScopeAt:null,distanceAt:S.distanceAt||null,distanceAgeMs:S.distanceAt?nowMs()-S.distanceAt:null,lastRingLog:S.lastRingLog||null,blockedApproaches,blockedByReason:{...blockedByReason},ringRecoveryPasses,ringRecoveryHolds,moveGuard:!!hook,stallMs:C.stallMs,stallAngleDeg:degOf(numOf(S.stallAngle)||0),resyncTapActive:S.resyncTap===true,resyncTouchedAgeMs:S.resyncTouchedAt?nowMs()-S.resyncTouchedAt:null,ringLatch:{latched:S.ringLatchTarget!=null,map:S.ringLatchMap,goal:S.ringLatchGoal,at:S.ringLatchAt||null,holds:S.ringLatchHolds,latchIn:C.latchIn,latchOut:C.latchOut},moveDiag:{waypoint:S.lastWaypoint,offBandMs:S.offBandSince?nowMs()-S.offBandSince:0,ringSelfMoves:S.ringSelfMoves,moverState:S.moverState??null,pos:S.lastPos,movedSinceWaypoint:S.movedSinceWaypoint,waypointDistance:S.waypointDistance,moverRunning:S.moverRunning,blockedApproaches,stallStops:S.stallStops}};}
 __esmLocal7=status;
 
@@ -784,6 +805,7 @@ __esmLocal9=start;
 
 function statusLite(){return {enabled:S.enabled,reason:S.reason,scope:S.scope,
  distance:S.distance,timer:S.timer!==null,blockedApproaches,error:S.error};}
+/* ---- [10] KVPV_RANGE_KEEP310 ---- */
 W.KVPV_RANGE_KEEP310=freezeObj({tick,start,stop,status,statusLite});
 start();
 })),""))();

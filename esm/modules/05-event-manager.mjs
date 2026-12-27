@@ -5,6 +5,16 @@
  *   Thuyền rồng hạng cũ: GetDragonBoatRandAward.
  *   Công thành: rqEtScene(3101/3102), chỉ khi trạng thái sự kiện server cho vào.
  * Sự kiện còn lại chỉ để lịch và chẩn đoán cho đến khi có lệnh gốc đã kiểm. Không đoán opcode, không replay mù, không tiêu phí.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + V8.6.23 EVENTS13 (13 sự kiện, 3 cờ native an toàn)
+ *   2. Đồng hồ sự kiện: clock, range, eventTime, scheduleOf, describe
+ *   3. Ghi log + trạng thái sự kiện (append, stateEscort, stateBoat, stateSiege)
+ *   4. Dò sự kiện (probeEvent, pluginProbe, runDef, watch)
+ *   5. start / stop / status / inspect / summary / exportReport
+ *   6. V8.6.24 MAIN SOLO — thưởng sự kiện có xác minh (WorldOverlord)
+ *   7. V8.6.25 EVENT ACK GUARD — một người gửi duy nhất
+ *   8. KVPV_EVENTS (canonical) + KVPV_EVENTS25 + api công khai
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_EVENTS13 as __getKVPV2,getKVPV_EVENTS24 as __getKVPV3,getKVPV_EVENTS25 as __getKVPV4,getKVPV_UPGRADES as __getKVPV5,getKVPV_V1 as __getKVPV6,getKVPV_V8 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_EVENTS13_start(...args){const target=globalThis["KVPV_EVENTS13"];const fn=globalThis["KVPV_EVENTS13"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_EVENTS13.start is not available");return Reflect.apply(fn,target,args);}
@@ -314,6 +324,7 @@ export {__esmLocal133 as local_anonymous_1358_15_133};
 export {__esmLocal134 as local_action_134};
 export {__esmLocal135 as local_clearUnconfirmed_135};
 export function initialize(){
+/* ---- [1] Khởi tạo + V8.6.23 EVENTS13 (13 sự kiện, 3 cờ native an toàn) ---- */
 /* =============== V8.6.23 EVENTS 13 =============== */
 
 /* KVPV MAIN SOLO V8.6.23 - 13 EVENT MODULES
@@ -439,6 +450,7 @@ const isIdle=__captureESMFunction((__esmLocal12=((allowKey)=>{const q=D.quickSta
  return (!holdKey||holdKey===allowKey)&&(q?.running!==true||q?.job==='rảnh')&&isCommon()&&!isBusy();})),"isIdle");
 
 let kvpvClockSec=-1,kvpvClockValue=null,kvpvClockFmt=null;
+/* ---- [2] Đồng hồ sự kiện: clock, range, eventTime, scheduleOf, describe ---- */
 function clock(){
 
  const sec=Math.floor(Date.now()/1000);
@@ -580,6 +592,7 @@ function describe(k){
 __esmLocal20=describe;
 
 
+/* ---- [3] Ghi log + trạng thái sự kiện ---- */
 function append(msg,extra){S.records.push({at:new Date().toISOString(),msg,extra:extra??null});
 
  if(S.records.length>180)S.records.shift();if(config.verbose)console.log('[EVENTS13]',msg,extra??'');}
@@ -667,6 +680,7 @@ __esmLocal26=stateSiege;
 
 // Turn schedule records into a UI + server diagnostics list; no unverified RPC.
 
+/* ---- [4] Dò sự kiện (probeEvent, pluginProbe, runDef, watch) ---- */
 function probeEvent(k){
 
  const e=describe(k),base={...e,executable:false,action:'none',blocked:''};
@@ -845,6 +859,7 @@ __esmLocal36=watch;
 
 
 
+/* ---- [5] start / stop / status / inspect / summary / exportReport ---- */
 function start(){if(S.timer)return true;config.enabled=true;S.stopped=false;
 
  const has25=!!__getKVPV4();
@@ -1070,6 +1085,7 @@ console.log('[V8.6.23] 13 su kien da dang ky. 3 co native actions an toan (Ho To
 
 
 
+/* ---- [6] V8.6.24 MAIN SOLO — thưởng sự kiện có xác minh ---- */
 /* KVPV MAIN SOLO V8.6.24 - VERIFIED EVENT REWARDS + AUDIT
  * Extends V8.6.23. No speculative entry/combat, premium currency, or auto-spending.
  * Client source: 17,606,388-byte JS, _Ba._$d._X_t.ins (WorldOverlord / Tho Hao).
@@ -1554,6 +1570,7 @@ __esmLocal81=exportReport;
 
 
 
+/* ---- [7] V8.6.25 EVENT ACK GUARD — một người gửi duy nhất ---- */
 /* V8.6.25 EVENT ACK GUARD - SOLO MAIN ONLY */
 
 /* KVPV MAIN SOLO V8.6.25 - EVENT ACK GUARD / NO-BLIND-RETRY
@@ -2062,6 +2079,7 @@ __esmLocal131=exportReport;
 
 
   /* Canonical events surface; EVENTS13/24/25 stay as aliases. */
+/* ---- [8] KVPV_EVENTS (canonical) + KVPV_EVENTS25 + api công khai ---- */
   W.KVPV_EVENTS=Object.freeze({version:'canonical-1',
     aliases:Object.freeze(['KVPV_EVENTS13','KVPV_EVENTS24','KVPV_EVENTS25']),
     status(){const out={};for(const n of this.aliases){

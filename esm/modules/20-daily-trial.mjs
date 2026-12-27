@@ -15,6 +15,20 @@
  * Đang train far-ring tự động thì thoát map để vào thí luyện; phiên
  * Linh Lung/Phù Văn người dùng bấm tay và sự kiện lớn đang giữ cảnh
  * thì không kéo ra.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Huỷ no-touch + cấu hình C, trạng thái S
+ *   2. Tắt KNB inspire native + ghi nhận
+ *   3. Chọn ứng viên (taskAllows, candidates, key)
+ *   4. Panel phó bản + entrySnapshot
+ *   5. Cuộn tìm hàng (scroll recovery, recordEntryFailure)
+ *   6. Giữ chỗ / gia hạn (release, reserve, renew, busy)
+ *   7. Vòng đời nhiệm vụ (refresh, finish, chooseTarget)
+ *   8. Cổ vũ (cheerData, inspireReply, cheer)
+ *   9. Xử lý yêu cầu chờ (processPending)
+ *   10. Bước kế tiếp + tick
+ *   11. status / stop / sync / start
+ *   12. KVPV_DAILY_TRIAL
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY_CLOCK as __getKVPV3,getKVPV_DAILY_TRIAL as __getKVPV4,getKVPV_ENTRY_POLICY as __getKVPV5,getKVPV_EQUIPMENT_TREASURE as __getKVPV6,getKVPV_EVENT_PRIORITY as __getKVPV7,getKVPV_FAR_SCOPE as __getKVPV8,getKVPV_HITRUN1 as __getKVPV9,getKVPV_PROGRESS_PLANNER as __getKVPV10,getKVPV_RED_DOT_MODULE as __getKVPV12,getKVPV_SPENDING_POLICY as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
 export function call_KVPV_DAILY_TRIAL_start(...args){const target=globalThis["KVPV_DAILY_TRIAL"];const fn=globalThis["KVPV_DAILY_TRIAL"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_DAILY_TRIAL.start is not available");return Reflect.apply(fn,target,args);}
@@ -156,6 +170,7 @@ export function initialize(){
   const FORBIDDEN_MAPS=new Set();
   const isForbidden=id=>FORBIDDEN_MAPS.has(Number(id));
   let lastNoTouchExitAt=0;
+/* ---- [1] Huỷ no-touch + cấu hình C, trạng thái S ---- */
   function cancelNoTouch(verdict){
     const inside=isForbidden(currentMap());
     if(S.pending&&(isForbidden(S.pending.id)||inside)){
@@ -192,6 +207,7 @@ export function initialize(){
 
   const knbAutoOff=new Set();
 
+/* ---- [2] Tắt KNB inspire native + ghi nhận ---- */
   function disableNativeKnbInspire(){
     const m=model(),r=rpc();
     if(typeof m?.getAutoInspState!=='function'||typeof r?.setAutoInspState!=='function')return;
@@ -229,6 +245,7 @@ __esmLocal10=row;
     const target=Number(lock.getCfgByTaskId?.(task)?.[1]);
     return Number.isSafeInteger(target)&&target>0?target:null;
   }
+/* ---- [3] Chọn ứng viên (taskAllows, candidates, key) ---- */
   function taskAllows(id){
     if(isForbidden(id))return false;
     const target=taskLockTarget();
@@ -281,6 +298,7 @@ __esmLocal14=key;
 
     if(rollover){S.sent.clear();S.entryAttempts={};S.entryNextAt={};S.entryTimeouts={};S.scrollDone.clear();S.pendingScroll=null;}}
 
+/* ---- [4] Panel phó bản + entrySnapshot ---- */
   function phoBanPanel(){
 
     const Type=W._Ba?._B_t?._P_t;
@@ -315,6 +333,7 @@ __esmLocal14=key;
 
       listIds:Array.isArray(data)?data.slice(0,20).map(r=>Number(r?.[0])):null};}
 
+/* ---- [5] Cuộn tìm hàng (scroll recovery, recordEntryFailure) ---- */
   function queueScrollRecovery(d,attempt,reason){
 
     const signature=S.day+'/'+d.id+'/'+d.level+'/'+d.remaining+'/'+attempt;
@@ -383,6 +402,7 @@ __esmLocal14=key;
   }
 
 
+/* ---- [6] Giữ chỗ / gia hạn (release, reserve, renew, busy) ---- */
   function release(){
 
     const a=arbiter();if(S.lease&&a?.status?.().tag==='daily-trial')a.release?.('combat');S.lease=false;
@@ -447,6 +467,7 @@ __esmLocal17=renew;
 __esmLocal18=busy;
 
 
+/* ---- [7] Vòng đời nhiệm vụ (refresh, finish, chooseTarget) ---- */
   function refresh(){if(Date.now()-S.lastRefresh<C.refreshMs||typeof rpc()?.getCpTimes!=='function')return;
 
     S.lastRefresh=Date.now();rpc().getCpTimes();}
@@ -480,6 +501,7 @@ __esmLocal22=chooseTarget;
 
   
 
+/* ---- [8] Cổ vũ (cheerData, inspireReply, cheer) ---- */
   function cheerData(){
 
     const rows=model()?.insp,raw=[W._ft?._gY?.ins?.getCfgById?.(10304)?.[2],W._ft?._gY?.ins?.getCfgById?.(10305)?.[2]];
@@ -570,6 +592,7 @@ __esmLocal30=inspireReply;
 __esmLocal31=cheer;
 
 
+/* ---- [9] Xử lý yêu cầu chờ (processPending) ---- */
   function processPending(){if(cancelNoTouch())return;const p=S.pending,r=row(p.id),now=Date.now();renew();
 
     if(p.kind==='sweep'){
@@ -661,6 +684,7 @@ __esmLocal36=processPending;
 
   
 
+/* ---- [10] Bước kế tiếp + tick ---- */
   function nextAction(){
 
     const requestedRaw=__getKVPV10()?.materialDungeon?.()??__getKVPV6()?.materialDungeon?.();
@@ -828,6 +852,7 @@ __esmLocal40=hasPriority;
 __esmLocal41=tick;
 
 
+/* ---- [11] status / stop / sync / start ---- */
   function status(){const planned=nextAction(),dungeons=candidates();return {enabled:C.enabled,paidSweep:C.paidSweep,priority:'first_below_big_timed_events',actorId:actor,phase:S.phase,reason:S.reason,
 
     inFlight:!!S.pending,pending:S.pending?JSON.parse(JSON.stringify(S.pending)):null,inspire:cheerData(),inspireEnabledMaps:[],knbInspireAllowed:false,entries:S.entries,returns:S.returns,
@@ -872,6 +897,7 @@ __esmLocal45=sync;
 __esmLocal46=start;
 
 
+/* ---- [12] KVPV_DAILY_TRIAL ---- */
   W.KVPV_DAILY_TRIAL=Object.freeze({start,stop,status,hasPriority,sync,cancelNoTouch,
     // Full status also builds candidates() + cheerData(); probes only need
     // inFlight/phase/nextAction.

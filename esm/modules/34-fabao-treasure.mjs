@@ -2,6 +2,13 @@
  * Tầm bảo Pháp Bảo bằng chìa đang có. KVPV_FABAO_TREASURE, id fabao_treasure_keys.
  * Lượt miễn phí hằng ngày loại 4 là chấm đỏ 261, do 01-red-dot-module.js gửi c_sendXunBao khi isFirst.
  * File này không gửi thêm lượt miễn phí và không mua chìa.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S
+ *   2. Đọc kho / panel (need, allowed, draw, warehouse, next, panel)
+ *   3. Quan sát + probe + run (observe, signature, blocked, probe, run)
+ *   4. sync / hasWork / stop
+ *   5. KVPV_FABAO_TREASURE / KVPV_TREASURE_AUTO + api
  */
 import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_FABAO_FAST as __getKVPV2,getKVPV_FABAO_TREASURE as __getKVPV3,getKVPV_FESTIVAL_FREE as __getKVPV4,getKVPV_FREE_TREASURE as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_PROGRESS_PLANNER as __getKVPV7,getKVPV_RED_DOT as __getKVPV8,getKVPV_V1 as __getKVPV10,getKVPV_V8 as __getKVPV11} from '../api.mjs';
 export function call_KVPV_FABAO_TREASURE_sync(...args){const target=globalThis["KVPV_FABAO_TREASURE"];const fn=globalThis["KVPV_FABAO_TREASURE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_FABAO_TREASURE.sync is not available");return Reflect.apply(fn,target,args);}
@@ -97,6 +104,7 @@ export {__esmLocal32 as local_anonymous_182_207_32};
 export {__esmLocal33 as local__handoff_33};
 export {__esmLocal34 as local_probe_34};
 export {__esmLocal35 as local_run_35};
+/* ---- [1] Khởi tạo + trạng thái S ---- */
 export function initialize(){
 
 
@@ -124,6 +132,7 @@ export function initialize(){
 
   const owned=__captureESMFunction((__esmLocal7=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
+/* ---- [2] Đọc kho / panel (need, allowed, draw, warehouse, next, panel) ---- */
   function need(){const p=__getKVPV7()?.inspect?.();return !!p?.goal&&p.remaining>0&&!p.selected;}
 __esmLocal8=need;
 
@@ -197,6 +206,7 @@ __esmLocal14=panel;
 __esmLocal15=safe;
 
 
+/* ---- [3] Quan sát + probe + run (observe, signature, blocked, probe, run) ---- */
   function observe(){const p=S.pending;if(!p)return;
 
     let done=false;
@@ -297,6 +307,7 @@ __esmLocal22=probe;
 __esmLocal23=run;
 
 
+/* ---- [4] sync / hasWork / stop ---- */
   function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}observe();if(S.pending)return;
     if(__getKVPV8()?.isActive?.(261)!==true&&W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(261)!==true){S.reason='waiting_treasure_red_dot';return;}
 
@@ -334,6 +345,7 @@ __esmLocal26=hasWork;
 __esmLocal27=stop;
 
 
+/* ---- [5] KVPV_FABAO_TREASURE / KVPV_TREASURE_AUTO + api ---- */
   W.KVPV_FABAO_TREASURE=Object.freeze({sync,stop,hasWork,registerType(d){
 __esmLocal28=__captureESMMethod(this,"registerType","init");
 if(![0,1,2,3].includes(d?.type)||!Number.isSafeInteger(d.panel)||typeof d.allowed!=='function'||typeof d.itemKnown!=='function')throw Error('Unverified treasure type');catalog.set(d.type,d);},

@@ -4,6 +4,15 @@
  * Chấm đỏ 682 chọn tầng Ma Thần cao nhất bằng thể lực miễn phí, rồi module này tạo phòng map 2711 và mời clone. Clone tự nhận lời mời đã xác minh.
  * Main/clone được xác định từ companionRole do coordinator phát thanh; không cần ID cố định.
  * Không dùng KNB và không dùng vật phẩm hồi thể lực.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Trạng thái S
+ *   2. Cặp boss: configuredPair, localRole, resolveBossPair
+ *   3. pruneLocks / refresh / eligible
+ *   4. Giữ chỗ + khôi phục (releaseInviteLease, hold, restore)
+ *   5. tick
+ *   6. invitedList
+ *   7. stop / remainingWork + KVPV_BOSS_TEAM
  */
 import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_GUILD_BOSS as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TEAM_COORDINATOR as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_BOSS_TEAM_sync(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["sync"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.sync is not available");return Reflect.apply(fn,target,args);}
@@ -88,6 +97,7 @@ export function initialize(){
  const CREATE_COOLDOWN_MS=300000,INVITE_MAX=8,INVITE_COOLDOWN_MS=300000,RETRY_MS=15000;
  const ACTOR_ID_RE=/^[1-9]\d{4,24}$/,INVITE_FEATURES=Object.freeze([657,307]);
  const carried=same?carry:{};
+/* ---- [1] Trạng thái S ---- */
  const S={enabled:true,timer:null,locks:new Set(same?carry.locks:[]),pending:same?carry.pending:null,leader:same?carry.leader:null,roster:same?carry.roster:[],saved:same?carry.saved:null,inviteAt:carried.inviteAt||{},inviteCounts:carried.inviteCounts||{},inviteCooldownUntil:carried.inviteCooldownUntil||{},createKey:carried.createKey||'',createAttempts:Number(carried.createAttempts)||0,createAt:Number(carried.createAt)||0,createGen:Number(carried.createGen)||0,privateKey:carried.privateKey||'',privateAt:Number(carried.privateAt)||0,privateTries:Number(carried.privateTries)||0,reason:'waiting_boss',error:'',refreshAt:0};pruneLocks();
 
  const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user"),model=__captureESMFunction((__esmLocal2=(()=>W._Ba?._MT?.the_secret_of_the_stars?._Gvt?.instance)),"model"),rpc=__captureESMFunction((__esmLocal3=(()=>W._Ba?._MT?.the_secret_of_the_stars?._jvt?.ins)),"rpc");
@@ -103,6 +113,7 @@ export function initialize(){
  const rowId=__captureESMFunction((__esmLocal16=(row=>String(row?.[0]))),"");
  const actorLeaderRow=__captureESMFunction((__esmLocal17=(row=>String(row?.[0])===actor&&Number(row?.[7])===1)),"");__esmLocal18=actorLeaderRow;
 
+/* ---- [2] Cặp boss: configuredPair, localRole, resolveBossPair ---- */
  function configuredPair(){const config=__getKVPV1()?.config;return [String(config?.tinhThanMainId??'').trim(),String(config?.tinhThanCloneId??'').trim()];}
  function localRole(confMain,confClone){const explicit=String((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.companionRole??'').toLowerCase();if(explicit==='main'||explicit==='clone')return explicit;
   if(confMain===undefined)[confMain,confClone]=configuredPair();
@@ -137,6 +148,7 @@ export function initialize(){
   return {leader:'',clone:''};
  }
 
+/* ---- [3] pruneLocks / refresh / eligible ---- */
  function pruneLocks(){while(S.locks.size>128)S.locks.delete(S.locks.values().next().value);}
  function call(key,method,...args){if(S.locks.has(key))return false;const target=rpc(),fn=target?.[method];if(typeof fn!=='function')return false;S.locks.add(key);pruneLocks();Reflect.apply(fn,target,args);return true;}
 __esmLocal9=call;
@@ -155,6 +167,7 @@ __esmLocal10=refresh;
   return map===2371&&Number(model()?.strengthvalue)>0;}
 __esmLocal11=eligible;
 
+/* ---- [4] Giữ chỗ + khôi phục (releaseInviteLease, hold, restore) ---- */
  function releaseInviteLease(){const sceneApi=W.KVPV?.core?.scene;if((sceneApi?.statusLite?.()??sceneApi?.status?.())?.tag==='boss-private-invite')sceneApi.release?.('combat');}
  function hold(){
   // Acquire the scene lease FIRST, like 48-guild-boss. Stopping stage/TQ
@@ -184,6 +197,7 @@ __esmLocal12=hold;
  }
 __esmLocal13=restore;
 
+/* ---- [5] tick ---- */
  function tick(){if(__getKVPV2()?.manual===true)return;try{
 
   if(!S.enabled||!owned())return;
@@ -209,6 +223,7 @@ __esmLocal13=restore;
   // to probe both features a second time. Only arrays are cached, so a
   // missing/non-array native answer is still re-probed exactly as before.
   const [confMain,confClone]=configuredPair(),inviteModel=model(),inviteLists=[undefined,undefined];
+/* ---- [6] invitedList ---- */
   const invitedList=(source,index)=>{if(inviteLists[index]!==undefined)return inviteLists[index];const list=source?.getInvitedList?.(INVITE_FEATURES[index]);if(Array.isArray(list))inviteLists[index]=list;return list??[];};
   let rawInvite=null,rawFrom='';
   for(let index=0;index<INVITE_FEATURES.length;index++){
@@ -366,6 +381,7 @@ __esmLocal13=restore;
  }catch(e){S.error=String(e);S.reason='error_no_retry';__getKVPV8()?.diagnostics?.record?.(e);}}
 __esmLocal14=tick;
 
+/* ---- [7] stop / remainingWork + KVPV_BOSS_TEAM ---- */
  function stop(reason='manual'){S.enabled=false;if(reason!=='reload')releaseInviteLease();if(S.timer!==null)(__getKVPV8()?.timers?.clearInterval??W.clearInterval)(S.timer);if(reason!=='reload')restore();}
 __esmLocal21=stop;
 

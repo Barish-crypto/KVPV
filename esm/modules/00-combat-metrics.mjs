@@ -2,6 +2,11 @@
  * Ghi số liệu combat để xem. KVPV_COMBAT_METRICS.create().
  * Theo dõi trạng thái fighting, native_cooldown, skill_readiness, waiting_pace, waiting_burst_gap, dungeon_native_finish_2pct.
  * Chỉ lưu mẫu trên client. Không gửi lệnh vào game.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Hàm thuần: addCapped, rate, combatBurstWindow, bySkill
+ *   2. initialize: thu thập số liệu combat
+ *   3. api công khai
  */
 
 const COUNT_CAP=1e9;
@@ -41,6 +46,7 @@ const REASON_STATES=new Map([
 const ANIMATION_ATTRIBUTION='FIGHT animation-blocked time attributed to the latest observed controller cast, not proven skill duration or server lock. In-progress waits are included in total only; waits ended by a cast or encounter close are censored.';
 const INTERPRETATION='Matched direct-hit DPS only; may omit DOT/later multi-hit/companion damage. Encounter DPS includes positioning/dodge/recovery. Attack-window contribution divides by controller FIGHT attack/readiness time, not individual skill duration. Unconfirmed is not a proven miss. Rolling DPS uses at most 10 seconds and a bounded event buffer. burst30s covers only the first 30 seconds of the encounter and uses the same bounded direct-hit events. No automatic combo changes.';
 
+/* ---- [1] Hàm thuần: addCapped, rate, combatBurstWindow, bySkill ---- */
 const addCapped=(value,amount,cap)=>Math.min(value+amount,cap);
 const incCapped=value=>Math.min(value+1,COUNT_CAP);
 const cappedDamage=amount=>Math.min(amount,EVENT_DAMAGE_CAP);
@@ -152,6 +158,7 @@ export {__esmLocal24 as local_cast_24};
 export {__esmLocal25 as local_result_25};
 export {__esmLocal26 as local_resume_26};
 export {__esmLocal27 as local_report_27};
+/* ---- [2] initialize: thu thập số liệu combat ---- */
 export function initialize(){
   (__captureESMFunction((__esmLocal0=(() => {
     window.KVPV_COMBAT_METRICS=Object.freeze({create(){
@@ -415,6 +422,7 @@ export function initialize(){
   })),""))();
 }
 export {getKVPV_COMBAT_METRICS} from '../api.mjs';
+/* ---- [3] api công khai ---- */
 export const api=Object.freeze({
   get KVPV_COMBAT_METRICS(){return globalThis.KVPV_COMBAT_METRICS;},
 });

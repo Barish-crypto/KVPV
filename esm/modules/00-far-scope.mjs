@@ -1,6 +1,16 @@
 /* ===== KVPV SRC =====
  * Nhận biết nhân vật đang đứng ở phạm vi nào.
  * File này không tự rqEtScene và không chiếm lease cảnh.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Phạm vi boss / map thường (genericBoss, commonSceneFar, scenePoint, commonValue)
+ *   2. Bảng cảnh: tower, sceneCfg, rune, truTien, expedition
+ *   3. Trạng thái phạm vi (copyStatus, noteTransition, statusRaw, status, statusLite, resolveStatus)
+ *   4. Mục tiêu Thiên Quan (tqAcceptedTarget, eligible)
+ *   5. Expedition / boss cuối / khoảng cast
+ *   6. TQ focus ban đêm (nightTqOnly, focusBlocks, KVPV_TQ_FOCUS)
+ *   7. KVPV_FAR_STANDOFF (goalFor 310)
+ *   8. KVPV_FAR_SCOPE (isFarRing, summary, plannerJob)
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: biết nhân vật đang ở scope nào (THIEN_QUAN / LINH_LUNG / PHU_VAN /
@@ -73,6 +83,7 @@ export function initialize(){
   // setAnyMap; a fresh tab has no stash and gets defaults.
   const farStateFresh=!(W.__KVPV_FAR_STATE_V1&&typeof W.__KVPV_FAR_STATE_V1==='object');
   const farState=farStateFresh?(W.__KVPV_FAR_STATE_V1={}):W.__KVPV_FAR_STATE_V1;
+/* ---- [1] Phạm vi boss / map thường (genericBoss, commonSceneFar, scenePoint, commonValue) ---- */
   function genericBoss(){return null;}
 __esmLocal1=genericBoss;
 
@@ -177,6 +188,7 @@ __esmLocal2=tower;
   // Scene config is static per map id; truTien+expedition both probed
   // getCfgById(current) on every resolve. One shared slot cuts that to 1.
   let sceneCfgMap=null,sceneCfgValue=null;
+/* ---- [2] Bảng cảnh: tower, sceneCfg, rune, truTien, expedition ---- */
   function sceneCfg(current){
     if(current>0&&current===sceneCfgMap)return sceneCfgValue;
     const cfg=W._ft?._po?.ins?.getCfgById?.(current);
@@ -249,6 +261,7 @@ __esmLocal5=truTien;
   // Copy nested plain objects/arrays one level too: resolveStatus spreads
   // the TQ scope status shallowly, so a caller mutating s.detail used to
   // poison every cached status() for the rest of the 50ms window.
+/* ---- [3] Trạng thái phạm vi (copyStatus, noteTransition, statusRaw, status, statusLite, resolveStatus) ---- */
   function copyStatus(value){
     const out={...value};
     if(out.label===undefined)
@@ -386,6 +399,7 @@ __esmLocal6=status;
   // One accepted native generation per Thiên Quan boss. The stage config can
   // advertise the first boss occ for the whole wave, so a promoted second boss
   // with a different occ must still be accepted after the stage map is proven.
+/* ---- [4] Mục tiêu Thiên Quan (tqAcceptedTarget, eligible) ---- */
   let tqAcceptedTarget={id:'',occ:0,at:0,lv:null,current:null};
   // Any-map mode (user order 2026-12-07: apply the skill package to every map).
   // Outside the three far rings the old gate returned false, so the controller
@@ -473,6 +487,7 @@ __esmLocal6=status;
   }
 __esmLocal7=eligible;
 
+/* ---- [5] Expedition / boss cuối / khoảng cast ---- */
   function expeditionModel(){
     try{return W._Ba?._n1?._k7?._eet?.ins??null;}catch(_){return null;}
   }
@@ -576,6 +591,7 @@ __esmLocal11=expeditionFinalBoss;
     phuVan:W.KVPV_TQ_FOCUS?.phuVan===true,nightAuto:W.KVPV_TQ_FOCUS?.nightAuto===true};
   if(farState.tqFocus)for(const key of TQ_FOCUS_KEYS)
     TQ_FOCUS[key]=farState.tqFocus[key]===true;
+/* ---- [6] TQ focus ban đêm (nightTqOnly, focusBlocks, KVPV_TQ_FOCUS) ---- */
   function nightTqOnly(){
     if(TQ_FOCUS.nightAuto!==true)return false;
     const vnHour=Math.floor((Date.now()+7*3600000)/3600000)%24;
@@ -622,6 +638,7 @@ __esmLocal11=expeditionFinalBoss;
   // The scope argument is accepted for callers that already know their kind;
   // it must never reintroduce a per-map offset. Melee opt-in is the only
   // override.
+/* ---- [7] KVPV_FAR_STANDOFF (goalFor 310) ---- */
   function goalFor(kind){
     void kind;
     return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_GOAL:FAR_STANDOFF_GOAL;
@@ -667,6 +684,7 @@ __esmLocal11=expeditionFinalBoss;
 
   // Shared owner check for every force-enabled module. A PvP/event sender must
   // not stop or overwrite a combat mode that belongs to one of the three rings.
+/* ---- [8] KVPV_FAR_SCOPE (isFarRing, summary, plannerJob) ---- */
   function isFarRing(kind=statusLite().effectiveKind){return FAR_RING_KINDS_FAR.has(kind);}
   function summaryOf(s){
     return 'far '+(s.label||'OUTSIDE')+

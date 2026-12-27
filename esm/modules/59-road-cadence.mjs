@@ -2,6 +2,13 @@
  * Nhịp đánh Thí Luyện Đường, scene 41. KVPV_ROAD_CADENCE.
  * Đo cast, hit và hồi của đòn gốc, rồi ưu tiên skill thường đã chứng minh ra damage.
  * Không cưỡng bức animation và không bỏ qua hồi chiêu gốc. basicPriority mặc định bật.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái
+ *   2. Quan sát cast / trúng (owner, scope, target, cast, hit, observe, report)
+ *   3. Chọn skill native (planNativeSelection)
+ *   4. API điều khiển (setBasicPriority, start, stop, setCombatMode, setMinCastInterval)
+ *   5. KVPV_ROAD_CADENCE
  */
 import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BOSS_TEAM as __getKVPV1,getKVPV_DESKTOP_CONTROL as __getKVPV2,getKVPV_ROAD_CADENCE as __getKVPV3} from '../api.mjs';
 export function call_KVPV_ROAD_CADENCE_selectSkill1ms(...args){const target=globalThis["KVPV_ROAD_CADENCE"];const fn=target?.["selectSkill1ms"];if(typeof fn!=='function')throw Error("KVPV_ROAD_CADENCE.selectSkill1ms is not available");return Reflect.apply(fn,target,args);}
@@ -109,6 +116,7 @@ export {__esmLocal37 as local_get_minCastIntervalMs_37};
 export {__esmLocal38 as local_get_approachDistance_38};
 export {__esmLocal39 as local_preferredBasic_39};
 export {__esmLocal40 as local__handoff_40};
+/* ---- [1] Khởi tạo + trạng thái ---- */
 export function initialize(){
 
 /* Road Trial scene41: measure native cast/hit/recovery, prefer a proven basic only. */
@@ -134,6 +142,7 @@ export function initialize(){
 
  for(let i=0;i<samples.length-1;i++){const a=samples[i],b=samples[i+1];if(a.readyAt===null&&a.targetId===b.targetId&&a.map===b.map&&b.at>a.at){a.readyAt=b.at;a.recoverySource='next_native_cast_upper_bound';}}
 
+/* ---- [2] Quan sát cast / trúng (owner, scope, target, cast, hit, observe, report) ---- */
  const owner={},S={role:null,combat:null,target:null,rejected:0,error:'',cache:null,cacheAt:-Infinity,
   basicStreak:0,plannedBasic:0,plannedTH:0,unprovenFallbacks:0,planReport:null,planOcc:NaN,planQuality:null};
 
@@ -236,6 +245,7 @@ __esmLocal13=report;
 
  // Supply a native selector with a ready-skill subset. Never touch cooldown rows,
  // send combat RPCs, or fabricate skill readiness. Unverified targets use native order.
+/* ---- [3] Chọn skill native (planNativeSelection) ---- */
  function planNativeSelection(active,common,mode){
   if(!enabled||!basicPriority||!scope()||Number(mode)!==1||((scopedCombat()?.mode??combatMode)!=='native'))return null;
   const now=Date.now();
@@ -269,6 +279,7 @@ __esmLocal13=report;
  }
 __esmLocal21=planNativeSelection;
 
+/* ---- [4] API điều khiển (setBasicPriority, start, stop, setCombatMode) ---- */
  function setBasicPriority(value=true){basicPriority=!!value;S.cacheAt=-Infinity;return report();}
 __esmLocal28=setBasicPriority;
 
@@ -291,6 +302,7 @@ __esmLocal32=setCombatMode;
 __esmLocal33=setMinCastInterval;
 
 
+/* ---- [5] KVPV_ROAD_CADENCE ---- */
  W.KVPV_ROAD_CADENCE=Object.freeze({fast1ms:false,selectSkill1ms,planNativeSelection,setBasicPriority,get basicPriority(){
 __esmLocal34=__captureESMMethod(this,"basicPriority","get");
 return basicPriority;},get enabled(){

@@ -2,6 +2,23 @@
  * Bật và tắt kiểu đánh theo map. KVPV_MODE.
  * Vào map xa thì start bộ đánh. Ra map thì trả về mặc định và syncMap.
  * Thiếu HitRun, actor chết, thiếu RANGE281 hoặc Skill Package thì ghi START-BLOCKED và trả status lỗi, không ném ra ngoài làm gãy cả bundle.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + helper trạng thái (S, cờ far-ring, khóa entry)
+ *   2. Trạng thái S + phân loại chế độ (isFarRingKind, isSkillMode, isTowerKind, isBossMode)
+ *   3. Mốc thời gian thoát Thiên Quan / far-ring
+ *   4. Bằng chứng Thiên Quan (lưu / đọc localStorage)
+ *   5. Khóa di chuyển vào cảnh (guardEntryMove)
+ *   6. Đồng bộ chế độ: Tháp / Thiên Quan / map
+ *   7. Theo dõi map + reacquire target
+ *   8. Cứu ải đóng băng (frozenStageExit)
+ *   9. Cứu far-ring + canh cast (observeFarCastWatchdog)
+ *   10. Chữa halt giả + refreshActor
+ *   11. Dọn chủ sở hữu + cleanState
+ *   12. status + choose
+ *   13. stop / start
+ *   14. armTianQuan + KVPV_PLAYER_ASK_AT / KVPV_MODE
+ *   15. api công khai
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: một chủ duy nhất bật/tắt mode đánh (BOSS, BOSS_TH, BOSS_SKILL, SCAN),
@@ -85,6 +102,7 @@ export {__esmLocal20 as local_stop_20};
 export {__esmLocal21 as local_start_21};
 export {__esmLocal22 as local_armTianQuan_22};
 export {__esmLocal23 as local_history_23};
+/* ---- [1] Khởi tạo + helper trạng thái (S, cờ far-ring, khóa entry) ---- */
 export function initialize(){
 
 /* ================================================================
@@ -170,6 +188,7 @@ export function initialize(){
 
   let initialActor=ownActorId()||liveActorId();
 
+/* ---- [2] Trạng thái S + phân loại chế độ ---- */
   const S={mode:'OFF',reason:'Chưa chọn mode',switches:0,errors:0,lastError:'',lastChangedAt:null,
 
     history:[],statusErrors:{}};
@@ -205,6 +224,7 @@ export function initialize(){
   // selectTar(). Give that blind state its own bounded clock. Read-only
   // override: ??= would pin a stale value across rebuilds.
   const TQ_NO_BOSS_EXIT_MS=30000;
+/* ---- [3] Mốc thời gian thoát Thiên Quan / far-ring ---- */
   const tqNoBossExitMs=()=>{const n=numOf(W.KVPV_TQ_NO_BOSS_EXIT_MS);
     return isFiniteNum(n)&&n>=FAR_STAGE_EXIT_FAST_MS?n:TQ_NO_BOSS_EXIT_MS;};
   // The 30s no-boss window exists to absorb a slow SERVER SPAWN: a wave that is
@@ -273,6 +293,7 @@ export function initialize(){
   // ignored counts and recovery. All earlier versions used different keys
   // (map/lv/wave, lv only, scope floor), so evidence from one gate could not
   // unblock another and every hot reload restarted the ladder at zero.
+/* ---- [4] Bằng chứng Thiên Quan (lưu / đọc localStorage) ---- */
   const tqStageKey=(scope,model,ware)=>strRaw(scope?.kind??'')+'/'+strRaw(scope?.current??'')+
     '/'+strRaw(model?.curLv??'')+'/'+strRaw(ware);
   // Persist the "exit swallowed / stage recovered" evidence per actor. Bundle
@@ -314,6 +335,7 @@ export function initialize(){
   let haltSpuriousSince=0,haltHealTimer=null;
   const HALT_HEAL_MS=1500;
 
+/* ---- [5] Khóa di chuyển vào cảnh (guardEntryMove) ---- */
   function releaseEntryMove(){const h=entryMoveHook;
     if(h&&!hookChain()?.remove?.(h.m,'moveTo','KVPV_MODES')&&h.m.moveTo===h.fn){
       if(h.own)defineProp(h.m,'moveTo',h.own);else deleteProp(h.m,'moveTo');}
@@ -420,6 +442,7 @@ __esmLocal5=guardEntryMove;
 
   
 
+/* ---- [6] Đồng bộ chế độ: Tháp / Thiên Quan / map ---- */
   function syncTowerBoss(scopeSnap){
 
     const scope=scopeSnap??__getKVPV2()?.status?.();
@@ -698,6 +721,7 @@ __esmLocal9=syncMap;
 
   
 
+/* ---- [7] Theo dõi map + reacquire target ---- */
   function watchMap(mode){scopedMode=mode;
 
     if(mapTimer==null)mapTimer=setTimer(syncMap,250);
@@ -806,6 +830,7 @@ __esmLocal10=watchMap;
   // while the level cap and the 3-ignore threshold still hold; the clone then
   // sits in a completed empty stage with no boss and no cast. The relogin path
   // is already throttled for 10 minutes inside KVPV_SCENE_ENTRY_GUARD.
+/* ---- [8] Cứu ải đóng băng (frozenStageExit) ---- */
   function recoverFrozenStage(stageKey,reason,now){
     if(farStageStalledKey===stageKey)return false;
     farStageStalledKey=stageKey;farStageStalledAt=now;farStageIgnored=0;saveTqEvidence();
@@ -1077,6 +1102,7 @@ __esmLocal10=watchMap;
     return true;
   }
 
+/* ---- [9] Cứu far-ring + canh cast (observeFarCastWatchdog) ---- */
   function recoverFarRingInto(reason,actions){
     try{
       const recovery=__getKVPV7()?.recoverFarRing?.(reason);
@@ -1245,6 +1271,7 @@ __esmLocal10=watchMap;
     log('FAR-WATCHDOG',strRaw(scope.kind)+'/'+lastFarWatchdogReason);
   }
 
+/* ---- [10] Chữa halt giả + refreshActor ---- */
   function healSpuriousHalt(reason=''){
     if(W.__KVPV_UNIVERSAL_HALTED!==true)return false;
     // Lane 20 safety: only an explicit actor_changed halt is spurious.
@@ -1331,6 +1358,7 @@ __esmLocal10=watchMap;
     mapScope:readStatus(__getKVPV10,'mapScope')})),"inspectInner");
   
 
+/* ---- [11] Dọn chủ sở hữu + cleanState ---- */
   function stopTqHealing(reason){
     if(!tqNoHeal())return;
     // Stop only the HP-retreat owner; the far-range controller remains running.
@@ -1374,6 +1402,7 @@ __esmLocal17=cleanState;
 
   
 
+/* ---- [12] status + choose ---- */
   function status(show=true){
 
     const z=inspect(),now=nowMs(),noHeal=tqNoHeal();
@@ -1463,6 +1492,7 @@ __esmLocal19=choose;
 
   
 
+/* ---- [13] stop / start ---- */
   function stop(reason='Người dùng dừng combat mode'){
     // A nested stop from Skill Package's hook release must not unwind into another
     // stopOwners() pass (the two modules call each other by design).
@@ -1656,6 +1686,7 @@ __esmLocal21=start;
 
   
 
+/* ---- [14] armTianQuan + KVPV_PLAYER_ASK_AT / KVPV_MODE ---- */
   function armTianQuan(){lastTianQuanKey=null;lastTqRetryAt=-Infinity;resetFarWatchdog('arm');watchMap(MODE.BOSS_SKILL_SCAN);syncMap();return status(false);}
 __esmLocal22=armTianQuan;
 
@@ -1684,6 +1715,7 @@ __esmLocal22=armTianQuan;
 
 }
 export {getKVPV_MODE} from '../api.mjs';
+/* ---- [15] api công khai ---- */
 export const api=Object.freeze({
   get KVPV_MODE(){return globalThis.KVPV_MODE;},
 });

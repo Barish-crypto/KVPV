@@ -2,6 +2,13 @@
  * Sự kiện Thiên Thể 8 tầng.
  * Map gốc 7101, scene type 71, function 903. Model copy_eight _t8._w_t, controller _t8._Scn.
  * Vào map xong mới tính là đã vào, ACK là cảnh thật. Thưởng ACK là rank state 2, không tính một lần gọi gửi là đã nhận.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + cấu hình C + trạng thái S
+ *   2. Đồng hồ + boss + dữ liệu (clock, bossRunning, data, note)
+ *   3. Giữ chỗ / nhận thưởng (requestExit, release, reserve, claim)
+ *   4. refreshTarget + tick
+ *   5. status / stop / start + KVPV_EIGHT_FLOOR
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_EIGHT_CHEST as __getKVPV1,getKVPV_EIGHT_FLOOR as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_TQ_SCOPE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_EIGHT_FLOOR_start(...args){const target=globalThis["KVPV_EIGHT_FLOOR"];const fn=globalThis["KVPV_EIGHT_FLOOR"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_EIGHT_FLOOR.start is not available");return Reflect.apply(fn,target,args);}
@@ -49,6 +56,7 @@ export {__esmLocal14 as local_status_14};
 export {__esmLocal15 as local_stop_15};
 export {__esmLocal16 as local_start_16};
 export {__esmLocal17 as local__handoff_17};
+/* ---- [1] Khởi tạo + cấu hình C + trạng thái S ---- */
 export function initialize(){
 (__captureESMFunction((__esmLocal0=(() => {
 
@@ -74,6 +82,7 @@ export function initialize(){
   // offset, so one Intl format per epoch-minute bucket is exact; tick/status
   // at 1Hz+ reuse it instead of formatToParts + map + fromEntries each call.
   let clockBucket=-1,clockValue=null;
+/* ---- [2] Đồng hồ + boss + dữ liệu (clock, bossRunning, data, note) ---- */
   function clock(){const now=Date.now(),bucket=Math.floor(now/60000);
     if(bucket===clockBucket)return clockValue;
     const p=Object.fromEntries(formatter.formatToParts(new Date(now)).map(__captureESMFunction((__esmLocal2=(x=>[x.type,x.value])),"")));
@@ -129,6 +138,7 @@ __esmLocal8=note;
 
   // Completed/ended exits share one send shape; the checked rpc object is the
   // one called, resolved once instead of once for typeof and once to send.
+/* ---- [3] Giữ chỗ / nhận thưởng (requestExit, release, reserve, claim) ---- */
   function requestExit(time,kind){const s=sceneRpc();if(typeof s?.rqEtScene!=='function')return false;
     S.phase='EXITING';S.exitSentAt=time;S.exitTries=1;s.rqEtScene(0);note(kind);return true;}
 
@@ -167,6 +177,7 @@ __esmLocal10=reserve;
   }
 __esmLocal11=claim;
 
+/* ---- [4] refreshTarget + tick ---- */
   function refreshTarget(){const m=model();if(!m||typeof m.setAutoTarget!=='function')return;
 
     const boss=m.getSpeBossInfo?.(),activeBoss=!!boss?.[1]&&!boss?.[3];
@@ -298,6 +309,7 @@ __esmLocal13=tick;
 
   // One data() snapshot per status call (was two, incl. a second getRankInfo
   // just to read .day for doneToday).
+/* ---- [5] status / stop / start + KVPV_EIGHT_FLOOR ---- */
   function status(){const d=data();return {...d,enabled:C.enabled,phase:S.phase,reason:S.reason,entryAttempts:S.attempts,exitTries:S.exitTries,exitGaveUp:S.exitGaveUp,
       actorMatches:!!owned(),timerActive:S.timer!==null,
       dailyJob:__getKVPV0()?.quickState?.()?.job??null,

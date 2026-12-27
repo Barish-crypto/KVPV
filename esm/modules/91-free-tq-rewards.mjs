@@ -4,6 +4,13 @@
  * đứng trong Thiên Quan. Khi rời map hoặc tắt module thì khôi phục hàm gốc,
  * nút Nhận vẫn hoạt động bình thường nếu người chơi bấm tay.
  * Không gọi API nhận thưởng, không gửi lệnh map, không tiêu KNB.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Cửa sổ + Thiên Quan (activeWindow, recordError, inThienQuan)
+ *   2. Handoff + popup (popupPrototype, setHandoff, clearHandoff, releaseStrayHold, release)
+ *   3. install / held / tickOnce / tick
+ *   4. start / stop / sync / status
+ *   5. callApi + initialize + api
  */
 /* ===== READ THIS FIRST (contributor notes) =====
  * Owns: giữ bộ đếm "Nhận(10)" của _Ba._j6._yeh ở mức 10 bằng cách vá _meh,
@@ -35,6 +42,7 @@ let holdTicks = 0;
 let holdCount = 0;
 let lastError = '';
 
+/* ---- [1] Cửa sổ + Thiên Quan (activeWindow, recordError, inThienQuan) ---- */
 function activeWindow() {
   return typeof window !== 'undefined' ? window : globalThis;
 }
@@ -52,6 +60,7 @@ function inThienQuan(W) {
   return scope?.inside === true && scope.kind === 'THIEN_QUAN';
 }
 
+/* ---- [2] Handoff + popup (popupPrototype, setHandoff, clearHandoff, release) ---- */
 function popupPrototype(W) {
   const proto = W?._Ba?._j6?._yeh?.prototype;
   return proto && typeof proto === 'object' ? proto : null;
@@ -124,6 +133,7 @@ function release(nextReason = 'released', knownProto) {
   return true;
 }
 
+/* ---- [3] install / held / tickOnce / tick ---- */
 function install(W) {
   const proto = popupPrototype(W);
   if (!proto) {
@@ -194,6 +204,7 @@ function tick() {
   return status();
 }
 
+/* ---- [4] start / stop / sync / status ---- */
 export function start() {
   if (running) return tick();
   running = true;
@@ -232,6 +243,7 @@ export function status() {
   };
 }
 
+/* ---- [5] callApi + initialize + api ---- */
 function callApi(method, args) {
   const target = globalThis[API_NAME];
   const fn = target?.[method];

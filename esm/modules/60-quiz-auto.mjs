@@ -2,6 +2,16 @@
  * Trả lời câu đố bằng đáp án đã có. KVPV_QUIZ_AUTO.
  * Đọc kho cũ localStorage kvpv.quiz.answers.v1 rồi kho IndexedDB kvpv.quiz.answers.v2.
  * Chuẩn hóa câu hỏi tiếng Việt trước khi tra. Không đoán đáp án khi kho không có câu đó.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Trạng thái S + persistQuizLearning
+ *   2. File store: storeHandle, initialize, appendToFile, backfillFile, connectFile
+ *   3. Kết quả server + export (serverResult, exportRows, exportJSON, exportCSV, importJSON)
+ *   4. Điểm cao + trạng thái (topScore, scoreRewardsClaimable, minutesUntilNextWindow, status)
+ *   5. Panel + nút
+ *   6. Tự vào + nhận thưởng điểm (autoJoin, claimScoreReward)
+ *   7. tick + stop + onResult
+ *   8. KVPV_QUIZ_AUTO
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_QUIZ_AUTO as __getKVPV1,getKVPV_V1 as __getKVPV2} from '../api.mjs';
 export function call_KVPV_QUIZ_AUTO_sync(...args){const target=globalThis["KVPV_QUIZ_AUTO"];const fn=globalThis["KVPV_QUIZ_AUTO"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_QUIZ_AUTO.sync is not available");return Reflect.apply(fn,target,args);}
@@ -174,6 +184,7 @@ try {
 // No hardcoded answer seeds: quiz answers are learned from the server only,
 // never guessed. Legacy rows from storage stay unverified hints.
 const same=carry?.actor===actor;
+/* ---- [1] Trạng thái S + persistQuizLearning ---- */
 const S={enabled:true,timer:null,reason:'waiting_event',error:'',selected:same?carry.selected:null,
   answered:same?carry.answered:0,learned:same?carry.learned:0,chatRequested:same?carry.chatRequested:null,
   question:null,joinKey:same?carry.joinKey:null,selectedAt:0,rwdPending:null,rwdInfoAt:0,lastCopy:null,unknown:new Map(),ready:false,pendingWrites:0,savedWrites:0,
@@ -213,6 +224,7 @@ function writeRecord(row){
 }
 __esmLocal15=writeRecord;
 
+/* ---- [2] File store: storeHandle, initialize, appendToFile, backfillFile, connectFile ---- */
 async function storeHandle(handle){
   if(!idb)return;
   try{const tx=idb.transaction('meta','readwrite');const done=txDone(tx);tx.objectStore('meta').put(handle,'fileHandle');await done;}
@@ -358,6 +370,7 @@ async function connectFile(){
 }
 __esmLocal32=connectFile;
 
+/* ---- [3] Kết quả server + export (serverResult, exportRows, exportJSON, exportCSV, importJSON) ---- */
 function serverResult(question,options,index){
   // r[0] === 3 and r[4] in {0,1} are the game's existing result-phase fields.
   // Do not learn from our own selected answer or from chat guesses.
@@ -432,6 +445,7 @@ async function importJSON(file){
 __esmLocal43=importJSON;
 
 let statusCountCache=null;
+/* ---- [4] Điểm cao + trạng thái (topScore, status) ---- */
 function topScore(){return Array.isArray(model()?.getPlayerLst?.())?Math.max(0,...model().getPlayerLst().map(r=>Number(r?.[2])||0)):0;}
 function scoreRewardsClaimable(){return Array.isArray(model()?._VVh)?model()._VVh.filter(r=>r?.[2]===1).length:0;}
 function minutesUntilNextWindow(){const d=new Date(Date.now()+25200000);
@@ -516,6 +530,7 @@ gapToTop:(()=>{const lst=model()?.getPlayerLst?.();
   storage:'IndexedDB on this browser profile; optional user-authorized append-only .jsonl on PC; bounded by available disk/quota, not by a hardcoded question count'};}
 __esmLocal45=status;
 
+/* ---- [5] Panel + nút ---- */
 function updatePanel(){
   if(!S.panel)return;
   const node=S.panel.querySelector('[data-quiz-state]');
@@ -551,6 +566,7 @@ function vnDayKey(){
   return kvpvVnDayKey;
 }
 
+/* ---- [6] Tự vào + nhận thưởng điểm (autoJoin, claimScoreReward) ---- */
 function autoJoin(){
   const daily=__getKVPV0(),q=daily?.quickState?.();
   if(daily?.config?.enableQuizAuto===false||W.KVPV?.events?.config?.enabled===false){S.reason='auto_join_disabled';return;}
@@ -603,6 +619,7 @@ function claimScoreReward(m){
   if(row){S.rwdPending={id:row[0],at:Date.now()};rpc.getScoreRwd([row[0]]);}
 }
 
+/* ---- [7] tick + stop + onResult ---- */
 function tick(){try{
   if(!S.enabled||!own())return;
   if(!inside()){
@@ -687,6 +704,7 @@ function onResult(){if(!S.enabled||!own())return;try{
 }catch(error){S.error=String(error?.message||error);}}
 __esmLocal65=onResult;
 
+/* ---- [8] KVPV_QUIZ_AUTO ---- */
 W.KVPV_QUIZ_AUTO=Object.freeze({sync:tick,stop,status,statusLite:()=>({enabled:S.enabled,reason:S.reason,running:inside(),inside:inside(),verifiedAnswers:verified.size,unknownCount:S.unknown.size,plannerReady:verified.size>=10&&verified.size>=S.unknown.size,minutesUntilNextWindow:minutesUntilNextWindow(),scoreRewardsClaimable:scoreRewardsClaimable(),sessionCorrect:S.session.correct,sessionWrong:S.session.wrong,joinAttempts:S.joinAttempts||0,fileState:S.fileState,myScore:Number(model()?.getScore?.(actor))||0,myRank:Number(model()?.getRank?.(actor))||null,playerCount:Array.isArray(model()?.getPlayerLst?.())?model().getPlayerLst().length:0,topScore:topScore(),gapToTop:Math.max(0,topScore()-(Number(model()?.getScore?.(actor))||0)),myAccuracy:model()?.getAccuracy?.(actor)??null,bankCoveragePct:(verified.size+S.unknown.size)?Math.round(verified.size/(verified.size+S.unknown.size)*1000)/10:null,unknownPct:(verified.size+S.unknown.size)?Math.round(S.unknown.size/(verified.size+S.unknown.size)*1000)/10:0,plannerScore:verified.size>=10&&verified.size+S.unknown.size?Math.round(verified.size/(verified.size+S.unknown.size)*100):0,plannerTier:verified.size>=10&&verified.size+S.unknown.size&&verified.size/(verified.size+S.unknown.size)>=0.9?'high':verified.size>=10?'mid':'low',decision:verified.size>=10&&verified.size>=S.unknown.size?'go':verified.size>=10?'hold':'skip',confidence:verified.size>=10&&verified.size>=S.unknown.size?'high':verified.size>=10?'mid':'low',urgency:verified.size>=10&&verified.size>=S.unknown.size?'high':'low',expectedValue:verified.size>=10&&verified.size+S.unknown.size?Math.round(verified.size/(verified.size+S.unknown.size)*100):0,evTier:verified.size>=10&&verified.size>=S.unknown.size?'high':verified.size>=10?'mid':'low',plannerRank:verified.size>=10&&verified.size>=S.unknown.size?1:verified.size>=10?2:3,go:verified.size>=10&&verified.size>=S.unknown.size,hold:verified.size>=10&&verified.size<S.unknown.size,skip:verified.size<10,active:verified.size>=10&&verified.size>=S.unknown.size,idle:!(verified.size>=10&&verified.size>=S.unknown.size),sampleEnough:verified.size>=10,sampleNeeded:Math.max(0,10-verified.size),samplePct:Math.min(100,Math.round(verified.size/10*100)),plannerTrust:verified.size>=10?'trusted':'learning',trustScore:Math.min(100,Math.round(verified.size/10*100)),readinessScore:Math.round((Math.min(100,verified.size/10*100)+((verified.size+S.unknown.size)?verified.size/(verified.size+S.unknown.size)*100:0))/2),plannerAction:verified.size>=10&&verified.size>=S.unknown.size?'run':verified.size>=10?'learn_unknown':'collect_bank',nextStep:verified.size>=10&&verified.size>=S.unknown.size?'enter_next_window':verified.size>=10?'wait_server_answers':'import_or_learn_bank',blocker:verified.size<10?'bank_too_small':verified.size<S.unknown.size?'unknown_exceeds_verified':null,plannerPriority:verified.size>=10&&verified.size>=S.unknown.size?5:30,lastError:S.error,fileError:S.fileError,pendingWrites:S.pendingWrites,savedWrites:S.savedWrites,fileWrites:S.fileWrites,indexedDBReady:S.ready,learned:S.learned,selected:S.answered,knownAnswers:verified.size+legacy.size,legacyUnverified:legacy.size,question:S.question,autoJoin:true,unknownPolicy:'wait_no_guess',resultEvents:typeof W._Sa?.notify?.on==='function',continueAfterRewardLimit:true,unknownCapped:S.unknown.size>=50,verifiedCount:verified.size,seenTotal:verified.size+S.unknown.size,unknownSeen:S.unknown.size,doneRewardQuestions:Number(model()?.getDoneRwdQNum?.())||0,leftHookMs:Number(model()?.getLeftHookTime?.())||0,leftDoubleMs:Number(model()?.getLeftDoubleTime?.())||0,followRank:(()=>{const f=model()?.getFollowId?.(actor);return f?Number(model()?.getRank?.(f))||0:0;})(),nxtQstWaitMs:Number(model()?.nxtQstWaitTm)||null,nativeSelected:[0,1].includes(model()?.selAnswerNo)?model().selAnswerNo:null,syncChat:!!model()?.getSyncChat?.(),finalScore:Number(model()?.finalScore)||0,finalAccuracy:Number(model()?.finalAccuracy)||0,session:{...S.session}}),panel,connectFile,exportJSON,exportCSV,importJSON,
   answerCount:__captureESMFunction((__esmLocal66=(()=>verified.size)),"answerCount"),allAnswers:__captureESMFunction((__esmLocal67=(()=>exportRows())),"allAnswers"),
   _handoff:__captureESMFunction((__esmLocal68=(()=>({actor,joinKey:S.joinKey,selected:S.selected,answered:S.answered,learned:S.learned,chatRequested:S.chatRequested}))),"_handoff")});

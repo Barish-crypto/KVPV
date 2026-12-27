@@ -3,6 +3,13 @@
  * Scene gốc 82, _T3._E2n.enterScene() vào map 8201,1.
  * Nút bấm theo UI trận: selectTagetId, bossId, collecting.
  * Dự đoán, cổ vũ trả phí và worship không tự làm. Đánh người nằm ở đoạn PvP 77 trong 07-skill-system.js.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S + dữ liệu
+ *   2. Giữ chỗ (note, release, reserve)
+ *   3. Thưởng + chọn hành động (rewards, chooseAction)
+ *   4. refresh + tick
+ *   5. status / stop / start + KVPV_STRONGEST_TEAM + api
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_STRONGEST_TEAM as __getKVPV5,getKVPV_TQ_SCOPE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_STRONGEST_TEAM_start(...args){const target=globalThis["KVPV_STRONGEST_TEAM"];const fn=globalThis["KVPV_STRONGEST_TEAM"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_STRONGEST_TEAM.start is not available");return Reflect.apply(fn,target,args);}
@@ -53,6 +60,7 @@ export {__esmLocal16 as local_tick_16};
 export {__esmLocal17 as local_status_17};
 export {__esmLocal18 as local_stop_18};
 export {__esmLocal19 as local_start_19};
+/* ---- [1] Khởi tạo + trạng thái S + dữ liệu ---- */
 export function initialize(){
 
 
@@ -115,6 +123,7 @@ __esmLocal6=data;
 
   
 
+/* ---- [2] Giữ chỗ (note, release, reserve) ---- */
   function note(kind){S.history.push({at:Date.now(),kind});if(S.history.length>50)S.history.shift();}
 __esmLocal7=note;
 
@@ -137,6 +146,7 @@ __esmLocal9=reserve;
 
   
 
+/* ---- [3] Thưởng + chọn hành động (rewards, chooseAction) ---- */
   function rewards(){const m=model();
 
     for(const id of [...S.pending])if(Number(m?.getStateById?.(id))===2){S.pending.delete(id);S.rewardConfirmed++;note('REWARD-CONFIRMED-'+id);}
@@ -209,6 +219,7 @@ __esmLocal10=rewards;
 __esmLocal11=chooseAction;
 
 
+/* ---- [4] refresh + tick ---- */
   function refresh(){if(Date.now()-S.lastRefresh<30000)return;S.lastRefresh=Date.now();
 
     native()?.GetStrongestTeamEnterTime?.();native()?.GetStrongestTeamReward?.(0);}
@@ -324,6 +335,7 @@ __esmLocal16=tick;
 
   
 
+/* ---- [5] status / stop / start + KVPV_STRONGEST_TEAM + api ---- */
   function status(){return {...data(),enabled:S.enabled,phase:S.phase,reason:S.reason,entryAttempts:S.attempts,
 
     confirmedEntries:S.entries,diagnosis:S.phase==='ACTIVE'?'đang đánh boss đội mạnh nhất':

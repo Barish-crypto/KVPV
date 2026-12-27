@@ -3,6 +3,12 @@
  * Đường đã kiểm đầu tiên: Luyện Khí tới đúc hồn, action 192, chấm đỏ 156.
  * Chỉ điều hướng UI và chọn nguyên liệu. RPC thuộc worker tài nguyên hoặc handler trong 01-red-dot-module.js.
  * Không bịa đường khi id chưa có route đã kiểm. redActive đọc KVPV_RED_DOT hoặc getRpKeyState.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Khởi tạo + trạng thái S
+ *   2. Tìm panel (findPanel, hierarchyFor)
+ *   3. Lease UI + mở panel (acquireUiLease, releaseUiLease, openRedPanel)
+ *   4. tick / stop + KVPV_RED_NAVIGATOR
  */
 import {getKVPV_BG_RESOURCES as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_CRAFT_LOW as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_RED_DOT as __getKVPV4,getKVPV_RED_NAVIGATOR as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
 export function call_KVPV_RED_NAVIGATOR_sync(...args){const target=globalThis["KVPV_RED_NAVIGATOR"];const fn=globalThis["KVPV_RED_NAVIGATOR"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_RED_NAVIGATOR.sync is not available");return Reflect.apply(fn,target,args);}
@@ -53,6 +59,7 @@ export {__esmLocal15 as local_anonymous_96_97_15};
 export {__esmLocal16 as local_stop_16};
 export {__esmLocal17 as local_status_17};
 export {__esmLocal18 as local__handoff_18};
+/* ---- [1] Khởi tạo + trạng thái S ---- */
 export function initialize(){
 
 /* First verified red-dot route: Luyen Khi -> soul forge (action 192, red 156).
@@ -77,6 +84,7 @@ export function initialize(){
 
   const strengthSignature=__captureESMFunction((__esmLocal6=(()=>{const d=W._Ba?._Agt?._Rgt?.ins?.partLev;return Array.isArray(d?.keys)?JSON.stringify(d.keys.slice(0,10).map(__captureESMFunction((__esmLocal7=(k=>[k,d.get(k)])),""))):null;})),"strengthSignature");
 
+/* ---- [2] Tìm panel (findPanel, hierarchyFor) ---- */
   function findPanel(ui){const Type=W._Ba?._eW?._NTi;if(typeof Type!=='function')return null;
 
     const queue=Object.keys(ui?.openTable??ui?._H$t??{}).filter(__captureESMFunction((__esmLocal9=(id=>ui.isOpened?.(Number(id)))),"")).map(__captureESMFunction((__esmLocal10=(id=>ui.getPanelById?.(Number(id)))),"")),seen=new Set();
@@ -111,6 +119,7 @@ __esmLocal11=hierarchyFor;
   // worker ACK was still pending (up to 60s). Acquire ui for 15s before
   // opening, renew while pending, release on ACK/close/timeout/stop.
   // Denied lease defers the open instead of fighting the holder.
+/* ---- [3] Lease UI + mở panel (acquireUiLease, releaseUiLease, openRedPanel) ---- */
   function acquireUiLease(){
     const r=W.KVPV_BOT_MANAGER?.acquire?.('ui','44-red-navigator.js',15000);
     if(r&&r.ok===false){S.leaseBlocked=true;S.uiLease=false;return false;}
@@ -131,6 +140,7 @@ __esmLocal11=hierarchyFor;
   }
 __esmLocal13=openRedPanel;
 
+/* ---- [4] tick / stop + KVPV_RED_NAVIGATOR ---- */
   function tick(){try{
 
     if(!S.enabled)return;if(!owned()){stop();return;}
