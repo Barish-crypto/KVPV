@@ -1030,25 +1030,6 @@ export function initialize(){
   }
   const farRingGoal=__captureESMFunction((()=>farStandoffOff()?FAR_MELEE_GOAL:farGoalForCurrent()),"farRingGoal");
 
-  // Trial range (06-range) defaults to 281/disabled and was only enabled by
-  // 09-modes handoff; entering a far ring through any other path left native
-  // isValidRange false at the 310 ring. Ensure 310 enabled on far-ring entry
-  // (throttled, only writes when the owner reports it off/short).
-  let trialRangeAt=0;
-  function ensureTrialRange(){
-    const now=nowMs();
-    if(now-trialRangeAt<5000)return;
-    trialRangeAt=now;
-    try{
-      const trial=__getKVPV7();
-      if(!trial?.enable||!trial?.setTrialRange)return;
-      const st=trial.status?.(false);
-      if(farStandoffOff())return;
-      const needed=farRingGoal()+TQ_CAST_BAND;
-      if(st?.enabled===true&&Number(st?.trialRange)>=needed)return;
-      trial.setTrialRange(needed);trial.enable(true);
-    }catch(_){}
-  }
   for(const key of ['goal','min','max','basicOnly']){let base=CFG[key];defineProp(CFG,key,{enumerable:true,configurable:true,get(){
 __esmLocal37=__captureESMMethod(this,"get","init");
 if(farRingBoss()&&key!=='basicOnly'){if(farStandoffOff()){if(key==='goal')return FAR_MELEE_GOAL;if(key==='min')return FAR_MELEE_MIN;if(key==='max')return FAR_MELEE_MAX;}if(key==='goal')return farGoalForCurrent();if(key==='min')return farRingMin();if(key==='max')return farRingMax();}const fixed=tqConfiguredGoal();if(fixed!==null&&key!=='basicOnly'){if(key==='goal')return fixed;if(key==='max')return fixed+10;return fixed===300?295:fixed>300?300:280;}if(tqDistanceOnly()){if(key==='goal')return farGoalForCurrent();if(key==='min')return farRingMin();if(key==='max')return farRingMax();}const p=scopedCombat();if(!p)return base;if(key==='basicOnly')return p.mode==='basic8001';if(key==='goal')return p.distance;if(key==='max')return p.distance+10;return p.distance===300?295:p.distance>300?300:280;},set(value){
@@ -4179,13 +4160,7 @@ __esmLocal181=bossRange;
 
   // Exact 310 must itself count as on the ring: the old d>CFG.min rejected
   // the goal when min=max=310. Float noise gets the same epsilon both sides.
-  // Far rings stand at exactly 310, but native path noise parks 0.5..1 unit off
-  // the waypoint. CFG.min=max=310 collapsed outside() to 310+-0.001, so a
-  // castable 310.6 was never "arrived" and kept re-arming radial recovery.
-  // Use the shared settle epsilon on far rings; ordinary maps keep the band.
-  function outside(d){return isFiniteNum(d)&&(farRingBoss()&&!farStandoffOff()
-    ?atFarGoal(d,farRingGoal())
-    :d>=CFG.min-TQ_GOAL_EPSILON&&d<=CFG.max+TQ_GOAL_EPSILON);}
+  function outside(d){return isFiniteNum(d)&&d>=CFG.min-TQ_GOAL_EPSILON&&d<=CFG.max+TQ_GOAL_EPSILON;}
   // The 310 standoff only exists on the three far rings. Every other map has
   // no ring: native range is the only authority. Enabling anyMap without this
   // walked the actor to 302 on normal maps, native range refused every cast, and
@@ -5995,7 +5970,6 @@ __esmLocal266=bind;
     // Scope probes every map source. Reuse one snapshot for this synchronous
     // tick instead of re-resolving the same physical map at every gate.
     const scope=scopeStatus();
-    if(isFarRingKind(farKindOf(scope)))ensureTrialRange();
     // Same snapshot drives the far-ring ask gap, so the timer check below no
     // longer runs its own six-probe status() on every tick.
     if(ST.timer!=null&&ST.scheduledScanMs!==effectiveScanMs(scope?.kind))restartScanTimer(scope?.kind);
@@ -6452,10 +6426,7 @@ __esmLocal266=bind;
 
       }
 
-      // Cast-band arrival is not standing arrival: if the actor is castable
-      // but off 310 by more than the settle epsilon, fall through to the
-      // standstill correction below while continuing to cast.
-      if(atPosition(r)&&!(tqStandStill()&&!atFarGoal(d,goal)&&!ringLatched(d,goal))){
+      if(atPosition(r)){
 
         // Arrival is measured from the moving Boss, not from path completion.
 
