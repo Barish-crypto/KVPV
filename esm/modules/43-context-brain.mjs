@@ -2194,6 +2194,17 @@ __esmLocal2=plan;
     for(const n of (Array.isArray(names)?names:names?[names]:[]))
       if(!out.includes(n))out.push(n);
     return out;}
+  // Build metadata maps every module file to its public globals. The panel
+  // used to add a FILE_<base> row whenever the global name did not literally
+  // contain the file name (KVPV_FAR_SCOPE vs 00-far-scope), so ~120 real
+  // modules showed a duplicate "chưa hỗ trợ" row. Read the metadata so a file
+  // covered by an existing global row adds no fallback row.
+  function modulePanelManifestApis(base){
+    try{const meta=typeof __KVPV_V1_BUILD!=='undefined'?__KVPV_V1_BUILD:null;
+      const rows=Array.isArray(meta?.modules)?meta.modules:[];
+      const row=rows.find(x=>x&&x.file===base+'.js');
+      return Array.isArray(row?.apis)?row.apis:[];}
+    catch(_){return [];}}
   function modulePanelFileForGlobal(name){const schema=W.__KVPV_CONTROL_SCHEMA||{};
     for(const file of Object.keys(schema)){const names=schema[file];
       if((Array.isArray(names)?names:[names]).includes(name))
@@ -2222,7 +2233,7 @@ __esmLocal2=plan;
     if(!name.startsWith('KVPV_'))continue;const mod=W[name];
     if(!mod||typeof mod!=='object')continue;
     out.push({name,locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:typeof mod.start!=='function'&&typeof mod.stop!=='function'});}}catch(_){}
-    for(const f of ALL_MODULE_FILES)if(!out.some(m=>m.name.includes(f)||m.name===MODULE_FILE_ALIAS[f]))out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});const rank=n=>/SMELT|DUNG/.test(n)?1:/EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:/TRIAL/.test(n)?6:/POPUP|CONFIRM/.test(n)?10:/COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:/DAILY|QUEST/.test(n)?30:/RED_DOT/.test(n)?35:/FARM|TRAIN/.test(n)?40:50;return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));}
+    for(const f of ALL_MODULE_FILES)if(!out.some(m=>m.name.includes(f)||m.name===MODULE_FILE_ALIAS[f]||modulePanelManifestApis(f).includes(m.name)||modulePanelGlobalsForFile(f).includes(m.name)))out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});const rank=n=>/SMELT|DUNG/.test(n)?1:/EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:/TRIAL/.test(n)?6:/POPUP|CONFIRM/.test(n)?10:/COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:/DAILY|QUEST/.test(n)?30:/RED_DOT/.test(n)?35:/FARM|TRAIN/.test(n)?40:50;return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));}
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
     try{let p=null;
       // FILE_<base> rows have no global of their own: drive the
@@ -2276,7 +2287,7 @@ __esmLocal2=plan;
       off:MODULE_PRESET_DAILY.filter(f=>f!=='04-engine'&&f!=='12-basic-outside'&&f!=='84-basic310-universal')}
   ];
   function modulePanelRowName(list,base){
-    const globals=modulePanelGlobalsForFile(base);
+    const globals=modulePanelGlobalsForFile(base).concat(modulePanelManifestApis(base));
     for(const m of list)if(m.name==='FILE_'+base||globals.includes(m.name))return m.name;
     for(const m of list){const b=modulePanelFileForGlobal(m.name);if(b===base)return m.name;}
     return 'FILE_'+base;}
@@ -2338,11 +2349,11 @@ __esmLocal2=plan;
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
         const box=W.document.createElement('input');box.type='checkbox';
         box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{const explicit=modulePanelExplicit(m.name);if(typeof explicit==='boolean')return explicit;try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();
-        box.disabled=false;
+        box.disabled=m.unsupported===true;
         box.addEventListener('change',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}const r=modulePanelToggle(m.name,box.checked);
           if(r&&typeof r.then==='function')r.then(render);});
         const label=W.document.createElement('span');
-        label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ)':'')
+        label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (nền · luôn chạy)':'')
           +(m.name==='KVPV_DEBUG_TOOLS'&&debugState.enabled?` (eruda:${debugState.eruda} chii:${debugState.chii}${debugState.error?' loi:'+debugState.error:''})`:'');
         row.append(box,label);list.append(row);
         if(m.name==='KVPV_DEBUG_TOOLS'){const u=W.document.createElement('input');
