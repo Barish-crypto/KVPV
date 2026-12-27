@@ -6349,7 +6349,7 @@ __esmLocal266=bind;
       // recovery against wave mobs, no second movement owner.
       if(stageWave&&isFarRingKind(farKindOf(scope))){
         if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
-        resetRingRecovery();ST.positioning=false;ST.moveGoal=null;
+        ST.positioning=false;ST.moveGoal=null;
         setReason('stage_wave_target');fastCast(r);return;
       }
 

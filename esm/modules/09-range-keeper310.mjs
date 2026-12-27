@@ -523,7 +523,7 @@ function noteRing(scope,d,goal,reason){
  if(!settled&&S.ringSettledKey===key)S.ringSettledKey='';
  if((!isEnter&&!isSettle)||now-numOf(S.ringLogAt||0)<5000)return;
  S.ringLogAt=now;
- S.lastRingLog={at:now,scope:kind,d:isFiniteNum(d)?roundNum(d*100)/100:null,goal,reason:isSettle?'ring_settled_305':reason};
+ S.lastRingLog={at:now,scope:kind,d:isFiniteNum(d)?roundNum(d*100)/100:null,goal,reason:isSettle?'ring_settled_310':reason};
  logConsole('[KVPV RING] scope='+kind+' d='+S.lastRingLog.d+' goal='+goal+' reason='+S.lastRingLog.reason);
 }
 function tick(){
@@ -784,7 +784,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
  if(lane?.forceClaim&&lane.forceClaim('09-range-keeper310',65,'movement')!==true){S.reason='movement_lane_wait';return;}
  S.lastWaypoint={x,y,at:nowMs(),from:{x:a.x,y:a.y},why:'ring_goal'};try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'09-range-keeper310',reason:'ring_goal',result:'moveTo'});}catch(_){}
  try{mover.moveTo(x,y);}finally{lane?.withdraw?.('09-range-keeper310','movement');}
- ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=nowMs();S.moves++;S.reason=(scope?.effectiveKind??scope?.kind)==='EXPEDITION'?'moving_to_expedition_cast_distance':(hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))?'moving_to_305':'moving_to_310');
+ ownPath={mover,target};S.ownMovePending=true;S.lastMoveAt=nowMs();S.moves++;S.reason=(scope?.effectiveKind??scope?.kind)==='EXPEDITION'?'moving_to_expedition_cast_distance':'moving_to_310';
  }catch(e){S.error=errStr(e);S.reason='error';releaseHook();stopOwnPath();
   S.errorStreak=(numOf(S.errorStreak)||0)+1;
   S.errorRetryAt=nowMs()+minNum(30000,1000*2**minNum(S.errorStreak-1,5));}
