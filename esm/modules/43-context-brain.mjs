@@ -2343,7 +2343,7 @@ __esmLocal2=plan;
     '11-auto-tianquan','22-confirm-popups','32-combat-stall','43-context-brain','50-companion-combat',
     '62-event-priority','72-desktop-control','79-mathan-rage','82-move-visual99','83-movement-observer',
     '90-self-invincibility','93-freeze-heal'];
-  const MODULE_PRESET_DAILY=['04-engine','01-red-dot-module','44-red-navigator','12-basic-outside',
+  const MODULE_PRESET_DAILY=['01-red-dot-module','44-red-navigator','12-basic-outside',
     '84-basic310-universal','16-phu-van-th','17-linh-lung-th','25-rune-boss','23-beast-island','24-summon-boss',
     '48-guild-boss','47-boss-team','46-team-coordinator','49-adventure','14-eight-floor','20-daily-trial',
     '99-z-pb-boss-daily','55-crystal-capture','58-idle-daily','56-free-treasure','57-free-daily-bag',
@@ -2361,13 +2361,13 @@ __esmLocal2=plan;
   const MODULE_PRESETS=[
     {id:'tq',label:'Chỉ Thiên Quan',focus:true,
       on:MODULE_PRESET_CORE,
-      off:MODULE_PRESET_DAILY.concat(MODULE_PRESET_EVENT,['12-basic-outside','84-basic310-universal','16-phu-van-th','17-linh-lung-th','25-rune-boss','62-resume-stage'])},
+      off:MODULE_PRESET_DAILY.concat(MODULE_PRESET_EVENT,['03-daily-core','04-engine','12-basic-outside','84-basic310-universal','16-phu-van-th','17-linh-lung-th','25-rune-boss','62-resume-stage'])},
     {id:'daily',label:'Hằng ngày',focus:false,
       on:MODULE_PRESET_CORE.concat(MODULE_PRESET_DAILY),
       off:MODULE_PRESET_EVENT},
     {id:'events',label:'Events',focus:false,
-      on:MODULE_PRESET_CORE.concat(MODULE_PRESET_EVENT,['04-engine','12-basic-outside','84-basic310-universal']),
-      off:MODULE_PRESET_DAILY.filter(f=>f!=='04-engine'&&f!=='12-basic-outside'&&f!=='84-basic310-universal')}
+      on:MODULE_PRESET_CORE.concat(MODULE_PRESET_EVENT,['12-basic-outside','84-basic310-universal']),
+      off:MODULE_PRESET_DAILY.filter(f=>f!=='12-basic-outside'&&f!=='84-basic310-universal')}
   ];
   function modulePanelRowName(list,base){
     const globals=modulePanelGlobalsForFile(base).concat(modulePanelManifestApis(base));
