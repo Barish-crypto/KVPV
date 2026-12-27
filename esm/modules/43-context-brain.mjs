@@ -2420,33 +2420,34 @@ __esmLocal2=plan;
     if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
     const btn=W.document.createElement('button');btn.id='kvpv-module-panel-btn';
     btn.textContent='⚙ Module';
-    btn.style.cssText='position:fixed;right:8px;top:8px;z-index:2147483646;padding:4px 8px;font-size:12px;opacity:.85;cursor:pointer';
+    btn.style.cssText='position:fixed;right:8px;top:8px;z-index:2147483646;padding:4px 8px;font:12px Arial,sans-serif;cursor:pointer;background:#fff;color:#1b1f24;border:1px solid #6b7280;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.25)';
     const panel=W.document.createElement('div');panel.id='kvpv-module-panel';
-    panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(20,20,20,.92);color:#eee;font-size:12px;padding:8px;border-radius:8px;display:none';
+    panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(255,255,255,.97);color:#1b1f24;font:12px Arial,sans-serif;padding:8px;border:1px solid #6b7280;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.35);color-scheme:light;display:none';
     const search=W.document.createElement('input');search.placeholder='Tìm module…';
-    search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
+    search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px;padding:3px 5px;background:#fff;color:#1b1f24;border:1px solid #9ca3af;border-radius:4px';
     const list=W.document.createElement('div');
     const bulk=W.document.createElement('div');
     bulk.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';
-    const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';
-    const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';
+    const panelBtnCss='padding:2px 6px;font:11px Arial,sans-serif;cursor:pointer;background:#eef2f7;color:#1b1f24;border:1px solid #9ca3af;border-radius:4px';
+    const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';bOn.style.cssText=panelBtnCss;
+    const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bOff.style.cssText=panelBtnCss;
     bulk.append(bOn,bOff);
     for(const preset of MODULE_PRESETS){
       const b=W.document.createElement('button');
-      b.textContent=preset.label;b.dataset.preset=preset.id;
+      b.textContent=preset.label;b.dataset.preset=preset.id;b.style.cssText=panelBtnCss;
       b.addEventListener('click',()=>{modulePanelApplyPreset(preset);render();});
       bulk.append(b);
     }
     const head=W.document.createElement('div');
     head.id='kvpv-module-panel-head';
-    head.style.cssText='margin-bottom:4px;color:#ffe9b0;word-break:break-all';
+    head.style.cssText='margin-bottom:4px;color:#7a4b00;word-break:break-all';
     const detailBtn=W.document.createElement('button');
     detailBtn.type='button';detailBtn.textContent='▸ chi tiết';
-    detailBtn.style.cssText='margin:0 0 6px;padding:1px 6px;font-size:11px;cursor:pointer';
+    detailBtn.style.cssText='margin:0 0 6px;'+panelBtnCss;
     const detail=W.document.createElement('pre');
     detail.id='kvpv-module-panel-detail';
     detail.style.cssText='display:none;margin:0 0 6px;padding:4px 6px;max-height:30vh;overflow:auto;'+
-      'background:rgba(0,0,0,.35);border-radius:6px;color:#bdbdbd;font-size:10px;line-height:1.35;'+
+      'background:#f3f4f6;border:1px solid #d1d5db;border-radius:6px;color:#374151;font-size:10px;line-height:1.35;'+
       'white-space:pre-wrap;word-break:break-all';
     detailBtn.addEventListener('click',()=>{
       const show=detail.style.display==='none';
@@ -2469,8 +2470,9 @@ __esmLocal2=plan;
     const render=()=>{head.textContent=tqPanelHead();if(detail.style.display!=='none')detail.textContent=tqStatusLine();list.textContent='';const q=String(search.value||'').toLowerCase();
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');
-        row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
+        row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0;color:#1b1f24';
         const box=W.document.createElement('input');box.type='checkbox';
+        box.style.cssText='accent-color:#2563eb;cursor:pointer';
         box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{const explicit=modulePanelExplicit(m.name);if(typeof explicit==='boolean')return explicit;try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();
         box.disabled=m.unsupported===true;
         box.addEventListener('change',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}const r=modulePanelToggle(m.name,box.checked);
@@ -2481,17 +2483,17 @@ __esmLocal2=plan;
         row.append(box,label);list.append(row);
         if(m.name==='KVPV_DEBUG_TOOLS'){const u=W.document.createElement('input');
           u.value=debugChiiUrl();u.placeholder='Chii target.js URL';
-          u.style.cssText='width:100%;box-sizing:border-box;margin:2px 0 6px';
+          u.style.cssText='width:100%;box-sizing:border-box;margin:2px 0 6px;padding:3px 5px;background:#fff;color:#1b1f24;border:1px solid #9ca3af;border-radius:4px';
           u.addEventListener('change',()=>{debugConfigure({chiiUrl:u.value});render();});
           list.append(u);
           if(debugState.enabled&&debugState.chii==='code_loaded_ws_unverified'){
             const hint=W.document.createElement('div');
-            hint.style.cssText='margin:0 0 6px;color:#ffb74d';
+            hint.style.cssText='margin:0 0 6px;color:#9a4d00';
             hint.textContent='Chii chưa nối (không thấy relay): chạy git pull trong thư mục repo extension, vào chrome://extensions kiểm tra extension KVPV có cảnh báo quyền mới hoặc lỗi đỏ không (chấp nhận quyền nếu có), bấm tải lại extension, tải lại tab game, rồi bật lại DEBUG_TOOLS. Cách khác: ổ khóa cạnh địa chỉ trang game → Quyền của trang web → Local Network Access → Cho phép.';
             list.append(hint);}
           if(debugState.enabled&&debugState.chii==='ws_failed'){
             const hint=W.document.createElement('div');
-            hint.style.cssText='margin:0 0 6px;color:#ffb74d';
+            hint.style.cssText='margin:0 0 6px;color:#9a4d00';
             hint.textContent='Chii relay không nối được server: kiểm tra npx chii đang chạy ở cổng 8080, rồi bỏ tick và tick lại DEBUG_TOOLS.';
             list.append(hint);}}}};
     search.addEventListener('input',render);
