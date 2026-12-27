@@ -136,7 +136,7 @@ const moveAttack=()=>W.KVPV_MOVE_ATTACK;
 prev?.stop?.();
 /* ---- [2] Cấu hình C + trạng thái S ---- */
 const C={distance:310,tolerance:2,farDistance:310,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
-const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,ringLatchTarget:null,ringLatchMap:null,ringLatchGoal:null,ringLatchAt:0,ringLatchHolds:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
+const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,ringLatchTarget:null,ringLatchMap:null,ringLatchGoal:null,ringLatchAt:0,ringLatchHolds:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null,bossHoldTarget:null,bossHoldScopeKey:'',blockedTargetClears:0,immediateRecoveries:0};
 const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
 function isKeeperKind(kind){return isFarKind(kind)||kind==='EXPEDITION'||kind==='ALL_BOSS';}
@@ -191,7 +191,7 @@ function holdDistance(scope,target,currentDistance){
 function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=errStr(e);}ownPath=null;S.ownMovePending=false;}
 // Intercept only native auto-approach toward the selected PvE target at the ring.
 // Preserve manual input and recovery movement; never fake movement or skill reach.
-let hook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecoveryHolds=0;
+let hook=null,targetHoldHook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecoveryHolds=0;
 // Read-only attribution: which guard branch ate native waypoints, so a
 // frozen-at-ring report names the blocker instead of a bare total.
 const blockedByReason={ring_recovery_waypoint_only:0,stand_still_scope:0,blocked_native_approach_for_close_skill:0};
@@ -202,12 +202,17 @@ const blockedByReason={ring_recovery_waypoint_only:0,stand_still_scope:0,blocked
 // while a path runs, and if it does not move for C.stallMs, drop the path so
 // the same tick can issue a fresh waypoint.
 const stall={at:0,x:null,y:null,retries:0,bestDistance:null,target:null};
-function releaseHook(){if(!hook)return;const h=hook;hook=null;
- // Chain removal splices this guard out even when another wrapper sits above
- // it; the old identity check silently left the guard installed forever.
- if(hookChain()?.remove?.(h.m,'moveTo','KVPV_RANGE_KEEP310'))return;
- if(h.m.moveTo!==h.fn)return;
- try{if(h.own)defineProp(h.m,'moveTo',h.own);else deleteProp(h.m,'moveTo');}catch(_){}
+function releaseHook(){
+ if(hook){const h=hook;hook=null;
+  // Chain removal splices this guard out even when another wrapper sits above
+  // it; the old identity check silently left the guard installed forever.
+  if(!hookChain()?.remove?.(h.m,'moveTo','KVPV_RANGE_KEEP310')&&h.m.moveTo===h.fn){
+   try{if(h.own)defineProp(h.m,'moveTo',h.own);else deleteProp(h.m,'moveTo');}catch(_){}}
+ }
+ if(targetHoldHook){const h=targetHoldHook;targetHoldHook=null;
+  if(!hookChain()?.remove?.(h.m,'selectTar','KVPV_RANGE_KEEP310')&&h.m.selectTar===h.fn){
+   try{if(h.own)defineProp(h.m,'selectTar',h.own);else deleteProp(h.m,'selectTar');}catch(_){}}
+ }
 }
 __esmLocal3=releaseHook;
 
@@ -276,6 +281,35 @@ function guardApproach(mover,role,target){
   defineProp(mover,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:legacy});hook={m:mover,own,fn:legacy,role,target};}catch(_){}
 }
 __esmLocal4=guardApproach;
+// Hold the acquired boss target: native selectTar(1,-1) (monster scan) and
+// selectTar(1,otherId) from other owners must not drop/switch a live eligible
+// boss while this keeper owns the far ring. Chest/gather (3), player (2) and
+// re-selection after boss death or wave/map handoff pass through untouched.
+function guardTargetHold(user){
+ if(!isFn(user?.selectTar)||!hookChain()?.install)return;
+ if(targetHoldHook?.m===user&&targetHoldHook.fn===user.selectTar)return;
+ const own=descOf(user,'selectTar'),native=user.selectTar;
+ if(own?.configurable===false||(isExtensible(user)===false&&!own))return;
+ const fn=__captureESMFunction((__esmLocal21=(function(next,...args){
+  const held=S.bossHoldTarget,scope=__getKVPV3()?.status?.();
+  if(held&&numOf(args[0])===1&&
+     S.bossHoldScopeKey===strRaw(scope?.current??'')+'/'+strRaw(scope?.floor??'')&&
+     targetEligible(scope,held)){
+   const id=numOf(args[1]),heldId=numOf(held?.property?.get?.('id')??held?.id);
+   if(id<0||(heldId>0&&id!==heldId)){
+    S.blockedTargetClears=(numOf(S.blockedTargetClears)||0)+1;
+    return undefined;
+   }
+  }
+  return next(...args);
+ })),"fn");
+ const token=hookChain()?.install?.(user,'selectTar','KVPV_RANGE_KEEP310',(next,self,args)=>fn(next,...args));
+ if(token){targetHoldHook={m:user,own,fn:user.selectTar};return;}
+ try{defineProp(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_RANGE_KEEP310'});
+  const legacy=function(...args){return fn((...a)=>applyFn(native,this,a),...args);};
+  defineProp(user,'selectTar',{configurable:true,writable:true,enumerable:!!own?.enumerable,value:legacy});
+  targetHoldHook={m:user,own,fn:legacy};}catch(_){}
+}
 
 // Native target reacquire. Two facts measured live over CDP (2026-12-09):
 //  - combat.testTarget() has NO distance condition, so setTarget(entity) sticks
@@ -606,6 +640,28 @@ function tick(){
   }
  }
  const targetOk=targetEligible(scope,target);
+ // Boss target acquired: hold it and move out to 310 on this same tick.
+ // recoverFarRing is 08's one-shot radial waypoint (90-priority movement
+ // claim + beginRingRecovery whitelist), so it bypasses the keeper's own
+ // 700ms off-band / 3000ms minMoveMs gates without adding a second sender.
+ const farKind=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));
+ if(farKind)guardTargetHold(combatIns());
+ if(targetOk&&farKind){
+  const holdKey=strRaw(scope?.current??'')+'/'+strRaw(scope?.floor??'');
+  if(S.bossHoldTarget!==target||S.bossHoldScopeKey!==holdKey){
+   S.bossHoldTarget=target;S.bossHoldScopeKey=holdKey;
+   const hb=pos(target),ha=pos(role);
+   if(ha&&hb){
+    const d0=hypotNum(ha.x-hb.x,ha.y-hb.y),hold0=holdDistance(scope,target,d0);
+    if(isFiniteNum(d0)&&isFiniteNum(hold0)&&!ringLatched(target,d0,hold0)&&
+       (d0<hold0-0.5||d0>hold0+7)){
+     try{W.KVPV_SKILL_PACKAGE_PLAYER?.recoverFarRing?.('boss_target_acquired');}catch(e){S.error=errStr(e);}
+     S.offBandSince=nowMs();S.lastMoveAt=nowMs();
+     S.immediateRecoveries=(numOf(S.immediateRecoveries)||0)+1;
+    }
+   }
+  }
+ }else{S.bossHoldTarget=null;S.bossHoldScopeKey='';}
  // Remember the live boss core here as well: the walk-in anchor must exist even
  // when 08's tick is skipped by the Singularity cast path (92).
  if(targetOk&&scope?.inside===true&&hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))){
