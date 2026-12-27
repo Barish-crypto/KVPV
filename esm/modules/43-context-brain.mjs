@@ -2306,15 +2306,20 @@ __esmLocal2=plan;
         modulePanelManifestApis(f).includes(m.name)||modulePanelGlobalsForFile(f).includes(m.name));
       if(!covered)out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});
     }
-    const rank=n=>
-      /SMELT|DUNG/.test(n)?1:
-      /EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:
-      /TRIAL/.test(n)?6:
-      /POPUP|CONFIRM/.test(n)?10:
-      /COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:
-      /DAILY|QUEST/.test(n)?30:
-      /RED_DOT/.test(n)?35:
-      /FARM|TRAIN/.test(n)?40:50;
+    const rank=n=>{
+      const s=n+' '+(MODULE_LABEL[n]||'');
+      if(/FAR_STANDOFF|đứng xa 310/.test(s))return 0;
+      if(/RANGE_KEEP|đứng vòng 310/.test(s))return 1;
+      if(/310/.test(s))return 2;
+      if(/SMELT|DUNG/.test(n))return 3;
+      if(/EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n))return 7;
+      if(/TRIAL/.test(n))return 8;
+      if(/POPUP|CONFIRM/.test(n))return 12;
+      if(/COMBAT|SKILL|CAST|RANGE|BASIC/.test(n))return 22;
+      if(/DAILY|QUEST/.test(n))return 32;
+      if(/RED_DOT/.test(n))return 37;
+      if(/FARM|TRAIN/.test(n))return 42;
+      return 52;};
     return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));
   }
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
