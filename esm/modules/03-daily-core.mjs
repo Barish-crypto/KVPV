@@ -3,6 +3,14 @@
  * Nếu KVPV_DAILY.config đã có thì return ngay để giữ job, ACK và pending của bản đang chạy.
  * Bản đang sống sau khi nạp đủ là 04-engine.js, vì engine gán lại KVPV_DAILY.
  * File này không tự bật timer nâng cấp cũ.
+ *
+ * MỤC LỤC (theo tên hàm, không phụ thuộc số dòng):
+ *   Tự Vượt ải (tv* / tuVuot*) · Vinh Dự (vinh*) · Tranh Bá Đỉnh Cao (dc*) · Tụ La (tuLa*)
+ *   Đạo Nguyên (dao*) · timeline/sự kiện (eventSchedule*) · Tiên Tôn trace (tienTon*)
+ *   Luyện đồ (smelt*) · Hồng Hoang (hong*) · Tiên Duyên (td925* / TienDuyen)
+ *   Thủy Tinh (crystal*) · Tổ đội/sao (team* / star*) · Ghép trang bị (compose*) · Tuyệt Học (tuyetHoc*)
+ *   Điều phối (begin/finish/enter, redDotDispatch, dispatch*, follow, tick, stop, reset)
+ *   remainingWork · status · API: KVPV_DAILY, KVPV_RED_DOT_TASKS, KVPV_TD925, KVPV_TULA27
  */
 import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_BOSS_TEAM as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_EXP_4ACC as __getKVPV4,getKVPV_GEAR36 as __getKVPV5,getKVPV_MAIN_SOLO as __getKVPV6,getKVPV_RED_DOT_MODULE as __getKVPV7,getKVPV_UPGRADES as __getKVPV11,getKVPV_V1 as __getKVPV12,getKVPV_V881 as __getKVPV13} from '../api.mjs';
 export function call_KVPV_DAILY_quickState(...args){const target=globalThis["KVPV_DAILY"];const fn=globalThis["KVPV_DAILY"]?.["quickState"];if(typeof fn!=='function')throw Error("KVPV_DAILY.quickState is not available");return Reflect.apply(fn,target,args);}
@@ -1010,6 +1018,7 @@ __esmLocal20=vnTime;
   
   
   // =============================================================
+  /* ---- Tự Vượt ải (tv* / tuVuot*) ---- */
   const tuVuot = {
     failures:0, rejected:0, stopped:false, reason:'',
     run:null, lastLevel:null, nextTryAt:0, totalWins:0,
@@ -1274,6 +1283,7 @@ __esmLocal32=tuVuotStatus;
   
   
   // =============================================================
+  /* ---- Vinh Dự giờ vàng (vinh*) ---- */
   let vinhDate='', vinhEnterAttempts=0, vinhLastRefresh=0, vinhLastTry=0;
   let vinhLastNotice='', vinhConfirmed=0, vinhReason='waiting_window';
   const vinhMinute=__captureESMFunction((__esmLocal33=(()=>{const c=vnClock();return c.h*60+c.min+c.sec/60;})),"vinhMinute");
@@ -1444,6 +1454,7 @@ __esmLocal41=followVinhDu;
   // configuration agrees with map/type and game opens its function.
   // Not Peak Duel tournament (panels 421/425, type32).
   // =============================================================
+  /* ---- Tranh Bá Đỉnh Cao (dc*) ---- */
   let dcDate='',dcTries=0,dcEntries=0,dcLastTry=0,dcLastAttack=0,dcLastNotice='',dcReason='waiting_window';
   
   
@@ -1699,6 +1710,7 @@ __esmLocal59=dinhCaoStatus;
   
   
   // =============================================================
+  /* ---- Tụ La 27 (tuLa*) ---- */
   let tuLaDate='',tuLaTries=0,tuLaLastEnter=0,tuLaLastNotice='',tuLaLastTarget=0;
   let tuLaJoined=0,tuLaLastClaimQuery=0,tuLaReason='waiting_window',tuLaDoneDay='';
   const tuLaClaims=new Map(); // id -> {status, at, note}; one RPC until server state changes
@@ -1954,6 +1966,7 @@ __esmLocal78=tuLaDiagnostics;
   
   
   // ==========================================================
+  /* ---- Đạo Nguyên (dao*) ---- */
   function daoWindow() {
     const c=vnClock();
     const minute=c.h*60+c.min;
@@ -2604,6 +2617,7 @@ __esmLocal116=__captureESMMethod(this,"status","init");
     {key:'holy', name:'Thánh Trang', event:5765, batchSize:15},
     {key:'pet', name:'Thần Thú', event:6297, batchSize:30}
   ];
+  /* ---- Luyện/ghép đồ 25 (smelt*) ---- */
   const smeltBackoff={equip:0,holy:0,pet:0};
   const smeltAck={equip:0,holy:0,pet:0};
   const smeltHandlers={};
@@ -2729,6 +2743,7 @@ __esmLocal129=smeltSkipTab;
   
   
   // ==========================================================
+  /* ---- Hồng Hoang (hong*) ---- */
   function hongMaps() {
     const table = _ft?._po?.ins?._gh;
     if (!table) return [];
@@ -3025,6 +3040,7 @@ __esmLocal143=td925Card;
   }
 __esmLocal144=td925Status;
 
+  /* ---- Tiên Duyên 925 (td925* / TienDuyen) ---- */
   function startTienDuyen(s) {
     if (!s) {
       if(td925.last==='Chưa chạy')td925.last='Chờ dữ liệu Tiên Duyên từ client';
@@ -3317,6 +3333,7 @@ __esmLocal146=followTienDuyen;
   
   
   
+  /* ---- Thủy Tinh (crystal*) ---- */
   function crystalData() {
     const m=_Ba?._n4t?._t4t?.ins;
     const rpc=_Ba?._n4t?._oun?.ins;
@@ -3622,6 +3639,7 @@ __esmLocal170=timedData;
 
 
   
+  /* ---- Tổ đội / sao (team* / star*) ---- */
   const team={mode:'idle',pending:null,nextList:0,readyAt:0,created:false,approved:false,handled:null,
     cloneAt:0,shareAt:0,firstAt:0,publicCount:0,cloneSeen:false,leaderConfirmed:false,
     cloneInvites:0,lastTeamId:null,notice:''};
@@ -3956,6 +3974,7 @@ __esmLocal194=followStar;
     blockedRecipes:new Map(), lastRecipe:0, lastReason:'',
     onAck:null
   };
+  /* ---- Ghép trang bị (compose*) ---- */
   function composeBag() {
     const b=_Ba?._Ic?._aQ?.ins;
     return !!b?.isBagInited &&
@@ -4159,6 +4178,7 @@ __esmLocal216=composePreview;
   // Server: TdKP; model up => TqNo => notify 5213.
   // Redpoint 19, chi chi tai nguyen 90530001 co san.
   // =============================================================
+  /* ---- Tuyệt Học (tuyetHoc*) ---- */
   const tuyetHocState={requests:0,success:0,failed:0,acks:0,last:'-',lastAt:0,watching:false,onAck:null};
   const tuyetHocModel=__captureESMFunction((__esmLocal218=(()=>_Ba?._Jtt?._ant?.ins)),"tuyetHocModel");
   const tuyetHocRpc=__captureESMFunction((__esmLocal219=(()=>_Ba?._Jtt?._unt?.ins)),"tuyetHocRpc");
@@ -4281,6 +4301,7 @@ __esmLocal227=tuyetHocStatus;
 
 
   let sceneLeaseClaimAt=0;
+  /* ---- Điều phối job: begin/finish/enter, redDot, dispatch, follow, tick ---- */
   function claimSceneLease(){
     // Daily/quest P1 must pull the bot off world-map training: farm
     // (12-basic-outside, rank 40) yields on a scene lease holder, but
@@ -5162,6 +5183,7 @@ __esmLocal256=follow;
   }
 __esmLocal267=updateFishTimer;
 
+  /* ---- Vòng lặp chính ---- */
   function tick() {
     if (!timer) return;
     const vnHour=Number(vnTime()?.hour);
@@ -5242,6 +5264,7 @@ __esmLocal271=reset;
   const unknownSince=new Map();
   const learnedDuration=new Map(); // EWMA ms + samples per job type, planner feed
   const successRate=new Map(); // EWMA ok-rate per job type, planner EV
+  /* ---- Còn việc gì + báo cáo ---- */
   function remainingWork(){
     const at=now(),items=[],seen=new Set();
     const clock=vnClock(),minute=clock.h*60+clock.min+clock.sec/60;

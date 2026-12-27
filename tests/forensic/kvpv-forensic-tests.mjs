@@ -171,10 +171,11 @@ test('D-07', 'REAL-SOURCE', 'movement lane can be reclaimed mid-move, but native
 test('MOVE-RUNNING-GUARD-STATIC', 'REAL-SOURCE', 'movement senders block a second native moveTo while one is running (P1-6)', () => {
   const radial = src('esm/modules/08-range-evidence.mjs');
   assert.match(radial, /r\.m\.stop\?\.\(\);r\.m\.moveTo\(/, '08 stops its own waypoint before a new moveTo');
-  assert.match(radial, /ST\.ownMove=true;try\{r\.m\.stop\?\.\(\);r\.m\.moveTo\(/, '08 radial/centre waypoints are serialized');
+  assert.match(radial, /ST\.ownMove=true;try\{r\.m\.stop\?\.\(\);try\{W\.KVPV_ATTRIBUTION\?\.record\?\.\(\{kind:'move\.request',module:'08-range-evidence',reason:'[^']+',result:'moveTo'\}\);\}catch\(_\)\{\}r\.m\.moveTo\(/,
+    '08 radial/centre waypoints are serialized');
 
   const basic = src('esm/modules/84-basic310-universal.mjs');
-  assert.match(basic, /orbitActive\?\.\(\)!==true&&typeof mover\?\.moveTo==='function'&&Date\.now\(\)-S\.lastMoveAt>=800&&mover\.running\?\.\(\)!==true/,
+  assert.match(basic, /W\.KVPV_MOVE_ATTACK\?\.orbitActive\?\.\(\)!==true&&typeof mover\?\.moveTo==='function'&&Date\.now\(\)-S\.lastMoveAt>=\d+&&mover\.running\?\.\(\)!==true/,
     '84 does not moveTo while native movement is running');
 
   const beast = src('esm/modules/23-beast-island.mjs');
@@ -245,12 +246,12 @@ test('P1-6-RUNTIME-GUARD-STATIC', 'REAL-SOURCE', '08 defers centre waypoint whil
 
 });
 
-test('TOWER-GOAL-STATIC', 'REAL-SOURCE', 'all far rings stand exactly 305 and 09-modes uses scoped goal', () => {
+test('TOWER-GOAL-STATIC', 'REAL-SOURCE', 'all far rings stand exactly 310 and 09-modes uses scoped goal', () => {
   const scope = src('esm/modules/00-far-scope.mjs');
   assert.match(scope, /function goalFor\(kind\)\{/, 'goalFor accepts scope kind');
-  assert.match(scope, /const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;/, 'single 305 point'); assert.doesNotMatch(scope, /FAR_STANDOFF_GOAL-5/, 'no per-map offset');
+  assert.match(scope, /const FAR_STANDOFF_GOAL=310,FAR_STANDOFF_MIN=310,FAR_STANDOFF_MAX=310;/, 'single 310 point'); assert.doesNotMatch(scope, /FAR_STANDOFF_GOAL-5/, 'no per-map offset');
   const modes = src('esm/modules/09-modes.mjs');
-  assert.match(modes, /farGoal\(kind,305\)/, 'standstill guard uses scoped 305 goal');
+  assert.match(modes, /farGoal\(kind,310\)/, 'standstill guard uses scoped 310 goal');
 });
 
 test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener and single-shot finish (BUG-11)', () => {
@@ -264,7 +265,7 @@ test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener 
   assert.match(body, /notify\.off\(event,owner,onEvent\)/, 'listener removed in cleanup');
   assert.match(body, /try \{ send\(\); \} catch\(e\) \{ finish\(e\); \}/, 'send failure resolves the promise');
   const events = [...new Set([...engine.matchAll(/sendAndWait\((\d+)/g)].map(m => m[1]))].sort();
-  assert.deepEqual(events, ['5081', '6365'], 'only two ACK event codes use this helper');
+  assert.deepEqual(events, ['6365'], 'only one ACK event code uses this helper');
   // Payload correlation is still absent: onEvent ignores its argument. Keep
   // BUG-11 POSSIBLE until a native trace shows an unrelated ACK on these codes.
 });

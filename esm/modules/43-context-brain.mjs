@@ -2,6 +2,14 @@
  * Chọn loại việc theo trạng thái gốc. activity() trả kind và direct.
  * Sai actor, halt, hoặc session không sẵn thì kind UNAVAILABLE.
  * Không tạo RPC mới, không click UI, không mua, không chat. Chỉ Tự Vượt và executor đã có được thực thi PvE.
+ *
+ * MỤC LỤC (đọc file theo thứ tự này):
+ *   1. Auto PvE + profile theo actor (autoPve, observeStageProgress, blankProfile...)
+ *   2. M1 State Analysis Engine (snapshot / analyse, read-only)
+ *   3. Bối cảnh + heartbeat + overlay far-ring (nút Thiên Quan / Linh Lung / Phù Văn)
+ *   4. M2 rule engine, M3 decision, M5 budget, M6 planner, M7 gate, M4 observation, M10 safety
+ *   5. Bảng ⚙ Module (bật/tắt, preset chế độ, lưu lựa chọn trong localStorage)
+ *   6. Debug tools (Eruda / Chii, mặc định tắt)
  */
 import {getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_RED_DOT_MODULE as __getKVPV4,getKVPV_V1 as __getKVPV5,getKVPV_WORLD_EYE as __getKVPV6} from '../api.mjs';
 export function call_KVPV_CONTEXT_BRAIN_activity(...args){const target=globalThis["KVPV_CONTEXT_BRAIN"];const fn=globalThis["KVPV_CONTEXT_BRAIN"]?.["activity"];if(typeof fn!=='function')throw Error("KVPV_CONTEXT_BRAIN.activity is not available");return Reflect.apply(fn,target,args);}
@@ -31,6 +39,7 @@ export function initialize(){
   const maxContexts=1000,maxActionsPerContext=30,maxProfileChars=2000000;
   const profileState={status:'not_loaded',error:'',recoveredFrom:'',errorAt:0};
   let savedProfile=null,profileLoaded=false;
+  /* ---- [1] Auto PvE controller + profile storage -------------------------- */
   const autoPve={enabled:false,timer:null,initTimer:null,initToken:0,startedAt:0,ownedStage:false,attempts:0,reason:'starting',lastError:''};
   const stageProgress={key:'',map:null,level:null,samples:0,lastChangeAt:0,completed:0,mapChanges:0};
 
@@ -1139,6 +1148,7 @@ __esmLocal1=activity;
   // own entry gates (Linh Lung power gate, Phù Văn next-floor cfg).
   // Manual-off, event hold, dead, user-UI and spend halts still apply in
   // the entry modules; this only lifts the quest-first wait.
+  /* ---- [3] Far-ring stack + manual overlay (Thiên Quan / Linh Lung / Phù Văn) ---- */
   function tuVuotStack(){
     try{
       const m=W._Ba?._Co?._Mo?.ins;
@@ -2180,6 +2190,7 @@ __esmLocal2=plan;
         analysisAgeMs:analyseCache.at?Math.max(0,Date.now()-analyseCache.at):null,
         constraintsKey:constraintCache.key||null};}})});
 
+  /* ---- [5] Module toggle panel (⚙ Module) --------------------------------- */
   // Module toggle panel (Abigail 2026-12-22): small top-right button opens
   // a searchable list of KVPV_* modules with start/stop; state persists in
   // localStorage and applies immediately. Safety modules stay locked on;
@@ -2241,18 +2252,71 @@ __esmLocal2=plan;
     for(const k of modulePanelLinkedKeys(name))
       if(typeof st[k]==='boolean')return st[k];
     return undefined;}
-  const ALL_MODULE_FILES=["00-account-policy", "00-boss-recovery", "00-boss-session", "00-bot-manager", "00-combat-metrics", "00-daily-clock", "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter", "00-preflight", "00-skill-async-observer", "00-skill-pacing", "00-spending-policy", "00-territory-loot", "00-thienquan-scope", "00-tq-basic-profile", "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core", "03-timeline", "04-engine", "05-event-manager", "06-range", "07-hitrun-compat", "07-tuyet-hoc", "08-range-evidence", "09-boss-unified", "09-combat-engine", "09-modes", "09-range-keeper310", "09-tq-ma-than", "10-experimental-boost", "11-auto-tianquan", "12-basic-outside", "13-transform-skills", "14-eight-floor", "15-honor-targets", "16-phu-van-th", "16-strongest-team", "17-linh-lung-th", "18-supervisors", "19-account-features", "20-daily-trial", "21-quick-use", "22-confirm-popups", "23-beast-island", "24-summon-boss", "25-rune-boss", "26-fabao-fast", "27-craft-low", "28-appearance-auto", "29-quest-goals", "30-tienvi-goals", "31-cuu-tieu-lenh", "31-four-async-scans", "31-map-task-radar", "31-skill-rewards", "32-combat-stall", "32-xa-menh-lv2-cd0", "33-progress-planner", "34-co-bao-native", "34-fabao-treasure", "35-equipment-treasure", "37-reborn-goals", "38-reborn-executors", "40-soul-stone-fast", "41-season-rewards", "42-world-eye", "43-context-brain", "44-red-navigator", "45-monster-plate", "46-team-coordinator", "47-boss-team", "48-guild-boss", "49-adventure", "50-companion-combat", "51-demon-king-recovery", "52-item-trace", "55-crystal-capture", "56-free-treasure", "57-free-daily-bag", "58-idle-daily", "59-road-cadence", "60-quiz-auto", "61-peak-chest", "62-event-priority", "62-resume-stage", "63-peak-completion", "64-eight-chest", "65-marry-arena", "66-pet-travel", "67-login-streak", "68-festival-free", "69-marry-rewards", "70-four-worship", "71-kiem-khieu-basic", "71-kiem-khieu", "72-bag-open-session", "72-desktop-control", "73-frame-click", "74-tien-ton-native-auto", "75-dragon-boat-auto", "79-honghoang-map-ready", "79-mathan-rage", "80-diet-tho-hao-auto", "82-move-visual99", "83-movement-observer", "84-basic310-universal", "85-le-hoi-khu-thu-boss", "86-dinh-cao-basic-combo", "86-tien-duyen-dai-chien", "86-xianfu-tasks", "87-crossserver-achievements", "88-lilian-team-rewards", "89-free-daily-sign", "90-self-invincibility", "91-free-tq-rewards", "93-freeze-heal", "99-manual-entry", "99-z-pb-boss-daily"];
+  const ALL_MODULE_FILES=[
+    "00-account-policy", "00-boss-recovery", "00-boss-session", "00-bot-manager", "00-combat-metrics", "00-daily-clock",
+    "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter",
+    "00-preflight", "00-skill-async-observer", "00-skill-pacing", "00-spending-policy", "00-territory-loot", "00-thienquan-scope",
+    "00-tq-basic-profile", "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core",
+    "03-timeline", "04-engine", "05-event-manager", "06-range", "07-hitrun-compat", "07-tuyet-hoc",
+    "08-range-evidence", "09-boss-unified", "09-combat-engine", "09-modes", "09-range-keeper310", "09-tq-ma-than",
+    "10-experimental-boost", "11-auto-tianquan", "12-basic-outside", "13-transform-skills", "14-eight-floor", "15-honor-targets",
+    "16-phu-van-th", "16-strongest-team", "17-linh-lung-th", "18-supervisors", "19-account-features", "20-daily-trial",
+    "21-quick-use", "22-confirm-popups", "23-beast-island", "24-summon-boss", "25-rune-boss", "26-fabao-fast",
+    "27-craft-low", "28-appearance-auto", "29-quest-goals", "30-tienvi-goals", "31-cuu-tieu-lenh", "31-four-async-scans",
+    "31-map-task-radar", "31-skill-rewards", "32-combat-stall", "32-xa-menh-lv2-cd0", "33-progress-planner", "34-co-bao-native",
+    "34-fabao-treasure", "35-equipment-treasure", "37-reborn-goals", "38-reborn-executors", "40-soul-stone-fast", "41-season-rewards",
+    "42-world-eye", "43-context-brain", "44-red-navigator", "45-monster-plate", "46-team-coordinator", "47-boss-team",
+    "48-guild-boss", "49-adventure", "50-companion-combat", "51-demon-king-recovery", "52-item-trace", "55-crystal-capture",
+    "56-free-treasure", "57-free-daily-bag", "58-idle-daily", "59-road-cadence", "60-quiz-auto", "61-peak-chest",
+    "62-event-priority", "62-resume-stage", "63-peak-completion", "64-eight-chest", "65-marry-arena", "66-pet-travel",
+    "67-login-streak", "68-festival-free", "69-marry-rewards", "70-four-worship", "71-kiem-khieu-basic", "71-kiem-khieu",
+    "72-bag-open-session", "72-desktop-control", "73-frame-click", "74-tien-ton-native-auto", "75-dragon-boat-auto", "79-honghoang-map-ready",
+    "79-mathan-rage", "80-diet-tho-hao-auto", "82-move-visual99", "83-movement-observer", "84-basic310-universal", "85-le-hoi-khu-thu-boss",
+    "86-dinh-cao-basic-combo", "86-tien-duyen-dai-chien", "86-xianfu-tasks", "87-crossserver-achievements", "88-lilian-team-rewards", "89-free-daily-sign",
+    "90-self-invincibility", "91-free-tq-rewards", "93-freeze-heal", "99-manual-entry", "99-z-pb-boss-daily"
+  ];
   // Range modules live under globals whose names do not contain the
   // file name, so the FILE_ fallback duplicated them as unsupported
   // rows and Abigail read that as 'range 300-310 deleted' (live
   // 2026-12-26 09:27). Alias file->global, dedupe, label the ring.
   const MODULE_FILE_ALIAS={'09-range-keeper310':'KVPV_RANGE_KEEP310','84-basic310-universal':'KVPV_BASIC310_UNIVERSAL'};
-  const MODULE_LABEL={'KVPV_RANGE_KEEP310':'Đứng vòng 310 (TQ/Linh Lung/Phù Văn · map thường 310)','KVPV_BASIC310_UNIVERSAL':'Đánh vòng 310 (map thường)','KVPV_TQ_AUTO_CONTROL':'Tự động Thiên Quan (vào ải + Tự Vượt)','KVPV_TQ_FOCUS':'Chỉ tập trung Thiên Quan (tạm dừng Linh Lung/Phù Văn)','KVPV_COMPANION_COMBAT':'Đồng hành: Tuyệt Học ưu tiên → 5 skill 8001-8005','KVPV_SKILL_PACKAGE':'Gói skill người chơi (cast đứng yên)','KVPV_FAR_STANDOFF':'Khoảng đứng xa 310 (TQ/Linh Lung/Phù Văn)','KVPV_EVENT_PRIORITY':'Ưu tiên sự kiện (event hold)'};
-  function modulePanelList(){const out=[];try{for(const name of Object.keys(W).sort()){
-    if(!name.startsWith('KVPV_'))continue;const mod=W[name];
-    if(!mod||typeof mod!=='object')continue;
-    out.push({name,locked:modulePanelLocked(name),manual:modulePanelManual(name),unsupported:typeof mod.start!=='function'&&typeof mod.stop!=='function'});}}catch(_){}
-    for(const f of ALL_MODULE_FILES)if(!out.some(m=>m.name.includes(f)||m.name===MODULE_FILE_ALIAS[f]||modulePanelManifestApis(f).includes(m.name)||modulePanelGlobalsForFile(f).includes(m.name)))out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});const rank=n=>/SMELT|DUNG/.test(n)?1:/EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:/TRIAL/.test(n)?6:/POPUP|CONFIRM/.test(n)?10:/COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:/DAILY|QUEST/.test(n)?30:/RED_DOT/.test(n)?35:/FARM|TRAIN/.test(n)?40:50;return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));}
+  const MODULE_LABEL={
+    KVPV_RANGE_KEEP310:'Đứng vòng 310 (TQ/Linh Lung/Phù Văn · map thường 310)',
+    KVPV_BASIC310_UNIVERSAL:'Đánh vòng 310 (map thường)',
+    KVPV_TQ_AUTO_CONTROL:'Tự động Thiên Quan (vào ải + Tự Vượt)',
+    KVPV_TQ_FOCUS:'Chỉ tập trung Thiên Quan (tạm dừng Linh Lung/Phù Văn)',
+    KVPV_COMPANION_COMBAT:'Đồng hành: Tuyệt Học ưu tiên → 5 skill 8001-8005',
+    KVPV_SKILL_PACKAGE:'Gói skill người chơi (cast đứng yên)',
+    KVPV_FAR_STANDOFF:'Khoảng đứng xa 310 (TQ/Linh Lung/Phù Văn)',
+    KVPV_EVENT_PRIORITY:'Ưu tiên sự kiện (event hold)'
+  };
+  function modulePanelList(){
+    const out=[];
+    try{
+      for(const name of Object.keys(W).sort()){
+        if(!name.startsWith('KVPV_'))continue;
+        const mod=W[name];
+        if(!mod||typeof mod!=='object')continue;
+        out.push({name,locked:modulePanelLocked(name),manual:modulePanelManual(name),
+          unsupported:typeof mod.start!=='function'&&typeof mod.stop!=='function'});
+      }
+    }catch(_){}
+    for(const f of ALL_MODULE_FILES){
+      const covered=out.some(m=>m.name.includes(f)||m.name===MODULE_FILE_ALIAS[f]||
+        modulePanelManifestApis(f).includes(m.name)||modulePanelGlobalsForFile(f).includes(m.name));
+      if(!covered)out.push({name:'FILE_'+f,locked:false,manual:false,unsupported:true});
+    }
+    const rank=n=>
+      /SMELT|DUNG/.test(n)?1:
+      /EVENT|BOSS|TQ|TIEN|HONG|TU_LA/.test(n)?5:
+      /TRIAL/.test(n)?6:
+      /POPUP|CONFIRM/.test(n)?10:
+      /COMBAT|SKILL|CAST|RANGE|BASIC/.test(n)?20:
+      /DAILY|QUEST/.test(n)?30:
+      /RED_DOT/.test(n)?35:
+      /FARM|TRAIN/.test(n)?40:50;
+    return out.sort((a,b)=>rank(a.name)-rank(b.name)||a.name.localeCompare(b.name));
+  }
   function modulePanelToggle(name,on){if(modulePanelLocked(name)||modulePanelManual(name))return false;
     try{let p=null;
       // FILE_<base> rows have no global of their own: drive the
@@ -2361,7 +2425,47 @@ __esmLocal2=plan;
     panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(20,20,20,.92);color:#eee;font-size:12px;padding:8px;border-radius:8px;display:none';
     const search=W.document.createElement('input');search.placeholder='Tìm module…';
     search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
-    const list=W.document.createElement('div');const bulk=W.document.createElement('div');bulk.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);for(const preset of MODULE_PRESETS){const b=W.document.createElement('button');b.textContent=preset.label;b.dataset.preset=preset.id;b.addEventListener('click',()=>{modulePanelApplyPreset(preset);render();});bulk.append(b);}const head=W.document.createElement('div');head.id='kvpv-module-panel-head';head.style.cssText='margin-bottom:4px;color:#ffe9b0;word-break:break-all';const detailBtn=W.document.createElement('button');detailBtn.type='button';detailBtn.textContent='▸ chi tiết';detailBtn.style.cssText='margin:0 0 6px;padding:1px 6px;font-size:11px;cursor:pointer';const detail=W.document.createElement('pre');detail.id='kvpv-module-panel-detail';detail.style.cssText='display:none;margin:0 0 6px;padding:4px 6px;max-height:30vh;overflow:auto;background:rgba(0,0,0,.35);border-radius:6px;color:#bdbdbd;font-size:10px;line-height:1.35;white-space:pre-wrap;word-break:break-all';detailBtn.addEventListener('click',()=>{const show=detail.style.display==='none';detail.style.display=show?'block':'none';detailBtn.textContent=show?'▾ chi tiết':'▸ chi tiết';if(show){detail.textContent=tqStatusLine();}});panel.append(head,detailBtn,detail,search,bulk,list);bOn.addEventListener('click',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);render();});
+    const list=W.document.createElement('div');
+    const bulk=W.document.createElement('div');
+    bulk.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';
+    const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';
+    const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';
+    bulk.append(bOn,bOff);
+    for(const preset of MODULE_PRESETS){
+      const b=W.document.createElement('button');
+      b.textContent=preset.label;b.dataset.preset=preset.id;
+      b.addEventListener('click',()=>{modulePanelApplyPreset(preset);render();});
+      bulk.append(b);
+    }
+    const head=W.document.createElement('div');
+    head.id='kvpv-module-panel-head';
+    head.style.cssText='margin-bottom:4px;color:#ffe9b0;word-break:break-all';
+    const detailBtn=W.document.createElement('button');
+    detailBtn.type='button';detailBtn.textContent='▸ chi tiết';
+    detailBtn.style.cssText='margin:0 0 6px;padding:1px 6px;font-size:11px;cursor:pointer';
+    const detail=W.document.createElement('pre');
+    detail.id='kvpv-module-panel-detail';
+    detail.style.cssText='display:none;margin:0 0 6px;padding:4px 6px;max-height:30vh;overflow:auto;'+
+      'background:rgba(0,0,0,.35);border-radius:6px;color:#bdbdbd;font-size:10px;line-height:1.35;'+
+      'white-space:pre-wrap;word-break:break-all';
+    detailBtn.addEventListener('click',()=>{
+      const show=detail.style.display==='none';
+      detail.style.display=show?'block':'none';
+      detailBtn.textContent=show?'▾ chi tiết':'▸ chi tiết';
+      if(show){detail.textContent=tqStatusLine();}
+    });
+    panel.append(head,detailBtn,detail,search,bulk,list);
+    const clearMode=()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}};
+    bOn.addEventListener('click',()=>{
+      clearMode();
+      for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);
+      render();
+    });
+    bOff.addEventListener('click',()=>{
+      clearMode();
+      for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);
+      render();
+    });
     const render=()=>{head.textContent=tqPanelHead();if(detail.style.display!=='none')detail.textContent=tqStatusLine();list.textContent='';const q=String(search.value||'').toLowerCase();
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');
@@ -2413,6 +2517,7 @@ __esmLocal2=plan;
   // points it at the configured chii server (localStorage
   // kvpv_debug_chii_url, default http://127.0.0.1:8080/target.js) for
   // its websocket. See docs/debug-tools.md.
+  /* ---- [6] Debug tools (Eruda / Chii) ------------------------------------- */
   const debugState={enabled:false,eruda:'off',chii:'off',error:''};
   let debugGen=0;
   const DEBUG_ERUDA_SRC='https://cdn.jsdelivr.net/npm/eruda@3.4.3/eruda.js';

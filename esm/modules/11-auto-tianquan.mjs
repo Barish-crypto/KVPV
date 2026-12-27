@@ -3,6 +3,15 @@
  * Cấu hình skill gom về kiểu Phù Văn: scan 1 ms, animation basic 99, interleaved theo scope, burst tắt.
  * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 310, heal=false.
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
+ *
+ * MỤC LỤC:
+ *   1. Hằng số, trạng thái autoVuot, timer
+ *   2. Cổng vào ải: stageWave, tqBossProof, verifiedInsideTQ, userUiBlockReason, stageGate
+ *   3. Tự Vượt: pressStageAuto, tqStallWatch, maintainStageAuto
+ *   4. Helper vào ải: map / socket / entryState / repeat / panel / noteInsideFlip
+ *   5. Vào tay: manualPressRejected, manualExitFirst, enterFromCommon
+ *   6. Vòng lặp autoVuotTick
+ *   7. API công khai KVPV_TQ_AUTO_CONTROL + tự bật lại sau lần dừng nội bộ
  */
 import {getKVPV_MODE as __getKVPV2,getKVPV_V1 as __getKVPV9} from '../api.mjs';
 import {TU_VUOT_WAVE_GATE,TU_VUOT_SETTLE_MS,tuVuotWaveReady,tuVuotSettleElapsed,tuVuotSettleClear} from './03-daily-core.mjs';
@@ -19,6 +28,7 @@ export function initialize(){
   const old=globalThis.KVPV_TQ_AUTO_CONTROL;try{old?.stop?.();}catch(e){try{globalThis.KVPV_INIT_ERRORS['11-auto-tianquan.js:oldStop']=String(e?.message??e);}catch(_){}}
 /* Tian Quan automation is installed only through the local desktop control. */
 (__captureESMFunction((__esmLocal0=(() => {
+  /* ---- [1] Hằng số, trạng thái autoVuot, timer ---- */
   const W=window;
   const STAGE_KIND='THIEN'+'_QUAN';
   const FAR_SCOPES=Object.freeze([STAGE_KIND,'LINH'+'_LUNG','PHU'+'_VAN']);
@@ -78,15 +88,27 @@ export function initialize(){
   const TQ_AUTO_LATCH_MS=20000;
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
-  const autoVuot={pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
-    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualEntryBackoffUntil:0,manualDirectNext:false,manualChallengeNext:false,manualDirectTried:false,manualDirectEntries:0,manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
+  const autoVuot={
+    pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
+    manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualEntryBackoffUntil:0,
+    manualDirectNext:false,manualChallengeNext:false,manualDirectTried:false,manualDirectEntries:0,
+    manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',
+    manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,
+    manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,
+    manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},
+    manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
     entryArmed:false,commonExit:{since:0,lastAt:0,count:0,verifyAt:0,exitMap:'',recoverKey:'',recovers:0},
     // Loop bookkeeping: one "stage" per completed-and-empty stage identity, one
     // "exit" per real departure from a TQ instance, one "enter" per accepted
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
-    loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,pendingEntryMap:0,pendingEntryKind:'',entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},flip:{last:null,times:[],until:0,trips:0},
-    autoLatch:{key:'',since:0,at:0,clears:0},tqStall:{key:'',bestHp:null,progressAt:0,at:0,recovers:0,softAt:0,castRecovers:0},maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}};
+    loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,pendingEntryMap:0,
+      pendingEntryKind:'',entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},
+    flip:{last:null,times:[],until:0,trips:0},
+    autoLatch:{key:'',since:0,at:0,clears:0},
+    tqStall:{key:'',bestHp:null,progressAt:0,at:0,recovers:0,softAt:0,castRecovers:0},
+    maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}
+  };
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
     if(!m)return {m:null,wave:NaN,needed:NaN};
@@ -140,6 +162,7 @@ export function initialize(){
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return 'waiting_user_or_revive';
     return null;
   }
+  /* ---- [2] Cổng vào ải: proof, quyền vào, stage gate ---- */
   function stageGate(leaseOwner,settle=false,entry=false,scope=W.KVPV_FAR_SCOPE?.status?.()){
     const {m,wave,needed}=stageWave();
     if(!m){autoVuot.lastReason='no_stage_model';return null;}
@@ -282,6 +305,7 @@ export function initialize(){
   // target/wave/level change. 30s none => clear native auto latch (unblocks
   // frozen exit/re-press) + native re-select target, repeat per 30s window.
   // Boss HP really dropping resets the clock and is never interrupted.
+  /* ---- [3] Tự Vượt: bấm auto, canh kẹt, giữ auto cuối ải ---- */
   function tqStallWatch(scope,m,alive,user){
     if(alive<=0){autoVuot.tqStall.key='';autoVuot.tqStall.progressAt=0;return false;}
     const now=Date.now(),target=user?.target;
@@ -410,6 +434,7 @@ export function initialize(){
   // Manual TQ force therefore exits to the common scene first (native
   // checkEnterScene(0) in 02-scene stays final authority), then presses
   // in the same manualForce window. Bounded: 3 exits, 10s verify each.
+  /* ---- [4] Helper vào ải: map / socket / entryState / panel ---- */
   function foreignInstance(){
     const scene=W._Ba?._$a?._yo?.ins;
     return scene?.isInMission===true||
@@ -579,6 +604,7 @@ export function initialize(){
   // press (native challenge refused silently in an instance).
   // Retry exit-first in the same window, bound by the 3-press
   // attempt count; give up loudly with the condition named.
+  /* ---- [5] Vào tay: từ chối bấm, exit-first, vào từ map thường ---- */
   function manualPressRejected(cond){
     // Preserve the named reject cond: exit-first/direct routing in
     // the same tick overwrites lastReason/lastDeny, and the live
@@ -722,6 +748,7 @@ export function initialize(){
       autoVuot.manualLastDeny=autoVuot.lastReason;return;}
     autoVuot.manualDirectNext=false;autoVuot.manualDirectTried=true;
     autoVuot.manualRetryExitFirst=true;}
+  // Thoát instance lạ trước khi vào Thiên Quan (exit-first) rồi bấm vào ải.
   function manualExitFirst(scope){
     // Live 2026-12-26 07:14: click on the Vua Server village map
     // (common-looking, non-mission) pressed challenge, server refused
@@ -922,6 +949,7 @@ export function initialize(){
     return true;
   }
 
+  // Vào Thiên Quan từ map thường (cổng chờ đủ 3 stack, chống lặp map).
   function enterFromCommon(scope){
     const manualForce=Date.now()<autoVuot.manualForceUntil&&!verifiedInsideTQ(scope);
     if((scope?.inside===true||FAR_SCOPES.includes(String(scope?.kind??'')))&&!manualForce)return false;
@@ -1104,6 +1132,7 @@ export function initialize(){
     autoVuot.loop.enters++;setEntryPending(scope,'challenge');autoVuot.loop.lastAt=Date.now();
     return true;
   }
+  /* ---- [6] Vòng lặp autoVuotTick ---- */
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
     publishManualForce();closeNativeTqPanel();
     autoVuot.lastReason='idle';autoVuot.ready=false;
@@ -1510,6 +1539,7 @@ export function initialize(){
     const gate=stageGate('tq-auto-vuot',true,false,scope);
     if(gate)pressStageAuto(gate.m,gate.scene,'pressed','pressed');
   }
+  /* ---- [7] API công khai KVPV_TQ_AUTO_CONTROL + tự bật lại ---- */
   const control=Object.freeze({
     start(options={}){
       requested=true;armTimer();

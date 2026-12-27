@@ -332,7 +332,9 @@ test('08/50 contextDiag + last-cast stamps, no cast/gate change markers', () => 
 test('43 context block reads no heavy status; monitor/popup render context', () => {
   const s43 = read('esm/modules/43-context-brain.mjs');
   const block = s43.slice(s43.indexOf('Context awareness'), s43.indexOf('M2 Unified'));
-  assert.ok(!block.includes('KVPV_RED_DOT_MODULE?.status'), 'no heavy red-dot status');
+  // statusLite (cheap, bounded) is allowed; only the heavy full status() is banned.
+  assert.ok(!block.includes('KVPV_RED_DOT_MODULE?.status?.('), 'no heavy red-dot status');
+  assert.ok(!block.includes('KVPV_RED_DOT_MODULE?.status()'), 'no heavy red-dot status');
   assert.ok(!block.includes('KVPV_SKILL_PACKAGE_PLAYER?.status'), 'diag only, no 08 status');
   assert.ok(!block.includes('KVPV_COMPANION_COMBAT?.status'), 'diag only, no 50 status');
   assert.match(s43, /try\{heartbeatSample\(\);\}catch\(_\)\{\}/);

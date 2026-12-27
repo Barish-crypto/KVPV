@@ -17,9 +17,11 @@ test('module toggle panel pins', () => {
   assert.match(src, /kvpv_module_panel_v1/);
   assert.match(src, /e\.key==='F9'/);
   assert.match(src, /unsupported/);
-  assert.match(src, /box\.disabled=false/);
+  assert.match(src, /box\.disabled=m\.unsupported===true/);
   assert.match(src, /bấm overlay/);
-  assert.doesNotMatch(src, /MODULE_PRESETS/);
+  // Abigail 2026-12-27: presets Chỉ Thiên Quan / Hằng ngày / Events were requested
+  // for the panel; safety modules still cannot be killed by a preset (CORE stays on).
+  assert.match(src, /const MODULE_PRESETS=\[/);
   assert.doesNotMatch(src, /MODULE_CATALOG/);
   assert.doesNotMatch(src, /TQ_ONLY_ON/);
   // Abigail 2026-12-26 supersedes lane11 audit: explicit UI off

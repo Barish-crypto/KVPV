@@ -26,6 +26,11 @@
  * Debug: KVPV_SKILL_PACKAGE_PLAYER.status(false) -> lastReason, castBlock, fastCasts,
  *   centreTap, positioning, lastBossPos.
  * Read order: tick() -> eligible() -> fastCast() -> centreTapTick().
+ * Mục lục theo tên hàm (không phụ thuộc số dòng):
+ *   [1] helper runtime nhỏ   [2] hàm thuần xuất khẩu   [3] CFG & hằng số vòng 310
+ *   [4] ST (trạng thái)      [5] hook native bind/unbind [6] stallWatchdog
+ *   [7] tick                 [8] status/statusImpl     [9] recoverFarRing/centreTapTick/stop
+ *   [10] API KVPV_SKILL_PACKAGE_PLAYER
  */
 import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_COMBAT_METRICS as __getKVPV2,getKVPV_DESKTOP_CONTROL as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_RANGE281 as __getKVPV7,getKVPV_SKILL_PACING as __getKVPV9,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV10,getKVPV_TQ112 as __getKVPV11,getKVPV_TQ113 as __getKVPV12,getKVPV_TQ_BASIC_PROFILE as __getKVPV15,getKVPV_TQ_POSITION_ONLY as __getKVPV16,getKVPV_TQ_SCOPE as __getKVPV17,getKVPV_TQ_SINGLE_STRONGEST_TH as __getKVPV18,getKVPV_TRANSFORM10 as __getKVPV19,getKVPV_V1 as __getKVPV20} from '../api.mjs';
 
@@ -47,6 +52,7 @@ globalThis.KVPV_SKILL_CATALOG=SKILL_CATALOG_API;
 // 30s boss burst: reorder only already-ready, variety-safe active rows by the
 // client's direct damage multiplier. The native selector still validates range,
 // target and cooldown; this never calls a proc row or rewrites a cooldown.
+/* ---- [1] Helper runtime nhỏ (tránh cấp phát trong hot path) ---- */
 function rankMapOf(order){const rank=newMap();
   if(isArr(order))for(let index=0;index<lenOf(order);index++){
     const n=numOf(order[index]);if(!hasIn(rank,n))setIn(rank,n,index);}
@@ -90,6 +96,7 @@ function isSafeInt(v){return Number.isSafeInteger(v);}
 function newMap(v){return new Map(v);}
 function newSet(v){return new Set(v);}
 function freezeObj(v){return Object.freeze(v);}
+/* ---- [2] Hàm thuần xuất khẩu (boss burst order) ---- */
 export function bossBurstActiveOrder(ids,order,damageOf){
   const rank=rankMapOf(order);
   const unique=[],seen=newSet();
@@ -821,6 +828,7 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
+  /* ---- [3] Cấu hình & hằng số vòng 310 ---- */
   const CFG={min:310,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:10,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // Abigail order 2026-12-16: all three far-ring scopes stand at exactly
   // 310. goal=min=max=310; this triple is only the standalone fallback for
@@ -1075,6 +1083,7 @@ __esmLocal43=setScanInterval;
   // KVPV_MODE.stop() -> Skill Package.stop() -> KVPV_MODE.stop() is a legitimate
   // hook-release chain; latch it so it cannot recurse.
   let thStopping=false;
+  /* ---- [4] Trạng thái controller (ST) ---- */
   const ST={running:false,mode:'OFF',s:null,c:null,target:null,targetOcc:null,targetLostAt:0,targetGraceHits:0,graceStreak:0,graceReacquireAt:0,graceReacquires:0,owner:{},lastMove:0,
 
     timer:null,lastTickAt:null,timerRepairs:0,casts:[],proofs:newMap(),evidence:newMap(),stats:newMap(),seen:newSet(),blocked:0,skillWaits:0,
@@ -5234,6 +5243,7 @@ __esmLocal247=listen;
 __esmLocal257=selectBasic;
 
 
+  /* ---- [5] Hook native: bind / unbind ---- */
   function bind(r){__getKVPV1()?.release?.();if(ST.s?.obj===r.s&&ST.c?.obj===r.c&&r.s?._f7t===ST.s.fn&&r.c?.combat===ST.c.fn){ST.hookForeignSince=0;return true;}
 
     if(ST.s?.obj===r.s&&ST.c?.obj===r.c){
@@ -5775,6 +5785,7 @@ __esmLocal266=bind;
   // stallRetryMs so it can never fight the controller every tick, and it keeps
   // every hard gate: manual entry, event hold, hidden tab, dead actor, halted,
   // non-FIGHT phase, native target validity.
+  /* ---- [6] Canh kẹt cast (stall watchdog) ---- */
   function stallWatchdog(r,scope){
     const now=nowMs();
     const ms=maxNum(300,numOr(CFG.stallMs,1500));
@@ -5958,6 +5969,7 @@ __esmLocal266=bind;
   W.KVPV_CAST_STALL_BOT={status:castStallBotStatus,trigger:(reason='manual')=>{const delegated=botManager()?.delegate?.('cast-stall',{kind:'cast-stall.recover',reason});return delegated?.ok===true?delegated:handleCastStallBot({kind:'recover',reason});}};
   try{botManager()?.register?.({id:'cast-stall-bot',role:'cast-stall',owns:['cast-stall.detect','cast-stall.recover','cast-stall.status'],capacity:1,minIntervalMs:1500,handle:handleCastStallBot});}catch(_){}
 
+  /* ---- [7] Vòng chính: tick ---- */
   function tick(){if(!ST.running)return;
     // Bounded error backoff: a persistently throwing tick must not
     // rethrow at scan cadence (~10ms) forever; escalate 1s->30s cap.
@@ -6760,6 +6772,7 @@ __esmLocal294=skillNames;
   }
 __esmLocal299=status;
 
+  /* ---- [8] Báo cáo & chẩn đoán (status) ---- */
   function statusImpl(show=false){const occ=stageOcc(),ready=skillNames(true),proved=[],confirmedOver300=[];
     for(const x of ready)if(verified(occ,x.id)){const row=mergeObj(x,{confirmations:proofsSize(occ,x.id)});
       pushTo(proved,row);if(supportedDistance(occ,x.id)>300)pushTo(confirmedOver300,row);}
@@ -6963,6 +6976,7 @@ __esmLocal317=repairPolling;
   // off-band, and fires a cast when already on the band. This is a recovery
   // of the normal paths, not a bypass: actor/death/UI/event/manual/target
   // gates still apply and native cooldown/range remain authoritative.
+  /* ---- [9] Hồi vòng / centre tap / stop ---- */
   function recoverFarRing(reason=''){
     const scope=scopeStatus();
     if(!scope||scope.inside!==true||!isFarRingKind(strRaw(scope.kind??'')))
@@ -7777,6 +7791,7 @@ __esmLocal386=setTianQuanTuyetHoc;
 
   function confirmedSkillCount(){let n=0;const occ=stageOcc();
     for(const x of skillNames())if(verified(occ,x.id))n++;return n;}
+  /* ---- [10] API công khai ---- */
   const api={configureCombo,comboStatus,configureTowerJump,towerJumpStatus,configureCloakIllusion,cloakIllusionStatus,configureNativeCooldown,nativeCooldownStatus,configureDamageFirst,damageFirstStatus,setLocalLogAutoClear,tianQuan4100Diagnosis,setTianQuanTuyetHocVisualSpeed,setTianQuanBasicVisualSpeed,setTianQuanVisualSpeed,setTianQuanTuyetHoc,setTianQuanTHPace,setFarAskGap,setTuyetHocPriority,setTowerBasicFirst,setHitRotate,setCooldownForce,setBasicRetry,setTargetGrace,setBasicBias,setBasicFair,setAskDedupe,setBasicNativeOrder,hpGateDecide,hpGateConfig,setTianQuanMpackExtras,setTianQuanFiveBasics,setBasicAnimationSpeed,atTqGoal:tqAtGoal,atTqCast:tqCastBand,isBasicOnly:__captureESMFunction((__esmLocal393=(()=>tqFive?.active()?(basicSolo4100Active()||!tqFive.allowsTuyetHoc()):CFG.basicOnly)),"isBasicOnly"),releaseOutsideScope,setClientPace,setScanInterval,setConfirmedTailCut,setAfterTHWait,setBasicPace,setInterleaved,setBurst,performance,dps,bossInfo,skill1008Info,version:'1.0.0',start,stop,status,contextDiag,report,statusLite:()=>({running:ST.running,enabled:ST.running,reason:ST.lastReason||null,lastReason:ST.lastReason||null,castBlock:ST.castBlock||null,blockedBy:ST.blockedBy||null,
       // Package-drift fields (50-companion-combat checks every 2s): reading
       // them must not build the full status telemetry tree.
