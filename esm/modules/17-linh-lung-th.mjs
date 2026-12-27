@@ -3,7 +3,7 @@
  * start(options) bắt buộc có KVPV_LINHLUNG922, gọi armTianQuan() rồi tower.start(options). Thiếu bộ vượt thì ném "Thiếu bộ vượt Linh Lung Tháp".
  * stop() tắt cờ, dừng KVPV_LINHLUNG922 và syncMap.
  * status báo scope, tower và Skill Package. Không có chế độ chờ hồi máu.
- * Khối thứ hai, nếu Skill Package đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 305.
+ * Khối thứ hai, nếu Skill Package đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 310.
  * Hai chỗ khác có thể gọi start khi daily đang rảnh trên map thường: 29-quest-goals.js khi nhiệm vụ chính là tầng Linh Lung, và 33-progress-planner.js khi thiếu nguyên liệu Pháp Bảo.
  * Policy (Abigail, 2026-12-17): 17 ON only arms combat while already inside Linh Lung;
  * auto-entry (replay/challenge/revisit) goes only through the 04 power gate
@@ -92,7 +92,7 @@ export function initialize(){
       if(focusOff())return;
       if(focusPaused){focusPaused=false;enabled=true;}
       // Focus off used to skip the one-shot profile block entirely. Reapply the
-      // verified 305 interleaved profile when Linh Lung becomes available again.
+      // verified 310 interleaved profile when Linh Lung becomes available again.
       applyProfile();
     };
     focusHook.__kvpvLinhLung=true;for(let i=hooks.length-1;i>=0;i--)if(hooks[i]?.__kvpvLinhLung)hooks.splice(i,1);if(hooks.indexOf(focusHook)<0)hooks.push(focusHook); // lane11 r19
@@ -106,7 +106,7 @@ export function initialize(){
   }
   function focusOff(){return W.KVPV_TQ_FOCUS?.blocks?.('LINH'+'_LUNG')===true;}
   function farStandoffGoal(){
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.('LINH'+'_LUNG')??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.('LINH'+'_LUNG')??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
   }
   function applyProfile(){
     if(focusOff()||!__getKVPV4())return true;

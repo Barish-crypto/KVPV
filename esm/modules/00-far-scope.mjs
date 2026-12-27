@@ -139,7 +139,7 @@ __esmLocal1=genericBoss;
 
     // A stopped/pending tower state clears the floor hints while the actor is
     // still physically inside the tower scene. Fall back to the authoritative
-    // floor config so scope/kind and the 305 ring never collapse to OUTSIDE.
+    // floor config so scope/kind and the 310 ring never collapse to OUTSIDE.
     if(floor===null&&current>0&&(mission||!common)){
       const max=Number(ins?.maxLv);
       const upper=Number.isSafeInteger(max)&&max>0?Math.min(max,500):Math.min(500,hintMax);
@@ -313,7 +313,7 @@ __esmLocal5=truTien;
 
     // Physical map wins over module state. The TQ focus pause switches
     // KVPV_LINHLUNG_TH.enabled off, but the actor can still walk into Linh
-    // Lung; hiding the scope there disabled standstill and the 305 ring.
+    // Lung; hiding the scope there disabled standstill and the 310 ring.
     if(ll.inside)return {...ll,kind:TOWER_KIND};
 
     // Off map 2201 rune() can neither be inside nor physically live, so
@@ -365,13 +365,13 @@ __esmLocal5=truTien;
     // Nothing resolved. Report which far-ring map is physically live so callers
     // can tell a normal map from a far-ring map whose sub-conditions failed for
     // one tick. Without it anyMap treated a Phu Van scope flicker as a normal
-    // map: the actor was dragged out of the 305 ring, could not get back,
+    // map: the actor was dragged out of the 310 ring, could not get back,
     // and every cast was refused with blockedBy.positioning.
     // Physical TQ hint needs TQ-specific proof, not mission+stage boss occ
     // alone: 00-thienquan-scope rejects that pair at a full curWare stack on a
     // common map (live map 1002 entry path: mission:true, stageBossMatches:true,
     // proof:null, curWare 3/3). The old predicate still published
-    // physical=THIEN_QUAN there, so 08 ran ring_recovery_to_goal to 305 on the
+    // physical=THIEN_QUAN there, so 08 ran ring_recovery_to_goal to 310 on the
     // outside hub map. Keep only accepted proof / entry press provenance /
     // recent proof gap / sticky inside as the one-tick flicker fallback.
     const tqPhysicalProof=st?.proof!=null||st?.entryProvenance===true||
@@ -548,13 +548,13 @@ __esmLocal11=expeditionFinalBoss;
     return 250;
   }
 
-  // Abigail order 2026-12-16: Thien Quan, Linh Lung and Phu Van stand at
-  // 305 only. This is one point, not a 305..310 band: goal=min=max=305 and
+  // Abigail order 2026-12-16 (updated 2026-12-27 to 310): Thien Quan, Linh
+  // Lung and Phu Van stand at 310 only. One point, not a range band: goal=min=max=310 and
   // every far-ring controller resolves it from here. Movement controllers
   // may use a 0.5 arrival epsilon (float/path noise), but their waypoint
-  // radius is always exactly 305. The short melee band (240) remains only
+  // radius is always exactly 310. The short melee band (240) remains only
   // as an explicit opt-in: KVPV_FAR_STANDOFF.configure({enabled:false}).
-  const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;
+  const FAR_STANDOFF_GOAL=310,FAR_STANDOFF_MIN=310,FAR_STANDOFF_MAX=310;
   const FAR_SETTLE_EPSILON=0.5;
   // Abigail 2026-12-26: move once out to the ring, then stand and cast.
   // Latch after arriving within 10 of goal; re-move only on large drift
@@ -618,7 +618,7 @@ __esmLocal11=expeditionFinalBoss;
     status(){return {enabled:TQ_FOCUS.enabled===true,nightAuto:TQ_FOCUS.nightAuto===true,nightWindow:nightTqOnly(),linhLung:TQ_FOCUS.linhLung===true,
       phuVan:TQ_FOCUS.phuVan===true,blocked:{linhLung:focusBlocks(TOWER_KIND),phuVan:focusBlocks(RUNE_KIND)}};}
   });
-  // One goal for every far-ring controller: exactly 305 on all three maps.
+  // One goal for every far-ring controller: exactly 310 on all three maps.
   // The scope argument is accepted for callers that already know their kind;
   // it must never reintroduce a per-map offset. Melee opt-in is the only
   // override.
@@ -640,17 +640,17 @@ __esmLocal11=expeditionFinalBoss;
     inLatchBand(d,kind){const g=this.goalFor(kind);return Number.isFinite(Number(d))&&Number(d)>=g-FAR_LATCH_IN&&Number(d)<=g+FAR_LATCH_OUT;},
     goalFor,
     configure(config={}){
-      // Validate everything before mutating: {enabled:false,goal:310}
+      // Validate everything before mutating: {enabled:false,goal:305}
       // used to throw after already switching every controller to melee.
       if(config.enabled!==undefined&&typeof config.enabled!=='boolean')
         throw Error('Far standoff enabled must be boolean');
-      // The 305 point is not runtime-tunable: an old profile/console call
-      // asking for 310 or a band must fail loudly instead of silently moving
-      // only some controllers. Repeating 305 is a harmless no-op.
+      // The 310 point is not runtime-tunable: an old profile/console call
+      // asking for 305 or a band must fail loudly instead of silently moving
+      // only some controllers. Repeating 310 is a harmless no-op.
       if(config.goal!==undefined||config.min!==undefined||config.max!==undefined){
         const g=Number(config.goal??FAR_STANDOFF_GOAL),mn=Number(config.min??FAR_STANDOFF_MIN),mx=Number(config.max??FAR_STANDOFF_MAX);
         if(g!==FAR_STANDOFF_GOAL||mn!==FAR_STANDOFF_MIN||mx!==FAR_STANDOFF_MAX)
-          throw Error('Far standoff is fixed at 305 for Thien Quan/Linh Lung/Phu Van');
+          throw Error('Far standoff is fixed at 310 for Thien Quan/Linh Lung/Phu Van');
       }
       if(config.enabled!==undefined){W.__KVPV_FAR_STANDOFF_OFF=config.enabled!==true;farState.standoffOff=W.__KVPV_FAR_STANDOFF_OFF;}
       return this.status();

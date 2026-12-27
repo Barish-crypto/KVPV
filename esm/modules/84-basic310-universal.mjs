@@ -71,9 +71,9 @@ __esmLocal7=installCrystalGuard;
 
 function priority(){
  if(__getKVPV4()?.manual===true||__getKVPV5()?.hold?.()||__getKVPV2()?.priority?.())return 'priority_owner';
- // Far rings have their own 305 caster and stand-still controller. The
+ // Far rings have their own 310 caster and stand-still controller. The
  // generic 310 sender must not claim the player lane in a gap where mode is
- // briefly OFF or scope flickers, or it will move the actor off 305.
+ // briefly OFF or scope flickers, or it will move the actor off 310.
  const far=W.KVPV_FAR_SCOPE?.status?.();
  if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.physical??''))||(far?.inside===true&&['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.kind??''))))return 'far_ring_owner';
  const q=__getKVPV3()?.quickState?.();
@@ -163,7 +163,7 @@ function tick(){try{
  if(!ringLatched&&Math.abs(d-310)>10&&!(W.KVPV_MOVE_ATTACK?.standStill?.()===true&&d>=295)){
   const standStill=W.KVPV_MOVE_ATTACK?.standStill?.()===true;
   // Thiên Quan stand-still policy: never issue a recovery moveTo here.
-  // Live 2026-12-23: keeper holds exactly 305 (d=304) but this controller
+  // Live 2026-12-23: keeper holds exactly 310 (d=304) but this controller
   // demanded 310±5, so stand-still returned forever and basic cast stood
   // 315s. At/near the far ring, fall through and cast in place; only a
   // genuinely close position (<295) waits for the keeper to pull out.

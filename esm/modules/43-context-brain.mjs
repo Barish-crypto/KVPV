@@ -576,7 +576,7 @@ __esmLocal1=activity;
    * module đã maintain (contextDiag nhẹ của 08/50) + snapshot() cache 250 ms;
    * không gọi status() nặng (08/50/red-dot) trong đường này. Nguồn nào không
    * đọc được thì null + missing[] kèm lý do, dòng đọc hiện "? (lý do)" —
-   * không bao giờ đoán (không mặc định vòng 305, không mặc định OUTSIDE).
+   * không bao giờ đoán (không mặc định vòng 310, không mặc định OUTSIDE).
    * Heartbeat lấy mẫu trong autoPveTick sẵn có, tiết chế 5 s, ring 60,
    * console.info khi signature đổi hoặc mỗi 30 s. Tắt: contextEngine.enabled
    * (toàn bộ) hoặc heartbeat.setEnabled(false) (chỉ lấy mẫu/log).
@@ -1127,7 +1127,7 @@ __esmLocal1=activity;
     return value;
   }
   // Stack trigger (Abigail, 2026-12-20): "đủ 3 stack thì bấm tự vượt cho
-  // nó vào map thiên quan, đứng xa boss 305 khoảng cách để cast; Linh
+  // nó vào map thiên quan, đứng xa boss 310 khoảng cách để cast; Linh
   // lung, phù văn tương tự". The Thiên Kiếp stack is the stage model's
   // curWare (client _Eit() challenges only at curWare === cfg[2]); once
   // it reaches 3 (or the stage's own smaller needed) the far rings open
@@ -1165,7 +1165,7 @@ __esmLocal1=activity;
   // ở góc trên màn hình. Linh Lung / Phù Văn KHÔNG tự động bật: chỉ khi
   // bấm nút overlay mới vào train (vượt quest-first, đúng map đó thôi);
   // quest clear / đủ 3 stack không còn tự mở hai map này. Thiên Quan giữ
-  // nguyên: không cần click, đủ 3 stack tự bấm Tự Vượt, trong map 305.
+  // nguyên: không cần click, đủ 3 stack tự bấm Tự Vượt, trong map 310.
   // Click lại nút đang active = tắt phiên train tay.
   // Live 2026-12-25 18:55: clicking Phu Van reset Linh Lung to
   // "bam train" and vice versa -- one shared session made the two
@@ -1198,7 +1198,7 @@ __esmLocal1=activity;
   }
   const overlay={root:null,timer:null,buttons:{}};
   // Verified inside: scope claim plus scope.current agreeing with the
-  // live map id. Live 2026-12-26 07:01 overlay read "trong map 305" on
+  // live map id. Live 2026-12-26 07:01 overlay read "trong map 310" on
   // the Vua Server generic boss map; the context label already required
   // this agreement (2026-12-20 map-default fix) but overlay/gate did
   // not, so a stale/misclassified scope latched the label and blocked
@@ -1209,7 +1209,7 @@ __esmLocal1=activity;
     if(!FAR_KINDS.includes(kind))return null;
     const live=finiteOrNull(W._C?._Mn?._Cn?.currentID);
     if(scope.current&&live&&scope.current!==live)return null;
-    // Live 2026-12-26 07:32: overlay read "trong map 305" on the lava
+    // Live 2026-12-26 07:32: overlay read "trong map 310" on the lava
     // boss map again -- this check never looked at proof, so a sticky
     // or unproven inside claim latched the label. TQ inside needs
     // current non-sticky proof, same as 11 verifiedInsideTQ.
@@ -1271,11 +1271,11 @@ __esmLocal1=activity;
     if(kind==='THIEN'+'_QUAN'){
       const s=st.stack;
       return 'Thiên Quan '+(s?Math.min(s.wave,s.gate)+'/'+s.gate+' stack':'…')+
-        (inside?' · trong map 305':s?.ready?' · Tự Vượt!':' · tự vượt khi đủ 3')+
+        (inside?' · trong map 310':s?.ready?' · Tự Vượt!':' · tự vượt khi đủ 3')+
         (inside?'':tqOverlayReason());
     }
     const name=kind==='LINH'+'_LUNG'?'Linh Lung':'Phù Văn';
-    return name+(inside?' · đang train 305':st.kinds.includes(kind)?' · đang vào… (bấm tắt)':' · bấm train');
+    return name+(inside?' · đang train 310':st.kinds.includes(kind)?' · đang vào… (bấm tắt)':' · bấm train');
   }
   function overlayTick(){
     try{
@@ -1295,7 +1295,7 @@ __esmLocal1=activity;
             try{ev?.stopPropagation?.();}catch(_){}
             if(kind==='THIEN'+'_QUAN'){
               // Thiên Quan: click chỉ bật lại bộ tự vượt; vào map vẫn chờ
-              // đủ 3 stack, trong map keeper giữ vòng 305.
+              // đủ 3 stack, trong map keeper giữ vòng 310.
               try{W.KVPV_TQ_AUTO_CONTROL?.start?.({manual:true});}catch(_){}
             }else requestFarRing(kind);
             overlayTick();
@@ -2217,7 +2217,7 @@ __esmLocal2=plan;
   // rows and Abigail read that as 'range 300-310 deleted' (live
   // 2026-12-26 09:27). Alias file->global, dedupe, label the ring.
   const MODULE_FILE_ALIAS={'09-range-keeper310':'KVPV_RANGE_KEEP310','84-basic310-universal':'KVPV_BASIC310_UNIVERSAL'};
-  const MODULE_LABEL={'KVPV_RANGE_KEEP310':'RANGE_KEEP310 (09-range-keeper310 · vòng 305 TQ/Linh Lung/Phù Văn · 310 map thường)','KVPV_BASIC310_UNIVERSAL':'BASIC310_UNIVERSAL (84-basic310-universal · đánh vòng 310)'};
+  const MODULE_LABEL={'KVPV_RANGE_KEEP310':'RANGE_KEEP310 (09-range-keeper310 · vòng 310 TQ/Linh Lung/Phù Văn · 310 map thường)','KVPV_BASIC310_UNIVERSAL':'BASIC310_UNIVERSAL (84-basic310-universal · đánh vòng 310)'};
   function modulePanelList(){const out=[];try{for(const name of Object.keys(W).sort()){
     if(!name.startsWith('KVPV_'))continue;const mod=W[name];
     if(!mod||typeof mod!=='object')continue;

@@ -552,14 +552,14 @@ export function initialize(){
        S.dailyJob=null;}
      if(cur&&!S.dailyJob)S.dailyJob={id:cur.id,since:nowMs};
    }catch(_){}
-   // Position learning (vòng 12): mỗi nhịp, vòng đứng (305/310/lệch)
+   // Position learning (vòng 12): mỗi nhịp, vòng đứng (310/lệch)
    // nhận reward = -%HP mất trong nhịp (server hp qua keeper status).
    // Keeper vẫn chủ vị trí; lõi chỉ học để đề xuất sau khi có số.
    let positionLearned=0;
    try{const k=W.KVPV_RANGE_KEEP310?.statusLite?.()??W.KVPV_RANGE_KEEP310?.status?.();
      const hp=Number(k?.hpPct),dist=Number(k?.distance);
      if(k&&Number.isFinite(hp)&&Number.isFinite(dist)&&k.scope&&k.scope!=='OUTSIDE'){
-       const arm=Math.abs(dist-305)<=2?'ring305':Math.abs(dist-310)<=2?'ring310':'offband';
+       const arm=Math.abs(dist-310)<=2?'ring310':'offband';
        if(S.posPrev&&S.posPrev.arm===arm&&S.posPrev.scope===k.scope){
          const reward=Math.max(-100,Math.min(0,-(S.posPrev.hp-hp)));
          if(observe({domain:'position',context:String(k.scope),arm,reward,confirmed:true}).ok)positionLearned++;}

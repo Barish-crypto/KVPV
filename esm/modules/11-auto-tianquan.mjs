@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Tự đưa nhân vật vào thế đánh Thiên Quan.
  * Cấu hình skill gom về kiểu Phù Văn: scan 1 ms, animation basic 99, interleaved theo scope, burst tắt.
- * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 305, heal=false.
+ * Vẫn giữ cổng desktop control và KVPV_TQ_POSITION_ONLY: đứng 310, heal=false.
  * Bộ theo dõi map quyết định lúc thật sự start. Không tự bịa đường vào ải.
  */
 import {getKVPV_MODE as __getKVPV2,getKVPV_V1 as __getKVPV9} from '../api.mjs';
@@ -25,7 +25,7 @@ export function initialize(){
   // One goal source (00-far-scope) with a raw-flag fallback for standalone
   // runs. No scope argument: all three far rings stand at the same distance.
   function farStandoffGoal(kind=STAGE_KIND){
-    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
+    return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
   }
   W.KVPV_TQ_SINGLE_STRONGEST_TH=true;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,get distance(){return farStandoffGoal();},heal:false});
@@ -275,7 +275,7 @@ export function initialize(){
   // monsters are alive: arm it below the final wave, rewrite it exactly once
   // per level|wave at equality after the settle, direct-challenge if the
   // counter somehow overshot needed (setter equality can never fire then).
-  // Live 2026-12-22 18:37 VN: inside TQ, boss 100%, overlay ring 305, do.
+  // Live 2026-12-22 18:37 VN: inside TQ, boss 100%, overlay ring 310, do.
   // maintainStageAuto returns true while monsters alive, so the no-target
   // latch clear below it in the tick was unreachable and farm-stall 30s in
   // far ring is soft-heal only. Watch real progress here: target HP drop,
@@ -1624,7 +1624,7 @@ export function initialize(){
         lastReason:autoVuot.lastReason,reason:autoVuot.lastReason,
         diagnosis:autoVuot.loop.entryBackoffUntil>Date.now()?'đang chờ hết backoff vào ải sau lần vào không xác nhận':
           autoVuot.loop.pendingEntryAt?'đã xin vào ải, đang chờ xác nhận đã vào':
-          autoVuot.loop.wasInside?'đang trong ải, đứng vòng 305 đánh boss'+(autoVuot.loop.scopeChanges?' (đã đổi tháp '+autoVuot.loop.scopeChanges+' lần)':''):
+          autoVuot.loop.wasInside?'đang trong ải, đứng vòng 310 đánh boss'+(autoVuot.loop.scopeChanges?' (đã đổi tháp '+autoVuot.loop.scopeChanges+' lần)':''):
           questFirstDeferred?'đang nhường quest/daily, xong việc sẽ vào ải':'đang chờ vào ải'};
     },
     statusLite(){return {requested,ready:autoVuot.ready,lastReason:autoVuot.lastReason};}

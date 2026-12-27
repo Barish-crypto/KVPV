@@ -92,7 +92,7 @@ export function initialize(){
     let stageBossMatches=target?.isValid!==false&&
       Number(targetProp?.get?.('type'))===1&&expectedOcc>0&&targetOcc===expectedOcc;
     // Tìm boss ải trên sân khi combat.target rỗng hoặc đang chỉ quái wave, để
-    // vòng 305 không bị thả khi boss thật còn sống. Chỉ quét trong ngữ cảnh
+    // vòng 310 không bị thả khi boss thật còn sống. Chỉ quét trong ngữ cảnh
     // mission/type-35: ngoài đó bằng chứng boss không nuôi cổng inside nào,
     // mà quét getRoles mỗi 25ms trên map thường là chi phí thuần.
     if(!stageBossMatches&&expectedOcc>0&&(mission||type===35)&&
@@ -133,7 +133,7 @@ export function initialize(){
     // the native mission flag can remain true after returning to town.
     //
     // Live 2026-12-26 07:01 VN: overlay "Thien Quan 3/3 stack - trong map
-    // 305" while the actor was on the Vua Server sea boss map fighting a
+    // 310" while the actor was on the Vua Server sea boss map fighting a
     // generic boss, and clicking the overlay was a no-op. Root: structural
     // proof (observedStageMap = any type-35 scene-35 map entered directly,
     // or mission+type1) classified ANY generic boss/mission map as Thien
@@ -156,7 +156,7 @@ export function initialize(){
     // never at full stack where generic stages reuse the occ.
     const stageCycle=current>=2990&&current<=2999;
     // Live 2026-12-26 10:14 Abigail: "thay khong, no dien dao qua lai
-    // kia" -- overlay flipped Tu Vuot <-> trong map 305 and the scene
+    // kia" -- overlay flipped Tu Vuot <-> trong map 310 and the scene
     // flipped with it. Root: entryProvenance fired on the SAME map the
     // press was sent from (pending + mission + stage-cycle + repeat
     // intoSce=2011 while standing on generic 2994), latched

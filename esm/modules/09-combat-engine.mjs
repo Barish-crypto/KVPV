@@ -117,10 +117,10 @@ export function initialize(){
  // cooldown still decide whether any of these skills may actually be offered.
  const confirmedRanged=newSet(activeIds);
  const rangedKinds=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN','EXPEDITION']);
- // Cast acceptance is wider than standing settle: goal is exactly 305 and
+ // Cast acceptance is wider than standing settle: goal is exactly 310 and
  // movement corrects beyond 0.5, while casts may continue at 300..310 during
  // that correction instead of freezing.
- const ringGoal=305,ringTolerance=5,moveFactor=5;
+ const ringGoal=310,ringTolerance=5,moveFactor=5;
  function ringGoalFor(kind){
   const explicit=farGoalRaw(kind);
   return isFiniteNum(explicit)&&explicit>0?explicit:ringGoal;
@@ -140,7 +140,7 @@ export function initialize(){
   const a=position(actorRole===undefined?components().a:actorRole),b=position(target);
   if(!scope?.inside||!a||!b)return {needed:true,ok:false,distance:null};
   const distance=distXY(a.x,a.y,b.x,b.y);
-  // Holy proc approach is ordinary-map only; far rings stay at 305.
+  // Holy proc approach is ordinary-map only; far rings stay at 310.
   const tagGoal=kind!=='EXPEDITION'?NaN:numOf(comboPolicy()?.holyProcTagGoal?.(distance));
   let goal=isFiniteNum(tagGoal)&&tagGoal>0?tagGoal:ringGoalFor(kind);
   if(kind==='EXPEDITION'&&!isFiniteNum(tagGoal)){

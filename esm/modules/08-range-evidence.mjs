@@ -14,7 +14,7 @@
  * bản cũ bỏ hẳn nên mỗi trận bắn ~8 tuyệt học/giây và client giật. Hạ `burstThGapMs` nếu máy còn theo kịp.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
- * Owns: bộ Skill Package — sweep/cast skill, giữ vòng 305, centre-tap sau khi boss
+ * Owns: bộ Skill Package — sweep/cast skill, giữ vòng 310, centre-tap sau khi boss
  *   chết và centre-probe khi native client chưa phát hiện boss.
  * Never: không RPC, không sửa cooldown native. Probe chỉ chiếm lane movement;
  *   nó KHÔNG select target, KHÔNG cast, KHÔNG đổi cooldown. Cast đi qua claim
@@ -821,29 +821,29 @@ export function initialize(){
   // 1ms scan and interleaved basics/TH. The tower modules call the same setters
   // again (idempotent); tqFive.active() still gates the five-basics profile to
   // the three tower scopes, so other maps keep their native range/owner gates.
-  const CFG={min:305,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:10,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
+  const CFG={min:310,max:310,goal:302,tolerance:5,scanMs:1,basicOnly:false,basicAnimationSpeed:99,tqBasicVisualSpeed:1,tqTuyetHocVisualSpeed:99,clientPaceMs:null,afterTHWaitMs:0,moveWaitMs:150,castTtlMs:3500,minCastConfirmations:2,paceMs:1,tqThPaceMs:1,basicAskMs:10,basicRetryMs:0,targetGraceMs:1500,basicBiasEvery:1,basicFairEvery:12,askDedupeMs:0,basicNativeOrder:true,thAnimGuardMs:400,thAnimMaxMs:2500,tailCutWindowMs:250,positionCastBypassMs:2500,commitWindowMs:120,stallMs:1500,stallRetryMs:1000,towerBasicFirst:false};
   // Abigail order 2026-12-16: all three far-ring scopes stand at exactly
-  // 305. goal=min=max=305; this triple is only the standalone fallback for
+  // 310. goal=min=max=310; this triple is only the standalone fallback for
   // the single source in 00-far-scope. Cast acceptance is separate below.
-  const FAR_RING_GOAL=305,FAR_RING_MIN=305,FAR_RING_MAX=305;
+  const FAR_RING_GOAL=310,FAR_RING_MIN=310,FAR_RING_MAX=310;
   const FAR_SETTLE_EPSILON=0.5;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   // The waypoint epsilon absorbs Math.hypot float noise. FAR_SETTLE_EPSILON
-  // is the arrival deadband around the exact 305 waypoint.
+  // is the arrival deadband around the exact 310 waypoint.
   const TQ_GOAL_EPSILON=0.001;
-  function tqAtGoal(d,goal=305){
+  function tqAtGoal(d,goal=310){
     return isFiniteNum(d)&&isFiniteNum(goal)&&near(d,goal,TQ_GOAL_EPSILON);
   }
-  // Standing and casting are separate: the waypoint/settle point is 305,
+  // Standing and casting are separate: the waypoint/settle point is 310,
   // while cast acceptance allows the actor to keep firing during the short
-  // correction back to 305. Cast band is 304.5..312 (goal+7): parked at
-  // 310.5..312 the old 310 cap made castReady false and the recovering cast
-  // died on native isValidRange (false at 305+), a hard freeze with a live
-  // boss. Client accepts casts to ~320; keeper still pulls back to exactly
-  // 305. The band must never be used as the movement settle condition.
+  // correction back to 310. Cast band is 309.5..317 (goal+7): parked at
+  // 310.5..317 a narrow goal+2 cap made castReady false and the recovering
+  // cast died on native isValidRange (false at 310+), a hard freeze with a
+  // live boss. Client accepts casts to ~320; keeper still pulls back to
+  // exactly 310. The band must never be used as the movement settle condition.
   const TQ_CAST_BAND=7;
-  function inRingCastBand(d,goal){return tqCastBand(d,goal);} // unified cast band 304.5..312
-  function tqCastBand(d,goal=305){
+  function inRingCastBand(d,goal){return tqCastBand(d,goal);} // unified cast band 309.5..317
+  function tqCastBand(d,goal=310){
     return isFiniteNum(d)&&isFiniteNum(goal)&&d>=goal-FAR_SETTLE_EPSILON&&d<=goal+TQ_CAST_BAND;
   }
   function atFarGoal(d,goal){return isFiniteNum(d)&&isFiniteNum(goal)&&near(d,goal,FAR_SETTLE_EPSILON);}
@@ -1013,7 +1013,7 @@ export function initialize(){
   // atPosition()/castReady() keep agreeing with where the orbit stands.
   const farRingBoss=__captureESMFunction((()=>isFarRingKind(currentFarKind())),"farRingBoss");
   // Goal from the shared helper, with the current kind passed explicitly:
-  // exactly 305 on Thien Quan, Linh Lung and Phu Van. No second per-map
+  // exactly 310 on Thien Quan, Linh Lung and Phu Van. No second per-map
   // offset and no clamp may move it (the old CFG.min+4 clamp forced 309).
   function farGoalForCurrent(){
     const kind=currentFarKind();
@@ -1024,7 +1024,7 @@ export function initialize(){
 
   // Trial range (06-range) defaults to 281/disabled and was only enabled by
   // 09-modes handoff; entering a far ring through any other path left native
-  // isValidRange false at the 305 ring. Ensure 310 enabled on far-ring entry
+  // isValidRange false at the 310 ring. Ensure 310 enabled on far-ring entry
   // (throttled, only writes when the owner reports it off/short).
   let trialRangeAt=0;
   function ensureTrialRange(){
@@ -2417,7 +2417,7 @@ __esmLocal175=tqActiveExtraIds;
   }
   const gapRetreat={until:0,armed:0,role:null,target:null,sawClose:false,lastMove:0};
   // 8006 is a leap toward the target, so it is incompatible with the fixed
-  // 305 standoff. It stays opt-in on the two tower maps; the radial retreat
+  // 310 standoff. It stays opt-in on the two tower maps; the radial retreat
   // is kept for the manual trial via configureTowerJump({enabled:true}).
   const TOWER_JUMP_SCOPES=freezeObj(['LINH'+'_LUNG','PHU'+'_VAN']);
   const towerJump={enabled:false,retreatMs:1200};
@@ -2816,7 +2816,7 @@ __esmLocal175=tqActiveExtraIds;
       note:'Fallback chain tries up to 5 ready candidates per ask so a native rejection no longer wastes the slot. thCooldownSkips counts episodes where the armed weave found every Tuyet Hoc inside its native cooldown (one per episode, not per ask, because the weave is now held armed while the pool is empty); thCastAt is the per-skill stamp the sweep keeps for them. extraHits counts second damage numbers (shens component, 2-hit Tuyet Hoc) credited to the cast that already matched.'},
     basicOrder:copyList(comboPolicy.basicOrder),jumpSkillIds:copyList(JUMP_SKILL_IDS),thOrder:copyList(comboPolicy.thOrder),burst30s:bossBurstStatus(),burstLab:burstLabStatus(),
     jump:{inBasic:comboPolicy.jumpInBasic===true,jumpSkips:ST.jumpInBasicSkips,
-      note:towerJumpScope()?'8006 is enabled for Linh Lung / Phu Van; radial retreat starts immediately':'8006 is off in the automatic basic pool, including both tower maps, so a leap cannot break the fixed 305 standoff. configureTowerJump({enabled:true}) opts back in.'},
+      note:towerJumpScope()?'8006 is enabled for Linh Lung / Phu Van; radial retreat starts immediately':'8006 is off in the automatic basic pool, including both tower maps, so a leap cannot break the fixed 310 standoff. configureTowerJump({enabled:true}) opts back in.'},
     farRing:{active:farRingBoss(),standoffEnabled:!farStandoffOff(),goal:farRingGoal(),min:farRingMin(),max:farRingMax(),settleEpsilon:FAR_SETTLE_EPSILON,tqGoalExact:true,tqGoalEpsilon:TQ_GOAL_EPSILON,tqCastBand:TQ_CAST_BAND,jumpAllowed:comboPolicy.farRingJump===true,jumpSkips:ST.farRingJumpSkips},
     catalog:{meta:SKILL_CATALOG_META,basicCount:lenOf(SKILL_CATALOG_BASIC_IDS),activeCount:lenOf(SKILL_CATALOG_ACTIVE_IDS),
       excludedCount:lenOf(SKILL_CATALOG_EXCLUDED_IDS),basicIds:copyList(SKILL_CATALOG_BASIC_IDS),activeIds:copyList(SKILL_CATALOG_ACTIVE_IDS),
@@ -2950,9 +2950,9 @@ __esmLocal175=tqActiveExtraIds;
     return holyTagStatus();
   }
   function holyProcTagGoal(current){
-    // Abigail 2026-12-16: 305 only on the three far rings. The opt-in Holy
+    // Abigail 2026-12-16: 310 only on the three far rings. The opt-in Holy
     // proc approach remains available on ordinary maps, never as a far-ring
-    // exception that walks the actor inside 305.
+    // exception that walks the actor inside 310.
     if(farRingBoss()&&!farStandoffOff()){if(holyTagState.active)cancelHolyProcTag('far_ring_305_only');return null;}
     if(!holyTagState.active)return null;
     const now=nowMs();
@@ -4166,10 +4166,10 @@ __esmLocal181=bossRange;
 
   
 
-  // Exact 305 must itself count as on the ring: the old d>CFG.min rejected
-  // the goal when min=max=305. Float noise gets the same epsilon both sides.
+  // Exact 310 must itself count as on the ring: the old d>CFG.min rejected
+  // the goal when min=max=310. Float noise gets the same epsilon both sides.
   function outside(d){return isFiniteNum(d)&&d>=CFG.min-TQ_GOAL_EPSILON&&d<=CFG.max+TQ_GOAL_EPSILON;}
-  // The 305 standoff only exists on the three far rings. Every other map has
+  // The 310 standoff only exists on the three far rings. Every other map has
   // no ring: native range is the only authority. Enabling anyMap without this
   // walked the actor to 302 on normal maps, native range refused every cast, and
   // the package looked frozen while it was actually out of its own range.
@@ -4503,7 +4503,7 @@ __esmLocal213=unbind;
     // Verified bossless type-35 instance: no ring to hold, cast from wherever
     // the native client accepts the selected monster.
     if(bosslessTq())return isFn(r.c?.isValidRange)?r.c.isValidRange()===true:false;
-    // Main player casts while holding the exact 305 point. The native
+    // Main player casts while holding the exact 310 point. The native
     // isValidRange() check uses the player's own class band and can reject the
     // ring even though combat() still publishes the cast for the server to
     // confirm. Keep the ring distance as the authority; being dragged close
@@ -4528,7 +4528,7 @@ __esmLocal213=unbind;
     const d=radius(r.a,r.c?.target),goal=targetDistance();
     // Far ring (incl. OUTSIDE flicker with a physical far map): the ring
     // distance is the cast authority, same 304.5..312 band as standstill.
-    // outside() caps at CFG.max=305 here, which refused every cast at
+    // outside() caps at CFG.max=310 here, which refused every cast at
     // 306..312 whenever standStill was off.
     if(isFarRingKind(currentFarKind())||ringScope(kind))
       return goal!==null&&tqCastBand(d,goal);
@@ -4579,7 +4579,7 @@ __esmLocal214=atPosition;
         const inCastBand=inRingCastBand(bandDist,bandGoal);
         if(inCastBand||(bypass>0&&nowMs()-ST.positioningSince>=bypass&&r.c?.target)){
           // Live 2026-12-23 TQ boss distance 0: positioning never reached
-          // ring 305 and isValidRange stayed false, freezing cast forever.
+          // ring 310 and isValidRange stayed false, freezing cast forever.
           // After bypass window cast at current distance; keeper keeps moving.
           bump('positionCastBypass');
           ST.castBlock='positioning_bypassed';return true;
@@ -4831,7 +4831,7 @@ __esmLocal236=thGapCast;
       if(!canFight())return;
       if(isFn(r.c?.isValidTarget)&&r.c.isValidTarget()!==true)return;
       // Far-ring recovery: distance is the authority like the normal cast
-      // path. Native isValidRange() is false at the whole 305..312 ring, so
+      // path. Native isValidRange() is false at the whole 310..312 ring, so
       // demanding it made every stall-recovery cast die silently.
       const rd=radius(r.a,r.c?.target),rgoal=targetDistance();
       const ringAuthority=(isFarRingKind(currentFarKind())||ringScope())&&
@@ -5837,7 +5837,7 @@ __esmLocal266=bind;
       // here forever because the owner was "running". A legit dodge/kite
       // cycle ends within ~6s; past 8s with no REAL dispatch (1039) it is a
       // wedge: ask the owner to recover to FIGHT, then cast. RETREAT keeps a
-      // longer heal window off the far ring (boss cannot reach 305+).
+      // longer heal window off the far ring (boss cannot reach 310+).
       const ownerNow=combatOwner(),phase=String(ownerNow?.phase??'');
       if(ownerNow?.running===true&&['RETREAT','DODGE','KITE_OUT','KITE_IN'].includes(phase)){
         const sincePhase=num0(ST.lastDispatchAt);
@@ -5892,7 +5892,7 @@ __esmLocal266=bind;
       if(isFiniteNum(due)&&due<=now&&(catalogActiveId(id)||catalogBasicId(id))){ready=true;break;}
     }
     if(!ready)return false;
-    // On the 305..310 far-ring maps native isValidRange() is false even when
+    // On the 310..310 far-ring maps native isValidRange() is false even when
     // the actor is on the ring and castable, so accept atPosition() as in-range.
     // If stuck out of both for >= 3*ms (4.5s), still fire recovery to unwedge
     // a stuck mover or ring-recovery state.
@@ -6272,9 +6272,9 @@ __esmLocal266=bind;
       // rejects is routed here too: the in-place stageWave cast below can never
       // pass castReady() for it, and nothing else moved the actor (measured:
       // 15 min frozen at d 307.35 with lastBasicCastAt stale).
-      // Far rings keep ONE movement owner and ONE goal (305) even on a bossless
+      // Far rings keep ONE movement owner and ONE goal (310) even on a bossless
       // wave: chasing wave mobs to ~80 here fought 09/09-modes pulling back to
-      // 305 (Abigail 2026-12-27). Far-ring stageWave is handled below instead.
+      // 310 (Abigail 2026-12-27). Far-ring stageWave is handled below instead.
       if(scope?.kind==='TRU_TIEN'||!ringScope(scope?.kind)||
          (stageWave&&r.c?.isValidRange?.()!==true&&!isFarRingKind(farKindOf(scope)))){
         moveAttack()?.owner?.(false);
@@ -6350,7 +6350,7 @@ __esmLocal266=bind;
 
       if(goal<CFG.min){setReason('goal_inside_boss_range');return;}
 
-      // Far-ring stageWave: stay on the 305 ring and cast in place; native
+      // Far-ring stageWave: stay on the 310 ring and cast in place; native
       // isValidRange() is the final authority. No inward chase, no radial
       // recovery against wave mobs, no second movement owner.
       if(stageWave&&isFarRingKind(farKindOf(scope))){
@@ -6433,7 +6433,7 @@ __esmLocal266=bind;
       }
 
       // Cast-band arrival is not standing arrival: if the actor is castable
-      // but off 305 by more than the settle epsilon, fall through to the
+      // but off 310 by more than the settle epsilon, fall through to the
       // standstill correction below while continuing to cast.
       if(atPosition(r)&&!(tqStandStill()&&!atFarGoal(d,goal)&&!ringLatched(d,goal))){
 
@@ -6452,8 +6452,8 @@ __esmLocal266=bind;
         const goal=targetDistance();
         const castBand=goal!==null&&tqCastBand(d,goal);
         if(castBand){
-          // Inside cast acceptance but off the 305 point on either side:
-          // nudge radially back to exactly 305 without blocking the cast.
+          // Inside cast acceptance but off the 310 point on either side:
+          // nudge radially back to exactly 310 without blocking the cast.
           // Continuous keeping: do not require mover idle - a running mover
           // here is usually the native inward chase, and the radial moveTo
           // replaces that path. Arm ring recovery so guards whitelist it.
@@ -6484,7 +6484,7 @@ __esmLocal266=bind;
           // accepts the distance, fire from here instead of standing frozen.
           fastCast(r);return;
         }
-        // Off the exact goal: one bounded radial waypoint back to 305.
+        // Off the exact goal: one bounded radial waypoint back to 310.
         // No orbit, no back arc, no angular recovery, no second sender.
         // Linh Lung / Phù Văn keep asking the skill package on the way back.
         // Waiting for the exact band is what left those two maps silent.
@@ -6624,7 +6624,7 @@ __esmLocal266=bind;
         bump('positionRetries');
         // Native path may stop short on either side of the 310-radius ring.
         // For a too-distant actor, request a slightly *closer* waypoint; do not widen attack range.
-        // Far-ring waypoint radius is always exactly 305; stall recovery may
+        // Far-ring waypoint radius is always exactly 310; stall recovery may
         // change angle, never radius. Ordinary maps keep bounded offsets.
         ST.positionOffset=farRingBoss()&&!farStandoffOff()?0:(d<goal?minNum(32,ST.positionRetries*8):d>goal+CFG.tolerance?-minNum(24,ST.positionRetries*8):0);
 
@@ -6909,7 +6909,7 @@ __esmLocal300=statusImpl;
 
     W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING=true;
 
-    // Trial range is cast acceptance only: far-ring goal 305 + cast band 5.
+    // Trial range is cast acceptance only: far-ring goal 310 + cast band 5.
     __getKVPV7()?.setTrialRange?.(farRingBoss()&&!farStandoffOff()?farRingGoal()+TQ_CAST_BAND:CFG.max);
 
     // Damage evidence survives across runs of the same actor: damage per cast is
@@ -7014,7 +7014,7 @@ __esmLocal317=repairPolling;
     // those, so the real recovery paths are untouched. An explicit call with no
     // reason (the exported API) always runs, so a manual recovery still works.
     // Recovery is about standing position, not cast acceptance: 308 can cast
-    // but is not recovered until it is back at 305 within settle epsilon.
+    // but is not recovered until it is back at 310 within settle epsilon.
     const inBand=atFarGoal(d,goal);
     const watchdogCall=strRaw(reason||'')!=='';
     // A recent cast is not the only proof that nothing is wrong. When the target
@@ -7769,7 +7769,7 @@ __esmLocal381=setTianQuanVisualSpeed;
 __esmLocal382=setBasicAnimationSpeed;
 
 
-  function setTianQuanFiveBasics(enabled=true,wait=10){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};const out=tqFive.configure(enabled,wait);clearMap(mixed.ready);mixed.rotationCursor=0;if(ST.timer!==null)restartScanTimer();return out;}
+  function setTianQuanFiveBasics(enabled=true,wait=10,skillIds=null){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};const out=tqFive.configure(enabled,wait,skillIds);clearMap(mixed.ready);mixed.rotationCursor=0;if(ST.timer!==null)restartScanTimer();return out;}
 __esmLocal383=setTianQuanFiveBasics;
 
   function setTianQuanTuyetHoc(enabled=true){if(!tqFive)return {enabled:false,available:false,reason:'five_basics_profile_not_loaded'};return tqFive.setTuyetHoc(enabled);}

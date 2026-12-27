@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Cấu hình đánh Phù Văn Tháp lúc nạp.
- * Nếu Skill Package có mặt: tắt basic-only, bật mpack Thiên Quan, bật tuyệt học, animation skill thường giữ mặc định (1), scan 1, interleaved đứng 305.
+ * Nếu Skill Package có mặt: tắt basic-only, bật mpack Thiên Quan, bật tuyệt học, animation skill thường giữ mặc định (1), scan 1, interleaved đứng 310.
  * Gọi KVPV_MODE.armTianQuan() để mode map xa thức dậy. Không ép visual speed 99 vì nó dính sang map khác sau khi rời tháp.
  * Không tự vào map 2201. Thoát khi sự kiện mở nằm ở 25-rune-boss.mjs.
  */
@@ -24,7 +24,7 @@ export function initialize(){
   // nào để bật ở đây — profile + arm là toàn bộ việc.
   function armProfile(kind){
     W.KVPV_SKILL_PACKAGE?.applyToScope?.(kind,
-      Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305)));
+      Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)));
     __getKVPV0()?.armTianQuan();
   }
   // Guard quest-first đã gỡ (2026-12-24) nên gate không còn chặn profile
@@ -57,7 +57,7 @@ export function initialize(){
       if(kind===STAGE_KIND)armProfile(STAGE_KIND);
       return;
     }
-    W.KVPV_PHUVAN_DIAGNOSIS=scope?.inside===true&&kind===PHU_KIND?'đang trong Phù Văn, đứng vòng 305':'chưa vào Phù Văn';
+    W.KVPV_PHUVAN_DIAGNOSIS=scope?.inside===true&&kind===PHU_KIND?'đang trong Phù Văn, đứng vòng 310':'chưa vào Phù Văn';
     if(scope?.inside!==true||kind!==PHU_KIND){
       // Chưa vào tháp: poll 500ms chờ vào thay vì chờ hook focus.
       scheduleApplyRetry();return;

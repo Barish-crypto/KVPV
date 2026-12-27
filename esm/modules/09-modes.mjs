@@ -305,7 +305,7 @@ export function initialize(){
   let modeStopping=false;
 
   const inFarMap=__captureESMFunction((__esmLocal1=(()=>(__getKVPV2()??__getKVPV10())?.inside?.()!==false)),"inFarMap");
-  const tqDistance=__captureESMFunction((__esmLocal3=((kind)=>farGoal(kind,farStandoffOff()?240:305))),"tqDistance");
+  const tqDistance=__captureESMFunction((__esmLocal3=((kind)=>farGoal(kind,farStandoffOff()?240:310))),"tqDistance");
 
   let entryMoveHook=null,farRingRecoveryPasses=0;
   // Bounded confirmation window for healing a spurious universal halt. Two
@@ -370,15 +370,15 @@ __esmLocal4=releaseEntryMove;
       const b=target?.property?.get?.('position');
       // Ring recovery can stay armed while the boss keeps closing, so the
       // blanket standstill block above is not enough. Once the actor is at
-      // 305, every inward waypoint is a chase and must be dropped. Off goal,
-      // only the single radial correction back to exact 305 may move inward;
+      // 310, every inward waypoint is a chase and must be dropped. Off goal,
+      // only the single radial correction back to exact 310 may move inward;
       // a too-close actor may only correct outward.
       if(farStandStill&&a&&b&&eligibleTarget&&isFiniteNum(x)&&isFiniteNum(y)){
-        const goal=farGoal(kind,305);
+        const goal=farGoal(kind,310);
         const dNow=hypotNum(a.x-b.x,a.y-b.y),dWay=hypotNum(x-b.x,y-b.y);
         const onBand=absNum(dNow-goal)<=0.5;
-        // Skill Package radial recovery targets 305 on all three far rings.
-        // A recovery waypoint already at exact 305 must pass untouched.
+        // Skill Package radial recovery targets 310 on all three far rings.
+        // A recovery waypoint already at exact 310 must pass untouched.
         if(ringRec&&isFiniteNum(goal)&&absNum(dWay-goal)<=0.001){
           farRingRecoveryPasses++;log('TQ-STAND','radial recovery waypoint');
           return next(x,y,...args);
@@ -395,12 +395,12 @@ __esmLocal4=releaseEntryMove;
            hypotNum(x-b.x,y-b.y)<closeLimit){
           const d=hypotNum(a.x-b.x,a.y-b.y);
           if(d>0){
-            // At the established 305 ring, an attempted basic melee approach
+            // At the established 310 ring, an attempted basic melee approach
             // must not start a path. Keep the already-working position.
-            if(absNum(d-entryGoal)<=0.5){log('ENTRY-305','blocked native close-range approach');return;}
+            if(absNum(d-entryGoal)<=0.5){log('ENTRY-310','blocked native close-range approach');return;}
             x=b.x+(a.x-b.x)/d*entryGoal;
             y=b.y+(a.y-b.y)/d*entryGoal;
-            log('ENTRY-305','redirect native inward path');
+            log('ENTRY-310','redirect native inward path');
           }
         }
       }
@@ -560,7 +560,7 @@ __esmLocal7=syncTowerBoss;
 
       if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!noHeal;
 
-      if(noHeal)stopTqHealing('TQ 305 distance only');
+      if(noHeal)stopTqHealing('TQ 310 distance only');
       else __callKVPV5();
 
       if(!noHeal&&__callKVPV6(false)?.running!==true)__callKVPV7();
@@ -792,7 +792,7 @@ __esmLocal10=watchMap;
   // instead of depending on the exact stall reason seen by the watchdog.
   function rearmFarSkillPackage(scope,actions){
     if(!scope||!isFarRingKind(strRaw(scope.kind??'')))return false;
-    const goal=farGoal(scope.kind,305);
+    const goal=farGoal(scope.kind,310);
     try{
       const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(strRaw(scope.kind),goal);
       if(applied?.applied===false)throwErr('skill package: '+applied.reason);
@@ -1614,7 +1614,7 @@ __esmLocal20=stop;
         // starting, which made canFight() reject every cast. Always rearm the
         // existing owner for Skill Package modes, regardless of the facade shape.
         if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!noHeal;
-        else if(noHeal)stopTqHealing('TQ 305 distance only');
+        else if(noHeal)stopTqHealing('TQ 310 distance only');
         else if(!__getKVPV4()||!__getKVPV3())throwErr('Thiếu module combat trong V1');
 
         if(skillTarget&&!noHeal&&__getKVPV4()){

@@ -144,7 +144,7 @@ export function bossDodgeForecast(casts=[],learned=[],now=0,opts={}){
 }
 /* Directional dodge waypoint. When the far standoff is off (melee trial, goal
  * 240) the step is SIDE-dominant and clamped inside the melee band. With the
- * 305 standoff on, dodge is tangential on the exact 305 ring. Ordinary maps
+ * 310 standoff on, dodge is tangential on the exact 310 ring. Ordinary maps
  * keep the legacy radial-out-then-side geometry bounded by maxBossDistance. */
 export function bossDodgeWaypoint(player,boss,opts={}){
   const cfg={...BOSS_DODGE_DEFAULTS,...(opts||{})};
@@ -36192,10 +36192,10 @@ function startTqDodge(c,t,fore){
 
   }
 
-  // Boss dodge stays on the live standing point: tangential at 305, or
+  // Boss dodge stays on the live standing point: tangential at 310, or
   // side-dominant inside 220..260 only in the explicit melee trial.
   if(bdDodge){
-    const sc=W.KVPV_FAR_STANDOFF?.status?.(bdScope().kind)||{off:false,goal:305,min:305,max:305};
+    const sc=W.KVPV_FAR_STANDOFF?.status?.(bdScope().kind)||{off:false,goal:310,min:310,max:310};
     const wp=bossDodgeWaypoint(p,b,{...BDCFG,farStandoffOff:sc.off,farStandoff:sc,
       sign:S._tqSide});
     if(wp){qx=wp.x;qy=wp.y;}
@@ -36221,7 +36221,7 @@ function startTqDodge(c,t,fore){
   // exact standing radius. Angle may change to dodge; radius may not settle
   // at 310/325. Arm ring recovery so the exact-radius waypoint passes guards.
   if(farOk){
-    const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(farScope.kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
+    const goal=Number(W.KVPV_FAR_STANDOFF?.goalFor?.(farScope.kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
     const radius=Math.hypot(qx-b.x,qy-b.y);
     if(Number.isFinite(goal)&&goal>0&&radius>0){qx=b.x+(qx-b.x)*goal/radius;qy=b.y+(qy-b.y)*goal/radius;}
     try{W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();}catch(_){__getKVPV94()?.diagnostics?.record(_);}
@@ -36931,7 +36931,7 @@ W.KVPV_V126_SIGNAL=Object.freeze({version:'12.6.0',config:V126CFG,
  * Execution: hand the forecast to the EXISTING V12 dodge lifecycle
  * (startTqDodge/tickTqDodge/finishTqDodge) so there is still one movement owner.
  * The far-scope gate is relaxed here so all three far-ring maps can dodge; the
- * waypoint stays on the active standing point (305 on all three far rings,
+ * waypoint stays on the active standing point (310 on all three far rings,
  * 240 only when the melee trial is opted into), never ping-pong.
  */
 const BDCFG={...BOSS_DODGE_DEFAULTS};
@@ -36945,10 +36945,10 @@ function bdScope(){
     return {inside:st?.inside===true,kind,
       far:['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(kind),
       off:W.__KVPV_FAR_STANDOFF_OFF===true,
-      goal:Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305)),
-      min:Number(W.KVPV_FAR_STANDOFF?.min??(W.__KVPV_FAR_STANDOFF_OFF===true?220:305)),
-      max:Number(W.KVPV_FAR_STANDOFF?.max??(W.__KVPV_FAR_STANDOFF_OFF===true?260:305))};
-  }catch(e){return {inside:false,kind:'',far:false,off:false,goal:305,min:305,max:305};}
+      goal:Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)),
+      min:Number(W.KVPV_FAR_STANDOFF?.min??(W.__KVPV_FAR_STANDOFF_OFF===true?220:310)),
+      max:Number(W.KVPV_FAR_STANDOFF?.max??(W.__KVPV_FAR_STANDOFF_OFF===true?260:310))};
+  }catch(e){return {inside:false,kind:'',far:false,off:false,goal:310,min:310,max:310};}
 }
 function bdTrim(now){
   const keep=Math.max(BDCFG.staleMs,BDCFG.maxDelayMs)+5000;
@@ -40285,9 +40285,9 @@ __esmLocal2271=scan;
 
     }
 
-    // One far-ring movement owner (Chii 2026-12-26 HitRun ON 314/305 ->
+    // One far-ring movement owner (Chii 2026-12-26 HitRun ON 314/310 ->
     // Safety stop -> Auto started another boss): never arm HitRun inside
-    // Thien Quan/Linh Lung/Phu Van; 08-range-evidence owns the 305 ring.
+    // Thien Quan/Linh Lung/Phu Van; 08-range-evidence owns the 310 ring.
     {const fs=__getKVPV38()?.status?.();
      if(fs?.inside===true&&['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(String(fs.effectiveKind??fs.kind))){
       lastMode='far-ring-owner-08';lastBlocked='08-range-evidence owns far-ring movement';return status();}}

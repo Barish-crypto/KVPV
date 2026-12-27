@@ -154,8 +154,8 @@ window.KVPV_TH_POLICY=Object.freeze({allow:thAllow,record:thRecord,configure:thC
 // basic-first sweep fires. Only native moveTo/speed are used; no RPC/cooldown/
 // range/target/animation value is changed. This is a client path, server still
 // decides which attacks land.
-const ma={enabled:(()=>{try{return window.KVPV_MOVE_ATTACK?.enabled?.()!==false;}catch(_){return true;}})(),goal:305,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true};
-// Bounded radial recovery to the exact 305 far ring. Only the range controller may set
+const ma={enabled:(()=>{try{return window.KVPV_MOVE_ATTACK?.enabled?.()!==false;}catch(_){return true;}})(),goal:310,tolerance:24,intervalMs:200,arcDeg:12,holds:0,castsWhileMoving:0,selfLease:true,tqStandStill:true};
+// Bounded radial recovery to the exact 310 far ring. Only the range controller may set
 // this; it never grants orbit/back-arc movement.
 let ringRecoveryUntil=0;
 let centerTapUntil=0,centerTapPoint=null,centerTapOwner='';
@@ -210,26 +210,26 @@ const MA_SELF_LEASE_BAND=40;
 const MA_PVP_KEYS=Object.freeze([]); // PvP modules removed from source
 // stand nearer than the far ring, no matter which controller holds the lease or
 // what the spatial map would prefer.
-// Far-ring standing point: exactly 305 on all three scopes (Abigail
+// Far-ring standing point: exactly 310 on all three scopes (Abigail
 // 2026-12-16). Map-ordinary 310 movement is untouched. The settle epsilon
-// is only arrival noise around the 305 waypoint, never a standing band.
-const FAR_RING_GOAL=305;
-const FAR_RING_MIN=305;
-const FAR_RING_MAX=305;
+// is only arrival noise around the 310 waypoint, never a standing band.
+const FAR_RING_GOAL=310;
+const FAR_RING_MIN=310;
+const FAR_RING_MAX=310;
 const FAR_SETTLE_EPSILON=0.5;
 // Temporary melee/dodge trial on the same three scopes. Kept next to the ring
 // constants so every movement decision can switch with one console command.
 const FAR_MELEE_GOAL=240;
 const FAR_MELEE_MIN=220;
 const FAR_MELEE_MAX=260;
-// Every far-ring scope has one fixed standoff point: 305. The waypoint
+// Every far-ring scope has one fixed standoff point: 310. The waypoint
 // epsilon absorbs Math.hypot float noise; FAR_SETTLE_EPSILON is the small
 // arrival deadband that prevents native-path jitter around that point.
 const TQ_GOAL_EPSILON=0.001;
 // Scopes that want a stationary fight. All three far-ring Bosses belong here:
-// 305 is the ordered standing point, so circling cannot buy any more
+// 310 is the ordered standing point, so circling cannot buy any more
 // damage, while every step costs a real risk. Walking the ring is a chord,
-// not an arc: a 45-degree sector jump at radius 305 passes 305*cos(22.5)=282
+// not an arc: a 45-degree sector jump at radius 310 passes 310*cos(22.5)=282
 // units from the Boss, i.e. inside the ring, which the far-ring back-off then
 // pushes straight back out. That ping-pong is what looks like "di chuyển lộn
 // xộn", and it drags the character into Boss range on high floors where one hit
@@ -263,7 +263,7 @@ function maFarScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
 function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
   // One stable far-ring state for every module: a bossless TQ wave
   // (stageBossMatches=false) must NOT suspend standStill, otherwise 08 chases
-  // wave mobs to ~80 while 09/09-modes pull back to 305 (Abigail 2026-12-27
+  // wave mobs to ~80 while 09/09-modes pull back to 310 (Abigail 2026-12-27
   // "bat tat ca module nen no vay"). Only the melee opt-in suspends it.
   if(farStandoffOff())return '';
   const kind=String(scope?.effectiveKind??scope?.kind??'');
@@ -272,7 +272,7 @@ function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
 // All three far-ring scopes are deliberately immobile now: no orbit, no
 // back-arc sweep and no duplicate back-off waypoint. The range controller may
 // issue one bounded radial move back to the fixed goal; once there nothing
-// walks. All three far-ring maps stay at 305.
+// walks. All three far-ring maps stay at 310.
 function maStandStillScope(scope){return ma.tqStandStill===true&&maStillScope(scope)!=='';}
 function maOwned(){return orbit.owner===true&&Date.now()-orbit.ownerAt<=MA_LEASE_MS;}
 function maOwner(ok,goal){
@@ -290,7 +290,7 @@ function maOwner(ok,goal){
 function maAllow(distance,goal=ma.goal,scope){
   if(!ma.enabled||!maOwned())return false;
   const d=Number(distance),g=Number(goal),tol=Number(ma.tolerance);
-  // A standing far-ring lease accepts only its fixed point: 305 on all three
+  // A standing far-ring lease accepts only its fixed point: 310 on all three
   // (within the shared arrival epsilon). Only the melee opt-in restores the
   // normal move-attack tolerance band. `scope` lets the orbit tick pass its
   // one snapshot instead of re-probing FAR_SCOPE up to three times here.
@@ -380,7 +380,7 @@ function maContext(){
 // power and accuracy into one number without ever touching cooldown or RPC.
 const SPOT_SECTORS=8;
 // Far-ring "back arc": sweep only the 180 degrees opposite the Boss face.
-// Every waypoint is generated on the 305 ring, so the path never cuts across
+// Every waypoint is generated on the 310 ring, so the path never cuts across
 // the Boss front or inside the cast band.
 const farArc={center:null,dir:1};
 // Movement is a reaction to server-confirmed dodges, never the default.
@@ -391,7 +391,7 @@ const dodgePressure={casts:[],dodges:[],active:false};
 const smart={enabled:true,minDwellMs:2500,holdMs:12000,exploreMs:6000,maxContexts:12,fineFarRing:true};
 // On entering a far-ring map, drive to the 180-degree arc behind the boss once
 // instead of waiting for a server-confirmed dodge. All waypoints stay on the
-// 305 ring and the existing native gates still decide every cast.
+// 310 ring and the existing native gates still decide every cast.
 const farArcOnEntry={enabled:true,ms:6000,key:'',at:0,reachedKey:'',yieldOnReach:true};
 // Linh Lung / Phù Văn only last ~30s: walking to the rear arc wastes the
 // window. They deploy at the ring with the full skill package on scan one.
@@ -598,9 +598,9 @@ function orbitTickUnsafe(forTimer=false){
       orbit.ringWaitSince=0;
       return maSkip('still_scope','ring_recovery');
     }else orbit.ringWaitSince=0;
-    // Continuous distance keeping (Abigail 2026-12-16: stand 305 only):
+    // Continuous distance keeping (Abigail 2026-12-16: stand 310 only):
     // any drift beyond the 0.5 arrival epsilon falls through to the hard
-    // standoff below, which re-issues the exact 305 waypoint. A deliberate
+    // standoff below, which re-issues the exact 310 waypoint. A deliberate
     // centre tap still owns the inbound leg.
     const offBand=farOffGoal(distance,far,ctx.key);
     if(!offBand||maCenterTap()){
@@ -657,7 +657,7 @@ function orbitTickUnsafe(forTimer=false){
   // 200ms spot-approach/sample, back-arc sweep and arc waypoints on
   // ordinary/bossless maps, fighting keeper310/basic310/native chase.
   // Only the far-ring radial backoff above may move; then stand and cast.
-  // Keeper310 (305/310) and basic310 own the one move out. Melee trial
+  // Keeper310 (310/310) and basic310 own the one move out. Melee trial
   // (farStandoffOff) keeps its orbit.
   if(!farStandoffOff()){spots.holding=false;orbit.stillScope=maStillScope(scope);
     return maSkip('still_scope','standing_latched_cast');}
@@ -891,7 +891,7 @@ function maSpotsStatus(far=maFarScope()){
     farRingArc:far!==''&&smart.fineFarRing,farArcOnEntry:{enabled:farArcOnEntry.enabled,enabledForScope:arcEntry,ms:farArcOnEntry.ms,yieldOnReach:farArcOnEntry.yieldOnReach,reached:farArcOnEntry.reachedKey!=='',active:arcEntry&&farArcOnEntry.ms>0&&farArcOnEntry.key!==''&&Date.now()-farArcOnEntry.at<farArcOnEntry.ms},
     heldMs:spots.bestSince?Math.min(Math.max(0,Date.now()-spots.bestSince),86400000):0,minDwellMs:smart.minDwellMs,
     holdMs:smart.holdMs,exploreMs:smart.exploreMs,sectors,
-    note:'Normal maps score 8 sectors of 45 degrees by server-confirmed damage. Far-ring maps stand still at exactly 305; any arc waypoint is generated on that same 305 ring.'};
+    note:'Normal maps score 8 sectors of 45 degrees by server-confirmed damage. Far-ring maps stand still at exactly 310; any arc waypoint is generated on that same 310 ring.'};
 }
 function maCastRate(){
   const now=Date.now(),cut=now-MA_RATE_WINDOW_MS;
@@ -914,9 +914,9 @@ const MA_DIAGNOSIS_TEXT=Object.freeze({
   spot_sampling:'đang đo damage từng hướng',
   spot_approach_best:'đang đi tới ô damage cao nhất',
   spot_approach_sample:'đang đi tới ô cần lấy mẫu',
-  far_scope_backoff:'đang về đúng vòng 305 cho boss hệ xa',
-  still_scope:'chế độ đứng yên tại vòng 305 — không di chuyển',
-  standing_still:'đứng yên tại vòng 305 và xả đòn liên tục',
+  far_scope_backoff:'đang về đúng vòng 310 cho boss hệ xa',
+  still_scope:'chế độ đứng yên tại vòng 310 — không di chuyển',
+  standing_still:'đứng yên tại vòng 310 và xả đòn liên tục',
   orbit_waypoint:'đang đi vòng quanh boss',
   reanchor:'đang chỉnh lại về đúng vành',
   waiting_game:'chờ vào game',

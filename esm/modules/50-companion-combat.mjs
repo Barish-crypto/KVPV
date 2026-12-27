@@ -438,7 +438,7 @@ export function initialize(){
     const approachKey=String((W.KVPV_NATIVE?.scene()??W._Ba?._$a?._yo?.ins)?.intoSce?.[0]??'')+'/'+String(prop(target,'id')??target.id??'')+'/'+String(prop(target,'occ')??'');
     if(S.approachKey[key]!==approachKey){S.approachKey[key]=approachKey;S.approachSince[key]=0;S.approachFallbackUntil[key]=0;S.approachAt[key]=-Infinity;}
     // Abigail 2026-12-15: pet/fuwa must enter their own cast range of the boss
-    // in Linh Lung/Thien Quan/Phu Van. Player stands 305-310, pet follows the
+    // in Linh Lung/Thien Quan/Phu Van. Player stands at 310, pet follows the
     // player, native pet range ~250, so holding the ring starved pet casts.
     const farRing=farRingScope();
     const a=actorPosition(context),b=actorPosition(target);
@@ -1853,7 +1853,8 @@ __esmLocal24=stop;
     const thFive=th?.tianQuanFiveBasics;
     const thFiveOk=!thFive||(isTruTien()
       ? thFive.tuyetHocEnabled!==true
-      : thFive.tuyetHocEnabled===true&&thFive.enabled!==false);
+      : thFive.tuyetHocEnabled===true&&thFive.enabled!==false&&
+        JSON.stringify(thFive.ids)===JSON.stringify(P.rotation.basicIds));
     return {
       companions:!matches(P.companions,cc.sources),
       tempo:!matches(P.tempo,cc.tempo),
@@ -1960,7 +1961,15 @@ __esmLocal24=stop;
       // these are fallback orders, the native rows remain authoritative.
       W.KVPV_COMBO_POLICY?.configure?.({cadence:P.tuyetHoc.weave,
         basicOrder:P.rotation.basicIds.slice(),thOrder:P.rotation.thIds.slice()});
-      if(P.tuyetHoc.priority&&(th?.statusLite?.()??th?.status?.(false))?.tianQuanFiveBasics?.enabled!==true)th?.setTianQuanFiveBasics?.(true,0);
+      // Pin the exact five-basic roster (8001..8005) so every 08 gate uses the
+      // same five skills as the sweep, not the whole catalog basic order.
+      // Only reconfigure on an enabled/roster mismatch: rebuilding on every
+      // apply resets the cursor and can drop the next cast.
+      const fiveNow=(th?.statusLite?.()??th?.status?.(false))?.tianQuanFiveBasics;
+      const fiveRosterOk=Array.isArray(fiveNow?.ids)&&
+        JSON.stringify(fiveNow.ids)===JSON.stringify(P.rotation.basicIds);
+      if(P.tuyetHoc.priority&&(fiveNow?.enabled!==true||!fiveRosterOk))
+        th?.setTianQuanFiveBasics?.(true,0,P.rotation.basicIds.slice());
       th?.setTianQuanTuyetHoc?.(true);
       th?.setTianQuanTuyetHocVisualSpeed?.(P.tuyetHoc.visualSpeed);
       th?.setTianQuanBasicVisualSpeed?.(P.tuyetHoc.basicVisualSpeed);
@@ -2064,14 +2073,16 @@ __esmLocal24=stop;
     const th=W.KVPV_SKILL_PACKAGE_PLAYER,scope=String(kind??'');
     if(!th)return {applied:false,reason:'skillPackage_unavailable',scope};
     const allowTuyetHoc=scope!=='TRU_TIEN';
-    const standoff=Number(goal??W.KVPV_FAR_STANDOFF?.goalFor?.(scope)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305));
+    const standoff=Number(goal??W.KVPV_FAR_STANDOFF?.goalFor?.(scope)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
     // Re-applying the package is required on every handoff, but rebuilding the
     // five-basics profile resets its ready/cursor state and can drop the first
     // cast after an otherwise clean recovery. Only rebuild when it is not
     // already in the package's zero-wait state.
     const five=(th.statusLite?.()??th.status?.(false))?.tianQuanFiveBasics;
     const fiveReady=five?.enabled===true&&five.waitClientMs===0;
-    const profile=fiveReady?five:th.setTianQuanFiveBasics?.(true,0);
+    const fiveRosterOk=Array.isArray(five?.ids)&&
+      JSON.stringify(five.ids)===JSON.stringify(P.rotation.basicIds);
+    const profile=(fiveReady&&fiveRosterOk)?five:th.setTianQuanFiveBasics?.(true,0,P.rotation.basicIds.slice());
     if(profile?.available===false||profile?.enabled===false)
       return {applied:false,reason:'basic_profile_unavailable',scope};
     th.setTianQuanMpackExtras?.(true);

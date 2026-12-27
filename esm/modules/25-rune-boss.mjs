@@ -1,6 +1,6 @@
 /* ===== KVPV SRC =====
  * Vào Phù Văn tầng kế (Abigail, 2026-12-21 chốt lại: KHÔNG tự động bật,
- * chỉ khi bấm nút overlay Phù Văn mới vào; trong map đứng cách boss 305).
+ * chỉ khi bấm nút overlay Phù Văn mới vào; trong map đứng cách boss 310).
  * Client panel goBtn: rqEtScene(2201, cfg[0]) với cfg=getCfgByLv(currLv),
  * currLv=finishLv+1, cfg[0]===currLv; hết cfg là tầng tối đa, không vào.
  * Vào khi cổng far-ring mở (quest xong hoặc stack đủ 3 ở 43), map
@@ -175,7 +175,7 @@ export function initialize(){
     if(__getKVPV0()?.beforeTask?.()===true){S.reason='priority_popup';return;}
 
     if(current()===2201&&!common()){
-      // Inside: combat owns the fight at the 305 ring. Once the floor is
+      // Inside: combat owns the fight at the 310 ring. Once the floor is
       // empty and the model has advanced, ask for the next floor the same
       // way the panel goBtn does; an 800ms settle lets the server finishLv /
       // currLv setters land first.
@@ -226,7 +226,7 @@ return S.enabled;},start,stop,sync:tick,
 
       floor:Number(model()?.currLv),finished:Number(model()?.finishLv),requests:S.requests,entries:S.entries,lastEntryAt:S.lastEntryAt||null,lastError:S.lastError,eventExitError:S.eventExitError,
 
-      goalDistance:305,recoveryEnabled:true,finishBossHpPct:2,allowKNB:false}))),"status"),
+      goalDistance:310,recoveryEnabled:true,finishBossHpPct:2,allowKNB:false}))),"status"),
 
     _handoff:__captureESMFunction((__esmLocal13=(()=>({actor,enabled:S.enabled,requests:S.requests,questFirstDeferred:S.questFirstDeferred}))),"_handoff")});
 

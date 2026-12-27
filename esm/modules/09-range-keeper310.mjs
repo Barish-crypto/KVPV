@@ -1,13 +1,13 @@
 /* ===== KVPV SRC =====
- * Giữ nhân vật ở vòng 305 trên Thiên Quan/Linh Lung/Phù Văn; map thường vẫn 310. KVPV_RANGE_KEEP310 (tên API cũ).
- * Hook mover.moveTo. Waypoint far-ring đúng bán kính 305 một lần rồi latch đứng cast (Abigail 2026-12-26);
+ * Giữ nhân vật ở vòng 310 trên Thiên Quan/Linh Lung/Phù Văn; map thường vẫn 310. KVPV_RANGE_KEEP310 (tên API cũ).
+ * Hook mover.moveTo. Waypoint far-ring đúng bán kính 310 một lần rồi latch đứng cast (Abigail 2026-12-26);
  * chỉ di chuyển lại lệch lớn (<goal-25 hoặc >goal+15), đổi mục tiêu/map, kẹt/chết.
  * Map thường 310 latch tương tự, poll 1000 ms, lệnh di chuyển cách nhau ít nhất 3000 ms.
  * Map tinh thể 2992 scene 35 và đoạn kết tháp cận chiến không bị chặn cả loạt. Skill Package SCAN khi bắt đầu vẫn được phép stop keeper. Vị trí trong tháp lúc scan thuộc Skill Package.
  * Không gọi claim(). Không giả tầm skill.
  */
 /* ===== READ THIS FIRST (contributor notes) =====
- * Owns: hook mover.moveTo để giữ player ở vòng 305 far-ring / 310 map thường,
+ * Owns: hook mover.moveTo để giữ player ở vòng 310 far-ring / 310 map thường,
  *   nhường đường cho ring recovery, orbit và event.
  * Never: không gọi claim(), không giả tầm skill, không override input tay hay
  *   moveTo của ring recovery.
@@ -56,7 +56,7 @@ export {__esmLocal7 as local_status_7};
 export {__esmLocal8 as local_stop_8};
 export {__esmLocal9 as local_start_9};
 export function initialize(){
-/* Keep far-ring scopes at exactly 305 and regular maps at the native 310 ring. */
+/* Keep far-ring scopes at exactly 310 and regular maps at the native 310 ring. */
 (__captureESMFunction((__esmLocal0=(()=>{
 'use strict';
 const strRaw=v=>String(v);
@@ -121,7 +121,7 @@ const moveOwning=()=>W.KVPV_MOVE_ATTACK?.owning?.()===true;
 const moveOrbit=()=>W.KVPV_MOVE_ATTACK?.orbitActive?.()===true;
 const moveAttack=()=>W.KVPV_MOVE_ATTACK;
 prev?.stop?.();
-const C={distance:310,tolerance:2,farDistance:305,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
+const C={distance:310,tolerance:2,farDistance:310,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,ringLatchTarget:null,ringLatchMap:null,ringLatchGoal:null,ringLatchAt:0,ringLatchHolds:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null};
 const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
@@ -137,7 +137,7 @@ function crystalMap(){const into=intoSceneMap();
  const id=numOf(liveMapRaw()??into);
  return id===2992&&mapCfgType(id)===35&&into===id;}
 function keeperScope(scope){
- // Bossless type-35 TQ wave still stands at 305 (Abigail live 2026-12-20
+ // Bossless type-35 TQ wave still stands at 310 (Abigail live 2026-12-20
  // 20:02, TQ #2998 distance 0): returning false here let native chase pin
  // the actor on the wave mob core and the wave-mob fallback never ran.
  // keeperScope is local to this module; cast/target choice untouched.
@@ -160,7 +160,7 @@ function farStandStill(scope){
    moveStandStill();
 }
 function holdDistance(scope,target,currentDistance){
- // Far-ring goal has one source (00-far-scope): exactly 305, or 240 in the
+ // Far-ring goal has one source (00-far-scope): exactly 310, or 240 in the
  // explicit melee trial. Pass kind so scope flicker cannot change the goal.
  if(hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind)))
   return farGoal(scope.effectiveKind??scope.kind,farStandoffOff()?240:C.farDistance);
@@ -240,7 +240,7 @@ function guardApproach(mover,role,target){
    const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
    // Move-once (Abigail 2026-12-26 "nhảy liên tục"): this guard used to pass
    // EVERY native waypoint, so native chase walked in, keeper/orbit walked
-   // back out to 305/310, repeat. While latched on the ring, drop native
+   // back out to 310/310, repeat. While latched on the ring, drop native
    // inward chase beyond the latch band; radial recovery/centre-tap/orbit
    // waypoints already passed above. One movement owner: the keeper.
    if(isFiniteNum(hold)&&d>=hold-C.latchIn&&d<=hold+C.latchOut&&dNext<hold-C.latchIn){
@@ -351,7 +351,7 @@ function resyncWalk(mover,role,now){
   S.reason='resync_anchor_exhausted';return true;
  }
  const d=hypotNum(a.x-anchor.x,a.y-anchor.y);
- // Walk to the anchor itself, not to the ring around it: standing 305 away from
+ // Walk to the anchor itself, not to the ring around it: standing 310 away from
  // an empty spot never brings the boss back into the client's table, which is
  // the only way the target can be re-selected. The walk ends on its own as soon
  // as the client re-syncs the boss (the next tick sees an eligible target and
@@ -387,7 +387,7 @@ function resyncWalk(mover,role,now){
 }
 // Second half of the order: after the core is touched, run back out to the ring.
 // The standstill scope parks every other keeper waypoint, so this is the only
-// module that can bring the actor back to 305 after a core touch.
+// module that can bring the actor back to 310 after a core touch.
 function resyncExit(mover,role,target,now){
  const touched=numOf(S.resyncTouchedAt||0);
  if(!touched)return false;
@@ -407,8 +407,8 @@ function resyncExit(mover,role,target,now){
  if(!isFiniteNum(hold)||hold<=0){S.resyncTouchedAt=0;endResyncTap();return false;}
  const d=hypotNum(a.x-centre.x,a.y-centre.y);
  if(absNum(d-hold)<=C.farTolerance){
-  // Back at 305: the cycle is complete. Hold a cooldown so the next
-  // missing-boss attempt cannot turn this into a 305<->core shuttle.
+  // Back at 310: the cycle is complete. Hold a cooldown so the next
+  // missing-boss attempt cannot turn this into a 310<->core shuttle.
   S.resyncTouchedAt=0;S.resyncCooldownUntil=now+C.resyncExitCooldownMs;
   endResyncTap();S.reason='resync_exit_on_band';return false;
  }
@@ -457,7 +457,7 @@ function ringLatched(target,d,hold){
 // fallback: exact-goal waypoint, armed window whitelists it in both guards.
 function tryRingSelfMove(mover,target,a,b,d,hold){
  const centreTapActive=!!centreTap();
- // Live 2026-12-23 04:13 VN: TQ #1007 distance 0, ring 305, 0 cast waiting
+ // Live 2026-12-23 04:13 VN: TQ #1007 distance 0, ring 310, 0 cast waiting
  // positioning. A stuck centre tap made offBand false forever, so the keeper
  // never pulled out and cast stayed locked. Track off-band age through the
  // tap; past 5s it is a positioning deadlock: end the tap and force the
@@ -491,7 +491,7 @@ function tryRingSelfMove(mover,target,a,b,d,hold){
  return true;
 }
 
-// Ring evidence log (throttled): far-scope enter + settle at exactly 305.
+// Ring evidence log (throttled): far-scope enter + settle at exactly 310.
 function noteRing(scope,d,goal,reason){
  const kind=strRaw(scope?.effectiveKind??scope?.kind??'');
  if(scope?.inside!==true||!hasIn(FAR_KINDS,kind))return;
@@ -528,7 +528,7 @@ function tick(){
  let target=combat?.target;
  // The core-touch exit has to survive a scope flip: a Tian Quan wave that turns
  // bossless disables keeperScope while the actor is still standing on the core,
- // so the "run out to 305" half must be reachable before that gate.
+ // so the "run out to 310" half must be reachable before that gate.
  if(scope?.inside===true&&hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&resyncExit(mover,role,targetEligible(scope,target)?target:null,nowMs()))return;
  if(!keeperScope(scope)){releaseHook();stopOwnPath();S.reason=crystalMap()?'crystal_no_standoff':'outside_scope';return;}
  if((scope?.effectiveKind??scope?.kind)==='EXPEDITION'&&!targetEligible(scope,target)&&isFn(combat?.setTarget)){
@@ -667,7 +667,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
   // stood still and never backed away from the boss). Every other owner can
   // be gated at once -- 08 by HitRun phase / movement claim / cast band, the
   // orbit by the armed recovery window -- while this keeper only armed the
-  // window and waited. tryRingSelfMove issues the exact 305 waypoint after
+  // window and waited. tryRingSelfMove issues the exact 310 waypoint after
   // 700 ms off goal; no centre tap may be in flight.
   if(tryRingSelfMove(mover,target,a,b,d,hold))return;
   // A centre tap owns the inbound leg: arming ring recovery here would call
@@ -681,7 +681,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
    if(ownPath){ownPath=null;S.ownMovePending=false;}
    ringRecoveryHolds++;S.reason='ring_recovery_owner';return;
   }
-  // Self-heal continuously on both sides of 305. Any drift beyond the 0.5
+  // Self-heal continuously on both sides of 310. Any drift beyond the 0.5
   // settle epsilon re-arms ring recovery at most every 700 ms; 08/orbit
   // issue the exact radial waypoint under that window, and tryRingSelfMove
   // above is the bounded fallback if they are gated. Stop only an inward

@@ -762,13 +762,13 @@ __esmLocal30=approachRoad;
     if(!a||!b||![a.x,a.y,b.x,b.y].every(Number.isFinite)||typeof m?.moveTo!=='function')return false;
     const d=Math.hypot(a.x-b.x,a.y-b.y);
     if(d<1)return false;
-    // Chỉ 3 map far-ring dùng vòng đúng 305. Map khác áp sát theo tầm native
+    // Chỉ 3 map far-ring dùng vòng đúng 310. Map khác áp sát theo tầm native
     // của chính target, không đợi profile TQ hay scene owner.
     const scope=W.KVPV_FAR_SCOPE?.status?.();
     const farKind=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''))?scope.kind:(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.physical??''))?scope.physical:'');const farRing=!!farKind&&scope?.inside===true;
     const band=farRing?null:W.KVPV_TQ_OUTSIDE_BAND?.(combat?.target);
-    const requested=Number(farRing?(W.KVPV_FAR_STANDOFF?.goalFor?.(farKind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:305)):(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190));
-    const ring=Number.isFinite(requested)&&requested>1?requested:(farRing?305:310);
+    const requested=Number(farRing?(W.KVPV_FAR_STANDOFF?.goalFor?.(farKind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)):(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190));
+    const ring=Number.isFinite(requested)&&requested>1?requested:(farRing?310:310);
     const settle=farRing&&W.__KVPV_FAR_STANDOFF_OFF!==true?0.5:5;
     if(Math.abs(d-ring)<=settle){S.approachStall.since=0;S.approachStall.best=Infinity;
       // Standing on the ring: lease movement to the orbit so the character keeps
