@@ -367,12 +367,15 @@ __esmLocal5=truTien;
     // one tick. Without it anyMap treated a Phu Van scope flicker as a normal
     // map: the actor was dragged out of the 305 ring, could not get back,
     // and every cast was refused with blockedBy.positioning.
-    // Physical TQ hint needs the same TQ-specific proof as inside
-    // (mission+stage boss, entry press, confirmed latch): a generic
-    // type-35 mission boss map must not read as far-ring either, or
-    // ring/keeper gates treat the Vua Server boss map as Thien Quan.
-    const tqPhysicalProof=!defaultCommonStage&&
-      (st?.proof!=null||(st?.mission===true&&st?.stageBossMatches===true));
+    // Physical TQ hint needs TQ-specific proof, not mission+stage boss occ
+    // alone: 00-thienquan-scope rejects that pair at a full curWare stack on a
+    // common map (live map 1002 entry path: mission:true, stageBossMatches:true,
+    // proof:null, curWare 3/3). The old predicate still published
+    // physical=THIEN_QUAN there, so 08 ran ring_recovery_to_goal to 305 on the
+    // outside hub map. Keep only accepted proof / entry press provenance /
+    // recent proof gap / sticky inside as the one-tick flicker fallback.
+    const tqPhysicalProof=st?.proof!=null||st?.entryProvenance===true||
+      st?.briefNativeGap===true||st?.stickyInside===true;
     const physical=ll.current>0&&ll.floor!==null?TOWER_KIND:rv.mapLive===true?RUNE_KIND:
       tqPhysicalProof?STAGE_KIND:null;
     const base=genericBoss()??{...st,inside:false,kind:'OUTSIDE'};
