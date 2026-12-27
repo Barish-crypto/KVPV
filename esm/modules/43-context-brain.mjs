@@ -2325,8 +2325,10 @@ __esmLocal2=plan;
       const globals=name.startsWith('FILE_')
         ?modulePanelGlobalsForFile(name.slice(5)):[name];
       for(const g of globals){const mod=W[g];
-        if(on&&typeof mod?.start==='function')p=mod.start();
-        if(!on&&typeof mod?.stop==='function')p=mod.stop();}
+        try{
+          if(on&&typeof mod?.start==='function')p=mod.start();
+          if(!on&&typeof mod?.stop==='function')p=mod.stop();
+        }catch(_){}}
       const state=modulePanelState();state.__manualOffV2=2;
       for(const k of modulePanelLinkedKeys(name))state[k]=on===true;
       modulePanelSave(state);
@@ -2467,16 +2469,26 @@ __esmLocal2=plan;
       for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);
       render();
     });
+    const keepLocal=e=>{e.stopPropagation?.();};
+    for(const ev of ['pointerdown','mousedown','click'])panel.addEventListener(ev,keepLocal);
     const render=()=>{head.textContent=tqPanelHead();if(detail.style.display!=='none')detail.textContent=tqStatusLine();list.textContent='';const q=String(search.value||'').toLowerCase();
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');
-        row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0;color:#1b1f24';
+        row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0;color:#1b1f24;cursor:pointer;user-select:none;touch-action:manipulation';
         const box=W.document.createElement('input');box.type='checkbox';
         box.style.cssText='accent-color:#2563eb;cursor:pointer';
         box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{const explicit=modulePanelExplicit(m.name);if(typeof explicit==='boolean')return explicit;try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();
         box.disabled=m.unsupported===true;
-        box.addEventListener('change',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}const r=modulePanelToggle(m.name,box.checked);
-          if(r&&typeof r.then==='function')r.then(render);});
+        // Game canvas traps pointer/mouse events at document level: keep
+        // them inside the panel and drive the checkbox toggle explicitly.
+        box.addEventListener('click',e=>{
+          e.preventDefault?.();e.stopPropagation?.();
+          if(box.disabled)return;
+          box.checked=!box.checked;
+          const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}
+          const r=modulePanelToggle(m.name,box.checked);
+          if(r&&typeof r.then==='function')r.then(render);
+        });
         const label=W.document.createElement('span');
         label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (nền · luôn chạy)':'')
           +(m.name==='KVPV_DEBUG_TOOLS'&&debugState.enabled?` (eruda:${debugState.eruda} chii:${debugState.chii}${debugState.error?' loi:'+debugState.error:''})`:'');
