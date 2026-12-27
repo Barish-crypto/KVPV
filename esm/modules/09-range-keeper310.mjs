@@ -301,11 +301,18 @@ function immediateRecover(target,scope,role){
     (d0>=hold0-0.5&&d0<=hold0+7))return;
  S.offBandSince=nowMs();S.lastMoveAt=nowMs();
  S.immediateRecoveries=(numOf(S.immediateRecoveries)||0)+1;
- if(S.acquireRecovering)return;
- S.acquireRecovering=true;
- try{W.KVPV_SKILL_PACKAGE_PLAYER?.recoverFarRing?.('boss_target_acquired');}
- catch(e){S.error=errStr(e);}
- finally{S.acquireRecovering=false;}
+ // Defer 10ms instead of calling inside native setTarget/selectTar: same
+ // ~10ms response, but no re-entrancy while the game is still changing target.
+ if(S.acquirePending)return;
+ S.acquirePending=true;
+ try{W.setTimeout?.(()=>{
+  S.acquirePending=false;
+  if(S.bossHoldTarget!==target||S.acquireRecovering)return;
+  S.acquireRecovering=true;
+  try{W.KVPV_SKILL_PACKAGE_PLAYER?.recoverFarRing?.('boss_target_acquired');}
+  catch(e){S.error=errStr(e);}
+  finally{S.acquireRecovering=false;}
+ },10);}catch(e){S.acquirePending=false;S.error=errStr(e);}
 }
 function acquireAfterNative(next,...args){
  const result=next(...args);
@@ -329,7 +336,12 @@ function guardTargetHold(user){
  if(own?.configurable===false||(isExtensible(user)===false&&!own))return;
  const fn=__captureESMFunction((__esmLocal21=(function(next,...args){
   const held=S.bossHoldTarget,scope=__getKVPV3()?.status?.();
-  if(held&&numOf(args[0])===1&&
+  const live=W._C?._Ba?.instance?.getRole?.(numOf(actor))?.getComponent?.(W._d?._Yct?._Het)?.target;
+  // Only guard while the native target really IS the held boss. If the game
+  // already dropped it, release the hold at once so every reacquire path
+  // (09-modes force reselect, keeper ladder) can run again.
+  if(held&&live!==held){S.bossHoldTarget=null;S.bossHoldScopeKey='';}
+  if(held&&live===held&&numOf(args[0])===1&&
      S.bossHoldScopeKey===strRaw(scope?.current??'')+'/'+strRaw(scope?.floor??'')&&
      targetEligible(scope,held)){
    const id=numOf(args[1]),heldId=numOf(held?.property?.get?.('id')??held?.id);
