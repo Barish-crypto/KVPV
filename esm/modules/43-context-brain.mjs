@@ -1258,6 +1258,23 @@ __esmLocal1=activity;
         }catch(_){return ' · smelt:?';}})();
     }catch(_){return 'build '+build+' · TQ ?';}
   }
+  // Compact panel header (Abigail 2026-12-28): the old head printed the full
+  // tqStatusLine every second, which buried the active mode and read like a
+  // wall of diagnostics. Keep the compact line in the header and move the
+  // full diagnostics into a collapsible detail block inside the panel.
+  function tqPanelHead(){
+    const build=String(W.__KVPV_BUNDLE_BUILD||'?');
+    let tq='?';try{tq=String(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.lastReason||'?');}catch(_){}
+    let r310='?',b310='?';
+    try{const k=W.KVPV_RANGE_KEEP310?.statusLite?.()??W.KVPV_RANGE_KEEP310?.status?.();
+      r310=k?(k.enabled?'on':'off')+'/'+(k.scope||'?'):'?';}catch(_){}
+    try{const b=W.KVPV_BASIC310_UNIVERSAL?.status?.();
+      b310=b?(b.enabled?'on':'off')+'/'+(b.reason||'?'):'?';}catch(_){}
+    let mode='tự chọn';
+    try{const st=modulePanelState();const p=MODULE_PRESETS.find(x=>x.id===st.__mode);
+      if(p)mode=p.label;}catch(_){}
+    return 'build '+build+' · chế độ: '+mode+' · TQ '+tq+' · 310 '+r310+' · basic '+b310;
+  }
   function tqOverlayReason(){
     try{
       const st=W.KVPV_TQ_AUTO_CONTROL?.status?.(),mf=st?.manualForce||{};
@@ -1306,8 +1323,10 @@ __esmLocal1=activity;
       }
       const headEl=doc.getElementById?.('kvpv-module-panel-head');
       if(headEl&&doc.getElementById?.('kvpv-module-panel')?.style?.display==='block'){
-        const line=tqStatusLine();
+        const line=tqPanelHead();
         if(headEl.textContent!==line)headEl.textContent=line;
+        const detailEl=doc.getElementById?.('kvpv-module-panel-detail');
+        if(detailEl){const full=tqStatusLine();if(detailEl.textContent!==full)detailEl.textContent=full;}
       }
       for(const kind of Object.keys(overlay.buttons)){
         const b=overlay.buttons[kind],label=overlayLabel(kind);
@@ -2228,7 +2247,7 @@ __esmLocal2=plan;
   // rows and Abigail read that as 'range 300-310 deleted' (live
   // 2026-12-26 09:27). Alias file->global, dedupe, label the ring.
   const MODULE_FILE_ALIAS={'09-range-keeper310':'KVPV_RANGE_KEEP310','84-basic310-universal':'KVPV_BASIC310_UNIVERSAL'};
-  const MODULE_LABEL={'KVPV_RANGE_KEEP310':'RANGE_KEEP310 (09-range-keeper310 · vòng 310 TQ/Linh Lung/Phù Văn · 310 map thường)','KVPV_BASIC310_UNIVERSAL':'BASIC310_UNIVERSAL (84-basic310-universal · đánh vòng 310)'};
+  const MODULE_LABEL={'KVPV_RANGE_KEEP310':'Đứng vòng 310 (TQ/Linh Lung/Phù Văn · map thường 310)','KVPV_BASIC310_UNIVERSAL':'Đánh vòng 310 (map thường)','KVPV_TQ_AUTO_CONTROL':'Tự động Thiên Quan (vào ải + Tự Vượt)','KVPV_TQ_FOCUS':'Chỉ tập trung Thiên Quan (tạm dừng Linh Lung/Phù Văn)','KVPV_COMPANION_COMBAT':'Đồng hành: Tuyệt Học ưu tiên → 5 skill 8001-8005','KVPV_SKILL_PACKAGE':'Gói skill người chơi (cast đứng yên)','KVPV_FAR_STANDOFF':'Khoảng đứng xa 310 (TQ/Linh Lung/Phù Văn)','KVPV_EVENT_PRIORITY':'Ưu tiên sự kiện (event hold)'};
   function modulePanelList(){const out=[];try{for(const name of Object.keys(W).sort()){
     if(!name.startsWith('KVPV_'))continue;const mod=W[name];
     if(!mod||typeof mod!=='object')continue;
@@ -2342,8 +2361,8 @@ __esmLocal2=plan;
     panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(20,20,20,.92);color:#eee;font-size:12px;padding:8px;border-radius:8px;display:none';
     const search=W.document.createElement('input');search.placeholder='Tìm module…';
     search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
-    const list=W.document.createElement('div');const bulk=W.document.createElement('div');bulk.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);for(const preset of MODULE_PRESETS){const b=W.document.createElement('button');b.textContent=preset.label;b.dataset.preset=preset.id;b.addEventListener('click',()=>{modulePanelApplyPreset(preset);render();});bulk.append(b);}const head=W.document.createElement('div');head.id='kvpv-module-panel-head';head.style.cssText='margin-bottom:6px;color:#ffe9b0;word-break:break-all';panel.append(head,search,bulk,list);bOn.addEventListener('click',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);render();});
-    const render=()=>{const state=modulePanelState();const mode=MODULE_PRESETS.find(p=>p.id===state.__mode);head.textContent=tqStatusLine()+(mode?' · chế độ: '+mode.label:'');list.textContent='';const q=String(search.value||'').toLowerCase();
+    const list=W.document.createElement('div');const bulk=W.document.createElement('div');bulk.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);for(const preset of MODULE_PRESETS){const b=W.document.createElement('button');b.textContent=preset.label;b.dataset.preset=preset.id;b.addEventListener('click',()=>{modulePanelApplyPreset(preset);render();});bulk.append(b);}const head=W.document.createElement('div');head.id='kvpv-module-panel-head';head.style.cssText='margin-bottom:4px;color:#ffe9b0;word-break:break-all';const detailBtn=W.document.createElement('button');detailBtn.type='button';detailBtn.textContent='▸ chi tiết';detailBtn.style.cssText='margin:0 0 6px;padding:1px 6px;font-size:11px;cursor:pointer';const detail=W.document.createElement('pre');detail.id='kvpv-module-panel-detail';detail.style.cssText='display:none;margin:0 0 6px;padding:4px 6px;max-height:30vh;overflow:auto;background:rgba(0,0,0,.35);border-radius:6px;color:#bdbdbd;font-size:10px;line-height:1.35;white-space:pre-wrap;word-break:break-all';detailBtn.addEventListener('click',()=>{const show=detail.style.display==='none';detail.style.display=show?'block':'none';detailBtn.textContent=show?'▾ chi tiết':'▸ chi tiết';if(show){detail.textContent=tqStatusLine();}});panel.append(head,detailBtn,detail,search,bulk,list);bOn.addEventListener('click',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);render();});
+    const render=()=>{head.textContent=tqPanelHead();if(detail.style.display!=='none')detail.textContent=tqStatusLine();list.textContent='';const q=String(search.value||'').toLowerCase();
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
