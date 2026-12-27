@@ -17,8 +17,60 @@
  *   status(true) mới in log; mặc định im lặng trong combat.
  * Trap: file có trong manifest.modules nhưng KHÔNG có trong initializedModules;
  *   nó được import thẳng từ esm/index.mjs.
+ *
+ * MỤC LỤC (theo tên hàm/global, không phụ thuộc số dòng):
+ *   A. Decision core thuần (test được, ngoài initialize): linhLungScopeGuardDecision,
+ *      BOSS_DODGE_* (bossDodgeLearnDelays / bossDodgeForecast / bossDodgeWaypoint / bossDodgeDecide),
+ *      engineTuVuotWaveReady.
+ *   B. initialize() — scheduler solo bản đang sống (giống 03-daily-core):
+ *      Tự Vượt (tv* / tuVuot*) · Vinh Dự (vinh*) · Đỉnh Cao (dc*) · Tụ La (tuLa*) · Đạo Trì (dao*)
+ *      Đồng hồ VN + timeline (vnClock, eventSchedule*) · Tiên Tôn trace (tienTon*) · smelt* · hong*
+ *      Tiên Duyên (td925* / TienDuyen) · Thủy Tinh (crystal*) · tổ đội/sao (team* / star*)
+ *      Ghép trang bị (compose*) · Tuyệt Học (tuyetHoc*) · điều phối (begin/finish/enter, redDot*,
+ *      dispatch*, follow, tick, stop, reset) · status.
+ *   C. Các khối plugin/global cài trong cùng file, theo thứ tự xuất hiện:
+ *      KVPV_UPGRADES / TIENVI_AUTO / CUONG_HOA / KHAM_DA_HON / DUC_HON / TIEN_PHU → V8x (V8..V81,
+ *      QUEST_GUARD, V82..V877) → V878 / V878_STRENGTH / V879_STONE / V879_FAST / V880 / V881 →
+ *      MAIN_SOLO / SOLO_EXP30 / TULA26 / AUDIT28 / UNIFIED29 → BIENTHAN33 / HEALTH34 →
+ *      MATHAN32 / GEAR36 / UNIVERSAL35-36 → TIANKIEP45 / EVENTS9 / V9 → BOSS92 / BOSS921 / BOSS_ENGINE /
+ *      V921 / V92 → LINHLUNG922 / V922 / V923 / ALWAYS923 → V924_STAR / TOWER_MANUAL925 / FAST926 →
+ *      TU_VUOT / MATHAN_SUMMON / MAIL_AUTO / TU_VUOT_ASYNC / ASYNC_V35 → BG_RESOURCES / BOSS_POSITION →
+ *      V125_ORBIT / TQ112 / TQ113 / V126_SIGNAL / BOSS_DODGE / TQ114 / KITE115 / TQ117 / TQ118 / TQ119 /
+ *      V127 / V129 → V12 unified combat (V12.1..V12.9) → export const api cuối file.
  */
-import {getKVPV_ALWAYS923 as __getKVPV0,getKVPV_ASYNC928 as __getKVPV1,getKVPV_ASYNC_V35 as __getKVPV2,getKVPV_AUTO_DUNG_LUYEN as __getKVPV4,getKVPV_AUTO_MO_LUYEN as __getKVPV5,getKVPV_AUTO_VUOT as __getKVPV6,getKVPV_BATCH_FIX as __getKVPV7,getKVPV_BG_RESOURCES as __getKVPV8,getKVPV_BIENTHAN33 as __getKVPV9,getKVPV_BOSS92 as __getKVPV10,getKVPV_BOSS921 as __getKVPV11,getKVPV_BOSS_LOG as __getKVPV12,getKVPV_BOSS_NHOM as __getKVPV13,getKVPV_BOSS_POSITION as __getKVPV14,getKVPV_BOSS_TEAM as __getKVPV16,getKVPV_BUILD_CLEAN as __getKVPV17,getKVPV_CONFIRM_POPUPS as __getKVPV18,getKVPV_CRYSTAL_CLONES as __getKVPV19,getKVPV_CUONG_HOA as __getKVPV20,getKVPV_DAILY as __getKVPV21,getKVPV_DAILY_CLOCK as __getKVPV22,getKVPV_DAO_FISH as __getKVPV23,getKVPV_DESKTOP_CONTROL as __getKVPV24,getKVPV_DINH_CAO_AUTO as __getKVPV25,getKVPV_DINH_CAO_CLAIM as __getKVPV26,getKVPV_DODGE9022 as __getKVPV27,getKVPV_DUC_HON as __getKVPV28,getKVPV_DUNG_LUYEN_UI as __getKVPV29,getKVPV_ENTRY_POLICY as __getKVPV30,getKVPV_EVENTS13 as __getKVPV31,getKVPV_EVENTS24 as __getKVPV32,getKVPV_EVENTS25 as __getKVPV33,getKVPV_EVENTS9 as __getKVPV34,getKVPV_EVENT_PRIORITY as __getKVPV35,getKVPV_EXP as __getKVPV36,getKVPV_EXP_4ACC as __getKVPV37,getKVPV_FAR_SCOPE as __getKVPV38,getKVPV_GEAR36 as __getKVPV41,getKVPV_GHEP as __getKVPV42,getKVPV_HEALTH34 as __getKVPV43,getKVPV_HITRUN1 as __getKVPV44,getKVPV_HITRUN_AUTO as __getKVPV45,getKVPV_HONG_HOANG as __getKVPV47,getKVPV_KHAM_DA_HON as __getKVPV48,getKVPV_LANH_DIA as __getKVPV49,getKVPV_LINHLUNG922 as __getKVPV50,getKVPV_MAIN_SOLO as __getKVPV52,getKVPV_MAN_HOANG as __getKVPV53,getKVPV_MATHAN32 as __getKVPV54,getKVPV_MATHAN_READY as __getKVPV55,getKVPV_QUEST_ATLAS as __getKVPV56,getKVPV_QUEST_GUARD as __getKVPV57,getKVPV_RED_DOT_MODULE as __getKVPV58,getKVPV_TD925 as __getKVPV61,getKVPV_TD_ROUTE_FIX as __getKVPV62,getKVPV_TEAM_AUTO_OK as __getKVPV63,getKVPV_TERRITORY_LOOT as __getKVPV64,getKVPV_THAN_THU_ONLY as __getKVPV65,getKVPV_TIANKIEP45 as __getKVPV66,getKVPV_TIENDUYEN_FIX as __getKVPV67,getKVPV_TIENVI_AUTO as __getKVPV68,getKVPV_TIEN_PHU as __getKVPV69,getKVPV_TIEN_TON_AUTO as __getKVPV70,getKVPV_TIEN_TON_TRACE as __getKVPV71,getKVPV_TIEN_TUYEN as __getKVPV72,getKVPV_TINH_THAN as __getKVPV73,getKVPV_TOWER_MANUAL925 as __getKVPV74,getKVPV_TQ112 as __getKVPV75,getKVPV_TQ113 as __getKVPV76,getKVPV_TQ114 as __getKVPV77,getKVPV_TQ115 as __getKVPV78,getKVPV_TQ117 as __getKVPV79,getKVPV_TQ118 as __getKVPV80,getKVPV_TQ119 as __getKVPV81,getKVPV_TQ_SCOPE as __getKVPV82,getKVPV_TT_ADDON as __getKVPV83,getKVPV_TUYET_HOC as __getKVPV86,getKVPV_TU_LA_AUTO as __getKVPV87,getKVPV_UNIFIED29 as __getKVPV90,getKVPV_UNIVERSAL35 as __getKVPV91,getKVPV_UPGRADES as __getKVPV93,getKVPV_V1 as __getKVPV94,getKVPV_V121_PERF as __getKVPV95,getKVPV_V123_SURVIVAL as __getKVPV97,getKVPV_V124_EFFICIENCY as __getKVPV98,getKVPV_V125_ORBIT as __getKVPV99,getKVPV_V126_SIGNAL as __getKVPV100,getKVPV_V127_BASIC as __getKVPV101,getKVPV_V12_COMBAT as __getKVPV104,getKVPV_V8 as __getKVPV105,getKVPV_V82 as __getKVPV107,getKVPV_V83 as __getKVPV108,getKVPV_V84 as __getKVPV109,getKVPV_V85 as __getKVPV110,getKVPV_V86 as __getKVPV111,getKVPV_V861 as __getKVPV112,getKVPV_V862 as __getKVPV113,getKVPV_V863 as __getKVPV114,getKVPV_V864 as __getKVPV115,getKVPV_V865 as __getKVPV116,getKVPV_V866 as __getKVPV117,getKVPV_V868 as __getKVPV118,getKVPV_V869 as __getKVPV119,getKVPV_V870 as __getKVPV120,getKVPV_V871 as __getKVPV121,getKVPV_V873 as __getKVPV122,getKVPV_V874 as __getKVPV123,getKVPV_V875 as __getKVPV124,getKVPV_V876 as __getKVPV125,getKVPV_V877 as __getKVPV126,getKVPV_V878 as __getKVPV127,getKVPV_V878_STRENGTH as __getKVPV128,getKVPV_V879_FAST as __getKVPV129,getKVPV_V879_STONE as __getKVPV130,getKVPV_V880 as __getKVPV131,getKVPV_V881 as __getKVPV132,getKVPV_V9 as __getKVPV133,getKVPV_V92 as __getKVPV134,getKVPV_V921 as __getKVPV135,getKVPV_V922 as __getKVPV136,getKVPV_V924_STAR as __getKVPV138,getKVPV_VINH_DU_AUTO as __getKVPV139,getKVPV_VINH_DU_TRACE as __getKVPV140,getKVPV_YEU_VUONG as __getKVPV141} from '../api.mjs';
+import {
+  getKVPV_ALWAYS923 as __getKVPV0, getKVPV_ASYNC928 as __getKVPV1, getKVPV_ASYNC_V35 as __getKVPV2, getKVPV_AUTO_DUNG_LUYEN as __getKVPV4,
+  getKVPV_AUTO_MO_LUYEN as __getKVPV5, getKVPV_AUTO_VUOT as __getKVPV6, getKVPV_BATCH_FIX as __getKVPV7, getKVPV_BG_RESOURCES as __getKVPV8,
+  getKVPV_BIENTHAN33 as __getKVPV9, getKVPV_BOSS92 as __getKVPV10, getKVPV_BOSS921 as __getKVPV11, getKVPV_BOSS_LOG as __getKVPV12,
+  getKVPV_BOSS_NHOM as __getKVPV13, getKVPV_BOSS_POSITION as __getKVPV14, getKVPV_BOSS_TEAM as __getKVPV16, getKVPV_BUILD_CLEAN as __getKVPV17,
+  getKVPV_CONFIRM_POPUPS as __getKVPV18, getKVPV_CRYSTAL_CLONES as __getKVPV19, getKVPV_CUONG_HOA as __getKVPV20, getKVPV_DAILY as __getKVPV21,
+  getKVPV_DAILY_CLOCK as __getKVPV22, getKVPV_DAO_FISH as __getKVPV23, getKVPV_DESKTOP_CONTROL as __getKVPV24, getKVPV_DINH_CAO_AUTO as __getKVPV25,
+  getKVPV_DINH_CAO_CLAIM as __getKVPV26, getKVPV_DODGE9022 as __getKVPV27, getKVPV_DUC_HON as __getKVPV28, getKVPV_DUNG_LUYEN_UI as __getKVPV29,
+  getKVPV_ENTRY_POLICY as __getKVPV30, getKVPV_EVENTS13 as __getKVPV31, getKVPV_EVENTS24 as __getKVPV32, getKVPV_EVENTS25 as __getKVPV33,
+  getKVPV_EVENTS9 as __getKVPV34, getKVPV_EVENT_PRIORITY as __getKVPV35, getKVPV_EXP as __getKVPV36, getKVPV_EXP_4ACC as __getKVPV37,
+  getKVPV_FAR_SCOPE as __getKVPV38, getKVPV_GEAR36 as __getKVPV41, getKVPV_GHEP as __getKVPV42, getKVPV_HEALTH34 as __getKVPV43,
+  getKVPV_HITRUN1 as __getKVPV44, getKVPV_HITRUN_AUTO as __getKVPV45, getKVPV_HONG_HOANG as __getKVPV47, getKVPV_KHAM_DA_HON as __getKVPV48,
+  getKVPV_LANH_DIA as __getKVPV49, getKVPV_LINHLUNG922 as __getKVPV50, getKVPV_MAIN_SOLO as __getKVPV52, getKVPV_MAN_HOANG as __getKVPV53,
+  getKVPV_MATHAN32 as __getKVPV54, getKVPV_MATHAN_READY as __getKVPV55, getKVPV_QUEST_ATLAS as __getKVPV56, getKVPV_QUEST_GUARD as __getKVPV57,
+  getKVPV_RED_DOT_MODULE as __getKVPV58, getKVPV_TD925 as __getKVPV61, getKVPV_TD_ROUTE_FIX as __getKVPV62, getKVPV_TEAM_AUTO_OK as __getKVPV63,
+  getKVPV_TERRITORY_LOOT as __getKVPV64, getKVPV_THAN_THU_ONLY as __getKVPV65, getKVPV_TIANKIEP45 as __getKVPV66, getKVPV_TIENDUYEN_FIX as __getKVPV67,
+  getKVPV_TIENVI_AUTO as __getKVPV68, getKVPV_TIEN_PHU as __getKVPV69, getKVPV_TIEN_TON_AUTO as __getKVPV70, getKVPV_TIEN_TON_TRACE as __getKVPV71,
+  getKVPV_TIEN_TUYEN as __getKVPV72, getKVPV_TINH_THAN as __getKVPV73, getKVPV_TOWER_MANUAL925 as __getKVPV74, getKVPV_TQ112 as __getKVPV75,
+  getKVPV_TQ113 as __getKVPV76, getKVPV_TQ114 as __getKVPV77, getKVPV_TQ115 as __getKVPV78, getKVPV_TQ117 as __getKVPV79,
+  getKVPV_TQ118 as __getKVPV80, getKVPV_TQ119 as __getKVPV81, getKVPV_TQ_SCOPE as __getKVPV82, getKVPV_TT_ADDON as __getKVPV83,
+  getKVPV_TUYET_HOC as __getKVPV86, getKVPV_TU_LA_AUTO as __getKVPV87, getKVPV_UNIFIED29 as __getKVPV90, getKVPV_UNIVERSAL35 as __getKVPV91,
+  getKVPV_UPGRADES as __getKVPV93, getKVPV_V1 as __getKVPV94, getKVPV_V121_PERF as __getKVPV95, getKVPV_V123_SURVIVAL as __getKVPV97,
+  getKVPV_V124_EFFICIENCY as __getKVPV98, getKVPV_V125_ORBIT as __getKVPV99, getKVPV_V126_SIGNAL as __getKVPV100, getKVPV_V127_BASIC as __getKVPV101,
+  getKVPV_V12_COMBAT as __getKVPV104, getKVPV_V8 as __getKVPV105, getKVPV_V82 as __getKVPV107, getKVPV_V83 as __getKVPV108,
+  getKVPV_V84 as __getKVPV109, getKVPV_V85 as __getKVPV110, getKVPV_V86 as __getKVPV111, getKVPV_V861 as __getKVPV112,
+  getKVPV_V862 as __getKVPV113, getKVPV_V863 as __getKVPV114, getKVPV_V864 as __getKVPV115, getKVPV_V865 as __getKVPV116,
+  getKVPV_V866 as __getKVPV117, getKVPV_V868 as __getKVPV118, getKVPV_V869 as __getKVPV119, getKVPV_V870 as __getKVPV120,
+  getKVPV_V871 as __getKVPV121, getKVPV_V873 as __getKVPV122, getKVPV_V874 as __getKVPV123, getKVPV_V875 as __getKVPV124,
+  getKVPV_V876 as __getKVPV125, getKVPV_V877 as __getKVPV126, getKVPV_V878 as __getKVPV127, getKVPV_V878_STRENGTH as __getKVPV128,
+  getKVPV_V879_FAST as __getKVPV129, getKVPV_V879_STONE as __getKVPV130, getKVPV_V880 as __getKVPV131, getKVPV_V881 as __getKVPV132,
+  getKVPV_V9 as __getKVPV133, getKVPV_V92 as __getKVPV134, getKVPV_V921 as __getKVPV135, getKVPV_V922 as __getKVPV136,
+  getKVPV_V924_STAR as __getKVPV138, getKVPV_VINH_DU_AUTO as __getKVPV139, getKVPV_VINH_DU_TRACE as __getKVPV140, getKVPV_YEU_VUONG as __getKVPV141
+} from '../api.mjs';
 import {call_KVPV_BOSS_RECOVERY_geometry as __callKVPV0} from "./00-boss-recovery.mjs";
 import {pvpCoordinateDistance as __pvpCoordinateDistance} from "./00-far-scope.mjs";
 import {call_KVPV_HITRUN1_stop as __callKVPV2} from "./07-hitrun-compat.mjs";
@@ -7015,6 +7067,7 @@ __esmLocal81=vnTime;
   // 03 idle path.
   let coreTuVuot=null;
 
+  /* ---- Tự Vượt ải (tv* / tuVuot*) ---- */
   function tvData() {
 
     const m=_Ba?._Co?._Mo?.ins;
@@ -7528,6 +7581,7 @@ __esmLocal93=tuVuotStatus;
 
   })),"vinhPrep");
 
+  /* ---- Vinh Dự giờ vàng (vinh*) ---- */
   function vinhData(){
 
     const model=_Ba?._Zpt?._Jpt?.inst;
@@ -7815,6 +7869,7 @@ __esmLocal102=followVinhDu;
 
   
 
+  /* ---- Tranh Bá Đỉnh Cao (dc*) ---- */
   const dcTop={claimed:false,tries:0,npcId:0,lastSelect:0,lastRequest:0,
 
     pending:false,ackTime:0,reason:'',endAt:0};
@@ -8277,6 +8332,7 @@ __esmLocal120=dinhCaoStatus;
 
   let tuLaJoined=0,tuLaLastClaimQuery=0;
 
+  /* ---- Tụ La 27 (tuLa*) ---- */
   const tuLaClaims=new Map(); // id -> {status, at, note}; one RPC until server state changes
 
   const TU_LA_LOCK_KEY='KVPV_TULA27_REWARDS_'+window.__KVPV_OWN_ACTOR_ID;
@@ -8728,6 +8784,7 @@ __esmLocal139=tuLaDiagnostics;
 
   // ==========================================================
 
+  /* ---- Đạo Trì (dao*) ---- */
   function daoWindow() {
 
     const c=vnClock();
@@ -9112,6 +9169,7 @@ __esmLocal145=followDaoTri;
   // Same hot path as 03: one formatter, one result per second (see the note
   // there). This copy reads the local clock, not serverMs(), so it keeps its own
   // cache keyed on Date.now().
+  /* ---- Đồng hồ VN + timeline sự kiện (vnClock, eventSchedule*) ---- */
   const VN_CLOCK_FMT=Intl.DateTimeFormat('en-GB',{
     timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',
     hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'
@@ -9331,6 +9389,7 @@ __esmLocal157=preparingHongHoang;
 
 
 
+  /* ---- Tiên Tôn trace (tienTon*) ---- */
   function tienTonWindow() {
 
     const c=vnClock();
@@ -9667,6 +9726,7 @@ __esmLocal175=__captureESMMethod(this,"status","init");
 
   ];
 
+  /* ---- Luyện/ghép đồ 25 (smelt*) ---- */
   const smeltBackoff={equip:0,holy:0,pet:0};
 
   const smeltAck={equip:0,holy:0,pet:0};
@@ -9929,6 +9989,7 @@ __esmLocal188=smeltSkipTab;
 
   // ==========================================================
 
+  /* ---- Hồng Hoang (hong*) ---- */
   function hongMaps() {
 
     const table = _ft?._po?.ins?._gh;
@@ -10450,6 +10511,7 @@ __esmLocal202=td925Card;
 __esmLocal203=td925Status;
 
 
+  /* ---- Tiên Duyên 925 (td925* / TienDuyen) ---- */
   function startTienDuyen(s) {
 
     if (!s) {
@@ -11015,6 +11077,7 @@ __esmLocal205=followTienDuyen;
 
   
 
+  /* ---- Thủy Tinh (crystal*) ---- */
   function crystalData() {
 
     const m=_Ba?._n4t?._t4t?.ins;
@@ -11576,6 +11639,7 @@ __esmLocal229=timedData;
 
   
 
+  /* ---- Tổ đội / sao (team* / star*) ---- */
   const team={mode:'idle',pending:null,nextList:0,readyAt:0,created:false,approved:false,handled:null,
 
     cloneAt:0,shareAt:0,firstAt:0,publicCount:0,cloneSeen:false,leaderConfirmed:false,
@@ -12166,6 +12230,7 @@ __esmLocal252=followStar;
 
   };
 
+  /* ---- Ghép trang bị (compose*) ---- */
   function composeBag() {
 
     const b=_Ba?._Ic?._aQ?.ins;
@@ -12571,6 +12636,7 @@ __esmLocal274=composePreview;
 
   // =============================================================
 
+  /* ---- Tuyệt Học (tuyetHoc*) ---- */
   const tuyetHocState={requests:0,success:0,failed:0,acks:0,last:'-',lastAt:0,watching:false,onAck:null};
 
   const tuyetHocModel=__captureESMFunction((__esmLocal276=(()=>_Ba?._Jtt?._ant?.ins)),"tuyetHocModel");
@@ -12800,6 +12866,7 @@ __esmLocal285=tuyetHocStatus;
 
 
   let sceneLeaseClaimAt=0;
+  /* ---- Điều phối job: begin/finish/enter, redDot*, dispatch*, follow ---- */
   function claimSceneLease(){
     // Daily/quest P1 must pull the bot off world-map training: farm
     // (12-basic-outside, rank 40) yields on a scene lease holder, but
@@ -14225,6 +14292,7 @@ __esmLocal320=updateFishTimer;
     return scope?.inside===true&&(kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN');
   }
 
+  /* ---- Vòng lặp chính của scheduler daily ---- */
   function tick() {
 
     if (!timer) return;
@@ -15932,6 +16000,7 @@ __esmLocal487=tick;
 
   const timer=__KVPV29.every(__captureESMFunction((__esmLocal488=(()=>{try{tick();}catch(e){console.warn('[KVPV NANG CAP]',e);}})),""),2000);
 
+  /* ---- Khối nâng cấp & plugin V8x: UPGRADES, TIENVI_AUTO, CUONG_HOA, KHAM_DA_HON, DUC_HON, TIEN_PHU ---- */
   window.KVPV_UPGRADES={config:C,hasReadyClaims,redCheck,
 
     status(){
@@ -17022,6 +17091,7 @@ __esmLocal598=probe;
 
   }
 
+  /* ---- Loạt plugin V8.2–V8.77 ---- */
   window.KVPV_V82={installed:true,__build:window.__KVPV_BUNDLE_BUILD,config:C,
 
     preview(){
@@ -17782,6 +17852,7 @@ __esmLocal690=clear;
 
   const api=Object.freeze({version:'11.5.0',installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,pending,observe,canSend,sent,status,history,clear});
 
+  /* ---- Quest guard + V8.6x ---- */
   W.KVPV_QUEST_GUARD=api;
 
   if(W.KVPV){W.KVPV.quests=W.KVPV.quests||{};W.KVPV.quests.guard=api;}
@@ -22852,7 +22923,8 @@ __esmLocal1129=stop;
 __esmLocal1130=status;
 
 
- W.KVPV_V873={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,recognize,snapshot,status,history:__captureESMFunction((__esmLocal1131=(()=>S.history.slice())),"history"),
+ /* ---- V8.73–V8.77: nhận diện / điều phối ---- */
+W.KVPV_V873={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,recognize,snapshot,status,history:__captureESMFunction((__esmLocal1131=(()=>S.history.slice())),"history"),
 
    families:__captureESMFunction((__esmLocal1132=(()=>families.map(__captureESMFunction((__esmLocal1133=(x=>x.type)),"")))),"families"),registerFamily,
 
@@ -24912,7 +24984,8 @@ __esmLocal1280=status;
 
   catch(e){if(!/already exists/i.test(String(e))){console.error('[V8.6.18] Khong dang ky duoc',e);return;}}
 
-  W.KVPV_V878={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,plan,status};
+  /* ---- V8.78–V8.81: solo, cường hóa, đá, tốc độ, thần thú ---- */
+W.KVPV_V878={installed:true,__build:W.__KVPV_BUNDLE_BUILD,config:C,start,stop,plan,status};
 
   start();console.log('[V8.6.18] Da dang ky executor Phap Thuat; KVPV_V878.status()');
 
@@ -26826,6 +26899,7 @@ __esmLocal1442=exportReport;
 
     lastSaved:__captureESMFunction((__esmLocal1445=(()=>{try{return JSON.parse(W.localStorage?.getItem?.('KVPV_MAIN_SOLO_LAST_'+MAIN)||'null');}catch(_){return null;}})),"lastSaved")};
 
+  /* ---- MAIN_SOLO / SOLO_EXP30 / TULA26 / AUDIT28 / UNIFIED29 ---- */
   W.KVPV_MAIN_SOLO=api;
 
   enforce();resume();
@@ -27609,6 +27683,7 @@ __esmLocal1484=stop;
 __esmLocal1485=status;
 
 
+  /* ---- BIENTHAN33 / HEALTH34 ---- */
   W.KVPV_BIENTHAN33={installed:true,__build:W.__KVPV_BUNDLE_BUILD,version:'8.6.33',config:C,
 
     status,probe,start,stop,history:__captureESMFunction((__esmLocal1486=(()=>S.history.slice())),"history"),
@@ -28360,6 +28435,7 @@ __esmLocal1533=__captureESMMethod(this,"clearAfterManualVerification","init");
 
    }};
 
+ /* ---- MATHAN32 / GEAR36 / UNIVERSAL35-36 ---- */
  W.KVPV_MATHAN32=api;
 
  console.info('[MA THAN32] Executor registered via shared queue; KVPV_MATHAN32.status()');
@@ -29391,6 +29467,7 @@ __esmLocal1606=status;
 
     enableNativeAuto});
 
+  /* ---- TIANKIEP45 / EVENTS9 / V9 ---- */
   W.KVPV_TIANKIEP45=api;
 
   start();
@@ -30599,6 +30676,7 @@ __esmLocal1714=exportReport;
 
     buffTransitions:__captureESMFunction((__esmLocal1719=(()=>S.playerBuffChanges.slice())),"buffTransitions"),csv,exportReport});
 
+  /* ---- Boss 92 / Linh Lung 922 / ALWAYS923 ---- */
   W.KVPV_BOSS921=boss;
   /* Canonical boss-engine surface; BOSS92/921 stay as aliases. */
   W.KVPV_V8_FAMILY=Object.freeze({version:'canonical-1',
@@ -31757,6 +31835,7 @@ __esmLocal1782=stop;
 
   })),"S");
 
+  /* ---- V9.24–V9.26 (star, tower manual, fast) ---- */
   window.KVPV_V924_STAR=Object.freeze({
 
     status:S,
@@ -32271,6 +32350,7 @@ __esmLocal1806=stop;
 
   const api = Object.freeze({version:'3.3.0',start,stop,status});
 
+  /* ---- Tự Vượt / Ma Thần summon / Mail / Async V35 ---- */
   W.KVPV_TU_VUOT = api;
 
   // Do not undo a manual pause saved in this tab by the stage guard.
@@ -34107,7 +34187,8 @@ __esmLocal1940=__captureESMMethod(this,"start","init");
 
     },tick};
 
-  W.KVPV_BG_RESOURCES=api;
+  /* ---- Tài nguyên nền / Boss position ---- */
+W.KVPV_BG_RESOURCES=api;
 
   try{if(W.KVPV && typeof W.KVPV==='object')W.KVPV.resources=api;}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
@@ -35561,6 +35642,7 @@ function v125Plan(b,p,t,stalled=false,cycles=0){
 __esmLocal2019=v125Plan;
 
 
+/* ---- V12.5 smart orbit / TQ112 / TQ113 / V126 signal ---- */
 W.KVPV_V125_ORBIT=Object.freeze({version:'12.5.0',config:V125CFG,
 
   status:v125Status,enable(v=true){
@@ -37060,6 +37142,7 @@ function bdStatus(show=false){
   if(show)console.log('[BOSS DODGE]',data);
   return data;
 }
+/* ---- Boss dodge runtime / TQ114 / KITE115 / TQ117-119 / V127 / V129 ---- */
 W.KVPV_BOSS_DODGE=Object.freeze({
   version:'1.0.0',config:BDCFG,status:bdStatus,
   configure(config={}){
@@ -47575,6 +47658,7 @@ export {getKVPV_V921} from '../api.mjs';
 export {getKVPV_V922} from '../api.mjs';
 export {getKVPV_V923} from '../api.mjs';
 export {getKVPV_V924_STAR} from '../api.mjs';
+/* ---- API xuất khẩu cuối file ---- */
 export const api=Object.freeze({
   get KVPV_ALWAYS923(){return globalThis.KVPV_ALWAYS923;},
   get KVPV_ASYNC_V35(){return globalThis.KVPV_ASYNC_V35;},

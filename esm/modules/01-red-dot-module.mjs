@@ -37,8 +37,26 @@
  *   320 quà mốc (Tmee), 288-296 quà loại hiện tại (Tqjm). Chỉ nhận khi state native báo claimable,
  *   so sánh snapshot trước/sau để xác nhận server, hết giờ thì khóa cùng trạng thái, không mua/KNB.
  * 56-free-treasure.js không được gửi lượt quay. Đường UI cha/con nằm ở 44-red-navigator.js.
+ *
+ * MỤC LỤC (theo tên hàm, không phụ thuộc số dòng):
+ *   - Trạng thái S, redCatalog, redBus (publishRedChange), unknownRedSnapshot, Singularity learner
+ *   - runtimeHealth + watchdog, pluginList / syncPluginMappings, inspectRed, refresh*RedDots, Thanh Vân meditation
+ *   - handlersFor / catalogView / blockingRedIds, hàng chờ retry (blocked*), cổng ngữ cảnh (safeContext / svipContext)
+ *   - Handler theo hoạt động: Tiên Phủ (xianfu* / expedition* / quanHung*), ảo ảnh vũ khí & ngoại hình,
+ *     kho báu / phúc lợi tuần / Cửu Tiêu / điểm danh / quà đăng nhập, Cổ Bảo / Thiên Kiếp, hôn nhân / con cái,
+ *     Phúc Oa, free claim + lễ hội + quà online, thư (mail), Tiên Thể / Tiên Đan / hồn khí / rune / biến thân,
+ *     Ngự Thú / Linh Thú, chiến trường / Tomb boss / trang bị / hồn thạch, dùng vật phẩm, ACK luyện đồ + ghép,
+ *     Thần Thú / Ma Thần / kỹ năng nhanh / pháp bảo / SVIP
+ *   - Điều phối: runExpGroup, hàng chờ ưu tiên, tickPending, tick, stop/start/register, syncBuiltInHandlers
+ *   - Adventure (runAdventure / adventureTick / adventureStatus), báo cáo (redDots, remainingWork)
  */
-import {getKVPV_ADVENTURE as __getKVPV0,getKVPV_BOSS_TEAM as __getKVPV1,getKVPV_CONFIRM_POPUPS as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_DAILY_TRIAL as __getKVPV4,getKVPV_ENTRY_POLICY as __getKVPV5,getKVPV_EVENT_PRIORITY as __getKVPV6,getKVPV_MAIN_SOLO as __getKVPV7,getKVPV_RED_DOT_MODULE as __getKVPV9,getKVPV_RED_DOT_TASKS as __getKVPV10,getKVPV_RED_NAVIGATOR as __getKVPV11,getKVPV_TEAM_COORDINATOR as __getKVPV12,getKVPV_TIEN_TON_AUTO as __getKVPV13,getKVPV_V1 as __getKVPV14,getKVPV_V8 as __getKVPV15,getKVPV_V864 as __getKVPV16,getKVPV_V871 as __getKVPV17} from '../api.mjs';
+import {
+  getKVPV_ADVENTURE as __getKVPV0, getKVPV_BOSS_TEAM as __getKVPV1, getKVPV_CONFIRM_POPUPS as __getKVPV2, getKVPV_DAILY as __getKVPV3,
+  getKVPV_DAILY_TRIAL as __getKVPV4, getKVPV_ENTRY_POLICY as __getKVPV5, getKVPV_EVENT_PRIORITY as __getKVPV6, getKVPV_MAIN_SOLO as __getKVPV7,
+  getKVPV_RED_DOT_MODULE as __getKVPV9, getKVPV_RED_DOT_TASKS as __getKVPV10, getKVPV_RED_NAVIGATOR as __getKVPV11, getKVPV_TEAM_COORDINATOR as __getKVPV12,
+  getKVPV_TIEN_TON_AUTO as __getKVPV13, getKVPV_V1 as __getKVPV14, getKVPV_V8 as __getKVPV15, getKVPV_V864 as __getKVPV16,
+  getKVPV_V871 as __getKVPV17
+} from '../api.mjs';
 export function call_KVPV_ADVENTURE_sync(...args) { const target = globalThis["KVPV_ADVENTURE"]; const fn = globalThis["KVPV_ADVENTURE"]?.["sync"]; if (typeof fn !== 'function') throw Error("KVPV_ADVENTURE.sync is not available"); return Reflect.apply(fn, target, args); }
 export function call_KVPV_ADVENTURE_stop(...args) { const target = globalThis["KVPV_ADVENTURE"]; const fn = globalThis["KVPV_ADVENTURE"]?.["stop"]; if (typeof fn !== 'function') throw Error("KVPV_ADVENTURE.stop is not available"); return Reflect.apply(fn, target, args); }
 export function call_KVPV_ADVENTURE_status(...args) { const target = globalThis["KVPV_ADVENTURE"]; const fn = globalThis["KVPV_ADVENTURE"]?.["status"]; if (typeof fn !== 'function') throw Error("KVPV_ADVENTURE.status is not available"); return Reflect.apply(fn, target, args); }
@@ -1258,6 +1276,7 @@ export function initialize() {
     };
     let redScanReady = false, redScanEverOk = false;
     // Shared red-dot catalog, active-state mapping, and handler dispatch.
+    /* ---- Catalog chấm đỏ ---- */
     const redCatalog = new Map([
       [15, { name: 'Luyện Khí – Cường Hóa nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native oneKeyUp while owned material and copper permit; promote eligible ranks; no purchase calls', automatic: true }], [16, { name: 'Luyện Khí – Đá Hồn', module: 'esm/01-red-dot-module.mjs', route: 'native quick socket into empty slots; promote master rank only when server marks it ready; no replacement or purchase', automatic: true }], [156, { name: 'Luyện Khí – Thôn Phệ và Đúc Hồn nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native ShOperOneKey for eligible soul-eating parts 1–6 first; then ZhOperOneKey with owned selected material; await server ACK; no purchase', automatic: true }], [249, { name: 'Ghép trang bị', module: 'esm/44-red-navigator.mjs', route: 'action 249', automatic: true }],
       [110, { name: 'Boss Chiến Tuyến Lv.1300', module: 'esm/01-red-dot-module.mjs', route: 'red dot 110; timed native entry to map 2151/2152, select only a live Lv.1300 Boss, exit at event end; no attempt purchase', automatic: true }],
@@ -1434,6 +1453,7 @@ export function initialize() {
     // fallback for state that changes without a dot. Event/boss/TQ
     // schedule modules, safety and in-combat cast keep running: red dots
     // do not announce timed windows or combat state.
+    /* ---- Bus thay đổi chấm đỏ + chấm đỏ lạ ---- */
     const redBus = { version: 0, lastChangeAt: 0, subscribers: new Set(), wakeIds: new Set(),
       lastDispatchAt: new Map(), resyncAt: 0, dispatched: 0, skippedSleeping: 0 };
     const redResyncMs = 60000, redRewakeMs = 15000;
@@ -1472,6 +1492,7 @@ export function initialize() {
     // -> per-id stats persisted locally -> trust adapts blocking order only
     // -> unknown/catalog-only evidence ranks a proposal queue for the next
     // code round. Learning cannot weaken any safety gate, spend, or edit code.
+    /* ---- Singularity learner (bounded recursion) ---- */
     const learnerCap = 512, learnerStuckMs = 30 * 60000;
     const learnerKey = 'kvpv_red_learner_' + String(W.__KVPV_OWN_ACTOR_ID || 'unknown');
     const learnerStats = new Map(), learnerLitSince = new Map();
@@ -1568,6 +1589,7 @@ export function initialize() {
       exportReport: () => JSON.stringify({ at: Date.now(), ...learnerSnapshot() }, null, 2) });
     let lastTickAt = 0, pluginSyncAt = -Infinity, builtinSyncAt = -Infinity, builtinDispatch = null, builtinDispatchOwner = null, auditAt = -Infinity, auditSignature = '';
     let watchdogTimer = null;
+    /* ---- Sức khỏe runtime + watchdog handler ---- */
     const runtimeHealth = {
       lastTickStartedAt: 0, lastTickCompletedAt: 0, lastTickDurationMs: 0, consecutiveTickErrors: 0,
       timerRecoveries: 0, lastRecoveryAt: 0, lastRecovery: '', lastHandlerId: null, events: [],
@@ -1598,6 +1620,7 @@ export function initialize() {
     // multiplied that scan by the number of lit dots every tick. Cache the
     // plugin list; it only changes when modules register.
     let pluginCache = null, pluginCacheAt = -Infinity;
+    /* ---- Plugin catalog + quét chấm đỏ ---- */
     function pluginList() {
       const now = Date.now();
       if (pluginCache && now - pluginCacheAt < 30000) return pluginCache;
@@ -1750,6 +1773,7 @@ export function initialize() {
     }
     __esmLocal10 = runThanhVanMeditation;
 
+    /* ---- Handler, catalog view, blockingRedIds ---- */
     function handlersFor(id) {
       if (levelUpOff.has(Number(id))) return [];
       const list = [];
@@ -1987,6 +2011,7 @@ export function initialize() {
     // still re-checks native ready state before any resend, so a claim the
     // server did process is not sent again. Map/Set blocked stores
     // (compose/inventoryUse) keep their own semantics and are skipped.
+    /* ---- Hàng chờ retry bị chặn (blocked*) ---- */
     const blockedTtlMs = 600000, blockedMaxRetriesPerDay = 2;
     const blockedMeta = new WeakMap(), blockedRetryMeta = new WeakMap();
     function logicDayKey(at = Date.now()) {
@@ -2032,6 +2057,7 @@ export function initialize() {
       }
     }
 
+    /* ---- Cổng ngữ cảnh: svipProbe, owned, safeContext, smeltContext ---- */
     function svipProbe() {
       const m = svipModel(), rpc = svipRpc();
       if (!api.isActive(325) || !m?.isGotSvipData || Number(m.curSvipLv) < 1 ||
@@ -2096,6 +2122,7 @@ export function initialize() {
     const xianfuBuild = __captureESMFunction((__esmLocal23 = (id => xianfuModel()?.getBuildData?.(id))), "xianfuBuild");
     // Client getBuildProduceAward([type], rewardItems) uses the second argument only for the
     // reward popup; build the same item list from the finished building's config row.
+    /* ---- Tiên Phủ: thưởng, lò, handbook, nhiệm vụ, expedition, Quan Hùng ---- */
     function xianfuRewardItems(id) {
       const build = xianfuBuild(id), level = Number(build?.[1]), produced = build?.[8];
       const cfg = W._ft?._Jdt?.ins?.getCfgByIdAndLv?.(id, level);
@@ -2723,6 +2750,7 @@ export function initialize() {
 
     // Client: Thần Binh ảo hóa 23/24/25/26/872; Phi Phong 642/643/644/645/955
     // (cloak below); Hóa Linh 688-691 has no verified RPC here, catalog-only.
+    /* ---- Ảo ảnh vũ khí / ngoại hình ---- */
     const weaponIllusionTiers = new Map([[23, 3], [24, 4], [25, 5], [26, 6], [872, 7]]);
     const weaponIllusionNames = { 3: 'Trân', 4: 'Cực', 5: 'Huyền', 6: 'Điển', 7: 'Tàng' };
     function weaponIllusionState(redId) {
@@ -2935,6 +2963,7 @@ export function initialize() {
     }
     __esmLocal114 = blessingContext;
 
+    /* ---- Kho báu, phúc lợi tuần, Cửu Tiêu, điểm danh, quà đăng nhập ---- */
     const treasureTypes = new Map([[260, 0], [261, 4], [262, 3], [263, 1], [264, 2], [265, 9], [266, 10], [267, 11], [680, 15]]);
     function treasureState(type) {
       const m = W._Ba?._ze?._Ve?.ins;
@@ -3231,6 +3260,7 @@ export function initialize() {
     }
     __esmLocal139 = runLoginAwards;
 
+    /* ---- Cổ Bảo / Thiên Kiếp ---- */
     const coBaoModel = __captureESMFunction((__esmLocal141 = (() => W._Ba?._kAt?._LAt?.inst)), "coBaoModel");
     const coBaoConfig = __captureESMFunction((__esmLocal142 = (() => W._ft?._WNn?.ins)), "coBaoConfig");
     const coBaoRpc = __captureESMFunction((__esmLocal143 = (() => W._Ba?._kAt?._IMi?.inst)), "coBaoRpc");
@@ -3364,6 +3394,7 @@ export function initialize() {
     __esmLocal154 = runCoBao;
 
     // Marriage and Phúc Oa direct-action handlers.
+    /* ---- Hôn nhân / con cái ---- */
     const marryRelation = __captureESMFunction((__esmLocal158 = (() => W._Ba?._Yo?._tdt?.instance)), "marryRelation");
     const marryRelationRpc = __captureESMFunction((__esmLocal159 = (() => W._Ba?._Yo?.__Gt?.ins)), "marryRelationRpc");
     const marryTaskModel = __captureESMFunction((__esmLocal160 = (() => W._Ba?._Yo?.marryTask?._eOt?.ins)), "marryTaskModel");
@@ -3616,6 +3647,7 @@ export function initialize() {
     }
     __esmLocal183 = runMarriage;
 
+    /* ---- Phúc Oa ---- */
     function phucOaLevelChoice() {
       const model = childModel(), config = W._ft?._MOi?.ins;
       if (!model || !config || typeof model.checkOneChildXNUpRP !== 'function') return null;
@@ -3718,6 +3750,7 @@ export function initialize() {
     // Free claim-only systems. One pending per handler, narrow snapshot ACK, and no
     // purchase, ad, or instant-complete RPC is ever registered here.
     let weekdayFmt = null;
+    /* ---- Free claim + lễ hội + quà online ---- */
     const freeClaimSpecs = new Map();
     function freeClaimSend(rpc, method, args, opcode) {
       if (typeof rpc?.[method] === 'function') return rpc[method](...args);
@@ -4523,6 +4556,7 @@ export function initialize() {
     __esmLocal221 = runHappyFrenzy;
 
     // Mail attachment claims and acknowledged read-mail cleanup.
+    /* ---- Thư (mail) tự động ---- */
     function mailModel() { return W._Ba?._dYt?._rpn?.ins; }
     __esmLocal223 = mailModel;
 
@@ -4779,6 +4813,7 @@ export function initialize() {
 
 
     // Character progression: Tiên Thể and Tiên Đơn.
+    /* ---- Tu luyện: Tiên Thể, Tiên Đan, hồn khí, rune, biến thân ---- */
     function tienTheState() {
       const model = W._Ba?._wAt?._bAt?.inst, rpc = W._Ba?._wAt?._XEn?.inst;
       const names = model?._KIn, data = model?._ref?.[0];
@@ -5226,6 +5261,7 @@ export function initialize() {
     __esmLocal273 = runTransform;
 
     // Thú Cưỡi actions; Linh Thú blessing/rank actions are handled separately below.
+    /* ---- Ngự Thú / Linh Thú ---- */
     function mountState(redId) {
       const m = W._Ba?._YJ?._WJ?.ins, bag = W._Ba?._Ic?._aQ?.ins, rankCfg = W._ft?._lDt?.ins;
       if (!m || typeof bag?.getItemCountById !== 'function') return { ready: false, reason: 'waiting_mount_model' };
@@ -5430,6 +5466,7 @@ export function initialize() {
     __esmLocal290 = runLinhThu;
 
     let frontlineClockSec = -1, frontlineClockParts = null, frontlineClockFmt = null, tombBossDayFmt = null;
+    /* ---- Chiến trường / Tomb boss / trang bị / hồn thạch ---- */
     function frontlineClock() {
       const sec = Math.floor(Date.now() / 1000);
       if (sec !== frontlineClockSec) {
@@ -5865,6 +5902,7 @@ export function initialize() {
         typeof bag.getBagLeftNumById === 'function' && Number(bag.getBagLeftNumById(0)) === 0;
     }
 
+    /* ---- Dùng vật phẩm trong túi ---- */
     function inventoryUseState() {
       const bag = W._Ba?._Ic?._aQ?.ins, tool = W._Ba?._Ic?.BeiBaoTool, rpc = W._Ba?._Ic?._oJ?.instance;
       if (bag?.isBagInited !== true || typeof bag?.getItemsByBagType !== 'function' ||
@@ -5919,6 +5957,7 @@ export function initialize() {
     // tick (chain latency quantization). Holy list may still be rebuilding
     // (2s native timer): that sweep parks as waiting_ack_list_refresh and
     // the regular 1s tick finishes it, so this is strictly earlier.
+    /* ---- ACK luyện đồ (smelt) + ghép trang bị ---- */
     function scheduleSmeltAckSweep() {
       if (smeltAckSweepTimer !== null) { runtimeHealth.sweepCoalesced++; return; }
       if (!S.enabled) return;
@@ -7095,6 +7134,7 @@ export function initialize() {
     }
     __esmLocal341 = runSmelt;
 
+    /* ---- Ghép trang bị ---- */
     function composeRecipeRows(kind) {
       const cfg = W._ft?._NZ?.ins;
       if (typeof cfg?.getComposeCfgByTclass === 'function') {
@@ -7216,6 +7256,7 @@ export function initialize() {
     __esmLocal348 = runCompose;
 
     // Than Thú, Ma Thần, and eligible quick-upgrade handlers.
+    /* ---- Thần Thú / Ma Thần / kỹ năng nhanh / pháp bảo / SVIP ---- */
     function thanThuStrengthState() {
       const model = W._Ba?._Ol?._M0n?.ins, cfg = W._ft?._CZ?.ins, rpc = W._Ba?._Ol?._C0n?.ins;
       if (!model || !Array.isArray(cfg?.datas) || typeof model.canStrength !== 'function' ||
@@ -7507,6 +7548,7 @@ export function initialize() {
     }
     __esmLocal375 = runSvip;
 
+    /* ---- Điều phối: hàng chờ ưu tiên, pending ACK, tick ---- */
     function runExpGroup() {
       const T = S.expGroup; T.blocking = false;
       if (!S.enabled || !api.isActive(53)) { T.reason = 'red_dot_clear'; return; }
@@ -8154,6 +8196,7 @@ export function initialize() {
     }
     __esmLocal382 = tick;
 
+    /* ---- stop / start / register / syncBuiltInHandlers ---- */
     function stop() {
       // A stop observed while owned and not halted is the manual/profile-off
       // proof remainingWork() needs; reload stops the old closure, whose API
@@ -8388,6 +8431,7 @@ export function initialize() {
     }
     __esmLocal390 = syncBuiltInHandlers;
 
+    /* ---- Adventure ---- */
     function runAdventure() {
       const T = S.adventure;
       if (!S.enabled || !T.enabled || (!api.isActive(141) && !T.blocking)) { T.blocking = false; T.reason = 'red_dot_clear'; return; }
@@ -8489,6 +8533,7 @@ export function initialize() {
     __esmLocal453 = adventureStatus;
 
     W.KVPV_ADVENTURE = Object.freeze({ sync: runAdventure, stop: stopAdventure, status: adventureStatus, _handoff: __captureESMFunction((__esmLocal457 = (() => { const T = S.adventure; return { actor: adventureActor, lastRefresh: T.lastRefresh, refreshed: [...T.refreshed], pending: [...T.pending], navigated: [...T.navigated], mini: [...T.mini], requests: T.requests, confirmed: T.confirmed }; })), "_handoff") });
+    /* ---- Báo cáo: redDots, rwGate, remainingWork ---- */
     function redDots() {
       inspectRed();
       syncPluginMappings();
