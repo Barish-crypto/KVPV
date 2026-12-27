@@ -158,21 +158,28 @@ const ma={enabled:(()=>{try{return window.KVPV_MOVE_ATTACK?.enabled?.()!==false;
 // Bounded radial recovery to the exact 305 far ring. Only the range controller may set
 // this; it never grants orbit/back-arc movement.
 let ringRecoveryUntil=0;
-let centerTapUntil=0,centerTapPoint=null;
+let centerTapUntil=0,centerTapPoint=null,centerTapOwner='';
+// One shared whitelist slot, tagged by owner: with all modules enabled, 08's
+// centre probe and 09's resync/exit both use it. Without an owner tag,
+// beginRingRecovery()/endCenterTap() from one module stripped the other's
+// whitelist mid-path and froze the actor near the boss (Abigail 2026-12-27).
+// Owner-less callers keep the original behaviour for backward compatibility.
+const sameTapOwner=owner=>!owner||!centerTapOwner||owner===centerTapOwner;
 // Leaving the core ends the tap window immediately. Otherwise the movement
 // guards keep whitelisting the old core waypoint and a late native chase can
 // pull the actor back in after the radial exit has already been issued.
-function maEndCenterTap(){centerTapUntil=0;centerTapPoint=null;return null;}
-function maBeginRingRecovery(){maEndCenterTap();ringRecoveryUntil=Date.now()+1500;}
+function maEndCenterTap(owner){if(!sameTapOwner(owner))return null;centerTapUntil=0;centerTapPoint=null;centerTapOwner='';return null;}
+function maBeginRingRecovery(owner){if(sameTapOwner(owner))maEndCenterTap();ringRecoveryUntil=Date.now()+1500;}
 function maRingRecovery(){return Date.now()<ringRecoveryUntil;}
-function maBeginCenterTap(point,ms=8){
+function maBeginCenterTap(point,ms=8,owner=''){
   const x=Number(point?.x),y=Number(point?.y);
   centerTapPoint=Number.isFinite(x)&&Number.isFinite(y)?{x,y}:null;
   // A few-ms recoil must not be silently stretched back to 200ms here.
   centerTapUntil=centerTapPoint?Date.now()+Math.max(4,Number(ms)||8):0;
+  centerTapOwner=centerTapUntil>0?owner:'';
   return centerTapPoint;
 }
-function maCenterTap(){return Date.now()<centerTapUntil?centerTapPoint:null;}
+function maCenterTap(owner){return sameTapOwner(owner)&&Date.now()<centerTapUntil?centerTapPoint:null;}
 const orbit={timer:null,moves:0,totalMoves:0,skipped:0,lastAt:0,lastPoint:null,reason:'waiting_game',dir:1,
   owner:false,ownerAt:0,ownerReason:'no_lease',owning:false,
   ticks:0,lastTickAt:0,errors:0,lastError:'',startedAt:0,castTimes:[],
@@ -249,19 +256,16 @@ function farOffGoal(distance,far,key){
  if(key&&orbit.ringLatchKey===key&&orbit.ringLatchGoal===goal&&d>=goal-25&&d<=goal+15){orbit.ringLatchHolds=Math.min(orbit.ringLatchHolds+1,1e9);return false;}
  return Math.abs(d-goal)>10;
 }
-function bosslessStageWave(scope){
-  return scope?.inside===true&&String(scope?.kind??'')==='THIEN'+'_QUAN'&&
-    Number(scope?.type)===35&&scope?.stageBossMatches===false;
-}
 function maFarScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
-  if(bosslessStageWave(scope))return '';
   const kind=String(scope?.effectiveKind??scope?.kind??'');
   return FAR_RING_SCOPES.includes(kind)?kind:'';
 }
 function maStillScope(scope=window.KVPV_FAR_SCOPE?.status?.()){
-  // The standing ring is suspended during the melee trial; the scope itself
-  // stays recognized so the orbit can guide the player to the closer band.
-  if(farStandoffOff()||bosslessStageWave(scope))return '';
+  // One stable far-ring state for every module: a bossless TQ wave
+  // (stageBossMatches=false) must NOT suspend standStill, otherwise 08 chases
+  // wave mobs to ~80 while 09/09-modes pull back to 305 (Abigail 2026-12-27
+  // "bat tat ca module nen no vay"). Only the melee opt-in suspends it.
+  if(farStandoffOff())return '';
   const kind=String(scope?.effectiveKind??scope?.kind??'');
   return stillScopes.includes(kind)?kind:'';
 }

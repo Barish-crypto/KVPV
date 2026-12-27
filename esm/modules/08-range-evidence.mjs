@@ -6272,7 +6272,11 @@ __esmLocal266=bind;
       // rejects is routed here too: the in-place stageWave cast below can never
       // pass castReady() for it, and nothing else moved the actor (measured:
       // 15 min frozen at d 307.35 with lastBasicCastAt stale).
-      if(scope?.kind==='TRU_TIEN'||!ringScope(scope?.kind)||(stageWave&&r.c?.isValidRange?.()!==true)){
+      // Far rings keep ONE movement owner and ONE goal (305) even on a bossless
+      // wave: chasing wave mobs to ~80 here fought 09/09-modes pulling back to
+      // 305 (Abigail 2026-12-27). Far-ring stageWave is handled below instead.
+      if(scope?.kind==='TRU_TIEN'||!ringScope(scope?.kind)||
+         (stageWave&&r.c?.isValidRange?.()!==true&&!isFarRingKind(farKindOf(scope)))){
         moveAttack()?.owner?.(false);
         ST.positioning=false;ST.moveGoal=null;ST.lastDistance=radius(r.a,r.c.target);
         if(!canFight()){setReason('trutien_hitrun_wait');return;}
@@ -6345,6 +6349,15 @@ __esmLocal266=bind;
       if(goal===null){setReason('waiting_verified_skill');return;}
 
       if(goal<CFG.min){setReason('goal_inside_boss_range');return;}
+
+      // Far-ring stageWave: stay on the 305 ring and cast in place; native
+      // isValidRange() is the final authority. No inward chase, no radial
+      // recovery against wave mobs, no second movement owner.
+      if(stageWave&&isFarRingKind(farKindOf(scope))){
+        if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
+        resetRingRecovery();ST.positioning=false;ST.moveGoal=null;
+        setReason('stage_wave_target');fastCast(r);return;
+      }
 
       const hr=owner;
 
@@ -6458,9 +6471,9 @@ __esmLocal266=bind;
                 let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
                 if(zeroVec(ux,uy)){const fb=axisFb();ux=fb[0];uy=fb[1];bump('radialFallbacks');}
                 const x=b.x+ux*goal,y=b.y+uy*goal;
-                moveAttack()?.beginRingRecovery?.();
+                moveAttack()?.beginRingRecovery?.('08-range-evidence');
                 ST.ownMove=true;
-                try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+                try{r.m.stop?.();try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'08-range-evidence',reason:'radial_nudge',result:'moveTo'});}catch(_){}r.m.moveTo(x,y);}finally{ST.ownMove=false;}
                 ST.moveGoal={x,y};bump('moves');ST.lastMove=nowMs();
                 setReason(d<goal?'radial_outward_nudge':'radial_inward_nudge');
               }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-range-evidence','movement');}}
@@ -6477,7 +6490,7 @@ __esmLocal266=bind;
         // Waiting for the exact band is what left those two maps silent.
         const farRecover=isFarRingKind(farKindOf(scope));
         const recoverCast=()=>{if(farRecover)fastCast(r,{recovering:true});};
-        moveAttack()?.beginRingRecovery?.();
+        moveAttack()?.beginRingRecovery?.('08-range-evidence');
         ST.positionPause=null;ST.positionRetries=0;ST.positionOffset=0;
         if(!a||!b){setReason('unknown_position');recoverCast();return;}
         let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
@@ -6543,7 +6556,7 @@ __esmLocal266=bind;
         }
         if(nowMs()-ST.lastMove<CFG.moveWaitMs){setReason('move_wait');recoverCast();return;}
         if(!isFn(r.m.moveTo)){setReason('no_mover');recoverCast();return;}
-        ST.positioning=true;ST.ownMove=true;try{r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+        ST.positioning=true;ST.ownMove=true;try{try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'08-range-evidence',reason:'ring_recovery_to_goal',result:'moveTo'});}catch(_){}r.m.moveTo(x,y);}finally{ST.ownMove=false;}
         ST.moveGoal={x,y};bump('moves');ST.positionCommands=1;ST.lastMove=nowMs();
         setReason('ring_recovery_to_goal');
         recoverCast();
@@ -7047,7 +7060,7 @@ __esmLocal317=repairPolling;
         if(!a||!b||!isFn(r.m.moveTo)){
           setReason('no_mover');return {active:false,reason:'no_mover',actions};
         }
-        moveAttack()?.beginRingRecovery?.();
+        moveAttack()?.beginRingRecovery?.('08-range-evidence');
         let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
         // d === 0 means the Boss is standing on the actor, so (a-b) is the zero
         // vector: ux/uy came out 0 and the waypoint collapsed to x=b.x, y=b.y -
@@ -7204,7 +7217,7 @@ __esmLocal398=recoverFarRing;
     if(!centreTapAllowed(scope)){
       if(ct.active){
         ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}
-        moveAttack()?.endCenterTap?.();resetRingRecovery();
+        moveAttack()?.endCenterTap?.('08-range-evidence');resetRingRecovery();
         assignObj(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,probe:false});
       }
       setReason('centre_tap_gated');return false;
@@ -7241,8 +7254,8 @@ __esmLocal398=recoverFarRing;
         setReason('centre_tap_dispatch_wait');return true;
       }
       try{
-        moveAttack()?.beginCenterTap?.(pos,CENTRE_TAP_IN_MS);
-        ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(pos.x,pos.y);}finally{ST.ownMove=false;}
+        moveAttack()?.beginCenterTap?.(pos,CENTRE_TAP_IN_MS,'08-range-evidence');
+        ST.ownMove=true;try{r.m.stop?.();try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'08-range-evidence',reason:'centre_tap_enter',result:'moveTo'});}catch(_){}r.m.moveTo(pos.x,pos.y);}finally{ST.ownMove=false;}
       }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-centre-tap','movement');}
       assignObj(ct,{active:true,phase:'in',key,pos:{x:pos.x,y:pos.y},goal,
         at:nowMs(),taps:(ct.taps||0)+1,probe,
@@ -7257,7 +7270,7 @@ __esmLocal398=recoverFarRing;
           setReason('centre_tap_exit_dispatch_wait');return true;
         }
         try{
-          moveAttack()?.beginRingRecovery?.();
+          moveAttack()?.beginRingRecovery?.('08-range-evidence');
           // d === 0 means the actor is standing exactly on the core, so the
           // radial direction is the zero vector and the exit waypoint would
           // collapse onto the spot the actor already occupies. Step out along a
@@ -7270,7 +7283,7 @@ __esmLocal398=recoverFarRing;
             bump('radialFallbacks');
           }
           const x=pos.x+ux*goal,y=pos.y+uy*goal;
-          ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+          ST.ownMove=true;try{r.m.stop?.();try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'08-range-evidence',reason:'centre_tap_out',result:'moveTo'});}catch(_){}r.m.moveTo(x,y);}finally{ST.ownMove=false;}
           ST.moveGoal={x,y};bump('moves');ST.lastMove=nowMs();
           assignObj(ct,{phase:'out',at:nowMs(),moveAt:nowMs()});
         }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-centre-tap-exit','movement');}
@@ -7282,7 +7295,7 @@ __esmLocal398=recoverFarRing;
         // never re-synced and the client never advanced the wave.
         if(r.m?.running?.()!==true&&nowMs()-numOf(ct.moveAt||0)>=CENTRE_TAP_REISSUE_MS){
           ct.moveAt=nowMs();
-          ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(pos.x,pos.y);}finally{ST.ownMove=false;}
+          ST.ownMove=true;try{r.m.stop?.();try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'08-range-evidence',reason:'centre_tap_in_reissue',result:'moveTo'});}catch(_){}r.m.moveTo(pos.x,pos.y);}finally{ST.ownMove=false;}
           bump('moves');ST.lastMove=nowMs();
           bump('centreTapReissues');
         }
@@ -7292,7 +7305,7 @@ __esmLocal398=recoverFarRing;
     }
     if(ct.phase==='out'){
       if(atFarGoal(d,goal)||nowMs()-ct.at>=CENTRE_TAP_OUT_MS){
-        moveAttack()?.endCenterTap?.();
+        moveAttack()?.endCenterTap?.('08-range-evidence');
         resetRingRecovery();
         const wasProbe=ct.probe===true;
         assignObj(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key,probe:false});
@@ -7318,7 +7331,7 @@ __esmLocal398=recoverFarRing;
         // radial recovery uses.
         if(r.m?.running?.()!==true&&nowMs()-numOf(ct.moveAt||0)>=CENTRE_TAP_REISSUE_MS){
           ct.moveAt=nowMs();
-          moveAttack()?.beginRingRecovery?.();
+          moveAttack()?.beginRingRecovery?.('08-range-evidence');
           let ux=(a.x-pos.x)/(d>1e-6?d:1),uy=(a.y-pos.y)/(d>1e-6?d:1);
           if(zeroVec(ux,uy)){
             const fallback=axisFb();
@@ -7326,7 +7339,7 @@ __esmLocal398=recoverFarRing;
             bump('radialFallbacks');
           }
           const x=pos.x+ux*goal,y=pos.y+uy*goal;
-          ST.ownMove=true;try{r.m.stop?.();r.m.moveTo(x,y);}finally{ST.ownMove=false;}
+          ST.ownMove=true;try{r.m.stop?.();try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'08-range-evidence',reason:'centre_tap_out',result:'moveTo'});}catch(_){}r.m.moveTo(x,y);}finally{ST.ownMove=false;}
           ST.moveGoal={x,y};bump('moves');ST.lastMove=nowMs();
           bump('centreTapReissues');
         }
@@ -7349,7 +7362,7 @@ __esmLocal398=recoverFarRing;
       autoState.on=false;autoState.reason='off';W.__KVPV_SKILL_AUTO_TIMER=null;
 
       restoreSpeedClips();
-      moveAttack()?.endCenterTap?.();
+      moveAttack()?.endCenterTap?.('08-range-evidence');
 
       if(ST.c && ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Release guarded far-skill hook');
 

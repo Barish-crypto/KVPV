@@ -111,9 +111,11 @@ const hookChain=()=>W.KVPV_HOOK_CHAIN;
 const recoveryStatus=()=>(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false));
 const skillPkgStatus=()=>(W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.());
 const ringRecovery=()=>W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true;
+// Read any owner's tap so 09 yields to 08's centre probe instead of blocking
+// its inbound waypoint; only end/begin carry an owner tag.
 const centreTap=()=>W.KVPV_MOVE_ATTACK?.centerTap?.();
 const moveAttackStatus=()=>(W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.());
-const beginRingRecovery=()=>W.KVPV_MOVE_ATTACK?.beginRingRecovery?.();
+const beginRingRecovery=()=>W.KVPV_MOVE_ATTACK?.beginRingRecovery?.('09-range-keeper310');
 const moveStandStill=()=>W.KVPV_MOVE_ATTACK?.standStill?.()===true;
 const moveOwning=()=>W.KVPV_MOVE_ATTACK?.owning?.()===true;
 const moveOrbit=()=>W.KVPV_MOVE_ATTACK?.orbitActive?.()===true;
@@ -227,11 +229,8 @@ function guardApproach(mover,role,target){
    if(isFiniteNum(recGoal)&&absNum(dWay-recGoal)<=0.001){
     ringRecoveryPasses++;return next(x,y,...rest);
    }
-   return next(x,y,...rest);
-  }
-  if(safe&&farStandStill(scope)&&
-     !ringRecovery()){
-return next(x,y,...rest);
+   // Fall through to the move-once guard: a native inward chase is not a
+   // radial recovery, even while the recovery window is armed.
   }
   if(safe){const d=hypotNum(a.x-b.x,a.y-b.y),hold=holdDistance(scope,target,d),dNext=hypotNum(numOf(x)-b.x,numOf(y)-b.y);
    // Orbit-owned waypoints are a deliberate standoff path; never block them.
@@ -325,11 +324,11 @@ function resyncAnchor(now){
 function endResyncTap(){
  if(S.resyncTap!==true)return;
  S.resyncTap=false;
- try{moveAttack()?.endCenterTap?.();}catch(_){}
+ try{moveAttack()?.endCenterTap?.('09-range-keeper310');}catch(_){}
 }
 function registerResyncTap(x,y){
  try{
-  const point=moveAttack()?.beginCenterTap?.({x,y},C.resyncMs);
+  const point=moveAttack()?.beginCenterTap?.({x,y},C.resyncMs,'09-range-keeper310');
   S.resyncTap=point!=null;
  }catch(_){S.resyncTap=false;}
 }
@@ -468,7 +467,7 @@ function tryRingSelfMove(mover,target,a,b,d,hold){
  const offBandAge=nowMs()-S.offBandSince;
  if(centreTapActive&&offBandAge<5000)return false;
  if(offBandAge<700||nowMs()-numOf(S.lastMoveAt||0)<C.minMoveMs)return false;
- if(centreTapActive){try{W.KVPV_MOVE_ATTACK?.endCenterTap?.();}catch(e){}
+ if(centreTapActive){try{W.KVPV_MOVE_ATTACK?.endCenterTap?.('09-range-keeper310');}catch(e){}
   S.positioningBreaks=(numOf(S.positioningBreaks)||0)+1;}
  const now=nowMs();
  // Normalize by d itself, not max(d,1): for 0<d<1 the old divisor shrank the
@@ -600,7 +599,11 @@ function tick(){
   // from where it stands, so never walk back to the boss core for that.
   const hpNow=target?.property?.get?.('hp'),
    absent=!target||target.isValid===false||(isArr(hpNow)&&!(numOf(hpNow[0])>0));
+  // One absent-boss centre-tap owner: 08's wave-scoped probe already walks in
+  // and out; a second resyncWalk from here collided on the shared centre-tap
+  // window (Abigail 2026-12-27). Remain the fallback when 08 is not tapping.
   if(absent&&mover&&isFn(mover.moveTo)&&scope?.inside===true&&
+     skillPkgStatus()?.centreTap?.active!==true&&
      hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&resyncWalk(mover,role,nowMs()))return;
  }
  if(!mover||!isFn(mover.moveTo)||!targetOk){
