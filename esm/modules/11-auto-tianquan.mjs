@@ -1585,7 +1585,7 @@ export function initialize(){
         if(applied?.applied===false)throw Error('Far-ring skill package unavailable: '+applied.reason);
         __getKVPV2().armTianQuan();questFirstArmed=qf.allow;
         autoVuotTick();
-      }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));throw e;}
+      }catch(e){__getKVPV9()?.diagnostics?.record?.(e);console?.warn?.('[KVPV V1] Auto Thiên Quan:',String(e));}
     },
     stop(){
       requested=false;questFirstArmed=false;autoVuot.ready=false;autoVuot.entryArmed=false;
