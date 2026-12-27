@@ -6181,37 +6181,10 @@ __esmLocal266=bind;
       observeApexRhythm(ST.targetKey,prop(r.a,'hp')?.[0]);
       observePilot4100();
 
-      // Far-ring pre-cast positioning (Abigail, 2026-12-15): Linh Lung /
-      // Phù Văn / Thiên Quan must touch the boss centre, run straight back
-      // out to the far ring and stand there, only then cast. Reuse the
-      // bounded centre-tap sequence (native moveTo in, radial moveTo out to
-      // the goal band) once per boss/wave before the first cast; the cast
-      // paths below stay gated while it runs. Transforming / gated scopes
-      // make centreTapTick return false and casting proceeds from the ring
-      // as before, so this can never park the actor.
-      if(targetEligible&&!stageWave&&
-         isFarRingKind(strRaw(scope?.kind??''))){
-        const preKey='precast/'+strRaw(scope.kind)+'/'+scene()+'/'+
-          centreWaveKey(scope)+'/'+strRaw(bossKey??'');
-        // Live 2026-12-23: precast centre-tap could gate casting for
-        // 20+ minutes at ring 306 (basic cast 1235s old). Precast is a
-        // positioning nicety, never a cast prerequisite: bound it to 10s
-        // per wave key, then mark done and cast from the ring.
-        // Move-once (Abigail 2026-12-26 "nhảy liên tục"): already latched
-        // on the ring -> stand and cast, no centre-tap in/out per wave.
-        if(ST.centerTap.doneKey!==preKey&&ringLatched(radius(r.a,r.c.target),targetDistance())){
-          ST.centerTap.doneKey=preKey;bump('precastCentreLatchedSkips');
-        }
-        if(ST.preCastKey!==preKey){ST.preCastKey=preKey;ST.preCastAt=nowMs();}
-        if(ST.centerTap.doneKey!==preKey&&nowMs()-num0(ST.preCastAt)>10000){
-          ST.centerTap.doneKey=preKey;ST.centerTap.active=false;ST.centerTap.phase='idle';
-          bump('precastCentreTimeouts');setReason('precast_centre_timeout_cast');
-        }else if(ST.centerTap.doneKey!==preKey&&
-           centreTapTick(r,scope,r.c.target,preKey)){
-          setReason('precast_centre_'+strRaw(ST.centerTap.phase||'in'));
-          return;
-        }
-      }
+      // Pre-cast centre-tap removed (Abigail 2026-12-28): once the boss is
+      // targeted the actor must hold target and go straight to 310, never
+      // shuttle into the boss core before casting. Post-boss centreTapTick
+      // (wave advance) and target-lost probes stay intact.
 
       
 
