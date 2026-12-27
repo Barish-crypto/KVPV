@@ -1043,8 +1043,10 @@ export function initialize(){
       const trial=__getKVPV7();
       if(!trial?.enable||!trial?.setTrialRange)return;
       const st=trial.status?.(false);
-      if(st?.enabled===true&&Number(st?.trialRange)>=310)return;
-      trial.setTrialRange(310);trial.enable(true);
+      if(farStandoffOff())return;
+      const needed=farRingGoal()+TQ_CAST_BAND;
+      if(st?.enabled===true&&Number(st?.trialRange)>=needed)return;
+      trial.setTrialRange(needed);trial.enable(true);
     }catch(_){}
   }
   for(const key of ['goal','min','max','basicOnly']){let base=CFG[key];defineProp(CFG,key,{enumerable:true,configurable:true,get(){
@@ -4177,7 +4179,13 @@ __esmLocal181=bossRange;
 
   // Exact 310 must itself count as on the ring: the old d>CFG.min rejected
   // the goal when min=max=310. Float noise gets the same epsilon both sides.
-  function outside(d){return isFiniteNum(d)&&d>=CFG.min-TQ_GOAL_EPSILON&&d<=CFG.max+TQ_GOAL_EPSILON;}
+  // Far rings stand at exactly 310, but native path noise parks 0.5..1 unit off
+  // the waypoint. CFG.min=max=310 collapsed outside() to 310+-0.001, so a
+  // castable 310.6 was never "arrived" and kept re-arming radial recovery.
+  // Use the shared settle epsilon on far rings; ordinary maps keep the band.
+  function outside(d){return isFiniteNum(d)&&(farRingBoss()&&!farStandoffOff()
+    ?atFarGoal(d,farRingGoal())
+    :d>=CFG.min-TQ_GOAL_EPSILON&&d<=CFG.max+TQ_GOAL_EPSILON);}
   // The 310 standoff only exists on the three far rings. Every other map has
   // no ring: native range is the only authority. Enabling anyMap without this
   // walked the actor to 302 on normal maps, native range refused every cast, and
