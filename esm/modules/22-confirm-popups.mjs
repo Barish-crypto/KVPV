@@ -223,7 +223,7 @@ __esmLocal5=detach;
     S.requests++;
     S.priorityUntil=now+10;schedule();return true;}
 /* ---- [4] Lịch + attach + tick ---- */
-  function schedule(){if(!S.enabled||S.soon!==null)return;try{S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),0);}catch(e){S.soon=null;S.lastError=String(e?.message||e);}}
+  function schedule(){if(!S.enabled||S.soon!==null)return;try{S.soon=(__getKVPV1()?.timers?.setTimeout??W.setTimeout)(__captureESMFunction((__esmLocal7=(()=>{S.soon=null;tick();})),""),50);}catch(e){S.soon=null;S.lastError=String(e?.message||e);}}
 __esmLocal6=schedule;
 
 
