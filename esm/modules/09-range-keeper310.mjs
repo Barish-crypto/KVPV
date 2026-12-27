@@ -191,7 +191,7 @@ function holdDistance(scope,target,currentDistance){
 function stopOwnPath(){if(!ownPath)return;try{if(ownPath.mover.running?.()===true)ownPath.mover.stop?.();}catch(e){S.error=errStr(e);}ownPath=null;S.ownMovePending=false;}
 // Intercept only native auto-approach toward the selected PvE target at the ring.
 // Preserve manual input and recovery movement; never fake movement or skill reach.
-let hook=null,targetHoldHook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecoveryHolds=0;
+let hook=null,targetHoldHook=null,targetSetHook=null,blockedApproaches=0,ownPath=null,ringRecoveryPasses=0,ringRecoveryHolds=0;
 // Read-only attribution: which guard branch ate native waypoints, so a
 // frozen-at-ring report names the blocker instead of a bare total.
 const blockedByReason={ring_recovery_waypoint_only:0,stand_still_scope:0,blocked_native_approach_for_close_skill:0};
@@ -212,6 +212,10 @@ function releaseHook(){
  if(targetHoldHook){const h=targetHoldHook;targetHoldHook=null;
   if(!hookChain()?.remove?.(h.m,'selectTar','KVPV_RANGE_KEEP310')&&h.m.selectTar===h.fn){
    try{if(h.own)defineProp(h.m,'selectTar',h.own);else deleteProp(h.m,'selectTar');}catch(_){}}
+ }
+ if(targetSetHook){const h=targetSetHook;targetSetHook=null;
+  if(!hookChain()?.remove?.(h.m,'setTarget','KVPV_RANGE_KEEP310')&&h.m.setTarget===h.fn){
+   try{if(h.own)defineProp(h.m,'setTarget',h.own);else deleteProp(h.m,'setTarget');}catch(_){}}
  }
 }
 __esmLocal3=releaseHook;
@@ -281,6 +285,39 @@ function guardApproach(mover,role,target){
   defineProp(mover,'moveTo',{configurable:true,writable:true,enumerable:own?.enumerable??false,value:legacy});hook={m:mover,own,fn:legacy,role,target};}catch(_){}
 }
 __esmLocal4=guardApproach;
+// One-shot radial 310 recovery fired synchronously on boss target acquisition.
+// recoverFarRing is 08's existing radial waypoint (90-priority movement claim
+// + beginRingRecovery whitelist), bypassing the keeper's 700ms/3000ms gates
+// without adding a second sender or waiting for the 1000ms keeper poll.
+function immediateRecover(target,scope,role){
+ if(!target||!scope||!role)return;
+ const holdKey=strRaw(scope?.current??'')+'/'+strRaw(scope?.floor??'');
+ if(S.bossHoldTarget===target&&S.bossHoldScopeKey===holdKey)return;
+ S.bossHoldTarget=target;S.bossHoldScopeKey=holdKey;
+ const hb=pos(target),ha=pos(role);
+ if(!ha||!hb)return;
+ const d0=hypotNum(ha.x-hb.x,ha.y-hb.y),hold0=holdDistance(scope,target,d0);
+ if(!isFiniteNum(d0)||!isFiniteNum(hold0)||ringLatched(target,d0,hold0)||
+    (d0>=hold0-0.5&&d0<=hold0+7))return;
+ S.offBandSince=nowMs();S.lastMoveAt=nowMs();
+ S.immediateRecoveries=(numOf(S.immediateRecoveries)||0)+1;
+ if(S.acquireRecovering)return;
+ S.acquireRecovering=true;
+ try{W.KVPV_SKILL_PACKAGE_PLAYER?.recoverFarRing?.('boss_target_acquired');}
+ catch(e){S.error=errStr(e);}
+ finally{S.acquireRecovering=false;}
+}
+function acquireAfterNative(next,...args){
+ const result=next(...args);
+ try{const scope=__getKVPV3()?.status?.();
+  if(isFarKind(strRaw(scope?.effectiveKind??scope?.kind))){
+   const role=W._C?._Ba?.instance?.getRole?.(numOf(actor));
+   const c=role?.getComponent?.(W._d?._Yct?._Het);
+   if(c?.target&&targetEligible(scope,c.target))immediateRecover(c.target,scope,role);
+  }
+ }catch(_){}
+ return result;
+}
 // Hold the acquired boss target: native selectTar(1,-1) (monster scan) and
 // selectTar(1,otherId) from other owners must not drop/switch a live eligible
 // boss while this keeper owns the far ring. Chest/gather (3), player (2) and
@@ -301,14 +338,31 @@ function guardTargetHold(user){
     return undefined;
    }
   }
-  return next(...args);
+  return acquireAfterNative(next,...args);
  })),"fn");
  const token=hookChain()?.install?.(user,'selectTar','KVPV_RANGE_KEEP310',(next,self,args)=>fn(next,...args));
- if(token){targetHoldHook={m:user,own,fn:user.selectTar};return;}
- try{defineProp(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_RANGE_KEEP310'});
+ if(token){targetHoldHook={m:user,own,fn:user.selectTar};}
+ else try{defineProp(fn,'__KVPV_HOOK_OWNER',{value:'KVPV_RANGE_KEEP310'});
   const legacy=function(...args){return fn((...a)=>applyFn(native,this,a),...args);};
   defineProp(user,'selectTar',{configurable:true,writable:true,enumerable:!!own?.enumerable,value:legacy});
   targetHoldHook={m:user,own,fn:legacy};}catch(_){}
+ // Native combat.setTarget(entity) is the other direct acquisition path.
+ // Hook it the same way so radial 310 recovery fires in the same call stack.
+ const role=W._C?._Ba?.instance?.getRole?.(numOf(actor));
+ const combat=role?.getComponent?.(W._d?._Yct?._Het);
+ if(!isFn(combat?.setTarget))return;
+ if(targetSetHook?.m===combat&&targetSetHook.fn===combat.setTarget)return;
+ const cOwn=descOf(combat,'setTarget'),cNative=combat.setTarget;
+ if(cOwn?.configurable===false||(isExtensible(combat)===false&&!cOwn))return;
+ const cFn=__captureESMFunction((__esmLocal22=(function(next,...args){
+  return acquireAfterNative(next,...args);
+ })),"fn");
+ const cToken=hookChain()?.install?.(combat,'setTarget','KVPV_RANGE_KEEP310',(next,self,args)=>cFn(next,...args));
+ if(cToken){targetSetHook={m:combat,own:cOwn,fn:combat.setTarget};return;}
+ try{defineProp(cFn,'__KVPV_HOOK_OWNER',{value:'KVPV_RANGE_KEEP310'});
+  const cLegacy=function(...args){return cFn((...a)=>applyFn(cNative,this,a),...args);};
+  defineProp(combat,'setTarget',{configurable:true,writable:true,enumerable:!!cOwn?.enumerable,value:cLegacy});
+  targetSetHook={m:combat,own:cOwn,fn:cLegacy};}catch(_){}
 }
 
 // Native target reacquire. Two facts measured live over CDP (2026-12-09):
@@ -640,28 +694,13 @@ function tick(){
   }
  }
  const targetOk=targetEligible(scope,target);
- // Boss target acquired: hold it and move out to 310 on this same tick.
- // recoverFarRing is 08's one-shot radial waypoint (90-priority movement
- // claim + beginRingRecovery whitelist), so it bypasses the keeper's own
- // 700ms off-band / 3000ms minMoveMs gates without adding a second sender.
+ // Boss target acquired: hold it and move out to 310 immediately. Native
+ // setTarget/selectTar hooks already fire immediateRecover in the same call
+ // stack (~10ms); this poll is the bounded fallback when the target was set
+ // by a path outside those two natives.
  const farKind=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind));
- if(farKind)guardTargetHold(combatIns());
- if(targetOk&&farKind){
-  const holdKey=strRaw(scope?.current??'')+'/'+strRaw(scope?.floor??'');
-  if(S.bossHoldTarget!==target||S.bossHoldScopeKey!==holdKey){
-   S.bossHoldTarget=target;S.bossHoldScopeKey=holdKey;
-   const hb=pos(target),ha=pos(role);
-   if(ha&&hb){
-    const d0=hypotNum(ha.x-hb.x,ha.y-hb.y),hold0=holdDistance(scope,target,d0);
-    if(isFiniteNum(d0)&&isFiniteNum(hold0)&&!ringLatched(target,d0,hold0)&&
-       (d0<hold0-0.5||d0>hold0+7)){
-     try{W.KVPV_SKILL_PACKAGE_PLAYER?.recoverFarRing?.('boss_target_acquired');}catch(e){S.error=errStr(e);}
-     S.offBandSince=nowMs();S.lastMoveAt=nowMs();
-     S.immediateRecoveries=(numOf(S.immediateRecoveries)||0)+1;
-    }
-   }
-  }
- }else{S.bossHoldTarget=null;S.bossHoldScopeKey='';}
+ if(farKind){guardTargetHold(combatIns());immediateRecover(targetOk?target:null,scope,role);}
+ else{S.bossHoldTarget=null;S.bossHoldScopeKey='';}
  // Remember the live boss core here as well: the walk-in anchor must exist even
  // when 08's tick is skipped by the Singularity cast path (92).
  if(targetOk&&scope?.inside===true&&hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))){
