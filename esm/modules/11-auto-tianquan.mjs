@@ -128,41 +128,16 @@ export function initialize(){
     if(scope?.proof)return scope.proof!=='sticky';
     return tqBossProof(scope);
   }
-  // Live 2026-12-26 07:23: panel head `TQ waiting_user_or_revive`,
-  // manual click denied `manual_tq_exit_first_denied:waiting_user_or_revive`
-  // while alive fighting a boss. Root: the overlay click itself is
-  // trusted input, so 01-parallel-actions extends __KVPV_USER_UI_UNTIL
-  // +5s (panel opens renew it) and the manual rank-1 order blocks
-  // itself; the hand playing the tab renews it every click. A manual
-  // force order therefore ignores the recent-input window while
-  // alive; death still blocks, with reason.
+  // Abigail 2026-12-27 explicit authorization: auto Thiên Quan ignores the
+  // 01-parallel-actions panel lock and recent-input window. A false-locked
+  // bot panel (live map 1002, panel 45, waiting_user_panel:45, presses 0)
+  // parked the account outside the instance forever. Only this module's
+  // stage entry/maintenance ignores the UI window; death, EVENT_PRIORITY,
+  // ENTRY_POLICY.manual and scene leases still block, and every other
+  // module keeps respecting __KVPV_USER_UI_UNTIL / __KVPV_PANEL_LOCK_UNTIL.
   function userUiBlockReason(manualForce=false){
+    void manualForce;
     if(W._Ba?._rJ?._O$?.ins?.isDead===true)return 'waiting_user_or_revive';
-    if(Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0)){
-      // Live 2026-12-26 07:38-07:51, three builds: click denied
-      // waiting_user_panel with the module panel closed >6s, again
-      // after 15s no-click, again on re-click. 01 false-locks any
-      // game panel the bot opens within 15s of trusted input (the
-      // hand playing + red-dot panels renew it constantly, baseline
-      // only relearns after 15s quiet, trusted input renews the
-      // 10min cap), so lockedIds stayed non-empty and the stale-
-      // grace '' never published. The round-6 bounded-10s wait also
-      // never fired: the lock flickers expired between 01 renewals
-      // and each gap reset manualPanelSince, and every re-click
-      // reset it too, while flicker gaps sent exits that ate the
-      // failed-exit budget into exit_first_timeout_give_up. An
-      // explicit Thiên Quan overlay click is the clearest rank-1
-      // order there is: it preempts panel-lock immediately, ids
-      // recorded. Auto (no manual order) keeps the panel gate, now
-      // naming the locked panel ids.
-      const ids=W.__KVPV_PANEL_LOCK_IDS;
-      if(!manualForce)return 'waiting_user_panel:'+(ids||'unknown');
-      if(ids!=='')
-        autoVuot.manualPanelPreempt='waiting_user_panel:'+(ids||'unknown');
-      return null;
-    }
-    if(!manualForce&&Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))
-      return 'waiting_user_or_revive';
     return null;
   }
   function stageGate(leaseOwner,settle=false,entry=false,scope=W.KVPV_FAR_SCOPE?.status?.()){
@@ -380,7 +355,9 @@ export function initialize(){
     if(alive===0)return false;
     if((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.stageAuto===false){autoVuot.lastReason='manual_stage_auto_off';return true;}
     if(W.KVPV_EVENT_PRIORITY?.hold?.()||W.KVPV_ENTRY_POLICY?.manual===true)return false;
-    if(stallUser?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;
+    // Abigail 2026-12-27: stall recovery follows the same panel-lock bypass
+    // as stageGate so a false-locked panel cannot freeze a live TQ wave.
+    if(stallUser?.isDead===true)return false;
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){
       // Module 11 ON is the user's intent to auto-clear; a stale tuVuot lock
       // (62 stop / sessionStorage guard) must not veto it forever.
@@ -1686,7 +1663,9 @@ export function initialize(){
       if(!REARM_SCOPES.includes(String(scope?.kind??''))||scope?.inside!==true)return;
       const actor=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
       if(!actor||actor!==String(W.__KVPV_OWN_ACTOR_ID??''))return;
-      if(W._Ba?._rJ?._O$?.ins?.isDead===true||Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return;
+      // Abigail 2026-12-27: internal re-arm follows the same UI bypass as
+      // stageGate; death still blocks.
+      if(W._Ba?._rJ?._O$?.ins?.isDead===true)return;
       const mode=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false));
       if(!mode||String(mode.mode??'OFF')!=='OFF'||mode.pendingTianQuanMode||mode.autoMaintain)return;
       if(mode.actorValid===false)return;
