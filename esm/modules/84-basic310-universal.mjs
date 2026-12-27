@@ -168,7 +168,6 @@ function tick(){try{
   // 315s. At/near the far ring, fall through and cast in place; only a
   // genuinely close position (<295) waits for the keeper to pull out.
   if(standStill&&d<295&&W.KVPV_MOVE_ATTACK?.ringRecovery?.()!==true){S.reason='stand_still_scope';return;}
-  if(standStill&&d>=295){/* cast in place at far ring */}
   // Movement is a separate arbitration lane. Never mutate mover state while
   // another sender owns movement (ring recovery, keeper, orbit, visual boots).
   if(W.KVPV?.core?.scene?.combat?.claim?.('84-basic310-universal',50,'movement')!==true){S.reason='movement_dispatch_wait';return;}
@@ -183,7 +182,7 @@ function tick(){try{
   // still farther than the ring (the native range gate below is the only
   // authority on whether the skill lands) and give the slot up only when we are
   // already closer than the ring or the stand-still policy owns the position.
-  if(standStill||d<=310+5){S.reason=W.KVPV_MOVE_ATTACK?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;}
+  if(d<=310+5){S.reason=W.KVPV_MOVE_ATTACK?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;}
  }
  if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){S.reason='native_range_or_target';return;}
  if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}

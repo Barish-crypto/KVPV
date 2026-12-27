@@ -6443,33 +6443,11 @@ __esmLocal266=bind;
         const goal=targetDistance();
         const castBand=goal!==null&&tqCastBand(d,goal);
         if(castBand){
-          // Inside cast acceptance but off the 310 point on either side:
-          // nudge radially back to exactly 310 without blocking the cast.
-          // Continuous keeping: do not require mover idle - a running mover
-          // here is usually the native inward chase, and the radial moveTo
-          // replaces that path. Arm ring recovery so guards whitelist it.
-          const nudge=!ringLatched(d,goal)&&Math.abs(d-goal)>10&&nowMs()-ST.lastMove>=3000;
           // On the ring: stop all paths and cast from the fixed standoff spot.
-          if(ST.positioning&&ST.moveGoal&&!nudge){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
+          if(ST.positioning&&ST.moveGoal){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
           resetRingRecovery();
           ST.positioning=false;ST.moveGoal=null;ST.positionSample=null;ST.positionRetries=0;
           ST.positionOffset=0;ST.positionCommands=0;ST.positionPause=null;setReason('standing_latched_cast');
-          if(nudge){
-            const a=loc(r.a),b=loc(r.c?.target);
-            if(a&&b&&isFn(r.m.moveTo)){
-              const owned=W.KVPV?.core?.scene?.combat?.claim?.('08-range-evidence',80,'movement')===true;
-              if(owned){try{
-                let ux=(a.x-b.x)/(d>1e-6?d:1),uy=(a.y-b.y)/(d>1e-6?d:1);
-                if(zeroVec(ux,uy)){const fb=axisFb();ux=fb[0];uy=fb[1];bump('radialFallbacks');}
-                const x=b.x+ux*goal,y=b.y+uy*goal;
-                moveAttack()?.beginRingRecovery?.('08-range-evidence');
-                ST.ownMove=true;
-                try{r.m.stop?.();try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'08-range-evidence',reason:'radial_nudge',result:'moveTo'});}catch(_){}r.m.moveTo(x,y);}finally{ST.ownMove=false;}
-                ST.moveGoal={x,y};bump('moves');ST.lastMove=nowMs();
-                setReason(d<goal?'radial_outward_nudge':'radial_inward_nudge');
-              }finally{W.KVPV?.core?.scene?.combat?.withdraw?.('08-range-evidence','movement');}}
-            }
-          }
           // Holding the ring is not a reason to stop casting. If the exact
           // waypoint tolerance just missed but the shared cast band still
           // accepts the distance, fire from here instead of standing frozen.

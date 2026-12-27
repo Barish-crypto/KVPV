@@ -787,7 +787,7 @@ __esmLocal30=approachRoad;
     const farKind=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''))?scope.kind:(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.physical??''))?scope.physical:'');const farRing=!!farKind&&scope?.inside===true;
     const band=farRing?null:W.KVPV_TQ_OUTSIDE_BAND?.(combat?.target);
     const requested=Number(farRing?(W.KVPV_FAR_STANDOFF?.goalFor?.(farKind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)):(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190));
-    const ring=Number.isFinite(requested)&&requested>1?requested:(farRing?310:310);
+    const ring=Number.isFinite(requested)&&requested>1?requested:310;
     const settle=farRing&&W.__KVPV_FAR_STANDOFF_OFF!==true?0.5:5;
     if(Math.abs(d-ring)<=settle){S.approachStall.since=0;S.approachStall.best=Infinity;
       // Standing on the ring: lease movement to the orbit so the character keeps
@@ -798,7 +798,7 @@ __esmLocal30=approachRoad;
     }
     // Out of band: the active orbit owns the walk back in; never double-move.
     if(W.KVPV_MOVE_ATTACK?.orbitActive?.()===true)return false;
-    if(d+2<ring&&W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&m.running?.()===true){try{m.stop?.();}catch(_){}}
+    if(d+2<ring&&m.running?.()===true){try{m.stop?.();}catch(_){}}
     // Movement must never block casting forever: if the native path is
     // swallowed by a moveTo guard or stalls (position not closing for 3s),
     // stop it and let the cast branch run; native range decides the hit.
