@@ -2238,6 +2238,55 @@ __esmLocal2=plan;
       modulePanelSave(state);
       return p&&typeof p.then==='function'?p.then(()=>true,()=>true):true;}
     catch(_){return false;}}
+  // Quick mode presets (Abigail 2026-12-27): one click sets the module set
+  // for a play style. Each preset toggles only the rows in its ON/OFF lists
+  // (no implicit "off everything else") so always-on scope/cast modules are
+  // never touched by accident. TQ-only also pauses Linh Lung / Phu Van via
+  // the shared TQ_FOCUS switch; the other modes restore it.
+  const MODULE_PRESET_CORE=['00-far-scope','00-thienquan-scope','00-skill-pacing','00-tq-basic-profile',
+    '00-manual-entry-policy','00-native-adapter','01-parallel-actions','02-scene','03-daily-core','06-range',
+    '07-tuyet-hoc','08-range-evidence','09-combat-engine','09-modes','09-range-keeper310','09-tq-ma-than',
+    '11-auto-tianquan','22-confirm-popups','32-combat-stall','43-context-brain','50-companion-combat',
+    '62-event-priority','72-desktop-control','79-mathan-rage','82-move-visual99','83-movement-observer',
+    '90-self-invincibility','93-freeze-heal'];
+  const MODULE_PRESET_DAILY=['04-engine','01-red-dot-module','44-red-navigator','12-basic-outside',
+    '84-basic310-universal','16-phu-van-th','17-linh-lung-th','25-rune-boss','23-beast-island','24-summon-boss',
+    '48-guild-boss','47-boss-team','46-team-coordinator','49-adventure','14-eight-floor','20-daily-trial',
+    '99-z-pb-boss-daily','55-crystal-capture','58-idle-daily','56-free-treasure','57-free-daily-bag',
+    '61-peak-chest','63-peak-completion','64-eight-chest','66-pet-travel','67-login-streak','69-marry-rewards',
+    '88-lilian-team-rewards','89-free-daily-sign','91-free-tq-rewards','29-quest-goals','30-tienvi-goals',
+    '31-cuu-tieu-lenh','31-four-async-scans','31-map-task-radar','31-skill-rewards','33-progress-planner',
+    '37-reborn-goals','38-reborn-executors','40-soul-stone-fast','41-season-rewards','26-fabao-fast',
+    '27-craft-low','28-appearance-auto','34-co-bao-native','34-fabao-treasure','35-equipment-treasure',
+    '42-world-eye','52-item-trace','19-account-features','21-quick-use','15-honor-targets','62-resume-stage',
+    '59-road-cadence','79-honghoang-map-ready','86-dinh-cao-basic-combo'];
+  const MODULE_PRESET_EVENT=['05-event-manager','60-quiz-auto','65-marry-arena','68-festival-free',
+    '70-four-worship','74-tien-ton-native-auto','75-dragon-boat-auto','86-tien-duyen-dai-chien',
+    '86-xianfu-tasks','87-crossserver-achievements','85-le-hoi-khu-thu-boss','80-diet-tho-hao-auto',
+    '71-kiem-khieu','71-kiem-khieu-basic'];
+  const MODULE_PRESETS=[
+    {id:'tq',label:'Chỉ Thiên Quan',focus:true,
+      on:MODULE_PRESET_CORE,
+      off:MODULE_PRESET_DAILY.concat(MODULE_PRESET_EVENT,['12-basic-outside','84-basic310-universal','16-phu-van-th','17-linh-lung-th','25-rune-boss','62-resume-stage'])},
+    {id:'daily',label:'Hằng ngày',focus:false,
+      on:MODULE_PRESET_CORE.concat(MODULE_PRESET_DAILY),
+      off:MODULE_PRESET_EVENT},
+    {id:'events',label:'Events',focus:false,
+      on:MODULE_PRESET_CORE.concat(MODULE_PRESET_EVENT,['04-engine','12-basic-outside','84-basic310-universal']),
+      off:MODULE_PRESET_DAILY.filter(f=>f!=='04-engine'&&f!=='12-basic-outside'&&f!=='84-basic310-universal')}
+  ];
+  function modulePanelRowName(list,base){
+    const globals=modulePanelGlobalsForFile(base);
+    for(const m of list)if(m.name==='FILE_'+base||globals.includes(m.name))return m.name;
+    for(const m of list){const b=modulePanelFileForGlobal(m.name);if(b===base)return m.name;}
+    return 'FILE_'+base;}
+  function modulePanelApplyPreset(preset){
+    const list=modulePanelList();
+    for(const base of preset.on||[])modulePanelToggle(modulePanelRowName(list,base),true);
+    for(const base of preset.off||[])modulePanelToggle(modulePanelRowName(list,base),false);
+    try{W.KVPV_TQ_FOCUS?.configure?.({enabled:preset.focus===true,linhLung:false,phuVan:false});}catch(_){}
+    const state=modulePanelState();state.__manualOffV2=2;state.__mode=preset.id;modulePanelSave(state);
+    return preset.id;}
   // Hot-swap/build mới: module autostart on init, so reapply every
   // explicit saved-off after init (mount + retries). Explicit ON
   // needs no reapply: autostart/profile already start it, and 72
@@ -2282,16 +2331,15 @@ __esmLocal2=plan;
     panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(20,20,20,.92);color:#eee;font-size:12px;padding:8px;border-radius:8px;display:none';
     const search=W.document.createElement('input');search.placeholder='Tìm module…';
     search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px';
-    const list=W.document.createElement('div');const bulk=W.document.createElement('div');const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);const head=W.document.createElement('div');head.id='kvpv-module-panel-head';head.style.cssText='margin-bottom:6px;color:#ffe9b0;word-break:break-all';panel.append(head,search,bulk,list);bOn.addEventListener('click',()=>{for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);render();});
-    const render=()=>{head.textContent=tqStatusLine();list.textContent='';const q=String(search.value||'').toLowerCase();
-      const state=modulePanelState();
+    const list=W.document.createElement('div');const bulk=W.document.createElement('div');bulk.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bulk.append(bOn,bOff);for(const preset of MODULE_PRESETS){const b=W.document.createElement('button');b.textContent=preset.label;b.dataset.preset=preset.id;b.addEventListener('click',()=>{modulePanelApplyPreset(preset);render();});bulk.append(b);}const head=W.document.createElement('div');head.id='kvpv-module-panel-head';head.style.cssText='margin-bottom:6px;color:#ffe9b0;word-break:break-all';panel.append(head,search,bulk,list);bOn.addEventListener('click',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);render();});bOff.addEventListener('click',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);render();});
+    const render=()=>{const state=modulePanelState();const mode=MODULE_PRESETS.find(p=>p.id===state.__mode);head.textContent=tqStatusLine()+(mode?' · chế độ: '+mode.label:'');list.textContent='';const q=String(search.value||'').toLowerCase();
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0';
         const box=W.document.createElement('input');box.type='checkbox';
         box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{const explicit=modulePanelExplicit(m.name);if(typeof explicit==='boolean')return explicit;try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();
         box.disabled=false;
-        box.addEventListener('change',()=>{const r=modulePanelToggle(m.name,box.checked);
+        box.addEventListener('change',()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}const r=modulePanelToggle(m.name,box.checked);
           if(r&&typeof r.then==='function')r.then(render);});
         const label=W.document.createElement('span');
         label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (chưa hỗ trợ)':'')
