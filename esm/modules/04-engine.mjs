@@ -24213,16 +24213,9 @@ __esmLocal1804=status;
 
     cfg.asyncStagePrioritySpacingMs = 30000;
 
-    if (typeof daily.tuVuotStart === 'function') {
-
-      daily.tuVuotStart();
-
-    } else if (daily.tuVuotStatus()?.locked) {
-
-      daily.tuVuotReset();
-
-    }
-
+    // Canonical 03-daily-core owns Tu Vuot start/lock/retry. Calling
+    // daily.tuVuotStart() here cleared tvLock() after 3 consecutive failures,
+    // so every 16s restart re-entered map 2011 and died around every 31s.
     cfg.enableTuVuot = true;
 
     if(qf.allow){
