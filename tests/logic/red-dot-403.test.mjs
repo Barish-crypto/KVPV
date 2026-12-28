@@ -143,3 +143,31 @@ test('round 2: model-param free claims send exact client args, deferred stay cat
   api.stop();
   delete globalThis._ft;
 });
+
+test('free treasure uses opcode TWeX [type,0,false,false] only while isFirst', async () => {
+  const reds = new Set([260]);
+  const rp = { _Uu: new Map([[260, 1]]), getRpKeyState: id => reds.has(id) };
+  const sent = [];
+  let first = true;
+  const treasure = { isFirst: () => first, isFcOpenByType: () => true,
+    getValue: () => 1, getNum: () => 1, getTimes: () => 0, xbRep: [],
+    c_sendXunBao: () => { throw Error('free treasure must not use model send path'); } };
+  globalThis._Ba = { ...baseBa(), _Xo: { _Ko: { instance: rp } }, _ze: { _Ve: { ins: treasure } } };
+  globalThis._v = { ins: { send: (opcode, args) => { sent.push([opcode, args]); } } };
+  delete globalThis.KVPV_RED_DOT_MODULE;
+  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/01-red-dot-module.mjs')).href + '?v=' + (++seq));
+  timers = [];
+  mod.initialize();
+  const api = globalThis.KVPV_RED_DOT_MODULE;
+  api.start();
+  assert.deepEqual(sent, [['TWeX', [0, 0, false, false]]],
+    'one free draw via exact client opcode, no 10x/50x, no key/ingot spend');
+  assert.match(globalThis.KVPV_RED_DOT.catalog().find(e => e.id === 260).route, /TWeX/);
+  advance(10000); api.sync();
+  assert.equal(sent.length, 1, 'no resend while pending ACK');
+  // Server ACK: isFirst flips false and state signature changes.
+  first = false; treasure.getValue = () => 2;
+  advance(10000); api.sync();
+  assert.equal(sent.length, 1, 'no draw after daily free turn consumed');
+  api.stop();
+});

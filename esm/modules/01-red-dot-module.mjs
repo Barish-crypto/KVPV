@@ -21,7 +21,7 @@
  * Ma Thần 657 Huyết Mạch: SpiritEquipBloodLineage khi còn cấp kế và đủ vật phẩm.
  * Ma Thần 656 Phệ Hồn: chờ Hồn Lực server rồi SpiritEquipOneKeySoulEatingUP.
  * SVIP 325: getSvipAward / getSvipDayAward từng mốc, không nạp.
- * Tầm Bảo miễn phí, chỉ khi isFirst(type) và tính năng mở, c_sendXunBao(0, true, false, type, false), chờ xbRep:
+ * Tầm Bảo miễn phí, chỉ khi isFirst(type) và tính năng mở, opcode TWeX [type, 0, false, false] (1 lượt), chờ xbRep:
  *   265 Tiên Duyên/9, 266 Thánh Tôn/10, 267 Quái Bàn/11, 680 Thánh Trang/15.
  *   Không dùng chìa, không quay 100, không tiêu tiền.
  * Biến Thân: 234 nâng cấp, 230-233 ảo hóa loại 4/3/5/6, 235 kỹ năng. Lôi Đình 238 ThunderEquipUpgrade(id, pos). Hạng 239 không đăng ký.
@@ -2995,7 +2995,15 @@ export function initialize() {
       if (Date.now() - T.lastSend < 1800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
       T.pending = { redId: Number(redId), type, before: state.signature, reply: m.xbRep, at: Date.now() };
       T.lastSend = T.pending.at; T.blocking = true; T.reason = 'waiting_server_ack'; S.sent++;
-      try { m.c_sendXunBao(0, true, false, type, false); } catch (e) { T.blocked = { before: state.signature, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
+      // Client bundle: c_sendXunBao(0,true,false,type,false) resolves to
+      // runXunbao(type,0,false,false) -> _v.ins.send('TWeX',[type,0,false,false]).
+      // Send the opcode directly (no client UI/effect path, no key/ingot spend);
+      // 02-scene ARG_GUARDED_RPC still blocks TWeX with arg[1]>0 (10x/50x).
+      try {
+        if (typeof W._v?.ins?.send !== 'function') throw Error('missing_native_send');
+        if (m) m.xbNum = 1;
+        W._v.ins.send('TWeX', [type, 0, false, false]);
+      } catch (e) { T.blocked = { before: state.signature, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
     }
     __esmLocal116 = runTreasureFree;
 
@@ -8364,7 +8372,7 @@ export function initialize() {
       register(118, { name: 'Túi – Đạo Cụ có vật phẩm dùng được', module: 'esm/01-red-dot-module.mjs', route: 'use one prop item only when native checkItemCanUseOrNotice shows its bag red dot; on the configured clone only, also use red-dot items when the prop bag is full; exclude tickets, Ma Tủy Đơn, Nguyên Lực Đơn, and upgrade stones; skip items that open a UI flow; wait for inventory ACK; no purchases or equipment disposal', automatic: true, handler: runInventoryUse });
       for (const [id, name] of [[12, 'Tiến cấp Thú Cưỡi – Chúc Phúc'], [8, 'Ảo Hóa Thú Cưỡi tăng bậc'], [13, 'Tu Luyện Thú Cưỡi'], [105, 'Pháp Trận Thú Cưỡi – Trận'], [106, 'Pháp Trận Thú Cưỡi – Cục'], [107, 'Pháp Trận Thú Cưỡi – Tuyệt']]) register(id, { name, module: 'esm/01-red-dot-module.mjs', route: id === 12 ? 'rankRide ép bollZiDong=false trước RPC để game không tự mua đá KNB; chỉ dùng vật liệu miễn phí sẵn có trong túi; chờ ACK' : 'native riseRideRefine([type,0]); kiểm tra vật phẩm, cấp nhân vật và chờ ACK', automatic: false, handler: __captureESMFunction((__esmLocal419 = (() => runMount(id))), "handler") });
       for (const [id, name] of [[3, 'Linh Thú – Chúc Phúc tiến cấp'], [4, 'Linh Thú – Ảo Hóa tăng bậc'], [5, 'Linh Thú – Tu Luyện'], [102, 'Linh Thú – Pháp Trận Trận'], [103, 'Linh Thú – Pháp Trận Cục'], [104, 'Linh Thú – Pháp Trận Tuyệt']]) register(id, { name, module: 'esm/01-red-dot-module.mjs', route: id === 3 ? 'rankPet ép _bolZD=false trước RPC để game không tự mua đá KNB; chỉ dùng vật liệu miễn phí sẵn có trong túi; chờ ACK' : id === 5 ? 'native riseRefet([type,0]); kiểm tra vật liệu/cấp và chờ ACK' : 'native riseMgcShow([id]) hoặc mgcLv(id) trên mục đã mở, đủ vật liệu/SVIP và chờ ACK', automatic: false, handler: __captureESMFunction((__esmLocal420 = (() => runLinhThu(id))), "handler") });
-      for (const id of [260, 261, 262, 263, 264, 265, 266, 267, 680]) register(id, { name: redCatalog.get(id)?.name || 'Tầm Bảo miễn phí hằng ngày', module: 'esm/01-red-dot-module.mjs', route: 'chỉ gửi một lượt đầu miễn phí khi isFirst(type) và tính năng đang mở; native c_sendXunBao(0,true,false,type,false); chờ server ACK; không dùng vật phẩm hoặc tiền', automatic: true, handler: runTreasureFree });
+      for (const id of [260, 261, 262, 263, 264, 265, 266, 267, 680]) register(id, { name: redCatalog.get(id)?.name || 'Tầm Bảo miễn phí hằng ngày', module: 'esm/01-red-dot-module.mjs', route: 'chỉ gửi một lượt đầu miễn phí khi isFirst(type) và tính năng đang mở; opcode TWeX [type,0,false,false]; chờ server ACK xbRep; không dùng vật phẩm hoặc tiền', automatic: true, handler: runTreasureFree });
       for (const id of [234, 235, 230, 231, 232, 233, 238]) register(id, { name: ({ 234: 'Nâng cấp Biến Thân', 235: 'Kỹ năng Biến Thân', 230: 'Ảo Hóa Biến Thân loại 4', 231: 'Ảo Hóa Biến Thân loại 3', 232: 'Ảo Hóa Biến Thân loại 5', 233: 'Ảo Hóa Biến Thân loại 6', 238: 'Tăng cấp Lôi Đình' })[id], module: 'esm/01-red-dot-module.mjs', route: id === 238 ? 'native ThunderEquipUpgrade(id, pos); kiểm tra vật phẩm, điều kiện vị trí và chờ ACK' : 'native transformation level/skill/illusion; kiểm tra nguyên liệu và chờ server ACK', automatic: true, handler: runTransform });
       register(20, { name: 'Tiên Thể', module: 'esm/01-red-dot-module.mjs', route: 'native rfSoul; tuần tự ưu tiên bậc thấp; chờ ACK và vàng; không mua', automatic: true, handler: runTienThe });
       register(167, { name: 'Tiên Đơn', module: 'esm/01-red-dot-module.mjs', route: 'native oneKUseXD theo nhóm, giới hạn ngày và từng loại thuốc; chờ server ACK', automatic: true, handler: runTienDan });
