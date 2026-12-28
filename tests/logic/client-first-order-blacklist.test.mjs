@@ -41,12 +41,13 @@ test('A quest progress parse + expPerMin; farm owns level goal', () => {
   assert.doesNotMatch(farm, /levelGoal\|\|Number\(q\.task/);
 });
 
-test('B trial preflight classify, unknown defer21 no cap, scroll guards', () => {
+test('B trial preflight classify, unknown defer21 no cap, model-only snapshot', () => {
   const t = mod('20-daily-trial.mjs');
   for (const r of ['guard_removed',
-    'entry_refused_unknown_defer21','feature_shown_not_open',
-    'scroll_row_missing_no_scroll0','__KVPV_PANEL_LOCK_UNTIL'])
+    'entry_refused_unknown_defer21','feature_shown_not_open','modelIds'])
     assert.ok(t.includes(r), r);
+  for (const r of ['phoBanPanel','p_ls','SCROLL-RECOVERY','scrollTo'])
+    assert.ok(!t.includes(r), 'panel/scroll removed: ' + r);
 });
 
 test('C mail pure fusion guard, 249 excluded, truncated unknown', () => {

@@ -5,7 +5,7 @@
  * Trial: rqEtScene return read (false = entry_refused_native, sent key not
  * burned, backoff + cap 3), first ACK timeout unburns + 30s retry,
  * candidates excludeReason, no-action reason names first remaining dungeon,
- * bounded Pho Ban scroll recovery that never fights user UI.
+ * model-only failure snapshot (Pho Ban panel + scroll recovery removed).
  *   node --test tests/logic/mail-daily-trial.test.mjs
  */
 import test from 'node:test';
@@ -82,11 +82,8 @@ function trialSetup({ rows, returns, open, lockAllowed = null, panel = null }) {
   return calls;
 }
 
-test('trial: rqEtScene false refuses without burning sent, backoff, scroll recovery deferred by user UI', async () => {
-  const scrolls = [];
-  const list = { array: [[2061], [2051], [2721]], startIndex: 2, scrollBar: { value: 400 },
-    scrollTo(i) { scrolls.push(i); this.startIndex = i; this.scrollBar.value = i * 200; } };
-  const calls = trialSetup({ rows: { 2051: trialRow() }, returns: [false, true, true], panel: list });
+test('trial: rqEtScene false refuses without burning sent, backoff, model-only snapshot (no panel)', async () => {
+  const calls = trialSetup({ rows: { 2051: trialRow() }, returns: [false, true, true] });
   await load('20-daily-trial.mjs');
   const api = globalThis.KVPV_DAILY_TRIAL;
   let st = api.status();
@@ -98,27 +95,19 @@ test('trial: rqEtScene false refuses without burning sent, backoff, scroll recov
   assert.equal(st.dungeons[0].nextRetryAt, now + 30000);
   assert.equal(st.dungeons[0].excludeReason, 'entry_backoff');
   assert.equal(st.lastFailure.reason, 'entry_refused_native');
-  assert.equal(st.lastFailure.snapshot.panelOpen, true);
+  assert.deepEqual(st.lastFailure.snapshot.modelIds, [2051], 'snapshot from timesTab model, no panel read');
+  assert.equal(st.lastFailure.snapshot.panelOpen, undefined, 'panel removed');
+  assert.equal(st.lastScroll, undefined, 'scroll recovery removed');
+  assert.equal(st.pendingScroll, undefined, 'scroll recovery removed');
   assert.ok(st.history.some(h => h.event === 'entry_refused_native' && h.detail.id === 2051), 'snapshot noted');
-  assert.ok(st.pendingScroll, 'scroll recovery queued');
 
-  // User using UI: never fight it.
-  globalThis.__KVPV_USER_UI_UNTIL = now + 10000;
+  // Backoff honored while no UI/panel is involved at all.
   advance(4000); api.sync();
-  assert.deepEqual(scrolls, [], 'no scroll while user uses UI');
+  assert.equal(calls.length, 1, 'backoff honored');
   assert.match(api.status().reason, /^no_available_challenge:2051:entry_backoff$/);
 
-  globalThis.__KVPV_USER_UI_UNTIL = 0;
-  advance(1000); api.sync();
-  assert.deepEqual(scrolls, [1], 'scrollTo target index by data[0]===id');
-  st = api.status();
-  assert.equal(st.lastScroll.before.startIndex, 2);
-  assert.equal(st.lastScroll.after.startIndex, 1);
-  advance(1000); api.sync();
-  assert.deepEqual(scrolls, [1], 'scroll once per signature');
-
   // Backoff over: retry sends (true) and burns sent + pending.
-  advance(25000); api.sync();
+  advance(26001); api.sync();
   st = api.status();
   assert.equal(calls.length, 2);
   assert.equal(st.reason, 'request_sent_not_yet_confirmed');

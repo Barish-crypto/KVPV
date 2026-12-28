@@ -20,8 +20,7 @@
  *   1. Huỷ no-touch + cấu hình C, trạng thái S
  *   2. Tắt KNB inspire native + ghi nhận
  *   3. Chọn ứng viên (taskAllows, candidates, key)
- *   4. Panel phó bản + entrySnapshot
- *   5. Cuộn tìm hàng (scroll recovery, recordEntryFailure)
+ *   4. Ảnh chụp trạng thái (entrySnapshot, model thuần - không đọc panel)
  *   6. Giữ chỗ / gia hạn (release, reserve, renew, busy)
  *   7. Vòng đời nhiệm vụ (refresh, finish, chooseTarget)
  *   8. Cổ vũ (cheerData, inspireReply, cheer)
@@ -197,7 +196,7 @@ export function initialize(){
 
     entries:handoff?.entries??0,returns:handoff?.returns??0,sweepRequests:handoff?.sweepRequests??0,sweepConfirmed:handoff?.sweepConfirmed??0,confirmedSweepCost:handoff?.confirmedSweepCost??0,lastError:'',
     entryAttempts:{...(handoff?.entryAttempts??{})},entryNextAt:{...(handoff?.entryNextAt??{})},entryTimeouts:{...(handoff?.entryTimeouts??{})},
-    lastFailure:handoff?.lastFailure??null,pendingScroll:null,lastScroll:handoff?.lastScroll??null,scrollDone:new Set(handoff?.scrollDone??[])};
+    lastFailure:handoff?.lastFailure??null};
 
   const user=__captureESMFunction((__esmLocal1=(()=>W._Ba?._rJ?._O$?.ins)),"user");
 
@@ -296,109 +295,18 @@ __esmLocal14=key;
 
     const rollover=!!S.day;S.day=today;
 
-    if(rollover){S.sent.clear();S.entryAttempts={};S.entryNextAt={};S.entryTimeouts={};S.scrollDone.clear();S.pendingScroll=null;}}
+    if(rollover){S.sent.clear();S.entryAttempts={};S.entryNextAt={};S.entryTimeouts={};}}
 
-/* ---- [4] Panel phó bản + entrySnapshot ---- */
-  function phoBanPanel(){
-
-    const Type=W._Ba?._B_t?._P_t;
-
-    const direct=[Type?.instance,Type?.ins].find(p=>p&&typeof p==='object'&&p.p_ls);
-
-    if(direct)return direct.parent&&direct.visible!==false?direct:null;
-
-    if(typeof Type!=='function')return null;
-
-    const manager=W._ft?._Y4n?.ins;
-
-    for(const id of Object.keys(manager?.openTable||manager?._H$t||{})){
-
-      const panel=manager?.getPanelById?.(Number(id))||manager?.getDialogById?.(Number(id));
-
-      if(panel instanceof Type&&panel.p_ls&&panel.parent&&panel.visible!==false)return panel;
-
-    }
-
-    return null;
-
-  }
-
-  function entrySnapshot(d){const panel=phoBanPanel(),data=panel?.p_ls?.array||panel?.p_ls?.dataSource||panel?.p_ls?.arrs;
-
+/* ---- [4] Ảnh chụp trạng thái + ghi nhận lỗi (model thuần, không đọc panel UI) ---- */
+  function entrySnapshot(d){
     return {id:d.id,level:d.level,remaining:d.remaining,sweeps:d.sweeps,map:currentMap(),common:common(),
-
       mission:W._Ba?._$a?._yo?.ins?.isInMission===true,dead:user()?.isDead===true,busy:busy(),
-
-      userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0),panelOpen:!!panel,
-
-      listIds:Array.isArray(data)?data.slice(0,20).map(r=>Number(r?.[0])):null};}
-
-/* ---- [5] Cuộn tìm hàng (scroll recovery, recordEntryFailure) ---- */
-  function queueScrollRecovery(d,attempt,reason){
-
-    const signature=S.day+'/'+d.id+'/'+d.level+'/'+d.remaining+'/'+attempt;
-
-    if(S.scrollDone.has(signature))return;
-
-    S.pendingScroll={id:d.id,attempt,reason,signature,at:Date.now()};
-
-  }
-
-  // Bounded scroll recovery: once per failure signature, only while the
-  // Pho Ban panel is open and the user is not using the UI. Deferred (not
-  // dropped) while the user is active; expires after 120s.
-  function tryScrollRecovery(){
-    // Verify a prior scroll after a delay, only while panel still open.
-    if(S.lastScroll&&S.lastScroll.verified===null&&Date.now()>=Number(S.lastScroll.verifyAfterAt||0)){
-      const panel=phoBanPanel(),list=panel?.p_ls;
-      if(panel&&list){const idx=list.startIndex??null;
-        S.lastScroll.verified=idx!==null&&Number(idx)<=S.lastScroll.targetIndex;
-        S.lastScroll.verifyStartIndex=idx;note('SCROLL-RECOVERY-VERIFY',S.lastScroll);}
-      else S.lastScroll.verified=false;
-    }
-    const q=S.pendingScroll;if(!q)return;
-
-    if(Date.now()-q.at>120000){note('SCROLL-RECOVERY-EXPIRED',{id:q.id,reason:q.reason});S.pendingScroll=null;return;}
-
-    if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)||Date.now()<Number(W.__KVPV_PANEL_LOCK_UNTIL||0))return;
-
-    const panel=phoBanPanel();if(!panel)return;
-
-    const list=panel.p_ls,data=list.array||list.dataSource||list.arrs;
-
-    if(!Array.isArray(data)||typeof list.scrollTo!=='function')return;
-
-    if(S.scrollDone.has(q.signature)){S.pendingScroll=null;return;}
-
-    const found=data.findIndex(r=>Number(r?.[0])===q.id);
-    if(found<0){note('SCROLL-RECOVERY-ROW-MISSING',{id:q.id,reason:q.reason});
-      S.scrollDone.add(q.signature);S.pendingScroll=null;
-      S.lastScroll={at:Date.now(),id:q.id,targetIndex:null,found:false,verified:false,reason:'scroll_row_missing_no_scroll0'};
-      return;}
-    const target=found;
-
-    const snap=()=>({startIndex:list.startIndex??null,scrollValue:list.scrollBar?.value??list._scrollBar?.value??null,selectedIndex:list.selectedIndex??null});
-
-    const before=snap();list.scrollTo(target);const after=snap();
-
-    S.scrollDone.add(q.signature);S.pendingScroll=null;
-
-    S.lastScroll={at:Date.now(),id:q.id,targetIndex:target,found:true,reason:q.reason,before,after,verified:null,verifyAfterAt:Date.now()+1000};
-
-    note('SCROLL-RECOVERY',S.lastScroll);
-
-  }
-
+      userUiUntil:Number(W.__KVPV_USER_UI_UNTIL||0),
+      modelIds:roster.filter(([id])=>Array.isArray(row(id))).map(([id])=>id)};}
   function recordEntryFailure(d,reason,attempt,nextRetryAt){
-
     const snapshot=entrySnapshot(d);
-
     S.lastFailure={at:Date.now(),reason,id:d.id,level:d.level,remaining:d.remaining,attempt,nextRetryAt,snapshot};
-
     note(reason,{...snapshot,attempt,nextRetryAt});
-
-    queueScrollRecovery(d,attempt,reason);
-
   }
 
 
@@ -786,8 +694,6 @@ __esmLocal40=hasPriority;
 
     if(Date.now()<S.nextAt)return;
 
-    tryScrollRecovery();
-
     refresh();
 
     const {d,kind,cost,firstExcluded}=nextAction();
@@ -861,8 +767,6 @@ __esmLocal41=tick;
 
     lastError:S.lastError,lastFailure:S.lastFailure,entryAttempts:{...S.entryAttempts},entryNextAt:{...S.entryNextAt},
 
-    lastScroll:S.lastScroll,pendingScroll:S.pendingScroll?{...S.pendingScroll}:null,
-
     nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,firstExcluded:planned.firstExcluded,dungeons,remainingMaps:dungeons.filter(d=>d.remaining>0).length,remainingTotal:dungeons.reduce((a,d)=>a+(Number.isFinite(d.remaining)&&d.remaining>0?d.remaining:0),0),history:S.history.slice(),
 
     allowedMaps:[...ALLOWED_MAPS],forbiddenMaps:[...FORBIDDEN_MAPS],
@@ -907,7 +811,7 @@ __esmLocal46=start;
       nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,nextActionId:planned.d?.id??null,
       firstExcluded:planned.firstExcluded};},
 
-    _handoff:__captureESMFunction((__esmLocal47=(()=>({day:S.day,sent:[...S.sent],entries:S.entries,returns:S.returns,sweepRequests:S.sweepRequests,sweepConfirmed:S.sweepConfirmed,confirmedSweepCost:S.confirmedSweepCost,entryAttempts:{...S.entryAttempts},entryNextAt:{...S.entryNextAt},entryTimeouts:{...S.entryTimeouts},lastFailure:S.lastFailure,lastScroll:S.lastScroll,scrollDone:[...S.scrollDone].slice(-50)}))),"_handoff")});start();
+    _handoff:__captureESMFunction((__esmLocal47=(()=>({day:S.day,sent:[...S.sent],entries:S.entries,returns:S.returns,sweepRequests:S.sweepRequests,sweepConfirmed:S.sweepConfirmed,confirmedSweepCost:S.confirmedSweepCost,entryAttempts:{...S.entryAttempts},entryNextAt:{...S.entryNextAt},entryTimeouts:{...S.entryTimeouts},lastFailure:S.lastFailure}))),"_handoff")});start();
 
 })),""))();
 
