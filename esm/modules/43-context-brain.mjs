@@ -2334,7 +2334,7 @@ __esmLocal2=plan;
       // schema globals for that file so the toggle is real, and
       // persist every linked spelling for 72/mount/render.
       const globals=name.startsWith('FILE_')
-        ?modulePanelGlobalsForFile(name.slice(5)):[name];
+        ?[...new Set([...modulePanelGlobalsForFile(name.slice(5)),...modulePanelManifestApis(name.slice(5))])]:[name];
       for(const g of globals){const mod=W[g];
         try{
           if(on&&typeof mod?.start==='function')p=mod.start();
@@ -2403,7 +2403,7 @@ __esmLocal2=plan;
     for(const [name,on] of Object.entries(st)){
       if(on!==false||name.startsWith('__'))continue;
       const globals=name.startsWith('FILE_')
-        ?modulePanelGlobalsForFile(name.slice(5)):[name];
+        ?[...new Set([...modulePanelGlobalsForFile(name.slice(5)),...modulePanelManifestApis(name.slice(5))])]:[name];
       for(const g of globals){const mod=W[g];
         if(typeof mod?.stop==='function'){
           try{const stt=mod.statusLite?.()??mod.status?.();
@@ -2489,19 +2489,19 @@ __esmLocal2=plan;
         const box=W.document.createElement('input');box.type='checkbox';
         box.style.cssText='accent-color:#2563eb;cursor:pointer';
         box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{const explicit=modulePanelExplicit(m.name);if(typeof explicit==='boolean')return explicit;try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();
-        box.disabled=m.unsupported===true;
         // Game canvas traps pointer/mouse events at document level: keep
         // them inside the panel and drive the checkbox toggle explicitly.
+        // Background/API-less rows are toggleable too: state persists in
+        // kvpv_module_panel_v1 (__manualOffV2), honored by 72-desktop-control.
         box.addEventListener('click',e=>{
           e.preventDefault?.();e.stopPropagation?.();
-          if(box.disabled)return;
           box.checked=!box.checked;
           const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}
           const r=modulePanelToggle(m.name,box.checked);
           if(r&&typeof r.then==='function')r.then(render);
         });
         const label=W.document.createElement('span');
-        label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (nền · luôn chạy)':'')
+        label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (nền)':'')
           +(m.name==='KVPV_DEBUG_TOOLS'&&debugState.enabled?` (eruda:${debugState.eruda} chii:${debugState.chii}${debugState.error?' loi:'+debugState.error:''})`:'');
         row.append(box,label);list.append(row);
         if(m.name==='KVPV_DEBUG_TOOLS'){const u=W.document.createElement('input');

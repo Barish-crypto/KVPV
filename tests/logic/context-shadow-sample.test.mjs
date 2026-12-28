@@ -17,7 +17,9 @@ test('module toggle panel pins', () => {
   assert.match(src, /kvpv_module_panel_v1/);
   assert.match(src, /e\.key==='F9'/);
   assert.match(src, /unsupported/);
-  assert.match(src, /box\.disabled=m\.unsupported===true/);
+  // Background/API-less rows must be toggleable in the UI, not locked on.
+  assert.doesNotMatch(src, /box\.disabled=m\.unsupported===true/);
+  assert.match(src, /m\.unsupported\?' \(nền\)'/);
   assert.match(src, /bấm overlay/);
   // Abigail 2026-12-27: presets Chỉ Thiên Quan / Hằng ngày / Events were requested
   // for the panel; safety modules still cannot be killed by a preset (CORE stays on).
