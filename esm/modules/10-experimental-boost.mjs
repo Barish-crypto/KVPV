@@ -64,7 +64,7 @@ export function initialize(){
 
   const state={enabled:true,timer:null,move:null,hooks:new Map(),nextCompanionScan:0,lastError:'',gmOn:false,ts:null};
 
-  const config={companionFactor:10,moveFactor:99,movementSyncMs:1000,companionScanMs:1000,clientWaitMs:{},gmSpeed:0,timeScale:1};
+  const config={companionFactor:10,moveFactor:99,movementSyncMs:1000,companionScanMs:1000,clientWaitMs:{},gmSpeed:1000,timeScale:1};
 
   const ownActor=__captureESMFunction((__esmLocal1=(()=>actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"ownActor");
 
@@ -151,8 +151,8 @@ __esmLocal5=attach;
     if(!role){state.nextCompanionScan=0;restoreMove();restoreTimeScale();for(const k of [...state.hooks.keys()])detach(k);return;}
 
     applyTimeScale();
-    // Opt-in GM speed (gmCommand('speed<N>') -> isGmSpeed(N,true)): sets _$ct and
-    // _nut=true so the native speed setter ignores server speed updates. Default off.
+    // GM speed exploit (gmCommand('speed<N>') -> isGmSpeed(N,true)): sets _$ct and
+    // _nut=true so the native speed setter ignores server speed updates. On by default (1000).
     if(config.gmSpeed>0){const sc=W._C?._Ba?.instance;if(sc&&typeof sc.setRoleSpeed==='function'){sc.setRoleSpeed(Number(config.gmSpeed),true);state.gmOn=true;}restoreMove();return;}
     if(state.gmOn){state.gmOn=false;try{W._C?._Ba?.instance?.setRoleSpeed?.(400,false);}catch(_){}}
     const mover=role.getComponent?.(W._d?._Yct?._zet);
