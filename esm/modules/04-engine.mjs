@@ -24263,13 +24263,9 @@ __esmLocal1806=stop;
   /* ---- Tự Vượt / Ma Thần summon / Mail / Async V35 ---- */
   W.KVPV_TU_VUOT = api;
 
-  // Do not undo a manual pause saved in this tab by the stage guard.
-
-  if(false/*guard removed*/){
-
-    console.info('[TU VUOT V3.3] Auto-start skipped: manually paused');
-
-  }else start();
+  // Canonical 03-daily-core + 01-red-dot-module own Tu Vuot start/lock/retry.
+  // No auto-start here: repeated snippet installs used to reset tvLock() and
+  // push the actor back into map 2011 every ~31s.
 
 })),""))();
 
