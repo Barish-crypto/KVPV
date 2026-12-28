@@ -144,9 +144,10 @@ test('round 2: model-param free claims send exact client args, deferred stay cat
   delete globalThis._ft;
 });
 
-test('free treasure uses opcode TWeX [type,0,false,false] only while isFirst', async () => {
-  const reds = new Set([260]);
-  const rp = { _Uu: new Map([[260, 1]]), getRpKeyState: id => reds.has(id) };
+test('free treasure: red dot detects change, opcode TWeX [type,0,false,false] runs on model state', async () => {
+  // Red dot is intentionally OFF: the free draw must still be called from
+  // model state (isFirst + isFcOpenByType), not gated by the dot being lit.
+  const rp = { _Uu: new Map(), getRpKeyState: () => false };
   const sent = [];
   let first = true;
   const treasure = { isFirst: () => first, isFcOpenByType: () => true,

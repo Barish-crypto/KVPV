@@ -21,7 +21,8 @@
  * Ma Thần 657 Huyết Mạch: SpiritEquipBloodLineage khi còn cấp kế và đủ vật phẩm.
  * Ma Thần 656 Phệ Hồn: chờ Hồn Lực server rồi SpiritEquipOneKeySoulEatingUP.
  * SVIP 325: getSvipAward / getSvipDayAward từng mốc, không nạp.
- * Tầm Bảo miễn phí, chỉ khi isFirst(type) và tính năng mở, opcode TWeX [type, 0, false, false] (1 lượt), chờ xbRep:
+ * Tầm Bảo miễn phí: chấm đỏ chỉ nhận diện thay đổi; opcode TWeX [type, 0, false, false] (1 lượt)
+ * được gọi theo trạng thái model isFirst(type) && isFcOpenByType(type), chờ xbRep:
  *   265 Tiên Duyên/9, 266 Thánh Tôn/10, 267 Quái Bàn/11, 680 Thánh Trang/15.
  *   Không dùng chìa, không quay 100, không tiêu tiền.
  * Biến Thân: 234 nâng cấp, 230-233 ảo hóa loại 4/3/5/6, 235 kỹ năng. Lôi Đình 238 ThunderEquipUpgrade(id, pos). Hạng 239 không đăng ký.
@@ -2965,11 +2966,15 @@ export function initialize() {
 
     /* ---- Kho báu, phúc lợi tuần, Cửu Tiêu, điểm danh, quà đăng nhập ---- */
     const treasureTypes = new Map([[260, 0], [261, 4], [262, 3], [263, 1], [264, 2], [265, 9], [266, 10], [267, 11], [680, 15]]);
-    function treasureState(type) {
+    function treasureState(type, redId) {
       const m = W._Ba?._ze?._Ve?.ins;
-      if (!m || typeof m.isFirst !== 'function' || typeof m.isFcOpenByType !== 'function' || typeof m.c_sendXunBao !== 'function') return null;
+      if (!m || typeof m.isFirst !== 'function' || typeof m.isFcOpenByType !== 'function') return null;
       const first = m.isFirst(type);
-      return { free: (first === true || first === 1) && m.isFcOpenByType(type) === true, signature: first+'|'+m.getValue?.(type)+'|'+m.getNum?.(type)+'|'+m.getTimes?.(type) };
+      // Red dot is a change-detection signal only (wake + ACK snapshot),
+      // never a gate for sending the free-draw opcode.
+      const dot = redId !== undefined ? (api.isActive(redId) ? 1 : 0) : '';
+      return { free: (first === true || first === 1) && m.isFcOpenByType(type) === true,
+        signature: first+'|'+m.getValue?.(type)+'|'+m.getNum?.(type)+'|'+m.getTimes?.(type)+'|'+dot };
     }
     __esmLocal115 = treasureState;
 
@@ -2978,7 +2983,7 @@ export function initialize() {
       T.blocking = false;
       const m = W._Ba?._ze?._Ve?.ins;
       if (T.pending) {
-        const p = T.pending, now = treasureState(p.type), reply = m?.xbRep;
+        const p = T.pending, now = treasureState(p.type, p.redId), reply = m?.xbRep;
         if (now && now.signature !== p.before && now.free === false) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_free_draw'; S.confirmed++; return; }
         if (reply !== p.reply && Array.isArray(reply) && Number(reply[0]) === p.type && Number(reply[1]) !== 0) { T.blocked = { before: p.before, at: p.at }; T.pending = null; T.reason = 'server_rejected_no_retry'; return; }
         if (Date.now() - p.at > 25000) { T.blocked = { before: p.before, at: p.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; }
@@ -2988,8 +2993,8 @@ export function initialize() {
         T.reason = 'waiting_safe_context'; return;
       }
       const type = treasureTypes.get(Number(redId));
-      if (type === undefined || !api.isActive(redId)) { T.reason = 'red_dot_clear'; return; }
-      const state = treasureState(type);
+      if (type === undefined) { T.reason = 'unknown_treasure_type'; return; }
+      const state = treasureState(type, redId);
       if (!state?.free) { T.reason = 'no_daily_free_turn'; return; }
       if (T.blocked) { if (T.blocked.before === state.signature) { T.reason = 'ack_timeout_no_retry'; return; } T.blocked = null; }
       if (Date.now() - T.lastSend < 1800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
@@ -3006,6 +3011,16 @@ export function initialize() {
       } catch (e) { T.blocked = { before: state.signature, at: T.pending.at }; T.pending = null; T.blocking = false; T.reason = 'send_error_no_retry'; S.lastError = String(e); }
     }
     __esmLocal116 = runTreasureFree;
+
+    // Red dot only detects change; the opcode is authorized by model state
+    // (isFirst + feature open), so a free draw still fires if the dot is off.
+    function sweepTreasureFreeOpcode() {
+      const T = S.treasureFree;
+      if (T.pending || T.blocking || !S.enabled || !owned()) return;
+      for (const [redId, type] of treasureTypes) {
+        if (treasureState(type, redId)?.free) { runTreasureFree(redId); return; }
+      }
+    }
 
     function weekWelfareState() {
       const m = W._Ba?._MJ?._xJ?.ins, r = W._Ba?._MJ?._O0n?.ins, card = m?.getCardInfo?.();
@@ -8147,6 +8162,10 @@ export function initialize() {
         pendingStep('refreshCloak', null, () => refreshCloakRedDots());
         inspectRed(true);
         pendingStep('syncBuiltInHandlers', null, () => syncBuiltInHandlers());
+        // Red dot = change detection; opcode = the call. Free treasure fires
+        // from model state (isFirst + feature open), not from the dot being lit.
+        if (!S.treasureFree.pending && !S.treasureFree.blocking)
+          pendingStep('treasureFreeOpcode', S.treasureFree, () => sweepTreasureFreeOpcode());
         if (!S.inventoryUse.pending && tickAt - S.inventoryUse.lastBagFullProbeAt >= 1000 && !api.isActive(118)) {
           pendingStep('inventoryBagFull', S.inventoryUse, () => { if (clonePropBagFull()) { S.inventoryUse.lastBagFullProbeAt = tickAt; runInventoryUse(); } });
         }
@@ -8372,7 +8391,7 @@ export function initialize() {
       register(118, { name: 'Túi – Đạo Cụ có vật phẩm dùng được', module: 'esm/01-red-dot-module.mjs', route: 'use one prop item only when native checkItemCanUseOrNotice shows its bag red dot; on the configured clone only, also use red-dot items when the prop bag is full; exclude tickets, Ma Tủy Đơn, Nguyên Lực Đơn, and upgrade stones; skip items that open a UI flow; wait for inventory ACK; no purchases or equipment disposal', automatic: true, handler: runInventoryUse });
       for (const [id, name] of [[12, 'Tiến cấp Thú Cưỡi – Chúc Phúc'], [8, 'Ảo Hóa Thú Cưỡi tăng bậc'], [13, 'Tu Luyện Thú Cưỡi'], [105, 'Pháp Trận Thú Cưỡi – Trận'], [106, 'Pháp Trận Thú Cưỡi – Cục'], [107, 'Pháp Trận Thú Cưỡi – Tuyệt']]) register(id, { name, module: 'esm/01-red-dot-module.mjs', route: id === 12 ? 'rankRide ép bollZiDong=false trước RPC để game không tự mua đá KNB; chỉ dùng vật liệu miễn phí sẵn có trong túi; chờ ACK' : 'native riseRideRefine([type,0]); kiểm tra vật phẩm, cấp nhân vật và chờ ACK', automatic: false, handler: __captureESMFunction((__esmLocal419 = (() => runMount(id))), "handler") });
       for (const [id, name] of [[3, 'Linh Thú – Chúc Phúc tiến cấp'], [4, 'Linh Thú – Ảo Hóa tăng bậc'], [5, 'Linh Thú – Tu Luyện'], [102, 'Linh Thú – Pháp Trận Trận'], [103, 'Linh Thú – Pháp Trận Cục'], [104, 'Linh Thú – Pháp Trận Tuyệt']]) register(id, { name, module: 'esm/01-red-dot-module.mjs', route: id === 3 ? 'rankPet ép _bolZD=false trước RPC để game không tự mua đá KNB; chỉ dùng vật liệu miễn phí sẵn có trong túi; chờ ACK' : id === 5 ? 'native riseRefet([type,0]); kiểm tra vật liệu/cấp và chờ ACK' : 'native riseMgcShow([id]) hoặc mgcLv(id) trên mục đã mở, đủ vật liệu/SVIP và chờ ACK', automatic: false, handler: __captureESMFunction((__esmLocal420 = (() => runLinhThu(id))), "handler") });
-      for (const id of [260, 261, 262, 263, 264, 265, 266, 267, 680]) register(id, { name: redCatalog.get(id)?.name || 'Tầm Bảo miễn phí hằng ngày', module: 'esm/01-red-dot-module.mjs', route: 'chỉ gửi một lượt đầu miễn phí khi isFirst(type) và tính năng đang mở; opcode TWeX [type,0,false,false]; chờ server ACK xbRep; không dùng vật phẩm hoặc tiền', automatic: true, handler: runTreasureFree });
+      for (const id of [260, 261, 262, 263, 264, 265, 266, 267, 680]) register(id, { name: redCatalog.get(id)?.name || 'Tầm Bảo miễn phí hằng ngày', module: 'esm/01-red-dot-module.mjs', route: 'chấm đỏ chỉ nhận diện thay đổi; opcode TWeX [type,0,false,false] gọi khi isFirst(type) && isFcOpenByType(type) (kể cả chấm đỏ tắt); chờ server ACK xbRep; không dùng vật phẩm hoặc tiền', automatic: true, handler: runTreasureFree });
       for (const id of [234, 235, 230, 231, 232, 233, 238]) register(id, { name: ({ 234: 'Nâng cấp Biến Thân', 235: 'Kỹ năng Biến Thân', 230: 'Ảo Hóa Biến Thân loại 4', 231: 'Ảo Hóa Biến Thân loại 3', 232: 'Ảo Hóa Biến Thân loại 5', 233: 'Ảo Hóa Biến Thân loại 6', 238: 'Tăng cấp Lôi Đình' })[id], module: 'esm/01-red-dot-module.mjs', route: id === 238 ? 'native ThunderEquipUpgrade(id, pos); kiểm tra vật phẩm, điều kiện vị trí và chờ ACK' : 'native transformation level/skill/illusion; kiểm tra nguyên liệu và chờ server ACK', automatic: true, handler: runTransform });
       register(20, { name: 'Tiên Thể', module: 'esm/01-red-dot-module.mjs', route: 'native rfSoul; tuần tự ưu tiên bậc thấp; chờ ACK và vàng; không mua', automatic: true, handler: runTienThe });
       register(167, { name: 'Tiên Đơn', module: 'esm/01-red-dot-module.mjs', route: 'native oneKUseXD theo nhóm, giới hạn ngày và từng loại thuốc; chờ server ACK', automatic: true, handler: runTienDan });
