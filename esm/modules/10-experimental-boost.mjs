@@ -61,9 +61,9 @@ export function initialize(){
   // rewriting live cooldown rows. Movement speed remains the only active boost.
   const defs=Object.freeze({});
 
-  const state={enabled:true,timer:null,move:null,hooks:new Map(),nextCompanionScan:0,lastError:''};
+  const state={enabled:true,timer:null,move:null,hooks:new Map(),nextCompanionScan:0,lastError:'',gmOn:false};
 
-  const config={companionFactor:10,moveFactor:99,movementSyncMs:1000,companionScanMs:1000,clientWaitMs:{}};
+  const config={companionFactor:10,moveFactor:99,movementSyncMs:1000,companionScanMs:1000,clientWaitMs:{},gmSpeed:0};
 
   const ownActor=__captureESMFunction((__esmLocal1=(()=>actor&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor&&!W.__KVPV_UNIVERSAL_HALTED)),"ownActor");
 
@@ -147,6 +147,10 @@ __esmLocal5=attach;
 
     if(!role){state.nextCompanionScan=0;restoreMove();for(const k of [...state.hooks.keys()])detach(k);return;}
 
+    // Opt-in GM speed (gmCommand('speed<N>') -> isGmSpeed(N,true)): sets _$ct and
+    // _nut=true so the native speed setter ignores server speed updates. Default off.
+    if(config.gmSpeed>0){const sc=W._C?._Ba?.instance;if(sc&&typeof sc.setRoleSpeed==='function'){sc.setRoleSpeed(Number(config.gmSpeed),true);state.gmOn=true;}restoreMove();return;}
+    if(state.gmOn){state.gmOn=false;try{W._C?._Ba?.instance?.setRoleSpeed?.(400,false);}catch(_){}}
     const mover=role.getComponent?.(W._d?._Yct?._zet);
 
     if(state.move?.obj!==mover)restoreMove();
@@ -187,7 +191,7 @@ __esmLocal10=tick;
 
   
 
-  function status(){return {experimental:true,enabled:state.enabled,active:!!active(),...config,clientWaitMs:{...config.clientWaitMs},
+  function status(){return {experimental:true,enabled:state.enabled,active:!!active(),gmActive:!!state.gmOn,...config,clientWaitMs:{...config.clientWaitMs},
 
     movementApplied:!!state.move,companions:Object.fromEntries(Object.keys(defs).map(__captureESMFunction((__esmLocal12=(k=>[k,{hooked:state.hooks.has(k),selections:state.hooks.get(k)?.selections||0,combatAttempts:state.hooks.get(k)?.attempts||0,lastReason:state.hooks.get(k)?.lastReason??'not_attached'}])),""))),lastError:state.lastError,
 
@@ -201,7 +205,7 @@ __esmLocal11=status;
 
   function stop(){state.enabled=false;if(state.timer!=null){(__getKVPV1()?.timers?.clearInterval??W.clearInterval)(state.timer);state.timer=null;}
 
-    restoreMove();for(const k of [...state.hooks.keys()])detach(k);return status();}
+    restoreMove();for(const k of [...state.hooks.keys()])detach(k);if(state.gmOn){state.gmOn=false;try{W._C?._Ba?.instance?.setRoleSpeed?.(400,false);}catch(_){}}return status();}
 __esmLocal13=stop;
 
 
@@ -211,7 +215,8 @@ __esmLocal13=stop;
 __esmLocal14=start;
 
 
-  W.KVPV_EXPERIMENTAL_BOOST=Object.freeze({start,stop,status,sync:__captureESMFunction((__esmLocal15=(()=>tick(true))),"sync")});start();
+  function configure(patch){if(patch&&typeof patch==='object'&&'gmSpeed' in patch){const n=Number(patch.gmSpeed);config.gmSpeed=Number.isFinite(n)&&n>0?Math.min(2000,n):0;if(config.gmSpeed<=0){state.gmOn=false;try{W._C?._Ba?.instance?.setRoleSpeed?.(400,false);}catch(_){}}else if(state.enabled)tick(true);}return status();}
+  W.KVPV_EXPERIMENTAL_BOOST=Object.freeze({start,stop,status,configure,sync:__captureESMFunction((__esmLocal15=(()=>tick(true))),"sync")});start();
 
 })),""))();
 
