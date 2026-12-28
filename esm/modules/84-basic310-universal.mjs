@@ -119,7 +119,10 @@ function tick(){try{
   if(!confirmed){releaseCrystalGuard();scheduleTick(100);S.reason='death_unconfirmed';return;}
   // Death transition log once; no revive click (unverified API, may spend KNB).
   if(!S.wasDead){S.wasDead=true;
-   const map=curMap;
+   // currentID lags during ReqEnterScene, so a death on the 2011TuVuot
+   // transition was logged with the previous common map (2991/2995/2996).
+   // Use the same scene reader as 43-context-brain.readMap().
+   const map=Number((W.KVPV_NATIVE?.scene?.()??W._Ba?._$a?._yo?.ins)?.intoSce?.[0])||curMap;
    const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
    const target=get(role,'_Het')?.target;
    S.lastDeath={at:Date.now(),map:Number.isFinite(map)?map:null,hpPct:S.hpPct,
