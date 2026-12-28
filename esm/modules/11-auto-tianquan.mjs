@@ -384,18 +384,19 @@ export function initialize(){
     if(stallUser?.isDead===true)return false;
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){
       // Module 11 ON is the user's intent to auto-clear; a stale tuVuot lock
-      // (62 stop / sessionStorage guard) must not veto it forever. Never heal
-      // the 3-consecutive-failure lock (tvLock): calling tuVuotStart() here
-      // reset it every 15s, so the actor kept re-entering Tu Vuot (map 2011)
-      // and dying on common maps. Failure lock stays until tuVuotReset().
-      const failLock=/too_hard|Thất bại liên tiếp|Thử vào ải/.test(
-        String(W.KVPV_DAILY?.tuVuotStatus?.(false)?.reason??''));
+      // (62 stop / sessionStorage guard) must not veto it forever. Heal only a
+      // real lock (stopped===true), never a plain enableTuVuot=false disable,
+      // and never the 3-consecutive-failure lock (tvLock): calling
+      // tuVuotStart() every 15s kept re-entering Tu Vuot (map 2011) and dying.
+      const st=W.KVPV_DAILY?.tuVuotStatus?.(false);
+      const failLock=/too_hard|Thất bại liên tiếp|Thử vào ải/.test(String(st?.reason??''));
+      const staleLock=st?.locked===true&&!failLock;
       const now=Date.now();
-      if(!failLock&&now-autoVuot.maintain.healAt>=15000){autoVuot.maintain.healAt=now;
+      if(staleLock&&now-autoVuot.maintain.healAt>=15000){autoVuot.maintain.healAt=now;
         // questFirstGate() above already returned when blocked: this heal
         // can never resurrect Tự Vượt over unfinished quest work.
         try{W.KVPV_DAILY?.tuVuotStart?.();}catch(_){}}
-      if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){autoVuot.lastReason=failLock?'daily_tu_vuot_failure_lock':'daily_tu_vuot_disabled';return true;}
+      if(W.KVPV_DAILY?.tuVuotCanRun?.()===false){autoVuot.lastReason=failLock?'daily_tu_vuot_failure_lock':staleLock?'daily_tu_vuot_disabled':'daily_tu_vuot_off';return true;}
     }
     if(!Number.isFinite(needed)||needed<=0||!Number.isFinite(wave))return false;
     autoVuot.ware=wave;autoVuot.ready=tuVuotWaveReady(wave,needed);
