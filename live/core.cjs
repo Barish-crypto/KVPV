@@ -105,7 +105,13 @@ const probe=`(() => {
  // The report snapshot and its CDP transfer were removed with the dashboard.
  // The probe only resolves the actor and runtime state needed to inject FULL.
  if(!W._ft||!W._Sa)return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_runtime',...ops};
- if(W.__KVPV_UNIVERSAL_HALTED||W.KVPV_V1&&String(W.__KVPV_OWN_ACTOR_ID)!==actor)return {ready:false,actor,reason:'account_changed_open_new_tab',...ops};
+ if(W.KVPV_V1&&String(W.__KVPV_OWN_ACTOR_ID)!==actor)return {ready:false,actor,reason:'account_changed_open_new_tab',...ops};
+ // A halted session (spend watchdog latch, actor_changed halt) is not an
+ // account switch: Page.reload cannot clear it (the spend latch survives
+ // reload in localStorage), so it must never feed reloadForActor -- that
+ // reload-looped the tab every ~70s for the whole 1h TTL. Stay halted and
+ // keep probing cheaply; the runtime itself decides when a halt expires.
+ if(W.__KVPV_UNIVERSAL_HALTED)return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'session_halted',...ops};
  if(p.isDead===true)return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_revive',...ops};
  const types=W._d?._Yct,world=W._C?._Ba?.instance,role=world?.getRole?.(Number(actor))||world?.getRole?.(actor);
  if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_components',...ops};
@@ -273,6 +279,9 @@ class GameBridge{
       if(state?.reason==='account_changed_open_new_tab'||/^unknown_key:/.test(String(state?.rejectedProfile||''))){
         this.nextProbeAt.set(key,Date.now()+10000);await this.reloadForActor(context,key,state);return;
       }
+      // Halted session: no reload, no re-inject; probe slowly until the
+      // runtime clears the halt on its own (or the user F5s manually).
+      if(state?.reason==='session_halted'){this.nextProbeAt.set(key,Date.now()+15000);return;}
       if(!state?.actor){this.nextProbeAt.set(key,Date.now()+60000);return;} // non-actor frames rarely gain an actor; 10s probing was a permanent burst
       if(!state?.ready){this.nextProbeAt.set(key,Date.now()+5000);return;}
       const runtime=payload?.byActor?.get(String(state.actor))||payload;

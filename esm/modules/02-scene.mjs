@@ -1253,6 +1253,30 @@ export function initialize(){
         if(saved&&nowMs-Number(saved.at||0)>=3600000)W.localStorage?.removeItem('kvpv_spend_halt');
       }catch(_){}
     }
+    // Already latched: keep baselines current but never re-latch or refresh
+    // the latch timestamp (a repeating native spend must not extend the 1h
+    // TTL forever). Same 1h window the persisted latch uses on reload, so the
+    // halt also expires in-session instead of waiting for a manual F5.
+    if(W.__KVPV_SPEND_HALTED===true){
+      let at=Number(noTouchState.spendHalt?.at||0);
+      if(!at){try{const saved=JSON.parse(W.localStorage?.getItem('kvpv_spend_halt')||'null');
+        at=Number(saved?.at||0);if(at)noTouchState.spendHalt=saved;}catch(_){}}
+      if(at&&nowMs-at>=3600000){
+        const hr=String(W.__KVPV_HALT_REASON||'');
+        W.__KVPV_SPEND_HALTED=false;
+        if(hr===''||hr.indexOf('spend_decrease')===0){W.__KVPV_HALT_REASON='';W.__KVPV_UNIVERSAL_HALTED=false;}
+        noTouchState.spendHalt=null;noTouchState.lastReason='spend_halt_expired';
+        try{W.localStorage?.removeItem('kvpv_spend_halt');}catch(_){}
+        spendState.ingot=cur.ingot;spendState.xj=cur.xj;spendState.actor=cur.actor;
+        savedHaltActor=cur.actor;savedHaltCheckedAt=nowMs;
+        try{log('spend-halt-expired','scene',String(at));}catch(_){}
+        return null;
+      }
+      if(cur.ingot!=null)spendState.ingot=cur.ingot;
+      if(cur.xj!=null)spendState.xj=cur.xj;
+      spendState.actor=cur.actor;
+      return null;
+    }
     if(cur.actor&&spendState.actor&&cur.actor!==spendState.actor){
       spendState.ingot=cur.ingot;spendState.xj=cur.xj;spendState.actor=cur.actor;return null;}
     if(cur.actor)spendState.actor=cur.actor;
