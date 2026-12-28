@@ -91,3 +91,53 @@ test('spend halt: no latch refresh while halted, expires after 1h in-session', a
   assert.equal(api.checkSpend(), null, 're-baselined, no re-halt');
   assert.equal(globalThis.__KVPV_SPEND_HALTED, false);
 });
+
+test('authorized swpCpy opcode sweep never clobbers exact-cost token into universal halt', async () => {
+  const realNow = Date.now;
+  let now = Date.parse('2026-12-29T06:00:00+07:00');
+  Date.now = () => now;
+  globalThis.window = globalThis;
+  const store = new Map();
+  globalThis.localStorage = {
+    getItem: k => store.get(k) ?? null,
+    setItem: (k, v) => store.set(k, String(v)),
+    removeItem: k => store.delete(k),
+  };
+  globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
+  globalThis.__KVPV_USER_UI_UNTIL = 0;
+  globalThis.__KVPV_UNIVERSAL_HALTED = false;
+  globalThis.__KVPV_SPEND_HALTED = false;
+  globalThis.__KVPV_HALT_REASON = '';
+  let ingot = 1000;
+  const row = [2051, 1, 0, 0, 0, 0, 0, 7, 0, 0, 2];
+  globalThis._Ba = {
+    _rJ: { _O$: { ins: { actorId: '999', get ingot() { return ingot; }, getMoneyById: () => 500 } } },
+    _sst: { _ist: { inst: { timesTab: { 2051: row } } } },
+    _B_t: { _KLt: { ins: { getNum: () => [null] } } },
+  };
+  const url = pathToFileURL(path.join(ROOT, 'esm/modules/02-scene.mjs')).href;
+  const mod = await import(url + '?sweeptoken=1');
+  mod.initialize();
+  test.after(() => {
+    Date.now = realNow;
+    delete globalThis.__KVPV_DAILY_TRIAL_SWEEP;
+    if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
+  });
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  api.checkSpend();
+  // 20-daily-trial arms exact cost before sending swpCpy; wrapper's
+  // armTrialSweepSpend must preserve it even if getNum() returns null.
+  globalThis.__KVPV_DAILY_TRIAL_SWEEP = { map: 2051, cost: 100, until: now + 60000 };
+  const controller = globalThis._Ba._sst._Cht = { inst: { swpCpy: () => true } };
+  api.install?.();
+  // Real order: 20-daily-trial arms exact cost immediately before swpCpy,
+  // then the 02-scene wrapper runs and must not clobber it with null/0.
+  globalThis.__KVPV_DAILY_TRIAL_SWEEP = { map: 2051, cost: 100, until: now + 60000 };
+  assert.equal(controller.inst.swpCpy(2051), true);
+  assert.equal(globalThis.__KVPV_DAILY_TRIAL_SWEEP.cost, 100, 'finite token preserved');
+  assert.equal(globalThis.__KVPV_DAILY_TRIAL_SWEEP.until, now + 60000, '60s window');
+  now += 1000; ingot = 900;
+  assert.equal(api.checkSpend(), null, 'exact-cost KNB drop excused');
+  assert.equal(globalThis.__KVPV_UNIVERSAL_HALTED, false);
+  assert.equal(globalThis.__KVPV_DAILY_TRIAL_SWEEP, undefined, 'token consumed');
+});

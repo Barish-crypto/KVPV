@@ -874,11 +874,20 @@ export function initialize(){
   function armTrialSweepSpend(map){
     // Exact-cost token so the spend watchdog excuses the authorized
     // sweep deduction (bot-sent sweeps have no trusted manual input).
+    // 20-daily-trial arms the same token before calling swpCpy: never
+    // clobber a live finite-cost token with a fresh getNum() read that
+    // can return null on model refresh, or an authorized opcode sweep
+    // becomes an unexplained KNB drop -> 1h universal halt.
+    const prev=W.__KVPV_DAILY_TRIAL_SWEEP,now=Date.now();
+    if(prev&&Number(prev.map)===Number(map)&&prev.cost!=null&&Number(prev.until||0)>now){
+      prev.until=now+60000;return;
+    }
     let cost=NaN;
     try{const row=W._Ba?._sst?._ist?.inst?.timesTab?.[map];
-      cost=Number(W._Ba?._B_t?._KLt?.ins?.getNum?.(map,Number(row?.[10]),Number(row?.[7]))?.[0]);}catch(_){}
+      const raw=W._Ba?._B_t?._KLt?.ins?.getNum?.(map,Number(row?.[10]),Number(row?.[7]))?.[0];
+      cost=raw==null?NaN:Number(raw);}catch(_){}
     W.__KVPV_DAILY_TRIAL_SWEEP={map:Number(map),
-      cost:Number.isFinite(cost)&&cost>=0?cost:null,until:Date.now()+30000};
+      cost:Number.isFinite(cost)&&cost>=0?cost:null,until:now+60000};
   }
   const NO_TOUCH_SYSTEMS=[
     ['than_binh',/than binh/],['thoi_trang',/thoi trang/],

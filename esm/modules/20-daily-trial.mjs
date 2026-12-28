@@ -612,7 +612,8 @@ __esmLocal36=processPending;
 
         if(!(candidate.sweeps>0)||S.sent.has(key(candidate,kind)))continue;
 
-        const value=Number(W._Ba?._B_t?._KLt?.ins?.getNum?.(candidate.id,candidate.spentSweeps,Number(row(candidate.id)?.[7]))?.[0]);
+        const raw=W._Ba?._B_t?._KLt?.ins?.getNum?.(candidate.id,candidate.spentSweeps,Number(row(candidate.id)?.[7]))?.[0];
+        const value=raw==null?NaN:Number(raw);
 
         if(!Number.isFinite(value)||value<0||!Number.isFinite(Number(user()?.ingot))||Number(user().ingot)<value)continue;
 
@@ -718,7 +719,7 @@ __esmLocal40=hasPriority;
 
     S.lastEntrySendAt=Date.now();
     W.__KVPV_DAILY_TRIAL_ENTRY={id:d.id,until:Date.now()+30000};
-    if(kind==='sweep')W.__KVPV_DAILY_TRIAL_SWEEP={map:d.id,cost,until:Date.now()+30000};
+    if(kind==='sweep')W.__KVPV_DAILY_TRIAL_SWEEP={map:d.id,cost,until:Date.now()+60000};
     try{sentOk=kind==='sweep'?native.swpCpy(d.id)!==false:(d.id===2051||d.id===2061)?native.rqEtScene(d.id):native.rqEtScene(d.id,d.level);if(kind==='sweep')S.sweepRequests++;}
 
     catch(e){sendError=String(e?.message||e);S.lastError=sendError;}
