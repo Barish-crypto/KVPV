@@ -8503,7 +8503,10 @@ export function initialize() {
         const pending = T.pending.get(id);
         if (pending?.kind === 'mini' && pending.acked === true && (out === 0 || out === 1 || out === 2 && mini.sp_0?.mouseEnabled === true)) { T.pending.delete(id); T.confirmed++; S.confirmed++; }
         if ((out === 0 || out === 1) && !T.pending.has(id) && typeof mini.close === 'function') { send(row, 'mini_close', __captureESMFunction((__esmLocal443 = (() => mini.close())), "")); T.blocking = true; return; }
-        if (Number(m.yL) > 0 && !T.pending.has(id) && mini.sp_0?.mouseEnabled === true && typeof mini._GAn === 'function' && (T.mini.get(id) || 0) < 3) { T.mini.set(id, (T.mini.get(id) || 0) + 1); send(row, 'mini', __captureESMFunction((__esmLocal444 = (() => mini._GAn(mini.sp_0))), "")); T.blocking = true; return; }
+        // Live 7448: panel data[5][0] is the winning gesture index (observed [3] = Côn trùng;
+        // choosing index 0 lost, index 3 won twice). Old code always clicked sp_0.
+        const ans = Number(mini._myi?.[5]?.[0]), pick = (Number.isInteger(ans) && ans >= 0 && ans <= 3 ? mini['sp_' + ans] : null) || mini.sp_3;
+        if (Number(m.yL) > 0 && !T.pending.has(id) && pick?.mouseEnabled === true && typeof mini._GAn === 'function' && (T.mini.get(id) || 0) < 3) { T.mini.set(id, (T.mini.get(id) || 0) + 1); send(row, 'mini', __captureESMFunction((__esmLocal444 = (() => mini._GAn(pick))), "")); T.blocking = true; return; }
         T.blocking = true; T.reason = 'waiting_minigame_result'; return;
       }
       const idle = __captureESMFunction((__esmLocal445 = idleNow), "idle");
