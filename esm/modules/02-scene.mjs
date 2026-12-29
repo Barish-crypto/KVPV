@@ -2277,10 +2277,16 @@ export function initialize(){
             !(liveNow>0&&Number(tqSt.current)>0&&liveNow!==Number(tqSt.current));
           if(verified){
             const sm=W._Ba?._Co?._Mo?.ins;
+            const scene=W._Ba?._$a?._yo?.ins;
             const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(sm?.curLv)?.[2]);
-            const mo=W._Ba?._$a?._yo?.ins?.monsters;
+            const mo=scene?.monsters;
             const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
-            if(!(needed>0&&Number(sm?.curWare)>=needed&&alive===0))
+            // Live 2026-12-29 23:06-23:29: frozenStageExit fired far_stage_frozen
+            // four times while isInMission was still true (empty wave gap), and
+            // 11-auto immediately re-challenged 2011 -> exit/enter churn. Only
+            // leave when the client itself cleared the mission and the final
+            // wave is empty.
+            if(scene?.isInMission===true||!(needed>0&&Number(sm?.curWare)>=needed&&alive===0))
               return {ok:false,reason:'tq_verified_inside_no_exit',map:liveNow||null};
           }
         }catch(_){}
@@ -2481,11 +2487,11 @@ export function initialize(){
             tqSt.proof!=='sticky'&&
             !(liveNow>0&&Number(tqSt.current)>0&&liveNow!==Number(tqSt.current));
           if(verified){
-            const mo=W._Ba?._$a?._yo?.ins?.monsters;
-            const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
-            const hr=W.KVPV_HITRUN1?.statusLite?.()??W.KVPV_HITRUN1?.status?.(false);
-            if(alive>0||hr?.running===true&&hr.phase==='FIGHT')
-              return {ok:false,reason:'tq_verified_inside_no_relogin',map:liveNow||null};
+            // Live 2026-12-29 23:07/23:09/23:30: tq_stage_exit_no_progress
+            // relogins on an empty verified TQ dropped the actor to map 1002
+            // and triggered death+ReqEnterScene 0 1. A relogin tears down the
+            // socket, so never relogin out of a verified TQ instance.
+            return {ok:false,reason:'tq_verified_inside_no_relogin',map:liveNow||null};
           }
         }catch(_){}
         const main=W.Main?.instance;
