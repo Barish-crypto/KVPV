@@ -88,6 +88,10 @@ function safe(now=Date.now()){const b=W._Ba;
  // Cheap native/user/event gates first; big timed events outrank arena and
  // 62 hold is the reservation signal, so entry must yield to it explicitly.
  if(b?._rJ?._O$?.ins?.isDead!==false||b?._$a?.SceneUtil?.isCommonScene!==true||b?._$a?._yo?.ins?.isInMission!==false||now<Number(W.__KVPV_USER_UI_UNTIL||0)||W.KVPV_EVENT_PRIORITY?.hold?.())return false;
+ // Far-ring/stage instances (Thien Quan 299x etc.) read isCommonScene=true while
+ // the actor is fighting inside: never send rqEtScene(2391) from there. Server
+ // refuses it (133052), the ACK times out and locks target 2391 for the day.
+ try{if(W.KVPV_FAR_SCOPE?.status?.()?.inside===true)return false;}catch(_){}
  const q=__getKVPV1()?.quickState?.();
  if(q?.running===true){const job=q.job;if(job!=='rảnh'&&job!=='ranh')return false;}
  const scene=W.KVPV?.core?.scene;
