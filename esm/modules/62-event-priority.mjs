@@ -18,7 +18,7 @@
  *   9. tick / start / stop / status / canStageNow
  *   10. KVPV_EVENT_PRIORITY
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_MODE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_EVENT_PRIORITY_hold(...args){const target=globalThis["KVPV_EVENT_PRIORITY"];const fn=globalThis["KVPV_EVENT_PRIORITY"]?.["hold"];if(typeof fn!=='function')throw Error("KVPV_EVENT_PRIORITY.hold is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EVENT_PRIORITY_yieldStage(...args){const target=globalThis["KVPV_EVENT_PRIORITY"];const fn=globalThis["KVPV_EVENT_PRIORITY"]?.["yieldStage"];if(typeof fn!=='function')throw Error("KVPV_EVENT_PRIORITY.yieldStage is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EVENT_PRIORITY_tick(...args){const target=globalThis["KVPV_EVENT_PRIORITY"];const fn=globalThis["KVPV_EVENT_PRIORITY"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_EVENT_PRIORITY.tick is not available");return Reflect.apply(fn,target,args);}

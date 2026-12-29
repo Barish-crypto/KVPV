@@ -138,7 +138,6 @@ export function getKVPV_UPGRADES(){return globalThis.KVPV_UPGRADES;}
 export function getKVPV_V1(){return globalThis.KVPV_V1;}
 export function getKVPV_V111_COMBAT(){return globalThis.KVPV_V111_COMBAT;}
 export function getKVPV_V11_STABLE(){return globalThis.KVPV_V11_STABLE;}
-export function getKVPV_V127_BASIC(){return globalThis.KVPV_V127_BASIC;}
 export function getKVPV_V8(){return globalThis.KVPV_V8;}
 export function getKVPV_V86(){return globalThis.KVPV_V86;}
 export function getKVPV_V864(){return globalThis.KVPV_V864;}
