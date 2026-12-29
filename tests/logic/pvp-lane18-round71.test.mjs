@@ -10,12 +10,12 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
-test.skip('known arena RPCs present, no invented ones in scope', () => {
-  const all = ['04-engine.mjs', '65-marry-arena.mjs']
+test('known arena RPCs present, no invented ones in scope', () => {
+  const all = ['04-engine.mjs', '65-marry-arena.mjs', '03-daily-core.mjs']
     .map(f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8'))
     .join('\n');
   assert.match(all, /challengeArena/);
   assert.match(all, /FlushMarryArenaChallengeList/);
   assert.match(all, /getShuraArenaTaskReward/,
-    'shura claim exists in 04 (inside-only, lane 3 candidate)');
+    'shura claim lives in 03 daily core (moved from 04)');
 });

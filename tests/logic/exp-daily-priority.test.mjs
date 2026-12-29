@@ -43,16 +43,16 @@ test('contextSummary: EXP next after event/smelt, before trial/daily', () => {
   assert.equal(ctx.next.id, 'exp');
   assert.equal(ctx.next.rank, 3);
 });
-test.skip('daily core: EXP item rank 3, dispatch smelt -> EXP -> red gate', () => {
-  for (const f of ['03-daily-core.mjs', '04-engine.mjs']) {
-    const src = fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8');
-    const smelt = src.indexOf('const b = smeltData();');
-    const exp = src.indexOf("if (C.enableExp && t >= due.exp");
-    const red = src.indexOf('if (C.redFirst && t >= redGate.retryAfter)');
-    assert.ok(smelt > 0 && exp > smelt && red > exp, f);
-    // Pair flow giu nguyen: leader tao phong EXP.
-    assert.match(src, /creSerAreRoom\(\[2,'EXP 4 ACC',2091/);
-  }
+test('daily core: EXP item rank 3, dispatch smelt -> EXP -> red gate', () => {
   const daily = fs.readFileSync(path.join(ROOT, 'esm/modules/03-daily-core.mjs'), 'utf8');
+  const smelt = daily.indexOf('const b = smeltData();');
+  const exp = daily.indexOf('if (C.enableExp && t >= due.exp');
+  const red = daily.indexOf('if (C.redFirst && t >= redGate.retryAfter)');
+  assert.ok(smelt > 0 && exp > smelt && red > exp, '03 order smelt -> EXP -> red gate');
+  // Pair flow giu nguyen: leader tao phong EXP.
+  assert.match(daily, /creSerAreRoom\(\[2,'EXP 4 ACC',2091/);
   assert.match(daily, /rank:id==='exp'\?3:slots\?5:30/);
+  // 04 no longer keeps a duplicate daily dispatch copy.
+  const eng = fs.readFileSync(path.join(ROOT, 'esm/modules/04-engine.mjs'), 'utf8');
+  assert.ok(!eng.includes("creSerAreRoom([2,'EXP 4 ACC'"), '04 has no EXP dispatch copy');
 });

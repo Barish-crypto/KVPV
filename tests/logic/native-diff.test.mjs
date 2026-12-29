@@ -841,10 +841,10 @@ test('vòng 169: AUX anchor gồm timer Laya', () => {
   assert.ok(AUX_ANCHORS.includes('timer'));
 });
 
-test('vòng 171: manifest làn16 335 đường 3084 lượt (census tích hợp)', () => {
+test('vòng 171: manifest làn16 336 đường 2942 lượt (census tích hợp)', () => {
   const m = require('../../docs/native-hooks.json');
-  assert.equal(m.distinctNativePaths, 335);
-  assert.equal(m.totalRefs, 3084);
+  assert.equal(m.distinctNativePaths, 336);
+  assert.equal(m.totalRefs, 2942);
 });
 
 test('vòng 172: topHooks 40 mục', () => {
@@ -872,7 +872,7 @@ test('vòng 175: topHooks giảm dần, lệch 0 chỗ', () => {
 
 test('vòng 176: _ft._po trong topHooks', () => {
   const m = require('../../docs/native-hooks.json');
-  assert.ok(m.topHooks.some(h => h.path === '_ft._po' && h.refs === 46));
+  assert.ok(m.topHooks.some(h => h.path === '_ft._po' && h.refs === 42));
 });
 
 test('vòng 177: hook cuối top40 refs thấp', () => {

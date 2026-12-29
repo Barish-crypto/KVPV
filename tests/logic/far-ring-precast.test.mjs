@@ -9,12 +9,14 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const src = readFileSync(path.join(ROOT, 'esm/modules/08-range-evidence.mjs'), 'utf8');
 
-test.skip('pre-cast centre sequence gates cast once per boss/wave in far rings', () => {
-  assert.match(src, /precast\/'\+strRaw\(scope\.kind\)/);
-  assert.match(src, /ST\.centerTap\.doneKey!==preKey&&\s*\n\s*centreTapTick\(r,scope,r\.c\.target,preKey\)/);
-  assert.match(src, /precast_centre_/);
+test('pre-cast centre sequence gates cast once per boss/wave in far rings', () => {
+  assert.match(src, /function centreBossKey\(target\)\{return strRaw\(identity\(target\)\|\|''\)\+'\/'\+strRaw\(prop\(target,'occ'\)\?\?''\);\}/);
+  assert.match(src, /function centreWaveKey\(scope\)\{/);
+  assert.match(src, /function centreProbeKey\(scope\)\{/);
+  assert.match(src, /if\(!probe&&ct\.doneKey===key\)\{setReason\('centre_tap_done'\);return true;\}/);
+  assert.match(src, /assignObj\(ct,\{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key,probe:false\}\)/);
   // gate sits before towerFinish/fastCast paths
-  assert.ok(src.indexOf('precast_centre_') < src.indexOf('if(towerFinish()&&canFight())'));
+  assert.ok(src.indexOf('centreTapTick(r,scope,bossTarget,bossKey)') < src.indexOf('if(towerFinish()&&canFight())'));
 });
 
 test('centre tap polls fast only while active, governor-capped, no permanent polling', () => {

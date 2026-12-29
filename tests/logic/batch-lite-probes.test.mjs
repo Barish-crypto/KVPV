@@ -76,10 +76,11 @@ test('85 slow poll outside event', () => {
 test('weekday formatter cached', () => {
   assert.ok(read('01-red-dot-module.mjs').includes('weekdayFmt'));
 });
-test.skip('no bare W in daily closure', () => {
-  const s = read('04-engine.mjs');
-  assert.ok(s.includes("window.KVPV_STAGE_AUTO?.request?.(m,'04-daily-tuvuot'"));
-  assert.ok(s.includes('const guard=window.KVPV_SMELT_GUARD'));
+test('no bare W in daily closure', () => {
+  const s = read('03-daily-core.mjs');
+  assert.ok(s.includes("W.KVPV_STAGE_AUTO?.request?.(m,'03-daily-tuvuot'"));
+  assert.ok(s.includes('const guard=W.KVPV_SMELT_GUARD'));
+  assert.ok(!read('04-engine.mjs').includes("'04-daily-tuvuot'"));
 });
 test('yieldStageForCombat no dead probe', () => {
   assert.ok(!read('02-scene.mjs').includes('const l=lease(),scope='));

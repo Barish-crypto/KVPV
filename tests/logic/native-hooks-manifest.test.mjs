@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync, readdirSync } from 'node:fs';
 const manifest = JSON.parse(readFileSync(new URL('../../docs/native-hooks.json', import.meta.url), 'utf8'));
-test.skip('native-hooks manifest matches static scan of esm/modules', () => {
+test('native-hooks manifest matches static scan of esm/modules', () => {
   const dir = new URL('../../esm/modules/', import.meta.url);
   const counts = new Map();
   for (const name of readdirSync(dir).filter(n => n.endsWith('.mjs'))) {
@@ -17,7 +17,7 @@ test.skip('native-hooks manifest matches static scan of esm/modules', () => {
   for (const hook of manifest.topHooks) assert.equal(counts.get(hook.path), hook.refs, hook.path);
 });
 
-test.skip('vòng 108: topHooks files tồn tại và chứa segment lá', () => {
+test('vòng 108: topHooks files tồn tại và chứa segment lá', () => {
   const dir = new URL('../../esm/modules/', import.meta.url);
   const names = new Set(readdirSync(dir));
   for (const hook of manifest.topHooks) {

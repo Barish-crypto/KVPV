@@ -13,11 +13,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test.skip('evening timed dispatch runs in daily tick >=17h, untimed stays blocked', () => {
+test('evening timed dispatch runs in daily tick >=17h, untimed stays blocked', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /vnHour>=17[\s\S]{0,600}dispatchFixedWindowV102\(now\(\),vnTime\(\)\)/);
+  assert.match(s, /vnHour<5\|\|vnHour>=17[\s\S]{0,500}finish\(false,'ngoài cửa sổ 05-17h/);
+  // 04 no longer keeps a duplicate daily tick (03 is the single source).
   const e = read('esm/modules/04-engine.mjs');
-  assert.match(e, /vnHour>=17[\s\S]{0,700}dispatchFixedWindowV102\(now\(\),vnTime\(\)\)/);
+  assert.ok(!e.includes('evening-timed'), '04 has no duplicate evening dispatch');
 });
 
 test('canonical schedule re-asserted over 04 stale setSchedule; thien_the auto+reserved', () => {

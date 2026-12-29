@@ -258,11 +258,12 @@ test('stage.auto: release restore setter throw keeps holder for retry (lane5)', 
   assert.equal(model.auto, true);
 });
 
-test.skip('scene guards: exit native-check first, spend manual OR, frozen verdict (lane5)', () => {
+test('scene guards: exit native-check first, spend manual OR, frozen verdict (lane5)', () => {
   const src = read('esm/modules/02-scene.mjs');
-  const exitAt = src.indexOf("reason:'native_denied'");
-  const killAutoAt = src.indexOf("request?.(model,'02-scene-exit'");
-  assert.ok(exitAt > 0 && killAutoAt > exitAt,
+  const checkAt = src.indexOf('controller.checkEnterScene(0,false)!==true');
+  const exitAt = src.indexOf("reason:'native_denied'", checkAt);
+  const killAutoAt = src.indexOf("request?.(model,'02-scene-exit'", checkAt);
+  assert.ok(checkAt > 0 && exitAt > checkAt && killAutoAt > exitAt,
     'checkEnterScene denial happens before stage.auto is killed');
   // Lane 20 round 6: manual excuse is trusted-click <8s only; panel
   // lock alone (up to 10min) no longer excuses a spend drop.
@@ -271,7 +272,7 @@ test.skip('scene guards: exit native-check first, spend manual OR, frozen verdic
   assert.match(src, /let before=null;try\{before=attr\?\.snapshot\?\.\(\)/);
 });
 
-test.skip('scene entry status read-only, installed honest, lease survives re-init (lane5 r2)', () => {
+test('scene entry status read-only, guard disabled, lease survives re-init (lane5 r2)', () => {
   const g = globalThis;
   delete g.KVPV_BOT_MANAGER;
   delete g.__KVPV_SCENE_STATE_V1;
@@ -291,15 +292,20 @@ test.skip('scene entry status read-only, installed honest, lease survives re-ini
     scene.initialize();
     const guard = g.KVPV_SCENE_ENTRY_GUARD;
     const st = guard.status();
-    assert.equal(st.locked, true, 'no-touch map reported');
+    assert.equal(st.locked, false, 'no-touch guard disabled');
+    assert.equal(st.reason, '');
     assert.equal(exits, 0, 'status() must not send exit');
-    assert.equal(st.installedGuards.openByActionId, true);
-    // Manager swapped for one without the methods: installed must drop.
+    assert.equal(st.installedGuards.rqEtScene, false, 'no wrapper installed while guard disabled');
+    assert.equal(st.installedGuards.openByActionId, false);
+    // Manager swapped for one without the methods: installed stays honest.
     g._ft._Y4n.ins = {};
     g.KVPV_NO_TOUCH_SCENE.install();
     assert.equal(g.KVPV_NO_TOUCH_SCENE.status().installed.openByActionId, false,
       'installed recomputed from current manager, not sticky');
     g._ft._Y4n.ins = manager;
+    const verdict = g.KVPV_NO_TOUCH_SCENE.check(2301);
+    assert.equal(verdict.blocked, false, 'guard disabled allows entry');
+    assert.equal(verdict.reason, 'guard_disabled');
     // Lease survives hot-reload re-initialize (same actor).
     assert.equal(g.KVPV.core.scene.acquire('daily', 'job-a'), true);
     scene.initialize();

@@ -163,22 +163,22 @@ test('idle common map returns to far ring on manual train / ready stack', withCl
   stack.api.stop('test');
 }));
 
-test.skip('(b) far-ring cast band covers d=308..312, settle stays 305', () => {
+test('(b) far-ring cast band covers d=309.5..317, settle stays 310', () => {
   const range = read('esm/modules/08-range-evidence.mjs');
   const band = Number(range.match(/const TQ_CAST_BAND=(\d+);/)[1]);
   const settle = Number(range.match(/const FAR_SETTLE_EPSILON=([\d.]+);/)[1]);
-  const tqCastBand = (d, goal = 305) => d >= goal - settle && d <= goal + band;
-  for (const d of [304.5, 305, 308, 310, 311, 312]) assert.equal(tqCastBand(d), true, 'd=' + d);
-  for (const d of [304.4, 312.1, 320]) assert.equal(tqCastBand(d), false, 'd=' + d);
+  const tqCastBand = (d, goal = 310) => d >= goal - settle && d <= goal + band;
+  for (const d of [309.5, 310, 314, 317]) assert.equal(tqCastBand(d), true, 'd=' + d);
+  for (const d of [309.4, 317.1, 320]) assert.equal(tqCastBand(d), false, 'd=' + d);
   // Recovering/stall cast: distance authority, no isValidRange demand in band.
   assert.match(range, /ringAuthority=\(isFarRingKind\(currentFarKind\(\)\)\|\|ringScope\(\)\)/);
   assert.match(range, /if\(!ringAuthority&&isFn\(r\.c\?\.isValidRange\)/);
-  // Scope flicker OUTSIDE + physical far map still resolves the 305 goal kind.
+  // Scope flicker OUTSIDE + physical far map still resolves the 310 goal kind.
   assert.match(range, /const farKindOf=\(sc\)=>strOf\(sc\?\.effectiveKind\?\?sc\?\.kind\);/);
   assert.match(range, /isFarRingKind\(currentFarKind\(\)\)\|\|ringScope\(kind\)/);
-  // Trial range 310 ensured on far-ring entry, not only via 09 handoff.
-  assert.match(range, /function ensureTrialRange\(\)/);
-  assert.match(range, /trial\.setTrialRange\(310\);trial\.enable\(true\);/);
+  // Unified cast band helper reads the same goal default (310).
+  assert.match(range, /function inRingCastBand\(d,goal\)\{return tqCastBand\(d,goal\);\}/);
+  assert.match(range, /function tqCastBand\(d,goal=310\)\{/);
 });
 
 test('(c) silent dispatch + HitRun KITE wedge are measured as no cast', () => {

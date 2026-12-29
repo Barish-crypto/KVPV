@@ -25,9 +25,11 @@ test('move attribution names the owner module', () => {
   }
   assert.match(keeper, /kind:'move\.blocked',module:'09-range-keeper310'/);
 });
-test.skip('08 centre tap skipped when ring latched', () => {
-  assert.match(range, /precastCentreLatchedSkips/);
-  assert.match(range, /ringLatched\(radius\(r\.a,r\.c\.target\),targetDistance\(\)\)/);
+test('08 centre tap gated by centreTapAllowed, keeper owns ring latch', () => {
+  assert.match(range, /function centreTapAllowed\(scope\)\{[\s\S]{0,900}return !transforming\(\)&&\(scope\?\.inside===true\|\|!!scope\?\.physical\)&&isFarRingKind\(kind\)&&/);
+  assert.match(range, /if\(!centreTapAllowed\(scope\)\)\{[\s\S]{0,320}setReason\('centre_tap_gated'\);return false;/);
+  assert.match(keeper, /function ringLatched\(target,d,hold\)/);
+  assert.match(keeper, /if\(ringLatched\(target,d,hold\)\)\{S\.offBandSince=0;S\.reason='ring_latched_cast';return false;\}/);
 });
 
 test('Chii culprits: one far-ring owner 08, HitRun/TQ timer yield', () => {
