@@ -2266,6 +2266,24 @@ export function initialize(){
   function requestSceneExit(reason,opts){
     {
       try{
+        // Verified-inside TQ keeps its 310 ring: event holds, auto-recovery
+        // and frozen-stage checks must not evict a live Thiên Quan instance
+        // (Abigail 2026-12-29). Only a truly finished empty stage may leave.
+        try{
+          const tqSt=W.KVPV_TQ_SCOPE?.status?.();
+          const liveNow=Number(W._C?._Mn?._Cn?.currentID);
+          const verified=tqSt?.inside===true&&!!tqSt?.proof&&
+            tqSt.proof!=='sticky'&&
+            !(liveNow>0&&Number(tqSt.current)>0&&liveNow!==Number(tqSt.current));
+          if(verified){
+            const sm=W._Ba?._Co?._Mo?.ins;
+            const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(sm?.curLv)?.[2]);
+            const mo=W._Ba?._$a?._yo?.ins?.monsters;
+            const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+            if(!(needed>0&&Number(sm?.curWare)>=needed&&alive===0))
+              return {ok:false,reason:'tq_verified_inside_no_exit',map:liveNow||null};
+          }
+        }catch(_){}
         const controller=W._Ba?._sst?._Cht?.inst;
         if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
         const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
@@ -2273,6 +2291,7 @@ export function initialize(){
         try{if(model?.auto===true)W.KVPV_STAGE_AUTO?.request?.(model,'02-scene-exit',false,{priority:100,ttlMs:60000});}catch(_){}
         try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
         if(controller.rqEtScene(0,1)===false)return {ok:false,reason:'native_throttled',map};
+        try{console?.info?.('[KVPV SCENE-EXIT] '+String(reason||'requested')+' map='+map);}catch(_){}
         noTouchState.autoClearUntil=Date.now()+4000;
         return {ok:true,reason:String(reason||'requested'),map};
       }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
