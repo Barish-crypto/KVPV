@@ -183,7 +183,12 @@ export function initialize(){
   const docHidden=()=>W.document?.hidden===true;
   const sceneEntryGuard=()=>W.KVPV_SCENE_ENTRY_GUARD;
   const tqRequested=()=>(W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true;
-  const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&farKindOf(__getKVPV2()?.status?.())==='THIEN'+'_QUAN')),"tqNoHeal");
+  // TQ used to disable the HITRUN survival owner ("310 distance only"), but the
+  // boss still deals damage at 310: HP drained to 0, the client auto-exited the
+  // instance (ReqEnterScene 0 1) and 11 re-entered 2011 in a death loop. Keep
+  // the same dodge/kite/retreat survival as Linh Lung/Phu Van; 310 positioning
+  // and the single skill-package caster are unchanged.
+  const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>false)),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
   const MODE_ALIASES=freezeObj({BOSS:'BOSS',BOSS_281:'BOSS',
