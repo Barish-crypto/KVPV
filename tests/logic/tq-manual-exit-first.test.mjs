@@ -281,7 +281,7 @@ test('dead: manual exit-first still blocked with reason', async () => {
  * waiting_user_panel, 15s no-click -> exit_first_timeout_give_up,
  * re-click denied waiting_user_panel again. Bounded-10s never
  * fired: lock flicker gaps + re-click reset manualPanelSince. */
-test.skip('panel-lock renewing continuously: explicit click preempts at once, ids named', async () => {
+test('panel-lock renewing continuously: explicit click ignores lock and presses at once', async () => {
   const { ctl, order, tick } = await loadCtl({
     scope: { kind: 'THIEN_QUAN', inside: true, current: 2614, proof: null },
     mission: true, common: false,
@@ -300,11 +300,12 @@ test.skip('panel-lock renewing continuously: explicit click preempts at once, id
     'explicit rank-1 click crosses panel-lock immediately');
   assert.equal(ctl.status().manualForce.panelLock, true);
   assert.equal(ctl.status().manualForce.panelLockIds, '903,904');
-  assert.equal(ctl.status().manualForce.panelPreempt,
-    'waiting_user_panel:903,904');
+  // 11 ignores panel lock by explicit 2026-12-27 authorization: no
+  // waiting_user_panel preempt is recorded.
+  assert.equal(ctl.status().manualForce.panelPreempt, null);
 });
 
-test.skip('auto (no manual order): panel gate still blocks, ids in reason', async () => {
+test('auto (no manual order): panel lock ignored, TQ still enters and presses', async () => {
   const { ctl, order, tick } = await loadCtl({
     scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
     mission: false, common: true,
@@ -313,8 +314,9 @@ test.skip('auto (no manual order): panel gate still blocks, ids in reason', asyn
   });
   ctl.start({});
   tick();
-  assert.deepEqual(order, [], 'bot auto never presses over a user panel');
-  assert.match(ctl.status().reason, /waiting_user_panel:903/);
+  assert.deepEqual(order, ['challenge'],
+    'auto TQ ignores a renewing panel lock (2026-12-27 authorization)');
+  assert.doesNotMatch(String(ctl.status().reason), /waiting_user_panel/);
   assert.equal(ctl.status().manualForce.active, false);
 });
 
@@ -398,7 +400,7 @@ test('panel-lock stale grace (panel closed): manual exit-first passes at once', 
   assert.deepEqual(order, ['exit:tq_manual_force_exit_first', 'challenge']);
 });
 
-test.skip('re-click after give-up under renewing panel-lock: crosses at once, no re-wait', async () => {
+test('re-click after give-up under renewing panel-lock: crosses at once, no re-wait', async () => {
   const realNow = Date.now;
   let now = realNow();
   Date.now = () => now;
@@ -429,8 +431,8 @@ test.skip('re-click after give-up under renewing panel-lock: crosses at once, no
     ctl.start({ manual: true });
     assert.equal(order.filter(x => x.startsWith('exit:')).length, 4,
       're-click sends exit immediately under the same panel-lock');
-    assert.equal(ctl.status().manualForce.panelPreempt,
-      'waiting_user_panel:903');
+    assert.equal(ctl.status().manualForce.panelPreempt, null,
+      'panel lock is ignored, never a preempt reason');
     tick();
     assert.equal(order.filter(x => x === 'challenge').length, 1,
       'entry press follows in the new window');

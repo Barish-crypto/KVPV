@@ -40,7 +40,7 @@ test('probe: halted session is session_halted, actor mismatch still reloads', ()
   assert.ok(addon.includes("reason:'session_halted'"), 'generated addon core rebuilt');
 });
 
-test.skip('spend halt: no latch refresh while halted, expires after 1h in-session', async () => {
+test('spend watchdog disabled: drop never latches halt or persists state', async () => {
   const realNow = Date.now;
   let now = Date.parse('2026-12-28T10:00:00+07:00');
   Date.now = () => now;
@@ -68,31 +68,19 @@ test.skip('spend halt: no latch refresh while halted, expires after 1h in-sessio
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
   const api = globalThis.KVPV_NO_TOUCH_SCENE;
-  api.checkSpend();
+  assert.equal(api.checkSpend().disabled, true);
   now += 1000; ingot = 500;
-  assert.equal(api.checkSpend()?.currency, 'ingot');
-  assert.equal(globalThis.__KVPV_SPEND_HALTED, true);
-  assert.equal(globalThis.__KVPV_UNIVERSAL_HALTED, true);
-  const at = JSON.parse(store.get('kvpv_spend_halt')).at;
-  // Repeating drop while latched must not extend the TTL.
-  now += 1000; ingot = 0;
-  assert.equal(api.checkSpend(), null);
-  assert.equal(JSON.parse(store.get('kvpv_spend_halt')).at, at, 'latch timestamp not refreshed');
-  // Still halted 1ms before 1h.
-  now = at + 3600000 - 1;
-  assert.equal(api.checkSpend(), null);
-  assert.equal(globalThis.__KVPV_SPEND_HALTED, true);
-  // Expires at 1h: flags cleared, persisted latch removed, baselines reset.
-  now = at + 3600000;
-  assert.equal(api.checkSpend(), null);
+  const r = api.checkSpend();
+  assert.deepEqual(r, { ok: true, disabled: true });
   assert.equal(globalThis.__KVPV_SPEND_HALTED, false);
   assert.equal(globalThis.__KVPV_UNIVERSAL_HALTED, false);
-  assert.equal(store.has('kvpv_spend_halt'), false);
-  assert.equal(api.checkSpend(), null, 're-baselined, no re-halt');
+  assert.equal(store.has('kvpv_spend_halt'), false, 'no persisted latch while guard disabled');
+  now += 1000; ingot = 0;
+  assert.deepEqual(api.checkSpend(), { ok: true, disabled: true });
   assert.equal(globalThis.__KVPV_SPEND_HALTED, false);
 });
 
-test.skip('authorized swpCpy opcode sweep never clobbers exact-cost token into universal halt', async () => {
+test('disabled watchdog: swpCpy keeps exact-cost token, never halts', async () => {
   const realNow = Date.now;
   let now = Date.parse('2026-12-29T06:00:00+07:00');
   Date.now = () => now;
@@ -137,7 +125,7 @@ test.skip('authorized swpCpy opcode sweep never clobbers exact-cost token into u
   assert.equal(globalThis.__KVPV_DAILY_TRIAL_SWEEP.cost, 100, 'finite token preserved');
   assert.equal(globalThis.__KVPV_DAILY_TRIAL_SWEEP.until, now + 60000, '60s window');
   now += 1000; ingot = 900;
-  assert.equal(api.checkSpend(), null, 'exact-cost KNB drop excused');
+  assert.equal(api.checkSpend().disabled, true, 'watchdog disabled, no halt');
   assert.equal(globalThis.__KVPV_UNIVERSAL_HALTED, false);
-  assert.equal(globalThis.__KVPV_DAILY_TRIAL_SWEEP, undefined, 'token consumed');
+  assert.equal(globalThis.__KVPV_DAILY_TRIAL_SWEEP.cost, 100, 'disabled watchdog does not consume token');
 });

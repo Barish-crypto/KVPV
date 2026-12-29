@@ -12,12 +12,11 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test.skip('boss jobs exempt from 05-17h untimed pause (03+04)', () => {
-  for (const f of ['esm/modules/03-daily-core.mjs', 'esm/modules/04-engine.mjs']) {
-    const s = read(f);
-    assert.match(s, /BOSS_JOB_TYPES=\['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'\]/, f);
-    assert.match(s, /!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)/, f);
-  }
+test('boss jobs exempt from 05-17h untimed pause (03)', () => {
+  const s = read('esm/modules/03-daily-core.mjs');
+  assert.match(s, /BOSS_JOB_TYPES=\['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'\]/);
+  assert.match(s, /!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)/);
+  assert.ok(!read('esm/modules/04-engine.mjs').includes('BOSS_JOB_TYPES='), '04 không còn bản sao');
 });
 
 test('boss entry dispatch runs at night and before train', () => {
@@ -30,14 +29,13 @@ test('boss entry dispatch runs at night and before train', () => {
   assert.ok(bossAt > 0 && trainAt > bossAt, 'boss before train re-entry');
 });
 
-test.skip('tinh than pair gate: both online, higher-power main only', () => {
+test('tinh than pair gate: both online, higher-power main only', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /waiting_both_accounts_online/);
   assert.match(s, /clone_waiting_main_invite/);
   assert.match(s, /myPower>=Number\(clone\?\.power\|\|0\)/);
   const e = read('esm/modules/04-engine.mjs');
-  assert.match(e, /both accounts online only/);
-  assert.match(e, /clone waits for main invite/);
+  assert.ok(!e.includes('waiting_both_accounts_online'), '04 không còn bản sao pair gate');
 });
 
 test('ma than pair gate: clone online peer required, higher-power main', () => {

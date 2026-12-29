@@ -75,10 +75,11 @@ test('03 EVENT_SCHEDULE matches client-decoded table (30 events)', () => {
   }
 });
 
-test.skip('04 fallback schedule is identical to 03 canonical (no stale 20-row copy)', () => {
+test('03 is the only event schedule table; 04 has no stale copy', () => {
   const a = scheduleRows(read('esm/modules/03-daily-core.mjs'));
-  const b = scheduleRows(read('esm/modules/04-engine.mjs'));
-  assert.deepEqual(b, a);
+  assert.ok(Object.keys(a).length > 10);
+  assert.ok(!read('esm/modules/04-engine.mjs').includes("key:'dao_nguyen'"),
+    '04 không còn bảng EVENT_SCHEDULE riêng');
 });
 
 test('21:00 alternates: Dinh Cao Tue/Thu/Sat vs Thien The Sun/Mon/Wed/Fri', () => {
@@ -92,10 +93,9 @@ test('21:00 alternates: Dinh Cao Tue/Thu/Sat vs Thien The Sun/Mon/Wed/Fri', () =
   assert.ok(rows.tientuyen.slots.includes('21:30-22:00'));
 });
 
-test.skip('dcPrepare holds only on Dinh Cao days unless server reports open', () => {
-  for (const f of ['esm/modules/03-daily-core.mjs', 'esm/modules/04-engine.mjs']) {
-    const s = read(f);
-    assert.match(s, /function dcDay\(\)\{[^}]*\[2,4,6\][^}]*vnClock\(\)\.day/, f);
-    assert.match(s, /\(dcDay\(\)\|\|dcData\(\)\.open\)/, f);
-  }
+test('dcPrepare holds only on Dinh Cao days unless server reports open', () => {
+  const s = read('esm/modules/03-daily-core.mjs');
+  assert.match(s, /function dcDay\(\)\{[^}]*\[2,4,6\][^}]*vnClock\(\)\.day/);
+  assert.match(s, /\(dcDay\(\)\|\|dcData\(\)\.open\)/);
+  assert.ok(!read('esm/modules/04-engine.mjs').includes('function dcDay('), '04 không còn bản sao');
 });

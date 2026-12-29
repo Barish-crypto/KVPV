@@ -42,51 +42,36 @@ globalThis.KVPV = { core: { scene: {
   can: () => { dispatchProbes++; return true; },
   release: () => {}, status: () => ({ owner: null }),
 } } };
+globalThis.KVPV_V1 = { timers: { setInterval: () => 1, clearInterval: () => {}, setTimeout: () => 1, clearTimeout: () => {} } };
 
 let D;
-test.skip('engine tick yields while red-dot owns; dispatches only as owner', async () => {
+test('03 là scheduler duy nhất: red-dot sở hữu thì owner=red-dot, timer 03 không tự chạy', async () => {
   const log = console.log; console.log = () => {};
-  // Later addons in 04 need more game globals; KVPV_DAILY publishes early.
-  try { (await load('04-engine.mjs')).initialize(); } catch { /* addon stub gap */ }
+  try { (await load('03-daily-core.mjs')).initialize(); }
   finally { console.log = log; }
   D = globalThis.KVPV_DAILY;
   assert.equal(typeof D.start, 'function');
+  assert.equal(typeof D.quickState, 'function');
   assert.equal(D.quickState().owner, 'red-dot');
+  assert.equal(D.quickState().running, false, '03 không tự mở timer; vòng chấm đỏ gọi redDotTick');
 
-  // Explicit start while red owns: timer runs, tick must not dispatch.
   D.stop();
-  const before = dispatchProbes;
-  D.start({ explicit: true });
-  assert.equal(D.quickState().running, true);
-  assert.equal(dispatchProbes, before, 'ownsProgression()===true => engine tick does not dispatch');
+  assert.equal(D.quickState().owner, 'red-dot');
+  assert.equal(D.quickState().running, false);
 
-  // 58-idle-daily stops the legacy timer for red-dot-only mode...
+  // 58-idle-daily dừng timer legacy (đã null) và giữ owner red-dot.
   (await load('58-idle-daily.mjs')).initialize();
   assert.equal(D.quickState().running, false);
-  assert.equal(D.quickState().stoppedReason, 'red-dot-only');
   assert.equal(D.quickState().owner, 'red-dot');
 
-  // ...and plain autoStartDaily/supervisor start() calls cannot restart it.
-  for (let i = 0; i < 3; i++) D.start();
-  assert.equal(D.quickState().running, false, 'autoStartDaily must not undo the idle-daily stop');
-
-  // Red-dot hands ownership back: plain start may run the engine scheduler.
+  // Red-dot tắt: không còn ai lái -> owner stopped, vẫn không có timer riêng.
   redOwns = false;
-  D.start();
-  assert.equal(D.quickState().running, true);
-  assert.equal(D.quickState().owner, 'daily');
-  assert.ok(dispatchProbes > before, 'ownsProgression()===false => engine is the one scheduler that dispatches');
-
-  // A manual stop is intent too: plain start stays off, explicit start runs.
-  D.stop();
-  D.start();
-  assert.equal(D.quickState().running, false);
   assert.equal(D.quickState().owner, 'stopped');
-  D.start({ explicit: true });
-  assert.equal(D.quickState().running, true);
+  assert.equal(D.quickState().running, false);
+  assert.equal(dispatchProbes, 0, '03 không tự dispatch khi không có vòng chấm đỏ');
 });
 
-test.skip('dependent gate (67) asks the owner, not the daily timer', async () => {
+test('dependent gate (67) asks the owner, not the daily timer', async () => {
   const claims = [];
   globalThis._Ba.__1 = { sea_contue_login: {
     FitActIdToDatas: { 7: {} },
@@ -111,12 +96,11 @@ test.skip('dependent gate (67) asks the owner, not the daily timer', async () =>
   assert.deepEqual(claims, [1]);
 });
 
-test.skip('one-owner guards are pinned in source (03, 04, gates)', () => {
+test('one-owner guards are pinned in source (03, 04, gates)', () => {
   const read = f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8');
   assert.match(read('03-daily-core.mjs'), /ownsProgression\?\.\(\)\)\{\s*\n\s*\/\/ The red-dot main loop owns progression/);
-  // 04 yields to the red-dot owner but first releases any leftover job, so
-  // it cannot freeze as a ghost (quickState busy / 58 handoff poll forever).
-  assert.match(read('04-engine.mjs'), /One scheduler owner[\s\S]{0,600}ownsProgression\?\.\(\)\)\{\s*\n\s*if\(job\)\{/);
+  // 04 không còn bản sao scheduler daily/tick legacy.
+  assert.doesNotMatch(read('04-engine.mjs'), /function tick\(\) \{\s*if \(!timer\) return;/);
   assert.match(read('58-idle-daily.mjs'), /stop\?\.\('red-dot-only'\)/);
   for (const f of ['44-red-navigator.mjs', '67-login-streak.mjs', '68-festival-free.mjs',
                    '69-marry-rewards.mjs', '70-four-worship.mjs']) {

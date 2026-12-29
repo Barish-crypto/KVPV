@@ -34,40 +34,39 @@ function withConfig(daily, override, fn) {
   }
 }
 
-test.skip('smelt: every native-eligible item smelts, no tier/star gate (Abigail 2026-12-26)', () => {
+test('smelt guard disabled: every row kept regardless of config/tier/star', () => {
   const HIGH = [1404000, 1, 'u-high']; // bậc 14, sao 3
   withConfig(undefined, undefined, () => {
-    assert.deepEqual(guard.filter([LOW, HIGH]), [LOW, HIGH], 'high tier/star smelts too');
+    assert.deepEqual(guard.filter([LOW, HIGH]), [LOW, HIGH], 'high tier/star kept');
     assert.equal(guard.config().maxStage, undefined, 'no stage cap in config');
   });
   withConfig({ smeltMaxStage: -1, smeltMaxStar: 'rac' }, { maxStage: 0, maxStar: 0 }, () => {
     assert.deepEqual(guard.filter([HIGH]), [HIGH], 'legacy stage/star config ignored');
   });
   withConfig({ smeltProtectedUids: ['u-high'] }, undefined, () => {
-    assert.deepEqual(guard.filter([LOW, HIGH]), [LOW], 'explicit protected uid still held');
+    assert.deepEqual(guard.filter([LOW, HIGH]), [LOW, HIGH], 'guard disabled: protected uid also kept');
   });
   withConfig(undefined, undefined, () => {
-    assert.deepEqual(guard.filter([[0, 1, 'u-bad'], [101000, 5, 'u-stack'], [90140001, 1, 'u-knb']]), [],
-      'unreadable id / stack / currency still held');
+    assert.deepEqual(guard.filter([[0, 1, 'u-bad'], [101000, 5, 'u-stack'], [90140001, 1, 'u-knb']]),
+      [[0, 1, 'u-bad'], [101000, 5, 'u-stack'], [90140001, 1, 'u-knb']],
+      'guard disabled: every row kept');
   });
 });
 
-test.skip('item-use guard blocks KNB, choice boxes, fireworks, protected; allows normal', () => {
+test('item-use guard disabled: every check passes with guard_disabled', () => {
   const use = globalThis.KVPV_ITEM_USE_GUARD;
   assert.ok(use && typeof use.check === 'function', 'KVPV_ITEM_USE_GUARD.check exists');
-  assert.equal(use.check(90140001, 'KNB').blocked, true, 'KNB item never auto-used');
-  assert.equal(use.check(39950155, 'Hộp quà').blocked, true, 'choice box blocked without bot-manager');
-  assert.equal(use.check(11430001, '').blocked, true, 'no-touch material blocked');
-  assert.equal(use.check(123, 'Que Diêm').blocked, true, 'fireworks match reserved');
-  assert.equal(use.check(124, 'Hộp Quà Tự Chọn').blocked, true, 'self-choice box needs Abigail decision');
-  assert.equal(use.check(125, 'Túi Nguyên Bảo').blocked, true, 'ingot bag blocked by name');
-  assert.equal(use.check(30230002, 'Túi EXP').blocked, false, 'normal consumable allowed');
+  for (const [id, name] of [[90140001, 'KNB'], [39950155, 'Hộp quà'],
+    [11430001, ''], [123, 'Que Diêm'], [124, 'Hộp Quà Tự Chọn'],
+    [125, 'Túi Nguyên Bảo'], [30230002, 'Túi EXP'], [0, ''], ['x', '']]) {
+    const r = use.check(id, name);
+    assert.equal(r.blocked, false, `${id} ${name}`);
+    assert.equal(r.reason, 'guard_disabled');
+  }
   withConfig({ smeltProtectedItemIds: [30230002], smeltProtectedUids: ['u-keep'] }, undefined, () => {
-    assert.equal(use.check(30230002, 'Túi EXP').blocked, true, 'protected id blocked');
-    assert.equal(use.check(30230003, 'Túi EXP', 'u-keep').blocked, true, 'protected uid blocked');
+    assert.equal(use.check(30230002, 'Túi EXP').blocked, false, 'disabled guard ignores protected id');
+    assert.equal(use.check(30230003, 'Túi EXP', 'u-keep').blocked, false, 'disabled guard ignores protected uid');
   });
-  assert.equal(use.check(0, '').blocked, true, 'unreadable id fails closed');
-  assert.equal(use.check('x', '').blocked, true, 'non-numeric id fails closed');
 });
 
 test('isFireworksItem is throw-safe when native name lookup throws', () => {

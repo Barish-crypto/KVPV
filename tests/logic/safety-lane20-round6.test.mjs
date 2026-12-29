@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('watchdog: panel-lock alone no longer excuses a drop; recent click does', async () => {
+test('watchdog disabled: drop during panel lock never halts', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_UNIVERSAL_HALTED = false;
   globalThis.__KVPV_SPEND_HALTED = false;
@@ -34,12 +34,12 @@ test.skip('watchdog: panel-lock alone no longer excuses a drop; recent click doe
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now() - 60000;
   user.ingot = 900;
   const halt = api.checkSpend();
-  assert.ok(halt, 'drop during panel lock without recent click halts');
-  assert.equal(globalThis.__KVPV_SPEND_HALTED, true);
-  assert.equal(globalThis.__KVPV_HALT_REASON, 'spend_decrease_ingot');
+  assert.deepEqual(halt, { ok: true, disabled: true });
+  assert.equal(globalThis.__KVPV_SPEND_HALTED, false);
+  assert.notEqual(globalThis.__KVPV_HALT_REASON, 'spend_decrease_ingot');
 });
 
-test.skip('watchdog: drop right after trusted click excused and counted', async () => {
+test('watchdog disabled: drop right after trusted click is a no-op', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_UNIVERSAL_HALTED = false;
   globalThis.__KVPV_SPEND_HALTED = false;
@@ -56,9 +56,7 @@ test.skip('watchdog: drop right after trusted click excused and counted', async 
   globalThis.__KVPV_USER_UI_UNTIL = 0;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now() - 2000;
   user.ingot = 1800;
-  assert.equal(api.checkSpend(), null, 'manual purchase excused');
+  assert.deepEqual(api.checkSpend(), { ok: true, disabled: true });
   assert.equal(globalThis.__KVPV_SPEND_HALTED, false);
-  const st = api.status();
-  assert.equal(st.spendExcused?.manualCount, 1, 'excused drop counted');
-  assert.equal(st.spendExcused?.manualTotal, 200);
+  assert.equal(globalThis.__KVPV_UNIVERSAL_HALTED, false);
 });

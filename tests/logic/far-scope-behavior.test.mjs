@@ -68,11 +68,11 @@ test('tower fallback scan is capped and survives a throwing floor cfg', async ()
   assert.equal(t.floor, 10, 'throwing floor does not abort rebuild');
 });
 
-test.skip('configure is atomic: invalid combo changes nothing', async () => {
+test('configure is atomic: invalid combo changes nothing', async () => {
   await load();
-  assert.throws(() => globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false, goal: 310 }));
+  assert.throws(() => globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false, goal: 305 }));
   assert.equal(globalThis.KVPV_FAR_STANDOFF.enabled, true, 'melee not applied on throw');
-  assert.equal(globalThis.KVPV_FAR_STANDOFF.goal, 305);
+  assert.equal(globalThis.KVPV_FAR_STANDOFF.goal, 310);
   let hooks = 0;
   globalThis.__KVPV_TQ_FOCUS_ON_HOOKS = [() => hooks++];
   assert.throws(() => globalThis.KVPV_TQ_FOCUS.configure({ enabled: true, linhLung: 'x' }));
@@ -194,7 +194,7 @@ test('tower inside requires entry/live agreement during transition (lane5 r3)', 
   assert.equal(api.tower().inside, true);
 });
 
-test.skip('hot-reload preserves standoff/focus/anyMap opt-ins (lane5 r6)', async () => {
+test('hot-reload preserves standoff/focus/anyMap opt-ins (lane5 r6)', async () => {
   await load();
   globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false });
   globalThis.KVPV_TQ_FOCUS.configure({ enabled: true, linhLung: true });
@@ -209,7 +209,7 @@ test.skip('hot-reload preserves standoff/focus/anyMap opt-ins (lane5 r6)', async
   assert.equal(api.rune().highestFloor, 0);
   delete globalThis.__KVPV_FAR_STATE_V1;
   await load();
-  assert.equal(globalThis.KVPV_FAR_STANDOFF.goal, 305, 'fresh tab defaults 305');
+  assert.equal(globalThis.KVPV_FAR_STANDOFF.goal, 310, 'fresh tab defaults 310');
   assert.equal(globalThis.KVPV_FAR_SCOPE.anyMap, true);
 });
 

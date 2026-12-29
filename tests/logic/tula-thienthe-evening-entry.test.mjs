@@ -15,12 +15,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test.skip('stale timed job releases at slot+grace, no 2h latch (03+04)', () => {
-  for (const f of ['esm/modules/03-daily-core.mjs', 'esm/modules/04-engine.mjs']) {
-    const s = read(f);
-    assert.match(s, /function staleTimedJob\(j,t\)\{\s*\n\s*if\(!TIMED_SLOTS\[j\.type\]\)return false;/, f);
-    assert.ok(!s.includes('t-j.started<=7200000'), f);
-  }
+test('stale timed job releases at slot+grace, no 2h latch (03)', () => {
+  const s = read('esm/modules/03-daily-core.mjs');
+  assert.match(s, /function staleTimedJob\(j,t\)\{\s*\n\s*if\(!TIMED_SLOTS\[j\.type\]\)return false;/);
+  assert.ok(!s.includes('t-j.started<=7200000'));
+  const e = read('esm/modules/04-engine.mjs');
+  assert.ok(!e.includes('function staleTimedJob('), '04 không còn bản sao scheduler');
 });
 
 test('thien_the reservation lead: readiness accepts upcoming, open is entry gate only', () => {
@@ -31,12 +31,13 @@ test('thien_the reservation lead: readiness accepts upcoming, open is entry gate
   assert.match(m, /if\(!d\.open\)\{S\.reason='waiting_server_open';return;\}/);
 });
 
-test.skip('tu la: quest AFK and far-ring train do not block entry (03+04)', () => {
+test('tu la: quest AFK and far-ring train do not block entry (03)', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.ok(!s.includes("tuLaReason='waiting_mission_end'"));
+  assert.match(s, /if\(!common\(\)&&!inFarRing\(\)\)\{tuLaReason='waiting_common_map';return false;\}/);
+  assert.match(s, /if\(inTeam\(\)\)\{tuLaReason='waiting_leave_team';return false;\}/);
   const e = read('esm/modules/04-engine.mjs');
-  assert.match(e, /!common\(\)&&window\.KVPV_FAR_SCOPE\?\.status\?\.\(\)\?\.inside!==true\)\|\|inTeam\(\)/);
-  assert.ok(!e.includes('inTeam()||inMission())return false;\n\n    if(!d.opened'));
+  assert.ok(!e.includes('function startTuLa('), '04 không còn bản sao scheduler');
 });
 
 test('14: enters 7101 straight from far-ring train Mon 21:05, daily busy', async () => {
