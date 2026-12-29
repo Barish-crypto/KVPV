@@ -554,8 +554,12 @@ __esmLocal7=syncTowerBoss;
     // Same target-generation rule for Thiên Quan: a new wave/curLv must not
     // inherit the previous wave's native selection.
     const curLv=strRaw(tqCurLv()??''),targetId=strRaw(target?.property?.get?.('id')??target?.id??'');
+    // Wave generation only: the target id/occ changing inside one wave is a
+    // transient native selection flicker (boss -> wave mob -> boss), not a new
+    // wave. Including it here force-stopped HitRun and re-selected on every
+    // flicker, which is what kept losing the boss target.
     const generationKey=scope.kind+'/'+strRaw(scope.current??'')+'/'+curLv+
-      '/'+strRaw(target?.property?.get?.('occ')??'')+'/'+targetId;
+      '/'+strRaw(tqCurWare()??'');
     if(reacquireFarTarget(scope,target,'wave_changed',{force:true,forceKey:generationKey}))return;
     if(reacquireFarTarget(scope,target,'tian_quan'))return;
     if(!__callKVPV4(target))return;
@@ -763,7 +767,9 @@ __esmLocal10=watchMap;
     // live monster from the prior wave correctly falls through to native re-selection.
     if(!force&&__callKVPV1(target))return false;
     const now=nowMs();
-    if(now-lastFarTargetSearchAt<250)return false;
+    // TQ target re-selection is throttled to ~1.2s: 250ms thrash re-picked a
+    // mob/boss several times a second during a wave and dropped the boss cast.
+    if(now-lastFarTargetSearchAt<(kindStr==='THIEN'+'_QUAN'?1200:250))return false;
     if(actorDead()||now<userUiUntil())return false;
     const user=combatIns();
     if(!isFn(user?.selectTar))return false;
@@ -931,7 +937,10 @@ __esmLocal10=watchMap;
     // blind clock expired mid-fight. Blind exit is only for no monsters
     // or genuinely stale casting.
     const castRecent=lastFarCastAt>0&&now-lastFarCastAt<noBossMs;
-    const blind=(obs.targetOk!==true&&alive===0&&!castRecent)||(!bossProof&&alive===0);
+    // A recent real cast proves the fight is progressing: never accrue the
+    // blind clock while casting. The old second term ignored castRecent, so a
+    // brief target flicker with a live wave still auto-exited after 30s.
+    const blind=alive===0&&!castRecent&&(obs.targetOk!==true||!bossProof);
     const castChanged=isFiniteNum(numOf(obs.casts))&&numOf(obs.casts)!==lastFarCastCount;
     // Never exit a live TQ wave on no-cast alone: 08's cast-stall watchdog
     // re-arms the caster; auto-exiting here throws away a stage mid-fight
@@ -1228,10 +1237,19 @@ __esmLocal10=watchMap;
       const selKey=strRaw(scope.kind)+'/'+strRaw(scope.current??'')+'/'+strRaw(scope.floor??'')+
         '/'+strRaw(tqCurWare()??'')+'/'+selTarget;
       if(!target||selKey!==farSelectKey){farSelectKey=selKey;farSelectCount=0;}
-      if(farSelectCount<FAR_SELECT_MAX_PER_STAGE){
-        farSelectCount++;
-        const key=selKey+'/'+farSelectCount;
-        if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true,forceKey:key}))pushTo(actions,'target_select');
+      // A vanished target (boss dead/transition or native target dropped) must
+      // be re-acquired softly: selectTar(1,-1) with force:false, throttled,
+      // without stopping HitRun and without consuming the 3-per-stage budget.
+      // The old forced reselect stopped HitRun on every flicker and then
+      // capped out, leaving the actor target-less until auto-exit.
+      const noTarget=!target;
+      const canSelect=noTarget
+        ? (now-lastFarTargetSearchAt>=2000)
+        : (farSelectCount<FAR_SELECT_MAX_PER_STAGE);
+      if(canSelect){
+        if(!noTarget)farSelectCount++;
+        const key=selKey+'/'+(noTarget?('t'+Math.floor(now/2000)):farSelectCount);
+        if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:!noTarget,forceKey:key}))pushTo(actions,'target_select');
       }else{
         lastFarExitReason='target_select_cap';
         pushTo(actions,'target_select_cap');
@@ -1258,6 +1276,9 @@ __esmLocal10=watchMap;
     }
 
     if(targetOk){
+      // Target re-acquired: clear the per-generation select budget so a later
+      // wave/boss flicker gets a fresh bounded budget instead of staying capped.
+      farSelectCount=0;
       const hr=hitrunStatus();
       if(!tqNoHeal()&&!(hr?.running===true&&hr.phase==='FIGHT')){
         // A stopped HitRun keeps its old bossId. Starting again without
