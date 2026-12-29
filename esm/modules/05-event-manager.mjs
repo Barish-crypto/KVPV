@@ -1660,7 +1660,7 @@ __esmLocal81=exportReport;
 
     sent:{boat:0,escort:0,siege:0,info:0},acks:{boat:0,escort:0,siege:0,info:0},
 
-    pending:{},locks:{},lastInfo:0,lastScene:null,enabled:true};
+    pending:{},locks:{},lastInfo:0,lastScene:null,enabled:true,siegeDiagAt:0};
 
   const now=__captureESMFunction((__esmLocal87=(()=>Date.now())),"now");
 
@@ -1923,6 +1923,13 @@ if(S.pending.info)confirm('info','native notify 6310: rank data updated');}};
 
     }
 
+    if(k==='siege'&&reason&&cfg.siegeJoin&&p.active&&now()-S.siegeDiagAt>=30000){
+      S.siegeDiagAt=now();
+      console.info('[EVENTS25] Sa Thanh chua vao:',reason,
+        {hold:W.KVPV_EVENT_PRIORITY?.hold?.()?.key||'',lock:S.locks.siege?.status||'',
+         scene:scene(),map:Number(W._C?._Mn?._Cn?.currentID)});
+    }
+
     const sig=p.signature??'none';
 
     return {ready:!reason,signature:str(sig)+'|serverAck:'+S.acks[k],reason,detail:p};
@@ -2012,7 +2019,7 @@ __esmLocal117=send;
     try{
 
       V.register({id:d.id,name:d.name,kind:d.kind,enabled:true,verified:true,
-
+        priority:d.k==='siege',
         redIds:[],spend:'none',background:false,hourlyLimit:d.hourly,
 
         cooldownMs:d.cd,probe:__captureESMFunction((__esmLocal118=(()=>offer(d.k))),"probe"),run:__captureESMFunction((__esmLocal119=(old=>send(d.k,old))),"run")});

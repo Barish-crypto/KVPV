@@ -8280,7 +8280,7 @@ __esmLocal530=scan;
 
       kind:plugin.kind,redIds:(plugin.redIds||[]).map(Number).filter(Number.isSafeInteger),
 
-      verified:plugin.verified===true,enabled:plugin.enabled===true,
+      verified:plugin.verified===true,enabled:plugin.enabled===true,priority:plugin.priority===true,
 
       spend:plugin.spend||'none',background:plugin.background===true,
 
@@ -8345,6 +8345,11 @@ __esmLocal534=inSensitiveWindow;
 
     if(!CFG.enabled||!CFG.autoExecuteVerified||!p.enabled||!p.verified||p.kind!==mode)return null;
 
+    // A timed event that has opened owns the V8 work lane: ordinary work must
+    // yield so the event's priority entry plugin (e25_siege_guard) is never
+    // starved by daily work right at the window start.
+    if(mode==='work'&&!p.priority&&W.KVPV_EVENT_PRIORITY?.hold?.()?.phase==='opening')return null;
+
     if(p.spend==='premium'&&!CFG.allowPremium)return null;
 
     if(p.spend==='materials'&&p.kind==='claim')return null;
@@ -8387,7 +8392,7 @@ __esmLocal535=pluginReady;
 
     const set=[...plugins.values()].filter(__captureESMFunction((__esmLocal537=(p=>p.kind===mode)),""));
 
-    set.sort(__captureESMFunction((__esmLocal538=((a,b)=>a.lastAt-b.lastAt)),""));
+    set.sort(__captureESMFunction((__esmLocal538=((a,b)=>Number(b.priority)-Number(a.priority)||a.lastAt-b.lastAt)),""));
 
     for(const p of set){
 
