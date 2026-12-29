@@ -52,14 +52,11 @@ function status() {
 }
 
 function start() {
-  if (!ownActor()) {
-    const waiting = status();
-    waiting.reason = 'waiting_actor';
-    return waiting;
-  }
-  enabled = true;
-  running = true;
-  reason = 'skillPackage_scan_compat';
+  // HitRun removed by user order (2026-12-30): the compatibility stub must
+  // never report a running combat owner before 04-engine loads.
+  enabled = false;
+  running = false;
+  reason = 'hitrun_removed';
   return status();
 }
 

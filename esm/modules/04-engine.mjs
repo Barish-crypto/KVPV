@@ -31750,6 +31750,12 @@ __esmLocal2258=tick;
 
   function start(){
 
+    // Abigail 2026-12-30: HitRun removed by user order. Never install the
+    // native mover hooks, dodge/kite/retreat loop or timers; keep the status
+    // shape compatible with dashboard and scene arbitration readers.
+    S.running=false;S.phase='OFF';S.reason='hitrun_removed';
+    return {running:false,phase:'OFF',reason:'hitrun_removed',enabled:false,bossId:null};
+
     if(S.running)return status();
 
     if(C.orbitRadius<80||C.orbitRadius>C.maxOrbitRadius||C.stepDeg<8||C.stepDeg>90||
@@ -32385,6 +32391,10 @@ __esmLocal2273=stop;
   
 
   function rearm(){
+
+    // HitRun removed by user order: never create the auto-arm interval.
+    enabled=false;lastMode='stopped';lastBlocked='HitRun removed';
+    return {enabled:false,timerActive:false,lastMode:'stopped',lastBlocked:'HitRun removed'};
 
     // Explicit user command; does not override a manual combat OFF flag.
 
