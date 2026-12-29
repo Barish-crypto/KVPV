@@ -2252,6 +2252,13 @@ __esmLocal2=plan;
     for(const k of modulePanelLinkedKeys(name))
       if(typeof st[k]==='boolean')return st[k];
     return undefined;}
+  // One checked predicate for both individual rows and the bulk toggle,
+  // so the "Bật tất cả module" box always mirrors the visible rows.
+  function modulePanelRowChecked(m){return m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{
+    const explicit=modulePanelExplicit(m.name);if(typeof explicit==='boolean')return explicit;
+    try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();
+      return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();}
+  const modulePanelBulkRows=()=>modulePanelList().filter(m=>m.name!=='KVPV_DEBUG_TOOLS');
   const ALL_MODULE_FILES=[
     "00-account-policy", "00-boss-recovery", "00-boss-session", "00-bot-manager", "00-combat-metrics", "00-daily-clock",
     "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter",
@@ -2442,9 +2449,13 @@ __esmLocal2=plan;
     const bulk=W.document.createElement('div');
     bulk.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';
     const panelBtnCss='padding:2px 6px;font:11px Arial,sans-serif;cursor:pointer;background:#eef2f7;color:#1b1f24;border:1px solid #9ca3af;border-radius:4px';
-    const bOn=W.document.createElement('button');bOn.textContent='Bật tất cả';bOn.style.cssText=panelBtnCss;
-    const bOff=W.document.createElement('button');bOff.textContent='Tắt tất cả';bOff.style.cssText=panelBtnCss;
-    bulk.append(bOn,bOff);
+    const allLabel=W.document.createElement('label');
+    allLabel.style.cssText='display:flex;gap:5px;align-items:center;width:100%;margin-bottom:6px;color:#1b1f24;cursor:pointer;user-select:none;touch-action:manipulation';
+    const bAll=W.document.createElement('input');bAll.type='checkbox';bAll.id='kvpv-module-panel-all';
+    bAll.style.cssText='accent-color:#2563eb;cursor:pointer';
+    const allText=W.document.createElement('span');allText.textContent='Bật tất cả module';
+    allLabel.append(bAll,allText);
+    bulk.append(allLabel);
     for(const preset of MODULE_PRESETS){
       const b=W.document.createElement('button');
       b.textContent=preset.label;b.dataset.preset=preset.id;b.style.cssText=panelBtnCss;
@@ -2470,25 +2481,26 @@ __esmLocal2=plan;
     });
     panel.append(head,detailBtn,detail,search,bulk,list);
     const clearMode=()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}};
-    bOn.addEventListener('click',()=>{
+    bAll.addEventListener('click',e=>{
+      e.preventDefault?.();e.stopPropagation?.();
       clearMode();
-      for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,true);
-      render();
-    });
-    bOff.addEventListener('click',()=>{
-      clearMode();
-      for(const m of modulePanelList())if(m.name!=='KVPV_DEBUG_TOOLS')modulePanelToggle(m.name,false);
+      const rows=modulePanelBulkRows();
+      const on=!rows.every(m=>modulePanelRowChecked(m));
+      bAll.checked=on;bAll.indeterminate=false;
+      for(const m of rows)modulePanelToggle(m.name,on);
       render();
     });
     const keepLocal=e=>{e.stopPropagation?.();};
     for(const ev of ['pointerdown','mousedown','click'])panel.addEventListener(ev,keepLocal);
     const render=()=>{head.textContent=tqPanelHead();if(detail.style.display!=='none')detail.textContent=tqStatusLine();list.textContent='';const q=String(search.value||'').toLowerCase();
+      const bulkRows=modulePanelBulkRows();const onCount=bulkRows.reduce((n,m)=>n+(modulePanelRowChecked(m)?1:0),0);
+      bAll.checked=onCount===bulkRows.length;bAll.indeterminate=onCount>0&&onCount<bulkRows.length;
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0;color:#1b1f24;cursor:pointer;user-select:none;touch-action:manipulation';
         const box=W.document.createElement('input');box.type='checkbox';
         box.style.cssText='accent-color:#2563eb;cursor:pointer';
-        box.checked=m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{const explicit=modulePanelExplicit(m.name);if(typeof explicit==='boolean')return explicit;try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();
+        box.checked=modulePanelRowChecked(m);
         // Game canvas traps pointer/mouse events at document level: keep
         // them inside the panel and drive the checkbox toggle explicitly.
         // Background/API-less rows are toggleable too: state persists in

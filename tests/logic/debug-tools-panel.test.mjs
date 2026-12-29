@@ -20,9 +20,18 @@ test('eruda pinned, chii url configurable with localhost default', () => {
   assert.match(src, /127\.0\.0\.1:8080\/target\.js/);
 });
 
-test('panel bulk on/off skips debug, checkbox reflects debug state', () => {
-  assert.equal((src.match(/m\.name!=='KVPV_DEBUG_TOOLS'/g) || []).length, 2);
-  assert.match(src, /box\.checked=m\.name==='KVPV_DEBUG_TOOLS'\?debugState\.enabled:/);
+test('panel bulk toggle skips debug, checkbox reflects debug state', () => {
+  assert.match(src, /const modulePanelBulkRows=\(\)=>modulePanelList\(\)\.filter\(m=>m\.name!=='KVPV_DEBUG_TOOLS'\);/);
+  assert.match(src, /function modulePanelRowChecked\(m\)\{return m\.name==='KVPV_DEBUG_TOOLS'\?debugState\.enabled:/);
+  assert.match(src, /box\.checked=modulePanelRowChecked\(m\);/);
+});
+
+test('Bật tất cả module is one on/off checkbox mirroring all rows', () => {
+  assert.match(src, /allText\.textContent='Bật tất cả module'/);
+  assert.match(src, /bAll\.addEventListener\('click',e=>\{/);
+  assert.match(src, /const on=!rows\.every\(m=>modulePanelRowChecked\(m\)\);/);
+  assert.match(src, /for\(const m of rows\)modulePanelToggle\(m\.name,on\);/);
+  assert.match(src, /bAll\.checked=onCount===bulkRows\.length;bAll\.indeterminate=onCount>0&&onCount<bulkRows\.length;/);
 });
 
 test('debug api exposed with start/stop/status/configure', () => {
