@@ -91,7 +91,7 @@ export function initialize(){
  const carry=old?._handoff?.();try{old?.stop?.('reload');}catch(_){}
  const BOSS=2812,ID_RE=/^[1-9]\d{4,24}$/;
  let snap=null; // per-tick {c,inside,open} snapshot, consumed by nextDelay()
- const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor,S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,packageHeld:0,sweep:{},error:'',entryPending:same?carry.entryPending===true:false,entryAt:same?carry.entryAt||0:0,entryMap:same?carry.entryMap||0:0,entrySent:same?carry.entrySent||0:0,entryConfirmed:same?carry.entryConfirmed||0:0,entryAttempts:same?carry.entryAttempts||0:0,entryNextRetry:same?carry.entryNextRetry||0:0,dayKey:same?carry.dayKey||'':'',doneDay:same?carry.doneDay||'':'',wasInBoss:same?carry.wasInBoss===true:false,enteredToday:same?carry.enteredToday===true:false,lastPackageCastAt:0,nextDelayMs:250};
+ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor,S={enabled:false,timer:null,reason:'waiting_event',filtered:0,skillCalls:0,packageCasts:0,packageFallback:0,packageHeld:0,sweep:{},error:'',entryPending:same?carry.entryPending===true:false,entryAt:same?carry.entryAt||0:0,entryMap:same?carry.entryMap||0:0,entrySent:same?carry.entrySent||0:0,entryConfirmed:same?carry.entryConfirmed||0:0,entryAttempts:same?carry.entryAttempts||0:0,entryNextRetry:same?carry.entryNextRetry||0:0,dayKey:same?carry.dayKey||'':'',doneDay:same?carry.doneDay||'':'',wasInBoss:same?carry.wasInBoss===true:false,bossExitAt:same?Number(carry.bossExitAt)||0:0,enteredToday:same?carry.enteredToday===true:false,lastPackageCastAt:0,nextDelayMs:250};
  // Reload used to lose doneDay/entryAttempts: after boss exit a reload
  // inside the window re-entered the finished event, and the entry
  // batch reset. Handoff preserves both (syncDay clears on new day).
@@ -122,14 +122,14 @@ export function initialize(){
  const entryRpc=__captureESMFunction((__esmLocal8=(()=>W._Ba?._sst?._Cht?.inst)),"entryRpc");
  const vnFmt=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit'});
  let clockSec=-1,clockVal=null;
- function clock(){const sec=Math.floor(Date.now()/1000);if(sec===clockSec)return clockVal;
+ function clock(){const sv=Number(W._Sa?.svrTime),local=Date.now(),base=Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-local)<=12*3600000?sv:local;const sec=Math.floor(base/1000);if(sec===clockSec)return clockVal;
   let year,month,day,hour,minute,second;
   for(const x of vnFmt.formatToParts(new Date(sec*1000)))switch(x.type){
    case 'year':year=x.value;break;case 'month':month=x.value;break;case 'day':day=x.value;break;
    case 'hour':hour=x.value;break;case 'minute':minute=x.value;break;case 'second':second=x.value;break;}
   clockSec=sec;
   return clockVal={dayKey:year+'-'+month+'-'+day,weekday:new Date(Date.UTC(+year,+month-1,+day)).getUTCDay(),minute:+hour*60+(+minute),second:+second};}
- function syncDay(){const c=clock();if(S.dayKey!==c.dayKey){S.dayKey=c.dayKey;S.entryAttempts=0;S.entryNextRetry=0;S.entryPending=false;S.doneDay='';S.wasInBoss=false;S.enteredToday=false;}return c;}
+ function syncDay(){const c=clock();if(S.dayKey!==c.dayKey){S.dayKey=c.dayKey;S.entryAttempts=0;S.entryNextRetry=0;S.entryPending=false;S.doneDay='';S.wasInBoss=false;S.bossExitAt=0;S.enteredToday=false;}return c;}
  // Monday 20:00-20:25 VN, same slot as EVENT_SCHEDULE tien_duyen_tac_chien.
  function weekdayWindow(c=clock()){return c.weekday===1&&c.minute>=1200&&c.minute<1225;}
  function doneToday(){return S.doneDay!==''&&S.doneDay===S.dayKey;}
@@ -139,6 +139,7 @@ export function initialize(){
  function enterEvent(ctx){
   const open=ctx?ctx.open:eventOpen(),inside=ctx?ctx.inside:inEvent(),now=Date.now();
   if(!open||inside){S.reason=inside?'event_scene_confirmed':'waiting_tien_duyen_tac_chien_window';return false;}
+  if(W.KVPV_ENTRY_POLICY?.manual===true){S.reason='yield_manual_entry_policy';return false;}
   if(S.entryPending){
    if(now-S.entryAt<30000){S.reason='waiting_event_entry_ack';return false;}
    // ACK never arrived. Attempts count real sends only (incremented at
@@ -266,9 +267,18 @@ __esmLocal17=castPackage;
   else if(inside)S.enteredToday=true;
   // Boss dead -> server exits the event (~20:12 live). That is completion,
   // not a kick: latch done for the day so the still-open window until
-  // 20:25 does not re-enter. Leaving a stage map before the boss does not
+  // 20:25 does not re-enter. Require a short, stable common-scene exit
+  // before latching so a transient scene flicker or kick mid-boss cannot
+  // falsely finish the event. Leaving a stage map before the boss does not
   // latch; bounded re-entry still applies there.
-  if(S.wasInBoss&&!inside&&!doneToday()){S.doneDay=S.dayKey;S.entryPending=false;}
+  if(S.wasInBoss&&!inside&&!doneToday()){
+    if(!common()){S.bossExitAt=0;S.reason='waiting_boss_exit_common_scene';}
+    else{
+      const outAt=S.bossExitAt||Date.now();S.bossExitAt=outAt;S.entryPending=false;
+      if(Date.now()-outAt<2000){S.reason='confirming_boss_completion';return;}
+      S.doneDay=S.dayKey;S.bossExitAt=0;
+    }
+  }else S.bossExitAt=0;
   if(doneToday()){const battle=K.marryBattle;if(battle?.status?.().enabled===true)battle.stop();S.reason='done_today';return;}
   const open=inside?null:eventOpen(c);snap.open=open;
   if(open&&!inside){enterEvent(snap);castPackage(r);return;}
@@ -313,7 +323,7 @@ __esmLocal27=stop;
  function status(){const ids=resolveIds(),c=clock();return {enabled:S.enabled,actor,role:roleOf(ids),roleSource:(ids.control??controlRole())||'actor_id_pair',mainId:ids.main,cloneId:ids.clone,map:map(),eventOpen:eventOpen(c),reason:S.reason,entry:{pending:S.entryPending,target:S.entryMap,sent:S.entrySent,confirmed:S.entryConfirmed,attempts:S.entryAttempts,maxAttempts:6,nextRetryInMs:Math.max(0,S.entryNextRetry-Date.now())},dayKey:S.dayKey,doneToday:doneToday(),enteredToday:S.enteredToday,weekdayWindow:weekdayWindow(c),nextDelayMs:S.nextDelayMs,mainSkill:null,filtered:S.filtered,skillCalls:S.skillCalls,packageCasts:S.packageCasts,packageFallback:S.packageFallback,packageHeld:S.packageHeld,battle:K.marryBattle?.status?.()??null,error:S.error};}
 __esmLocal28=status;
 
- W.KVPV_TIEN_DUYEN_DAI_CHIEN=Object.freeze({start,stop,tick,status,_handoff:()=>({actor,dayKey:S.dayKey,doneDay:S.doneDay,wasInBoss:S.wasInBoss,enteredToday:S.enteredToday,entryPending:S.entryPending,entryAt:S.entryAt,entryMap:S.entryMap,entryAttempts:S.entryAttempts,entryNextRetry:S.entryNextRetry,entrySent:S.entrySent,entryConfirmed:S.entryConfirmed})});
+ W.KVPV_TIEN_DUYEN_DAI_CHIEN=Object.freeze({start,stop,tick,status,_handoff:()=>({actor,dayKey:S.dayKey,doneDay:S.doneDay,wasInBoss:S.wasInBoss,bossExitAt:S.bossExitAt,enteredToday:S.enteredToday,entryPending:S.entryPending,entryAt:S.entryAt,entryMap:S.entryMap,entryAttempts:S.entryAttempts,entryNextRetry:S.entryNextRetry,entrySent:S.entrySent,entryConfirmed:S.entryConfirmed})});
  start(); // always arm the timer: actor/role may resolve after boot; reconcile guards both
 })),""))();
 

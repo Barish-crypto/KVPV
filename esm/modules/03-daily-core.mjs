@@ -843,6 +843,11 @@ return true;}
     crystalBattleWarnMs: 30 * 60000,
     
     enableEventSchedule: true,
+    enableQuizAuto: true,
+    enableTienTonAuto: true,
+    enableDragonBoatAuto: true,
+    enableDietThoHaoAuto: true,
+    enableKiemKhieuAuto: true,
     eventNoticeMinutes: 5,
     reserveHongHoangBeforeMs: 10 * 60000,
     reserveHongHoang: true,
@@ -2274,11 +2279,11 @@ __esmLocal84=followDaoTri;
   function configureTimeline(){
     const timeline=window.KVPV?.timeline;
     if(!timeline)return false;
-    // 04-engine (legacy mirror) calls setSchedule with its stale copy after
-    // this module loads; re-assert the canonical schedule periodically or
-    // thien_the/tu_la auto rows silently vanish from the planner.
+    // Only re-assert if the timeline instance was replaced (e.g. hot reload).
+    // 04-engine no longer overwrites the schedule with a stale copy, so the
+    // old 5 s periodic re-assert was redundant work on every red-dot tick.
+    if(timeline===configuredTimeline)return false;
     const t=Date.now();
-    if(timeline===configuredTimeline&&t-timelineConfiguredAt<5000)return false;
     timeline.setSchedule?.(EVENT_SCHEDULE);
     timeline.setReadiness?.(timelineReadiness);
     configuredTimeline=timeline;timelineConfiguredAt=t;
@@ -2348,15 +2353,26 @@ __esmLocal88=vnClock;
       return {slot,a:atMinute(i<0?slot:slot.slice(0,i)),b:i<0?NaN:atMinute(slot.slice(i+1))};}),
     instants:(ev.instants||[]).map(tm=>({tm,start:atMinute(tm)}))}));
 
+  let resolvedCache={sig:'',value:null},occurrencesCache={key:'',value:null};
   function eventOccurrences(daysForward=7) {
     const clock=vnClock();
     const today=Date.UTC(clock.y,clock.m-1,clock.d)/60000;
+    const daysSource=window.KVPV_DESKTOP_CONTROL?.eventDays;
+    const hasCustom=typeof daysSource==='function';
+    let sig='';
+    if(hasCustom)for(const p of EVENT_PARSED)sig+=String(daysSource(p.ev.key)??'')+'|';
+    let resolved=resolvedCache.sig===sig?resolvedCache.value:null;
+    if(!resolved){
+      // Custom days are per-event config, not per-day: resolve only when changed.
+      resolved=EVENT_PARSED.map(p=>{
+        const customDays=hasCustom?daysSource(p.ev.key):null;
+        return {p,days:Array.isArray(customDays)?customDays:p.ev.days};
+      });
+      resolvedCache={sig,value:resolved};
+    }
+    const cacheKey=today+'|'+daysForward+'|'+sig;
+    if(occurrencesCache.key===cacheKey)return {nowMinute:clock.localMinute+clock.sec/60,entries:occurrencesCache.value};
     const entries=[];
-    // Custom days are per-event config, not per-day: resolve once per call.
-    const resolved=EVENT_PARSED.map(p=>{
-      const customDays=window.KVPV_DESKTOP_CONTROL?.eventDays?.(p.ev.key);
-      return {p,days:Array.isArray(customDays)?customDays:p.ev.days};
-    });
     for(let offset=0;offset<=daysForward;offset++) {
       const base=today+offset*1440;
       const weekday=(clock.day+offset)%7;
@@ -2378,6 +2394,7 @@ __esmLocal88=vnClock;
       }
     }
     entries.sort(__captureESMFunction((__esmLocal93=((a,b)=>a.start-b.start || a.priority-b.priority)),""));
+    occurrencesCache={key:cacheKey,value:entries};
     return {nowMinute:clock.localMinute+clock.sec/60,entries};
   }
 __esmLocal92=eventOccurrences;

@@ -1802,11 +1802,10 @@ function registerPlanner(fn, options = {}) {
   return {ok: true, ready: plannerReady};
 }
 function plannerNowMs() {
-  // Client server time is _Sa.svrTime in seconds (990 refs; no
-  // getServerTime API). Trust it only within a day of local time.
-  const svr = Number(W._Sa?.svrTime) * 1000;
+  // _Sa.svrTime is epoch milliseconds (same sanity window as 62/03-daily-core).
+  const svr = Number(W._Sa?.svrTime);
   const local = Date.now();
-  return Number.isFinite(svr) && svr > 0 && Math.abs(svr - local) < 86400000 ? svr : local;
+  return Number.isFinite(svr) && svr > 1e12 && Math.abs(svr - local) <= 12 * 3600000 ? svr : local;
 }
 function rankOfJob(job) {
   const r = typeof job?.rank === 'number' ? job.rank : NaN;

@@ -32479,7 +32479,9 @@ __esmLocal2276=status;
 
   const keys=['enableEventSchedule','enableHongHoang','enableDaoTri','enableVinhDu',
 
-    'enableTuLa','enableDinhCao','enableYeuVuong','enableTienDuyen','enableTinhThan'];
+    'enableTuLa','enableDinhCao','enableYeuVuong','enableTienDuyen','enableTinhThan',
+
+    'enableQuizAuto','enableTienTonAuto','enableDragonBoatAuto','enableDietThoHaoAuto','enableKiemKhieuAuto'];
 
   const cfg={enabled:true};let saved=null;
 

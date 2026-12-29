@@ -560,16 +560,17 @@ __esmLocal49=button;
 __esmLocal48=panel;
 
 let kvpvVnDayStamp=-1,kvpvVnDayKey='';
+function serverMs(){const sv=Number(W._Sa?.svrTime),now=Date.now();return Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-now)<=12*3600000?sv:now;}
 function vnDayKey(){
-  const stamp=Math.floor((Date.now()+25200000)/86400000);
-  if(stamp!==kvpvVnDayStamp){kvpvVnDayStamp=stamp;kvpvVnDayKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date());}
+  const stamp=Math.floor((serverMs()+25200000)/86400000);
+  if(stamp!==kvpvVnDayStamp){kvpvVnDayStamp=stamp;kvpvVnDayKey=new Intl.DateTimeFormat('en-CA',{timeZone:'Asia/Ho_Chi_Minh'}).format(new Date(serverMs()));}
   return kvpvVnDayKey;
 }
 
 /* ---- [6] Tự vào + nhận thưởng điểm (autoJoin, claimScoreReward) ---- */
 function autoJoin(){
   const daily=__getKVPV0(),q=daily?.quickState?.();
-  if(daily?.config?.enableQuizAuto===false||W.KVPV?.events?.config?.enabled===false){S.reason='auto_join_disabled';return;}
+  if(daily?.config?.enableQuizAuto===false||W.KVPV?.events?.config?.enabled===false||W.KVPV_ENTRY_POLICY?.manual===true){S.reason='auto_join_disabled';return;}
   const st=W._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(69);
   if(Number(st?.[2])!==2){S.reason='waiting_event_open';return;}
   const cfg=W._ft?._po?.ins?.getCfgById?.(6901),api=W._Ba?._sst?._Cht?.inst;

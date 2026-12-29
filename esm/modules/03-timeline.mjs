@@ -109,7 +109,11 @@ export function initialize(){
 
     vinh_du:'enableVinhDu',tu_la:'enableTuLa',thien_the:'enableThienThe',
 
-    tranh_ba_dinh_cao:'enableDinhCao'};
+    tranh_ba_dinh_cao:'enableDinhCao',diet_tho_hao:'enableDietThoHaoAuto',
+
+    dua_thuyen:'enableDragonBoatAuto',kiem_khieu_quan_hung:'enableKiemKhieuAuto',
+
+    tien_duyen_tac_chien:'enableTienDuyen'};
 
   const automatic=new Set(Object.keys(config.leadMinutes));
 
@@ -222,7 +226,7 @@ __esmLocal6=setReadiness;
 
     // Do not make reservations before the Daily config is available.
 
-    if(!cfg || typeof cfg!=='object')return false;
+    if(!cfg || typeof cfg!=='object'||cfg.enableEventSchedule===false)return false;
 
     const flag=flags[slot.key];if(flag&&cfg[flag]===false)return false;
 
@@ -404,16 +408,17 @@ __esmLocal15=reservation;
   // reservation order above remains the live decision.
 /* ---- [7] Server time + thống kê hoàn thành + DAILY_TO_EVENT ---- */
   let shadowCache={minute:-1,len:-1,sig:0,value:null};
-  // Client has no getServerTime API; _Sa.svrTime (seconds) is the clock.
+  // _Sa.svrTime is epoch milliseconds (same convention as 62/03-daily-core/05).
   let lastServerMs=0;
   function serverNowMs(atMs){
     if(Number.isFinite(atMs))return atMs;
     const svr=Number(W._Sa?.svrTime),local=Date.now();
     // Scenario: svrTime jumps backwards (reconnect/resync) or is far
     // from local clock; planner time must stay monotonic and sane.
-    const svrMs=svr*1000;
-    if(!(svr>1e9)||Math.abs(svrMs-local)>2592000000)return local;
-    lastServerMs=Math.max(lastServerMs,svrMs);
+    const svrMs=Number.isFinite(svr)&&svr>1e12&&Math.abs(svr-local)<=12*3600000?svr:null;
+    if(svrMs===null)return local;
+    if(svrMs<lastServerMs-60000)lastServerMs=svrMs;
+    else lastServerMs=Math.max(lastServerMs,svrMs);
     return lastServerMs;
   }
   let verdictStreak={minute:-1,streak:0,counts:{},evEwma:null};

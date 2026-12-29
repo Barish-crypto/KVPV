@@ -62,7 +62,7 @@ export function initialize(){
  const model=__captureESMFunction((__esmLocal1=(()=>W._Ba?._Xit?._nst?.inst)),"model"),rpc=__captureESMFunction((__esmLocal2=(()=>W._Ba?._Xit?._hst?.inst)),"rpc"),manager=__captureESMFunction((__esmLocal3=(()=>W._ft?._Y4n?.ins)),"manager");
  const owned=__captureESMFunction((__esmLocal4=(()=>!W.__KVPV_UNIVERSAL_HALTED&&String(W._Ba?._rJ?._O$?.ins?.actorId??'')===actor)),"owned");
  const formatter=new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',hourCycle:'h23',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit'});
- function clock(){const now=Date.now();if(S.clockCache&&now-S.clockCacheAt<900)return S.clockCache;const p=Object.fromEntries(formatter.formatToParts(new Date()).map(__captureESMFunction((__esmLocal6=(x=>[x.type,x.value])),"")));S.clockCache={day:p.year+'-'+p.month+'-'+p.day,minute:Number(p.hour)*60+Number(p.minute)};S.clockCacheAt=now;return S.clockCache;}
+ function clock(){const now=Date.now(),sv=Number(W._Sa?.svrTime),base=Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-now)<=12*3600000?sv:now;if(S.clockCache&&now-S.clockCacheAt<900)return S.clockCache;const p=Object.fromEntries(formatter.formatToParts(new Date(base)).map(__captureESMFunction((__esmLocal6=(x=>[x.type,x.value])),"")));S.clockCache={day:p.year+'-'+p.month+'-'+p.day,minute:Number(p.hour)*60+Number(p.minute)};S.clockCacheAt=now;return S.clockCache;}
  // Wake precisely at 19:30 instead of quantizing to a fixed 1s poll all day:
  // inside the 15-minute window poll fast (250ms) so match/claim ACKs and the
  // grey-to-enabled Ghép transition are seen within ~125ms on average;
@@ -113,7 +113,7 @@ __esmLocal9=disableAuto;
   if(!owned()){S.reason='actor_changed';return;}
   if(W._Ba?._rJ?._O$?.ins?.isDead===true){S.reason='waiting_revive';return;} // dead: queue/claim sends only burn attempts
   const d=data(),daily=__getKVPV0(),q=daily?.quickState?.(),key=d.day+'/'+d.rest+'/'+d.participated;
-  if(daily?.config?.enableTienTonAuto===false||NS.events?.config?.enabled===false){disableAuto();S.reason='daily_or_event_disabled';return;}
+  if(daily?.config?.enableTienTonAuto===false||NS.events?.config?.enabled===false||W.KVPV_ENTRY_POLICY?.manual===true){disableAuto();S.reason='daily_or_event_disabled';return;}
   if(S.refreshDay!==d.day){
    S.claimKey=null;S.claimAt=0;S.claimAttempts=0;S.claimBackoff=0;
    if(typeof rpc()?.getTti==='function'){S.refreshDay=d.day;S.refreshAt=Date.now();rpc().getTti();note('native_info_requested');return;}

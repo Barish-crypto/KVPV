@@ -48,14 +48,17 @@ const map=__captureESMFunction((__esmLocal2=(()=>Number(W._C?._Mn?._Cn?.currentI
 const calendar=__captureESMFunction((__esmLocal3=(()=>__getKVPV0()?.lichData?.())),"calendar");
 let kvpvMinuteStamp=-1,kvpvMinuteParts=null,kvpvMinuteFmt=null;
 function vnMinuteParts(){
- if(Math.floor(Date.now()/60000)!==kvpvMinuteStamp){
-  kvpvMinuteStamp=Math.floor(Date.now()/60000);
+ const sv=Number(W._Sa?.svrTime),local=Date.now(),
+  base=Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-local)<=12*3600000?sv:local;
+ if(Math.floor(base/60000)!==kvpvMinuteStamp){
+  kvpvMinuteStamp=Math.floor(base/60000);
   kvpvMinuteFmt=kvpvMinuteFmt||new Intl.DateTimeFormat('en-GB',{timeZone:'Asia/Ho_Chi_Minh',year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',hourCycle:'h23'});
-  kvpvMinuteParts=Object.fromEntries(kvpvMinuteFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal5=(p=>[p.type,p.value])),"")));
+  kvpvMinuteParts=Object.fromEntries(kvpvMinuteFmt.formatToParts(new Date(base)).map(__captureESMFunction((__esmLocal5=(p=>[p.type,p.value])),"")));
  }
  return kvpvMinuteParts;
 }
 function tick(){if(!S.enabled||!owned())return;
+ if(__getKVPV0()?.config?.enableDietThoHaoAuto===false||window.KVPV?.events?.config?.enabled===false){S.reason='daily_or_event_disabled';return;}
  try{
   const parts=vnMinuteParts();
   const day=Date.UTC(+parts.year,+parts.month-1,+parts.day),weekday=new Date(day).getUTCDay(),minute=+parts.hour*60+ +parts.minute;

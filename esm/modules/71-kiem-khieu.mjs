@@ -106,6 +106,7 @@ __esmLocal4=idle;
  function tick(){try{
 
   if(!S.enabled)return;if(!own()){S.reason='waiting_actor';return;}
+  if(__getKVPV0()?.config?.enableKiemKhieuAuto===false||W.KVPV?.events?.config?.enabled===false){S.reason='daily_or_event_disabled';return;}
 
   const m=model(),rpc=W._Ba?._T_t?._O3n?.ins,now=Number(W._Sa?.svrTime),state=m?.getSceneState1?.();
 

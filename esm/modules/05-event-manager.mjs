@@ -419,6 +419,14 @@ const S={timer:null,lastTick:0,lastAction:0,actor:who,errors:0,lastError:'',
 
  snapshot:null};
 
+const escortStore='KVPV_EVENT13_ESCORT_'+ACTOR;
+
+try{const saved=JSON.parse(W.sessionStorage?.getItem(escortStore)||'null');
+
+ if(saved&&typeof saved==='object'&&String(saved.actor??'')===String(ACTOR)){S.escortDay=String(saved.day||'');S.escortStarts=Math.max(0,Number(saved.starts)||0);}}catch(_){__getKVPV6()?.diagnostics?.record(_);}
+
+function saveEscort(){try{W.sessionStorage?.setItem(escortStore,JSON.stringify({actor:ACTOR,day:S.escortDay,starts:S.escortStarts}));}catch(_){__getKVPV6()?.diagnostics?.record(_);}}
+
 const now=__captureESMFunction((__esmLocal1=(()=>Date.now())),"now");
 
 const number=__captureESMFunction((__esmLocal2=(x=>{const n=Number(x);return Number.isFinite(n)?n:null;})),"number");
@@ -453,7 +461,10 @@ let kvpvClockSec=-1,kvpvClockValue=null,kvpvClockFmt=null;
 /* ---- [2] Đồng hồ sự kiện: clock, range, eventTime, scheduleOf, describe ---- */
 function clock(){
 
- const sec=Math.floor(Date.now()/1000);
+ const sv=Number(W._Sa?.svrTime),local=Date.now(),
+  base=Number.isFinite(sv)&&sv>1e12&&Math.abs(sv-local)<=12*3600000?sv:local;
+
+ const sec=Math.floor(base/1000);
 
  if(sec!==kvpvClockSec){
 
@@ -461,7 +472,7 @@ function clock(){
 
   year:'numeric',month:'2-digit',day:'2-digit',hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23'});
 
-  const parts=Object.fromEntries(kvpvClockFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal14=(x=>[x.type,x.value])),"")));
+  const parts=Object.fromEntries(kvpvClockFmt.formatToParts(new Date(base)).map(__captureESMFunction((__esmLocal14=(x=>[x.type,x.value])),"")));
 
   // Cache the derived primitives for this second; callers still get a
   // fresh object so nobody can mutate the shared snapshot.
@@ -599,7 +610,7 @@ function append(msg,extra){S.records.push({at:new Date().toISOString(),msg,extra
 __esmLocal22=append;
 
 
-function freshDay(){let date=clock().date;if(date!==S.escortDay){S.escortDay=date;S.escortStarts=0;}}
+function freshDay(){let date=clock().date;if(date!==S.escortDay){S.escortDay=date;S.escortStarts=0;saveEscort();}}
 __esmLocal23=freshDay;
 
 
@@ -752,7 +763,7 @@ const defs=[
 
  {id:'e23_escort_start',kind:'work',k:'ho_tong',act:'start',fn:__captureESMFunction((__esmLocal29=(p=>{
 
-    freshDay();S.escortStarts++;escortRpc().escortFairy();})),"fn"),max:3,spend:'none'},
+    freshDay();escortRpc().escortFairy();S.escortStarts++;saveEscort();})),"fn"),max:3,spend:'none'},
 
  {id:'e23_boat_rank',kind:'claim',k:'dua_thuyen',act:'claim-rank',fn:__captureESMFunction((__esmLocal30=(p=>boatRpc().GetDragonBoatRandAward())),"fn"),
 
@@ -1136,7 +1147,7 @@ console.log('[V8.6.23] 13 su kien da dang ky. 3 co native actions an toan (Ho To
     // be retried. User chose 5 min on 2026-12-10, accepting that a server that
     // ACKs slower than that could see a second send; the pre-send state check
     // above ('Changed server state or not idle') still guards the obvious case.
-    noAckLockMs:5*60*1000,allowPremium:false,recordLimit:150,
+    noAckLockMs:5*60*1000,allowPremium:false,recordLimit:150,persistLocks:true,
 
     alertStaleMinutes:30,verbose:false};
 
@@ -1146,7 +1157,7 @@ console.log('[V8.6.23] 13 su kien da dang ky. 3 co native actions an toan (Ho To
 
     lastRefreshAt:0,lastAckDay:{rank:'',kill:'',lucky:''},disabled:false,traceStartedByUs:false,
 
-    lastEventState:new Map()};
+    pendingInfo:false,lastEventState:new Map()};
 
   const now=__captureESMFunction((__esmLocal52=(()=>Date.now())),"now");
 
@@ -1165,6 +1176,24 @@ console.log('[V8.6.23] 13 su kien da dang ky. 3 co native actions an toan (Ho To
   const vnDay=__captureESMFunction((__esmLocal57=(()=>__getKVPV1()?.key?.()??new Date(Date.now()+2*3600000).toISOString().slice(0,10))),"vnDay");
 
   const N=__captureESMFunction((__esmLocal58=(x=>{const n=Number(x);return Number.isFinite(n)?n:null;})),"N");
+
+  const store24='KVPV_EVENT24_MAIN_SOLO_'+actor;
+  function save24(){if(!C.persistLocks)return;
+    try{W.sessionStorage?.setItem(store24,JSON.stringify({day:vnDay(),locks:S.locks,sent:S.sent,lastAckDay:S.lastAckDay,pendingInfo:S.pendingInfo}));}catch(_){}}
+  function load24(){
+    try{const row=JSON.parse(W.sessionStorage?.getItem(store24)||'null'),today=vnDay();
+      if(!row||!row.locks||typeof row.locks!=='object'||Array.isArray(row.locks))return;
+      const sameDay=row.day===today;
+      if(!sameDay&&!Object.values(row.locks).some(l=>l&&typeof l==='object'&&l.uncertain===true))return;
+      S.locks=sameDay?row.locks:{};
+      if(sameDay){
+        for(const k of Object.keys(S.sent))if(Number.isFinite(Number(row.sent?.[k])))
+          S.sent[k]=Math.max(0,Number(row.sent[k])||0);
+        S.lastAckDay={...S.lastAckDay,...(row.lastAckDay||{})};
+        S.pendingInfo=row.pendingInfo===true||!!S.locks.info;
+      }
+    }catch(_){}}
+  load24();
 
   
 
@@ -1300,33 +1329,36 @@ __esmLocal62=claimProbe;
 
     onWorldInfo(){
 __esmLocal63=__captureESMMethod(this,"onWorldInfo","init");
-S.acks.info++;log('ACK info Tho Hao');},
+if(S.pendingInfo){S.pendingInfo=false;S.acks.info++;log('ACK info Tho Hao');save24();}},
 
     onWorldRank(){
 __esmLocal64=__captureESMMethod(this,"onWorldRank","init");
-if(S.sent.rank>0){S.acks.rank++;S.sent.rank--;S.lastAckDay.rank=vnDay();log('ACK rank Tho Hao');}},
+if(S.sent.rank>0){S.acks.rank++;S.sent.rank--;S.lastAckDay.rank=vnDay();log('ACK rank Tho Hao');save24();}},
 
     onWorldKill(){
 __esmLocal65=__captureESMMethod(this,"onWorldKill","init");
-if(S.sent.kill>0){S.acks.kill++;S.sent.kill--;S.lastAckDay.kill=vnDay();log('ACK kill reward Tho Hao');}},
+if(S.sent.kill>0){S.acks.kill++;S.sent.kill--;S.lastAckDay.kill=vnDay();log('ACK kill reward Tho Hao');save24();}},
 
     onWorldLucky(){
 __esmLocal66=__captureESMMethod(this,"onWorldLucky","init");
-if(S.sent.lucky>0){S.acks.lucky++;S.sent.lucky--;S.lastAckDay.lucky=vnDay();log('ACK lucky reward Tho Hao');}}
+if(S.sent.lucky>0){S.acks.lucky++;S.sent.lucky--;S.lastAckDay.lucky=vnDay();log('ACK lucky reward Tho Hao');save24();}}
 
   };
 
-  if(typeof notify?.on==='function'){
-
-    for(const [code,cb] of [[5874,'onWorldInfo'],[5875,'onWorldRank'],[5883,'onWorldKill'],[5880,'onWorldLucky']]){
-
-      try{notify.on(code,observer,observer[cb]);S.hooks.push({code,cb});}
-
+  const HOOKS24=[[5874,'onWorldInfo'],[5875,'onWorldRank'],[5883,'onWorldKill'],[5880,'onWorldLucky']];
+  function installHooks24(){
+    if(typeof W._Sa?.notify?.on!=='function')return;
+    for(const [code,cb] of HOOKS24){
+      if(S.hooks.some(h=>h.code===code))continue;
+      try{W._Sa.notify.on(code,observer,observer[cb]);S.hooks.push({code,cb,observer,fn:observer[cb]});}
       catch(e){S.errors++;S.lastError=String(e);}
-
     }
-
   }
+  function removeHooks24(){
+    for(const h of S.hooks){try{W._Sa?.notify?.off?.(h.code,h.observer,h.fn);}catch(e){S.errors++;S.lastError=String(e);}}
+    S.hooks=[];
+  }
+  installHooks24();
 
   // Do not register native actions without their server notification listener.
 
@@ -1372,9 +1404,11 @@ if(S.sent.lucky>0){S.acks.lucky++;S.sent.lucky--;S.lastAckDay.lucky=vnDay();log(
 
         S.locks[k]={signature:fresh.signature,at:now(),day:vnDay(),blockUntil:now()+C.noAckLockMs};
 
-        if(k==='info')S.lastRefreshAt=now();
+        if(k==='info'){S.lastRefreshAt=now();S.pendingInfo=true;}
 
         else S.sent[k]++;
+
+        save24();
 
         try{if(k==='lucky')r[action](fresh.detail.token);
 
@@ -1385,6 +1419,8 @@ if(S.sent.lucky>0){S.acks.lucky++;S.sent.lucky--;S.lastAckDay.lucky=vnDay();log(
           // V9: never replay an unacknowledged reward request merely due to client exceptions.
 
           const lock=S.locks[k];if(lock){lock.error=String(e);lock.uncertain=true;}
+
+          save24();
 
           log('UNCERTAIN '+id,{error:String(e),locked:true});
 
@@ -1506,6 +1542,8 @@ __esmLocal77=diagnostics;
 
   function start(){if(!actorOK())return false;S.disabled=false;C.enabled=true;
 
+    installHooks24();
+
     for(const id of S.registrations)try{V.toggle(id,true);}catch(e){log('toggle-error',String(e));}
 
     return true;}
@@ -1518,7 +1556,7 @@ __esmLocal79=start;
 
     for(const id of S.registrations)try{V.toggle(id,false);}catch(_){__getKVPV6()?.diagnostics?.record(_);}
 
-    // No active interval; hooks remain until unload for clean ACK counting.
+    removeHooks24();save24();
 
     return true;}
 __esmLocal80=stop;
@@ -1674,6 +1712,7 @@ __esmLocal90=load;
     const holdKey=window.KVPV_EVENT_PRIORITY?.hold?.()?.key;
     const reserved=holdKey==='sa_thanh';
     if(holdKey&&!reserved)return false;
+    if(W.KVPV_ENTRY_POLICY?.manual===true)return false;
     return cfg.enabled&&S.enabled&&identity()===ACCOUNT&&
 
     (reserved||d?.running!==true||d?.job==='rảnh')&&d?.common===true&&
@@ -1838,21 +1877,23 @@ if(S.pending.info)confirm('info','native notify 6310: rank data updated');}};
 
   let boatAckSubscribed=false;
 
-  if(typeof _Sa?.notify?.on==='function'){
-
-    for(const [id,m] of [[6315,'boat'],[5464,'fairy'],[6310,'rank']]){
-
-      try{_Sa.notify.on(id,listener,listener[m]);S.hooks.push(id);
-
+  const HOOKS25=[[6315,'boat'],[5464,'fairy'],[6310,'rank']];
+  function installHooks25(){
+    if(typeof _Sa?.notify?.on!=='function')return;
+    for(const [id,m] of HOOKS25){
+      if(S.hooks.some(h=>h.code===id))continue;
+      try{_Sa.notify.on(id,listener,listener[m]);S.hooks.push({code:id,observer:listener,fn:listener[m]});
         if(id===6315)boatAckSubscribed=true;}
-
       catch(e){S.errors++;S.lastError=str(e);}
-
     }
-
   }
+  function removeHooks25(){
+    for(const h of S.hooks){try{_Sa?.notify?.off?.(h.code,h.observer,h.fn);}catch(e){S.errors++;S.lastError=str(e);}}
+    S.hooks=[];boatAckSubscribed=false;
+  }
+  installHooks25();
 
-  function offer(k){observe();const p=state(k);
+  function offer(k,skipObserve){if(!skipObserve)observe();const p=state(k);
 
     let reason='';
 
@@ -1991,7 +2032,7 @@ __esmLocal117=send;
 
   function start(){if(identity()!==ACCOUNT)return false;
 
-    cfg.enabled=true;S.enabled=true;
+    cfg.enabled=true;S.enabled=true;installHooks25();
 
     for(const id of S.ids)try{V.toggle(id,true);}catch(_){__getKVPV6()?.diagnostics?.record(_);}
 
@@ -2018,6 +2059,8 @@ __esmLocal120=start;
 
     for(const id of S.ids)try{V.toggle(id,false);}catch(_){__getKVPV6()?.diagnostics?.record(_);}
 
+    removeHooks25();save();
+
     return true;
 
   }
@@ -2026,7 +2069,7 @@ __esmLocal123=stop;
 
   
 
-  function status(print=false){observe();const actions=defs.map(__captureESMFunction((__esmLocal125=(d=>{const p=offer(d.k);return {
+  function status(print=false){observe();const actions=defs.map(__captureESMFunction((__esmLocal125=(d=>{const p=offer(d.k,true);return {
 
       key:d.k,module:d.id,registered:S.ids.includes(d.id),ready:p.ready,
 

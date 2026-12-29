@@ -179,6 +179,7 @@ export function initialize(){
 /* ---- [5] tick ---- */
   function tick(){if(!C.enabled)return;try{
     if(!owned()){S.reason='actor_changed';return;}
+    if(W.KVPV_ENTRY_POLICY?.manual===true){S.reason='manual_entry_policy';return;}
     const d=data(),daily=__getDaily(),q=daily?.quickState?.();
     if(daily?.config?.enableDragonBoatAuto===false||
        NS.events?.config?.enabled===false){S.reason='daily_or_event_disabled';return;}

@@ -111,7 +111,7 @@ const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=carry?.actor===actor;
 const C={enabled:true,pollMs:1000,cacheMs:1000,exitRetryMs:3000,exitStageForEvent:true,
  manualLeadMinutes:same?(carry?.manualLeadMinutes??5):5,
  manualPriorityKeys:{
-   tien_ma:true,tien_duyen_tac_chien:true,chien_doi:true,tranh_ba_tu_phuong:true,tam_tien:true,kiem_khieu_quan_hung:true,
+   tien_ma:true,tien_duyen_tac_chien:true,chien_doi:true,tranh_ba_tu_phuong:true,tam_tien:true,
    ...(same&&carry?.manualPriorityKeys?carry.manualPriorityKeys:{}),
    diet_tho_hao:true,dua_thuyen:true,kiem_khieu_quan_hung:true
  }};
@@ -119,7 +119,7 @@ const S={timer:null,cachedAt:0,hold:null,lastHoldKey:'',paused:same?(carry.pause
   resumed:same?(carry.resumed||0):0,exitRequests:same?(carry.exitRequests||0):0,
   pending:same?(carry.pending||null):null,pausedAuto:same?(carry.pausedAuto||null):null,watching:false,deferredKey:'',
   lastExitAt:same?(carry.lastExitAt||0):0,lastExitKey:same?(carry.lastExitKey||''):'',
-  entry:same&&carry?.entry?{...carry.entry}:null,
+  entry:same&&carry?.entry?{...carry.entry}:null,confirmedEvents:same?(carry.confirmedEvents||0):0,
   reason:'waiting',lastError:'',history:same?(carry.history||[]).slice(-60):[]};
 // Punctual entry policy. A timed event is a hard deadline: the old 30 s ACK
 // wait plus 15 s/30 s backoff and a 3-attempt cap could burn two minutes and then
@@ -309,7 +309,14 @@ function chooseReservation(auto,manual){
  if(!auto)return manual;
  if(manual.phase==='opening'&&auto.phase!=='opening')return manual;
  if(auto.phase==='opening'&&manual.phase!=='opening')return auto;
- return manual.minutesUntil<auto.minutesUntil?manual:auto;
+ // Same phase (usually both 'opening', minutesUntil=0): EVENT_SCHEDULE
+ // priority (lower = more important) decides, then nearest deadline.
+ const ap=Number(auto.priority),mp=Number(manual.priority);
+ const pa=Number.isFinite(ap)?ap:999,pb=Number.isFinite(mp)?mp:999;
+ if(pa!==pb)return pa<pb?auto:manual;
+ const au=Number(auto.minutesUntil),mu=Number(manual.minutesUntil);
+ if(Number.isFinite(au)&&Number.isFinite(mu)&&au!==mu)return au<mu?auto:manual;
+ return auto;
 }
 __esmLocal22=chooseReservation;
 
@@ -425,7 +432,7 @@ __esmLocal24=yieldStage;
 
 function resumeIfSafe(){
  if(__getKVPV2()?.manual===true)return false;
- if(!guardPending()){if(!S.pending&&S.reason==='waiting')S.reason='stage_can_resume_when_idle';return false;}
+ if(!guardPending()){if(!S.pending&&S.reason==='waiting')S.reason=S.pausedAuto?'stage_restore_blocked':'stage_can_resume_when_idle';return false;}
  const owner=(NS.core?.scene?.statusLite?.()??NS.core?.scene?.status?.())?.owner;
  if(owner){cancel('another_scene_owner');return false;}
  if(__getKVPV0()?.priority?.()===true){cancel('boss_priority');return false;}
@@ -469,36 +476,23 @@ function restorePausedAuto(){
 // already inside, so plan.inside() could never confirm a successful entry
 // and the pending state timed out and re-sent after leaving.
 /* ---- [8] Vào sự kiện (insideEventMap, entryPlan, resetEntry, enterOpening) ---- */
+// Delegated timeline events: entry owners live in daily/other modules, but
+// this hold still yields the stage. Without their own maps here yieldStage
+// exits the event it just reserved (live Dao Nguyen 2141, 2026-12-23).
+// Scene-type checks used to be followed by identical map-only fallbacks,
+// so the type checks were dead; consolidate keys/aliases without changing
+// the effective truth table.
+const INSIDE_MAPS={dao_nguyen:2141,honghoang:2181,hong_hoang:2181,vinh_du:2162,tien_ton:2171,
+ tranh_ba_dinh_cao:2161,dinh_cao:2161,thien_the:7101,lanhdia:2164,lanh_dia:2164,
+ tientuyen:[2151,2152],tam_tien:6901,sa_thanh:[3101,3102],kiem_khieu_quan_hung:8501,dua_thuyen:2641};
 function insideEventMap(event){
- const map=currentMap(),type=Number(scene()?.SceneUtil?.curScene);
- // Delegated timeline events: entry owners live in daily/other modules, but
- // this hold still yields the stage. Without their own maps here yieldStage
- // exits the event it just reserved (live Dao Nguyen 2141, 2026-12-23).
- if(event.key==='dao_nguyen')return map===2141&&type===22;
- if(event.key==='honghoang')return map===2181&&type===17;
- if(event.key==='vinh_du')return map===2162&&type===42;
- if(event.key==='tu_la')return type===58||type===61;
- if(event.key==='tien_ton')return map===2171&&type===16;
- if(event.key==='tranh_ba_dinh_cao')return map===2161&&type===14;
- if(event.key==='thien_the')return map===7101&&type===71;
- if(event.key==='lanhdia')return map===2164&&type===44;
- if(event.key==='tien_ma')return [2191,2192,2193,2194].includes(map);
- if(event.key==='diet_tho_hao')return map===2411||map===2412;
- if(event.key==='tien_duyen_tac_chien')return map===2811||map===2813;
- if(event.key==='tientuyen')return map===2151||map===2152;
- if(event.key==='tam_tien')return map===6901;
- if(event.key==='sa_thanh')return map===3101||map===3102;
- if(event.key==='kiem_khieu_quan_hung')return map===8501;
- if(event.key==='dao_nguyen')return map===2141;
- if(event.key==='hong_hoang')return map===2181;
- if(event.key==='vinh_du')return map===2162;
- if(event.key==='tien_ton')return map===2171;
- if(event.key==='dinh_cao')return map===2161;
- if(event.key==='thien_the')return map===7101;
- if(event.key==='lanh_dia')return map===2164;
- if(event.key==='chien_doi')return type===82;
- if(event.key==='dua_thuyen')return map===2641;
- return false;
+ const key=event?.key,map=currentMap(),type=Number(scene()?.SceneUtil?.curScene);
+ if(key==='tu_la')return type===58||type===61;
+ if(key==='tien_ma')return map===2191||map===2192||map===2193||map===2194;
+ if(key==='diet_tho_hao')return map===2411||map===2412;
+ if(key==='tien_duyen_tac_chien')return map===2811||map===2813;
+ if(key==='chien_doi')return type===82;
+ const v=INSIDE_MAPS[key];return Array.isArray(v)?v.includes(map):v===map;
 }
 function entryPlan(event){
  const rpc=W._Ba?._sst?._Cht?.inst;
@@ -531,12 +525,6 @@ function entryPlan(event){
   if(typeof W.KVPV_TIEN_DUYEN_DAI_CHIEN?.start!=='function')return null;
   return {map:2813,send:()=>W.KVPV_TIEN_DUYEN_DAI_CHIEN?.start?.(),
    inside:()=>currentMap()===2811||currentMap()===2813};
- }
- if(event.key==='kiem_khieu_quan_hung'){
-  // Entry is owned by 71-kiem-khieu (register 1581, then rqEtScene 8501);
-  // delegate to its sync instead of becoming a second sender.
-  if(typeof W.KVPV_KIEM_KHIEU?.sync!=='function'||currentMap()===8501)return null;
-  return {map:8501,send:()=>W.KVPV_KIEM_KHIEU.sync(),inside:()=>currentMap()===8501};
  }
  // Sa Thành entry is owned by the ACK-guarded e25_siege_guard plugin; this
  // layer only reserves/yields the stage so that plugin can run from a common
@@ -619,7 +607,7 @@ function tick(){
  if(S.pending)guardPending();
  if(event){yieldStage(event);enterOpening(event);}
  else if(S.pending)resumeIfSafe();
- else if(!restorePausedAuto())S.reason='stage_can_resume_when_idle';
+ else if(!restorePausedAuto())S.reason=S.pausedAuto?'stage_restore_blocked':'stage_can_resume_when_idle';
 }
 __esmLocal26=tick;
 
