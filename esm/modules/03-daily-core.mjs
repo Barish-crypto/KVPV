@@ -4455,6 +4455,10 @@ __esmLocal233=enter;
     if(job)return {handled:job.redDotId===id,reason:job.redDotId===id?'job_running':'another_job_running'};
     if(!common()||inTeam()||inMission()||_Ba?._rJ?._O$?.ins?.isDead===true)
       return {handled:false,reason:'unsafe_scene_context'};
+    // Verified-inside TQ keeps its 310 ring: boss entry must not evict it
+    // (live 2026-12-30 02:44: bossnhom 2614 entry right after a client exit).
+    if(__getKVPV3()?.tqStay?.()===true)
+      return {handled:false,reason:'tq_verified_inside_no_boss_entry'};
     const stage=_Ba?._Co?._Mo?.ins;
     if(stage?.auto===true)return {handled:false,reason:'waiting_stage_stop'};
     if(id!==53&&id!==377&&typeof api()?.rqEtScene!=='function')return {handled:false,reason:'native_scene_rpc_unavailable'};
@@ -4682,6 +4686,9 @@ __esmLocal242=dispatchFixedWindowV102;
   // untimed jobs >=17h, so these bosses never auto-entered in the evening.
   function dispatchBoss(t){
     if(!common()||inTeam())return false;
+    // Same TQ hold as dispatchFixedWindowV102: bossnhom/manhoang entries
+    // bypass 02-scene.requestSceneExit and evicted a live TQ at 02:44.
+    if(__getKVPV3()?.tqStay?.()===true)return false;
     if (C.enableTinhThan && t>=due.tinhthan && !blocked('tinhthan')) {
       due.tinhthan=t+C.tinhThanMs;
       if (startStar()) return true;
