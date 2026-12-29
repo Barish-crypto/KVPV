@@ -1,4 +1,4 @@
-/* KVPV_EDGE_CORE_STAMP 82d421ded501 */
+/* KVPV_EDGE_CORE_STAMP 30dd77f9fcf0 */
 function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
@@ -113,7 +113,7 @@ const KEY_BRIDGE=`(() => {
 // runtime. A same-build re-inject that throws or returns early must not leave
 // __KVPV_LIVE_BUILD unset: that made sync() retry the 5 MB bundle every 15 s,
 // wiping Thiên Quan entry backoff and re-calling tuVuotStart() every cycle.
-function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;if(window.KVPV_V1)window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};\n${full}\nif(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
+function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;if(window.KVPV_V1)window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};try{\n${full}\n}catch(e){if(!window.KVPV_V1)throw e;console.warn('[KVPV] same-build re-inject stopped:',String(e?.message||e));return {ready:true,loaded:window.__KVPV_LIVE_BUILD};}if(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
 
 class GameBridge{
 
@@ -541,4 +541,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"82d421ded501"};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"30dd77f9fcf0"};
