@@ -1,0 +1,24 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+
+const root = new URL('../../', import.meta.url);
+const read = p => readFileSync(new URL(p, root), 'utf8');
+
+test('live core stamps __KVPV_LIVE_BUILD before same-build FULL re-inject', () => {
+  for (const file of ['edge-addon/core.js', 'live/core.cjs']) {
+    const src = read(file);
+    assert.match(src, /if\(window\.KVPV_V1\)window\.__KVPV_LIVE_BUILD=\$\{JSON\.stringify\(build\)\};\\n\$\{full\}/, file);
+    assert.match(src, /bundleBuild:W\.__KVPV_BUNDLE_BUILD\|\|null/, file);
+    assert.match(src, /state\.ready&&state\.hasRuntime&&!state\.loaded&&runtime\?\.build&&state\.bundleBuild===runtime\.build/, file);
+  }
+});
+
+test('tuVuotStart preserves 3-consecutive-failure lock; tuVuotReset unlocks explicitly', () => {
+  const core = read('esm/modules/03-daily-core.mjs');
+  const start = core.slice(core.indexOf('function tuVuotStart('), core.indexOf('function tuVuotReset('));
+  assert.match(start, /if\(!force&&tuVuot\.stopped===true&&\/too_hard\|Thất bại liên tiếp\|Thử vào ải\/\.test\(String\(tuVuot\.reason\?\?''\)\)\)/);
+  assert.match(start, /return tuVuotStatus\(false\);/);
+  const reset = core.slice(core.indexOf('function tuVuotReset('), core.indexOf('function tuVuotStatus('));
+  assert.match(reset, /return tuVuotStart\(true\);/);
+});

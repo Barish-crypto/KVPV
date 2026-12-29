@@ -1,4 +1,4 @@
-/* KVPV_EDGE_CORE_STAMP 64ed73b967b8 */
+/* KVPV_EDGE_CORE_STAMP 82d421ded501 */
 function gameURL(url){try{const u=new URL(url);return u.protocol==='https:'&&u.hostname==='play.choingay.vn'&&/^\/1046(?:\/|$)/.test(u.pathname);}catch(_){return false;}}
 
 /* attachAll discovery without the `tabs` permission: chrome.debugger
@@ -80,7 +80,7 @@ const probe=`(() => {
  const types=W._d?._Yct,world=W._C?._Ba?.instance,role=world?.getRole?.(Number(actor))||world?.getRole?.(actor);
  if(!types?._Eet||!types?._Het||!types?._zet||!role?.getComponent?.(types._Eet)||!role.getComponent(types._Het)||!role.getComponent(types._zet))return {ready:false,actor,loaded:W.__KVPV_LIVE_BUILD||null,reason:'waiting_components',...ops};
  const ctl=W.KVPV_DESKTOP_CONTROL?.status?.()||{};
- return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,runtimeModules:!W.__KVPV_LIVE_BUILD&&Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null,
+ return {ready:true,actor,hasRuntime:!!W.KVPV_V1,loaded:W.__KVPV_LIVE_BUILD||null,bundleBuild:W.__KVPV_BUNDLE_BUILD||null,runtimeModules:!W.__KVPV_LIVE_BUILD&&Array.isArray(W.__KVPV_RUNTIME_MODULE_SET)?W.__KVPV_RUNTIME_MODULE_SET:null,
    controlReason:String(ctl.reason||''),rejectedProfile:String(ctl.rejectedProfile||''),...ops};
 })()`;
 
@@ -109,7 +109,11 @@ const KEY_BRIDGE=`(() => {
  window.addEventListener('blur',()=>{for(const code of held)send('keyup',code);held.clear();},true);
 })()`;
 
-function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;\n${full}\nif(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
+// Stamp the live build BEFORE re-evaluating FULL on an already-installed
+// runtime. A same-build re-inject that throws or returns early must not leave
+// __KVPV_LIVE_BUILD unset: that made sync() retry the 5 MB bundle every 15 s,
+// wiping Thiên Quan entry backoff and re-calling tuVuotStart() every cycle.
+function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;if(window.KVPV_V1)window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};\n${full}\nif(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
 
 class GameBridge{
 
@@ -249,6 +253,15 @@ class GameBridge{
       if(!state?.actor){this.nextProbeAt.set(key,Date.now()+60000);return;} // non-actor frames rarely gain an actor; 10s probing was a permanent burst
       if(!state?.ready){this.nextProbeAt.set(key,Date.now()+5000);return;}
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
+      // The bundle already ran (__KVPV_BUNDLE_BUILD) but its live stamp was
+      // lost: reconcile the stamp cheaply instead of re-injecting the same
+      // build and restarting every module (Thiên Quan backoff/timer state).
+      if(state.ready&&state.hasRuntime&&!state.loaded&&runtime?.build&&state.bundleBuild===runtime.build){
+        this.evaluate(context,`window.__KVPV_LIVE_BUILD=${JSON.stringify(runtime.build)};true`).catch(()=>{});
+        this.attempts.set(context.uniqueId||key,runtime.build);
+        this.contextBuilds.set(key,{actor:String(state.actor),build:String(runtime.build),at:Date.now(),...ops});
+        this.nextProbeAt.set(key,Date.now()+10000);return;
+      }
 
       // Approved update delivered a newer build: hot-swap it over the
       // running runtime WITHOUT reloading the tab (Abigail 2026-12-25:
@@ -528,4 +541,4 @@ class GameBridge{
 }
 
 
-self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"64ed73b967b8"};
+self.KVPV_EDGE_CORE={GameBridge,gameURL,gameTabCandidates,stamp:"82d421ded501"};

@@ -1217,8 +1217,14 @@ __esmLocal28=tuVuotIdle;
   }
 __esmLocal29=tuVuotStop;
 
-  function tuVuotStart() {
-    
+  function tuVuotStart(force=false) {
+    // Canonical choke point: an automatic tuVuotStart() from engine/restart/
+    // resume paths must not clear a real 3-consecutive-failure lock (tvLock).
+    // Otherwise each restart re-entered Thiên Quan map 2011 and died, and
+    // Thiên Quan entry backoff never survived. Only explicit tuVuotReset()
+    // unlocks it.
+    if(!force&&tuVuot.stopped===true&&/too_hard|Thất bại liên tiếp|Thử vào ải/.test(String(tuVuot.reason??'')))
+      return tuVuotStatus(false);
     C.tuVuotMaxConsecutiveFailures=3;
     C.tuVuotMaxRejectedEntries=Infinity;
     C.enableTuVuot=true;
@@ -1239,7 +1245,7 @@ __esmLocal30=tuVuotStart;
     tuVuot.failures=0;
     tuVuot.rejected=0;
     tuVuot.noticed=false;
-    return tuVuotStart();
+    return tuVuotStart(true);
   }
 __esmLocal31=tuVuotReset;
 
