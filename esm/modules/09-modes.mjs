@@ -933,7 +933,10 @@ __esmLocal10=watchMap;
     const castRecent=lastFarCastAt>0&&now-lastFarCastAt<noBossMs;
     const blind=(obs.targetOk!==true&&alive===0&&!castRecent)||(!bossProof&&alive===0);
     const castChanged=isFiniteNum(numOf(obs.casts))&&numOf(obs.casts)!==lastFarCastCount;
-    const noCastStuck=!castChanged&&lastFarCastAt>0&&farEntryRecoveries>=2&&now-lastFarCastAt>=exitWaitMs;
+    // Never exit a live TQ wave on no-cast alone: 08's cast-stall watchdog
+    // re-arms the caster; auto-exiting here throws away a stage mid-fight
+    // (the 'đánh một lúc ngắn rồi tự thoát ra ngoài' loop).
+    const noCastStuck=alive===0&&!castChanged&&lastFarCastAt>0&&farEntryRecoveries>=2&&now-lastFarCastAt>=exitWaitMs;
     const stuck=stageComplete||blind||noCastStuck;
     // Blind accumulation BEFORE the policy/auto gates below: it used to sit
     // after them, so while model.auto=true blocked the exit the clock never

@@ -190,9 +190,18 @@ c.companion?.enabled === true ||
       const scope = W.KVPV_FAR_SCOPE?.status?.();
       const kind = String(scope?.effectiveKind ?? scope?.kind ?? '');
       const physical = String(scope?.physical ?? '');
-      return { inside: scope?.inside === true ||
+      // Stage-cycle maps 2990-2999 (cfg type 0/35/135) are TQ stage maps the
+      // client calls common; freeze-heal must never reenter/exit them even
+      // while far-scope proof flickers OUTSIDE.
+      let stageCycle = false;
+      try {
+        const map = Number(W._C?._Mn?._Cn?.currentID ?? W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+        const type = Number(W._ft?._po?.ins?.getCfgById?.(map)?.[7]);
+        stageCycle = map >= 2990 && map <= 2999 && (type === 0 || type === 35 || type === 135);
+      } catch (_) {}
+      return { inside: scope?.inside === true || stageCycle ||
           ['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(physical),
-        kind, floor: String(scope?.floor ?? '') };
+        kind: kind || (stageCycle ? 'THIEN_QUAN' : ''), floor: String(scope?.floor ?? '') };
     } catch (_) { return { inside: false, kind: '', floor: '' }; }
   }
 

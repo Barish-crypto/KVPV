@@ -23,6 +23,11 @@ export function initialize(){
   const AGE_CAP_MS=86400000;
 
   let confirmedMap=null;
+  // Persistent TQ stage-cycle session latch (map + curLv): once a real TQ
+  // proof fires on a 2990-2999 instance map, keep inside true through the
+  // mission-flag flicker between waves and after the 30s pending window
+  // expires. Cleared immediately on any real map/level change.
+  let stageSession=null;
   let lastStageProof=null;
   // Cờ mission native lật giữa các wave trong khi actor vẫn ở nguyên map
   // instance type-35. Chốt map instance đã chứng minh trong cửa sổ ngắn có
@@ -186,19 +191,27 @@ export function initialize(){
     // scene (2011) before the mission flag catches up. Same-map
     // pending at full stack stays refused (dien dao 10:14), and a
     // generic stage with no pending press still proves nothing.
-    const entryProvenance=Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0)&&
-      ((mission&&(entryTransitioned||waveInStage)&&
-        ((type===35&&sceneNow===35&&!commonScene)||
-          (stageCycle&&(type===0||type===35||type===135))))||
-       (entryTransitioned&&stageCycle&&expected>0&&entry===expected)||
-       // 2026-12-29 live 2999/t35 [common]: the native mission flag drops
-       // between TQ waves while the client calls the stage-cycle map common.
-       // Our own pending entry press + a consumed stack (wave<needed) on a
-       // stage-cycle map is in-stage evidence on its own; requiring mission
-       // there kept the actor on the common-map chase at ~82-109 (áp sát)
-       // while the TQ stage was still live.
-       (stageCycle&&waveInStage&&(type===0||type===35||type===135)&&
-        (entryTransitioned||entry===current||(expected>0&&entry===expected))));
+    const curLvNow=Number(model?.curLv);
+    const stageCycleShape=stageCycle&&(type===0||type===35||type===135);
+    const pendingActive=Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0);
+    // intoSce still points at the cfg stage map (2011) while the live map is
+    // a 299x stage-cycle map: the client calls it common, mission flickers
+    // off between waves, and challenge/direct answers 'mapId:2011 is repeat'.
+    const repeatEntryState=stageCycleShape&&expected>0&&entry===expected&&entry!==current;
+    if(stageSession&&(stageSession.map!==current||stageSession.lv!==curLvNow))stageSession=null;
+    const entryProvenance=
+      (pendingActive&&
+        ((mission&&(entryTransitioned||waveInStage)&&
+          ((type===35&&sceneNow===35&&!commonScene)||
+            (stageCycle&&(type===0||type===35||type===135))))||
+         (entryTransitioned&&stageCycle&&expected>0&&entry===expected)||
+         // 2026-12-29 live 2999/t35 [common]: mission flag drops between TQ
+         // waves while the client calls the stage-cycle map common. Our own
+         // pending press + consumed stack (wave<needed) is in-stage evidence.
+         (stageCycleShape&&waveInStage&&
+          (entryTransitioned||entry===current||(expected>0&&entry===expected)))))||
+      repeatEntryState||
+      (stageCycleShape&&waveInStage&&entry!==current&&mission);
     // Live 2026-12-26 07:32 lava boss map and 07:34 tower stage
     // 10103 both read inside TQ. A stage-boss occ template is reused
     // by generic bosses/stages, so mission+occ alone -- even type-35
@@ -207,9 +220,10 @@ export function initialize(){
     // curWare is below needed, or the map was already confirmed by
     // our entry press / an earlier in-stage wave. A first sighting
     // at full stack on a generic stage must not latch confirmedMap.
+    const sessionInside=!!stageSession&&stageSession.map===current&&stageSession.lv===curLvNow;
     const missionStageBoss=mission&&stageBossMatches&&
       ((type===35&&sceneNow===35)||type===0)&&
-      (waveInStage||confirmedMap===current);
+      (waveInStage||confirmedMap===current||sessionInside);
     // Direct rqEtScene(2011,1) leaves intoSce at the cfg scene 2011
     // while the instance map is 299x: entry provenance agrees via
     // the cfg map, not only entry===current.
@@ -218,29 +232,30 @@ export function initialize(){
     // entry=2011 !== expected (stage occ), so entryOk stayed false and
     // proof=null -> KVPV_FAR_SCOPE not_far_ring_scope -> no 310 ring,
     // actor fought mobs at 16..72 and died. Accept entryProvenance
-    // itself as entryOk on a stage-cycle 2990-2999 instance map; the
-    // pending press + real transition + mission guards above still
-    // apply, and the pending window bounds it in time.
+    // itself as entryOk on a stage-cycle 2990-2999 instance map.
     const entryOk=entryAgrees||(entryProvenance&&(stageCycle||(expected>0&&entry===expected)));
     if(entryOk&&(missionStageBoss||entryProvenance))confirmedMap=current;
     // A stage-cycle map confirmed by a real TQ proof keeps its inside latch
-    // while the native mission flag flickers off between waves (same map,
-    // same entry state); any real map change clears confirmedMap above.
-    const confirmedStage=confirmedMap===current&&stageCycle&&
-      (type===0||type===35||type===135)&&
-      (entryAgrees||(expected>0&&entry===expected));
+    // while the native mission flag flickers off between waves and after the
+    // pending window expires (same map+level); any real map/level change
+    // clears confirmedMap/stageSession above.
+    const confirmedStage=(confirmedMap===current||sessionInside)&&stageCycleShape&&
+      (entryAgrees||(expected>0&&entry===expected)||repeatEntryState);
     const entryOkFinal=entryOk||confirmedStage;
-    const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||confirmedStage||briefNativeGap;
+    const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||confirmedStage||sessionInside||briefNativeGap;
     const stageCfgMap=expected>0&&current===expected&&!commonScene&&
       (waveInStage||entryProvenance);
     const proof=!entryOkFinal?null:missionStageBoss?'stage_boss':
       entryProvenance?'entry_press':
       (mission&&confirmedMap===current)?'confirmed_map':
-      confirmedStage?'confirmed_map':
+      (confirmedStage||sessionInside)?'confirmed_map':
       briefNativeGap?'native_gap':
       stageCfgMap?'stage_cfg_map':null;
     const proven=Number.isFinite(current)&&current>0&&entryOkFinal&&
       (nativeStage||entryProvenance||stageCfgMap);
+    if(proven&&owned&&stageCycleShape)stageSession={map:current,lv:curLvNow,at:Date.now()};
+    const proofReason=!owned?'not_owned':!(current>0)?'no_current':proven?(proof||'proven'):
+      !entryOkFinal?'entry_not_ok':(!missionStageBoss&&!entryProvenance&&!stageCfgMap)?'no_stage_proof':'native_stage_false';
 
     const stamp=Date.now();
     if(proven&&owned){insideMap=current;insideAt=stamp;}
@@ -253,7 +268,7 @@ export function initialize(){
        (!commonScene&&stamp-insideAt<=60000));
     const inside=proven||stickyInside;
 
-    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,proof:proven?proof:(stickyInside?'sticky':null),common:commonScene,entryProvenance,pendingFrom:pendingFrom||null,entryTransitioned,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
+    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,proof:proven?proof:(stickyInside?'sticky':null),proofReason,stageCycle:stageCycleShape,waveInStage,repeatEntryState,stageSession:sessionInside,common:commonScene,entryProvenance,pendingFrom:pendingFrom||null,entryTransitioned,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
 
   }catch(e){return {inside:false,error:String(e)};}}
   __esmLocal1=status;

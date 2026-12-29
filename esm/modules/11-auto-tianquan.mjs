@@ -105,7 +105,7 @@ export function initialize(){
     manualDirectNext:false,manualChallengeNext:false,manualDirectTried:false,manualDirectEntries:0,
     manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',
     manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,
-    autoEntryResetAt:0,autoEntryResets:0,
+    autoEntryResetAt:0,autoEntryResets:0,autoEntryResetMap:0,
     manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,
     manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},
     manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
@@ -1003,7 +1003,15 @@ export function initialize(){
       try{cfgMap=Number(W._ft?._h$?.ins?.getCfgByLv?.(gate.m.curLv)?.[0]);}catch(_){}
       if(!Number.isFinite(cfgMap)||cfgMap<=0)cfgMap=Number(gate.m._Vit?.[0]);
       const live=liveMapId(scope);
-      if(cfgMap>0&&live>0&&repeatEntry(cfgMap,scope)){
+      const liveType=mapType(live);
+      const stageMap=stageCycleMap(live)||liveType===35||liveType===135;
+      const repeat=cfgMap>0&&repeatEntry(cfgMap,scope);
+      // Reset once per live map before challenging from a stage-cycle map
+      // (299x/t35 common) or when the client still reports a repeat entry
+      // state. Without this the challenge answers 'mapId:2011 is repeat'
+      // forever and the pending window burns 30s per retry.
+      const needReset=(repeat||stageMap)&&autoVuot.autoEntryResetMap!==live;
+      if(cfgMap>0&&live>0&&needReset){
         const now=Date.now();
         if(now-Number(autoVuot.autoEntryResetAt||0)>=3000){
           const rpc0=W._Ba?._sst?._Cht?.inst;
@@ -1012,6 +1020,7 @@ export function initialize(){
             autoVuot.autoEntryResetAt=now;autoVuot.autoEntryResets=(autoVuot.autoEntryResets||0)+1;
             try{reset=rpc0.rqEtScene(live,1);}catch(_){reset=false;}
           }
+          autoVuot.autoEntryResetMap=reset?live:0;
           gate.scene?.release?.('stage');
           autoVuot.lastReason=reset?'tq_entry_state_reset:'+live+':repeat:'+cfgMap:
             'tq_entry_state_reset_rejected:'+live;
@@ -1238,6 +1247,11 @@ export function initialize(){
       clearStageAuto(qfTick.reason);
       if(insideTQ&&!verifiedInsideTQ(scope)&&
          Date.now()-questFirstExitAt>=15000){
+        // A live wave is still a fight worth finishing; only exit when the
+        // scene is empty (or the caller is truly idle).
+        const mo=W._Ba?._$a?._yo?.ins?.monsters;
+        const aliveNow=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+        if(aliveNow>0){autoVuot.lastReason='quest_first_defer_live_wave';return;}
         questFirstExitAt=Date.now();
         const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('quest_first_defer');
         autoVuot.lastReason=exit?.ok===true?'quest_first_exit_sent':qfTick.reason;
@@ -1266,7 +1280,7 @@ export function initialize(){
       // inside scope confirms the pending entry press. An unverified
       // inside claim (generic boss map misread as TQ) must not confirm
       // or clear the pending press -- that was the 2026-12-26 no-op.
-      if(autoVuot.loop.pendingEntryAt&&verifiedInsideTQ(scope)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();clearEntryPending();clearEntryBackoff();autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;publishManualForce();autoVuot.manualRetryExitFirst=false;autoVuot.manualExit.awaitingSince=0;autoVuot.manualGiveUpReason='';autoVuot.autoEntryResetAt=0;autoVuot.autoEntryResets=0;}
+      if(autoVuot.loop.pendingEntryAt&&verifiedInsideTQ(scope)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();clearEntryPending();clearEntryBackoff();autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;publishManualForce();autoVuot.manualRetryExitFirst=false;autoVuot.manualExit.awaitingSince=0;autoVuot.manualGiveUpReason='';autoVuot.autoEntryResetAt=0;autoVuot.autoEntryResets=0;autoVuot.autoEntryResetMap=0;}
       // Inside a DIFFERENT far ring after a TQ press is rejection,
       // not confirmation. Live 2026-12-26 07:44 this confirmed on
       // Linh Lung inside, cleared manualForce and reset attempts/
@@ -1311,7 +1325,7 @@ export function initialize(){
             :'no_verified_entry');
     }
     if(!verifiedInsideTQ(scope)&&autoVuot.loop.pendingEntryAt&&Date.now()-autoVuot.loop.pendingEntryAt>=30000){
-      clearEntryPending();autoVuot.loop.entryTimeouts++;
+      clearEntryPending();autoVuot.autoEntryResetMap=0;autoVuot.loop.entryTimeouts++;
       // Repeated unconfirmed entries back off exponentially (30s,60s,
       // 120s... cap 300s) instead of pressing into a broken entry loop.
       // A manual overlay click bounds this differently: up to 3 forced
