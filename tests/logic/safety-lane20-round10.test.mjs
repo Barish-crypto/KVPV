@@ -29,7 +29,7 @@ test('round10 ops in central block, unused elsewhere', () => {
   }
 });
 
-test.skip('verdicts: paid sweep/invite-join/feed-enable blocked, disable passes', async () => {
+test('verdicts: guard disabled, round10 ops pass through, coverage sets keep ops', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -38,12 +38,15 @@ test.skip('verdicts: paid sweep/invite-join/feed-enable blocked, disable passes'
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  assert.equal(check('rpc', 'TBhw', [[1]]).reason, 'purchase_rpc_blocked');
-  assert.equal(check('rpc', 'TrkT', [[1]]).reason, 'destructive_rpc_blocked');
-  assert.equal(check('rpc', 'T0zr', [[[0, 1]]]).blocked, true, 'feed enable blocked');
-  assert.equal(check('rpc', 'T0zr', [[[0, 0]]]).blocked, false, 'feed disable passes');
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  assert.ok(api.purchaseRpc.includes('TBhw'));
+  assert.ok(api.destructiveRpc.includes('TrkT'));
+  assert.deepEqual(check('rpc', 'TBhw', [[1]]), { blocked: false, reason: 'guard_disabled' });
+  assert.deepEqual(check('rpc', 'TrkT', [[1]]), { blocked: false, reason: 'guard_disabled' });
+  assert.deepEqual(check('rpc', 'T0zr', [[[0, 1]]]), { blocked: false, reason: 'guard_disabled' });
+  assert.equal(check('rpc', 'T0zr', [[[0, 0]]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'TBhw', [[1]]).blocked, false, 'manual exempt');
+  assert.equal(check('rpc', 'TBhw', [[1]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

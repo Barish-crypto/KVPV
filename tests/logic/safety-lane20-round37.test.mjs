@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('openXl blocked purchase, manual exempt', async () => {
+test('openXl passes through while guard disabled, purchase set keeps op', async () => {
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
   assert.ok(s.includes(`'TmeE'`), 'block missing TmeE');
   globalThis.window = globalThis;
@@ -21,9 +21,10 @@ test.skip('openXl blocked purchase, manual exempt', async () => {
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  assert.equal(check('rpc', 'TmeE', [[1, 2]]).reason, 'purchase_rpc_blocked');
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  assert.ok(api.purchaseRpc.includes('TmeE'));
+  assert.deepEqual(api.checkAuction('rpc', 'TmeE', [[1, 2]]), { blocked: false, reason: 'guard_disabled' });
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'TmeE', [[1, 2]]).blocked, false, 'manual exempt');
+  assert.equal(api.checkAuction('rpc', 'TmeE', [[1, 2]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

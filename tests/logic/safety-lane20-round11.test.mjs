@@ -30,7 +30,7 @@ test('round11 ops in central block, unused elsewhere', () => {
   }
 });
 
-test.skip('verdicts: guild/team destructive blocked, copper inspire passes', async () => {
+test('verdicts: guard disabled, round11 ops pass through, coverage sets keep ops', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -39,13 +39,17 @@ test.skip('verdicts: guild/team destructive blocked, copper inspire passes', asy
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  for (const op of DESTRUCTIVE)
-    assert.equal(check('rpc', op, [[1]]).reason, 'destructive_rpc_blocked', op);
-  assert.equal(check('rpc', 'TWvx', [[1]]).reason, 'purchase_rpc_blocked');
-  assert.equal(check('rpc', 'Typu', [[[1]]]).blocked, true, 'ingot inspire blocked');
-  assert.equal(check('rpc', 'Typu', [[[0]]]).blocked, false, 'copper inspire passes');
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  for (const op of DESTRUCTIVE) {
+    assert.ok(api.destructiveRpc.includes(op), `destructive set missing ${op}`);
+    assert.deepEqual(check('rpc', op, [[1]]), { blocked: false, reason: 'guard_disabled' }, op);
+  }
+  assert.ok(api.purchaseRpc.includes('TWvx'));
+  assert.deepEqual(check('rpc', 'TWvx', [[1]]), { blocked: false, reason: 'guard_disabled' });
+  assert.deepEqual(check('rpc', 'Typu', [[[1]]]), { blocked: false, reason: 'guard_disabled' });
+  assert.equal(check('rpc', 'Typu', [[[0]]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'Tqjp').blocked, false, 'manual exempt');
+  assert.equal(check('rpc', 'Tqjp').blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

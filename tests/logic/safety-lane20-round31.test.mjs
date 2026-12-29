@@ -12,7 +12,11 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('purchase manual window 8s, auction 15s', async () => {
+test('guard disabled: manual window pins stay in source, verdicts always pass through', async () => {
+  const fs = await import('node:fs');
+  const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
+  assert.match(s, /now-last<\(auctionKind\?15000:8000\)/, 'manual window pin intact in dead code');
+  assert.match(s, /const manual=lastTrusted&&nowMs>=lastTrusted&&nowMs-lastTrusted<8000;/);
   globalThis.window = globalThis;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/02-scene.mjs')).href + '?round31=1');
@@ -22,9 +26,9 @@ test.skip('purchase manual window 8s, auction 15s', async () => {
   });
   const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now() - 10000;
-  assert.equal(check('rpc', 'Tocg', [[1]]).blocked, true, 'purchase blocked at 10s');
-  assert.equal(check('rpc', 'Tqju', [[1]]).blocked, false, 'auction exempt at 10s');
+  assert.deepEqual(check('rpc', 'Tocg', [[1]]), { blocked: false, reason: 'guard_disabled' });
+  assert.deepEqual(check('rpc', 'Tqju', [[1]]), { blocked: false, reason: 'guard_disabled' });
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now() - 2000;
-  assert.equal(check('rpc', 'Tocg', [[1]]).blocked, false, 'purchase exempt at 2s');
+  assert.equal(check('rpc', 'Tocg', [[1]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

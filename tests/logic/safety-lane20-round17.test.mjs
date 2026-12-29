@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('xj drop halts via getMoneyById fallback when curXjNum path absent', async () => {
+test('spend watchdog disabled: xj drop never halts, no spendWatch verdict', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -29,12 +29,14 @@ test.skip('xj drop halts via getMoneyById fallback when curXjNum path absent', a
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
   const api = globalThis.KVPV_NO_TOUCH_SCENE;
-  api.checkSpend();
-  assert.equal(api.status().spendWatch?.xjSeen, true, 'xj source seen via fallback');
-  assert.equal(api.status().spendWatch?.ingotSeen, true);
+  assert.deepEqual(api.checkSpend(), { ok: true, disabled: true });
+  assert.equal(api.status().spendWatch?.xjSeen, undefined, 'watchdog disabled, no source seen');
   xj = 400;
-  const halt = api.checkSpend();
-  assert.equal(halt?.currency, 'xj', 'unexplained xj drop halts');
-  assert.equal(globalThis.__KVPV_SPEND_HALTED, true);
-  assert.equal(globalThis.__KVPV_UNIVERSAL_HALTED, true);
+  assert.deepEqual(api.checkSpend(), { ok: true, disabled: true });
+  assert.equal(globalThis.__KVPV_SPEND_HALTED, false);
+  assert.equal(globalThis.__KVPV_UNIVERSAL_HALTED, false);
+  // The fallback source (getMoneyById 94150001) still exists in source
+  // behind the disabled early return.
+  assert.match(await (await import('node:fs/promises')).readFile(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8'),
+    /getMoneyById\?\.\(94150001\)|getMoneyById\(94150001\)/);
 });

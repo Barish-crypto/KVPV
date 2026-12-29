@@ -55,7 +55,7 @@ test('round2 spend/cash/gamble RPCs in central block; destructive smelt set sepa
 });
 
 let seq = 0;
-test.skip('verdicts: round2 ops blocked, xunbao single draw passes, multi-draw blocked', async () => {
+test('verdicts: guard disabled, round2 ops pass through, coverage sets keep ops', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -64,18 +64,22 @@ test.skip('verdicts: round2 ops blocked, xunbao single draw passes, multi-draw b
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  for (const op of ROUND2_PURCHASE)
-    assert.equal(check('rpc', op).reason, 'purchase_rpc_blocked', op);
-  for (const op of DESTRUCTIVE)
-    assert.equal(check('rpc', op).reason, 'destructive_rpc_blocked', op);
-  assert.equal(check('rpc', 'TWeX', [[4, 0, false]]).blocked, false, 'single xunbao draw passes');
-  assert.equal(check('rpc', 'TWeX', [[4, 1, false]]).reason, 'multi_draw_blocked', '10x draw blocked');
-  assert.equal(check('rpc', 'TWeX', [[4, 2, false]]).reason, 'multi_draw_blocked', '50x draw blocked');
-  assert.equal(check('rpc', 'TWeX').blocked, false, 'missing args fail open only for xunbao shape');
-  // Trusted manual input still exempts everything.
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  for (const op of ROUND2_PURCHASE) {
+    assert.ok(api.purchaseRpc.includes(op), `purchase set missing ${op}`);
+    assert.deepEqual(check('rpc', op), { blocked: false, reason: 'guard_disabled' }, op);
+  }
+  for (const op of DESTRUCTIVE) {
+    assert.ok(api.destructiveRpc.includes(op), `destructive set missing ${op}`);
+    assert.deepEqual(check('rpc', op), { blocked: false, reason: 'guard_disabled' }, op);
+  }
+  assert.deepEqual(check('rpc', 'TWeX', [[4, 0, false]]), { blocked: false, reason: 'guard_disabled' });
+  assert.deepEqual(check('rpc', 'TWeX', [[4, 1, false]]), { blocked: false, reason: 'guard_disabled' });
+  assert.deepEqual(check('rpc', 'TWeX', [[4, 2, false]]), { blocked: false, reason: 'guard_disabled' });
+  // Trusted manual input also passes (same disabled verdict).
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'TuKu').blocked, false, 'manual cash action exempt');
-  assert.equal(check('rpc', 'TMbF').blocked, false, 'manual smelt exempt');
+  assert.equal(check('rpc', 'TuKu').blocked, false);
+  assert.equal(check('rpc', 'TMbF').blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

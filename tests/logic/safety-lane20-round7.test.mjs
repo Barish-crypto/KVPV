@@ -32,7 +32,7 @@ test('round7 ops in central block, unused elsewhere', () => {
   }
 });
 
-test.skip('verdicts: destructive blocked, safe direction passes, manual exempt', async () => {
+test('verdicts: guard disabled, round7 ops pass through', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -41,16 +41,14 @@ test.skip('verdicts: destructive blocked, safe direction passes, manual exempt',
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  assert.equal(check('rpc', 'TBws', [[1]]).reason, 'destructive_rpc_blocked');
-  assert.equal(check('rpc', 'TyFr').reason, 'destructive_rpc_blocked');
-  assert.equal(check('rpc', 'TqKF', [[true]]).blocked, true, 'enable auto-transform-by-gold blocked');
-  assert.equal(check('rpc', 'TqKF', [[false]]).blocked, false, 'disabling passes');
-  assert.equal(check('rpc', 'TocY', [[[0, 1]]]).blocked, true, 'auto-resolve flag blocked');
-  assert.equal(check('rpc', 'TocY', [[[1, 2]]]).blocked, false, 'non-auto flags pass');
-  assert.equal(check('rpc', 'TMbc', [[0]]).blocked, true, 'KNB deposit blocked');
-  assert.equal(check('rpc', 'TMbc', [[1]]).blocked, false, 'withdraw passes');
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  assert.ok(api.destructiveRpc.includes('TBws'));
+  assert.ok(api.destructiveRpc.includes('TyFr'));
+  for (const [op, args] of [['TBws', [[1]]], ['TyFr', []], ['TqKF', [[true]]],
+    ['TocY', [[[0, 1]]]], ['TMbc', [[0]]], ['TMbc', [[1]]], ['TqKF', [[false]]]])
+    assert.deepEqual(check('rpc', op, args), { blocked: false, reason: 'guard_disabled' }, op);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'TqKF', [[true]]).blocked, false, 'manual exempt');
+  assert.equal(check('rpc', 'TqKF', [[true]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

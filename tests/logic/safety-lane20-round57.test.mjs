@@ -9,7 +9,10 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('future trusted input does not exempt', async () => {
+test('future trusted input: guard disabled passes through, future-timestamp pin stays', async () => {
+  const fs = await import('node:fs');
+  const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
+  assert.match(s, /const manual=lastTrusted&&nowMs>=lastTrusted&&nowMs-lastTrusted<8000;/);
   globalThis.window = globalThis;
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/02-scene.mjs')).href + '?round57=1');
   mod.initialize();
@@ -19,6 +22,6 @@ test.skip('future trusted input does not exempt', async () => {
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now() + 3600000;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
   const v = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction('rpc', 'Tzbh', [[]]);
-  assert.equal(v.blocked, true, JSON.stringify(v));
+  assert.deepEqual(v, { blocked: false, reason: 'guard_disabled' });
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

@@ -28,7 +28,7 @@ test('trusted-input setter requires isTrusted, excludes self-click', () => {
   }
 });
 
-test.skip('round19 identity ops blocked, manual exempt', async () => {
+test('round19 identity ops pass through while guard disabled, destructive set keeps ops', async () => {
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
   for (const op of OPS) assert.ok(s.includes(`'${op}'`), `block missing ${op}`);
   globalThis.window = globalThis;
@@ -39,10 +39,13 @@ test.skip('round19 identity ops blocked, manual exempt', async () => {
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  for (const op of OPS)
-    assert.equal(check('rpc', op, [[1]]).reason, 'destructive_rpc_blocked', op);
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  for (const op of OPS) {
+    assert.ok(api.destructiveRpc.includes(op), `destructive set missing ${op}`);
+    assert.deepEqual(check('rpc', op, [[1]]), { blocked: false, reason: 'guard_disabled' }, op);
+  }
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'TyQi', [[1]]).blocked, false, 'manual exempt');
+  assert.equal(check('rpc', 'TyQi', [[1]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

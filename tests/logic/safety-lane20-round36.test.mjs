@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('lockXl unlock blocked, lock passes', async () => {
+test('lockXl passes through while guard disabled, op stays in arg-guarded set', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -20,9 +20,9 @@ test.skip('lockXl unlock blocked, lock passes', async () => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
   const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  assert.equal(check('rpc', 'TzAb', [[false, 1, 2]]).blocked, true, 'unlock blocked');
-  assert.equal(check('rpc', 'TzAb', [[true, 1, 2]]).blocked, false, 'lock passes');
+  assert.deepEqual(check('rpc', 'TzAb', [[false, 1, 2]]), { blocked: false, reason: 'guard_disabled' });
+  assert.equal(check('rpc', 'TzAb', [[true, 1, 2]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'TzAb', [[false, 1, 2]]).blocked, false, 'manual exempt');
+  assert.equal(check('rpc', 'TzAb', [[false, 1, 2]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

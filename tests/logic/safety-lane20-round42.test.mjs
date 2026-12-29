@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('smelt filter drops empty uid', async () => {
+test('smelt filter disabled: empty uid rows are kept too', async () => {
   globalThis.window = globalThis;
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?round42=1');
   mod.initialize?.();
@@ -18,5 +18,5 @@ test.skip('smelt filter drops empty uid', async () => {
     [501000, 1, 0],
     [501000, 1, 'u1'],
   ]);
-  assert.deepEqual(kept.map(r => r[2]), ['u1']);
+  assert.deepEqual(kept.map(r => r[2]), ['', 0, 'u1']);
 });

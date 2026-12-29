@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('smelt filter keeps fireworks matches, passes normal row', async () => {
+test('smelt filter disabled: fireworks matches also kept in bag list', async () => {
   globalThis.window = globalThis;
   globalThis._et = { getNameById: id => (id === 501000 ? 'Que diem phao hoa' : 'Trang bi thuong') };
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?round24=1');
@@ -20,5 +20,5 @@ test.skip('smelt filter keeps fireworks matches, passes normal row', async () =>
   const guard = globalThis.KVPV_SMELT_GUARD;
   assert.ok(guard, 'guard installed');
   const kept = guard.filter([[501000, 1, 'u-fire'], [502000, 1, 'u-normal']]);
-  assert.deepEqual(kept.map(r => r[2]), ['u-normal'], 'fireworks kept in bag');
+  assert.deepEqual(kept.map(r => r[2]), ['u-fire', 'u-normal'], 'guard disabled: filter keeps every row');
 });

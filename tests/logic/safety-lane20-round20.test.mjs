@@ -15,7 +15,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('guardHealth reflects wrap + spend sources', async () => {
+test('guardHealth with guard disabled: only coverage sizes contribute', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -34,5 +34,7 @@ test.skip('guardHealth reflects wrap + spend sources', async () => {
   const st = api.status();
   assert.ok(st.guardSizes.purchase >= 51);
   assert.ok(st.guardSizes.destructive >= 65);
-  assert.equal(st.guardHealth, 100, 'wrap + both sources + sizes = full health');
+  assert.equal(st.installed.auctionRpc, false, 'net send unwrapped while guard disabled');
+  assert.equal(st.spendWatch, undefined, 'spend sources not watched while disabled');
+  assert.equal(st.guardHealth, 20, 'only coverage-size term contributes (20)');
 });

@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('far-future panel lock does not exempt auction', async () => {
+test('far-future panel lock: guard disabled passes through, 600s read cap pin stays', async () => {
   globalThis.window = globalThis;
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/02-scene.mjs')).href + '?round58=1');
   mod.initialize();
@@ -20,7 +20,7 @@ test.skip('far-future panel lock does not exempt auction', async () => {
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = Date.now() + 3600000;
   const v = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction('panel', 903, []);
-  assert.equal(v.blocked, true, JSON.stringify(v));
+  assert.deepEqual(v, { blocked: false, reason: 'guard_disabled' });
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
   assert.match(s, /uiUntil-now<=600000/);
   globalThis.__KVPV_USER_UI_UNTIL = 0;

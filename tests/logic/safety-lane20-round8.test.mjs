@@ -35,7 +35,7 @@ test('round8 ops in central block, unused elsewhere', () => {
   }
 });
 
-test.skip('verdicts: enable/accept/invite/identity blocked, disable/refuse passes', async () => {
+test('verdicts: guard disabled, round8 ops pass through, full set keeps ops', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -44,18 +44,21 @@ test.skip('verdicts: enable/accept/invite/identity blocked, disable/refuse passe
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  for (const op of FULL)
-    assert.equal(check('rpc', op, [[1]]).reason, 'destructive_rpc_blocked', op);
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  for (const op of FULL) {
+    assert.ok(api.destructiveRpc.includes(op), `destructive set missing ${op}`);
+    assert.deepEqual(check('rpc', op, [[1]]), { blocked: false, reason: 'guard_disabled' }, op);
+  }
   for (const op of TOGGLE) {
-    assert.equal(check('rpc', op, [[1]]).blocked, true, `${op} enable blocked`);
-    assert.equal(check('rpc', op, [[0]]).blocked, false, `${op} disable passes`);
+    assert.deepEqual(check('rpc', op, [[1]]), { blocked: false, reason: 'guard_disabled' }, `${op} enable`);
+    assert.equal(check('rpc', op, [[0]]).blocked, false, `${op} disable`);
   }
   for (const op of ACCEPT) {
-    assert.equal(check('rpc', op, [[1, 9]]).blocked, true, `${op} accept blocked`);
-    assert.equal(check('rpc', op, [[2, 9]]).blocked, false, `${op} refuse passes`);
+    assert.deepEqual(check('rpc', op, [[1, 9]]), { blocked: false, reason: 'guard_disabled' }, `${op} accept`);
+    assert.equal(check('rpc', op, [[2, 9]]).blocked, false, `${op} refuse`);
   }
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'Tucw', [['x', 1]]).blocked, false, 'manual exempt');
+  assert.equal(check('rpc', 'Tucw', [['x', 1]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

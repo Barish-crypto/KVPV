@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('empty actor transient does not latch false spend halt', async () => {
+test('spend watchdog disabled: empty actor or real drop never latches halt', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -30,12 +30,13 @@ test.skip('empty actor transient does not latch false spend halt', async () => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
   const api = globalThis.KVPV_NO_TOUCH_SCENE;
-  api.checkSpend();
+  assert.deepEqual(api.checkSpend(), { ok: true, disabled: true });
   actor = ''; ingot = 0;
-  assert.equal(api.checkSpend(), null, 'no actor, no verdict');
-  assert.equal(globalThis.__KVPV_SPEND_HALTED, false, 'no false latch');
+  assert.deepEqual(api.checkSpend(), { ok: true, disabled: true });
+  assert.equal(globalThis.__KVPV_SPEND_HALTED, false);
   actor = '999'; ingot = 1000;
-  assert.equal(api.checkSpend(), null, 'actor back, baseline intact');
+  assert.deepEqual(api.checkSpend(), { ok: true, disabled: true });
   ingot = 900;
-  assert.equal(api.checkSpend()?.currency, 'ingot', 'real drop still halts');
+  assert.deepEqual(api.checkSpend(), { ok: true, disabled: true });
+  assert.equal(globalThis.__KVPV_SPEND_HALTED, false, 'real drop does not halt while disabled');
 });

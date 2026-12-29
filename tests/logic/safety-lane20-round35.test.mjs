@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('status spendHalted explicit', async () => {
+test('status spendHalted explicit', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_SPEND_HALTED = true;
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/02-scene.mjs')).href + '?round35=1');
@@ -18,6 +18,9 @@ test.skip('status spendHalted explicit', async () => {
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
+  // Guard disabled: initialize clears any stale halt flag/persisted latch.
+  assert.equal(globalThis.KVPV_NO_TOUCH_SCENE.status().spendHalted, false);
+  globalThis.__KVPV_SPEND_HALTED = true;
   assert.equal(globalThis.KVPV_NO_TOUCH_SCENE.status().spendHalted, true);
   globalThis.__KVPV_SPEND_HALTED = false;
   assert.equal(globalThis.KVPV_NO_TOUCH_SCENE.status().spendHalted, false);

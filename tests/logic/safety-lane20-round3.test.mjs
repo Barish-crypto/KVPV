@@ -27,7 +27,7 @@ test('round3 gift-out/social-destructive RPCs in destructive set, unused elsewhe
   }
 });
 
-test.skip('verdicts: round3 ops blocked, manual exempt', async () => {
+test('verdicts: guard disabled, round3 ops pass through, destructive set keeps ops', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -36,10 +36,13 @@ test.skip('verdicts: round3 ops blocked, manual exempt', async () => {
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  for (const op of ROUND3)
-    assert.equal(check('rpc', op).reason, 'destructive_rpc_blocked', op);
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  for (const op of ROUND3) {
+    assert.ok(api.destructiveRpc.includes(op), `destructive set missing ${op}`);
+    assert.deepEqual(check('rpc', op), { blocked: false, reason: 'guard_disabled' }, op);
+  }
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'T0JJ').blocked, false, 'manual quit exempt');
+  assert.equal(check('rpc', 'T0JJ').blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

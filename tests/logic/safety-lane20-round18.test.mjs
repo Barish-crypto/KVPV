@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('panel-lock exempts auction only, not purchase/destructive', async () => {
+test('guard disabled: panel-lock and trusted click both leave verdicts pass-through', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = Date.now() + 600000;
@@ -24,12 +24,12 @@ test.skip('panel-lock exempts auction only, not purchase/destructive', async () 
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
   const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  assert.equal(check('panel', 903).blocked, false, 'auction panel manual');
-  assert.equal(check('rpc', 'Tqju', [[1]]).blocked, false, 'auction rpc manual');
-  assert.equal(check('rpc', 'TBhw', [[1]]).blocked, true, 'purchase still blocked under panel-lock');
-  assert.equal(check('rpc', 'TbuS', [[1, 2]]).blocked, true, 'destructive still blocked under panel-lock');
+  assert.deepEqual(check('panel', 903), { blocked: false, reason: 'guard_disabled' });
+  assert.deepEqual(check('rpc', 'Tqju', [[1]]), { blocked: false, reason: 'guard_disabled' });
+  assert.deepEqual(check('rpc', 'TBhw', [[1]]), { blocked: false, reason: 'guard_disabled' });
+  assert.deepEqual(check('rpc', 'TbuS', [[1, 2]]), { blocked: false, reason: 'guard_disabled' });
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'TBhw', [[1]]).blocked, false, 'trusted click exempts purchase');
+  assert.equal(check('rpc', 'TBhw', [[1]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
 });

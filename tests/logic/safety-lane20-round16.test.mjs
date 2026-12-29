@@ -76,16 +76,19 @@ test('22: large positive figure in agree label never auto-agrees', async () => {
   assert.equal(r.clicks, 1, 'small countdown still agrees');
 });
 
-test.skip('verdicts: ad-reward blocked, manual exempt', async () => {
+test('verdicts: guard disabled, ad-reward ops pass through', async () => {
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/02-scene.mjs')).href + '?round16=1');
   mod.initialize();
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  for (const op of OPS)
-    assert.equal(check('rpc', op, [[1]]).blocked, true, op);
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  for (const op of OPS) {
+    assert.ok(api.purchaseRpc.includes(op), `purchase set missing ${op}`);
+    assert.deepEqual(check('rpc', op, [[1]]), { blocked: false, reason: 'guard_disabled' }, op);
+  }
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'Ttzd').blocked, false, 'manual exempt');
+  assert.equal(check('rpc', 'Ttzd').blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.setTimeout = realSetTimeout;
 });

@@ -35,7 +35,7 @@ test('round9 speech/report ops blocked, unused elsewhere', () => {
   assert.match(pop, /id===675&&S\.disconnectAuto!==true/);
 });
 
-test.skip('verdicts: chat/report/GM blocked, manual exempt', async () => {
+test('verdicts: guard disabled, round9 ops pass through, destructive set keeps ops', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -44,10 +44,13 @@ test.skip('verdicts: chat/report/GM blocked, manual exempt', async () => {
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  for (const op of OPS)
-    assert.equal(check('rpc', op, [[1, 'hi']]).reason, 'destructive_rpc_blocked', op);
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  for (const op of OPS) {
+    assert.ok(api.destructiveRpc.includes(op), `destructive set missing ${op}`);
+    assert.deepEqual(check('rpc', op, [[1, 'hi']]), { blocked: false, reason: 'guard_disabled' }, op);
+  }
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'TyQW', [[1, 'hi']]).blocked, false, 'Abigail typing exempt');
+  assert.equal(check('rpc', 'TyQW', [[1, 'hi']]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

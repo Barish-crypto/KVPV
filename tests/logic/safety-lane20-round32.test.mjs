@@ -11,12 +11,14 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('smelt filter drops currency rows, passes normal', async () => {
+test('smelt filter disabled: currency rows are kept like any other row', async () => {
   globalThis.window = globalThis;
   globalThis._et = { getNameById: () => 'Trang bi' };
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?round32=1');
   mod.initialize?.();
   const guard = globalThis.KVPV_SMELT_GUARD;
-  const kept = guard.filter([[90140001, 1, 'u-knb'], [94150001, 1, 'u-xj'], [502000, 1, 'u-normal']]);
-  assert.deepEqual(kept.map(r => r[2]), ['u-normal']);
+  const rows = [[90140001, 1, 'u-knb'], [94150001, 1, 'u-xj'], [502000, 1, 'u-normal']];
+  const kept = guard.filter(rows);
+  assert.deepEqual(kept.map(r => r[2]), ['u-knb', 'u-xj', 'u-normal']);
+  assert.deepEqual(kept, rows);
 });

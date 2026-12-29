@@ -16,7 +16,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('blocked sends counted by reason in status', async () => {
+test('guard disabled: sends pass through unwrapped, coverage sizes still exposed', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -29,18 +29,16 @@ test.skip('blocked sends counted by reason in status', async () => {
   });
   const api = globalThis.KVPV_NO_TOUCH_SCENE;
   api.install();
-  assert.equal(api.status().installed.auctionRpc, true, 'net send wrapped');
-  globalThis._v.ins.send('TBhw', [1]); // purchase
-  globalThis._v.ins.send('TbuS', [[1, 2]]); // destructive
-  globalThis._v.ins.send('Tbah', [9, 1]); // marriage arg-guard
-  globalThis._v.ins.send('Tbah', [9, 2]); // refuse passes
-  assert.deepEqual(sent, ['Tbah'], 'only refuse reached native send');
+  assert.equal(api.status().installed.auctionRpc, false, 'net send left unwrapped (guard disabled)');
+  globalThis._v.ins.send('TBhw', [1]);
+  globalThis._v.ins.send('TbuS', [[1, 2]]);
+  globalThis._v.ins.send('Tbah', [9, 1]);
+  globalThis._v.ins.send('Tbah', [9, 2]);
+  assert.deepEqual(sent, ['TBhw', 'TbuS', 'Tbah', 'Tbah'], 'every send reaches native send');
   const st = api.status();
-  assert.equal(st.blockedByReason?.purchase_rpc_blocked, 1);
-  assert.equal(st.blockedByReason?.destructive_rpc_blocked, 1);
-  assert.equal(st.blockedByReason?.marriage_agree_blocked, 1);
-  assert.ok(st.lastBlockedAt > 0, 'lastBlockedAt recorded');
   assert.ok(st.guardSizes?.purchase >= 40, 'purchase set size exposed');
   assert.ok(st.guardSizes?.destructive >= 60, 'destructive set size exposed');
   assert.equal(st.guardSizes?.auction, 3);
+  assert.equal(st.blockedByReason, undefined, 'no blocks counted while guard disabled');
+  assert.deepEqual(api.checkAuction('rpc', 'TBhw', [[1]]), { blocked: false, reason: 'guard_disabled' });
 });

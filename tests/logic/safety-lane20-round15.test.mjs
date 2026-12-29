@@ -27,7 +27,7 @@ test('round15 ops in central block, unused elsewhere', () => {
   }
 });
 
-test.skip('verdicts: gamble blocked, manual exempt, event guess open', async () => {
+test('verdicts: guard disabled, round15 ops pass through, purchase set keeps ops', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
@@ -36,11 +36,14 @@ test.skip('verdicts: gamble blocked, manual exempt, event guess open', async () 
   test.after(() => {
     if (globalThis.__KVPV_NO_TOUCH_TIMER != null) clearInterval(globalThis.__KVPV_NO_TOUCH_TIMER);
   });
-  const check = globalThis.KVPV_NO_TOUCH_SCENE.checkAuction;
-  for (const op of OPS)
-    assert.equal(check('rpc', op, [[1]]).reason, 'purchase_rpc_blocked', op);
-  assert.equal(check('rpc', 'TuNj', [[1]]).blocked, false, 'event guess stays open');
+  const api = globalThis.KVPV_NO_TOUCH_SCENE;
+  const check = api.checkAuction;
+  for (const op of OPS) {
+    assert.ok(api.purchaseRpc.includes(op), `purchase set missing ${op}`);
+    assert.deepEqual(check('rpc', op, [[1]]), { blocked: false, reason: 'guard_disabled' }, op);
+  }
+  assert.equal(check('rpc', 'TuNj', [[1]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = Date.now();
-  assert.equal(check('rpc', 'Tbat', [[1]]).blocked, false, 'manual exempt');
+  assert.equal(check('rpc', 'Tbat', [[1]]).blocked, false);
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
 });

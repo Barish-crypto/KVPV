@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test.skip('smelt guard: stacked/empty/duplicate rows never pass, normal row does', async () => {
+test('smelt guard disabled: filter keeps every row as a copy and counts stats', async () => {
   globalThis.window = globalThis;
   delete globalThis.KVPV_DAILY;
   delete globalThis.KVPV_SMELT_GUARD_CONFIG;
@@ -21,12 +21,16 @@ test.skip('smelt guard: stacked/empty/duplicate rows never pass, normal row does
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?round5=1');
   mod.initialize();
   const guard = globalThis.KVPV_SMELT_GUARD;
-  // id 501000: stage 5, star 0 by id arithmetic.
-  assert.equal(guard.filter([[501000, 1, 'u1']]).length, 1, 'normal row passes');
-  assert.equal(guard.filter([[501000, 3, 'u2']]).length, 0, 'stacked row kept');
-  assert.equal(guard.filter([[501000, 0, 'u3']]).length, 0, 'empty stack kept');
-  assert.equal(guard.filter([[501000, -1, 'u4']]).length, 0, 'negative count kept');
+  const before = guard.stats();
+  const rows = [[501000, 1, 'u1'], [501000, 3, 'u2'], [501000, 0, 'u3'], [501000, -1, 'u4']];
+  const kept = guard.filter(rows);
+  assert.deepEqual(kept, rows, 'all rows kept while guard disabled');
+  assert.notEqual(kept, rows, 'returns a copy, not the caller array');
   const dup = guard.filter([[501000, 1, 'u5'], [501000, 1, 'u5'], [501000, 1, 'u6']]);
-  assert.deepEqual(dup.map(r => r[2]), ['u5', 'u6'], 'duplicate uid deduped');
-  assert.equal(guard.filter([[1401000, 1, 'u7']]).length, 1, 'stage 14 smelts (Abigail 2026-12-26)');
+  assert.deepEqual(dup.map(r => r[2]), ['u5', 'u5', 'u6'], 'duplicates not deduped while guard disabled');
+  assert.equal(guard.filter([[1401000, 1, 'u7']]).length, 1);
+  const after = guard.stats();
+  assert.equal(after.filterCalls - before.filterCalls, 3);
+  assert.equal(after.kept - before.kept, rows.length + 3 + 1);
+  assert.equal(after.dropped, before.dropped, 'nothing dropped');
 });
