@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Vào và điều khiển phiên Kiếm Khiếu. KVPV_KIEM_KHIEU.
  * Model _T_t._k_t, rpc _T_t._O3n. Cửa sổ lấy từ getSceneState1, trong map khi scene type 84.
- * Sự kiện lớn (priority 4, rank 5): đăng ký/vào thẳng từ far-ring train, không chờ daily rảnh/map thường/hết nhiệm vụ/rời đội/HitRun/lease. Chỉ nhường manual-off, chết, user UI và spend halt.
+ * Sự kiện lớn (priority 4, rank 5): đăng ký/vào thẳng từ far-ring train, không chờ daily rảnh/map thường/hết nhiệm vụ/rời đội/combat owner/lease. Chỉ nhường manual-off, chết, user UI và spend halt.
  * Mỗi cửa sổ server một lần, ghi localStorage kvpv.kiem-khieu.v1.<actor>. Đánh trong map nằm ở đoạn 71-kiem-khieu-basic trong 07-skill-system.js.
  */
 // Kiếm Khiêu event/window registration and entry flow; scene-84 combo/movement lives in 71-kiem-khieu-basic.mjs.
@@ -97,7 +97,7 @@ __esmLocal4=idle;
 
  // Big timed event (Abigail live 2026-12-20 20:02: train tab stayed in
  // Thien Quan, never registered, window lost): registration/entry must not
- // wait for daily idle/common scene/no mission/no team/HitRun/lease.
+ // wait for daily idle/common scene/no mission/no team/combat owner/lease.
  // Safety stays: manual entry policy, dead, user UI (tick), spend halt
  // (own()). idle() still gates the champion keep-out request only.
  function entryGate(){return W.KVPV_ENTRY_POLICY?.manual!==true;}

@@ -100,7 +100,7 @@ __esmLocal1=clock;
     const id=W._Ba?._rJ?._O$?.ins?.actorId;
     return (id===actor||String(id??'')===actor)&&!W.__KVPV_UNIVERSAL_HALTED;})),"owned");
 
-  // One HITRUN probe shape for reserve/tick/status: lite first, full fallback,
+  // One combat owner probe shape for reserve/tick/status: lite first, full fallback,
   // getter resolved once instead of twice per check.
   function bossRunning(){const h=null;return (h?.statusLite?.()??h?.status?.(false))?.running;}
 

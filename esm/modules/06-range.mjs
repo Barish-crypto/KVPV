@@ -192,7 +192,7 @@ __esmLocal10=__captureESMMethod(this,"enable","init");
 enabled=!!v&&!stopped;try{if(pos && pos===__getKVPV0()){if(enabled)pos.enable(false);else if(wasPositionEnabled)pos.enable(true);}}catch(e){lastError=String(e);}return status(false);}};
   try{
     // The old Position hook deliberately forces the actor closer than cfg radius.
-    // Disable ONLY that feature; keep the HitRun controller untouched.
+    // Disable ONLY that feature; keep the combat owner controller untouched.
     pos?.enable?.(false);
     const token=W.KVPV_HOOK_CHAIN?.install?.(P,'isValidRange','06-range',hooked);
     if(token)chainInstalled=true;

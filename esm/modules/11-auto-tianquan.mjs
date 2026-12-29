@@ -251,14 +251,14 @@ export function initialize(){
     if(sceneReason){
       // Live 2026-12-26 07:32: click 3/3, overlay thoáng scene_busy,
       // then force off att 0 exit 0. stageGate collapsed every holder
-      // (HitRun farm/boss, daily job, reserved lease, event
+      // (combat owner farm/boss, daily job, reserved lease, event
       // reservation) into bare scene_busy, and a manual rank-1 order
       // waited behind lower-rank farm combat until its 120s window
       // expired silently. Manual entry preempts lower-rank holders;
       // event reservations and another stage owner still block, with
       // the holder named in the reason.
       const manualEntry=Date.now()<autoVuot.manualForceUntil;
-      const preemptible=/^(HitRun active|daily job |reserved by (?!stage\/))/.test(String(sceneReason));
+      const preemptible=/^(daily job |reserved by (?!stage\/))/.test(String(sceneReason));
       if(manualEntry&&preemptible){
         autoVuot.manualScenePreempt=String(sceneReason);
         return {m,scene:null};

@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "2e1e58083d66",
+  "buildId": "0fefd8d8fc35",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "4e9255eeceeeb8aae4cbe7371c4295503ab9838cfc968f2ac19c9c98a78d38e7",
+  "sha256": "7e98139dd69c38aea37280b616b30b9e461908d45773c22333b9e430451c8e0c",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "2c1281a19a5e",
-    "sha256": "7032d85c9843d712f11cce03f070c299b3390c75920096db3cc0468b3728d80f"
+    "buildId": "a58159a5adea",
+    "sha256": "14230d23db86c4414e12d84606bd8e96ae7d8de7cc50f4c5ded50caebe149633"
   },
   "rustCore": {
     "abi": 1,
@@ -37,7 +37,6 @@
     "03-timeline.js",
     "05-event-manager.js",
     "06-range.js",
-    "07-tuyet-hoc.js",
     "08-range-evidence.js",
     "09-boss-unified.js",
     "09-combat-engine.js",
@@ -161,7 +160,6 @@
     "43-context-brain.js",
     "49-adventure.js",
     "99-z-pb-boss-daily.js",
-    "07-tuyet-hoc.js",
     "09-modes.js",
     "16-phu-van-th.js",
     "72-desktop-control.js",
@@ -229,7 +227,6 @@
     "49-adventure.js",
     "62-resume-stage.js",
     "99-z-pb-boss-daily.js",
-    "07-tuyet-hoc.js",
     "09-modes.js",
     "09-combat-engine.js",
     "09-range-keeper310.js",

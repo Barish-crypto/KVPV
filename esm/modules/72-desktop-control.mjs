@@ -542,7 +542,7 @@ __esmLocal10=receive;
     }
     if(missing()){installRetryAt.set(file,Date.now()+5000);pendingModules.push(file);continue;}
     installRetryAt.delete(file);
-    // One module refusing to start (e.g. HitRun requires a selected boss) must
+    // One module refusing to start (e.g. combat owner requires a selected boss) must
     // not abort the whole dashboard profile apply or block later modules.
     let startFailed=false;
     for(let index=0;index<apis.length;index++){

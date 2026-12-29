@@ -165,7 +165,6 @@ export function initialize(){
 
     towerDeadlineMs:30000, towerWarnBeforeMs:5000,
 
-    autoRepairHitRunPolling:true, pollingRepairCooldownMs:30000,
 
     errorThreshold:3, errorCooldownMs:120000, maxHistory:100,
 
@@ -363,28 +362,7 @@ __esmLocal11=eventScan;
 
   function combatScan(t){
 
-    const hit=null;
-
-    const poll=null;
-
-    state.combat={running:hit?.running===true,phase:hit?.phase||'off',
-
-      pollEnabled:poll?.enabled??null,repairEligible:false};
-
-    if(!C.autoRepairHitRunPolling||!poll||poll.enabled!==true ||poll.timerActive!==false||
-
-       W.KVPV?.combat?.config?.autoArm===false||t-state.startedAt<C.pollingRepairCooldownMs||
-
-       t-state.lastRepairAt<C.pollingRepairCooldownMs)return;
-
-    if(typeof null?.repairPolling!=='function')return;
-
-    state.combat.repairEligible=true;
-
-    // Existing native helper only repairs a LOST interval, and does not re-arm a Boss attempt.
-
-    state.lastRepairAt=t;
-
+    state.combat={running:false,phase:'off',pollEnabled:null,repairEligible:false};
 
   }
 __esmLocal18=combatScan;
@@ -580,12 +558,12 @@ __esmLocal29=start;
 
   start();
 
-  console.info(TAG,'Loaded: read-only schedule and tower monitor + guarded HitRun polling repair.');
+  console.info(TAG,'Loaded: read-only schedule and tower monitor.');
 
 })),""))();
 
 /* KVPV V11.1: Combat/tower supervisory helper.
- * Works with the existing native HitRun and Tower controllers. Does not forge
+ * Works with the existing native combat owner and Tower controllers. Does not forge
  * server results, write character stats, send additional RPC or bypass manual stop.
  */
 

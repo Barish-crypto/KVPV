@@ -394,11 +394,7 @@ __esmLocal17=watchGlobal;
     
     const lease = (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.());
     
-    if (lease?.owner !== 'combat' || lease.tag !== 'hitrun') return false;
-    
-    if (S.busy && directFrame !== undefined) return directFrame;
-    
-    const hr = null, ready = hr?.running === true && hr.phase === 'FIGHT'; if (S.busy) directFrame = ready; return ready;
+    return false;
     
   }
 __esmLocal21=canDirectDuringPve;

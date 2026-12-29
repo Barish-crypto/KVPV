@@ -2303,7 +2303,7 @@ __esmLocal2=plan;
     "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter",
     "00-preflight", "00-skill-async-observer", "00-skill-pacing", "00-spending-policy", "00-territory-loot", "00-thienquan-scope",
     "00-tq-basic-profile", "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core",
-    "03-timeline", "05-event-manager", "06-range", "07-tuyet-hoc",
+    "03-timeline", "05-event-manager", "06-range", 
     "08-range-evidence", "09-boss-unified", "09-combat-engine", "09-modes", "09-range-keeper310",
     "10-experimental-boost", "11-auto-tianquan", "12-basic-outside", "13-transform-skills", "14-eight-floor", "15-honor-targets",
     "16-phu-van-th", "16-strongest-team", "17-linh-lung-th", "18-supervisors", "19-account-features", "20-daily-trial",
@@ -2398,7 +2398,7 @@ __esmLocal2=plan;
   // the shared TQ_FOCUS switch; the other modes restore it.
   const MODULE_PRESET_CORE=['00-far-scope','00-thienquan-scope','00-skill-pacing','00-tq-basic-profile',
     '00-manual-entry-policy','00-native-adapter','01-parallel-actions','02-scene','03-daily-core','06-range',
-    '07-tuyet-hoc','08-range-evidence','09-combat-engine','09-modes','09-range-keeper310',
+    '08-range-evidence','09-combat-engine','09-modes','09-range-keeper310',
     '11-auto-tianquan','22-confirm-popups','32-combat-stall','43-context-brain','50-companion-combat',
     '62-event-priority','72-desktop-control','79-mathan-rage','82-move-visual99','83-movement-observer',
     '90-self-invincibility','93-freeze-heal'];

@@ -800,7 +800,7 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
  if(farStandStill(scope)){
   // Last-resort radial self-move (Abigail live 2026-12-16: module ON, actor
   // stood still and never backed away from the boss). Every other owner can
-  // be gated at once -- 08 by HitRun phase / movement claim / cast band, the
+  // be gated at once -- 08 by combat owner phase / movement claim / cast band, the
   // orbit by the armed recovery window -- while this keeper only armed the
   // window and waited. tryRingSelfMove issues the exact 310 waypoint after
   // 700 ms off goal; no centre tap may be in flight.

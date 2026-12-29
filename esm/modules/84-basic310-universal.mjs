@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Đánh map thường khi rảnh. KVPV_BASIC310_UNIVERSAL.
  * Map thường: bộ skill chung, đứng vòng 310, dung sai khoảng 5. Mọi map scene type 35 (gồm 2990-2998): tầm gốc, không vòng 310, cùng skill thường và tuyệt học.
- * Ưu tiên claim của module này thấp hơn engine boss. Nhường khi người chơi đang điều khiển, sự kiện hold, đội boss ưu tiên, daily không rảnh, Skill Package hoặc HitRun đang chạy, mode khác OFF, có lease cảnh, đảo thú ACTIVE hoặc ENTERING, hoặc đang nhặt.
+ * Ưu tiên claim của module này thấp hơn engine boss. Nhường khi người chơi đang điều khiển, sự kiện hold, đội boss ưu tiên, daily không rảnh, Skill Package hoặc combat owner đang chạy, mode khác OFF, có lease cảnh, đảo thú ACTIVE hoặc ENTERING, hoặc đang nhặt.
  * Không phủ scene 48/49 khi đảo thú đang giữ lease.
  * Stage 4100 basic-solo vẫn là opt-in riêng, không tự bật từ đoạn này.
  */

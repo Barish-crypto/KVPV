@@ -1861,7 +1861,7 @@ __esmLocal126=attachDispatch;
       if(pending.signaled){dispatch.signals++;dispatch.silentStreak=0;
         // Real dispatch proof (native 1039): only now may the cast clocks
         // advance. Stamping lastDispatchAt before the native call let a
-        // silently swallowed combat() (HitRun guard phase RETREAT/DODGE/
+        // silently swallowed combat() (combat owner guard phase RETREAT/DODGE/
         // KITE returns undefined) look like continuous casting forever.
         ST.lastDispatchAt=nowMs();ST.lastInvocation=ST.lastDispatchAt;
         ST.ownerFailStreak=0;dispatch.lastSignaledAt=ST.lastDispatchAt;
@@ -4214,7 +4214,7 @@ __esmLocal182=outside;
   var combatOwnerMemoAt=-1,combatOwnerMemo=null;
   function combatOwner(){
     // tick() + canFightInner() + tqFive phase probe each built a fresh
-    // HitRun statusLite object in the same ms; same-ms memo like canFight.
+    // combat owner statusLite object in the same ms; same-ms memo like canFight.
     const nowMsV=nowMs();
     if(nowMsV===combatOwnerMemoAt)return combatOwnerMemo;
     combatOwnerMemo=tqDistanceOnly()?{running:true,phase:'FIGHT',owner:'TQ_DISTANCE_ONLY'}:
@@ -4878,7 +4878,7 @@ __esmLocal236=thGapCast;
     const signalsBefore=dispatch.signals+dispatch.unverifiable;
     try{r.c.combat(skill);
       // fastCasts counts REAL dispatches (1039 signal), not attempts: a
-      // combat() swallowed by the HitRun phase guard must read as no cast.
+      // combat() swallowed by the combat owner phase guard must read as no cast.
       if(dispatch.signals+dispatch.unverifiable>signalsBefore){
         bump('fastCasts');setReason('casting_native_skill');
       }else setReason('cast_silent_dispatch');
@@ -5260,7 +5260,7 @@ __esmLocal257=selectBasic;
 
     if(ST.s?.obj===r.s&&ST.c?.obj===r.c){
 
-      // HitRun temporarily wraps our function while dodging/healing. Keep that
+      // combat owner temporarily wraps our function while dodging/healing. Keep that
 
       // exact chain intact; rewrapping it would multiply attempts each scan.
 
@@ -5849,12 +5849,12 @@ __esmLocal266=bind;
       return false;
     }
     ST.strictStallSince=0;
-    // B) The combat owner is off. Skill Package needs HitRun for canFight(), but nothing
+    // B) The combat owner is off. Skill Package needs combat owner for canFight(), but nothing
     // in this module ever restarted it, so one owner stop froze every cast while
     // the watchdog stayed blocked by the same gate it was meant to recover from.
     // 09-modes already restarts it in its own watchdog; do the same here, bounded.
     if(!canFight()){
-      // HitRun phase stuck (RETREAT/DODGE/KITE_*): canFight() is false, the
+      // combat owner phase stuck (RETREAT/DODGE/KITE_*): canFight() is false, the
       // phase guard silently swallows combat(), and the old watchdog returned
       // here forever because the owner was "running". A legit dodge/kite
       // cycle ends within ~6s; past 8s with no REAL dispatch (1039) it is a
@@ -5871,10 +5871,10 @@ __esmLocal266=bind;
           let recovered=null;
           try{recovered=undefined;}catch(_){}
           bump('stallRecoveries');
-          ST.stallLast={at:now,reason:'hitrun_phase_stuck_'+phase,idleMs:now-sincePhase,
+          ST.stallLast={at:now,reason:'owner_phase_stuck_'+phase,idleMs:now-sincePhase,
             silentStreak:dispatch.silentStreak,recovered:recovered?.ok===true};
-          setReason('hitrun_phase_recovered_'+phase);
-          note('HITRUN-PHASE-RECOVERY',ST.stallLast);
+          setReason('owner_phase_recovered_'+phase);
+          note('OWNER-PHASE-RECOVERY',ST.stallLast);
           if(canFight())fastCast(r,{recovering:true});
         }
         return false;
@@ -5882,7 +5882,7 @@ __esmLocal266=bind;
       // Only when the owner is the reason: a low-HP or off-phase stop is a real
       // policy stop and must not be restarted from here.
       const lr=strRaw(ST.lastReason||'');
-      const off=startsStr(lr,'hitrun_')||lr==='trutien_hitrun_wait';
+      const off=startsStr(lr,'owner_phase_')||lr==='trutien_owner_wait';
       const owner=null;
       if(off&&owner&&(owner.statusLite?.()??owner.status?.(false))?.running!==true&&isFn(owner.start)&&now>=numOf(ST.ownerNextAt||0)){
         try{
@@ -6023,7 +6023,7 @@ __esmLocal266=bind;
       if((__getKVPV4()??__getKVPV17())?.inside?.()===false){
         // Leaving the map must still release the hooks, but outside the three far
         // rings a live type-1 target means the package is supposed to run (anyMap).
-        // Releasing here ran on EVERY normal-map tick: it stopped HitRun, unbound the
+        // Releasing here ran on EVERY normal-map tick: it stopped combat owner, unbound the
         // hooks and closed the metrics session before the cast path was reached, so
         // anyMap looked like a permanent freeze instead of an enabled feature.
         const sc=scopeStatus()??__getKVPV17()?.status?.();
@@ -6039,7 +6039,7 @@ __esmLocal266=bind;
             !(isArr(hp0)&&hp0[0]!==null&&hp0[0]!==''&&numOf(hp0[0])<=0);
           // A target that dies mid-wave is not a scope exit. The client drops the
           // selected target for a tick while the rest of the wave is still standing,
-          // and releasing here stopped HitRun; the watchdog's restart backoff then
+          // and releasing here stopped combat owner; the watchdog's restart backoff then
           // held every cast for 3 s with five monsters alive (measured: castAttempts
           // +0 for three consecutive seconds inside a live wave). Only leave when
           // there is nothing left to fight.
@@ -6146,7 +6146,7 @@ __esmLocal266=bind;
             }
             bump('targetGraceHits');setReason('target_lost_grace');
             // A grace that re-arms forever is not recovery: on the main account
-            // it looped 4848 times with r.c.target=null while HitRun sat in FIGHT,
+            // it looped 4848 times with r.c.target=null while combat owner sat in FIGHT,
             // and casting only resumed after a manual click reselected a monster.
             // Far rings already have 09-modes.reacquireFarTarget; on ordinary maps
             // ask the client once for a monster target, bounded and gated by the
@@ -6241,7 +6241,7 @@ __esmLocal266=bind;
         ST.lastDistance=fixed2(d);
         const validRange=isFn(r.c.isValidRange)?r.c.isValidRange()===true:true;
         const goal=nativeRange*.8;
-        // Re-approach if the Boss moves, but never fight over HitRun recovery.
+        // Re-approach if the Boss moves, but never fight over combat owner recovery.
         if(d>goal+CFG.tolerance||!validRange){
           const now=nowMs(),moving=r.m.running?.()===true;
           if(moving||now-ST.finishLastMove<600||ST.finishMoveAttempts>=6){
@@ -6279,10 +6279,10 @@ __esmLocal266=bind;
          (stageWave&&r.c?.isValidRange?.()!==true&&!isFarRingKind(farKindOf(scope)))){
         moveAttack()?.owner?.(false);
         ST.positioning=false;ST.moveGoal=null;ST.lastDistance=radius(r.a,r.c.target);
-        if(!canFight()){setReason('trutien_hitrun_wait');return;}
+        if(!canFight()){setReason('trutien_owner_wait');return;}
         if(atPosition(r)){setReason('trutien_native_range');fastCast(r);}
         else {
-          // HitRun may enter FIGHT without requesting a native chase.
+          // combat owner may enter FIGHT without requesting a native chase.
           // Issue a bounded waypoint only when idle; never override user UI or recovery.
           const a=loc(r.a),b=loc(r.c.target),d=radius(r.a,r.c.target);
           const nativeRange=occRange(prop(r.c.target,'occ'));
@@ -6363,7 +6363,7 @@ __esmLocal266=bind;
 
       
 
-      if(!hr?.running||hr.phase!=='FIGHT'){ST.basicImpactSerial=null;ST.positioning=false;setReason('hitrun_'+(hr?.phase||'off'));return;}
+      if(!hr?.running||hr.phase!=='FIGHT'){ST.basicImpactSerial=null;ST.positioning=false;setReason('owner_'+(hr?.phase||'off'));return;}
 
       if(!canFight()){ST.positioning=false;setReason('low_hp_or_disabled');return;}
 
@@ -6380,7 +6380,7 @@ __esmLocal266=bind;
 
       if(previousPhase&&previousPhase!=='FIGHT'){
 
-        // HitRun releases guards at full HP but its last orbit path may still
+        // combat owner releases guards at full HP but its last orbit path may still
 
         // be running. Cancel it and discard pre-recovery positioning state.
 
@@ -6853,7 +6853,7 @@ __esmLocal299=status;
       combatRunning:ST.running&&combatOwner()?.running===true,combatPhase:ST.running?combatOwner()?.phase:'OFF',
 
 
-      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerFailStreak:ST.ownerFailStreak??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:nonNeg(num0(ST.stallNextAt)-nowMs()),ownerNextInMs:nonNeg(num0(ST.ownerNextAt)-nowMs()),dispatchAgeMs:ST.lastDispatchAt?nowMs()-numOf(ST.lastDispatchAt):null,silentDispatches:num0(ST.silentDispatches),silentStreak:dispatch.silentStreak,silentStreakMax:dispatch.silentStreakMax,realSignals:dispatch.signals},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,hitrunPhase:ST.lastOwnerPhase,
+      positionTolerance:CFG.tolerance,positionRetries:ST.positionRetries,positionCastBypass:ST.positionCastBypass??0,positionStaleClears:ST.positionStaleClears??0,positionCastBypassMs:CFG.positionCastBypassMs,stallWatchdog:{ms:CFG.stallMs,retryMs:CFG.stallRetryMs,recoveries:ST.stallRecoveries??0,strictFallbacks:ST.strictFallbacks??0,ownerRestarts:ST.ownerRestarts??0,ownerFailStreak:ST.ownerFailStreak??0,ownerLast:ST.ownerLast??null,last:ST.stallLast??null,nextInMs:nonNeg(num0(ST.stallNextAt)-nowMs()),ownerNextInMs:nonNeg(num0(ST.ownerNextAt)-nowMs()),dispatchAgeMs:ST.lastDispatchAt?nowMs()-numOf(ST.lastDispatchAt):null,silentDispatches:num0(ST.silentDispatches),silentStreak:dispatch.silentStreak,silentStreakMax:dispatch.silentStreakMax,realSignals:dispatch.signals},positionWaypointExtra:ST.positionOffset,nativeArrivalSnap:ST.arrivalSnap,nativeArrivalExtraTolerance:ST.arrivalSnap?1:0,movementCommands:ST.moves,recoveryResumes:ST.resumes,ownerPhase:ST.lastOwnerPhase,
 
       positioning:ST.positioning,castBlock:ST.castBlock,blockedBy:ST.blockedBy,ringRecovery:{at:ST.ringRecoveryAt,distance:ST.ringRecoveryDistance,retries:ST.ringRecoveryRetries},centreTap:copyObj(ST.centerTap),centreTapMs:{inMs:CENTRE_TAP_IN_MS,outMs:CENTRE_TAP_OUT_MS,stallMs:CENTRE_TAP_STALL_MS,radius:CENTRE_TAP_RADIUS,reissueMs:CENTRE_TAP_REISSUE_MS,probeMax:CENTRE_PROBE_MAX,probeCooldownMs:CENTRE_PROBE_COOLDOWN_MS,scopes:copyList(FAR_RING_SCOPES)},centreTapReissues:num0(ST.centreTapReissues),hookRebinds:num0(ST.hookRebinds),lastBossKey:ST.lastBossKey,lastBossPos:ST.lastBossPos?copyObj(ST.lastBossPos):null,lastGoodTargetKey:ST.lastGoodTargetKey??null,graceLeftMs:ST.graceUntil?nonNeg(ST.graceUntil-nowMs()):0,farRecoveries:ST.farRecoveries||0,farRecoveryHealthy:num0(ST.farRecoveryHealthy),farRecoveryIdle:num0(ST.farRecoveryIdle),radialFallbacks:num0(ST.radialFallbacks),approachFallbacks:num0(ST.approachFallbacks),nonRingTarget:ST.nonRingTarget??null,farRecoveryLast:ST.farRecoveryLast??null,paceMs:currentPace(),scanMs:CFG.scanMs,scheduledScanMs:ST.scheduledScanMs,effectiveScanMs:effectiveScanMs(),castRateCap:{cap:castRateCap(),tower:CAST_RATE_TOWER,other:CAST_RATE_OTHER,skips:castBudget.skips,inWindow:castBudget.secCount,override:finiteNum(maxCastsPerSec())?numOf(maxCastsPerSec()):null},farAskGapMs:farAskGapMs(),adaptivePacing:pacer?.status()??null,fastCasts:ST.fastCasts,blockedNativeSteering:ST.blockedSteering,steeringReleased:num0(ST.steeringReleased),
 

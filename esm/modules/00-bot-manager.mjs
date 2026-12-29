@@ -99,7 +99,7 @@ const MODULE_TIERS = Object.freeze({
     '00-far-scope.js','00-manual-entry-policy.js','00-material-reserve.js','00-preflight.js',
     '00-skill-async-observer.js','00-skill-pacing.js','00-spending-policy.js','00-thienquan-scope.js',
     '00-tq-basic-profile.js','01-parallel-actions.js','01-quest-priority.js','02-scene.js','03-daily-core.js','06-range.js',
-'07-tuyet-hoc.js','08-range-evidence.js','09-combat-engine.js',
+'08-range-evidence.js','09-combat-engine.js',
     '09-modes.js','09-range-keeper310.js','11-auto-tianquan.js',
     '12-basic-outside.js','13-transform-skills.js','16-phu-van-th.js','17-linh-lung-th.js','20-daily-trial.js',
     '18-supervisors.js','22-confirm-popups.js','32-combat-stall.js','32-xa-menh-lv2-cd0.js',
@@ -190,7 +190,7 @@ const MODULE_RANK = new Map([
   ['16-phu-van-th.js', 40], ['17-linh-lung-th.js', 40],
   ['18-supervisors.js', 45],
   ['83-movement-observer.js', 49], ['82-move-visual99.js', 50],
-  ['07-tuyet-hoc.js', 50], ['09-combat-engine.js', 50],
+  ['09-combat-engine.js', 50],
   ['09-range-keeper310.js', 50], ['84-basic310-universal.js', 50],
   // Misc sub-bands by taxonomy layer (lane11 round 12): the 58 modules
   // without an explicit rank shared misc 50. Sub-band 50+L0..57+L7

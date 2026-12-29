@@ -304,7 +304,7 @@ export function initialize() {
   }
 
   // A high-hpPct profile turns this watchdog into a permanent self-target
-  // cast. On a far ring that steals the native boss target from Skill Package/HitRun,
+  // cast. On a far ring that steals the native boss target from Skill Package/combat owner,
   // leaving the actor parked at 310 with no skill casts. Keep the actual
   // low-HP trigger (and an explicit request) intact.
   const FAR_RING_KINDS = new Set(['THIEN' + '_QUAN', 'LINH' + '_LUNG', 'PHU' + '_VAN']);

@@ -207,7 +207,7 @@ const MA_RATE_WINDOW_MS=10000;
 function maLite(){return {enabled:ma.enabled,reason:orbit.reason,active:orbit.timer!=null};}
 function maSkip(key,reason=key){orbit.skipped = Math.min(orbit.skipped + 1, 1e9);if(orbit.skips[key]!=null)orbit.skips[key] = Math.min(orbit.skips[key] + 1, 1e9);orbit.reason=reason;return maLite();}
 // The orbit only drives movement while the range controller leases it. Without
-// a fresh lease another controller (native HitRun / Tru Tien chase / dungeon
+// a fresh lease another controller (native combat owner / Tru Tien chase / dungeon
 // finish approach) owns movement and the orbit must stay completely passive.
 const MA_LEASE_MS=1500;
 // Zero-setup fallback. Several maps have no controller that ever leases
@@ -467,7 +467,7 @@ function maMove(ctx,x,y){
   // Orbit joins the shared movement lane (priority 70: below 08 nudge 80 /
   // recovery 90, above keeper 65; speed boosters arbitrate on 'speed').
   // forceClaim avoids the 250ms settle delay on the far-ring hard standoff
-  // while still yielding to a live higher owner, a centre tap, or HitRun.
+  // while still yielding to a live higher owner, a centre tap, or combat owner.
   const centreTap=maCenterTap();
   if(centreTap){
     orbit.reason='yield_centre_tap';return false;
@@ -616,7 +616,7 @@ function orbitTickUnsafe(forTimer=false){
     // still close to the boss with the module ON). The keeper/08 arm the
     // ring-recovery window expecting this orbit (or 08) to issue the radial
     // waypoint, but this tick used to skip whenever the window was armed --
-    // and 08 re-arms it every tick while its own move is gated (HitRun phase,
+    // and 08 re-arms it every tick while its own move is gated (combat owner phase,
     // movement claim, cast band), so the window never expired and nobody
     // moved. An armed window only earns a short grace: still off-band after
     // 700 ms means the owner did not move, so fall through to the hard

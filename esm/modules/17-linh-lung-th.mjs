@@ -209,7 +209,7 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
   if(focusOff()){focusPaused=enabled;enabled=false;}
 
   // Quest goals only start this module for one specific main quest. Entering
-  // Linh Lung by another route left Skill Package/HitRun disarmed while companions
+  // Linh Lung by another route left Skill Package/combat owner disarmed while companions
   // still attacked, so the main character looked frozen. Auto-arm on map entry
   // unless the user explicitly stopped the tower.
 /* ---- [5] Tự bật lại (autoArmBlock, autoArmGate, autoArm) + api ---- */

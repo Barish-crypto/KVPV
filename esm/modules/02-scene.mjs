@@ -47,7 +47,6 @@ let __esmLocal0;
 let __esmLocal1;
 let __esmLocal2;
 let __esmLocal3;
-let __esmLocal4;
 let __esmLocal5;
 let __esmLocal6;
 let __esmLocal7;
@@ -68,7 +67,6 @@ export {__esmLocal0 as local_anonymous_8_1_0};
 export {__esmLocal1 as local_now_1};
 export {__esmLocal2 as local_actorValid_2};
 export {__esmLocal3 as local_dailyJob_3};
-export {__esmLocal4 as local_hitrunRunning_4};
 export {__esmLocal5 as local_stageState_5};
 export {__esmLocal6 as local_lease_6};
 export {__esmLocal7 as local_yieldStageForCombat_7};
@@ -2544,8 +2542,6 @@ export function initialize(){
       const throttleMs=bossless?BOSSLESS_MS:STALL_RELOAD_MS;
       // Never relogin while a fight is live: the exit watchdog can report a
       // swallowed request one tick before the owner reaches FIGHT.
-      const hr=null;
-      if(hr?.running===true&&hr.phase==='FIGHT')return {ok:false,reason:'combat_active'};
       const main=W.Main?.instance;
       if(!main||typeof main.reloginHandler!=='function')return {ok:false,reason:'no_relogin_api'};
       const store=W.sessionStorage;
@@ -2864,8 +2860,6 @@ __esmLocal3=dailyJob;
 
   
 
-  function hitrunRunning(){return false;}
-__esmLocal4=hitrunRunning;
 
 
   
@@ -2955,7 +2949,6 @@ __esmLocal9=eightEntryReady;
 
 
     const j=ctx?ctx.j:dailyJob(),s=ctx?ctx.s:stageState(),l=lease(),eight=eightEntryReady(who,tag);
-    let hitrunCache=ctx?ctx.hitrun:null;const hitrun=()=>hitrunCache??(hitrunCache=hitrunRunning());
     // status() runs conflict() three times with one ctx: share the
     // trial-priority and far-scope probes across those calls.
     const trialPriority=()=>{
@@ -2971,9 +2964,9 @@ __esmLocal9=eightEntryReady;
 
     // Daily trial first (Abigail 2026-12-21, rank 6): a running ordinary
     // daily job no longer masks trial priority; only a timed big event
-    // hold (hasPriority false then), HitRun fight, or being inside a
+    // hold (hasPriority false then), combat owner fight, or being inside a
     // stage scene keeps others ahead.
-    if(tag!=='daily-trial'&&!hitrun()&&!s.inside&&
+    if(tag!=='daily-trial'&&!s.inside&&
 
        (!l||l.who!=='combat'||l.tag==='daily-trial')&&trialPriority())
 
@@ -2985,7 +2978,7 @@ __esmLocal9=eightEntryReady;
     const hold=who==='daily'?null
       :W.KVPV?.timeline?.reservation?.({atMs:now(),flags:__getKVPV1()?.config||null,forTask:who});
     // An upcoming event must not stop a far-ring boss fight that is already
-    // live: HitRun would go OFF and the caster would sit with zero casts for
+    // live: combat owner would go OFF and the caster would sit with zero casts for
     // the whole 5-minute lead. Event priority still yields at opening time.
     // Far scope only decides the hold exemption / tq-auto steal below:
     // skip the probe entirely when neither can apply, lite shape else.
@@ -3019,7 +3012,7 @@ __esmLocal9=eightEntryReady;
     if(who==='combat'){
 
       // Linh Lung / Phù Văn already own the actor. A resumed Auto Daily job,
-      // a leftover Tu Vượt flag, or a daily lease must not keep HitRun from
+      // a leftover Tu Vượt flag, or a daily lease must not keep combat owner from
       // reaching FIGHT; that is the ring with zero casts.
       const farScope=farScopeNow,farKind=farKindNow;
       const farTower=farScope?.inside===true&&(farKind==='LINH'+'_LUNG'||farKind==='PHU'+'_VAN');
@@ -3034,7 +3027,7 @@ __esmLocal9=eightEntryReady;
       // stageState().inside already excludes common scenes, so in a common map
       // only a leftover native auto flag can satisfy this check. TQ auto-entry
       // sets that flag while waiting for a wave; treating the wait as busy
-      // starved HitRun (canCombat:false) and left the actor parked with frozen
+      // starved combat owner (canCombat:false) and left the actor parked with frozen
       // castAttempts. There is no native Tu Vuot scene to protect outside a
       // stage, so the flag must only deny combat inside one.
       if(!commonScene&&(s.auto||s.inside)&&!controlledStage&&!farTower)return 'native Tu Vuot';
@@ -3044,18 +3037,14 @@ __esmLocal9=eightEntryReady;
     }else if(who==='stage'){
 
       // Inside Thiên Quan the stage press is maintenance of an owned instance,
-      // not a new navigation: HitRun is supposed to be fighting there and a
+      // not a new navigation: combat owner is supposed to be fighting there and a
       // leftover daily job must not starve the final-wave rewrite.
       const tqInside=tagStr.startsWith('tq-auto')&&farBossNow&&farKindNow==='THIEN'+'_QUAN';
       if(j&&!tqInside)return 'daily job '+j;
 
-      if(hitrun()&&!tqInside)return 'HitRun active';
-
       if(l&&l.who!==who)return 'reserved by '+l.who;
 
     }else if(who==='daily'){
-
-      if(hitrun())return 'HitRun active';
 
       if(s.inside)return 'Tu Vuot scene';
 
@@ -3112,12 +3101,12 @@ const l=lease();if(l?.who===who&&(!tag||!l.tag||l.tag===String(tag))){if(!tag&&l
 
     status(){
 __esmLocal16=__captureESMMethod(this,"status","init");
-const l=lease(),stage=stageState(),job=dailyJob(),running=hitrunRunning();
-      const ctx={j:job,s:stage,hitrun:running,actor:actorValid()};const _disp=combatDispatcher.status();noTouchState.dispatcherSummary=_disp.summary||'none';return {
+const l=lease(),stage=stageState(),job=dailyJob();
+      const ctx={j:job,s:stage,actor:actorValid()};const _disp=combatDispatcher.status();noTouchState.dispatcherSummary=_disp.summary||'none';return {
 
       owner:l?.who||null,tag:l?.tag||null,ttlMs:l?Math.max(0,l.until-now()):0,
 
-      dailyJob:job,combatRunning:running,stage,
+      dailyJob:job,combatRunning:false,stage,
 
       denied:state.denied,grants:state.grants,taglessRenew:state.taglessRenew||0,taglessRelease:state.taglessRelease||0,
 

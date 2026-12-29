@@ -179,7 +179,7 @@ export function initialize(){
       // empty and the model has advanced, ask for the next floor the same
       // way the panel goBtn does; an 800ms settle lets the server finishLv /
       // currLv setters land first.
-      if(liveMonsters()>0){S.emptySince=0;S.reason='hitrun_far_combat';return;}
+      if(liveMonsters()>0){S.emptySince=0;S.reason='far_combat';return;}
       if(!S.emptySince)S.emptySince=Date.now();
       if(Date.now()-S.emptySince<800){S.reason='phu_van_floor_settle';return;}
       if(tryEnter('next_floor'))return;

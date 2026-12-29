@@ -1121,8 +1121,8 @@ __esmLocal26=tvFail;
     // clears m.auto and releases the lease, but this renewal sat BEFORE the job
     // guard: an assigned job (live: 'ranh', blockedReason 'Cho tich du 3 quai')
     // re-armed a stage lease every 500 ms while native auto was still on. The
-    // lease then made scene.conflict('combat') return 'native Tu Vuot', HitRun
-    // stayed OFF, and the caster returned at trutien_hitrun_wait with zero casts
+    // lease then made scene.conflict('combat') return 'native Tu Vuot', combat owner
+    // stayed OFF, and the caster returned at trutien_combat owner_wait with zero casts
     // and zero movement until tvDisable happened to win the next race.
     if(d.m.auto===true&&C.enableTuVuot&&!tuVuot.stopped&&!job)
       window.KVPV?.core?.scene?.renew?.('stage');

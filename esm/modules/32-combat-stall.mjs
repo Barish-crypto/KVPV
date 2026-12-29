@@ -46,12 +46,12 @@ export function initialize(){
  let progressWatch={key:'',since:0,lastSampleAt:0,lastProgressAt:0,samples:0,changes:0,lastHp:''};
  const safe=__captureESMFunction((__esmLocal1=(fn=>{try{return fn();}catch(e){return {error:String(e?.message||e)};}})),"safe");
  const state=__captureESMFunction((__esmLocal2=((obj,...args)=>safe(__captureESMFunction((__esmLocal3=(()=>obj?.status?.(...args)??null)),"")))),"state");
- function observeProgress({own,scene,far,mode,th,basics,hr,engine,basic310,companion,keeper,target,targetType,targetOcc,targetHp}){
+ function observeProgress({own,scene,far,mode,th,basics,engine,basic310,companion,keeper,target,targetType,targetOcc,targetHp}){
    const now=Date.now();
    // Any current V1 combat owner counts as active. The legacy flags alone never
    // match the current controller stack, which made stall detection inert.
    const active=engine?.enabled===true||basic310?.enabled===true||companion?.enabled===true||
-     keeper?.enabled===true||mode?.combatRunning===true||th?.running===true||hr?.running===true||
+     keeper?.enabled===true||mode?.combatRunning===true||th?.running===true||
      (far?.inside===false&&basics?.enabled===true);
    const hp=Array.isArray(targetHp)?targetHp.slice(0,2).map(Number):
      typeof targetHp==='number'&&Number.isFinite(targetHp)?[targetHp]:null;
@@ -84,7 +84,6 @@ export function initialize(){
    const scene=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
    const far=state(__getKVPV1()),mode=state(__getKVPV3(),false),
      th=state(__getKVPV4(),false),basics=state(__getKVPV0()),
-     hr=state(null,false),
      xa=state(__getKVPV8()),
      engine=state(__getKVPV10(),false),basic310=state(__getKVPV9(),false),
      companion=state(__getKVPV11(),false),keeper=state(__getKVPV12(),false);
@@ -98,7 +97,7 @@ export function initialize(){
    const targetType=safe(__captureESMFunction((__esmLocal8=(()=>target?.property?.get?.('type')??null)),""));
    const targetOcc=safe(()=>target?.property?.get?.('occ')??null);
    const targetHp=safe(__captureESMFunction((__esmLocal9=(()=>target?.property?.get?.('hp')??null)),""));
-   const progress=observeProgress({own,scene,far,mode,th,basics,hr,engine,basic310,companion,keeper,target,targetType,targetOcc,targetHp});
+   const progress=observeProgress({own,scene,far,mode,th,basics,engine,basic310,companion,keeper,target,targetType,targetOcc,targetHp});
    const hints=[];
    if(!own)hints.push('game_frame_actor_or_session_not_ready');
    if(xa?.unresolved===true)hints.push('xa_menh_client_cooldown_still_zero');
@@ -144,7 +143,6 @@ export function initialize(){
      keeper:{enabled:keeper?.enabled??null,reason:keeper?.reason??null},
      long:{running:th?.running??null,reason:th?.reason??th?.lastReason??null,
        phase:th?.phase??th?.combatPhase??null,lastError:th?.lastError??null},
-     hitrun:{running:hr?.running??null,phase:hr?.phase??null},
      hooks:{tqBasicForce:null},
       xa:{enabled:xa?.enabled??null,ms:xa?.configCooldownMs??null,rollbackCount:xa?.rollbackCount??null},
      note:'Read-only snapshot; no server skill outcome proven. Do not infer reason from a still image alone.'};

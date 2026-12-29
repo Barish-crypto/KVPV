@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Bật và tắt kiểu đánh theo map. KVPV_MODE.
  * Vào map xa thì start bộ đánh. Ra map thì trả về mặc định và syncMap.
- * Thiếu HitRun, actor chết, thiếu RANGE281 hoặc Skill Package thì ghi START-BLOCKED và trả status lỗi, không ném ra ngoài làm gãy cả bundle.
+ * Thiếu combat owner, actor chết, thiếu RANGE281 hoặc Skill Package thì ghi START-BLOCKED và trả status lỗi, không ném ra ngoài làm gãy cả bundle.
  *
  * MỤC LỤC (đọc file theo thứ tự này):
  *   1. Khởi tạo + helper trạng thái (S, cờ far-ring, khóa entry)
@@ -163,7 +163,6 @@ export function initialize(){
   const scopeLockTq=()=>strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN';
   const ringRecovery=()=>W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true;
   const hookChain=()=>W.KVPV_HOOK_CHAIN;
-  const hitrunStatus=()=>null;
   const skillPkgStatus=()=>(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
   const moveStandStill=()=>W.KVPV_MOVE_ATTACK?.standStill?.()===true;
   const entryManual=()=>W.KVPV_ENTRY_POLICY?.manual===true;
@@ -171,7 +170,7 @@ export function initialize(){
   const docHidden=()=>W.document?.hidden===true;
   const sceneEntryGuard=()=>W.KVPV_SCENE_ENTRY_GUARD;
   const tqRequested=()=>(W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true;
-  // TQ used to disable the HITRUN survival owner ("310 distance only"), but the
+  // TQ used to disable the combat owner survival owner ("310 distance only"), but the
   // boss still deals damage at 310: HP drained to 0, the client auto-exited the
   // instance (ReqEnterScene 0 1) and 11 re-entered 2011 in a death loop. Keep
   // the same dodge/kite/retreat survival as Linh Lung/Phu Van; 310 positioning
@@ -193,7 +192,7 @@ export function initialize(){
 
   let scopedMode=null,mapTimer=null,towerAttempt=null,lastScopeKey=null,lastMaintenanceAt=-Infinity,lastTianQuanKey=null,lastTruAcquire=-Infinity,lastTowerRetryAt=-Infinity,lastTqRetryAt=-Infinity;
   // A lost/dead native target used to freeze all three far rings: Skill Package waits
-  // on `not_tianquan_boss`, HitRun yields to Skill Package, and the only native target
+  // on `not_tianquan_boss`, combat owner yields to Skill Package, and the only native target
   // search lived in the Tru Tien branch. Keep one bounded re-acquire path.
   function isFarRingKind(kind){return kind==='THIEN'+'_QUAN'||kind==='LINH'+'_LUNG'||kind==='PHU'+'_VAN';}
   function isSkillMode(mode){return mode===MODE.BOSS_SKILL||mode===MODE.BOSS_SKILL_SCAN;}
@@ -353,7 +352,7 @@ __esmLocal4=releaseEntryMove;
     const fn=__captureESMFunction((__esmLocal6=(function(next,x,y,...args){
       // Every guard below needs an armed scoped mode inside a far map, a valid
       // actor and a live HP bar; anything else is a plain native pass-through.
-      // Probing HitRun/centre-tap/expedition before those gates taxed every
+      // Probing combat owner/centre-tap/expedition before those gates taxed every
       // native moveTo in ordinary maps.
       const farScope=__getKVPV2(),scope=farScope?.status?.();
       if(!scopedMode||!valid()||!inFarScope(scope))return next(x,y,...args);
@@ -378,7 +377,7 @@ __esmLocal4=releaseEntryMove;
       if(kind==='THIEN'+'_QUAN'&&__getKVPV7()?.basicRangeProbeGoal?.()==null){
         // tqNoHeal() re-reads far-scope status; kind is already known here.
         if(__getKVPV9()?.enabled===true)tianQuanRing=true;
-        else{const hr=hitrunStatus();tianQuanRing=!hr?.running||hr.phase==='FIGHT';}
+        else tianQuanRing=true;
       }
       if(!farStandStill&&!tianQuanRing&&!expeditionBoss)return next(x,y,...args);
       // stageHold was farStandStill && inside; inside is already proven above.
@@ -459,9 +458,9 @@ __esmLocal5=guardEntryMove;
 
       
 
-      const currentHitrun=hitrunStatus(),now=nowMs();
+      const now=nowMs();
 
-      if(currentHitrun?.running&&currentHitrun.phase!=='FIGHT'||now<userUiUntil()||gathering())return;
+      if(now<userUiUntil()||gathering())return;
 
       towerAttempt=null;S.reason='Tru Tiên: chờ mục tiêu quái';
 
@@ -492,25 +491,22 @@ __esmLocal5=guardEntryMove;
     if(positionsOk)for(const value of [playerPosition.x,playerPosition.y,targetPosition.x,targetPosition.y])
       if(value===null||value===''||!isFiniteNum(numOf(value))){positionsOk=false;break;}
     if(!positionsOk){
-      towerAttempt=null;S.reason='HitRun: chờ tọa độ nhân vật và Boss';return;
+      towerAttempt=null;S.reason='boss: chờ tọa độ nhân vật và Boss';return;
     }
 
-    // HITRUN1 ctx().boss = combat.target and start() rejects a player target.
+    // combat owner ctx().boss = combat.target and start() rejects a player target.
     // In PvP maps (e.g. Tu La weak-player targeting) the native target may now
-    // be a player (type 3/4/8). Never hand that to the boss-only HitRun engine.
+    // be a player (type 3/4/8). Never hand that to the boss-only combat owner engine.
     const targetType=numOf(target.property?.get?.('type'));
-    if(targetType!==1){S.reason='HitRun: native target is not a boss/monster';return;}
+    if(targetType!==1){S.reason='boss: native target is not a boss/monster';return;}
 
     const id=targetId;if(!id)return;
 
     const key=scope.current+'/'+scope.floor+'/'+id;
-    // A native boss/HitRun controller may stop while the same monster stays
+    // A native boss/combat owner controller may stop while the same monster stays
     // selected. Previous code treated this as completed forever and froze PvE.
     // Re-arm only after a bounded delay, never every map-watcher tick.
-    const hr=hitrunStatus(),now=nowMs();
-    const towerFighting=hr?.running===true&&
-      (hr?.phase===undefined||hr.phase==='FIGHT');
-    if(towerAttempt===key&&towerFighting)return;
+    const now=nowMs();
     if(towerAttempt===key&&now-lastTowerRetryAt<750)return;
 
     towerAttempt=key;lastTowerRetryAt=now;S.lastError='';
@@ -519,7 +515,7 @@ __esmLocal5=guardEntryMove;
 
       const pkg=__getKVPV7();
 
-      pkg.sync?.();log('TOWER-HITRUN',key);
+      pkg.sync?.();log('TOWER-HANDOFF',key);
       rearmFarRing('tower/'+key,'tower_handoff');
       rearmFarSkillPackage(scope);
 
@@ -545,7 +541,7 @@ __esmLocal7=syncTowerBoss;
 
     // Same target-generation rule for Thiên Quan: a new wave/curLv must not
     // inherit the previous wave's native selection. Key it by the WAVE
-    // generation only: including target id/occ force-stopped HitRun and
+    // generation only: including target id/occ force-stopped combat owner and
     // re-selected on every transient target flicker inside one wave.
     const curLv=strRaw(tqCurLv()??''),targetId=strRaw(target?.property?.get?.('id')??target?.id??'');
     const generationKey=scope.kind+'/'+strRaw(scope.current??'')+'/'+curLv+
@@ -559,17 +555,11 @@ __esmLocal7=syncTowerBoss;
     const key=scope.current+'/'+curLv+'/'+occ+'/'+id;
     if(!id)return;
 
-    const hr=hitrunStatus(),now=nowMs();
-    const tqFighting=hr?.running===true&&hr.phase==='FIGHT';
-    // A boss can stop HitRun during a wave (event yield, retreat or floor
-    // transition) without changing id/occ. The old same-key return left the
-    // actor parked at the far ring forever; re-arm after a bounded cooldown.
-    if(lastTianQuanKey===key&&tqFighting)return;
+    const now=nowMs();
     if(lastTianQuanKey===key&&now-lastTqRetryAt<750)return;
 
     // tqNoHeal() re-reads far-scope status on every call; one verdict per handoff.
     const noHeal=tqNoHeal();
-    if(!noHeal&&lastTianQuanKey===null&&hr?.running&&strRaw(hr.bossId)===id){lastTianQuanKey=key;return;}
 
     lastTianQuanKey=key;lastTqRetryAt=now;
 
@@ -778,7 +768,7 @@ __esmLocal10=watchMap;
   }
 
   // One bounded ring re-arm per scope/floor/wave handoff. Entry already
-  // reacquires the native target and HitRun; this also clears any sticky
+  // reacquires the native target and combat owner; this also clears any sticky
   // positioning state inside Skill Package before the first no-cast watchdog window.
   function rearmFarRing(key,reason){
     const lockedScope=__getKVPV2()?.status?.();
@@ -1128,7 +1118,7 @@ __esmLocal10=watchMap;
     farThCastCount=isFiniteNum(thCasts)?thCasts:0;
     farCastAttempts=isFiniteNum(attempts)?attempts:0;
     // fastCasts counts only REAL dispatches (native 1039 signal in 08);
-    // castAttempts also bumps for combat() calls the HitRun phase guard
+    // castAttempts also bumps for combat() calls the combat owner phase guard
     // silently swallows, so max() let a wedged phase look like continuous
     // casting and this watchdog never fired. Measure real casts only.
     const casts=farThCastCount;
@@ -1213,7 +1203,7 @@ __esmLocal10=watchMap;
       const selKey=strRaw(scope.kind)+'/'+strRaw(scope.current??'')+'/'+strRaw(scope.floor??'')+
         '/'+strRaw(tqCurWare()??'')+'/'+selTarget;
       if(!target||selKey!==farSelectKey){farSelectKey=selKey;farSelectCount=0;}
-      // A vanished target is re-acquired softly (no HitRun stop, 2s throttle,
+      // A vanished target is re-acquired softly (no combat owner stop, 2s throttle,
       // no 3-per-stage budget spend); a present-but-ineligible target keeps the
       // bounded forced re-select. The old forced path on a null target capped
       // out at 3 and left the actor target-less until the auto-exit fired.
@@ -1360,7 +1350,7 @@ __esmLocal15=stopTqHealing;
 
   function stopOwners(reason){
 
-    // Release temporary HitRun wrappers before removing the skill hook beneath.
+    // Release temporary combat owner wrappers before removing the skill hook beneath.
 
 
 
@@ -1402,7 +1392,7 @@ __esmLocal17=cleanState;
 
       tianQuanBossKey:lastTianQuanKey,autoMaintain:!!scopedMode,manualStopCommand:'KVPV_MODE.stop()',reason:cleanState(),switched:S.switches,lastChangedAt:S.lastChangedAt,
 
-      combatOwner:z.long?.combatOwner??'HITRUN',combatRunning:z.long?.running?z.long?.combatRunning===true:z.boss?.running===true,combatPhase:z.long?.running?z.long?.combatPhase:z.boss?.phase,
+      combatOwner:z.long?.combatOwner??'NONE',combatRunning:z.long?.running?z.long?.combatRunning===true:z.boss?.running===true,combatPhase:z.long?.running?z.long?.combatPhase:z.boss?.phase,
 
       distanceOnly305:noHeal,healingEnabled:!noHeal,
       bossRunning:z.boss?.running===true,bossPhase:z.boss?.phase??null,
@@ -1587,7 +1577,7 @@ __esmLocal20=stop;
        (z.auto?.enabled||z.boss?.running||noHeal&&z.long?.running===true)){
       // Re-arming an already started mode must never stop the live owners.
       // With the legacy combat facade present, the old branch only flipped a
-      // flag and left HitRun OFF, so maintenance called start() again every
+      // flag and left combat owner OFF, so maintenance called start() again every
       // 2s and printed a console.table each time.
       return status(false);
     }
@@ -1600,7 +1590,7 @@ __esmLocal20=stop;
 
       if(isBossMode(target)){
 
-        // All Boss safety decisions remain with the original HitRun controller.
+        // All Boss safety decisions remain with the original combat owner controller.
 
         if(target!==MODE.BOSS&&range281?.enable){
 
@@ -1626,7 +1616,7 @@ __esmLocal20=stop;
         if(target===MODE.BOSS_SKILL)pkg.start('STRICT');
 
         // The V10 combat facade exposes config, but flipping that flag alone
-        // never calls HITRUN_AUTO.rearm(). HitRun stayed OFF while Skill Package kept
+        // never calls combat owner.rearm(). combat owner stayed OFF while Skill Package kept
         // starting, which made canFight() reject every cast. Always rearm the
         // existing owner for Skill Package modes, regardless of the facade shape.
         if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!noHeal;
@@ -1674,8 +1664,7 @@ __esmLocal22=armTianQuan;
     // inspect()s seven sub-controllers' full status trees.
     statusLite:()=>({mode:S.mode,pendingTianQuanMode:scopedMode,autoMaintain:!!scopedMode,
       actorValid:valid(),reason:cleanState(),history:tailHistory(8),
-      combatRunning:(__getKVPV7()?.statusLite?.()?.running===true)||
-        (hitrunStatus()?.running===true)}),
+      combatRunning:(__getKVPV7()?.statusLite?.()?.running===true)}),
     syncMap,armTianQuan,
 
     modes:MODE,history:__captureESMFunction((__esmLocal23=(()=>copyHistory())),"history")});
