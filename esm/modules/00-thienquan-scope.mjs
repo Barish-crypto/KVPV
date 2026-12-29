@@ -205,7 +205,15 @@ export function initialize(){
     // Direct rqEtScene(2011,1) leaves intoSce at the cfg scene 2011
     // while the instance map is 299x: entry provenance agrees via
     // the cfg map, not only entry===current.
-    const entryOk=entryAgrees||(entryProvenance&&expected>0&&entry===expected);
+    // 2026-12-29 live: direct rqEtScene(2011,1) landed on instance maps
+    // 2993/2995 type-35 [common] with entryProvenance=true, but
+    // entry=2011 !== expected (stage occ), so entryOk stayed false and
+    // proof=null -> KVPV_FAR_SCOPE not_far_ring_scope -> no 310 ring,
+    // actor fought mobs at 16..72 and died. Accept entryProvenance
+    // itself as entryOk on a stage-cycle 2990-2999 instance map; the
+    // pending press + real transition + mission guards above still
+    // apply, and the pending window bounds it in time.
+    const entryOk=entryAgrees||(entryProvenance&&(stageCycle||(expected>0&&entry===expected)));
     if(entryOk&&(missionStageBoss||entryProvenance))confirmedMap=current;
     const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||briefNativeGap;
     const stageCfgMap=expected>0&&current===expected&&!commonScene&&

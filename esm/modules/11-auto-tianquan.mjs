@@ -119,7 +119,7 @@ export function initialize(){
     flip:{last:null,times:[],until:0,trips:0},
     autoLatch:{key:'',since:0,at:0,clears:0},
     tqStall:{key:'',bestHp:null,progressAt:0,at:0,recovers:0,softAt:0,castRecovers:0},
-    maintain:{key:'',rewrites:0,healAt:0,completeKey:'',completeSince:0,challengedKey:''}
+    maintain:{key:'',rewrites:0,healAt:0,healBackoffSkips:0,completeKey:'',completeSince:0,challengedKey:''}
   };
   function stageWave(){
     const m=W._Ba?._Co?._Mo?.ins;
@@ -404,7 +404,13 @@ export function initialize(){
       const failLock=/too_hard|Thất bại liên tiếp|Thử vào ải/.test(String(st?.reason??''));
       const staleLock=st?.locked===true&&!failLock;
       const now=Date.now();
-      if(staleLock&&now-autoVuot.maintain.healAt>=15000){autoVuot.maintain.healAt=now;
+      // 2026-12-29 live: healing a staleLock every 15s emitted
+      // [TỰ VƯỢT] Da bat every ~15.8s after a manual give-up, re-arming
+      // entry into an unproven 299x stage and dying in a loop. Honour the
+      // bounded give-up backoff (entryBackoffUntil=now+120000) here too.
+      if(staleLock&&now<Number(autoVuot.loop.entryBackoffUntil||0)){
+        autoVuot.maintain.healBackoffSkips=(Number(autoVuot.maintain.healBackoffSkips)||0)+1;
+      }else if(staleLock&&now-autoVuot.maintain.healAt>=15000){autoVuot.maintain.healAt=now;
         // questFirstGate() above already returned when blocked: this heal
         // can never resurrect Tự Vượt over unfinished quest work.
         try{W.KVPV_DAILY?.tuVuotStart?.();}catch(_){}}
@@ -1672,7 +1678,8 @@ export function initialize(){
         loop:{stages:autoVuot.loop.stages,exits:autoVuot.loop.exits,scopeChanges:autoVuot.loop.scopeChanges||0,enters:autoVuot.loop.enters,confirmedEnters:autoVuot.loop.confirmedEnters,pendingEntryAgeMs:autoVuot.loop.pendingEntryAt?Date.now()-autoVuot.loop.pendingEntryAt:0,entryTimeouts:autoVuot.loop.entryTimeouts,entryBackoffRemainingMs:Math.max(0,autoVuot.loop.entryBackoffUntil-Date.now()),
           inside:autoVuot.loop.wasInside,insideKey:autoVuot.loop.insideKey||'',flipGuard:{remainingMs:Math.max(0,autoVuot.flip.until-Date.now()),trips:autoVuot.flip.trips,flips:autoVuot.flip.times.length},
           lastAt:autoVuot.loop.lastAt||null,stageKey:autoVuot.loop.key||null},
-        maintain:{rewrites:autoVuot.maintain.rewrites,key:autoVuot.maintain.key||null},
+        maintain:{rewrites:autoVuot.maintain.rewrites,key:autoVuot.maintain.key||null,
+          healBackoffSkips:autoVuot.maintain.healBackoffSkips||0},
         autoLatch:{clears:autoVuot.autoLatch.clears,ms:autoLatchMs(),
           heldMs:autoVuot.autoLatch.since>0?Date.now()-autoVuot.autoLatch.since:null,
           key:autoVuot.autoLatch.key||null},
