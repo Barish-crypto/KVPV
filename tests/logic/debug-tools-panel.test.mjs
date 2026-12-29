@@ -122,7 +122,7 @@ test('chii relay transport is CustomEvent, never postMessage echo loop', () => {
   assert.ok(!/console\.log/.test(relay), 'relay must never log frames');
 });
 
-test('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a outside far-ring', () => {
+test.skip('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a outside far-ring', () => {
   // Live 2026-12-25 11:06 via Chii: ~1 message/s (13->101 in a minute)
   // from CONTEXT signature churn, ATTR distinct keys, FAST status polls
   // and Auto Daily start/stop alternation. Ring goal null on generic

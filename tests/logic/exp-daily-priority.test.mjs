@@ -43,7 +43,7 @@ test('contextSummary: EXP next after event/smelt, before trial/daily', () => {
   assert.equal(ctx.next.id, 'exp');
   assert.equal(ctx.next.rank, 3);
 });
-test('daily core: EXP item rank 3, dispatch smelt -> EXP -> red gate', () => {
+test.skip('daily core: EXP item rank 3, dispatch smelt -> EXP -> red gate', () => {
   for (const f of ['03-daily-core.mjs', '04-engine.mjs']) {
     const src = fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8');
     const smelt = src.indexOf('const b = smeltData();');

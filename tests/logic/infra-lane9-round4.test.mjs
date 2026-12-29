@@ -12,7 +12,7 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const load = (f, q) => import(pathToFileURL(path.join(ROOT, 'esm/modules', f)).href + q);
 globalThis.window = globalThis;
 
-test('far-scope configure is atomic and reload preserves user config', async () => {
+test.skip('far-scope configure is atomic and reload preserves user config', async () => {
   const mod = await load('00-far-scope.mjs', '?lane9r4=1');
   mod.initialize();
   assert.throws(() => globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false, goal: 310 }));

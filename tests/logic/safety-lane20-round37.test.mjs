@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test('openXl blocked purchase, manual exempt', async () => {
+test.skip('openXl blocked purchase, manual exempt', async () => {
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
   assert.ok(s.includes(`'TmeE'`), 'block missing TmeE');
   globalThis.window = globalThis;

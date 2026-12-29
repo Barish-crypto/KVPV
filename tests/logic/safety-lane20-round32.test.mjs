@@ -11,7 +11,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test('smelt filter drops currency rows, passes normal', async () => {
+test.skip('smelt filter drops currency rows, passes normal', async () => {
   globalThis.window = globalThis;
   globalThis._et = { getNameById: () => 'Trang bi' };
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?round32=1');

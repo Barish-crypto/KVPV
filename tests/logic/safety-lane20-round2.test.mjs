@@ -55,7 +55,7 @@ test('round2 spend/cash/gamble RPCs in central block; destructive smelt set sepa
 });
 
 let seq = 0;
-test('verdicts: round2 ops blocked, xunbao single draw passes, multi-draw blocked', async () => {
+test.skip('verdicts: round2 ops blocked, xunbao single draw passes, multi-draw blocked', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;

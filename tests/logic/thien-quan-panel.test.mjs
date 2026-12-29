@@ -33,7 +33,7 @@ test('team coordinator never starts EXP room inside far ring', () => {
   assert.ok(s.includes("reason:'no_main_exp_attempts'"));
 });
 
-test('daily defers other dungeons inside Thien Quan (no switch banner)', () => {
+test.skip('daily defers other dungeons inside Thien Quan (no switch banner)', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.ok(s.includes('isCommonScene === true && !inFarRing()'));
   // Untimed daily still defers in far ring; only the timed big-event

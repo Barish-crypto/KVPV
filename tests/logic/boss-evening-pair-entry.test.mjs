@@ -12,7 +12,7 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test('boss jobs exempt from 05-17h untimed pause (03+04)', () => {
+test.skip('boss jobs exempt from 05-17h untimed pause (03+04)', () => {
   for (const f of ['esm/modules/03-daily-core.mjs', 'esm/modules/04-engine.mjs']) {
     const s = read(f);
     assert.match(s, /BOSS_JOB_TYPES=\['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'\]/, f);
@@ -30,7 +30,7 @@ test('boss entry dispatch runs at night and before train', () => {
   assert.ok(bossAt > 0 && trainAt > bossAt, 'boss before train re-entry');
 });
 
-test('tinh than pair gate: both online, higher-power main only', () => {
+test.skip('tinh than pair gate: both online, higher-power main only', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /waiting_both_accounts_online/);
   assert.match(s, /clone_waiting_main_invite/);

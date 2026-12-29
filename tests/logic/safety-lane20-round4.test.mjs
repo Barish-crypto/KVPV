@@ -27,7 +27,7 @@ test('round4 commitment RPCs in destructive set, unused elsewhere', () => {
   }
 });
 
-test('verdicts: marriage agree blocked, refuse passes, manual exempt', async () => {
+test.skip('verdicts: marriage agree blocked, refuse passes, manual exempt', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;

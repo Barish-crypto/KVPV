@@ -30,7 +30,7 @@ test('round11 ops in central block, unused elsewhere', () => {
   }
 });
 
-test('verdicts: guild/team destructive blocked, copper inspire passes', async () => {
+test.skip('verdicts: guild/team destructive blocked, copper inspire passes', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;

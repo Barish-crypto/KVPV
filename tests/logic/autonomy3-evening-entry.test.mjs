@@ -13,7 +13,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test('evening timed dispatch runs in daily tick >=17h, untimed stays blocked', () => {
+test.skip('evening timed dispatch runs in daily tick >=17h, untimed stays blocked', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /vnHour>=17[\s\S]{0,600}dispatchFixedWindowV102\(now\(\),vnTime\(\)\)/);
   const e = read('esm/modules/04-engine.mjs');

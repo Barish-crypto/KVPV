@@ -7,9 +7,9 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 globalThis.window = globalThis;
 globalThis.__KVPV_OWN_ACTOR_ID = 'actor-1';
 globalThis._Ba = {_rJ: {_O$: {ins: {actorId: 'actor-1'}}}, _$a: {SceneUtil: {isCommonScene: false}, _yo: {ins: {isInMission: true}}}};

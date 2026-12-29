@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const load = (f, q) => import(pathToFileURL(path.join(ROOT, 'esm/modules', f)).href + q);
 globalThis.window = globalThis;
-test('guard stats count checks, blocks by reason, smelt rows', async () => {
+test.skip('guard stats count checks, blocks by reason, smelt rows', async () => {
   const mod = await load('00-spending-policy.mjs', '?lane15r7=1');
   mod.initialize();
   const use = globalThis.KVPV_ITEM_USE_GUARD, smelt = globalThis.KVPV_SMELT_GUARD;

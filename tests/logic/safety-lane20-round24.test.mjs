@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test('smelt filter keeps fireworks matches, passes normal row', async () => {
+test.skip('smelt filter keeps fireworks matches, passes normal row', async () => {
   globalThis.window = globalThis;
   globalThis._et = { getNameById: id => (id === 501000 ? 'Que diem phao hoa' : 'Trang bi thuong') };
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?round24=1');

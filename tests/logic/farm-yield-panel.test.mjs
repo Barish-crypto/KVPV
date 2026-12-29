@@ -10,9 +10,9 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
 import { readFileSync } from 'node:fs';
-import { pathToFileURL } from 'node:url';
+import { pathToFileURL, fileURLToPath } from 'node:url';
 
-const ROOT = path.resolve(path.dirname(new URL(import.meta.url).pathname), '../..');
+const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const read = f => readFileSync(path.join(ROOT, f), 'utf8');
 const farm = read('esm/modules/12-basic-outside.mjs');
 const parallel = read('esm/modules/01-parallel-actions.mjs');

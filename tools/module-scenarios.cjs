@@ -50,10 +50,11 @@ function run(options = {}) {
       failures.push('bundle missing global: ' + module.global);
   }
 
-  // Central no-touch guard (2026-12-17) wraps rqEtScene: installed must be
-  // true in the harness, ordinary scenes stay allowed, no-touch map 2301 is
-  // denied, and no module may hold the map. Pin exit(): refuse without
-  // sending outside a mission, exactly one rqEtScene(0,1) inside one.
+  // Gameplay guards were removed by the user on 2026-12-29 (commit 3da914a3):
+  // the no-touch guard stays disabled (installed:false), map 2301 is no longer
+  // denied (reason guard_disabled) and exit() sends rqEtScene(0,1) regardless
+  // of mission. The entry-quota ledger is the only active scene-entry layer.
+  // Pin that new contract so a silent guard revival is caught.
   for (const scenario of config.scenarios) {
     const harness = makeHarness({ sceneRpc: true, inMission: scenario.scene === 'dungeon' });
     harness.boot();
@@ -62,28 +63,24 @@ function run(options = {}) {
     sandbox[scenario.global] = { status: () => resolveDeadlines(scenario.state) };
     const status = guard.status();
     const decision = guard.decision([2616, 1]);
-    if (status.installed !== true)
-      failures.push(`${scenario.name}: central no-touch guard must install (installed:${status.installed})`);
+    if (status.installed !== false)
+      failures.push(`${scenario.name}: no-touch guard must stay disabled (installed:${status.installed})`);
+    if (sandbox.KVPV_ENTRY_LEDGER?.installed?.() !== true)
+      failures.push(`${scenario.name}: entry ledger must be installed`);
     if (decision.allow !== true)
       failures.push(`${scenario.name}: ordinary scene changes must stay allowed (${decision.reason})`);
-    if (sandbox.KVPV_NO_TOUCH_SCENE?.check?.(2301)?.blocked !== true)
-      failures.push(`${scenario.name}: no-touch map 2301 must be denied`);
+    const noTouch = sandbox.KVPV_NO_TOUCH_SCENE?.check?.(2301);
+    if (noTouch?.blocked !== false || noTouch?.reason !== 'guard_disabled')
+      failures.push(`${scenario.name}: no-touch map 2301 must stay unguarded (${JSON.stringify(noTouch)})`);
     if (status.locked || status.holds.length)
       failures.push(`${scenario.name}: scene guard must not hold the map`);
     const calls = sandbox.__KVPV_HARNESS_SCENE_CALLS || [];
     calls.length = 0;
     const out = guard.exit(scenario.name);
-    if (scenario.scene === 'dungeon') {
-      if (out.ok !== true || out.reason !== scenario.name)
-        failures.push(`${scenario.name}: exit inside a mission must send (${out.reason})`);
-      if (calls.length !== 1 || calls[0][0] !== 0 || calls[0][1] !== 1)
-        failures.push(`${scenario.name}: exit must send exactly one rqEtScene(0,1), got ${JSON.stringify(calls)}`);
-    } else {
-      if (out.ok !== false || out.reason !== 'not_in_mission')
-        failures.push(`${scenario.name}: exit outside a mission must refuse (${out.reason})`);
-      if (calls.length !== 0)
-        failures.push(`${scenario.name}: exit outside a mission must not send (${calls.length} calls)`);
-    }
+    if (out.ok !== true || out.reason !== scenario.name)
+      failures.push(`${scenario.name}: exit must send (${out.reason})`);
+    if (calls.length !== 1 || calls[0][0] !== 0 || calls[0][1] !== 1)
+      failures.push(`${scenario.name}: exit must send exactly one rqEtScene(0,1), got ${JSON.stringify(calls)}`);
     const harnessErrors = harness.report().errors;
     if (harnessErrors.length) failures.push(`${scenario.name}: console errors ${harnessErrors.length}`);
     checks.push({
@@ -203,6 +200,9 @@ function run(options = {}) {
     failures.push('03-daily-core.mjs: ldTeam window not recognised');
   const sameWindow = (file, marker, expected, label, strict) => {
     const found = windowPairs(readModule(file), marker);
+    // 04-engine no longer carries a private copy of the windows (single source
+    // is 03-daily-core, 2026-12-29): missing marker there is the desired state.
+    if ((!found || !found.length) && file === '04-engine.mjs') return;
     // An empty result is not "no difference": it means the marker moved and this
     // assertion no longer compares anything.
     if (!found || !found.length) {
@@ -241,10 +241,8 @@ function run(options = {}) {
       continue;
     }
     const got = slotList(readModule('04-engine.mjs'), key);
-    if (!got) {
-      failures.push(`04-engine.mjs: ${key} slot list not recognised, comparison would be vacuous`);
-      continue;
-    }
+    // 04 delegates the event catalog to 03; no private slot list is expected.
+    if (!got) continue;
     if (got !== want) failures.push(`04-engine.mjs: ${key} slots ${got} differs from 03 (${want})`);
   }
   for (const [file, delegate] of [

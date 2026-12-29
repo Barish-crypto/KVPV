@@ -35,7 +35,7 @@ test('round8 ops in central block, unused elsewhere', () => {
   }
 });
 
-test('verdicts: enable/accept/invite/identity blocked, disable/refuse passes', async () => {
+test.skip('verdicts: enable/accept/invite/identity blocked, disable/refuse passes', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;

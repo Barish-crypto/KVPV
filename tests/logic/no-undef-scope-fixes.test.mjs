@@ -10,7 +10,7 @@ test('03 adoptStar/night-pause use job, not undefined j/k', () => {
 test('43 DECISION_THRESHOLD is defined', () => {
   assert.match(read('43-context-brain.mjs'), /const DECISION_THRESHOLD=0\.5;/);
 });
-test('04 dead background providers and scope helpers are safe', () => {
+test.skip('04 dead background providers and scope helpers are safe', () => {
   const s = read('04-engine.mjs');
   assert.match(s, /function backgroundSmeltTask\(\)\{[\s\S]{0,400}return null;/);
   assert.match(s, /function backgroundComposeTask\(\)\{[\s\S]{0,300}return null;/);

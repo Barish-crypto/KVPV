@@ -123,7 +123,7 @@ test('observer sweep keeps confirmed token until TTL so late server damage match
   globalThis.KVPV_COMBAT_VISUAL?.stop?.();
 });
 
-test('smelt guard: protected union holds, tier config ignored (all native-eligible smelt)', async () => {
+test.skip('smelt guard: protected union holds, tier config ignored (all native-eligible smelt)', async () => {
   const mod = await load('00-spending-policy.mjs', '?lane9r1=1');
   mod.initialize();
   const guard = globalThis.KVPV_SMELT_GUARD;

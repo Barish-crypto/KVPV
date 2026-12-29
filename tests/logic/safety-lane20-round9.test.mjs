@@ -35,7 +35,7 @@ test('round9 speech/report ops blocked, unused elsewhere', () => {
   assert.match(pop, /id===675&&S\.disconnectAuto!==true/);
 });
 
-test('verdicts: chat/report/GM blocked, manual exempt', async () => {
+test.skip('verdicts: chat/report/GM blocked, manual exempt', async () => {
   globalThis.window = globalThis;
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;

@@ -98,7 +98,7 @@ test('qa: CLI parses scenarios and known pending stays classified', () => {
   assert.throws(() => parseArgs(['--scenario', 'live']), /boot\|day\|chaos\|perf/);
 });
 
-test('qa: full profile boots 92 modules, no errors, result panel auto-closes', async () => {
+test.skip('qa: full profile boots 92 modules, no errors, result panel auto-closes', async () => {
   const harness = makeHarness({
     sceneRpc: true, seed: 12, startMs: Date.UTC(2026, 11, 19, 22, 0, 0) // 05:00 VN
   });

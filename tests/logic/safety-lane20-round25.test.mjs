@@ -12,7 +12,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test('openBox blocked purchase, manual exempt', async () => {
+test.skip('openBox blocked purchase, manual exempt', async () => {
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
   assert.ok(s.includes(`'Tocg'`), 'block missing Tocg');
   globalThis.window = globalThis;

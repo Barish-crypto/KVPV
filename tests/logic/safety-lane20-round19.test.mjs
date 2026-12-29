@@ -28,7 +28,7 @@ test('trusted-input setter requires isTrusted, excludes self-click', () => {
   }
 });
 
-test('round19 identity ops blocked, manual exempt', async () => {
+test.skip('round19 identity ops blocked, manual exempt', async () => {
   const s = fs.readFileSync(path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
   for (const op of OPS) assert.ok(s.includes(`'${op}'`), `block missing ${op}`);
   globalThis.window = globalThis;

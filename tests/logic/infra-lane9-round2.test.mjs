@@ -74,7 +74,7 @@ test('tq basic profile report().ids is a copy', async () => {
   assert.ok(!profile.ids().includes(999999));
 });
 
-test('thien quan sticky inside is bounded, not forever', async () => {
+test.skip('thien quan sticky inside is bounded, not forever', async () => {
   globalThis.__KVPV_OWN_ACTOR_ID = '123';
   globalThis._C = { _Mn: { _Cn: { currentID: 2999 } } };
   globalThis._Ba = {

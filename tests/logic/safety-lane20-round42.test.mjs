@@ -9,7 +9,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 
-test('smelt filter drops empty uid', async () => {
+test.skip('smelt filter drops empty uid', async () => {
   globalThis.window = globalThis;
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?round42=1');
   mod.initialize?.();

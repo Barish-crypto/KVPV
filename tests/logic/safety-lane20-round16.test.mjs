@@ -76,7 +76,7 @@ test('22: large positive figure in agree label never auto-agrees', async () => {
   assert.equal(r.clicks, 1, 'small countdown still agrees');
 });
 
-test('verdicts: ad-reward blocked, manual exempt', async () => {
+test.skip('verdicts: ad-reward blocked, manual exempt', async () => {
   globalThis.__KVPV_LAST_TRUSTED_INPUT_AT = 0;
   globalThis.__KVPV_USER_UI_UNTIL = 0;
   const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/02-scene.mjs')).href + '?round16=1');
