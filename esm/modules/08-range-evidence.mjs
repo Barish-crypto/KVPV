@@ -4,7 +4,9 @@
  * Hỏi lại theo KVPV_ASK_GAP_MS (mặc định 50 ms) qua KVPV_PLAYER_ASK_AT. Có thể đặt lại 2000 ms trong console nếu vẫn quá tải, hoặc 8 ms để về bản nhanh cũ.
  * _f7t phải gọi với selector làm this, qua pick.call hoặc guardedNative. guardedNative đóng dấu đồng hồ trước khi gọi gốc, kể cả pick bị từ chối, để không hỏi lại mỗi 16 ms.
  * Truyền bản sao hàng [id,0,0] để timestamp hồi chiêu thật không bị viết lại. Tuyệt học KHÔNG dùng combat.isCooldown(), nhưng CÓ giữ hồi chiêu native: hàng selector của skill chủ động là [id, nextReadyAt, durationMs] (row[1] là mốc sẵn sàng kế tiếp, client _f7t đóng dấu row[1]=now+row[2]), lấy row[2] làm độ dài và tự đóng dấu lúc commit. Đang hồi chiêu thì bỏ qua, nhường slot cho skill thường. Cooldown thật là mặc định (2026-12-14): chỉ window.KVPV_TH_COOLDOWN_ZERO=true mới zero hoá để A/B.
- * Bỏ qua skill loại 2 và 3 vì combat() gốc mở panel. Skill nhảy 8006 được đưa vào combo; sau cast phải lùi về vòng 310.
+ * Bao gồm cả skill loại 2 và 3 (mặc định bật, theo yêu cầu "module skill phải có loại 3 2");
+ * đặt window.KVPV_SKILL_VARIETY_23=false nếu cần quay lại bỏ qua vì combat() gốc mở panel.
+ * Skill nhảy 8006 được đưa vào combo; sau cast phải lùi về vòng 310.
  * Sau một lần nhảy hoặc lao thật sự làm lệch vị trí, lùi về vòng 310 trước câu hỏi kế, giữ tối đa khoảng 2.5 giây. gapHolding trả -1 trong lúc đang lùi.
  * Đang biến thân thì đoạn này không gửi thường hoặc tuyệt học. Skill dạng hiện tại đi mode 2, vẫn chung đồng hồ KVPV_ASK_GAP_MS.
  * KVPV_SKILL_SWEEP_CALL bắt hook _f7t của Skill Package và map treo trả thẳng hàng sweep, không thay bộ skill.
@@ -2206,11 +2208,14 @@ __esmLocal175=tqActiveExtraIds;
     setIn(varietyMemo,n,value);
     return value;
   }
-  function varietySafe(id){const v=tqSkillVariety(id);return v!==2&&v!==3;}
+  // Single decision point for skill varieties 2 and 3. They are included by
+  // default; KVPV_SKILL_VARIETY_23=false restores the old exclusion if native
+  // combat() opens a panel on a specific account.
+  function varietySafe(id){const v=tqSkillVariety(id);return W.KVPV_SKILL_VARIETY_23===false?v!==2&&v!==3:true;}
   function tqSkillThuong(id){
     const n=numOf(id);
     if(!isSafeInt(n)||!hasIn(PLAYER_BASIC_SET,n))return false;
-    const variety=tqSkillVariety(n);return variety!==2&&variety!==3;
+    return varietySafe(n);
   }
   function tqThuongRowReady(row,now=nowMs()){
     const id=numOf(row?.[0]);
@@ -2366,7 +2371,7 @@ __esmLocal175=tqActiveExtraIds;
     const id=numOf(row?.[0]);
     if(!catalogActiveId(id))return false;
     if(id>=3901&&id<=3925||id>=7700&&id<=7799)return false;
-    const variety=tqSkillVariety(id);if(variety===2||variety===3)return false;
+    if(!varietySafe(id))return false;
     // TH pool cfg gate: type1 + scene whitelist when cfg publishes them.
     try{const learned=combatIns()?.skills??[];
       const lv=numOr(learnedEntry(learned,id)?.[1],1);
@@ -2393,7 +2398,7 @@ __esmLocal175=tqActiveExtraIds;
   function tqActiveRowReady(row,now=nowMs()){
     const id=numOf(row?.[0]);
     if(!isSafeInt(id)||tqSkillThuong(id)||isBasic(id))return false;
-    const variety=tqSkillVariety(id);if(variety===2||variety===3)return false;
+    if(!varietySafe(id))return false;
     if(!finiteNum(row?.[1])||numOf(row[1])>=now||!candidate(id))return false;
     return hasRowRef(role().s?._rtt,row,id);
   }
@@ -3278,10 +3283,9 @@ __esmLocal175=tqActiveExtraIds;
       if(pace.pending&&formSkillId(pace.pending.id)&&now-pace.pending.at<=askDedupe())return pace.pending.id;
       if(now-playerAskAt()<askGap())return -1;
       const model=W._Ba?._s3?._ZJ?.ins?.getTransformingSkills?.();
-      const variety=tqSkillVariety;
       const rows=[];
       for(const list of [model?.skills,model?.comSkills])if(isArr(list))
-        for(const row of list)if(formSkillId(row?.[0])&&variety(row?.[0])!==2&&variety(row?.[0])!==3)pushTo(rows,row);
+        for(const row of list)if(formSkillId(row?.[0])&&varietySafe(row?.[0]))pushTo(rows,row);
       if(!lenOf(rows))return -1;
       const id=numOf(sweepPick(pick,selector,rows,[],2));
       if(!formSkillId(id))return -1;
@@ -3316,8 +3320,7 @@ __esmLocal175=tqActiveExtraIds;
     // cooldown could be held back by up to the full gap and the ult competed
     // with the filler it is supposed to replace. It is now applied inside the
     // basic branch below, after this tick's Tuyet Hoc pool is resolved.
-    const variety=tqSkillVariety;
-    const varietyAllowed=id=>variety(id)!==2&&variety(id)!==3;
+    const varietyAllowed=varietySafe;
     // Tower package: player basic order rotates here too; Tuyet Hoc stays on
     // and the jump remains gated by towerJump below.
     const towerBasic=towerBasicScope();
@@ -5718,8 +5721,7 @@ __esmLocal266=bind;
     const now=nowMs();let owned=null;
     for(const table of [selector?._rtt,selector?._wet])for(const row of table??[]){
       if(!(numOf(row?.[0])>0))continue;
-      const variety=scanMateVariety(row[0]);
-      if(variety===2||variety===3)continue;
+      if(!varietySafe(row[0]))continue;
       if(numOf(row?.[1])<now)return {id:numOf(row[0]),ready:true};
       if(!owned)owned=row;
     }
