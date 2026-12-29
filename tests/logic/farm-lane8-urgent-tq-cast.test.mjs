@@ -16,7 +16,7 @@ test('soft cast recover at 15s re-arms combat', () => {
   assert.match(tq, /autoVuot\.lastReason='tq_cast_recover';/);
 });
 test('rearmCast re-applies skill package and armTianQuan', () => {
-  assert.match(tq, /KVPV_SKILL_PACKAGE\?\.applyToScope\?\.\(scope\?\.kind\?\?STAGE_KIND,farStandoffGoal\(\)\)/);
+  assert.match(tq, /KVPV_SKILL_PACKAGE\?\.applyToScope\?\.\(scope\?\.effectiveKind\?\?scope\?\.kind\?\?STAGE_KIND,farStandoffGoal\(\)\)/);
   assert.match(tq, /__getKVPV2\(\)\?\.armTianQuan\?\.\(\)/);
 });
 test('hard 30s recover also re-arms cast, progress resets soft clock', () => {

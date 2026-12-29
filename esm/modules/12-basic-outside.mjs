@@ -784,7 +784,7 @@ __esmLocal30=approachRoad;
     // Chỉ 3 map far-ring dùng vòng đúng 310. Map khác áp sát theo tầm native
     // của chính target, không đợi profile TQ hay scene owner.
     const scope=W.KVPV_FAR_SCOPE?.status?.();
-    const farKind=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''))?scope.kind:(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.physical??''))?scope.physical:'');const farRing=!!farKind&&scope?.inside===true;
+    const farKind=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''))?scope.kind:(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.physical??''))?scope.physical:'');const farRing=!!farKind;
     const band=farRing?null:W.KVPV_TQ_OUTSIDE_BAND?.(combat?.target);
     const requested=Number(farRing?(W.KVPV_FAR_STANDOFF?.goalFor?.(farKind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)):(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190));
     const ring=Number.isFinite(requested)&&requested>1?requested:310;

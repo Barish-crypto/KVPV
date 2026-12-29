@@ -859,12 +859,14 @@ export function initialize(){
   function atFarGoal(d,goal){return isFiniteNum(d)&&isFiniteNum(goal)&&near(d,goal,FAR_SETTLE_EPSILON);}
   // Move-once latch (Abigail 2026-12-26): arrive within 10 -> stand cast;
   // drift inside [goal-25,goal+15] on same target+map never nudges again.
+  // Only inside the shared cast band: outside it the radial correction owns.
   function ringLatched(d,goal){
    if(!isFiniteNum(d)||!isFiniteNum(goal)||!ST.target)return false;
    const map=numOf(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
    if(Math.abs(d-goal)<=10){ST.ringLatchTarget=ST.target;ST.ringLatchMap=map;ST.ringLatchGoal=goal;}
    if(ST.ringLatchTarget!==ST.target||ST.ringLatchMap!==map||ST.ringLatchGoal!==goal)return false;
    if(d<goal-25||d>goal+15)return false;
+   if(!tqCastBand(d,goal))return false;
    ST.ringLatchHolds=(numOf(ST.ringLatchHolds)||0)+1;return true;
   }
   function resetRingRecovery(){
@@ -920,7 +922,7 @@ export function initialize(){
     // shared value; the shared value still applies on every other map and in
     // KVPV_SKILL_PACING.status(), so existing profiles/dashboards keep meaning.
     const far=farAskGapMs();
-    if(isFarRingKind(kind??scopeStatus()?.kind)&&
+    if(isFarRingKind(kind??currentFarKind())&&
        isFiniteNum(far)&&far>=1&&far<=5000)return far;
     return isFiniteNum(n)&&n>=1&&n<=5000?n:50;};
   // Scanning faster than the shared ask gate only burns wakeups: the sweep
@@ -970,7 +972,7 @@ export function initialize(){
     const now=nowMs();
     if(now-capAt<250)return capValue;
     capAt=now;
-    capValue=isFarRingKind(scopeStatus()?.kind)?CAST_RATE_TOWER:CAST_RATE_OTHER;
+    capValue=isFarRingKind(currentFarKind())?CAST_RATE_TOWER:CAST_RATE_OTHER;
     return capValue;
   };
   const castBudget={tokens:0,at:0,secAt:0,secCount:0,skips:0};
@@ -1614,7 +1616,7 @@ if(key==='scanMs'&&tqFive?.active()){
   // the active ask gap, so in the three far-ring maps let the configured 1ms
   // through: casts now follow KVPV_FAR_ASK_GAP_MS instead of a hidden 100ms
   // cap. Other maps keep the old 100ms profile cap.
-  return isFarRingKind(scopeStatus()?.kind)?1:100;}
+  return isFarRingKind(currentFarKind())?1:100;}
 return descriptor.get?descriptor.get():base;})();memoAt=nowMsV;return memoVal;},set(value){
 __esmLocal90=__captureESMMethod(this,"set","init");
 memoAt=-1;if(descriptor.set)descriptor.set(value);else base=value;}});}
@@ -4518,7 +4520,7 @@ __esmLocal213=unbind;
 
   
 
-  function atPosition(r,kind=scopeStatus()?.kind){
+  function atPosition(r,kind=farKindOf(scopeStatus())){
     // Verified bossless type-35 instance: no ring to hold, cast from wherever
     // the native client accepts the selected monster.
     if(bosslessTq())return isFn(r.c?.isValidRange)?r.c.isValidRange()===true:false;
@@ -4546,7 +4548,7 @@ __esmLocal213=unbind;
     }
     const d=radius(r.a,r.c?.target),goal=targetDistance();
     // Far ring (incl. OUTSIDE flicker with a physical far map): the ring
-    // distance is the cast authority, same 304.5..312 band as standstill.
+    // distance is the cast authority, same shared 309.5..317 band as standstill.
     // outside() caps at CFG.max=310 here, which refused every cast at
     // 306..312 whenever standStill was off.
     if(isFarRingKind(currentFarKind())||ringScope(kind))
@@ -4564,7 +4566,7 @@ __esmLocal214=atPosition;
     // During a Tian Quan wave the selected target can be a mob rather than the
     // promoted boss. Keep the actor on the ring, but let native isValidRange()
     // decide those close mob casts instead of requiring 310 from every mob.
-    const stageWaveTarget=scope?.kind===STAGE_KIND&&scope?.inside===true&&!eligible(r.c?.target);
+    const stageWaveTarget=farKindOf(scope)===STAGE_KIND&&scope?.inside===true&&!eligible(r.c?.target);
     const atPos=stageWaveTarget||atPosition(r,farKindOf(scope));
     if(ST.positioning){
       if(atPos){
@@ -4586,14 +4588,14 @@ __esmLocal214=atPosition;
         const bypass=nonNeg(num0(CFG.positionCastBypassMs));
         // User order 2026-12-08 (option 2): a target already inside the far-ring
         // CAST band is castable even while the mover is still correcting. The
-        // band is goal+-TQ_CAST_BAND (302..318) because the client accepts casts
-        // out to clientRangeLimit 320 and the Boss only reaches 280, so 311..318
+        // band is [goal-0.5, goal+7] = 309.5..317 because the client accepts casts
+        // out to clientRangeLimit 317 and the Boss only reaches 280, so 311..317
         // is safe and refusing it just idles the actor.
         // Measured before this: blockedBy.positioning 979 against 383 cast
         // attempts, 29 stall recoveries, and lastDistance 310.66 - parked 0.66
-        // outside a band that `outside()` capped at 310.001. atPosition() keeps
-        // the tight 302..310 band, so movement and radial recovery are untouched;
-        // only the cast gate is widened, and it never cancels the mover.
+        // outside a band that `outside()` capped at 310.001. atPosition() uses
+        // the same cast band; movement and radial recovery stay on the exact 310
+        // goal. Only the cast gate is widened, and it never cancels the mover.
         const bandGoal=targetDistance(),bandDist=radius(r.a,r.c?.target);
         const inCastBand=inRingCastBand(bandDist,bandGoal);
         if(inCastBand||(bypass>0&&nowMs()-ST.positioningSince>=bypass&&r.c?.target)){
@@ -4638,7 +4640,7 @@ __esmLocal215=castReady;
       // Chỉ giữ vị trí bắn ở 3 map far-ring. Các map khác cho native áp sát
       // mục tiêu, không chặn steering (chặn là nguyên nhân kẹt nhân vật).
       const scope=scopeStatus();
-      const stageHold=isFarRingKind(strRaw(scope?.kind??''))&&scope?.inside===true;
+      const stageHold=isFarRingKind(farKindOf(scope))&&scope?.inside===true;
       // ...but the guard below used to fire on EVERY map, not only the far ring
       // its own comment describes: it only excluded TRU_TIEN. On a normal map
       // with an eligible target it therefore suppressed the game's own steering
@@ -5035,7 +5037,7 @@ __esmLocal238=dungeonFinishBasic;
     // The band only exists on the far rings. Rejecting every hit outside it meant
     // a normal map recorded no damage at all once the package ran there, so
     // nothing was ever verified and the rotation had no evidence to rank on.
-    // The ring band is goal+-TQ_CAST_BAND (302..318), not outside()'s
+    // The ring band is [goal-0.5, goal+7] = 309.5..317, not outside()'s
     // 300..310.001. outside() stops one thousandth above the goal, but the mover
     // parks at ~310.6 and castReady now allows up to goal+8, so BOTH the hit and
     // the cast it belongs to were refused by a window narrower than the one the
@@ -5998,14 +6000,14 @@ __esmLocal266=bind;
     const scope=scopeStatus();
     // Same snapshot drives the far-ring ask gap, so the timer check below no
     // longer runs its own six-probe status() on every tick.
-    if(ST.timer!=null&&ST.scheduledScanMs!==effectiveScanMs(scope?.kind))restartScanTimer(scope?.kind);
+    if(ST.timer!=null&&ST.scheduledScanMs!==effectiveScanMs(farKindOf(scope)))restartScanTimer(farKindOf(scope));
 
     // User-requested: no extension-side polling gap. Native cooldown gates remain intact.
     ST.lastBackgroundTick=nowMs();
 
     try{
 
-      if(!canFight()||!atPosition(role(),scope?.kind))for(const c of ST.casts)if(!c.used){c.tuningEligible=false;c.metricsInterrupted=true;}
+      if(!canFight()||!atPosition(role(),farKindOf(scope)))for(const c of ST.casts)if(!c.used){c.tuningEligible=false;c.metricsInterrupted=true;}
 
         expire();updateTuyetHocCalibration();
 
@@ -6067,7 +6069,7 @@ __esmLocal266=bind;
 
       const bossTarget=r.c.target,bossHp=prop(bossTarget,'hp'),bossKey=centreBossKey(bossTarget);
       if(isArr(bossHp)&&finiteNum(bossHp[0])&&numOf(bossHp[0])<=0&&
-         isFarRingKind(strRaw(scope?.kind??''))&&centreTapAllowed(scope)){
+         isFarRingKind(farKindOf(scope))&&centreTapAllowed(scope)){
         centreTapTick(r,scope,bossTarget,bossKey);return;
       }
       rememberCentreBoss(bossTarget,scope);
@@ -6130,7 +6132,7 @@ __esmLocal266=bind;
           if(!ST.graceUntil)ST.graceUntil=nowMsV+graceMs;
           if(nowMsV<=ST.graceUntil){
             ST.targetLostAt=ST.graceUntil-graceMs;
-            if(isFarRingKind(strRaw(scope?.kind??''))){
+            if(isFarRingKind(farKindOf(scope))){
               const ct=ST.centerTap;
               if(ct.active&&ct.probe)centreTapTick(r,scope,null,ct.key,{pos:ct.pos||ST.lastBossPos,probe:true});
               else if(ST.lastBossPos&&centreProbeDue(scope)){
@@ -6144,7 +6146,7 @@ __esmLocal266=bind;
             // Far rings already have 09-modes.reacquireFarTarget; on ordinary maps
             // ask the client once for a monster target, bounded and gated by the
             // same user/UI/dead/session rules as every other recovery here.
-            if(!isFarRingKind(strRaw(scope?.kind??''))){
+            if(!isFarRingKind(farKindOf(scope))){
               bump('graceStreak');
               if(ST.graceStreak>=6&&nowMsV>=numOf(ST.graceReacquireAt||0)&&
                  !actorDead()&&nowMsV>=numOf(W.__KVPV_USER_UI_UNTIL||0)&&
@@ -6163,7 +6165,7 @@ __esmLocal266=bind;
           }
         }
         unlisten();ST.targetLostAt=0;
-        if(isFarRingKind(strRaw(scope?.kind??''))){
+        if(isFarRingKind(farKindOf(scope))){
           const ct=ST.centerTap;
           if(ct.active&&ct.probe){
             centreTapTick(r,scope,null,ct.key,{pos:ct.pos||ST.lastBossPos,probe:true});return;
@@ -6178,7 +6180,7 @@ __esmLocal266=bind;
         // is exactly what native selectTar(1,-1) does. Reuse the same 10 s
         // cooldown/counter as the grace reacquire so the two paths can never
         // double-send; far rings keep 09-modes.reacquireFarTarget as owner.
-        if(!isFarRingKind(strRaw(scope?.kind??''))&&!r.c.target&&
+        if(!isFarRingKind(farKindOf(scope))&&!r.c.target&&
            nowMs()>=numOf(ST.graceReacquireAt||0)&&
            !actorDead()&&nowMs()>=numOf(W.__KVPV_USER_UI_UNTIL||0)&&
            !W.__KVPV_UNIVERSAL_HALTED){
@@ -6878,7 +6880,7 @@ __esmLocal300=statusImpl;
 
     W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING=true;
 
-    // Trial range is cast acceptance only: far-ring goal 310 + cast band 5.
+    // Trial range is cast acceptance only: far-ring goal 310 + cast band 7.
     __getKVPV7()?.setTrialRange?.(farRingBoss()&&!farStandoffOff()?farRingGoal()+TQ_CAST_BAND:CFG.max);
 
     // Damage evidence survives across runs of the same actor: damage per cast is
@@ -6935,7 +6937,8 @@ __esmLocal317=repairPolling;
   /* ---- [9] Hồi vòng / centre tap / stop ---- */
   function recoverFarRing(reason=''){
     const scope=scopeStatus();
-    if(!scope||scope.inside!==true||!isFarRingKind(strRaw(scope.kind??'')))
+    const scopeKind=farKindOf(scope);
+    if(!scope||!isFarRingKind(scopeKind)||(scope.inside!==true&&!scope.physical))
       return {active:false,reason:'not_far_ring',actions:[]};
     // A centre tap already owns the movement lane and is walking in then out on
     // its own bounded budget. Firing a radial waypoint here would reverse it
@@ -7005,7 +7008,7 @@ __esmLocal317=repairPolling;
       return {active:false,reason:castable?'healthy':'healthy_not_castable',distance:fixed2(d),goal,actions};
     }
     // Every map and every recovery path uses the one canonical package.
-    const applied=skillPackage()?.applyToScope?.(strRaw(scope.kind),goal);
+    const applied=skillPackage()?.applyToScope?.(scopeKind,goal);
     if(applied?.applied===false)
       return {active:false,reason:'skill_package_'+applied.reason,actions};
     pushTo(actions,'skill_package');

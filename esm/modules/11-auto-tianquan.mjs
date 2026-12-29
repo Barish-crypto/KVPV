@@ -347,7 +347,7 @@ export function initialize(){
     // Soft stage at 15s no-progress: re-apply skill package + armTianQuan
     // (resets far watchdog, restarts map watcher) + native re-select. Harmless
     // on shield-phase bosses: no exit, no latch clear, HP-drop resets clock.
-    const rearmCast=()=>{try{W.KVPV_SKILL_PACKAGE?.applyToScope?.(scope?.kind??STAGE_KIND,farStandoffGoal());}catch(_){}
+    const rearmCast=()=>{try{W.KVPV_SKILL_PACKAGE?.applyToScope?.(scope?.effectiveKind??scope?.kind??STAGE_KIND,farStandoffGoal());}catch(_){}
       try{__getKVPV2()?.armTianQuan?.();}catch(_){}
       try{user?.selectTar?.(1,-1);}catch(_){}};
     if(now-S.progressAt>=15000&&now-S.softAt>=15000&&now-S.at>=30000){
@@ -1217,7 +1217,7 @@ export function initialize(){
       // stayed ON/requested the whole deferral; no manual restart needed.
       questFirstArmed=true;
       try{
-        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(scope?.kind??STAGE_KIND,farStandoffGoal());
+        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(scope?.effectiveKind??scope?.kind??STAGE_KIND,farStandoffGoal());
         if(applied?.applied!==false)__getKVPV2()?.armTianQuan?.();
       }catch(_){}
     }
@@ -1614,7 +1614,7 @@ export function initialize(){
         questFirstArmed=false;clearStageAuto(qf.reason);return;
       }
       try{
-        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(scope0?.kind??'THIEN_QUAN',farStandoffGoal());
+        const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(scope0?.effectiveKind??scope0?.kind??'THIEN_QUAN',farStandoffGoal());
         if(applied?.applied===false)throw Error('Far-ring skill package unavailable: '+applied.reason);
         __getKVPV2().armTianQuan();questFirstArmed=qf.allow;
         autoVuotTick();

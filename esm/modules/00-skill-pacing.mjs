@@ -233,6 +233,10 @@ const FAR_RING_GOAL=310;
 const FAR_RING_MIN=310;
 const FAR_RING_MAX=310;
 const FAR_SETTLE_EPSILON=0.5;
+// Cast acceptance band above the 310 waypoint: [goal-0.5, goal+7]. Shared
+// with 00-far-scope/KVPV_FAR_STANDOFF.castBand and 08 tqCastBand; a latched
+// distance outside it can neither cast nor hold.
+const FAR_CAST_BAND=7;
 // Temporary melee/dodge trial on the same three scopes. Kept next to the ring
 // constants so every movement decision can switch with one console command.
 const FAR_MELEE_GOAL=240;
@@ -261,15 +265,25 @@ function farGoal(far){
 function farMin(){return Number(window.KVPV_FAR_STANDOFF?.min??(farStandoffOff()?FAR_MELEE_MIN:FAR_RING_MIN));}
 function farMax(){return Number(window.KVPV_FAR_STANDOFF?.max??(farStandoffOff()?FAR_MELEE_MAX:FAR_RING_MAX));}
 function farSettleEpsilon(){const n=Number(window.KVPV_FAR_STANDOFF?.settleEpsilon);return Number.isFinite(n)&&n>=0&&n<=2?n:FAR_SETTLE_EPSILON;}
+function farCastBand(){const n=Number(window.KVPV_FAR_STANDOFF?.castBand);return Number.isFinite(n)&&n>=0&&n<=20?n:FAR_CAST_BAND;}
+// One cast-band predicate for all three far rings: goal 310, [309.5, 317].
+function farOnBand(distance,far){
+  if(!far||farStandoffOff())return false;
+  const d=Number(distance),goal=farGoal(far);
+  return Number.isFinite(d)&&d>=goal-farSettleEpsilon()&&d<=goal+farCastBand();
+}
 // Move-once latch (Abigail 2026-12-26): arrive within 10 of goal -> stand
 // and cast; re-move only on large drift (<goal-25 or >goal+15) or a new
-// target/map key. No 0.5-epsilon nhich qua lai.
+// target/map key. No 0.5-epsilon nhich qua lai. The latch only holds inside
+// the shared cast band; outside it the bounded radial correction owns the move.
 function farOffGoal(distance,far,key){
  if(!far||farStandoffOff())return false;
  const d=Number(distance),goal=farGoal(far);
  if(!Number.isFinite(d))return false;
  if(Math.abs(d-goal)<=10){orbit.ringLatchKey=key||orbit.ringLatchKey;orbit.ringLatchGoal=goal;}
- if(key&&orbit.ringLatchKey===key&&orbit.ringLatchGoal===goal&&d>=goal-25&&d<=goal+15){orbit.ringLatchHolds=Math.min(orbit.ringLatchHolds+1,1e9);return false;}
+ const castLo=goal-farSettleEpsilon(),castHi=goal+farCastBand();
+ if(key&&orbit.ringLatchKey===key&&orbit.ringLatchGoal===goal&&d>=goal-25&&d<=goal+15&&d>=castLo&&d<=castHi){orbit.ringLatchHolds=Math.min(orbit.ringLatchHolds+1,1e9);return false;}
+ if(!farOnBand(d,far))return true;
  return Math.abs(d-goal)>10;
 }
 /* ---- [5] Phạm vi + cổng: maFarScope, maAllow, maGate, maContext ---- */

@@ -571,9 +571,16 @@ __esmLocal11=expeditionFinalBoss;
   // as an explicit opt-in: KVPV_FAR_STANDOFF.configure({enabled:false}).
   const FAR_STANDOFF_GOAL=310,FAR_STANDOFF_MIN=310,FAR_STANDOFF_MAX=310;
   const FAR_SETTLE_EPSILON=0.5;
+  // Cast acceptance is separate from the 310 waypoint: the client accepts
+  // casts a little past the ring, so every controller shares one band
+  // [goal - settleEpsilon, goal + castBand] = [309.5, 317]. It is never the
+  // movement settle condition, and a latched drift outside this band can
+  // neither stand-cast nor hold (the bounded radial correction owns it).
+  const FAR_CAST_BAND=7;
   // Abigail 2026-12-26: move once out to the ring, then stand and cast.
   // Latch after arriving within 10 of goal; re-move only on large drift
-  // (<goal-25 or >goal+15), target/map change, stuck or death.
+  // (<goal-25 or >goal+15), target/map change, stuck or death. The latch
+  // only reports latched inside the shared cast band above.
   const FAR_LATCH_SETTLE=10,FAR_LATCH_IN=25,FAR_LATCH_OUT=15;
   const FAR_MELEE_GOAL=240,FAR_MELEE_MIN=220,FAR_MELEE_MAX=260;
   W.__KVPV_FAR_STANDOFF_OFF=typeof farState.standoffOff==='boolean'?farState.standoffOff:farStateFresh?false:W.__KVPV_FAR_STANDOFF_OFF===true; // melee opt-in survives hot-reload
@@ -651,10 +658,15 @@ __esmLocal11=expeditionFinalBoss;
     get max(){return W.__KVPV_FAR_STANDOFF_OFF===true?FAR_MELEE_MAX:FAR_STANDOFF_MAX;},
     get distance(){return this.goal;},
     get settleEpsilon(){return FAR_SETTLE_EPSILON;},
+    get castBand(){return FAR_CAST_BAND;},
     get latchSettle(){return FAR_LATCH_SETTLE;},
     get latchIn(){return FAR_LATCH_IN;},
     get latchOut(){return FAR_LATCH_OUT;},
     inLatchBand(d,kind){const g=this.goalFor(kind);return Number.isFinite(Number(d))&&Number(d)>=g-FAR_LATCH_IN&&Number(d)<=g+FAR_LATCH_OUT;},
+    // Shared cast-acceptance band for all three far rings (goal 310). Every
+    // controller must use this instead of its own tolerance so a distance is
+    // castable everywhere or nowhere.
+    inCastBand(d,kind){const g=this.goalFor(kind),n=Number(d);return Number.isFinite(n)&&n>=g-FAR_SETTLE_EPSILON&&n<=g+FAR_CAST_BAND;},
     goalFor,
     configure(config={}){
       // Validate everything before mutating: {enabled:false,goal:305}
@@ -678,6 +690,7 @@ __esmLocal11=expeditionFinalBoss;
       const goal=this.goalFor(kind);
       return {enabled:this.enabled,off:this.off,kind:String(kind??''),goal,
         min:this.min,max:this.max,distance:goal,settleEpsilon:FAR_SETTLE_EPSILON,
+        castBand:FAR_CAST_BAND,castMin:goal-FAR_SETTLE_EPSILON,castMax:goal+FAR_CAST_BAND,
         latchSettle:FAR_LATCH_SETTLE,latchIn:FAR_LATCH_IN,latchOut:FAR_LATCH_OUT};
     }
   });

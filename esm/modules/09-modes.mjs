@@ -167,6 +167,11 @@ export function initialize(){
   const gathering=()=>!!W._Ba?._K_t?._Z7t?.ins?.gathering;
   const farStandoffOff=()=>W.__KVPV_FAR_STANDOFF_OFF===true;
   const farGoal=(kind,fb)=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??fb);
+  // Far-ring identity survives a scope flicker: 00-far-scope keeps physical
+  // THIEN_QUAN/LINH_LUNG/PHU_VAN while kind drops to OUTSIDE for a tick.
+  const farKindOf=sc=>strRaw(sc?.effectiveKind??sc?.kind??'');
+  const inFarScope=sc=>sc?.inside===true||!!sc?.physical||isFarRingKind(farKindOf(sc));
+  const farCastBand=()=>{const n=numOf(W.KVPV_FAR_STANDOFF?.castBand);return isFiniteNum(n)&&n>=0&&n<=20?n:7;};
   const scopeLockTq=()=>strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN';
   const ringRecovery=()=>W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true;
   const hookChain=()=>W.KVPV_HOOK_CHAIN;
@@ -178,7 +183,7 @@ export function initialize(){
   const docHidden=()=>W.document?.hidden===true;
   const sceneEntryGuard=()=>W.KVPV_SCENE_ENTRY_GUARD;
   const tqRequested=()=>(W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true;
-  const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&__getKVPV2()?.status?.()?.kind==='THIEN'+'_QUAN')),"tqNoHeal");
+  const tqNoHeal=__captureESMFunction((__esmLocal2=(()=>__getKVPV9()?.enabled===true&&farKindOf(__getKVPV2()?.status?.())==='THIEN'+'_QUAN')),"tqNoHeal");
 
   const MODE=freezeObj({OFF:'OFF',BOSS:'BOSS',BOSS_TH:'BOSS_TH',BOSS_SKILL:'BOSS_SKILL',BOSS_SKILL_SCAN:'BOSS_SKILL_SCAN'});
   const MODE_ALIASES=freezeObj({BOSS:'BOSS',BOSS_281:'BOSS',
@@ -358,11 +363,11 @@ __esmLocal4=releaseEntryMove;
       // Probing HitRun/centre-tap/expedition before those gates taxed every
       // native moveTo in ordinary maps.
       const farScope=__getKVPV2(),scope=farScope?.status?.();
-      if(!scopedMode||scope?.inside!==true||!valid())return next(x,y,...args);
+      if(!scopedMode||!valid()||!inFarScope(scope))return next(x,y,...args);
       const combat=me?.getComponent?.(W._d?._Yct?._Het);
       const target=combat?.target,hp=me?.property?.get?.('hp');
       if(!isArr(hp)||numOf(hp[1])<=0||numOf(hp[0])<=0)return next(x,y,...args);
-      const kind=scope.kind;
+      const kind=farKindOf(scope);
       const a=me?.property?.get?.('position');
       // A bounded centre probe (post-boss or undetected-boss) is a deliberate
       // waypoint, not a native chase. It must pass even when the native client
@@ -577,7 +582,7 @@ __esmLocal7=syncTowerBoss;
     try{
 
       const range281=__getKVPV6(),pkg=__getKVPV7();
-      range281.setTrialRange(tqDistance('THIEN'+'_QUAN')+5);range281.enable(true);
+      range281.setTrialRange(tqDistance('THIEN'+'_QUAN')+farCastBand());range281.enable(true);
 
       pkg.start('SCAN');S.mode=MODE.BOSS_SKILL_SCAN;scopedMode=MODE.BOSS_SKILL_SCAN;
 
@@ -746,8 +751,8 @@ __esmLocal10=watchMap;
   // authority: a stale live monster from the previous wave is not a valid Boss
   // target and must not freeze the ring forever.
   function reacquireFarTarget(scope,target,reason,options){
-    const kindStr=strRaw(scope?.kind??'');
-    if(!scope||scope.inside!==true||!isFarRingKind(kindStr))return false;
+    const kindStr=farKindOf(scope);
+    if(!scope||!isFarRingKind(kindStr)||(scope.inside!==true&&!scope.physical))return false;
     const force=options?.force===true,forcedKey=strRaw(options?.forceKey??'');
     // A floor/wave change is a new target generation. Linh Lung / Phù Văn only
     // have a loose type-1 gate, so a leftover live monster would otherwise stay
@@ -815,10 +820,11 @@ __esmLocal10=watchMap;
   // reason; re-applying the package keeps the basic/Tuyet Hoc cycle continuous
   // instead of depending on the exact stall reason seen by the watchdog.
   function rearmFarSkillPackage(scope,actions){
-    if(!scope||!isFarRingKind(strRaw(scope.kind??'')))return false;
-    const goal=farGoal(scope.kind,310);
+    const kind=farKindOf(scope);
+    if(!scope||!isFarRingKind(kind))return false;
+    const goal=farGoal(kind,310);
     try{
-      const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(strRaw(scope.kind),goal);
+      const applied=W.KVPV_SKILL_PACKAGE?.applyToScope?.(kind,goal);
       if(applied?.applied===false)throwErr('skill package: '+applied.reason);
       if(isArr(actions))pushTo(actions,'skill_package_rearm');
       return true;
@@ -1123,8 +1129,9 @@ __esmLocal10=watchMap;
   // owner and native target directly, bounded by the watchdog cooldown.
   function observeFarCastWatchdog(scopeSnap){
     const scope=scopeSnap??__getKVPV2()?.status?.();
-    if(!scope||scope.inside!==true||!isFarRingKind(strRaw(scope.kind??'')))return;
-    if(scope.kind!=='THIEN_QUAN'&&scopeLockTq()){
+    const farKind=farKindOf(scope);
+    if(!scope||!(scope.inside===true||scope.physical)||!isFarRingKind(farKind))return;
+    if(farKind!=='THIEN_QUAN'&&scopeLockTq()){
       resetFarWatchdog('scope_lock');return;
     }
     const st=skillPkgStatus();
@@ -1621,11 +1628,12 @@ __esmLocal20=stop;
 
           if(isFn(range281.setTrialRange)){
             // One scope probe + one 08 status instead of 2+2 full calls.
-            const scopeKind=__getKVPV2()?.status?.()?.kind;
-            const pkgStatus=skillTarget&&!isFarRingKind(strRaw(scopeKind??''))
+            const scopeKind=farKindOf(__getKVPV2()?.status?.());
+            const farRing=isFarRingKind(scopeKind);
+            const pkgStatus=skillTarget&&!farRing
               ?pkg.status(false):null;
             range281.setTrialRange(skillTarget
-              ?(isFarRingKind(strRaw(scopeKind??''))?tqDistance(scopeKind)+5
+              ?(farRing?tqDistance(scopeKind)+farCastBand()
                 :numOf(pkgStatus?.requestedDistance??pkgStatus?.goalDistance??302)+10):281);
           }
 

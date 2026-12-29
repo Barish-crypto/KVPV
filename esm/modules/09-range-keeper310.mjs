@@ -135,7 +135,11 @@ const moveOrbit=()=>W.KVPV_MOVE_ATTACK?.orbitActive?.()===true;
 const moveAttack=()=>W.KVPV_MOVE_ATTACK;
 prev?.stop?.();
 /* ---- [2] Cấu hình C + trạng thái S ---- */
-const C={distance:310,tolerance:2,farDistance:310,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
+const C={distance:310,tolerance:2,farDistance:310,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000,settleEps:0.5,castBand:7,stallMs:1200,stallEpsilon:0.5,stallDetourRad:PI_NUM/6,resyncMs:15000,resyncCooldownMs:30000,resyncStopRadius:20,resyncExitMs:20000,resyncExitCooldownMs:15000};
+// Shared far-ring cast band, same geometry as 00-far-scope/KVPV_FAR_STANDOFF
+// (goal 310, settle 0.5, castBand 7): [309.5, 317]. A distance outside this
+// band can neither stand-cast nor hold, so the latch must not claim it.
+const farOnCastBand=(d,hold)=>isFiniteNum(d)&&isFiniteNum(hold)&&d>=hold-C.settleEps&&d<=hold+C.castBand;
 const S={enabled:false,timer:null,lastMoveAt:0,moves:0,distance:null,distanceAt:0,ringScopeKey:'',ringSettledKey:'',ringLogAt:0,lastRingLog:null,scope:'OUTSIDE',reason:'off',error:'',lastScopeAt:0,hpPct:null,retreats:0,ownMovePending:false,arrivalStops:0,stallStops:0,stallRetries:0,stallAngle:0,stallLast:null,resyncs:0,resyncMisses:0,resyncStartAt:0,resyncAnchorKey:'',resyncCooldownUntil:0,anchorAt:0,anchorCache:null,resyncTap:false,resyncTouchedAt:0,resyncAnchorPos:null,resyncExits:0,lastBossPos:null,ringRecoveryFixAt:0,ringRecoveryFixes:0,offBandSince:0,ringSelfMoves:0,ringLatchTarget:null,ringLatchMap:null,ringLatchGoal:null,ringLatchAt:0,ringLatchHolds:0,lastWaypoint:null,lastPos:null,movedSinceWaypoint:null,waypointDistance:null,moverRunning:null,bossHoldTarget:null,bossHoldScopeKey:'',blockedTargetClears:0,immediateRecoveries:0};
 const FAR_KINDS=newSet(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN']);
 function isFarKind(kind){return hasIn(FAR_KINDS,kind);}
@@ -263,7 +267,6 @@ function guardApproach(mover,role,target){
    // (dNext, not next: `next` is the chain callback, shadowing it threw
    // "next is not a function" and the orbit waypoint never reached native.)
    if(moveOwning())return next(x,y,...rest);
-   const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
    // Move-once (Abigail 2026-12-26 "nhảy liên tục"): this guard used to pass
    // EVERY native waypoint, so native chase walked in, keeper/orbit walked
    // back out to 310/310, repeat. While latched on the ring, drop native
@@ -522,7 +525,8 @@ function resyncExit(mover,role,target,now){
  if(!centre||!a||!mover||!isFn(mover.moveTo)){
   S.resyncTouchedAt=0;endResyncTap();return false;
  }
- const hold=farGoal(__getKVPV3()?.status?.()?.kind,farStandoffOff()?240:C.farDistance);
+ const rs=__getKVPV3()?.status?.();
+ const hold=farGoal(rs?.effectiveKind??rs?.kind,farStandoffOff()?240:C.farDistance);
  if(!isFiniteNum(hold)||hold<=0){S.resyncTouchedAt=0;endResyncTap();return false;}
  const d=hypotNum(a.x-centre.x,a.y-centre.y);
  if(absNum(d-hold)<=C.farTolerance){
@@ -570,6 +574,10 @@ function ringLatched(target,d,hold){
  if(absNum(d-hold)<=C.latchSettle){S.ringLatchTarget=target;S.ringLatchMap=map;S.ringLatchGoal=hold;S.ringLatchAt=nowMs();}
  if(S.ringLatchTarget!==target||S.ringLatchMap!==map||S.ringLatchGoal!==hold)return false;
  if(d<hold-C.latchIn||d>hold+C.latchOut)return false;
+ // Drift inside the latch window but outside the shared cast band can
+ // neither stand-cast nor hold: report not-latched so the bounded radial
+ // recovery (keeper self-move / 08) corrects the actor back to exact 310.
+ if(!farOnCastBand(d,hold))return false;
  S.ringLatchHolds=(numOf(S.ringLatchHolds)||0)+1;return true;
 }
 // Radial self-move shared by the eligible-boss path and the live wave-mob
@@ -830,11 +838,16 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
  if(stall.target!==target){stall.target=target;stall.bestDistance=null;stall.at=0;S.stallRetries=0;S.stallAngle=0;}
  const hp=role?.property?.get?.('hp');
  if(isArr(hp)&&numOf(hp[1])>0)S.hpPct=numOf(hp[0])*100/numOf(hp[1]);
- const tol=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff()?C.farTolerance:C.tolerance;
+ const farRing=hasIn(FAR_KINDS,strRaw(scope?.effectiveKind??scope?.kind))&&!farStandoffOff();
+ const tol=farRing?C.farTolerance:C.tolerance;
+ // Far rings hold only inside the shared cast band [309.5,317], not the
+ // wider 25 drift window: holding at 300 or 320 without a cast froze the
+ // keeper fallback when the pacing module was off.
+ const holdOk=farRing?farOnCastBand(d,hold):absNum(d-hold)<=tol;
  // Abigail 2026-12-26: low HP never blocks the one move out to the ring
  // (and never waits to heal); fall through to the radial waypoint, then
  // stand and cast at the ring whatever the HP.
- if(ringLatched(target,d,hold)||absNum(d-hold)<=tol){
+ if(ringLatched(target,d,hold)||holdOk){
   // Old Hit & Run handoff: stop only the remaining path started by our keeper.
   if(ownPath&&ownPath.mover===mover&&ownPath.target===target){
    if(isFn(mover.stop)){mover.stop();S.arrivalStops++;}
@@ -845,8 +858,9 @@ if(moveAttackStatus()?.owner!==true)moveAttack()?.owner?.(true,hold);
   S.stallRetries=0;S.stallAngle=0;stall.bestDistance=null;stall.at=0;
   S.reason='holding_far_latched_cast';return;
  }
- if(d+tol<hold&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=errStr(e);}}
- if(nowMs()-S.lastMoveAt<C.minMoveMs&&!(d+tol<hold)){S.reason='moving_or_throttled';return;}
+ const tooClose=farRing?d<hold-C.settleEps:d+tol<hold;
+ if(tooClose&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=errStr(e);}}
+ if(nowMs()-S.lastMoveAt<C.minMoveMs&&!tooClose){S.reason='moving_or_throttled';return;}
  // Detect a frozen native path before trusting it. Without this the keeper
  // returns 'moving_or_throttled' forever while the actor stands still, and so
  // does every other module that checks running().

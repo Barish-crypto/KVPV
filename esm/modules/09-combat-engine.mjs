@@ -105,6 +105,11 @@ export function initialize(){
  const sceneUtil=()=>W._Ba?._$a?.SceneUtil;
  const mapCfgType=id=>numOf(W._ft?._po?.ins?.getCfgById?.(id)?.[7]);
  const farGoalRaw=kind=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind));
+ // Far-ring identity survives a scope flicker (effectiveKind/physical); the
+ // cast band is the shared 00-far-scope geometry [goal-0.5, goal+7].
+ const farKindOf=sc=>strRaw(sc?.effectiveKind??sc?.kind??'');
+ const farSettleEps=()=>{const n=numOf(W.KVPV_FAR_STANDOFF?.settleEpsilon);return isFiniteNum(n)&&n>=0&&n<=2?n:0.5;};
+ const farCastBand=()=>{const n=numOf(W.KVPV_FAR_STANDOFF?.castBand);return isFiniteNum(n)&&n>=0&&n<=20?n:7;};
  const playerAskAt=()=>numOf(W.KVPV_PLAYER_ASK_AT??-Infinity);
  const skillPkgRunning=()=>{const p=W.KVPV_SKILL_PACKAGE_PLAYER;return (p?.statusLite?.()??p?.status?.(false))?.running===true;};
  const recoveryStatus=()=>{const r=__getKVPV6();return r?.statusLite?.()??r?.status?.(false);};
@@ -147,10 +152,10 @@ export function initialize(){
   return scopeMemo;
  }
  const position=__captureESMFunction((__esmLocal1=(o=>{const p=o?.property?.get?.('position'),x=numOf(p?.x),y=numOf(p?.y);return p&&p.x!=null&&p.y!=null&&p.x!==''&&p.y!==''&&isFiniteNum(x)&&isFiniteNum(y)?{x,y}:null;})),"position");
- function ring(target,scope=scopeStatus(),actorRole){const kind=scope?.kind;
+ function ring(target,scope=scopeStatus(),actorRole){const kind=farKindOf(scope);
   if(!hasIn(rangedKinds,kind))return {needed:false,ok:true,distance:null};
   const a=position(actorRole===undefined?components().a:actorRole),b=position(target);
-  if(!scope?.inside||!a||!b)return {needed:true,ok:false,distance:null};
+  if(!(scope?.inside===true||scope?.physical)||!a||!b)return {needed:true,ok:false,distance:null};
   const distance=distXY(a.x,a.y,b.x,b.y);
   // Holy proc approach is ordinary-map only; far rings stay at 310.
   const tagGoal=kind!=='EXPEDITION'?NaN:numOf(comboPolicy()?.holyProcTagGoal?.(distance));
@@ -159,7 +164,12 @@ export function initialize(){
    goal=numOf(__getKVPV5()?.expeditionCastDistance?.(target));
    if(!isFiniteNum(goal)||goal<=0)return {needed:true,ok:false,distance,goal:null};
   }
-  return {needed:true,ok:absNum(distance-goal)<=ringTolerance,distance,goal,
+  // Far rings share 08's cast band [goal-0.5, goal+7]; the old ±5 tolerance
+  // refused casts at 315.5..317 that the skill package allows and accepted
+  // 305..309.4 where it refuses. EXPEDITION keeps its own ±5 tolerance.
+  const farRing=kind!=='EXPEDITION';
+  const ok=farRing?distance>=goal-farSettleEps()&&distance<=goal+farCastBand():absNum(distance-goal)<=ringTolerance;
+  return {needed:true,ok,distance,goal,
     mode:isFiniteNum(tagGoal)&&tagGoal>0?'holy_proc_tag':'ring'};
  }
 __esmLocal2=ring;
@@ -482,7 +492,7 @@ __esmLocal7=recordReason;
    for(const id of ids)if(hasIn(selectionKnownSet,id))pushTo(S.knownSkillIds,id);
    for(const id of transformIds)if(!hasId(ids,id)&&hasIn(selectionKnownSet,id))pushTo(S.knownSkillIds,id);
    S.lastNativeSelectionPreview=isSafeInt(selection.id)?selection.id:null;
-   const kind=scopeStatus()?.kind;
+   const kind=farKindOf(scopeStatus());
    const strictlyRanged=hasIn(rangedKinds,kind);
    S.filteredCloseSkillIds.length=0;
    if(strictlyRanged)for(const id of S.knownSkillIds)
