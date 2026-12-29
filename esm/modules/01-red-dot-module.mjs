@@ -2636,6 +2636,7 @@ export function initialize() {
       if (!target) { T.reason = 'no_eligible_enemy_city'; return; }
       const sceneRpc = W._Ba?._n1?._sst?._Cht?.inst;
       if (typeof sceneRpc?.rqEtScene !== 'function') { T.reason = 'challenge_rpc_unavailable'; return; }
+      try { W.KVPV_ENTRY_LEDGER?.observe(target.mapId, { remaining: state.challengeLeft, source: 'quanh_hung_challenge' }); } catch (_) {}
       T.pending = {
         kind: 'challenge', cityId: target.cityId, mapId: target.mapId,
         challengeBefore: state.challengeLeft, before: state.challengeSignature, sceneBefore: currentScene, at: Date.now()
@@ -5584,6 +5585,7 @@ export function initialize() {
       const ready = states.find(__captureESMFunction((__esmLocal296 = (s => s && Number(s[2]) === 2 && Boolean(s[7]))), ""));
       if (!ready || !Number.isFinite(Number(reward?.remainTimes)) || Number(reward.remainTimes) <= 0) { F.reason = 'frontline_not_open_or_no_attempts'; return; }
       const map = ready === states[1] ? 2152 : 2151, entry = W._Ba?._sst?._Cht?.inst;
+      try { W.KVPV_ENTRY_LEDGER?.observe(map, { remaining: Number(reward.remainTimes), source: 'frontline_remainTimes' }); } catch (_) {}
       // Abigail 2026-12-25: frontline rewards are server-side unclaimed;
       // stone ids in the reward table must not lock event entry. Client
       // bag guards protect the stones once received.
@@ -5663,6 +5665,7 @@ export function initialize() {
         }
       }
       if (!target) { T.reason = 'no_tracked_boss_red_dot'; return; }
+      try { W.KVPV_ENTRY_LEDGER?.observe(Number(target.row[0]), { remaining: Number(model.leftnum), cap: 2, source: 'tomb_boss_leftnum' }); } catch (_) {}
       if (Date.now() - Number(T.lastSend || 0) < 2500) { T.reason = 'tomb_boss_request_cooldown'; return; }
       T.lastSend = Date.now(); T.pending = { ...target, at: T.lastSend }; T.blocking = true; T.reason = 'waiting_tomb_boss_entry'; S.sent++;
       try {
@@ -7444,6 +7447,7 @@ export function initialize() {
       if (typeof rpc?.rqEtScene !== 'function') { T.reason = 'native_ma_than_entry_unavailable'; return; }
       if (now - T.lastSend < 1800) { T.blocking = true; T.reason = 'request_cooldown'; return; }
       const choice = state.selected;
+      try { W.KVPV_ENTRY_LEDGER?.observe(2711, { remaining: Number(state.challenge), source: 'ma_than_challengePhyStren' }); } catch (_) {}
       T.pending = { at: now, floor: choice.floor, difficulty: choice.difficulty, level: choice.level, line: choice.line, before: state.signature };
       T.selected = { ...choice }; T.lastSend = now; T.blocking = true; T.reason = 'waiting_ma_than_entry_ack'; S.sent++;
       try { rpc.rqEtScene(2711, choice.level, [], choice.line); }

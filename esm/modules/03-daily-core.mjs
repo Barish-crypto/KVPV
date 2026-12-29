@@ -752,6 +752,10 @@ return true;}
     return;
   }
 
+  // Khai báo số lượt còn lại cho sổ lượt nhập cảnh chung (02-scene).
+  function observeEntryQuota(target,info){
+    try{W.KVPV_ENTRY_LEDGER?.observe(Number(target),info);}catch(_){}
+  }
   const C = {
     tickMs: 600, 
     // V8.6.28: only shorten cooldown after confirmed completion in common scene.
@@ -2069,6 +2073,7 @@ __esmLocal81=daoData;
       lastCatch:0,lastResponse:now(),awaiting:false,
       rewardSent:false,exitSent:false,uiRecovered:false
     });
+    observeEntryQuota(d.map,{remaining:d.remaining,source:'daotri_max_minus_count'});
     daoState.attempts++;daoState.lastTryAt=tNow;daoState.reason='entering';
     const sent=enterApi.rqEtScene(d.map);
     if(sent===false){daoState.reason='entry_denied';finish(false,'Dao Trì: game từ chối vào cảnh',30000);return false;}
@@ -3831,6 +3836,7 @@ __esmLocal188=teamTick;
     if(!pair.bothOnline){team.mode='waiting_both_accounts_online';return false;}
     if(!pair.leader){team.mode='clone_waiting_main_invite';return false;}
     const r=starRefs();
+    if(r?.model)observeEntryQuota(2371,{remaining:Number(r.model.strengthvalue),source:'tinh_than_strengthvalue'});
     if (!r || !num(r.model.strengthvalue) || Number(r.model.strengthvalue)<=0 ||
        r.model.auto===true || r.model.auto===1) return false;
     begin('tinhthan','opening',{});teamReset();
@@ -4424,6 +4430,7 @@ __esmLocal233=enter;
     if(id!==53&&id!==377&&typeof api()?.rqEtScene!=='function')return {handled:false,reason:'native_scene_rpc_unavailable'};
     if(id===36){
       const s=nhomData();
+      if(s)observeEntryQuota(s.t?.[0],{remaining:s.n,source:'boss_nhom'});
       if(!s?.yes||s.n<=0||!s.t)return {handled:false,reason:'group_boss_not_eligible'};
       enter('bossnhom',{map:Number(s.t[0]),id:s.t[2]},__captureESMFunction((__esmLocal235=(()=>api()?.rqEtScene?.(s.t[0],s.t[1],[],0,s.t[2]))),""));
       job.redDotId=36;redDotNextAt[36]=now()+10000;
@@ -4431,6 +4438,7 @@ __esmLocal233=enter;
     }
     if(id===37){
       const s=yeuData();
+      if(s)observeEntryQuota(s.t?.[0],{remaining:s.n,source:'yeu_vuong'});
       if(!s?.n||!s.t)return {handled:false,reason:'demon_boss_not_eligible'};
       enter('yeuvuong',{map:Number(s.t[0]),id:s.t[2]},__captureESMFunction((__esmLocal236=(()=>api()?.rqEtScene?.(s.t[0],s.t[1],[],0,s.t[2]))),""));
       job.redDotId=37;redDotNextAt[37]=now()+10000;
@@ -4448,6 +4456,7 @@ __esmLocal233=enter;
       return {handled:true,reason:'marriage_copy_entry_requested',remaining:s.remaining};
     }
     const s=manData();
+    if(s)observeEntryQuota(s.map,{remaining:s.strength,source:'manhoang_strength'});
     if(!s?.yes||!(s.strength>0)||s.autoItem||(s.type!==31&&s.type!==54)||!num(s.map)||!num(s.layer)||
        !s.ids.length||!bossIdsReady(s.ids))
       return {handled:false,reason:'manhuang_not_eligible'};
@@ -4608,6 +4617,7 @@ __esmLocal241=redDotTick;
             const d=timedData('tientuyen'),reward=_Ba?._XLt?._YLt?.inst;
             if(attempt.count<C.timedEntryMaxAttempts&&t>=attempt.nextAt&&d.open&&d.ready&&
                num(reward?.remainTimes)&&Number(reward.remainTimes)>0&&!frontlineRewardBlocked()){
+              observeEntryQuota(d.map,{remaining:Number(reward.remainTimes),source:'tientuyen_remainTimes'});
               if(startTimedEntry('tientuyen',d.map,slot,t))return true;
             }
           }
@@ -4643,6 +4653,7 @@ __esmLocal242=dispatchFixedWindowV102;
     if (t >= due.bossnhom && !blocked('bossnhom')) {
       due.bossnhom = t + C.bossNhomMs;
       const s = nhomData();
+      if(s)observeEntryQuota(s.t?.[0],{remaining:s.n,source:'boss_nhom'});
       if (s?.yes && s.n > 0 && s.t) {
         enter('bossnhom',{map:Number(s.t[0]),id:s.t[2]},__captureESMFunction((__esmLocal251=(() =>
           api()?.rqEtScene?.(s.t[0],s.t[1],[],0,s.t[2]))),"")); return true;
@@ -4653,6 +4664,7 @@ __esmLocal242=dispatchFixedWindowV102;
     if (t >= due.manhoang && !blocked('manhoang')) {
       due.manhoang = t + C.manHoangMs;
       const s = manData();
+      if(s)observeEntryQuota(s.map,{remaining:s.strength,source:'manhoang_strength'});
       if (s?.yes && s.strength > 0 && !s.autoItem &&
           (s.type===31||s.type===54) && num(s.map) && num(s.layer) &&
           s.ids.length && bossIdsReady(s.ids)) {
@@ -4668,6 +4680,7 @@ __esmLocal242=dispatchFixedWindowV102;
     if (C.enableYeuVuong && t >= due.yeuvuong && !blocked('yeuvuong')) {
       due.yeuvuong = t + C.yeuVuongMs;
       const s = yeuData();
+      if(s)observeEntryQuota(s.t?.[0],{remaining:s.n,source:'yeu_vuong'});
       if (s?.n > 0 && s.t) {
         enter('yeuvuong',{map:Number(s.t[0]),id:s.t[2]},__captureESMFunction((__esmLocal255=(() =>
           api()?.rqEtScene?.(s.t[0],s.t[1],[],0,s.t[2]))),"")); return true;
