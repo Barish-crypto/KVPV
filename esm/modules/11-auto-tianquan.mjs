@@ -1562,6 +1562,14 @@ export function initialize(){
   const control=Object.freeze({
     start(options={}){
       requested=true;armTimer();
+      // An explicit click on the "Thiên Quan 3/3" overlay is user authorization
+      // to re-arm Tu Vuot: clear the documented 3-failure tvLock via
+      // tuVuotReset() so stageGate does not deny the manual force window with
+      // daily_tu_vuot_disabled. Automatic restart/resume/health paths call
+      // start() without manual and still preserve the failure lock.
+      if(options?.manual===true&&W.KVPV_DAILY?.tuVuotCanRun?.()===false){
+        try{W.KVPV_DAILY?.tuVuotReset?.();}catch(_){}
+      }
       // Live 2026-12-25 18:55: clicking Thien Quan 3/3 changed nothing
       // for 60s -- a stale entry backoff/pending press from an earlier
       // failed entry silently ate the click. A manual click is a fresh
