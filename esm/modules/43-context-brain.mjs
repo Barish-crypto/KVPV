@@ -2303,7 +2303,7 @@ __esmLocal2=plan;
     "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter",
     "00-preflight", "00-skill-async-observer", "00-skill-pacing", "00-spending-policy", "00-territory-loot", "00-thienquan-scope",
     "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core",
-    "03-timeline", "04-engine", "05-event-manager", "06-range", "07-hitrun-compat", "07-tuyet-hoc",
+    "03-timeline", "05-event-manager", "06-range", "07-hitrun-compat", "07-tuyet-hoc",
     "08-range-evidence", "09-boss-unified", "09-combat-engine", "09-modes", "09-range-keeper310",
     "10-experimental-boost", "11-auto-tianquan", "12-basic-outside", "13-transform-skills", "14-eight-floor", "15-honor-targets",
     "16-phu-van-th", "16-strongest-team", "17-linh-lung-th", "18-supervisors", "19-account-features", "20-daily-trial",
@@ -2420,7 +2420,7 @@ __esmLocal2=plan;
   const MODULE_PRESETS=[
     {id:'tq',label:'Chỉ Thiên Quan',focus:true,
       on:MODULE_PRESET_CORE,
-      off:MODULE_PRESET_DAILY.concat(MODULE_PRESET_EVENT,['03-daily-core','04-engine','12-basic-outside','84-basic310-universal','16-phu-van-th','17-linh-lung-th','25-rune-boss','62-resume-stage'])},
+      off:MODULE_PRESET_DAILY.concat(MODULE_PRESET_EVENT,['03-daily-core','12-basic-outside','84-basic310-universal','16-phu-van-th','17-linh-lung-th','25-rune-boss','62-resume-stage'])},
     {id:'daily',label:'Hằng ngày',focus:false,
       on:MODULE_PRESET_CORE.concat(MODULE_PRESET_DAILY),
       off:MODULE_PRESET_EVENT},

@@ -121,7 +121,7 @@ const MODULE_TIERS = Object.freeze({
     // Former P2/P3, now P1 like everything else (Abigail, 2026-12-20);
     // their in-P1 order is MODULE_RANK / misc rank 50.
     '03-timeline.js','00-learning.js',
-    '04-engine.js','05-event-manager.js','09-boss-unified.js',
+    '05-event-manager.js','09-boss-unified.js',
     '38-reborn-executors.js',
     '45-monster-plate.js','46-team-coordinator.js','47-boss-team.js',
     '62-resume-stage.js',
@@ -172,7 +172,7 @@ const MODULE_RANK = new Map([
   ['01-quest-priority.js', 30], ['03-daily-core.js', 30],
   ['20-daily-trial.js', 6], ['01-red-dot-module.js', 35], // trial rank6 Abigail 2026-12-21
   ['44-red-navigator.js', 30], ['01-parallel-actions.js', 30],
-  ['88-lilian-team-rewards.js', 30], ['86-xianfu-tasks.js', 30], ['04-engine.js', 30],
+  ['88-lilian-team-rewards.js', 30], ['86-xianfu-tasks.js', 30],
   ['46-team-coordinator.js', 30],
   ['15-honor-targets.js', 30], ['16-strongest-team.js', 30],
   ['23-beast-island.js', 30], ['24-summon-boss.js', 30], ['25-rune-boss.js', 30],

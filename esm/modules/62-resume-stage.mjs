@@ -4,7 +4,7 @@
  * Không mở một ải mới ngoài đường Tự Vượt đang có.
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_QUEST_PRIORITY as __getKVPV2} from '../api.mjs';
-import {call_KVPV_DAILY_tuVuotStart as __callKVPV0} from "./04-engine.mjs";
+import {call_KVPV_DAILY_tuVuotStart as __callKVPV0} from "./03-daily-core.mjs";
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;

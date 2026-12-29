@@ -1,7 +1,7 @@
 /* ===== KVPV SRC =====
  * Lõi việc ngày bản cũ, khôi phục từ Daily V11.5.
  * Nếu KVPV_DAILY.config đã có thì return ngay để giữ job, ACK và pending của bản đang chạy.
- * Bản đang sống sau khi nạp đủ là 04-engine.js, vì engine gán lại KVPV_DAILY.
+ * Bản hiện hành là file này (04-engine.js đã bị xoá 2026-12-30).
  * File này không tự bật timer nâng cấp cũ.
  *
  * MỤC LỤC (theo tên hàm, không phụ thuộc số dòng):

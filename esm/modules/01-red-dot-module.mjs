@@ -1638,7 +1638,7 @@ export function initialize() {
         if (!Array.isArray(plugin?.redIds)) continue;
         const module = plugin.id === 'monster_plate_strength' ? 'esm/45-monster-plate.mjs' :
           String(plugin.id || '').startsWith('appearance_auto_') ? 'esm/28-appearance-auto.mjs' :
-            plugin.id === 'fabao_treasure_keys' ? 'esm/34-fabao-treasure.mjs' : 'esm/04-engine.mjs';
+            plugin.id === 'fabao_treasure_keys' ? 'esm/34-fabao-treasure.mjs' : 'esm/01-red-dot-module.mjs';
         for (const rawId of plugin.redIds) {
           const id = Number(rawId);
           if (!Number.isSafeInteger(id) || id < 0) continue;

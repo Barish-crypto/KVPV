@@ -15,7 +15,6 @@
  */
 import {getKVPV_DAILY as __getKVPV0,getKVPV_HITRUN1 as __getKVPV1,getKVPV_HITRUN_AUTO as __getKVPV2,getKVPV_LINHLUNG922 as __getKVPV3,getKVPV_V1 as __getKVPV4,getKVPV_V111_COMBAT as __getKVPV5,getKVPV_V11_STABLE as __getKVPV6} from '../api.mjs';
 import {call_KVPV_HITRUN_AUTO_repairPolling as __callKVPV0} from "./07-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_scan as __callKVPV1} from "./04-engine.mjs";
 export function call_KVPV_V111_COMBAT_start(...args){const target=globalThis["KVPV_V111_COMBAT"];const fn=globalThis["KVPV_V111_COMBAT"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_V111_COMBAT.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_V111_COMBAT_stop(...args){const target=globalThis["KVPV_V111_COMBAT"];const fn=globalThis["KVPV_V111_COMBAT"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_V111_COMBAT.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_V111_COMBAT_scan(...args){const target=globalThis["KVPV_V111_COMBAT"];const fn=globalThis["KVPV_V111_COMBAT"]?.["scan"];if(typeof fn!=='function')throw Error("KVPV_V111_COMBAT.scan is not available");return Reflect.apply(fn,target,args);}
@@ -755,7 +754,7 @@ __esmLocal36=note;
 
         S.lastBossScanAt=at();
 
-        obtain(__captureESMFunction((__esmLocal42=(()=>__callKVPV1())),""));
+        obtain(__captureESMFunction((__esmLocal42=(()=>__getKVPV2()?.scan?.())),""));
 
       }
 
