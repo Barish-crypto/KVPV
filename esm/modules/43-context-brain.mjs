@@ -2437,7 +2437,14 @@ __esmLocal2=plan;
     rangeDefaultOn();modulePanelApplySavedOff();
     for(const ms of [1500,4000,10000])
       try{W.setTimeout?.(()=>{rangeDefaultOn();modulePanelApplySavedOff();},ms);}catch(_){}
-    if(!W.document?.body||W.document.getElementById('kvpv-module-panel-btn'))return;
+    if(!W.document?.body)return;
+    // Hot-swap a new bundle keeps the old panel DOM alive; rebuild it so
+    // checkbox/toggle changes reach the live tab without a page reload.
+    let wasOpen=false;
+    try{const oldBtn=W.document.getElementById('kvpv-module-panel-btn');
+      const oldPanel=W.document.getElementById('kvpv-module-panel');
+      wasOpen=oldPanel?.style?.display==='block';
+      oldBtn?.remove?.();oldPanel?.remove?.();}catch(_){}
     const btn=W.document.createElement('button');btn.id='kvpv-module-panel-btn';
     btn.textContent='⚙ Module';
     btn.style.cssText='position:fixed;right:8px;top:8px;z-index:2147483646;padding:4px 8px;font:12px Arial,sans-serif;cursor:pointer;background:#fff;color:#1b1f24;border:1px solid #6b7280;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.25)';
@@ -2499,7 +2506,7 @@ __esmLocal2=plan;
         const row=W.document.createElement('label');
         row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0;color:#1b1f24;cursor:pointer;user-select:none;touch-action:manipulation';
         const box=W.document.createElement('input');box.type='checkbox';
-        box.style.cssText='accent-color:#2563eb;cursor:pointer';
+        box.style.cssText='accent-color:#2563eb;cursor:pointer;pointer-events:auto';
         box.checked=modulePanelRowChecked(m);
         // Game canvas traps pointer/mouse events at document level: keep
         // them inside the panel and drive the checkbox toggle explicitly.
@@ -2510,7 +2517,7 @@ __esmLocal2=plan;
           box.checked=!box.checked;
           const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}
           const r=modulePanelToggle(m.name,box.checked);
-          if(r&&typeof r.then==='function')r.then(render);
+          if(r&&typeof r.then==='function')r.then(render);else render();
         });
         const label=W.document.createElement('span');
         label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (nền)':'')
@@ -2538,6 +2545,7 @@ __esmLocal2=plan;
     W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();togglePanel();}});
     W.document.body.append(btn,panel);
     rangeDefaultOn();modulePanelApplySavedOff();
+    if(wasOpen){panel.style.display='block';render();}
     // Saved-off reapply at mount (Abigail 2026-12-26): explicit UI
     // off persists across hot-swap/builds. Pre-fix stale states are
     // migrated away by modulePanelMigrate, so only her real toggles
