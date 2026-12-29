@@ -17,6 +17,7 @@
     "00-thienquan-scope.js",
     "00-combat-metrics.js",
     "00-skill-pacing.js",
+    "00-tq-basic-profile.js",
     "00-skill-async-observer.js",
     "00-territory-loot.js",
     "62-event-priority.js",
@@ -1304,6 +1305,116 @@
       ],
       "unsupportedFunctions": []
     },
+    {
+      "name": "00-tq-basic-profile.js",
+      "module": "./modules/00-tq-basic-profile.mjs",
+      "apis": [
+        "KVPV_TQ_BASIC_PROFILE"
+      ],
+      "functions": [
+        "call_KVPV_TQ_BASIC_PROFILE_create"
+      ],
+      "localFunctions": [
+        {
+          "name": "anonymous_1_1",
+          "binding": "__esmLocal0",
+          "exported": "local_anonymous_1_1_0",
+          "kind": "arrow",
+          "line": 1,
+          "column": 1
+        },
+        {
+          "name": "create",
+          "binding": "__esmLocal1",
+          "exported": "local_create_1",
+          "kind": "method",
+          "line": 3,
+          "column": 52
+        },
+        {
+          "name": "active",
+          "binding": "__esmLocal3",
+          "exported": "local_active_3",
+          "kind": "arrow",
+          "line": 6,
+          "column": 36
+        },
+        {
+          "name": "learned",
+          "binding": "__esmLocal4",
+          "exported": "local_learned_4",
+          "kind": "arrow",
+          "line": 7,
+          "column": 18
+        },
+        {
+          "name": "anonymous_7_33",
+          "binding": "__esmLocal5",
+          "exported": "local_anonymous_7_33_5",
+          "kind": "arrow",
+          "line": 7,
+          "column": 33
+        },
+        {
+          "name": "report",
+          "binding": "__esmLocal23",
+          "exported": "local_report_23",
+          "kind": "declaration",
+          "line": 33,
+          "column": 4
+        },
+        {
+          "name": "allowsTuyetHoc",
+          "binding": "__esmLocal27",
+          "exported": "local_allowsTuyetHoc_27",
+          "kind": "arrow",
+          "line": 36,
+          "column": 48
+        },
+        {
+          "name": "setTuyetHoc",
+          "binding": "__esmLocal28",
+          "exported": "local_setTuyetHoc_28",
+          "kind": "method",
+          "line": 36,
+          "column": 99
+        },
+        {
+          "name": "wait",
+          "binding": "__esmLocal29",
+          "exported": "local_wait_29",
+          "kind": "arrow",
+          "line": 36,
+          "column": 152
+        },
+        {
+          "name": "ids",
+          "binding": "__esmLocal30",
+          "exported": "local_ids_30",
+          "kind": "arrow",
+          "line": 36,
+          "column": 172
+        },
+        {
+          "name": "configure",
+          "binding": "__esmLocal31",
+          "exported": "local_configure_31",
+          "kind": "method",
+          "line": 37,
+          "column": 15
+        },
+        {
+          "name": "anonymous_37_208",
+          "binding": "__esmLocal32",
+          "exported": "local_anonymous_37_208_32",
+          "kind": "arrow",
+          "line": 37,
+          "column": 208
+        }
+      ],
+      "unsupportedFunctions": []
+    },
+
     {
       "name": "01-parallel-actions.js",
       "module": "./modules/01-parallel-actions.mjs",

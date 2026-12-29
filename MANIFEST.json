@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "1a2da29d79e5",
+  "buildId": "42a588c03848",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "d52a8d7e450c443847da0547720579a476ba9d292fe0b0233f443f88fa65c3e1",
+  "sha256": "9dd0f352b2cfc2699161418cc22ac273d0188488a99de7e37bfb9a410b3b7b07",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "c0b00d12ad95",
-    "sha256": "de2197d07a37d8326789691353604220d19b447bb54d29e9fe451088a12f8069"
+    "buildId": "c5c6d6be6f69",
+    "sha256": "d3d692c55dcf79e0dd5c991532c558beb8686e6118b2f87212ce809daeeda314"
   },
   "rustCore": {
     "abi": 1,
@@ -28,6 +28,7 @@
     "00-spending-policy.js",
     "00-territory-loot.js",
     "00-thienquan-scope.js",
+    "00-tq-basic-profile.js",
     "01-parallel-actions.js",
     "01-quest-priority.js",
     "01-red-dot-module.js",
@@ -149,6 +150,7 @@
     "00-thienquan-scope.js",
     "00-combat-metrics.js",
     "00-skill-pacing.js",
+    "00-tq-basic-profile.js",
     "00-territory-loot.js",
     "02-scene.js",
     "03-daily-core.js",
@@ -185,6 +187,7 @@
     "00-thienquan-scope.js",
     "00-combat-metrics.js",
     "00-skill-pacing.js",
+    "00-tq-basic-profile.js",
     "00-skill-async-observer.js",
     "00-territory-loot.js",
     "62-event-priority.js",

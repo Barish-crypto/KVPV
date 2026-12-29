@@ -2302,7 +2302,7 @@ __esmLocal2=plan;
     "00-account-policy", "00-boss-recovery", "00-boss-session", "00-bot-manager", "00-combat-metrics", "00-daily-clock",
     "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter",
     "00-preflight", "00-skill-async-observer", "00-skill-pacing", "00-spending-policy", "00-territory-loot", "00-thienquan-scope",
-    "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core",
+    "00-tq-basic-profile", "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core",
     "03-timeline", "05-event-manager", "06-range", "07-hitrun-compat", "07-tuyet-hoc",
     "08-range-evidence", "09-boss-unified", "09-combat-engine", "09-modes", "09-range-keeper310",
     "10-experimental-boost", "11-auto-tianquan", "12-basic-outside", "13-transform-skills", "14-eight-floor", "15-honor-targets",
@@ -2396,7 +2396,7 @@ __esmLocal2=plan;
   // (no implicit "off everything else") so always-on scope/cast modules are
   // never touched by accident. TQ-only also pauses Linh Lung / Phu Van via
   // the shared TQ_FOCUS switch; the other modes restore it.
-  const MODULE_PRESET_CORE=['00-far-scope','00-thienquan-scope','00-skill-pacing',
+  const MODULE_PRESET_CORE=['00-far-scope','00-thienquan-scope','00-skill-pacing','00-tq-basic-profile',
     '00-manual-entry-policy','00-native-adapter','01-parallel-actions','02-scene','03-daily-core','06-range',
     '07-tuyet-hoc','08-range-evidence','09-combat-engine','09-modes','09-range-keeper310',
     '11-auto-tianquan','22-confirm-popups','32-combat-stall','43-context-brain','50-companion-combat',
