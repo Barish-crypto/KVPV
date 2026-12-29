@@ -321,7 +321,8 @@ export function initialize() {
     if (!S.enabled) { S.reason = 'disabled'; return status(); }
     const actor = liveActor();
     if (!actor) { S.reason = 'waiting_owned_actor'; return status(); }
-    const eventHold = globalThis.KVPV_EVENT_PRIORITY?.hold?.();
+    const ep = globalThis.KVPV_EVENT_PRIORITY;
+    const eventHold = ep?.hold?.() && ep?.tqStay?.() !== true;
     if (W.__KVPV_UNIVERSAL_HALTED === true || W.document?.hidden === true ||
         globalThis.KVPV_ENTRY_POLICY?.manual === true || eventHold) {
       S.reason = 'paused';

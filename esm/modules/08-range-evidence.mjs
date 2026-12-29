@@ -881,7 +881,7 @@ export function initialize(){
   function transformApi(){return W.KVPV_TRANSFORM10;}
   function playerAskAt(){return numOf(W.KVPV_PLAYER_ASK_AT??-Infinity);}
   function entryManual(){return W.KVPV_ENTRY_POLICY?.manual===true;}
-  function eventHold(){return !!W.KVPV_EVENT_PRIORITY?.hold?.();}
+  function eventHold(){const ep=W.KVPV_EVENT_PRIORITY;return !!ep?.hold?.()&&ep?.tqStay?.()!==true;}
   function moveOwning(){return W.KVPV_MOVE_ATTACK?.owning?.()===true;}
   function thPolicyApi(){return W.KVPV_TH_POLICY;}
   function comboPolicyApi(){return W.KVPV_COMBO_POLICY;}

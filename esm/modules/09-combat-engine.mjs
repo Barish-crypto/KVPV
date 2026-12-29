@@ -385,7 +385,7 @@ __esmLocal7=recordReason;
        ? 'daily_yeuvuong_native_combat' : 'outside_boss_scope';
     return;
    }
-   if(__getKVPV3()?.manual===true||__getKVPV4()?.hold?.()||__getKVPV0()?.priority?.()===true){S.reason='yield_priority';return;}
+   if(__getKVPV3()?.manual===true||(__getKVPV4()?.hold?.()&&__getKVPV4()?.tqStay?.()!==true)||__getKVPV0()?.priority?.()===true){S.reason='yield_priority';return;}
    if(actorDead()){S.reason='dead';return;}
    // Claim movement before yielding the skill sender. Skill Package/08 can cast while
    // this lane keeps the client walk-speed boost applied.
@@ -448,7 +448,7 @@ __esmLocal7=recordReason;
    // Keep the selector preview and combat call in the same synchronous pass.
    // We only allow one native selection attempt after the final target/range/cooldown checks.
    if(!S.enabled||!valid()||combat.target!==target)return;
-   if(!far()||__getKVPV3()?.manual===true||__getKVPV4()?.hold?.()||
+   if(!far()||__getKVPV3()?.manual===true||(__getKVPV4()?.hold?.()&&__getKVPV4()?.tqStay?.()!==true)||
       __getKVPV0()?.priority?.()===true){
      S.reason='yield_changed_priority';return;
    }

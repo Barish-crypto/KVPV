@@ -330,12 +330,24 @@ __esmLocal22=chooseReservation;
 // reservation_only_no_verified_entry). They may veto a new stage entry, but
 // must never evict a running stage: there is nothing to enter.
 const RESERVATION_ONLY_KEYS=new Set(['tranh_ba_tu_phuong','chien_doi']);
+// Thiên Quan keeps its 310 ring through every event window (Abigail
+// 2026-12-29): the hold still vetoes new entries elsewhere, but it never
+// yields, stops, or exits TQ. Cheap far-scope read first, TQ scope fallback.
+function tqInside(){
+ try{
+  const fs=__getKVPV4(),s=fs?.statusLite?.()??fs?.status?.();
+  if(s&&[s.kind,s.effectiveKind,s.physical].includes('THIEN'+'_QUAN')&&(s.inside===true||!!s.physical))return true;
+ }catch(_){}
+ try{return W.KVPV_TQ_SCOPE?.status?.()?.inside===true;}catch(_){return false;}
+}
+function tqStay(){return tqInside();}
 // A hold may preempt a running stage only once the window is actually open
 // and an entry path exists. A lead-time 'upcoming' reservation must not stop
 // combat or exit a stage (live 2026-12-29 21:25: tientuyen's 5-minute lead
 // yielded TQ before the window opened and left the actor idle/defenseless).
 function canYield(event=hold()){
  if(!event||event.phase!=='opening')return false;
+ if(tqInside())return false;
  return !RESERVATION_ONLY_KEYS.has(event.key);
 }
 function hold(){
@@ -386,20 +398,12 @@ __esmLocal23=hold;
 /* ---- [7] Nhường stage (yieldStage, resumeIfSafe, owner, restorePausedAuto) ---- */
 function yieldStage(event=hold()){
  if(!event||!owned()||__getKVPV2()?.manual===true)return false;
- if(!canYield(event)){S.reason=event.phase==='opening'?'hold_no_entry_no_yield':'hold_upcoming_no_yield';return false;}
+ if(!canYield(event)){S.reason=event.phase==='opening'?(tqInside()?'tq_stay_310_during_event':'hold_no_entry_no_yield'):'hold_upcoming_no_yield';return false;}
  if(deferInBossScope()&&event?.requiresManualEntry!==true&&!isBigEvent(event)){S.reason='event_deferred_uninterruptible_boss';return false;}
  const m=model(),sc=scene();
  if(!m)return false;
  const map=stageMap(),inside=sc?.SceneUtil?.isCommonScene===false&&
    Number.isSafeInteger(map)&&map>0&&currentMap()===map;
- // Tian Quan may be running with native stage-auto disabled. It must still
- // relinquish combat ownership and leave on a verified timed reservation.
- const tqScope=__getKVPV4()?.status?.();
- const tqInside=[tqScope?.kind,tqScope?.effectiveKind,tqScope?.physical].includes('THIEN'+'_QUAN')&&(tqScope?.inside===true||!!tqScope?.physical);
- if(tqInside){
-   try{__getKVPV6()?.stop?.('yield_to_scheduled_event_'+event.key);}
-   catch(e){S.lastError=String(e);note('tq_combat_stop_error',event.key);}
- }
  const wasAuto=m.auto===true;
  if(event){try{NS.core?.scene?.release?.('stage');}catch(_){}}
  if(!wasAuto&&S.pausedAuto){W.KVPV_STAGE_AUTO?.request?.(m,'62-event-priority',false,{priority:85,ttlMs:180000});}
@@ -417,9 +421,10 @@ function yieldStage(event=hold()){
  }
   const farInside=farBossInside();
   // Any non-common instance blocks the entry owner (blessingContext
-  // requires common). Exit even when stage-map/far-scope recognition
+  // requires common). TQ never reaches here: canYield() is false inside TQ.
+  // Exit even when stage-map/far-scope recognition
   // misses (live TQ/default map 2998): recognition must not gate exit.
-  if(C.exitStageForEvent&&((inside||tqInside||(farInside&&isBigEvent(event)))||(sc?.SceneUtil?.isCommonScene===false&&!insideEventMap(event)))){
+  if(C.exitStageForEvent&&((inside||(farInside&&isBigEvent(event)))||(sc?.SceneUtil?.isCommonScene===false&&!insideEventMap(event)))){
   const now=Date.now(),tag=event.key+'/'+map;
   // Leave fast enough to be free when the window opens: a 15 s exit retry could
   // keep the character inside the dungeon past the entry minute.
@@ -439,7 +444,7 @@ function yieldStage(event=hold()){
   }
  }
  S.reason='yield_to_'+event.key;
- return wasAuto||inside||tqInside||farInside;
+ return wasAuto||inside||farInside;
 }
 __esmLocal24=yieldStage;
 
@@ -557,6 +562,8 @@ function enterOpening(event){
  if(__getKVPV2()?.manual===true){S.reason='manual_yield';return;}
  const now=Date.now();
  if(!event||event.phase!=='opening'){if(S.entry&&S.entry.phase!=='opening')resetEntry('window_not_open');return;}
+ // TQ never enters an event map while it holds the 310 ring.
+ if(tqInside()){S.reason='tq_stay_skip_event_entry_'+event.key;return;}
  // Hard deadline: the window end is the only thing that may stop retrying.
  const wallMinute=serverMs()/60000+420;
  const endMinute=Number.isFinite(Number(event.end))?Number(event.end):null;
@@ -620,9 +627,10 @@ function tick(){
  if(S.pending)guardPending();
  if(event&&canYield(event)){yieldStage(event);enterOpening(event);}
  else{
-  if(event&&event.phase==='opening')enterOpening(event); // reservation-only: record reason, never exits
+  const tqHold=!!event&&tqInside();
+  if(event&&event.phase==='opening'&&!tqHold)enterOpening(event); // reservation-only: record reason, never exits
   if(S.pending)resumeIfSafe();
-  else if(!restorePausedAuto())S.reason=event?(event.phase==='opening'?'hold_reservation_only_no_yield':'hold_upcoming_no_yield'):(S.pausedAuto?'stage_restore_blocked':'stage_can_resume_when_idle');
+  else if(!restorePausedAuto())S.reason=tqHold?'tq_stay_310_during_event_'+event.key:(event?(event.phase==='opening'?'hold_reservation_only_no_yield':'hold_upcoming_no_yield'):(S.pausedAuto?'stage_restore_blocked':'stage_can_resume_when_idle'));
  }
 }
 __esmLocal26=tick;
@@ -665,7 +673,7 @@ function canStageNow(owner='stage'){
 }
 
 /* ---- [10] KVPV_EVENT_PRIORITY ---- */
-W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canYield,canStageNow,yieldStage,tick,start,stop,status,
+W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canYield,tqStay,canStageNow,yieldStage,tick,start,stop,status,
  // Radar/entry gates only need reason/hold/entry key; full status probes
  // observedActivities + server clock and copies history.
  statusLite:()=>({enabled:C.enabled,reason:S.reason,hold:hold(),

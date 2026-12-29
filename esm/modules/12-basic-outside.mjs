@@ -262,7 +262,7 @@ export function initialize(){
   // live map identity, event hold, boss-team priority (UI/dead/hidden and the
   // far-ring handoff are checked by tick() before any call reaches here).
   let holdCache={at:0,value:false},priorityCache={at:0,value:false},scopeCache={at:0,value:null};
-  function cachedHold(){const now=Date.now();if(now-holdCache.at<100)return holdCache.value;holdCache={at:now,value:__getKVPV6()?.hold?.()!=null};return holdCache.value;}
+  function cachedHold(){const now=Date.now();if(now-holdCache.at<100)return holdCache.value;holdCache={at:now,value:__getKVPV6()?.hold?.()!=null&&__getKVPV6()?.tqStay?.()!==true};return holdCache.value;}
   function cachedPriority(){const now=Date.now();if(now-priorityCache.at<100)return priorityCache.value;priorityCache={at:now,value:__getKVPV3()?.priority?.()===true};return priorityCache.value;}
   function cachedScope(){const now=Date.now();if(now-scopeCache.at<100)return scopeCache.value;scopeCache={at:now,value:W.KVPV_FAR_SCOPE?.status?.()||null};return scopeCache.value;}
   const normalMapClear=__captureESMFunction((__esmLocal7=(()=>{

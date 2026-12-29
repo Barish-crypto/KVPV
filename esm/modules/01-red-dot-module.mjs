@@ -5581,6 +5581,9 @@ export function initialize() {
       // Live 2026-12-23 12:20: bot stayed in TQ, never entered frontline.
       // blessingContext requires non-far-ring but nobody exited TQ for the
       // event. Exit the far ring first, entry follows on common scene.
+      // Thiên Quan holds its 310 ring through the event (Abigail 2026-12-29):
+      // never exit TQ for Boss Chiến Tuyến. Other far rings keep leaving.
+      if (__getKVPV6()?.tqStay?.() === true) { F.blocking = true; F.reason = 'tq_stay_310_during_event'; return; }
       if (inFarRing()) { const exit = W._Ba?._$a?._Gr?.ins?.exitDungeon;
         if (typeof exit === 'function' && Date.now() - Number(F.farExitAt || 0) > 10000) { F.farExitAt = Date.now(); try { exit.call(W._Ba._$a._Gr.ins); } catch (e) { S.lastError = String(e); } }
         F.blocking = true; F.reason = 'exiting_far_ring_for_frontline'; return; }

@@ -40,10 +40,12 @@ export function initialize(){
   // Only an actionable event hold (window open + verified entry owner) may
   // preempt TQ. Upcoming lead reservations and reservation-only notices stay
   // a veto for new entries via hold(), never a reason to stop/exit TQ.
+  // Inside TQ canYield() is false: TQ keeps its 310 ring through the event.
   function eventYieldHold(){
     const ep=W.KVPV_EVENT_PRIORITY;
     try{
       if(typeof ep?.canYield==='function')return ep.canYield()===true;
+      if(typeof ep?.tqStay==='function'&&ep.tqStay()===true)return false;
       const h=ep?.hold?.();
       return !!(h&&h.phase==='opening');
     }catch(_){return false;}

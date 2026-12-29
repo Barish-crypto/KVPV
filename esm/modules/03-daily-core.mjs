@@ -4592,6 +4592,9 @@ __esmLocal241=redDotTick;
     // was never entered; Abigail entered 2141 by hand and it worked.
     const planner=window.KVPV?.timeline;
     if(!planner?.config?.enabled)return false;
+    // Thiên Quan keeps its 310 ring while an event runs: never enter a timed
+    // event map from inside TQ. Non-TQ far rings keep entering as before.
+    if(__getKVPV3()?.tqStay?.()===true)return false;
     const active=planner.activeAuto({atMs:t,flags:C});
     for(const e of active){
       switch(e.key){

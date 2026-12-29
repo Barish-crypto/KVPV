@@ -239,7 +239,7 @@ function guardApproach(mover,role,target){
   const rec=recoveryStatus();
   const safe=S.enabled&&owned()&&keeperScope(scope)&&
    boss===target&&targetEligible(scope,target)&&
-   __getKVPV1()?.manual!==true&&!__getKVPV2()?.hold?.()&&
+   __getKVPV1()?.manual!==true&&!(__getKVPV2()?.hold?.()&&__getKVPV2()?.tqStay?.()!==true)&&
    !actorDead()&&
    !(rec?.running===true&&rec.phase!=='FIGHT')&&
    a&&b&&isFiniteNum(numOf(x))&&isFiniteNum(numOf(y));
@@ -648,7 +648,7 @@ function tick(){
  if(S.errorRetryAt&&nowMs()-S.errorRetryAt>60000){S.errorStreak=0;S.errorRetryAt=0;}
  S.scope=kind||'OUTSIDE';S.lastScopeAt=nowMs();
  noteRing(scope,nowMs()-numOf(S.distanceAt||0)<2000?S.distance:null,farGoal(kind,C.farDistance),'far_scope_enter');
- if(actorDead()||__getKVPV1()?.manual===true||__getKVPV2()?.hold?.()||__getKVPV0()?.priority?.()===true||nowMs()<userUiUntil()){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
+ if(actorDead()||__getKVPV1()?.manual===true||(__getKVPV2()?.hold?.()&&__getKVPV2()?.tqStay?.()!==true)||__getKVPV0()?.priority?.()===true||nowMs()<userUiUntil()){S.reason='yield_priority';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const recovery=recoveryStatus();
  if(recovery?.running===true&&recovery.phase!=='FIGHT'){S.reason='yield_recovery';S.offBandSince=0;releaseHook();stopOwnPath();return;}
  const role=W._C?._Ba?.instance?.getRole?.(numOf(actor)),types=W._d?._Yct;

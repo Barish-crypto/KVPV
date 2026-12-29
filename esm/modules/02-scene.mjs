@@ -2281,16 +2281,17 @@ export function initialize(){
       const user=W._Ba?._rJ?._O$?.ins;
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
       if(user?.isDead===true)return {ok:false,reason:'dead'};
-      // Verified-inside TQ: no exit except death (above), stage
-      // complete, or rank-1 event hold. Named denial so 11 does not
-      // read it as native_throttled and retry exit-enter (10:47).
+      // Verified-inside TQ: no exit except death (above) or stage complete.
+      // Event holds never evict TQ (it keeps its 310 ring, 2026-12-29).
+      // Named denial so 11 does not read it as native_throttled and retry
+      // exit-enter (10:47).
       try{
         const tqSt=W.KVPV_TQ_SCOPE?.status?.();
         const liveNow=Number(W._C?._Mn?._Cn?.currentID);
         const verified=tqSt?.inside===true&&!!tqSt?.proof&&
           tqSt.proof!=='sticky'&&
           !(liveNow>0&&Number(tqSt.current)>0&&liveNow!==Number(tqSt.current));
-        if(verified&&W.KVPV_EVENT_PRIORITY?.hold?.()!==true){
+        if(verified){
           const sm=W._Ba?._Co?._Mo?.ins;
           const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(sm?.curLv)?.[2]);
           const mo=W._Ba?._$a?._yo?.ins?.monsters;
