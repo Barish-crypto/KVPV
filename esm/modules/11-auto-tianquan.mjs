@@ -1217,10 +1217,22 @@ export function initialize(){
     // blocked: gate flapping otherwise left lastLiveAt stale and the
     // quest_first exit fired seconds after real casting (live 09:29 VN).
     if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0)autoVuot.lastLiveAt=Date.now();
-    if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0&&!W._Ba?._rJ?._O$?.ins?.target){try{W._Ba._rJ._O$.ins.selectTar?.(1,-1);}catch(_){}}
+    // Event reservation / manual-entry policy owns the actor: TQ must yield.
+    // The old singularity block below force-armed native stage auto with
+    // priority 110 every tick even during a hold, overriding 62's pause and
+    // re-challenging 2011 right after every exit (tug-of-war: no event entry).
+    const stageYieldHold=!!W.KVPV_EVENT_PRIORITY?.hold?.();
+    const stageYieldManual=W.KVPV_ENTRY_POLICY?.manual===true;
+    if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0&&
+       !stageYieldHold&&!stageYieldManual&&!W._Ba?._rJ?._O$?.ins?.target){try{W._Ba._rJ._O$.ins.selectTar?.(1,-1);}catch(_){}}
+    if(stageYieldHold||stageYieldManual){
+      const m=W._Ba?._Co?._Mo?.ins;
+      if(m?.auto===true){try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:110,ttlMs:30000});}catch(_){}}
+      autoVuot.lastReason=stageYieldHold?'event_hold_yield_stage_auto':'manual_entry_policy_yield';
+    }
     // Singularity: native client casts. Keep stage auto ON and target
     // selected every tick; other paths clearing auto must not freeze cast.
-    if(W.KVPV_SINGULARITY!==0&&W.KVPV_SINGULARITY!==false&&String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0){
+    else if(W.KVPV_SINGULARITY!==0&&W.KVPV_SINGULARITY!==false&&String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0){
       const m=W._Ba?._Co?._Mo?.ins;
       if(m&&m.auto!==true){try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',true,{priority:110,ttlMs:30000,force:true});}catch(_){}}
       const u=W._Ba?._rJ?._O$?.ins;

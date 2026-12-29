@@ -998,7 +998,10 @@ return true;}
   // copy so a caller mutating its result cannot poison the cache.
   let vnTimeFmt = null, vnTimeAt = -1, vnTimeValue = null;
   function vnTime() {
-    const at = Math.floor(Date.now() / 1000);
+    // Event windows (frontline 12:00-12:25 / 21:30-22:00, territory) follow the
+    // server clock so a PC clock that is off cannot open/close them late.
+    const svr=Number(_Sa?.svrTime),local=Date.now();
+    const at = Math.floor((Number.isFinite(svr)&&svr>1e12&&Math.abs(svr-local)<=12*3600000?svr:local) / 1000);
     if (vnTimeAt !== at) {
       vnTimeFmt = vnTimeFmt || Intl.DateTimeFormat('en-GB', {
         timeZone:'Asia/Ho_Chi_Minh', year:'numeric', month:'2-digit', day:'2-digit',

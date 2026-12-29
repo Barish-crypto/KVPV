@@ -5492,11 +5492,15 @@ export function initialize() {
     let frontlineClockSec = -1, frontlineClockParts = null, frontlineClockFmt = null, tombBossDayFmt = null;
     /* ---- Chiến trường / Tomb boss / trang bị / hồn thạch ---- */
     function frontlineClock() {
-      const sec = Math.floor(Date.now() / 1000);
+      // Server clock when available: the 21:30/12:00 window edges must not
+      // shift with a skewed PC clock.
+      const svr=Number(W._Sa?.svrTime),local=Date.now();
+      const base=Number.isFinite(svr)&&svr>1e12&&Math.abs(svr-local)<=12*3600000?svr:local;
+      const sec = Math.floor(base / 1000);
       if (sec !== frontlineClockSec) {
         frontlineClockSec = sec;
         frontlineClockFmt = frontlineClockFmt || new Intl.DateTimeFormat('en-GB', { timeZone: 'Asia/Ho_Chi_Minh', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-        frontlineClockParts = Object.fromEntries(frontlineClockFmt.formatToParts(new Date()).map(__captureESMFunction((__esmLocal292 = (x => [x.type, x.value])), "")));
+        frontlineClockParts = Object.fromEntries(frontlineClockFmt.formatToParts(new Date(base)).map(__captureESMFunction((__esmLocal292 = (x => [x.type, x.value])), "")));
       }
       const p = frontlineClockParts;
       const minute = Number(p.hour) * 60 + Number(p.minute);
