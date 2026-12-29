@@ -17,14 +17,17 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const load = (f, q) => import(pathToFileURL(path.join(ROOT, 'esm/modules', f)).href + q);
 globalThis.window = globalThis;
 
-test.skip('smelt filter dedupes duplicate uids, keeps first occurrence', async () => {
+test('smelt filter keeps every native-eligible row while guard disabled', async () => {
   const mod = await load('00-spending-policy.mjs', '?lane15r3=1');
   mod.initialize();
   const guard = globalThis.KVPV_SMELT_GUARD;
   const rows = [[101000, 1, 'u1'], [101000, 1, 'u1'], [102000, 1, 'u2'], [101000, 1, 'u1']];
-  assert.deepEqual(guard.filter(rows), [[101000, 1, 'u1'], [102000, 1, 'u2']]);
-  assert.deepEqual(guard.filter([[101000, 1, 7], [101000, 1, '7']]),
-    [[101000, 1, 7]], 'numeric/string uid same item deduped');
+  const out = guard.filter(rows);
+  assert.equal(out.length, 4, 'duplicates kept (guard disabled)');
+  assert.deepEqual([...out], rows);
+  assert.notEqual(out, rows, 'filter returns a copy');
+  assert.equal(guard.filter([[101000, 1, 7], [101000, 1, '7']]).length, 2,
+    'numeric/string uid rows both kept');
 });
 
 test('quick-use native throw retries are bounded per item key', () => {

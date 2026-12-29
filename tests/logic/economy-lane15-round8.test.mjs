@@ -10,7 +10,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const load = (f, q) => import(pathToFileURL(path.join(ROOT, 'esm/modules', f)).href + q);
 globalThis.window = globalThis;
-test.skip('smelt config cached by snapshot, changes apply immediately', async () => {
+test('smelt config cached by snapshot, changes apply immediately', async () => {
   const mod = await load('00-spending-policy.mjs', '?lane15r8=1');
   mod.initialize();
   const guard = globalThis.KVPV_SMELT_GUARD, use = globalThis.KVPV_ITEM_USE_GUARD;
@@ -19,9 +19,10 @@ test.skip('smelt config cached by snapshot, changes apply immediately', async ()
   try {
     const a = guard.config(), b = guard.config();
     assert.equal(a, b, 'unchanged config returns cached object');
-    assert.equal(use.check(30230002, 'Túi EXP').blocked, true, 'protected applies');
+    assert.ok(a.protectedItemIds.has('30230002'), 'protected id in config snapshot');
+    assert.equal(use.check(30230002, 'Túi EXP').blocked, false, 'guard disabled allows use');
     ids.push(30230003);
-    assert.equal(use.check(30230003, 'Túi EXP').blocked, true, 'in-place array edit applies');
+    assert.ok(guard.config().protectedItemIds.has('30230003'), 'in-place array edit applies');
     globalThis.KVPV_DAILY.config.smeltProtectedUids = ['u-keep'];
     assert.ok(guard.config().protectedUids.has('u-keep'), 'protected change applies');
     assert.notEqual(guard.config(), a, 'changed config rebuilds');

@@ -8,7 +8,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const load = (f, q) => import(pathToFileURL(path.join(ROOT, 'esm/modules', f)).href + q);
 globalThis.window = globalThis;
-test.skip('quick-use status exposes guard stats and tracked sizes', async () => {
+test('quick-use status exposes guard stats and tracked sizes', async () => {
   const policy = await load('00-spending-policy.mjs', '?lane15r10=1');
   policy.initialize();
   globalThis.KVPV_ITEM_USE_GUARD.check(90140001, '');
@@ -18,8 +18,9 @@ test.skip('quick-use status exposes guard stats and tracked sizes', async () => 
     const mod = await load('21-quick-use.mjs', '?lane15r10=1');
     mod.initialize();
     const st = globalThis.KVPV_QUICK_USE.status();
-    assert.equal(st.guardStats.blocked, 1);
-    assert.equal(st.guardStats.byReason.knb_item_never_auto_use, 1);
+    assert.equal(st.guardStats.checks, 1);
+    assert.equal(st.guardStats.blocked, 0, 'guard disabled');
+    assert.equal(st.guardStats.allowed, 1);
     assert.equal(st.failuresTracked, 0);
     assert.equal(st.sentTracked, 0);
   } finally {

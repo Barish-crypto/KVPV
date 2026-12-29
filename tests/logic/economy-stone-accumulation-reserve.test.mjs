@@ -13,13 +13,14 @@ globalThis.window = globalThis;
 const mod = await import(pathToFileURL(
   path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?stone=1');
 mod.initialize();
-test.skip('upgrade/refine stones reserved for tomorrow accumulation quest', () => {
+test('guard disabled: upgrade/refine stones pass through shared item-use gate', () => {
   const item = globalThis.KVPV_ITEM_USE_GUARD;
   for (const name of ['Đá Tăng Cấp Phi Phong', 'Chọn Đá Tăng Cấp',
-    'Đá Luyện Tinh', 'da tang cap than binh'])
-    assert.equal(item.check(12345678, name).blocked, true, name);
-  assert.equal(item.check(12345678, 'Đá Tăng Cấp Phi Phong').reason,
-    'upgrade_stone_reserved_for_accumulation');
+    'Đá Luyện Tinh', 'da tang cap than binh']) {
+    const v = item.check(12345678, name);
+    assert.equal(v.blocked, false, name);
+    assert.equal(v.reason, 'guard_disabled', name);
+  }
 });
 test('ordinary consumable still allowed', () => {
   const item = globalThis.KVPV_ITEM_USE_GUARD;

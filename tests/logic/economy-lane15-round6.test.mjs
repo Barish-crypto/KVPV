@@ -9,11 +9,13 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const load = (f, q) => import(pathToFileURL(path.join(ROOT, 'esm/modules', f)).href + q);
 globalThis.window = globalThis;
-test.skip('smelt filter drops empty/unreadable-count rows', async () => {
+test('smelt filter keeps empty/unreadable-count rows while guard disabled', async () => {
   const mod = await load('00-spending-policy.mjs', '?lane15r6=1');
   mod.initialize();
   const guard = globalThis.KVPV_SMELT_GUARD;
-  assert.deepEqual(guard.filter([[101000, 0, 'u0'], [101000, -1, 'u1'],
-    [101000, 'x', 'u2'], [101000, null, 'u3'], [101000, 2, 'u4'], [101000, 1, 'u5']]),
-    [[101000, 1, 'u5']]); // count!==1 stack stays (lane20 safety, stricter)
+  const rows = [[101000, 0, 'u0'], [101000, -1, 'u1'],
+    [101000, 'x', 'u2'], [101000, null, 'u3'], [101000, 2, 'u4'], [101000, 1, 'u5']];
+  const out = guard.filter(rows);
+  assert.equal(out.length, 6);
+  assert.deepEqual([...out], rows);
 });

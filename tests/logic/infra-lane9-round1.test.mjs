@@ -123,16 +123,17 @@ test('observer sweep keeps confirmed token until TTL so late server damage match
   globalThis.KVPV_COMBAT_VISUAL?.stop?.();
 });
 
-test.skip('smelt guard: protected union holds, tier config ignored (all native-eligible smelt)', async () => {
+test('smelt guard: disabled keeps all rows, protected union snapshot intact', async () => {
   const mod = await load('00-spending-policy.mjs', '?lane9r1=1');
   mod.initialize();
   const guard = globalThis.KVPV_SMELT_GUARD;
   globalThis.KVPV_DAILY = { config: { smeltMaxStage: 5, smeltProtectedItemIds: [501000] } };
   globalThis.KVPV_SMELT_GUARD_CONFIG = { maxStage: 'x', protectedItemIds: [] };
-  assert.deepEqual(guard.filter([[701000, 1, 'u1']]), [[701000, 1, 'u1']], 'stage 7 smelts: no tier gate');
-  assert.deepEqual(guard.filter([[501000, 1, 'u2']]), [], 'protected id from daily config survives empty override');
+  assert.deepEqual([...guard.filter([[701000, 1, 'u1']])], [[701000, 1, 'u1']], 'stage 7 kept: guard disabled');
+  assert.deepEqual([...guard.filter([[501000, 1, 'u2']])], [[501000, 1, 'u2']], 'guard disabled keeps protected row');
+  assert.ok(guard.config().protectedItemIds.has('501000'), 'protected id from daily config in union');
   globalThis.KVPV_SMELT_GUARD_CONFIG = { protectedItemIds: '501000' };
-  assert.deepEqual(guard.filter([[501000, 1, 'u2']]), [], 'string protected config does not break union');
+  assert.ok(guard.config().protectedItemIds.has('501000'), 'string protected config does not break union');
   delete globalThis.KVPV_DAILY;
   delete globalThis.KVPV_SMELT_GUARD_CONFIG;
 });

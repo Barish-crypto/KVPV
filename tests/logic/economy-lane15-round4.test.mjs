@@ -34,13 +34,14 @@ test('economy policies cannot be overwritten by plain assignment', async () => {
   assert.equal(globalThis.KVPV_SPENDING_POLICY.allowKNB, false);
 });
 
-test.skip('EXP id 90430001 is not currency; other money ids stay blocked', async () => {
+test('EXP id 90430001 is not currency; guard disabled allows item use', async () => {
   const mod = await load('00-spending-policy.mjs', '?lane15r4=2');
   mod.initialize();
   const use = globalThis.KVPV_ITEM_USE_GUARD;
   assert.equal(use.check(90430001, 'EXP').blocked, false, 'EXP item usable');
   assert.ok(!use.currencies.includes(90430001));
   assert.equal(use.currencies.length, 13);
-  assert.equal(use.check(90140001, '').blocked, true, 'KNB still blocked');
-  assert.equal(use.check(94150001, '').blocked, true, 'Tien Ngoc still blocked');
+  assert.equal(use.check(90140001, '').blocked, false, 'guard disabled allows KNB id');
+  assert.equal(use.check(90140001, '').reason, 'guard_disabled');
+  assert.equal(use.check(94150001, '').blocked, false, 'guard disabled allows Tien Ngoc id');
 });
