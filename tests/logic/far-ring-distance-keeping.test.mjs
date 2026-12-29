@@ -20,19 +20,19 @@ const modes = read('esm/modules/09-modes.mjs');
 const combat = read('esm/modules/09-combat-engine.mjs');
 const basicOutside = read('esm/modules/12-basic-outside.mjs');
 
-test.skip('single source is exactly 305 for all three far rings', () => {
-  assert.match(scope, /const FAR_STANDOFF_GOAL=305,FAR_STANDOFF_MIN=305,FAR_STANDOFF_MAX=305;/);
+test('single source is exactly 310 for all three far rings', () => {
+  assert.match(scope, /const FAR_STANDOFF_GOAL=310,FAR_STANDOFF_MIN=310,FAR_STANDOFF_MAX=310;/);
   assert.match(scope, /const FAR_SETTLE_EPSILON=0\.5;/);
   assert.doesNotMatch(scope, /FAR_STANDOFF_GOAL-5/);
-  assert.match(scope, /Far standoff is fixed at 305/);
-  assert.match(range, /const FAR_RING_GOAL=305,FAR_RING_MIN=305,FAR_RING_MAX=305;/);
+  assert.match(scope, /Far standoff is fixed at 310/);
+  assert.match(range, /const FAR_RING_GOAL=310,FAR_RING_MIN=310,FAR_RING_MAX=310;/);
   assert.doesNotMatch(range, /const tower=.*\?5:0/);
   assert.doesNotMatch(range, /const lo=CFG\.min\+4/);
   assert.match(range, /farRingGoal=.*farStandoffOff\(\)\?FAR_MELEE_GOAL:farGoalForCurrent\(\)/);
 });
 
-test.skip('orbit standstill falls through to hard standoff when off goal', () => {
-  assert.match(pacing, /const FAR_RING_GOAL=305;/);
+test('orbit standstill falls through to hard standoff when off goal', () => {
+  assert.match(pacing, /const FAR_RING_GOAL=310;/);
   assert.match(pacing, /const offBand=farOffGoal\(distance,far,ctx\.key\);/);
   assert.doesNotMatch(pacing, /FAR_RING_SLACK/);
   assert.match(pacing, /if\(!offBand\|\|maCenterTap\(\)\)/);
@@ -42,8 +42,8 @@ test.skip('orbit standstill falls through to hard standoff when off goal', () =>
   assert.match(pacing, /Standstill scopes never orbit/);
 });
 
-test.skip('keeper corrects both sides of 305 outside 25 tolerance (TQ move once)', () => {
-  assert.match(keeper, /farDistance:305,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000/);
+test('keeper corrects both sides of 310 outside 25 tolerance (TQ move once)', () => {
+  assert.match(keeper, /farDistance:310,farTolerance:25,latchSettle:10,latchIn:25,latchOut:15,pollMs:1000,minMoveMs:3000/);
   assert.match(keeper, /function ringLatched\(target,d,hold\)/);
   assert.match(keeper, /d<hold-C\.latchIn\|\|d>hold\+C\.latchOut/);
   assert.match(keeper, /ring_latched_cast/);
@@ -51,16 +51,19 @@ test.skip('keeper corrects both sides of 305 outside 25 tolerance (TQ move once)
   assert.match(keeper, /ringRecoveryFixAt\|\|0\)>3000/);
   assert.match(keeper, /too_close_waiting_recovery/);
   assert.match(keeper, /too_far_waiting_recovery/);
-  // Recovery guard whitelists only the exact 305-radius waypoint.
+  // Recovery guard whitelists only the exact 310-radius waypoint.
   assert.match(keeper, /absNum\(dWay-recGoal\)<=0\.001/);
   assert.doesNotMatch(keeper, /dWay>=recGoal-5/);
 });
 
-test.skip('08 recovery issues waypoint on first off-band tick, nudge armed', () => {
+test('08 recovery issues waypoint on first off-band tick, no dead nudge', () => {
   assert.match(range, /const firstRecovery=ST\.ringRecoveryAt==null;/);
-  assert.match(range, /if\(!stalled&&!firstRecovery\)/);
-  assert.match(range, /const nudge=!ringLatched\(d,goal\)&&Math\.abs\(d-goal\)>10&&nowMs\(\)-ST\.lastMove>=3000;/);
-  assert.match(range, /beginRingRecovery\?\.\(\);\s*\n\s*ST\.ownMove=true;\s*\n\s*try\{r\.m\.stop\?\.\(\);r\.m\.moveTo\(x,y\)/);
+  assert.match(range, /if\(!stalled&&!firstRecovery\)\{setReason\('ring_recovery_in_progress'\);recoverCast\(\);return;\}/);
+  assert.match(range, /if\(firstRecovery\)\{\s*\/\/ Stop any inward native path before issuing outward below\.\s*ST\.ownMove=true;try\{r\.m\.stop\?\.\(\);\}finally\{ST\.ownMove=false;\}\s*ST\.lastMove=-Infinity;\s*\}/);
+  assert.match(range, /reason:'ring_recovery_to_goal',result:'moveTo'/);
+  assert.match(range, /setReason\('ring_recovery_to_goal'\);/);
+  assert.match(range, /moveAttack\(\)\?\.beginRingRecovery\?\.\('08-range-evidence'\);/);
+  assert.doesNotMatch(range, /radial_inward_nudge/);
 });
 
 test('armed recovery window cannot circular-wait the orbit forever', () => {
@@ -102,14 +105,16 @@ test('no WSAD movement binding anywhere; far ring is autonomous', () => {
   assert.match(range, /beginRingRecovery/);
 });
 
-test.skip('08 cast band never settles movement off 305', () => {
-  // Exact goal is valid (old outside() rejected d=CFG.min when min=max=305).
+test('08 cast band never settles movement off 310', () => {
+  // Exact goal is valid (old outside() rejected d=CFG.min when min=max=310).
   assert.match(range, /function outside\(d\)\{return isFiniteNum\(d\)&&d>=CFG\.min-TQ_GOAL_EPSILON/);
   assert.match(range, /if\(goal<CFG\.min\)/);
   assert.doesNotMatch(range, /if\(goal<=CFG\.min\)/);
-  // atPosition/cast acceptance cannot short-circuit correction at 306..310.
-  assert.match(range, /atPosition\(r\)&&!\(tqStandStill\(\)&&!atFarGoal\(d,goal\)&&!ringLatched\(d,goal\)\)/);
-  assert.match(range, /radial_inward_nudge/);
+  // atPosition only handles the non-standstill arrival; tqStandStill owns the
+  // ring and casts from the cast band while movement stays at the exact goal.
+  assert.match(range, /if\(atPosition\(r\)\)\{[\s\S]*?resetRingRecovery\(\);[\s\S]*?setReason\('holding_far'\);fastCast\(r\);return;/);
+  assert.match(range, /if\(tqStandStill\(\)\)\{[\s\S]*?if\(castBand\)\{[\s\S]*?setReason\('standing_latched_cast'\);/);
+  assert.doesNotMatch(range, /radial_inward_nudge/);
   // Centre-tap exit and watchdog recovery complete at settle, not cast band.
   assert.match(range, /const inBand=atFarGoal\(d,goal\);/);
   assert.match(range, /if\(atFarGoal\(d,goal\)\|\|nowMs\(\)-ct\.at>=CENTRE_TAP_OUT_MS\)/);
@@ -117,10 +122,10 @@ test.skip('08 cast band never settles movement off 305', () => {
   assert.match(range, /waypointRadius=farRingBoss\(\)&&!farStandoffOff\(\)\?goal:goal\+ST\.positionOffset/);
 });
 
-test.skip('entry guard, combat gate and basic-outside use scoped 305', () => {
-  assert.match(modes, /farGoal\(scope\.kind,305\)/);
+test('entry guard, combat gate and basic-outside use scoped 310', () => {
+  assert.match(modes, /farGoal\(scope\.kind,310\)/);
   assert.match(modes, /const onBand=absNum\(dNow-goal\)<=0\.5;/);
-  assert.match(combat, /const ringGoal=305,ringTolerance=5/);
+  assert.match(combat, /const ringGoal=310,ringTolerance=5/);
   assert.match(combat, /waiting_distance_305/);
   assert.doesNotMatch(combat, /waiting_distance_310/);
   assert.match(basicOutside, /goalFor\?\.\(farKind\)/);

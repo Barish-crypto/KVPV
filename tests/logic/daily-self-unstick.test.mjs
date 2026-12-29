@@ -49,40 +49,37 @@ test('followTienDuyen: verify/reward ở cảnh lạ vẫn có hạn thoát', ()
   assert.match(fn, /includes\(j\.step\) && !common\(\)\)\{[\s\S]*?j\.target\.foreignAt=j\.target\.foreignAt\|\|t;\s*if\(t-j\.target\.foreignAt>30000\)/);
 });
 
-test.skip('bản sao 04 của Hồng Hoang/Đào Trì/Tiên Duyên cũng tự thoát cảnh lạ', () => {
-  // 04 là đường engine-owner khi red-dot tắt; fix ở 03 mà bỏ 04 thì job
-  // vẫn kẹt vô hạn ở đường còn lại.
-  assert.match(engine, /return finish\(false,'Hồng Hoang: server chuyển qua cảnh lạ/);
-  assert.match(engine, /return finish\(false,'Đào Trì: server chuyển qua cảnh lạ/);
-  assert.match(engine, /return finish\(false,'Tiên Duyên: cảnh lạ khi nhận quà/);
-  assert.match(engine, /if\(t-j\.at>td925Cfg\.verificationTimeoutMs\)\{\s*td925\.unverified\+\+;\s*return finish\(false,'Chưa xác nhận phó bản hoàn thành trên server \(cảnh lạ\)'/);
+test('03 là nguồn duy nhất cho Hồng Hoang/Đào Trì/Tiên Duyên, 04 không còn bản sao scheduler', () => {
+  // 04 từng có bản sao scheduler daily; giờ chỉ 03 giữ đường sống này và
+  // 04 đọc KVPV_DAILY (03) thay vì tự định nghĩa lại.
+  assert.match(core, /return finish\(false,'Hồng Hoang: server chuyển qua cảnh lạ/);
+  assert.match(core, /return finish\(false,'Đào Trì: server chuyển qua cảnh lạ/);
+  assert.match(core, /return finish\(false,'Tiên Duyên: cảnh lạ khi nhận quà/);
+  assert.match(core, /if\(t-j\.at>td925Cfg\.verificationTimeoutMs\)\{\s*td925\.unverified\+\+;\s*return finish\(false,'Chưa xác nhận phó bản hoàn thành trên server \(cảnh lạ\)'/);
+  for (const fn of ['followHong', 'followDaoTri', 'followTienDuyen'])
+    assert.doesNotMatch(engine, new RegExp('function ' + fn + '\\('), '04 không định nghĩa lại ' + fn);
 });
 
-test.skip('tick 04: red-dot giành quyền thì nhả job còn sót, không để job ma', () => {
-  // ownsProgression() = red-dot enabled. Job 04 còn sót không ai follow nữa:
-  // quickState báo bận mãi, 58-idle-daily poll handoff không bao giờ xong.
-  // Tick phải tự finish (không backoff: việc không hỏng, chỉ đổi chủ) để
-  // 03 adopt/chạy tiếp, rồi mới nhường.
-  const tick = slice(engine, 'function tick() {', 'function start(opts) {');
-  assert.match(tick, /if\(__getKVPV58\(\)\?\.\ownsProgression\?\.\(\)\)\{\s*if\(job\)\{[\s\S]*?finish\(false,'bàn giao cho vòng chấm đỏ/);
-  assert.doesNotMatch(tick, /if\(__getKVPV58\(\)\?\.\ownsProgression\?\.\(\)\)return;/);
+test('tick 03: red-dot giành quyền thì nhường vòng chấm đỏ, 04 không còn tick daily trùng', () => {
+  // ownsProgression() = red-dot enabled. Tick 03 nhường cho vòng chấm đỏ
+  // thay vì tự follow job còn sót; 04 không còn bản sao scheduler daily.
+  const tick = slice(core, 'function tick() {', 'function stop() {');
+  assert.match(tick, /if\(__getKVPV7\(\)\?\.ownsProgression\?\.\(\)\)\{[\s\S]*?return;/);
+  assert.doesNotMatch(tick, /if\(__getKVPV7\(\)\?\.ownsProgression\?\.\(\)\)return;/);
+  assert.doesNotMatch(engine, /function tick\(\) \{\s*if \(!timer\) return;/);
 });
 
-test.skip('Tự Vượt split-brain: Start/Stop/Reset 04 lái cả closure 03, Status gộp locked', () => {
-  // Facade chia hai closure: CanRun/Idle/ProgressTick của 03, còn
-  // Start/Stop/Reset/Status bị 04 ghi đè. Khoá 03 sau 3 thua thì
-  // tuVuotReset() (04) không mở được, heal của 11 gọi tuVuotStart() cũng
-  // vậy, tuVuotStop() không dừng được Idle của 03. 04 phải chụp facade 03
-  // trước khi Object.assign và lái cả hai phía.
-  assert.match(engine, /coreTuVuot=\{start:prevDaily\.tuVuotStart,stop:prevDaily\.tuVuotStop,reset:prevDaily\.tuVuotReset,status:prevDaily\.tuVuotStatus\}/);
-  const start = slice(engine, 'function tuVuotStart() {', 'function tuVuotReset() {');
-  assert.match(start, /coreTuVuot\?\.start\?\.\(\)/);
-  const stop = slice(engine, 'function tuVuotStop() {', 'function tuVuotStart() {');
-  assert.match(stop, /coreTuVuot\?\.stop\?\.\(\)/);
-  const reset = slice(engine, 'function tuVuotReset() {', 'function tuVuotStatus(print=true) {');
-  assert.match(reset, /coreTuVuot\?\.reset\?\.\(\)/);
-  const status = slice(engine, 'function tuVuotStatus(print=true) {', 'dailyRunning:!!timer');
-  assert.match(status, /locked:tuVuot\.stopped\|\|coreLocked/);
+test('Tự Vượt một closure duy nhất ở 03, 04 không còn facade split-brain', () => {
+  // 04 từng ghi đè Start/Stop/Reset/Status bằng facade riêng; giờ chỉ 03
+  // giữ toàn bộ closure Tự Vượt, 04 đọc KVPV_DAILY (03).
+  for (const fn of ['tuVuotStart', 'tuVuotStop', 'tuVuotReset', 'tuVuotStatus'])
+    assert.match(core, new RegExp('function ' + fn + '\\('), fn);
+  assert.doesNotMatch(engine, /coreTuVuot/);
+  assert.doesNotMatch(engine, /function tuVuotStart\(/);
+  const start = slice(core, 'function tuVuotStart(force=false) {', 'function tuVuotReset() {');
+  assert.match(start, /if\(!force&&tuVuot\.stopped===true/);
+  const status = slice(core, 'function tuVuotStatus(print=true) {', 'dailyRunning:!!timer');
+  assert.match(status, /locked:tuVuot\.stopped/);
 });
 
 test('redDotDispatch tôn trọng backoff blocks[] của finish()', () => {
@@ -94,47 +91,52 @@ test('redDotDispatch tôn trọng backoff blocks[] của finish()', () => {
   assert.match(fn, /if\(blocked\(typeById\[id\]\)\)return \{handled:false,reason:'job_backoff',nextAt:blocks\[typeById\[id\]\]\}/);
 });
 
-test.skip('Tu La: thưởng state 1 claim được ngoài map, không sót sau hết giờ', () => {
+test('Tu La: thưởng state 1 claim được ngoài map, không sót sau hết giờ', () => {
   // Client: getShuraArenaTaskInfo=Tnff, getShuraArenaTaskReward=ToVt,
   // không điều kiện scene; panel native claim ngoài map được. Bot cũ gate
   // !d.inside nên rời map/hết giờ là thưởng state 1 sót vĩnh viễn.
-  for (const [name, src] of [['03', core], ['04', engine]]) {
-    const fn = slice(src, 'function tuLaRefreshRewards(t){', 'function tuLaTarget(t){');
-    assert.match(fn, /if\(!C\.tuLaClaimReward\|\|!d\.r\|\|!d\.m\)return;/, name);
-    assert.match(fn, /if\(!d\.inside&&!common\(\)\)return;/, name);
-    assert.doesNotMatch(fn, /!C\.tuLaClaimReward\|\|!d\.inside/, name);
-  }
-  // Có đường gọi ngoài job: redDotTick 03 + tick 04, từ 20:30 trở đi.
+  const fn = slice(core, 'function tuLaRefreshRewards(t){', 'function tuLaTarget(t){');
+  assert.match(fn, /if\(!C\.tuLaClaimReward\|\|!d\.r\|\|!d\.m\)return;/);
+  assert.match(fn, /if\(!d\.inside&&!common\(\)\)return;/);
+  assert.doesNotMatch(fn, /!C\.tuLaClaimReward\|\|!d\.inside/);
+  // Có đường gọi ngoài job: redDotTick 03, từ 20:30 trở đi.
   assert.match(core, /if\(tuLaClock\(\)\.m>=1230\)tuLaRefreshRewards\(t\);/);
-  assert.match(engine, /if\(tuLaClock\(\)\.m>=1230\)tuLaRefreshRewards\(now\(\)\);/);
+  assert.doesNotMatch(engine, /function tuLaRefreshRewards\(/);
 });
 
-test.skip('followStar 04: cap kẹt boss 180s hạ tầng + team_only/cảnh lạ có hạn như 03', () => {
-  const fn = slice(engine, 'function followStar(j,t) {', 'Client: _ft._NZ.ins');
+test('followStar: cap kẹt boss 180s hạ tầng + team_only/cảnh lạ có hạn', () => {
+  const fn = slice(core, 'function followStar(j,t) {', 'Client: _ft._NZ.ins');
   assert.match(fn, /if\(!starFightSince\)starFightSince=t;/);
   assert.match(fn, /t-starFightSince>180000\)\{starTierCap=Math\.max\(1,\(Number\(j\.target\.type\)\|\|1\)-1\);starFightSince=0;due\.tinhthan=t\+600000;exitDungeon\(\);j\.step='exiting'/);
-  assert.match(fn, /const targetTier=starTierCap\?Math\.min\(C\.tinhThanTang,starTierCap\):C\.tinhThanTang;/);
+  assert.match(fn, /const targetTier=starHighestUnlocked\(p\);/);
   assert.match(fn, /if \(j\.step==='team_only'\) \{if\(t-j\.at>180000\)\{exitDungeon\(\);j\.step='exiting';j\.at=t;/);
   assert.match(fn, /if \(scene\(\)!==34\) \{if\(!j\.target\.foreignAt\)j\.target\.foreignAt=t;else if\(t-j\.target\.foreignAt>30000\)return finish\(false,'Tinh Thần bị kéo sang cảnh lạ, tự bỏ job',60000\);return;\}/);
+  assert.doesNotMatch(engine, /function followStar\(/);
 });
 
-test.skip('thanthu: không tiến triển 300s thì tự thoát, rows/id lệch không kẹt vô hạn', () => {
-  const fn = slice(engine, "if (j.type==='thanthu') {", 'const killed = Object.keys(j.target.defeated).length;');
-  assert.match(fn, /const killed0=Object\.keys\(j\.target\.defeated\|\|\{\}\)\.length;/);
-  assert.match(fn, /if\(j\.target\.progressKilled!==killed0\)\{j\.target\.progressKilled=killed0;j\.target\.progressAt=t;\}/);
-  assert.match(fn, /else if\(t-\(j\.target\.progressAt\|\|j\.at\)>300000\)\{exitDungeon\(\);return finish\(false,'Thần Thú không tiến triển 300s \(rows\/id lệch hoặc kẹt boss\), tự thoát',600000\);}/);
+test('thanthu: watchdog tiến triển chung 600s tự thoát, rows/id lệch không kẹt vô hạn', () => {
+  const wd = slice(core, 'function jobWatchdog(j,t){', 'function follow() {');
+  assert.match(wd, /if\(TIMED_JOB_TYPES\.includes\(j\.type\)\)return false;/);
+  assert.match(wd, /const fp=j\.type\+'\/'\+j\.step\+'\/'\+scene\(\);/);
+  assert.match(wd, /if\(t-wd\.since>600000\)/);
+  assert.match(wd, /finish\(false,'watchdog: '\+fp\+' đứng 600s không tiến triển, tự bỏ job lần '\+fails/);
+  assert.match(core, /const BOSS_JOB_TYPES=\['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'\];/);
+  assert.match(core, /if \(j\.type==='thanthu'\) \{\s*if \(s!==48\) return finish\(false,'không còn trong Thần Thú'/);
+  assert.doesNotMatch(engine, /function jobWatchdog\(/);
 });
 
-test.skip('Chiến Tuyến/Lãnh Địa 04: retry vào có hạn như 03, không latch 1 lần mất slot', () => {
-  assert.match(engine, /timedEntryRetryMs: 15000,/);
-  assert.match(engine, /timedEntryMaxAttempts: 40,/);
-  assert.match(engine, /function timedEntryState\(kind,slot\)\{/);
-  assert.match(engine, /function startTimedEntry\(kind,map,slot,t\)\{/);
-  assert.doesNotMatch(engine, /attempts\.tientuyen=`\$\{c\.key\}\/\$\{c\.frontline\}`;/);
-  assert.doesNotMatch(engine, /attempts\.lanhdia=c\.key;/);
-  assert.doesNotMatch(engine, /attempts\.lanhdia = c\.key;/);
-  assert.match(engine, /startTimedEntry\('tientuyen',d\.map,slot,t\)/);
-  assert.match(engine, /startTimedEntry\('lanhdia',2164,c\.key,t\)/);
+test('Chiến Tuyến/Lãnh Địa: retry vào có hạn, không latch 1 lần mất slot', () => {
+  assert.match(core, /timedEntryRetryMs: 15000,/);
+  assert.match(core, /timedEntryMaxAttempts: 40,/);
+  assert.match(core, /function timedEntryState\(kind,slot\)\{/);
+  assert.match(core, /function startTimedEntry\(kind,map,slot,t\)\{/);
+  assert.doesNotMatch(core, /attempts\.tientuyen=`\$\{c\.key\}\/\$\{c\.frontline\}`;/);
+  assert.doesNotMatch(core, /attempts\.lanhdia=c\.key;/);
+  assert.doesNotMatch(core, /attempts\.lanhdia = c\.key;/);
+  assert.match(core, /startTimedEntry\('tientuyen',d\.map,slot,t\)/);
+  assert.match(core, /startTimedEntry\('lanhdia',2164,c\.key,t\)/);
+  assert.doesNotMatch(engine, /function timedEntryState\(/);
+  assert.doesNotMatch(engine, /function startTimedEntry\(/);
 });
 
 test('remainingWork: unknown có deadline 10 phút, sync-day, tự refresh Tiên Duyên', () => {
@@ -153,32 +155,32 @@ test('job 03 ma khi red tắt: remainingWork tự nhả, không báo current_job
   assert.match(fn, /deferredRedDotJob=null;/);
 });
 
-test.skip('daily giành scene lease khỏi farm train map thế giới (03+04)', () => {
-  for (const [src, file] of [[core, '03-daily-core.js'], [engine, '04-engine.js']]) {
-    assert.match(src, new RegExp(`KVPV_BOT_MANAGER\\?\\.acquire\\?\\.\\('scene','${file.replace('.', '\\.')}',180000\\)`));
-    assert.match(src, new RegExp(`KVPV_BOT_MANAGER\\?\\.release\\?\\.\\('scene','${file.replace('.', '\\.')}'\\)`));
-    assert.match(src, /function claimSceneLease\(\)\{/);
-  }
+test('daily giành scene lease khỏi farm train map thế giới (03)', () => {
+  assert.match(core, /KVPV_BOT_MANAGER\?\.acquire\?\.\('scene','03-daily-core\.js',180000\)/);
+  assert.match(core, /KVPV_BOT_MANAGER\?\.release\?\.\('scene','03-daily-core\.js'\)/);
+  assert.match(core, /function claimSceneLease\(\)\{/);
+  assert.doesNotMatch(engine, /function claimSceneLease\(/);
+  assert.doesNotMatch(engine, /KVPV_BOT_MANAGER\?\.acquire\?\.\('scene','04-engine\.js'/);
 });
 
-test.skip('nhóm nhỏ: tuVuotIdle reject sạch run, dao attempts reset ngày, slot qua nửa đêm', () => {
+test('nhóm nhỏ: tuVuotIdle reject sạch run, dao attempts reset ngày, slot qua nửa đêm', () => {
   const idle = slice(core, 'function tuVuotIdle() {', 'function tuVuotStop() {');
   assert.match(idle, /acquire\?\.\('stage','tu-vuot'\)===false\)\{tuVuot\.run=null;return false;\}/);
   assert.match(idle, /if\(!stageGranted\)\{window\.KVPV\?\.core\?\.scene\?\.release\?\.\('stage'\);tuVuot\.run=null;/);
   assert.match(core, /if\(daoState\.day!==daoDayKey\(\)\)\{daoState\.day=daoDayKey\(\);daoState\.attempts=0;daoState\.lastTryAt=0;\}/);
-  const occ = slice(engine, 'function eventOccurrences(daysForward=7) {', 'function eventScheduleStatus()');
-  assert.match(occ, /let end=today\+offset\*1440\+atMinute\(b\);if\(end<=start\)end\+=1440;/);
+  const occ = slice(core, 'function eventOccurrences(daysForward=7) {', 'function eventScheduleStatus()');
+  assert.match(occ, /let end=base\+s\.b;if\(end<=start\)end\+=1440;/);
+  assert.doesNotMatch(engine, /function eventOccurrences\(/);
 });
 
-test.skip('watchdog tổng quát: vân tay step+scene đứng 600s tự finish backoff tăng dần', () => {
-  for (const src of [core, engine]) {
-    assert.match(src, /function jobWatchdog\(j,t\)\{/);
-    assert.match(src, /const fp=j\.type\+'\/'\+j\.step\+'\/'\+scene\(\);/);
-    assert.match(src, /t-wd\.since>600000/);
-    assert.match(src, /Math\.min\(1800000,120000\*2\*\*Math\.min\(4,fails-1\)\)/);
-    assert.match(src, /if\(jobWatchdog\(j,t\)\)return;/);
-    assert.match(src, /TIMED_JOB_TYPES=\['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'\]/);
-  }
+test('watchdog tổng quát: vân tay step+scene đứng 600s tự finish backoff tăng dần', () => {
+  assert.match(core, /function jobWatchdog\(j,t\)\{/);
+  assert.match(core, /const fp=j\.type\+'\/'\+j\.step\+'\/'\+scene\(\);/);
+  assert.match(core, /t-wd\.since>600000/);
+  assert.match(core, /Math\.min\(1800000,120000\*2\*\*Math\.min\(4,fails-1\)\)/);
+  assert.match(core, /if\(jobWatchdog\(j,t\)\)return;/);
+  assert.match(core, /TIMED_JOB_TYPES=\['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'\]/);
+  assert.doesNotMatch(engine, /function jobWatchdog\(/);
 });
 
 test('quest unknown: mở panel cfg[6] lại có hạn 3 lần/5 phút, không 1 lần vĩnh viễn', () => {
@@ -204,50 +206,52 @@ test('remainingWork: unknown boss đối chiếu RP native, không unknown mù',
     assert.match(fn, new RegExp(`rpClassify\\('${id}','[^']+',${rp}\\)`));
 });
 
-test.skip('ngoài 05-17h: job untimed tự nhả, boss job được vào đêm (Abigail 2026-12-21)', () => {
-  for (const src of [core, engine]) {
-    assert.match(src, /if\(job&&!TIMED_JOB_TYPES\.includes\(job\.type\)&&!BOSS_JOB_TYPES\.includes\(job\.type\)\)\{/);
-    assert.match(src, /finish\(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng'\);/);
-  }
+test('ngoài 05-17h: job untimed tự nhả, boss job được vào đêm (Abigail 2026-12-21)', () => {
+  assert.match(core, /if\(job&&!TIMED_JOB_TYPES\.includes\(job\.type\)&&!BOSS_JOB_TYPES\.includes\(job\.type\)\)\{/);
+  assert.match(core, /finish\(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng'\);/);
   assert.match(core, /const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)\n      return \{handled:false,reason:'night_pause_untimed_daily'\};/);
+  assert.doesNotMatch(engine, /night_pause_untimed_daily/);
 });
 
-test.skip('manual/idle 04: ngoài 05-17h không dispatch/follow smelt đêm', () => {
-  const tick = slice(engine, '  function tick() {', '  function start(opts) {');
-  assert.match(tick, /if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return;\n\n      try\{if\(job\)\{if\(job\.type==='smelt'\)follow\(\);\}else dispatch\(\);\}/);
+test('tick 03 ngoài 05-17h chỉ chạy timed/boss, 04 không còn tick daily trùng', () => {
+  const tick = slice(core, 'function tick() {', 'function stop() {');
+  assert.match(tick, /const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)\{/);
+  assert.match(tick, /if\(!job\)\{[\s\S]*?dispatchFixedWindowV102\(now\(\),vnTime\(\)\)/);
+  assert.match(tick, /if\(!job\)\{[\s\S]*?dispatchBoss\(now\(\)\)/);
+  assert.doesNotMatch(engine, /Number\.isFinite\(vnHour\)/);
 });
 
-test.skip('begin() là choke-point: untimed (trừ boss) ngoài 05-17h không tạo job', () => {
-  for (const src of [core, engine]) {
-    assert.match(src, /function begin\(type, step, target=\{\}\) \{\n(?:\n)?    const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(!TIMED_JOB_TYPES\.includes\(type\)&&!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return false;/);
-    assert.match(src, /if\(!begin\(type,'entering',target\)\)return( false)?;/);
-  }
+test('begin() là choke-point: untimed (trừ boss) ngoài 05-17h không tạo job', () => {
+  assert.match(core, /function begin\(type, step, target=\{\}\) \{\n(?:\n)?    const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(!TIMED_JOB_TYPES\.includes\(type\)&&!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return false;/);
+  assert.match(core, /if\(!begin\(type,'entering',target\)\)return( false)?;/);
+  assert.doesNotMatch(engine, /function begin\(type, step, target=\{\}\) \{/);
 });
 
-test.skip('follow: job timed ngoài mọi slot + ân hạn 15p và tuổi >2h tự nhả', () => {
-  for (const src of [core, engine]) {
-    assert.match(src, /const TIMED_SLOTS=\{tientuyen:\[\[720,745\],\[1290,1320\]\],lanhdia:\[\[750,765\]\],daotri:\[\[1140,1170\]\],vinhdu:\[\[1185,1200\]\],tula:\[\[1230,1245\]\],dinhcao:\[\[1260,1290\]\],honghoang:\[\[690,720\],\[1245,1260\]\]\};/);
-    assert.match(src, /if\(staleTimedJob\(j,t\)\)return finish\(false,'job timed quá slot \+ ân hạn, tự nhả'\);/);
-  }
+test('follow: job timed ngoài mọi slot + ân hạn 15p và tuổi >2h tự nhả', () => {
+  assert.match(core, /const TIMED_SLOTS=\{tientuyen:\[\[720,745\],\[1290,1320\]\],lanhdia:\[\[750,765\]\],daotri:\[\[1140,1170\]\],vinhdu:\[\[1185,1200\]\],tula:\[\[1230,1245\]\],dinhcao:\[\[1260,1290\]\],honghoang:\[\[690,720\],\[1245,1260\]\]\};/);
+  assert.match(core, /if\(staleTimedJob\(j,t\)\)return finish\(false,'job timed quá slot \+ ân hạn, tự nhả'\);/);
+  assert.doesNotMatch(engine, /const TIMED_SLOTS=/);
 });
 
-test.skip('remainingWork: job timed quá slot tự nhả, không báo actionable current_job', () => {
+test('remainingWork: job timed quá slot tự nhả, không báo actionable current_job', () => {
   const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
   assert.match(fn, /if\(job&&staleTimedJob\(job,at\)\)\{finish\(false,'job timed quá slot \+ ân hạn, tự nhả'\);\}/);
   assert.match(core, /function staleTimedJob\(j,t\)\{/);
-  assert.match(engine, /function staleTimedJob\(j,t\)\{/);
+  assert.doesNotMatch(engine, /function staleTimedJob\(/);
 });
 
-test.skip('quickState/status: nhả job ma quá slot/đêm trước khi báo', () => {
-  for (const src of [core, engine]) assert.match(src, /function releaseStaleJob\(\)\{/);
+test('status: nhả job ma quá slot/đêm trước khi báo, 04 không còn bản sao', () => {
+  assert.match(core, /function releaseStaleJob\(\)\{/);
   assert.match(core, /function status\(print=false\) \{\n    releaseStaleJob\(\);/);
-  assert.match(engine, /quickState:__captureESMFunction\(\(__esmLocal339=\(\(\)=>\{releaseStaleJob\(\);return \{/);
+  assert.match(core, /quickState:__captureESMFunction\(/);
+  assert.doesNotMatch(engine, /quickState:__captureESMFunction\(/);
+  assert.doesNotMatch(engine, /function releaseStaleJob\(/);
 });
 
-test.skip('dispatch/redDotTick: nhả job ma trước khi xét job mới', () => {
+test('dispatch/redDotTick: nhả job ma trước khi xét job mới', () => {
   assert.ok(core.slice(core.indexOf('function redDotTick(){')).slice(0,400).includes('releaseStaleJob();'));
-  for (const src of [core, engine])
-    assert.ok(src.slice(src.indexOf('function dispatch() {')).slice(0,400).includes('releaseStaleJob();'));
+  assert.ok(core.slice(core.indexOf('function dispatch() {')).slice(0,400).includes('releaseStaleJob();'));
+  assert.doesNotMatch(engine, /function redDotTick\(/);
 });
 
 test('remainingWork: unknownSince prune mốc cũ hơn 1 ngày', () => {
@@ -262,16 +266,15 @@ test('status: blocks/due chỉ báo mốc còn hiệu lực, prune mốc hết h
   assert.match(fn, /due:Object\.fromEntries\(Object\.entries\(due\)\.filter\(\(\[,v\]\)=>v>now\(\)\)\),/);
 });
 
-test.skip('completed: reset theo ngày game 05:00, không tích luỹ vô hạn', () => {
-  for (const src of [core, engine]) {
-    assert.match(src, /let completedDay='';/);
-    assert.match(src, /function syncCompletedDay\(\)\{const c=vnClock\(\),k=c\.h<5\?new Date\(Date\.UTC\(c\.y,c\.m-1,c\.d-1\)\)\.toISOString\(\)\.slice\(0,10\):c\.dateKey;if\(completedDay!==k\)\{completedDay=k;for\(const x of Object\.keys\(completed\)\)delete completed\[x\];\}\}/);
-  }
+test('completed: reset theo ngày game 05:00, không tích luỹ vô hạn', () => {
+  assert.match(core, /let completedDay='';/);
+  assert.match(core, /function syncCompletedDay\(\)\{const c=vnClock\(\),k=c\.h<5\?new Date\(Date\.UTC\(c\.y,c\.m-1,c\.d-1\)\)\.toISOString\(\)\.slice\(0,10\):c\.dateKey;if\(completedDay!==k\)\{completedDay=k;for\(const x of Object\.keys\(completed\)\)delete completed\[x\];\}\}/);
+  assert.doesNotMatch(engine, /let completedDay='';/);
 });
 
-test.skip('jobWatchdog: prune watchdogFails cũ hơn 1 giờ', () => {
-  for (const src of [core, engine])
-    assert.match(src, /for\(const k of Object\.keys\(watchdogFails\)\)if\(t-watchdogFails\[k\]\.at>3600000\)delete watchdogFails\[k\];/);
+test('jobWatchdog: prune watchdogFails cũ hơn 1 giờ', () => {
+  assert.match(core, /for\(const k of Object\.keys\(watchdogFails\)\)if\(t-watchdogFails\[k\]\.at>3600000\)delete watchdogFails\[k\];/);
+  assert.doesNotMatch(engine, /watchdogFails/);
 });
 
 test('deferred job: quá 2h hoặc quá slot/đêm thì bỏ, không resume ma', () => {
@@ -1243,7 +1246,8 @@ test('summary thêm q1sl', () => {
   assert.match(fn, /medrel=\$\{rwItems\.length\?Math\.round\(\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.releaseAt-b\.releaseAt\)\[Math\.floor\(rwItems\.length\/2\)\]\.releaseAt-now\(\)\)\/60000\):'none'\}m q1sl=\$\{rwItems\.length\?Math\.round\(\[\.\.\.rwItems\]\.sort\(\(a,b\)=>a\.slackMs-b\.slackMs\)\[Math\.floor\(rwItems\.length\/4\)\]\.slackMs\/60000\):'none'\}m`/);
 });
 
-test.skip('followVinhDu 04: thoát đúng 20:00 như 03, không chờ cờ server-open', () => {
-  assert.doesNotMatch(engine, /sinceEnd\*60000>C\.vinhDuExitGraceMs/);
-  assert.match(engine, /if\(vinhMinute\(\)>=1200\)\{\s*j\.step='exiting';j\.at=t;/);
+test('followVinhDu: thoát đúng 20:00, không chờ cờ server-open', () => {
+  assert.doesNotMatch(core, /sinceEnd\*60000>C\.vinhDuExitGraceMs/);
+  assert.match(core, /if\(vinhMinute\(\)>=1200\)\{\s*j\.step='exiting';j\.at=t;/);
+  assert.doesNotMatch(engine, /function followVinhDu\(/);
 });

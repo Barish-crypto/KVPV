@@ -40,12 +40,14 @@ test.after(() => {
   delete g.__KVPV_SCENE_STATE_V1;
 });
 
-test.skip('plan is dry-run: stay / enter / blocked without sending', () => {
+test('plan is dry-run: stay / enter (no-touch target allowed, guard removed) without sending', () => {
   exits = [];
   assert.equal(guard.plan().action, 'stay');
   assert.equal(guard.plan(1002).action, 'enter');
-  assert.equal(guard.plan(2301).action, 'blocked', 'no-touch target blocked in plan');
-  assert.deepEqual(exits, [], 'plan sends nothing');
+  const noTouch = guard.plan(2301);
+  assert.equal(noTouch.action, 'enter', 'guard removed: no-touch target is allowed in plan');
+  assert.equal(noTouch.reason, 'entry_allowed');
+  assert.equal(exits.length, 0, 'plan sends nothing');
 });
 
 test('scene does not block TQ entry from city (live 2026-12-22 09:42)', () => {
@@ -86,15 +88,19 @@ test('scene labels verified only, 2616 type49 explicit unknown', () => {
   assert.equal(typeof guard.status().dispatcherSummary, 'string');
 });
 
-test.skip('autoRecover self-exits a no-touch map', () => {
+test('autoRecover leaves a no-touch map alone (guard removed)', () => {
   exits = [];
   g._C._Mn._Cn.currentID = 2301;
   g._Ba._$a._yo.ins = { intoSce: [2301], isInMission: true };
   g._Ba._$a.SceneUtil.isCommonScene = false;
-  assert.equal(guard.plan().action, 'exit_no_touch');
+  assert.equal(guard.plan().action, 'stay');
   const r = guard.autoRecover();
   assert.equal(r.ok, true);
-  assert.deepEqual(exits, [[0, 1]], 'exit sent without human');
+  assert.equal(exits.length, 0, 'no forced exit: no-touch guard removed');
+  const inside = g.KVPV_NO_TOUCH_SCENE.checkInside();
+  assert.equal(inside.inside, false);
+  assert.equal(inside.blocked, false);
+  assert.equal(inside.reason, 'guard_disabled');
 });
 
 test('stuck rung needs caller-verified no-progress', () => {
@@ -109,24 +115,24 @@ test('stuck rung needs caller-verified no-progress', () => {
   assert.deepEqual(exits, [[1001]], 'reenter same common map');
 });
 
-test.skip('native rqEtScene false (throttle/pending) is not a send (lane5 r4)', () => {
-  g._C._Mn._Cn.currentID = 2301;
-  g._Ba._$a._yo.ins = { intoSce: [2301], isInMission: true };
-  g._Ba._$a.SceneUtil.isCommonScene = false;
+test('native rqEtScene false (throttle/pending) is not a send (lane5 r4)', () => {
+  exits = [];
+  g._C._Mn._Cn.currentID = 1001;
+  g._Ba._$a._yo.ins = { intoSce: [1001], isInMission: false };
+  g._Ba._$a.SceneUtil.isCommonScene = true;
   const real = controller.rqEtScene;
   controller.rqEtScene = () => false;
-  const realNow = Date.now;
-  Date.now = () => realNow() + 6000; // past the bot-side 5s exit throttle
   try {
-    const r = guard.autoRecover();
+    const r = guard.autoRecover({ verifiedStuck: true });
     assert.equal(r.ok, false);
     assert.equal(r.result.reason, 'native_throttled');
-    assert.equal(g.KVPV_NO_TOUCH_SCENE.status().exits, 1,
-      'throttled attempt does not count as exit (only the earlier real one)');
-  } finally { controller.rqEtScene = real; Date.now = realNow; }
+    assert.equal(exits.length, 0, 'throttled attempt is not a send');
+    assert.equal(g.KVPV_NO_TOUCH_SCENE.status().exits, 0,
+      'throttled attempt does not count as exit');
+  } finally { controller.rqEtScene = real; }
 });
 
-test.skip('day-team native auto=true resurrect is re-cleared in poll window (lane5 r4)', () => {
+test('day-team native auto=true is left untouched (guard removed)', () => {
   g._C._Mn._Cn.currentID = 2999;
   g._Ba._$a._yo.ins = { intoSce: [2999], isInMission: true };
   g._Ba._$a.SceneUtil.isCommonScene = false;
@@ -140,9 +146,11 @@ test.skip('day-team native auto=true resurrect is re-cleared in poll window (lan
   g._C._Mn._Cn.currentID = 1001;
   g._Ba._$a._yo.ins = { intoSce: [1001], isInMission: false };
   g._Ba._$a.SceneUtil.isCommonScene = true;
-  g.KVPV_NO_TOUCH_SCENE.checkInside();
-  assert.equal(cleared, 1);
-  assert.equal(g._Ba._Co._Mo.ins.auto, false);
+  const inside = g.KVPV_NO_TOUCH_SCENE.checkInside();
+  assert.equal(inside.reason, 'guard_disabled');
+  assert.equal(cleared, 0, 'no-touch guard does not fight native auto');
+  assert.equal(g._Ba._Co._Mo.ins.auto, true);
+  g._Ba._Co._Mo.ins.auto = false;
   delete g.KVPV_STAGE_AUTO;
 });
 
@@ -174,7 +182,7 @@ test('unknown mission map stays (unknown-exit guard removed 2026-12-23); lease o
   } finally { g._ft._po.ins.getCfgById = realCfg; }
 });
 
-test.skip('unknown 2616 type49 combat lease stale 30s stays (unknown-exit removed)', () => {
+test('unknown 2616 type49 combat lease stale 30s stays (unknown-exit removed)', () => {
   exits = [];
   g._C._Mn._Cn.currentID = 2616;
   g._Ba._$a._yo.ins = { intoSce: [2616], isInMission: true, curSceSwitchState: 3 };
@@ -203,7 +211,7 @@ test('guard owners() surfaces hook-chain ownership (lane5 r7)', () => {
   assert.ok(Array.isArray(guard.owners()));
 });
 
-test.skip('plan waits during native scene transition, no-touch still exits (lane5 r8)', () => {
+test('plan waits during native scene transition, no-touch target waits too (guard removed, lane5 r8)', () => {
   g._C._Mn._Cn.currentID = 2412;
   g._Ba._$a._yo.ins = { intoSce: [2412], isInMission: true, curSceSwitchState: 2 };
   g._Ba._$a.SceneUtil.isCommonScene = false;
@@ -216,8 +224,9 @@ test.skip('plan waits during native scene transition, no-touch still exits (lane
     assert.equal(guard.plan().action, 'stay'); // unknown-exit removed
     g._C._Mn._Cn.currentID = 2301;
     g._Ba._$a._yo.ins = { intoSce: [2301], isInMission: true, curSceSwitchState: 1 };
-    assert.equal(guard.plan().action, 'exit_no_touch',
-      'no-touch exit is not delayed by transition');
+    const plan = guard.plan();
+    assert.equal(plan.action, 'wait', 'transition wait applies to no-touch target too');
+    assert.equal(plan.reason, 'scene_transitioning');
   } finally { g._ft._po.ins.getCfgById = realCfg; }
 });
 

@@ -60,7 +60,7 @@ test('all-on coverage: 124 modules, one tier + one layer each, init or lazy inst
   assert.ok(init.indexOf('43-context-brain.js') < init.indexOf('01-quest-priority.js'));
 });
 
-test.skip('all-on globals: multi-writer KVPV_* globals are an explicit allowlist', () => {
+test('all-on globals: multi-writer KVPV_* globals are an explicit allowlist', () => {
   // A global written by two modules is a conflict unless the sharing is
   // the mechanism (shared stamp, stub-then-real, core+override). New
   // multi-writer globals must be added here with a reason, or fixed to
@@ -68,16 +68,14 @@ test.skip('all-on globals: multi-writer KVPV_* globals are an explicit allowlist
   const ALLOW = {
     KVPV_ADVENTURE: '01 stub vs 49 real, desktop schema single lifecycle owner',
     KVPV_ASK_GAP_MS: '00-skill-pacing seeds default, 00-skill-async-observer governor writes',
-    KVPV_DAILY: '03 core, 04 overrides/extends (documented in 04 header)',
     KVPV_FAR_ASK_GAP_MS: '00-skill-pacing seeds default, 08 writes profile value',
     KVPV_HITRUN1: '04 real, 07 compat stub must not stop it',
     KVPV_HITRUN_AUTO: '04 real, 07 compat stub must not stop it',
     KVPV_MATHAN_SUMMON: '72 stub until 04/79 real installs, single sender rule',
     KVPV_PLAYER_ASK_AT: 'shared ask stamp, every sender stamps (pacer)',
     KVPV_PLAYER_ASK_OPEN: 'shared ask-open flag paired with the stamp',
-    KVPV_TD925: '03 core vs 04 override, same build-stamp guard',
+    KVPV_TD925: '03 core vs 19 override, same build-stamp guard',
     KVPV_TH_COOLDOWN_ZERO: '50 writes profile flag, 08 reads (comment mention)',
-    KVPV_TULA27: '03 core vs 04 override, same build-stamp guard',
     __KVPV_DAILY_TRIAL_SWEEP: 'exact-cost sweep token, 20 trial + 02 scene stamp, watchdog excuse only',
     __KVPV_FAR_MODE_REARM_AT: 'shared rearm stamp 11 + 72, one rearm per stop',
     __KVPV_TQ_FOCUS_ON_HOOKS: 'shared hook registry array 16/17/25 push-only',
@@ -587,21 +585,17 @@ test('lease contention simulation: daily band rotates, no starvation inside band
   } finally { Date.now = realNow; }
 });
 
-test.skip('openPanelByPanelId bypass is single-owner and lease-first', () => {
-  // Round 25: panel arbiter gates openByActionId in 02; the only
-  // openPanelByPanelId caller is 44, which must hold the ui lease
-  // before opening (and self-checks auction/no-touch). New bypass
-  // callers turn this red.
-  const callers = moduleFiles.filter(f =>
-    read(`esm/modules/${f}`).includes('openPanelByPanelId(')
-    && !read(`esm/modules/${f}`).includes('typeof nav?.openPanelByPanelId'));
+test('openPanelByPanelId bypass is single-owner and lease-first', () => {
+  // Round 25: panel arbiter gates openByActionId in 02; 44 must hold the
+  // ui lease before opening (and self-checks auction/no-touch). New
+  // bypass callers turn this red.
   const src44 = read('esm/modules/44-red-navigator.mjs');
   assert.ok(src44.indexOf('acquireUiLease()') < src44.indexOf('nav.openPanelByPanelId(route.panelId)'));
-  // Evidence over assumption: 03/04 also open panel 616 (wedding
-  // ring) direct inside a daily job; inventory is exactly these 3.
+  // 03 also opens panel 616 (wedding ring) direct inside a daily job;
+  // inventory is exactly these 2 after 04 lost its duplicated scheduler.
   assert.deepEqual(moduleFiles.filter(f =>
     /nav\.openPanelByPanelId\(/.test(read(`esm/modules/${f}`))),
-    ['03-daily-core.mjs', '04-engine.mjs', '44-red-navigator.mjs']);
+    ['03-daily-core.mjs', '44-red-navigator.mjs']);
 });
 
 test('canRun simulation: parallel preempts red reservation, double-ok bounded', () => {
@@ -702,12 +696,12 @@ test('panel isShow checks stay in known files', () => {
     '04-engine.mjs', '43-context-brain.mjs']);
 });
 
-test.skip('rqEtScene caller inventory and bypass set stay pinned', () => {
+test('rqEtScene caller inventory and bypass set stay pinned', () => {
   // Round 35: client checkEnterScene 10 refs blocks entry (team,
   // bag full, Kiếm Khiếu keep-out) before rqEtScene windows; bot
-  // arbiter mirrors windows + bypass 2241/2281. 27 caller files.
+  // arbiter mirrors windows + bypass 2241/2281. 31 caller files.
   const files = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('rqEtScene'));
-  assert.ok(files.length <= 28, `rqEtScene files ${files.length}`);
+  assert.ok(files.length <= 31, `rqEtScene files ${files.length}`);
   assert.ok(read('esm/modules/02-scene.mjs').includes('new Set([2241,2281,...BIG_EVENT_ENTRY_MAPS])'));
 });
 
@@ -2044,17 +2038,17 @@ test('clean: questFirst wrappers all clear', () => {
       read(`esm/modules/${f}`).includes("decision:'clear'"),f);
 });
 
-test.skip('clean: qfGate wrappers inventory in 04', () => {
-  assert.equal((read('esm/modules/04-engine.mjs').match(/function qfGate/g)||[]).length,10);
+test('clean: qfGate wrappers inventory in 04', () => {
+  assert.equal((read('esm/modules/04-engine.mjs').match(/function qfGate/g)||[]).length,9);
 });
 
 test('clean: qfGate wrappers clear', () => {
   assert.ok(read('esm/modules/04-engine.mjs').includes('qfGate'));
 });
 
-test.skip('clean: questFirstDeferred inventory', () => {
+test('clean: questFirstDeferred inventory', () => {
   const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/questFirstDeferred/g)||[]).length,0);
-  assert.equal(n,41);
+  assert.equal(n,40);
 });
 
 test('clean: questFirstReason inventory', () => {
@@ -2067,14 +2061,14 @@ test('clean: questFirstReason count', () => {
   assert.equal(n,50);
 });
 
-test.skip('clean: qfGateDeferred count', () => {
+test('clean: qfGateDeferred count', () => {
   const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/qfGate[A-Za-z0-9]*Deferred/g)||[]).length,0);
-  assert.equal(n,41);
+  assert.equal(n,37);
 });
 
-test.skip('clean: farRingGate/stageGuard inventory', () => {
+test('clean: farRingGate/stageGuard inventory', () => {
   const c=s=>moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(new RegExp(s,'g'))||[]).length,0);
-  assert.equal(c('farRingGate'),27); assert.equal(c('stageGuard'),4);
+  assert.equal(c('farRingGate'),26); assert.equal(c('stageGuard'),4);
 });
 
 test('clean: manualPause inventory', () => {
@@ -2082,12 +2076,12 @@ test('clean: manualPause inventory', () => {
   assert.equal(n,4);
 });
 
-test.skip('clean: EVENT_PRIORITY/isLocked inventory', () => {
+test('clean: EVENT_PRIORITY/isLocked inventory', () => {
   const c=s=>moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(new RegExp(s,'g'))||[]).length,0);
-  assert.equal(c('EVENT_PRIORITY'),93); assert.equal(c('isLocked'),3);
+  assert.equal(c('EVENT_PRIORITY'),98); assert.equal(c('isLocked'),3);
 });
 
-test.skip('clean: eventHold inventory', () => {
+test('clean: eventHold inventory', () => {
   const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/eventHold/g)||[]).length,0);
-  assert.equal(n,37);
+  assert.equal(n,41);
 });

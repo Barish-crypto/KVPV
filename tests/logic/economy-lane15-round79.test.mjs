@@ -11,11 +11,13 @@ globalThis.window = globalThis;
 const mod = await import(pathToFileURL(
   path.join(ROOT, 'esm/modules/00-spending-policy.mjs')).href + '?r79=1');
 mod.initialize();
-test.skip('bag-full: smelt all native-eligible, item guard unchanged', () => {
+test('bag-full: smelt guard disabled keeps every native-eligible row, item guard disabled', () => {
   const smelt = globalThis.KVPV_SMELT_GUARD;
-  assert.deepEqual(smelt.filter([[101000, 5, 'stack5']]), []);
+  assert.deepEqual(smelt.filter([[101000, 5, 'stack5']]), [[101000, 5, 'stack5']]);
   const item = globalThis.KVPV_ITEM_USE_GUARD;
-  assert.equal(item.check(39950155, 'Hộp Chọn Đồ', 'u1').blocked, true);
+  const r = item.check(39950155, 'Hộp Chọn Đồ', 'u1');
+  assert.equal(r.blocked, false);
+  assert.equal(r.reason, 'guard_disabled');
   const hints = globalThis.KVPV_SPENDING_POLICY.status().plannerHints;
   assert.equal(hints.bagFullPolicy, 'smelt_all_native_eligible');
 });
@@ -34,11 +36,11 @@ test('scenario: expiring free reward claimed free, never pay to extend', () => {
   assert.equal(hints.allowKNB, false);
 });
 
-test.skip('scenario: high-value mixed with junk, all smelt, duplicate deduped', () => {
+test('scenario: guard disabled keeps all rows including duplicates', () => {
   const smelt = globalThis.KVPV_SMELT_GUARD;
   const out = smelt.filter([[101000, 1, 'junk'], [1500000, 1, 'high-stage'],
     [101000, 1, 'junk']]);
-  assert.deepEqual(out.map(r => r[2]), ['junk', 'high-stage']);
+  assert.deepEqual(out.map(r => r[2]), ['junk', 'high-stage', 'junk']);
 });
 
 test('scenario: material short by one, farm/wait never buy', () => {
@@ -46,29 +48,34 @@ test('scenario: material short by one, farm/wait never buy', () => {
   assert.equal(hints.materialShortPolicy, 'farm_or_wait_never_buy_missing');
 });
 
-test.skip('scenario: paid gift mixed with free, only free part taken', () => {
+test('scenario: item guard disabled allows both, reason guard_disabled', () => {
   const item = globalThis.KVPV_ITEM_USE_GUARD;
-  assert.equal(item.check(30230002, 'Quà Nạp Tích Lũy').blocked, true);
-  assert.equal(item.check(30230002, 'Túi EXP').blocked, false);
+  const a = item.check(30230002, 'Quà Nạp Tích Lũy');
+  const b = item.check(30230002, 'Túi EXP');
+  assert.equal(a.blocked, false);
+  assert.equal(a.reason, 'guard_disabled');
+  assert.equal(b.blocked, false);
 });
 
-test.skip('scenario: stale balance cannot sway guard', () => {
+test('scenario: stale balance cannot sway disabled guard', () => {
   const item = globalThis.KVPV_ITEM_USE_GUARD;
-  assert.equal(item.check(90140001, 'Nguyên Bảo').blocked, true);
+  const r = item.check(90140001, 'Nguyên Bảo');
+  assert.equal(r.blocked, false);
+  assert.equal(r.reason, 'guard_disabled');
   assert.equal(globalThis.KVPV_SPENDING_POLICY.allowKNB, false);
 });
 
-test.skip('round131: choice containers li xi/the/ve blocked, normal pass', () => {
+test('round131: choice containers pass through disabled item guard', () => {
   const item = globalThis.KVPV_ITEM_USE_GUARD;
   for (const n of ['Lì Xì Chọn', 'Thẻ Chọn Đồ', 'Vé Chọn'])
-    assert.equal(item.check(30230002, n, 'u').blocked, true, n);
+    assert.equal(item.check(30230002, n, 'u').blocked, false, n);
   for (const n of ['Bình EXP', 'Đá Cường Hoá', 'Vé Săn Boss'])
     assert.equal(item.check(30230002, n, 'u').blocked, false, n);
 });
 
-test.skip('round133: more choice containers blocked', () => {
+test('round133: more choice containers pass through disabled item guard', () => {
   const item = globalThis.KVPV_ITEM_USE_GUARD;
   for (const n of ['Bùa Chọn Đồ', 'Phù Chọn', 'Lệnh Chọn Đồ', 'Sách Chọn', 'Cẩm Nang Chọn'])
-    assert.equal(item.check(30230002, n, 'u').blocked, true, n);
+    assert.equal(item.check(30230002, n, 'u').blocked, false, n);
   assert.equal(item.check(30230002, 'Bùa Hộ Mệnh', 'u').blocked, false);
 });

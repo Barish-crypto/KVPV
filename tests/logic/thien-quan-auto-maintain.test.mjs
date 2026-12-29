@@ -38,7 +38,7 @@ globalThis.KVPV_TQ_SCOPE = { status: () => ({ stageBossMatches: true }) };
 globalThis.KVPV_DAILY = {
   tuVuotCanRun: () => !dailyLocked,
   tuVuotStart: () => { dailyLocked = false; },
-  tuVuotStatus: () => ({ inStage: true }),
+  tuVuotStatus: () => ({ inStage: true, locked: true }),
 };
 globalThis.KVPV_DESKTOP_CONTROL = { status: () => ({ stageAuto: null }) };
 globalThis.KVPV_SKILL_PACKAGE = { applyToScope: () => ({ applied: true }) };
@@ -57,7 +57,7 @@ const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/11-auto-tian
 mod.initialize();
 const ctl = globalThis.KVPV_TQ_AUTO_CONTROL;
 
-test.skip('live wave: locked Tự Vượt self-heals and auto re-arms below final wave', () => {
+test('live wave: locked Tự Vượt self-heals and auto re-arms below final wave', () => {
   ctl.start(); // tick: wave 1/3, alive, isInMission false, daily locked
   assert.equal(dailyLocked, false, 'module ON heals stale tuVuot lock');
   assert.equal(model.auto, true, 'auto re-armed in live wave');
@@ -65,7 +65,7 @@ test.skip('live wave: locked Tự Vượt self-heals and auto re-arms below fina
   assert.equal(ctl.status().reason, 'stage_auto_maintained_wave', 'singularity pre-arms native auto, maintain holds it');
 });
 
-test.skip('final wave: flag rewritten exactly once so client setter challenges', () => {
+test('final wave: flag rewritten exactly once so client setter challenges', () => {
   model.curWare = 3; // auto already true from wave 1: setter would not fire
   timerCb();
   assert.equal(challenges, 1, 'rewrite false->true at equality fires _Eit');
@@ -74,14 +74,14 @@ test.skip('final wave: flag rewritten exactly once so client setter challenges',
   assert.equal(challenges, 1, 'no repeat rewrite for same level|wave');
 });
 
-test.skip('complete+empty: auto held through grace for next-stage setter', () => {
+test('complete+empty: auto held through grace for next-stage setter', () => {
   monsters = [];
   timerCb();
   assert.equal(model.auto, true, 'trigger not cleared immediately');
   assert.equal(ctl.status().reason, 'waiting_stage_complete_settle');
 });
 
-test.skip('source pins: profile/observe/night gates cannot re-lock Thiên Quan', () => {
+test('source pins: profile/observe/night gates cannot re-lock Thiên Quan', () => {
   const desktop = read('esm/modules/72-desktop-control.mjs');
   assert.match(desktop, /stageAuto!==false/, 'absent stageAuto means allowed');
   const resume = read('esm/modules/62-resume-stage.mjs');
@@ -89,8 +89,8 @@ test.skip('source pins: profile/observe/night gates cannot re-lock Thiên Quan',
   const daily = read('esm/modules/03-daily-core.mjs');
   assert.match(daily, /if\(inFarRing\(\)\)return;/, '03 observe exempts far ring');
   const engine = read('esm/modules/04-engine.mjs');
-  assert.match(engine, /requested!==true\)tvDisable/,
-    '04 night pause keeps TQ auto while requested');
+  assert.doesNotMatch(engine, /function tvDisable\(/,
+    '04 không còn bản sao night pause/Tự Vượt (chỉ 03 giữ)');
   const modes = read('esm/modules/09-modes.mjs');
   assert.match(modes, /blindAllowExit/, 'blind/no-cast can exit despite auto');
   const scene = read('esm/modules/02-scene.mjs');

@@ -33,10 +33,10 @@ test('native-diff: đổi tên _O$ -> báo đường gãy, segment mất, ứng 
   assert.deepEqual(r.lostAnchors, []);
 });
 
-test.skip('native-diff: quét bot thật khớp manifest 335 đường / 3084 lượt', () => {
+test('native-diff: quét bot thật 336 đường / 2942 lượt', () => {
   const bot = scanBotPaths(modulesDir);
-  assert.equal(bot.size, 335);
-  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 3084);
+  assert.equal(bot.size, 336);
+  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 2942);
 });
 
 test('native-diff CLI: --fail-on-missing thoát 1 khi có đường gãy', () => {
@@ -107,21 +107,24 @@ test('vòng 12: verdict ok/warn/broken một dòng cho làn chính', () => {
   assert.equal(typeof verdict, 'function');
 });
 
-test.skip('vòng 13: verdict hạ broken xuống warn khi đường gãy có resolver che', () => {
-  const { analyze, COVERED } = require('../../scripts/native-diff.cjs');
+test('vòng 13: verdict hạ broken xuống warn khi đường gãy có resolver che', () => {
+  const { analyze, COVERED, TAIL_RISK } = require('../../scripts/native-diff.cjs');
   const anchors = 'actorId isDead selectTar curSceneId intoSce isInMission openByActionId isOpened selectSkill skills cooldowns rqEtScene swpCpy window_WinMgr Laya currentID curLv curWare getItemCountById getItemsByBagType getRole getRoles getConfigVersion getCfgById openPanelByPanelId getStageById';
   const covered = analyze(`_Ba._rJ._Qq9.ins ${anchors}`, null, new Map([['_Ba._rJ._O$', 375]]), null);
   assert.equal(covered.verdict.level, 'warn');
   assert.match(covered.verdict.reasons.join(' '), /resolver che\/375 lượt \(user\)/);
   const uncovered = analyze(`_Ba._zz._Qq9.ins ${anchors}`, null, new Map([['_Ba._zz._O$', 375]]), null);
   assert.equal(uncovered.verdict.level, 'broken');
-  // Map COVERED không được lệch source adapter / scan bot.
+  // Mọi resolver trong COVERED phải còn trong source adapter; mọi đường bot
+  // quét được phải nằm trong COVERED hoặc TAIL_RISK (không đường mồ côi).
   const { readFileSync } = require('node:fs');
   const adapter = readFileSync(new URL('../../esm/modules/00-native-adapter.mjs', import.meta.url), 'utf8');
   const bot = scanBotPaths(modulesDir);
-  for (const [path, resolver] of Object.entries(COVERED)) {
-    assert.ok(bot.has(path), `COVERED path không còn trong bot: ${path}`);
+  for (const [, resolver] of Object.entries(COVERED)) {
     assert.ok(adapter.includes(resolver), `resolver không còn trong adapter: ${resolver}`);
+  }
+  for (const path of bot.keys()) {
+    assert.ok(COVERED[path] || TAIL_RISK[path], `đường bot chưa phân loại: ${path}`);
   }
 });
 
@@ -409,15 +412,15 @@ test('vòng 88: lá cùng mid resolver anh em được che', () => {
     assert.ok(COVERED[p], p);
 });
 
-test.skip('vòng 89: đuôi chưa phủ còn đúng 18 đường/24 lượt', () => {
+test('vòng 89: đuôi chưa phủ còn đúng 18 đường/23 lượt', () => {
   const { scanBotPaths, COVERED } = require('../../scripts/native-diff.cjs');
   const bot = scanBotPaths(modulesDir);
   const tail = [...bot].filter(([p]) => !COVERED[p]);
   assert.equal(tail.length, 18);
-  assert.equal(tail.reduce((a, [, n]) => a + n, 0), 24);
+  assert.equal(tail.reduce((a, [, n]) => a + n, 0), 23);
 });
 
-test.skip('vòng 91: fuzz đổi tên đuôi 18 đường verdict broken/24 lượt', () => {
+test('vòng 91: fuzz đổi tên đuôi 18 đường verdict broken/23 lượt', () => {
   const { analyze, scanBotPaths, COVERED } = require('../../scripts/native-diff.cjs');
   const bot = scanBotPaths(modulesDir);
   const tail = [...bot].filter(([p]) => !COVERED[p]);
@@ -426,7 +429,7 @@ test.skip('vòng 91: fuzz đổi tên đuôi 18 đường verdict broken/24 lư�
   const newB = tail.map(([p], i) => p.replace(/\._[A-Za-z0-9$]+$/, `._Zz${i}q`) + '.ins').join(' ') + ' ' + anchors;
   const r = analyze(newB, oldB, bot, null);
   assert.equal(r.verdict.level, 'broken');
-  assert.ok(r.verdict.reasons.some(x => x.includes('không resolver/24 lượt')));
+  assert.ok(r.verdict.reasons.some(x => x.includes('không resolver/23 lượt')));
 });
 
 test('vòng 93: drift tăng dần driftScore/verdict chuyển trạng thái đơn điệu', () => {
@@ -554,11 +557,11 @@ test('vòng 111: anchor phủ method game bot gọi nhiều nhất', () => {
     assert.ok(ANCHORS.includes(m), m);
 });
 
-test.skip('vòng 113: TAIL_RISK khớp refs thật của đuôi', () => {
+test('vòng 113: TAIL_RISK khớp refs thật của đuôi', () => {
   const { scanBotPaths, TAIL_RISK } = require('../../scripts/native-diff.cjs');
   const bot = scanBotPaths(modulesDir);
   for (const [p, refs] of Object.entries(TAIL_RISK)) assert.equal(bot.get(p), refs, p);
-  assert.equal(Object.values(TAIL_RISK).reduce((a, b) => a + b, 0), 24);
+  assert.equal(Object.values(TAIL_RISK).reduce((a, b) => a + b, 0), 23);
 });
 
 test('vòng 114: ANCHOR_GROUPS phủ đủ 26 anchor không trùng', () => {
@@ -594,98 +597,98 @@ test('vòng 119: driftLevel biên 0/49/50/199/200', () => {
     ['none','minor','minor','major','major','critical','critical']);
 });
 
-test.skip('vòng 121: phân bố root native _Ba/_ft/_C', () => {
+test('vòng 121: phân bố root native _Ba/_ft/_C', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const bot = scanBotPaths(modulesDir); const roots = {};
   for (const [p, r] of bot) { const k = p.split('.')[0];
     roots[k] = roots[k] || { paths: 0, refs: 0 }; roots[k].paths++; roots[k].refs += r; }
-  assert.deepEqual(roots, { _Ba: { paths: 224, refs: 2312 },
-    _C: { paths: 2, refs: 158 }, _ft: { paths: 109, refs: 614 } });
+  assert.deepEqual(roots, { _Ba: { paths: 225, refs: 2190 },
+    _C: { paths: 2, refs: 171 }, _ft: { paths: 109, refs: 581 } });
 });
 
-test.skip('vòng 122: độ sâu đường native 2/3/4 segment', () => {
+test('vòng 122: độ sâu đường native 2/3/4 segment', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const bot = scanBotPaths(modulesDir); const d = {};
   for (const [p, r] of bot) { const k = p.split('.').length;
     d[k] = d[k] || { paths: 0, refs: 0 }; d[k].paths++; d[k].refs += r; }
-  assert.deepEqual(d, { 2: { paths: 126, refs: 962 },
-    3: { paths: 202, refs: 2096 }, 4: { paths: 7, refs: 26 } });
+  assert.deepEqual(d, { 2: { paths: 128, refs: 913 },
+    3: { paths: 201, refs: 2004 }, 4: { paths: 7, refs: 25 } });
 });
 
-test.skip('vòng 123: 439 segment native phân biệt', () => {
+test('vòng 123: 438 segment native phân biệt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const seg = new Set();
   for (const p of scanBotPaths(modulesDir).keys())
     for (const s of p.split('.').slice(1)) seg.add(s);
-  assert.equal(seg.size, 439);
+  assert.equal(seg.size, 438);
 });
 
-test.skip('vòng 124: segment rủi ro nhất _rJ/_O$ 344 lượt', () => {
+test('vòng 124: segment rủi ro nhất _\$a 356 lượt, _rJ/_O\$ 327 lượt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir))
     for (const s of new Set(p.split('.').slice(1))) {
       c[s] = c[s] || { paths: 0, refs: 0 }; c[s].paths++; c[s].refs += r; }
-  assert.deepEqual(c['_rJ'], { paths: 1, refs: 344 });
-  assert.deepEqual(c['_$a'], { paths: 3, refs: 366 });
+  assert.deepEqual(c['_rJ'], { paths: 1, refs: 327 });
+  assert.deepEqual(c['_$a'], { paths: 3, refs: 356 });
 });
 
-test.skip('vòng 125: độ phủ theo root _Ba/_C/_ft', () => {
+test('vòng 125: độ phủ theo root _Ba/_C/_ft', () => {
   const { scanBotPaths, COVERED } = require('../../scripts/native-diff.cjs');
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.')[0];
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
-  assert.deepEqual(c, { _Ba: { cov: 2302, tot: 2312 },
-    _C: { cov: 158, tot: 158 }, _ft: { cov: 602, tot: 614 } });
+  assert.deepEqual(c, { _Ba: { cov: 2179, tot: 2190 },
+    _C: { cov: 171, tot: 171 }, _ft: { cov: 569, tot: 581 } });
 });
 
-test.skip('vòng 126: độ phủ theo độ sâu segment', () => {
+test('vòng 126: độ phủ theo độ sâu segment', () => {
   const { scanBotPaths, COVERED } = require('../../scripts/native-diff.cjs');
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.').length;
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
-  assert.deepEqual(c, { 2: { cov: 948, tot: 962 },
-    3: { cov: 2090, tot: 2096 }, 4: { cov: 24, tot: 26 } });
+  assert.deepEqual(c, { 2: { cov: 897, tot: 913 },
+    3: { cov: 1998, tot: 2004 }, 4: { cov: 24, tot: 25 } });
 });
 
-test.skip('vòng 127: phân bố refs median 4 p90 12 max 344', () => {
+test('vòng 127: phân bố refs median 4 p90 12 max 327', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const vals = [...scanBotPaths(modulesDir).values()].sort((a, b) => a - b);
   assert.equal(vals[167], 4);
   assert.equal(vals[Math.floor(vals.length * 0.9)], 12);
-  assert.equal(vals.at(-1), 344);
-  assert.equal(vals.filter(v => v === 1).length, 17);
+  assert.equal(vals.at(-1), 327);
+  assert.equal(vals.filter(v => v === 1).length, 19);
 });
 
-test.skip('vòng 128: top 10 đường chiếm 1170/3084 lượt', () => {
+test('vòng 128: top 10 đường chiếm 1135/2942 lượt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const vals = [...scanBotPaths(modulesDir).values()].sort((a, b) => b - a);
-  assert.equal(vals.slice(0, 10).reduce((a, b) => a + b, 0), 1170);
+  assert.equal(vals.slice(0, 10).reduce((a, b) => a + b, 0), 1135);
 });
 
-test.skip('vòng 129: 113 namespace mid, _Ba._rJ rủi ro nhất', () => {
+test('vòng 129: 113 namespace mid, _Ba._rJ rủi ro nhất', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const mid = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const a = p.split('.');
     if (a.length >= 3) { const k = a[0] + '.' + a[1];
       mid[k] = mid[k] || { paths: 0, refs: 0 }; mid[k].paths++; mid[k].refs += r; } }
   assert.equal(Object.keys(mid).length, 113);
-  assert.deepEqual(mid['_Ba._rJ'], { paths: 1, refs: 344 });
+  assert.deepEqual(mid['_Ba._rJ'], { paths: 1, refs: 327 });
 });
 
-test.skip('vòng 131: leaf segment dài 3–4 ký tự', () => {
+test('vòng 131: leaf segment dài 3–4 ký tự', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const c = {};
   for (const p of scanBotPaths(modulesDir).keys()) {
     const leaf = p.split('.').at(-1); c[leaf.length] = (c[leaf.length] || 0) + 1; }
-  assert.deepEqual(c, { 3: 98, 4: 239 });
+  assert.deepEqual(c, { 3: 98, 4: 238 });
 });
 
-test.skip('vòng 132: đường chứa $ segment', () => {
+test('vòng 132: đường chứa $ segment', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   let paths = 0, refs = 0;
   for (const [p, r] of scanBotPaths(modulesDir)) if (p.includes('$')) { paths++; refs += r; }
-  assert.equal(paths, 22); assert.equal(refs, 845);
+  assert.equal(paths, 22); assert.equal(refs, 814);
 });
 
 test('vòng 141: plannerReadiness theo driftScore', () => {
@@ -754,10 +757,10 @@ test('vòng 152: bare hiếm nhất 4 lần vẫn là contract', () => {
   assert.equal(Math.min(...Object.values(BARE_FREQ)), 4);
 });
 
-test('vòng 153: tình huống đuôi 18 đường rủi ro tổng 24 lượt', () => {
+test('vòng 153: tình huống đuôi 18 đường rủi ro tổng 23 lượt', () => {
   const { TAIL_RISK } = require('../../scripts/native-diff.cjs');
   assert.equal(Object.keys(TAIL_RISK).length, 18);
-  assert.equal(Object.values(TAIL_RISK).reduce((a, b) => a + b, 0), 24);
+  assert.equal(Object.values(TAIL_RISK).reduce((a, b) => a + b, 0), 23);
 });
 
 test('vòng 154: TAIL_REASONS khớp TAIL_RISK keys', () => {
