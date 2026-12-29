@@ -22,3 +22,11 @@ test('tuVuotStart preserves 3-consecutive-failure lock; tuVuotReset unlocks expl
   const reset = core.slice(core.indexOf('function tuVuotReset('), core.indexOf('function tuVuotStatus('));
   assert.match(reset, /return tuVuotStart\(true\);/);
 });
+
+test('Thiên Quan entry backoff survives same-build FULL re-inject', () => {
+  const tq = read('esm/modules/11-auto-tianquan.mjs');
+  assert.match(tq, /const savedBackoff=W\.__KVPV_TQ_ENTRY_BACKOFF;/);
+  assert.match(tq, /entryTimeouts:backoffValid\?Number\(savedBackoff\.timeouts\)\|\|0:0,/);
+  assert.match(tq, /entryBackoffUntil:backoffValid\?Number\(savedBackoff\.until\)\|\|0:0,/);
+  assert.match(tq, /if\(manualRetry\)clearEntryBackoff\(\);else persistEntryBackoff\(\);/);
+});

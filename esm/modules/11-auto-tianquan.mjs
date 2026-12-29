@@ -88,6 +88,17 @@ export function initialize(){
   const TQ_AUTO_LATCH_MS=20000;
   const autoLatchMs=()=>{const n=Number(W.KVPV_TQ_AUTO_LATCH_MS);
     return Number.isFinite(n)&&n>=8000?n:TQ_AUTO_LATCH_MS;};
+  // A same-build FULL re-inject rebuilds this closure and previously wiped
+  // the 30s/60s/120s entry backoff, so each restart pressed into the native
+  // 'mapId:2011 is repeat' guard again. Keep the backoff on window, stamped
+  // with actor+build, so it survives a re-inject of the same build.
+  const savedBackoff=W.__KVPV_TQ_ENTRY_BACKOFF;
+  const backoffValid=savedBackoff&&savedBackoff.actor===W.__KVPV_OWN_ACTOR_ID&&
+    savedBackoff.build===W.__KVPV_BUNDLE_BUILD&&Date.now()-Number(savedBackoff.at||0)<3600000;
+  const persistEntryBackoff=()=>{W.__KVPV_TQ_ENTRY_BACKOFF={
+    actor:W.__KVPV_OWN_ACTOR_ID,build:W.__KVPV_BUNDLE_BUILD,
+    until:autoVuot.loop.entryBackoffUntil,timeouts:autoVuot.loop.entryTimeouts,at:Date.now()};};
+  const clearEntryBackoff=()=>{if(W.__KVPV_TQ_ENTRY_BACKOFF)W.__KVPV_TQ_ENTRY_BACKOFF=null;};
   const autoVuot={
     pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
     manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualEntryBackoffUntil:0,
@@ -103,7 +114,8 @@ export function initialize(){
     // entry press. Those three numbers are the only proof that Thiên Quan is
     // actually cycling instead of standing still.
     loop:{stages:0,exits:0,scopeChanges:0,enters:0,confirmedEnters:0,pendingEntryAt:0,pendingEntryMap:0,
-      pendingEntryKind:'',entryTimeouts:0,entryBackoffUntil:0,lastAt:0,wasInside:false,insideKey:'',key:''},
+      pendingEntryKind:'',entryTimeouts:backoffValid?Number(savedBackoff.timeouts)||0:0,
+      entryBackoffUntil:backoffValid?Number(savedBackoff.until)||0:0,lastAt:0,wasInside:false,insideKey:'',key:''},
     flip:{last:null,times:[],until:0,trips:0},
     autoLatch:{key:'',since:0,at:0,clears:0},
     tqStall:{key:'',bestHp:null,progressAt:0,at:0,recovers:0,softAt:0,castRecovers:0},
@@ -1216,7 +1228,7 @@ export function initialize(){
       // inside scope confirms the pending entry press. An unverified
       // inside claim (generic boss map misread as TQ) must not confirm
       // or clear the pending press -- that was the 2026-12-26 no-op.
-      if(autoVuot.loop.pendingEntryAt&&verifiedInsideTQ(scope)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();clearEntryPending();autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;publishManualForce();autoVuot.manualRetryExitFirst=false;autoVuot.manualExit.awaitingSince=0;autoVuot.manualGiveUpReason='';}
+      if(autoVuot.loop.pendingEntryAt&&verifiedInsideTQ(scope)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();clearEntryPending();clearEntryBackoff();autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;publishManualForce();autoVuot.manualRetryExitFirst=false;autoVuot.manualExit.awaitingSince=0;autoVuot.manualGiveUpReason='';}
       // Inside a DIFFERENT far ring after a TQ press is rejection,
       // not confirmation. Live 2026-12-26 07:44 this confirmed on
       // Linh Lung inside, cleared manualForce and reset attempts/
@@ -1271,6 +1283,7 @@ export function initialize(){
       if(manualRetry)autoVuot.manualRetryExitFirst=true;
       autoVuot.loop.entryBackoffUntil=manualRetry?0:
         Date.now()+Math.min(300000,30000*Math.pow(2,autoVuot.loop.entryTimeouts-1));
+      if(manualRetry)clearEntryBackoff();else persistEntryBackoff();
       if(!manualRetry&&Date.now()<autoVuot.manualForceUntil)autoVuot.manualForceUntil=0;
       autoVuot.entryArmed=false;
       if(wasManual&&!manualRetry)autoVuot.manualGiveUpReason='entry_pending_timeout:entry_rejected_give_up'+(inTeam()?':in_team':'');
@@ -1554,7 +1567,7 @@ export function initialize(){
       // failed entry silently ate the click. A manual click is a fresh
       // order: clear backoff and pending so entry presses now.
       if(options?.manual===true){autoVuot.loop.entryBackoffUntil=0;
-        clearEntryPending();autoVuot.loop.entryTimeouts=0;
+        clearEntryBackoff();clearEntryPending();autoVuot.loop.entryTimeouts=0;
         autoVuot.flip.times=[];autoVuot.flip.until=0;autoVuot.flip.last=null;
         autoVuot.commonExit.since=0;
         // Click is a fresh order to enter unless verifiably inside real
