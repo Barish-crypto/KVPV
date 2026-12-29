@@ -956,14 +956,6 @@ return true;}
     if(stableMapId!==m){stableMapId=m;stableMapAt=t;return false;}
     return t-stableMapAt>=ms;
   }
-  // A TQ stage instance (2990-2999 / KVPV_TQ_SCOPE inside) refuses direct
-  // rqEtScene to other event maps (live 133052 loop from 2992 to 2161). Daily
-  // event entry must wait until the actor actually leaves the TQ stage.
-  function inTqStage(){
-    const m=mapNow();
-    if(m>=2990&&m<=2999)return true;
-    try{return W.KVPV_TQ_SCOPE?.status?.().inside===true;}catch(_){return false;}
-  }
   const inMission = __captureESMFunction((__esmLocal12=(() => Boolean(_Ba?._$a?._yo?.ins?.isInMission))),"inMission");
   const inTeam = __captureESMFunction((__esmLocal13=(() => Boolean(_Ba?._cm?._q3t?.ins?.getHasTeams?.()))),"inTeam");
   const red = __captureESMFunction((__esmLocal14=(id => _Ba?._Xo?._Ko?.instance?.getRpKeyState?.(id) === true)),"red");
@@ -1634,7 +1626,6 @@ __esmLocal55=dcWarn;
     if(!common()&&!inFarRing()){dcReason='waiting_common_map';return false;}
     if(inTeam()){dcReason='waiting_leave_team';return false;}
     if(inMission()&&!inFarRing()){dcReason='waiting_mission_end';return false;}
-    if(inTqStage()){dcReason='waiting_tq_stage_exit';return false;}
     if(C.dinhCaoRequireConfigMatch&&(!d.configMatch||!d.eventTimeMatch)){
       dcReason='waiting_config_match';
       dcWarn('config','Config ID120 chưa khớp scene14/map2161 và lịch 21:00-21:30; KHÔNG vào nhầm. Xem KVPV_DAILY.dinhCaoStatus()');
@@ -2844,7 +2835,6 @@ __esmLocal133=hongData;
     if (!common()&&!inFarRing()) { hongReason='waiting_common_map'; return false; }
     if (inTeam()) { hongReason='waiting_leave_team'; return false; }
     if (inMission()&&!inFarRing()) { hongReason='waiting_mission_end'; return false; }
-    if (inTqStage()) { hongReason='waiting_tq_stage_exit'; return false; }
     if (!h.eventOpen) { hongReason='waiting_server_open'; return false; }
     if (h.full) { hongDoneSlot=slot;hongReason='done_full'; return false; }
     if (hongAttempts>=4) { hongReason='entry_attempt_limit_slot'; return false; }
@@ -4625,7 +4615,7 @@ __esmLocal241=redDotTick;
           break;
         case 'tranh_ba_dinh_cao':
           if(C.enableDinhCao&&!blocked('dinhcao') &&
-             (dcInside()||((common()||inFarRing())&&!inTqStage()&&t>=due.dinhcao&&dcWindow()&&mapStable(t)))){
+             (dcInside()||((common()||inFarRing())&&t>=due.dinhcao&&dcWindow()&&mapStable(t)))){
             if(startDinhCao(dcInside()))return true;
             due.dinhcao=t+6000;
           }
@@ -4638,7 +4628,7 @@ __esmLocal241=redDotTick;
           // (e.g. Tranh Ba Dinh Cao 21:00 entering its 5-min lead at 20:55):
           // only another currently-opening event outranks it.
           if((!hold||hold.phase!=='opening')&&C.enableHongHoang&&!blocked('honghoang')&&
-             (scene()===17||((common()||inFarRing())&&!inTqStage()&&t>=due.honghoang&&mapStable(t)))){
+             (scene()===17||((common()||inFarRing())&&t>=due.honghoang&&mapStable(t)))){
             if(startHong())return true;
             due.honghoang=t+C.hongHoangMs;
           }
@@ -4748,14 +4738,14 @@ __esmLocal242=dispatchFixedWindowV102;
       atMs:t,flags:C,forTask:'honghoang',excludeKeys:['honghoang']
     });
     if ((!hhHold||hhHold.phase!=='opening') && C.enableHongHoang && !blocked('honghoang') &&
-        (scene()===17 || (common() && !inTqStage() && t>=due.honghoang && mapStable(t)))) {
+        (scene()===17 || (common() && t>=due.honghoang && mapStable(t)))) {
       if (startHong()) return;
       due.honghoang=t+C.hongHoangMs;
     }
 
     
     if(C.enableDinhCao && !blocked('dinhcao') &&
-      (dcInside() || (common() && !inTqStage() && t>=due.dinhcao && dcWindow() && mapStable(t)))){
+      (dcInside() || (common() && t>=due.dinhcao && dcWindow() && mapStable(t)))){
       if(startDinhCao(dcInside()))return;
       due.dinhcao=t+6000;
     }
