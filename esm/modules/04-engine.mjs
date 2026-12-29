@@ -24314,17 +24314,7 @@ __esmLocal1806=stop;
   }
 
   if(__getKVPV2()?.status?.().running){try{__getKVPV2().stop?.();}catch(_){}} // stale build: prev-stop loops
-  // Refuse hot upgrade if a previous irreversible RPC may still be unresolved.
-
-  const olderSmelt = __getKVPV59()?.status?.();
-
-  if (olderSmelt && (olderSmelt.pendingIds > 0 ||
-
-      !['idle', undefined].includes(olderSmelt.phase))) {
-
-    throw Error(TAG + ' Smelt V3.4 dang cho ACK/verify. Hay doi xong hoac F5; khong nang cap giua lo.');
-
-  }
+  // Legacy SMELT25 sender was removed with getKVPV_SMELT25; no pending ACK to wait on.
 
   const oldMa = __getKVPV55()?.status?.();
 
@@ -25088,15 +25078,7 @@ __esmLocal1873=status;
   }
   if(__getKVPV8()?.version==='11.15'){try{__getKVPV8().stop?.();}catch(_){}} // stale build: prev-stop, no duplicate timer
 
-  // Do not replace an operation whose acknowledgement is still unresolved.
-
-  const legacy=__getKVPV59()?.status?.();
-
-  if(legacy && (legacy.running || legacy.pending?.length || legacy.phase==='awaitAck'||legacy.phase==='verify')){
-
-    console.warn(TAG,'Dung luyen cu dang cho ket qua; khong nap chong. F5 sau khi xong.');return;
-
-  }
+  // Legacy SMELT25 sender was removed with getKVPV_SMELT25; nothing to wait on.
 
   const now=__captureESMFunction((__esmLocal1878=(()=>Date.now())),"now");
 
@@ -25890,10 +25872,6 @@ __esmLocal1926=execute;
 
     if(!CFG.runDuringCombat && legacyJob!=='rảnh')return false;
 
-    const oldSmelt=__getKVPV59()?.status?.();
-
-    if(oldSmelt?.running || (Array.isArray(oldSmelt?.pending)&&oldSmelt.pending.length))return false;
-
     if(__getKVPV93()?.busy?.()){return false;}
 
     const ui=_ft?._Y4n?.ins;
@@ -25921,10 +25899,6 @@ __esmLocal1927=precheck;
     if(D.config.smeltEnabled)Object.assign(D.config.smeltEnabled,{equip:false,holy:false,pet:false});
 
     D.config.enableCompose=false;
-
-    const old=__getKVPV59();
-
-    try{if(old?.status?.().enabled)old.setEnabled?.(false);}catch(e){console.warn(TAG,'Old smelt disable',e);}
 
     // One shared worker replaces old equipment upgrade senders to prevent duplicate RPCs.
 
@@ -26104,8 +26078,6 @@ W.KVPV_BG_RESOURCES=api;
   const legacyUpgrades=__getKVPV93()?.config;
 
   if(legacyUpgrades){legacyUpgrades.cuongHoa=false;legacyUpgrades.daHon=false;legacyUpgrades.ducHon=false;}
-
-  try{__getKVPV59()?.setEnabled?.(false);}catch(_){__getKVPV94()?.diagnostics?.record(_);}
 
   ST.timer=(__getKVPV94()?.timers?.setInterval ?? W.setInterval)(tick,CFG.pollMs);
 

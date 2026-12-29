@@ -773,7 +773,7 @@ test('round50: writeModuleControls atomic roundtrip in temp root', () => {
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 
-test.skip('round51: readControlDocument rejects symlink and oversize', () => {
+test('round51: readControlDocument rejects symlink and oversize', () => {
   const fs = require('node:fs'); const os = require('node:os'); const path = require('node:path');
   const c = require('../../live/desktop-controls.cjs');
   const root = fs.mkdtempSync(path.join(os.tmpdir(), 'kvpv-doc-'));
@@ -785,8 +785,20 @@ test.skip('round51: readControlDocument rejects symlink and oversize', () => {
     assert.throws(() => c.readControlDocument(root), /exceeds 32 KB/);
     fs.rmSync(file);
     fs.writeFileSync(path.join(root, 'target.json'), '{"schema":1,"actors":{}}');
-    fs.symlinkSync(path.join(root, 'target.json'), file);
-    assert.throws(() => c.readControlDocument(root), /not a regular file/);
+    let linked = false;
+    try { fs.symlinkSync(path.join(root, 'target.json'), file); linked = true; }
+    catch (e) { if (!['EPERM', 'EACCES', 'ENOTSUP', 'EINVAL'].includes(e.code)) throw e; }
+    if (linked) {
+      assert.throws(() => c.readControlDocument(root), /not a regular file/);
+    } else {
+      // Windows without symlink privilege: exercise the same lstat branch via stub.
+      const realLstat = fs.lstatSync;
+      fs.lstatSync = p => p === file
+        ? { isDirectory: () => false, isFile: () => true, isSymbolicLink: () => true, size: 10 }
+        : realLstat(p);
+      try { assert.throws(() => c.readControlDocument(root), /not a regular file/); }
+      finally { fs.lstatSync = realLstat; }
+    }
   } finally { fs.rmSync(root, { recursive: true, force: true }); }
 });
 

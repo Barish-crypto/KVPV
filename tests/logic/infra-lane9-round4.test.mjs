@@ -12,14 +12,16 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const load = (f, q) => import(pathToFileURL(path.join(ROOT, 'esm/modules', f)).href + q);
 globalThis.window = globalThis;
 
-test.skip('far-scope configure is atomic and reload preserves user config', async () => {
+test('far-scope configure is atomic and reload preserves user config', async () => {
   const mod = await load('00-far-scope.mjs', '?lane9r4=1');
   mod.initialize();
-  assert.throws(() => globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false, goal: 310 }));
+  assert.throws(() => globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false, goal: 305 }));
   assert.equal(globalThis.KVPV_FAR_STANDOFF.enabled, true, 'failed configure did not disable standoff');
+  assert.equal(globalThis.KVPV_FAR_STANDOFF.goal, 310, 'goal stays fixed at 310');
   assert.throws(() => globalThis.KVPV_TQ_FOCUS.configure({ enabled: true, nightAuto: 'yes' }));
   assert.equal(globalThis.KVPV_TQ_FOCUS.enabled, false, 'failed TQ focus configure did not apply enabled');
-  globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false });
+  globalThis.KVPV_FAR_STANDOFF.configure({ enabled: false, goal: 310 });
+  assert.equal(globalThis.KVPV_FAR_STANDOFF.enabled, false, 'repeating 310 is a harmless no-op');
   globalThis.KVPV_TQ_FOCUS.configure({ nightAuto: true });
   globalThis.KVPV_FAR_SCOPE.setAnyMap(false);
   mod.initialize();

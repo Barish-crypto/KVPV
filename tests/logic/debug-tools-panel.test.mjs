@@ -122,7 +122,7 @@ test('chii relay transport is CustomEvent, never postMessage echo loop', () => {
   assert.ok(!/console\.log/.test(relay), 'relay must never log frames');
 });
 
-test.skip('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a outside far-ring', () => {
+test('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a outside far-ring', () => {
   // Live 2026-12-25 11:06 via Chii: ~1 message/s (13->101 in a minute)
   // from CONTEXT signature churn, ATTR distinct keys, FAST status polls
   // and Auto Daily start/stop alternation. Ring goal null on generic
@@ -134,7 +134,9 @@ test.skip('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a out
   assert.match(bm, /attrLogSeen\.get\('__last'\)/);
   const eng = fs.readFileSync(path.join(ROOT, 'esm/modules/04-engine.mjs'), 'utf8');
   assert.match(eng, /__KVPV_FAST926_LOG_KEY/);
-  assert.match(eng, /logSeenAt\.get\(msg\)/);
+  // Daily V7 log throttle moved to 03 (single source).
+  const daily = fs.readFileSync(path.join(ROOT, 'esm/modules/03-daily-core.mjs'), 'utf8');
+  assert.match(daily, /logSeenAt\.get\(msg\)/);
   const comp = fs.readFileSync(path.join(ROOT, 'esm/modules/50-companion-combat.mjs'), 'utf8');
   assert.match(comp, /than_thu_no_77xx_rows_in_player_selector/);
 });

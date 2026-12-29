@@ -74,28 +74,32 @@ test('tq basic profile report().ids is a copy', async () => {
   assert.ok(!profile.ids().includes(999999));
 });
 
-test.skip('thien quan sticky inside is bounded, not forever', async () => {
+test('thien quan sticky inside is bounded, not forever', async () => {
   globalThis.__KVPV_OWN_ACTOR_ID = '123';
-  globalThis._C = { _Mn: { _Cn: { currentID: 2999 } } };
+  const boss = { isValid: true, property: { get: k => ({ type: 1, occ: 999, hp: [100, 100] }[k]) } };
+  globalThis._C = { _Mn: { _Cn: { currentID: 2999 } },
+    _Ba: { instance: { getRole: () => null, getRoles: () => [boss] } } };
   globalThis._Ba = {
-    _$a: { _yo: { ins: { intoSce: [2999], isInMission: false } },
+    _$a: { _yo: { ins: { intoSce: [2999], isInMission: true } },
       SceneUtil: { curScene: 35, isCommonScene: false } },
-    _Co: { _Mo: { ins: { curLv: 1 } } },
+    _Co: { _Mo: { ins: { curLv: 1, curWare: 1 } } },
     _rJ: { _O$: { ins: { actorId: 123 } } },
   };
   globalThis._ft = {
-    _h$: { ins: { getCfgByLv: () => [2011], occ: () => 999 } },
+    _h$: { ins: { getCfgByLv: () => [2011, 0, 3], occ: () => 999 } },
     _po: { ins: { getCfgById: () => [0, 0, 0, 0, 0, 0, 0, 35] } },
   };
   const mod = await load('00-thienquan-scope.mjs', '?lane9r2=1');
   mod.initialize();
   const scope = globalThis.KVPV_TQ_SCOPE;
   assert.equal(scope.status().inside, true, 'proven inside instance');
-  // Proof disappears: different entry, scene gone, mission off, non-common.
-  globalThis._Ba._$a._yo.ins.intoSce = [1000];
-  globalThis._Ba._$a.SceneUtil.curScene = 0;
+  assert.equal(scope.status().proof, 'stage_boss', 'mission + stage boss proof');
+  // Proof disappears: mission off + boss gone, same entry map (sticky grace).
+  globalThis._Ba._$a._yo.ins.isInMission = false;
+  globalThis._C._Ba.instance.getRoles = () => [];
   now += 30000;
   assert.equal(scope.status().inside, true, 'sticky grace still holds at 30s');
+  assert.equal(scope.status().stickyInside, true);
   now += 31000;
   assert.equal(scope.status().inside, false, 'sticky capped: not inside forever');
 });

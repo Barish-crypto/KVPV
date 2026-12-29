@@ -1027,10 +1027,10 @@ test('blocked catch-all slice names parked systems with retry nextAt', async () 
   api.stop();
 });
 
-test.skip('adventure mini ACK 5475 schedules 50ms sweep + metric', async () => {
+test('adventure mini ACK 5475 schedules 50ms sweep + metric', async () => {
   const callbacks = {}; const plays = [];
   const mini = {
-    _myi: [55], _yTt: 2,
+    _myi: [55, 0, 0, 0, 0, [0]], _yTt: 2,
     sp_0: { mouseEnabled: true },
     _GAn: () => plays.push(1),
     close: () => {},

@@ -26,10 +26,10 @@ test('densest bãi per scene is remembered and preferred on move', () => {
   assert.match(farm, /if\(best\)\{nearest=\{x:best\.cx,y:best\.cy\};\}/);
 });
 
-test.skip('entry timeouts back off exponentially, confirmed entry resets', () => {
-  assert.match(tower, /entryBackoffUntil=Date\.now\(\)\+Math\.min\(300000,30000\*Math\.pow\(2,autoVuot\.loop\.entryTimeouts-1\)\);/);
+test('entry timeouts back off exponentially, confirmed entry resets', () => {
+  assert.match(tower, /autoVuot\.loop\.entryBackoffUntil=manualRetry\?0:[\s\S]{0,40}Date\.now\(\)\+Math\.min\(300000,30000\*Math\.pow\(2,autoVuot\.loop\.entryTimeouts-1\)\);/);
   assert.match(tower, /if\(Date\.now\(\)<autoVuot\.loop\.entryBackoffUntil\)\{autoVuot\.lastReason='entry_backoff';return false;\}/);
-  assert.match(tower, /autoVuot\.loop\.entryTimeouts=0;autoVuot\.loop\.entryBackoffUntil=0;/);
+  assert.match(tower, /clearEntryPending\(\);clearEntryBackoff\(\);autoVuot\.loop\.entryTimeouts=0;autoVuot\.loop\.entryBackoffUntil=0;/);
 });
 
 test('adapted boss level expires at 05:00 game-day reset', () => {

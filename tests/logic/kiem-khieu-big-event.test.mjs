@@ -19,12 +19,12 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test.skip('schedule/timeline/rank/label: kiem khieu is big event priority 4, rank 5', () => {
-  for (const f of ['esm/modules/03-daily-core.mjs', 'esm/modules/04-engine.mjs']) {
-    const s = read(f);
-    assert.match(s, /\{key:'kiem_khieu_quan_hung'[^}]*slots:\['20:00-20:30'\], days:\[0\], action:'auto', entry:'kiem_khieu_quan_hung'[^}]*priority:4\}/, f);
-    assert.match(s, /case 'kiem_khieu_quan_hung':\{const st=window\._Ba\?\._T_t\?\._k_t\?\.ins\?\.getSceneState1/, f + ' readiness native');
-  }
+test('schedule/timeline/rank/label: kiem khieu is big event priority 4, rank 5', () => {
+  const s = read('esm/modules/03-daily-core.mjs');
+  assert.match(s, /\{key:'kiem_khieu_quan_hung'[^}]*slots:\['20:00-20:30'\], days:\[0\], action:'auto', entry:'kiem_khieu_quan_hung'[^}]*priority:4\}/);
+  assert.match(s, /case 'kiem_khieu_quan_hung':\{const st=window\._Ba\?\._T_t\?\._k_t\?\.ins\?\.getSceneState1/, 'readiness native');
+  // 04 no longer keeps a duplicate schedule/readiness copy.
+  assert.ok(!read('esm/modules/04-engine.mjs').includes('kiem_khieu_quan_hung'), '04 has no duplicate event row');
   assert.match(read('esm/modules/03-timeline.mjs'), /kiem_khieu_quan_hung:5/, 'timeline lead 5m');
   assert.match(read('esm/modules/00-bot-manager.mjs'), /\['71-kiem-khieu\.js', 5\]/, '71 rank 5');
   assert.match(read('esm/modules/43-context-brain.mjs'), /8501:'Kiếm Khiếu Quần Hùng'/, '8501 label');

@@ -263,14 +263,15 @@ test('brainTick learns daily-order value from job completion duration', () => {
   delete globalThis.KVPV_DAILY;
 });
 
-test.skip('brainTick position learning: ring arm rewarded by hp loss', () => {
+test('brainTick position learning: ring310 arm rewarded by hp loss', () => {
   let hp = 100;
-  globalThis.KVPV_RANGE_KEEP310 = { statusLite: () => ({ hpPct: hp, distance: 305.2, scope: 'FAR' }) };
+  globalThis.KVPV_RANGE_KEEP310 = { statusLite: () => ({ hpPct: hp, distance: 310.2, scope: 'FAR' }) };
   L.brainTick();
   hp = 97;
   assert.equal(L.brainTick().positionLearned, 1);
-  const ranked = L.rank('position', 'FAR', ['ring305', 'ring310']);
-  assert.equal(ranked.find(r => r.arm === 'ring305').n >= 1, true);
+  const ranked = L.rank('position', 'FAR', ['offband', 'ring310']);
+  assert.ok(ranked.find(r => r.arm === 'ring310').n >= 1, 'ring310 arm learned');
+  assert.ok(ranked.find(r => r.arm === 'ring310').mean < 0, 'reward = -hp loss');
   delete globalThis.KVPV_RANGE_KEEP310;
 });
 

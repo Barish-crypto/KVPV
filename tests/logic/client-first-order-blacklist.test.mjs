@@ -160,12 +160,15 @@ test('server stones claimable, client stones no-touch (Abigail 2026-12-25)', () 
   assert.doesNotMatch(c, /da\.\*tu chon\|da tang cap/);
 });
 
-test.skip('reward-choice exact ID guard + quick-use/confirm panel blacklist', () => {
+test('reward-choice exact ID guard + quick-use/confirm panel blacklist', () => {
   const m = mod('00-bot-manager.mjs');
   for (const id of [39950155,11430001,11930001,12430001,14230001,10930001,10530001,11430003])
     assert.match(m, new RegExp(String(id)));
-  assert.match(m, /no_touch_reward_choice_options_unreadable/);
+  assert.match(m, /NO_TOUCH_REWARD_IDS=new Map/);
   assert.match(m, /collectRewardIds/);
+  // Guard disabled: check allows with explicit reason; ids/panels still declared.
+  assert.match(m, /reason:'guard_disabled'/);
+  assert.match(m, /KVPV_REWARD_GUARD=rewardGuard/);
   assert.match(mod('01-red-dot-module.mjs'), /KVPV_REWARD_GUARD/);
   const q = mod('21-quick-use.mjs');
   assert.match(q, /no_touch_reward_choice_quick_use/);
@@ -175,7 +178,7 @@ test.skip('reward-choice exact ID guard + quick-use/confirm panel blacklist', ()
   assert.ok(c.indexOf('no_touch_reward_choice_panel') < c.indexOf('explicitFree'));
 });
 
-test.skip('Hong Hoang chest blacklist: 2181 allowed, 2181002 Ngự Thú blocked, chain sanitized', () => {
+test('Hong Hoang chest blacklist: 2181 allowed, 2181002 Ngự Thú blocked, chain sanitized', () => {
   const s = mod('02-scene.mjs');
   // Client proof: scene 2181 Hồng Hoang Bí Bảo type17; blend[28001]
   // [2181002,2181001]; npc 2181001 Rương Pháp Thuật, 2181002 Rương Ngự Thú.
@@ -187,15 +190,16 @@ test.skip('Hong Hoang chest blacklist: 2181 allowed, 2181002 Ngự Thú blocked,
   assert.match(s, /gather\.interrupt/);
   for (const sys of ['than_binh','thoi_trang','linh_duc','linh_ti','phi_phong','linh_thu','ngu_thu'])
     assert.ok(s.includes(sys), sys);
-  for (const f of ['03-daily-core.mjs','04-engine.mjs']) {
-    const m = mod(f);
-    assert.match(m, /xianLing: Number\(m\?\.xLId\)/, f);
-    assert.match(m, /native_chain_sanitized_to_phap_thuat/, f);
-    assert.match(m, /honghoang_entry/, f);
-    assert.match(m, /honghoang_chest_phap_thuat/, f);
-    assert.ok(m.indexOf('native_chain_sanitized_to_phap_thuat') <
-      m.indexOf('Rương Pháp Thuật ${h.count}'), f + ' sanitize before retarget log');
-  }
+  // Chain sanitization lives in 03 only now (single daily source).
+  const m = mod('03-daily-core.mjs');
+  assert.match(m, /xianLing: Number\(m\?\.xLId\)/);
+  assert.match(m, /native_chain_sanitized_to_phap_thuat/);
+  assert.match(m, /honghoang_entry/);
+  assert.match(m, /honghoang_chest_phap_thuat/);
+  assert.ok(m.indexOf('native_chain_sanitized_to_phap_thuat') <
+    m.indexOf('Rương Pháp Thuật ${h.count}'), 'sanitize before retarget log');
+  const e = mod('04-engine.mjs');
+  assert.ok(!e.includes('honghoang_entry'), '04 has no duplicate honghoang chain');
 });
 
 test('attribution ring/wrapper/observer names owner or native_unknown', () => {
