@@ -326,6 +326,18 @@ __esmLocal22=chooseReservation;
 // existed across 02/08/09/38/73/79 and none of them ever fired, which is why
 // timed events kept losing the stage. Compare by truthiness or `!=null`.
 /* ---- [6] Giữ sự kiện (chooseReservation, hold) ---- */
+// Reservation-only notices have no verified entry path (enterOpening returns
+// reservation_only_no_verified_entry). They may veto a new stage entry, but
+// must never evict a running stage: there is nothing to enter.
+const RESERVATION_ONLY_KEYS=new Set(['tranh_ba_tu_phuong','chien_doi']);
+// A hold may preempt a running stage only once the window is actually open
+// and an entry path exists. A lead-time 'upcoming' reservation must not stop
+// combat or exit a stage (live 2026-12-29 21:25: tientuyen's 5-minute lead
+// yielded TQ before the window opened and left the actor idle/defenseless).
+function canYield(event=hold()){
+ if(!event||event.phase!=='opening')return false;
+ return !RESERVATION_ONLY_KEYS.has(event.key);
+}
 function hold(){
  if(!C.enabled||!owned()||__getKVPV2()?.manual===true){try{globalThis.KVPV_BOT_MANAGER?.release?.('scene','62-event-priority.js');}catch(_){}S.hold=null;return null;}
  const now=Date.now();if(now-S.cachedAt<C.cacheMs)return S.hold;
@@ -374,6 +386,7 @@ __esmLocal23=hold;
 /* ---- [7] Nhường stage (yieldStage, resumeIfSafe, owner, restorePausedAuto) ---- */
 function yieldStage(event=hold()){
  if(!event||!owned()||__getKVPV2()?.manual===true)return false;
+ if(!canYield(event)){S.reason=event.phase==='opening'?'hold_no_entry_no_yield':'hold_upcoming_no_yield';return false;}
  if(deferInBossScope()&&event?.requiresManualEntry!==true&&!isBigEvent(event)){S.reason='event_deferred_uninterruptible_boss';return false;}
  const m=model(),sc=scene();
  if(!m)return false;
@@ -459,7 +472,7 @@ function restorePausedAuto(){
  if(__getKVPV2()?.manual===true)return false;
  if(__getKVPV1()?.config?.enableTuVuot!==true)return false;
  if(W._Ba?._rJ?._O$?.ins?.isDead===true)return false;
- if(hold())return false;
+ if(canYield())return false;
  if((NS.core?.scene?.statusLite?.()??NS.core?.scene?.status?.())?.owner)return false;
  if(__getKVPV0()?.priority?.()===true)return false;
  if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running===true)return false;
@@ -572,7 +585,7 @@ function enterOpening(event){
  // Delegated/reservation-only holds must not read as a missing entry path.
  if(event.key==='tam_tien'){S.reason='entry_delegated_to_60_quiz_auto';return;}
  if(event.key==='tientuyen'){S.reason='entry_delegated_to_red_dot_110_daily';return;}
- if(event.key==='tranh_ba_tu_phuong'||event.key==='chien_doi'){S.reason='reservation_only_no_verified_entry';return;}
+ if(RESERVATION_ONLY_KEYS.has(event.key)){S.reason='reservation_only_no_verified_entry';return;}
  // ACK is an actual scene/state change, never the rqEtScene() return value.
  if(state.pendingSince){
   if(now-state.pendingSince>ENTRY.ackTimeoutMs){
@@ -605,9 +618,12 @@ function tick(){
  if(!C.enabled||!owned()){cancel('disabled_or_actor_changed');restorePausedAuto();return;}
  const event=hold();
  if(S.pending)guardPending();
- if(event){yieldStage(event);enterOpening(event);}
- else if(S.pending)resumeIfSafe();
- else if(!restorePausedAuto())S.reason=S.pausedAuto?'stage_restore_blocked':'stage_can_resume_when_idle';
+ if(event&&canYield(event)){yieldStage(event);enterOpening(event);}
+ else{
+  if(event&&event.phase==='opening')enterOpening(event); // reservation-only: record reason, never exits
+  if(S.pending)resumeIfSafe();
+  else if(!restorePausedAuto())S.reason=event?(event.phase==='opening'?'hold_reservation_only_no_yield':'hold_upcoming_no_yield'):(S.pausedAuto?'stage_restore_blocked':'stage_can_resume_when_idle');
+ }
 }
 __esmLocal26=tick;
 
@@ -649,7 +665,7 @@ function canStageNow(owner='stage'){
 }
 
 /* ---- [10] KVPV_EVENT_PRIORITY ---- */
-W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canStageNow,yieldStage,tick,start,stop,status,
+W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canYield,canStageNow,yieldStage,tick,start,stop,status,
  // Radar/entry gates only need reason/hold/entry key; full status probes
  // observedActivities + server clock and copies history.
  statusLite:()=>({enabled:C.enabled,reason:S.reason,hold:hold(),

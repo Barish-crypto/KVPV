@@ -179,7 +179,7 @@ export function initialize(){
   const skillPkgStatus=()=>(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
   const moveStandStill=()=>W.KVPV_MOVE_ATTACK?.standStill?.()===true;
   const entryManual=()=>W.KVPV_ENTRY_POLICY?.manual===true;
-  const eventHold=()=>!!W.KVPV_EVENT_PRIORITY?.hold?.();
+  const eventHold=()=>!!(W.KVPV_EVENT_PRIORITY?.canYield?.()??W.KVPV_EVENT_PRIORITY?.hold?.());
   const docHidden=()=>W.document?.hidden===true;
   const sceneEntryGuard=()=>W.KVPV_SCENE_ENTRY_GUARD;
   const tqRequested=()=>(W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true;

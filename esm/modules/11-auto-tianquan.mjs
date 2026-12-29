@@ -37,6 +37,17 @@ export function initialize(){
   function farStandoffGoal(kind=STAGE_KIND){
     return Number(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310));
   }
+  // Only an actionable event hold (window open + verified entry owner) may
+  // preempt TQ. Upcoming lead reservations and reservation-only notices stay
+  // a veto for new entries via hold(), never a reason to stop/exit TQ.
+  function eventYieldHold(){
+    const ep=W.KVPV_EVENT_PRIORITY;
+    try{
+      if(typeof ep?.canYield==='function')return ep.canYield()===true;
+      const h=ep?.hold?.();
+      return !!(h&&h.phase==='opening');
+    }catch(_){return false;}
+  }
   W.KVPV_TQ_SINGLE_STRONGEST_TH=true;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,get distance(){return farStandoffGoal();},heal:false});
   let requested=false,timer=null;
@@ -187,7 +198,7 @@ export function initialize(){
     if(autoVuot.nativeAuto&&!entry)return deny('native_auto_on');
     if((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.stageAuto===false)return deny('manual_stage_auto_off');
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false)return deny('daily_tu_vuot_disabled');
-    if(W.KVPV_EVENT_PRIORITY?.hold?.())return deny('event_hold');
+    if(W.KVPV_EVENT_PRIORITY?.hold?.()&&(entry||eventYieldHold()))return deny('event_hold');
     if(W.KVPV_ENTRY_POLICY?.manual===true)return deny('manual_entry_policy');
     const uiBlock=userUiBlockReason(entry&&Date.now()<autoVuot.manualForceUntil);
     if(uiBlock)return deny(uiBlock);
@@ -391,7 +402,7 @@ export function initialize(){
     }
     if(alive===0)return false;
     if((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.stageAuto===false){autoVuot.lastReason='manual_stage_auto_off';return true;}
-    if(W.KVPV_EVENT_PRIORITY?.hold?.()||W.KVPV_ENTRY_POLICY?.manual===true)return false;
+    if(eventYieldHold()||W.KVPV_ENTRY_POLICY?.manual===true)return false;
     // Abigail 2026-12-27: stall recovery follows the same panel-lock bypass
     // as stageGate so a false-locked panel cannot freeze a live TQ wave.
     if(stallUser?.isDead===true)return false;
@@ -805,7 +816,7 @@ export function initialize(){
         if(cur0)ex0.landing={map:cur0,mission:false,common:true,type:mapType(cur0),trueCommon:true,at:Date.now()};
       }
       ex0.awaitingSince=0;return false;}
-    if(W.KVPV_EVENT_PRIORITY?.hold?.()){autoVuot.lastReason='manual_tq_exit_first_denied:event_hold';return true;}
+    if(eventYieldHold()){autoVuot.lastReason='manual_tq_exit_first_denied:event_hold';return true;}
     if(W.KVPV_ENTRY_POLICY?.manual===true){autoVuot.lastReason='manual_tq_exit_first_denied:manual_entry_policy';return true;}
     const uiBlock=userUiBlockReason(true);
     if(uiBlock){autoVuot.lastReason='manual_tq_exit_first_denied:'+uiBlock;return true;}
@@ -1221,7 +1232,7 @@ export function initialize(){
     // The old singularity block below force-armed native stage auto with
     // priority 110 every tick even during a hold, overriding 62's pause and
     // re-challenging 2011 right after every exit (tug-of-war: no event entry).
-    const stageYieldHold=!!W.KVPV_EVENT_PRIORITY?.hold?.();
+    const stageYieldHold=eventYieldHold();
     const stageYieldManual=W.KVPV_ENTRY_POLICY?.manual===true;
     if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0&&
        !stageYieldHold&&!stageYieldManual&&!W._Ba?._rJ?._O$?.ins?.target){try{W._Ba._rJ._O$.ins.selectTar?.(1,-1);}catch(_){}}
@@ -1794,7 +1805,7 @@ export function initialize(){
       const history=Array.isArray(mode.history)?mode.history:[];
       const lastStop=[...history].reverse().find(entry=>entry?.event==='STOP');
       if(!internalStop(lastStop?.detail))return;
-      if(W.KVPV_EVENT_PRIORITY?.hold?.())return;
+      if(eventYieldHold())return;
 
       // Additional re-arm trigger: stuck in empty TQ stage (stageComplete, no monsters)
       // This handles the case where frozenStageExit couldn't run because model.auto was true
@@ -1814,7 +1825,7 @@ export function initialize(){
         }
       }
 
-      if(W.KVPV_EVENT_PRIORITY?.hold?.())return;
+      if(eventYieldHold())return;
       W.__KVPV_FAR_MODE_REARM_AT=Date.now();
       control.start();
     }catch(e){__getKVPV9()?.diagnostics?.record?.(e);}

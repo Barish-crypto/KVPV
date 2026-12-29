@@ -1109,7 +1109,7 @@ export function initialize(){
     W.KVPV_STAGE_AUTO=createStageAutoGate({now,seedHolder,
       questGate:()=>W.KVPV_CONTEXT_BRAIN?.farRingGate?.(),
       canRestore:()=>W.KVPV_DESKTOP_CONTROL?.stageAllowed?.()!==false&&
-        !W.KVPV_EVENT_PRIORITY?.hold?.()});
+        !(W.KVPV_EVENT_PRIORITY?.canYield?.()??W.KVPV_EVENT_PRIORITY?.hold?.())});
   }
 
   // NO-TOUCH SCENE BLACKLIST (Abigail live 2026-12-17 11:05: character was
