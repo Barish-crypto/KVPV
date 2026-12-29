@@ -433,6 +433,226 @@ export function createPanelOpenArbiter({now=Date.now}={}){
   return Object.freeze({decide,record,note,status,reset});
 }
 
+// Daily entry-quota ledger (2026-12-29). Dungeons/bosses/trials carry daily
+// participation counts and modules run in bulk, so one per-actor/per-day
+// ledger is shared by every native entry path (rqEtScene/swpCpy): it records
+// sends, confirms on a real scene change, classifies ambiguous ACK timeouts
+// (one 30s retry, then lock for the day) and denies when the native remaining
+// count is 0 or a declared cap is reached. Observation never blocks ordinary
+// map hops: denial applies only to targets with a declared/native quota.
+export function createEntryLedger({now=Date.now,dayKey=null,ackTimeoutMs=25000,retryDelayMs=30000,maxAckTimeouts=2,maxTargets=128,load=null,save=null,currentMap=null,nativeQuota=null}={}){
+  if(typeof now!=='function')throw new TypeError('Invalid entry ledger options');
+  const fallbackDay=()=>new Date(now()+2*3600000).toISOString().slice(0,10);
+  const readDay=typeof dayKey==='function'?dayKey:fallbackDay;
+  const stats={denied:0,allowed:0,sent:0,confirmed:0,refused:0,timeouts:0,locked:0};
+  let lastDenied=null;
+  let state={day:'',targets:{}};
+
+  function validTarget(value){const id=Number(value);return Number.isSafeInteger(id)&&id>0?id:null;}
+  function cleanRecord(raw,target){
+    const r={target,sent:0,confirmed:0,failed:0,refused:0,timeouts:0,cap:null,remaining:null,
+      remainingSource:'',remainingAt:0,pending:null,retryAt:0,lockedDay:false,blockedReason:'',
+      lastSentAt:0,lastConfirmedAt:0,note:''};
+    if(!raw||typeof raw!=='object')return r;
+    for(const key of ['sent','confirmed','failed','refused','timeouts','remainingAt','retryAt','lastSentAt','lastConfirmedAt']){
+      const n=Number(raw[key]);if(Number.isFinite(n)&&n>=0)r[key]=Math.floor(n);
+    }
+    for(const key of ['cap','remaining']){const n=raw[key];if(n!=null&&Number.isFinite(Number(n)))r[key]=Number(n);}
+    r.remainingSource=String(raw.remainingSource||'');
+    r.lockedDay=raw.lockedDay===true;
+    r.blockedReason=String(raw.blockedReason||'');
+    r.note=String(raw.note||'');
+    const p=raw.pending;
+    if(p&&typeof p==='object'&&Number.isFinite(Number(p.at))){
+      r.pending={at:Number(p.at),target:validTarget(p.target)||target,
+        beforeMap:Number.isFinite(Number(p.beforeMap))?Number(p.beforeMap):null,
+        via:String(p.via||''),kind:String(p.kind||'scene'),lockable:p.lockable===true,
+        declared:p.declared===true,
+        beforeRemaining:Number.isFinite(Number(p.beforeRemaining))?Number(p.beforeRemaining):null};
+    }
+    return r;
+  }
+  function today(){try{const key=readDay();return key?String(key):fallbackDay();}catch(_){return fallbackDay();}}
+  function persist(){if(typeof save==='function'){try{save(state);}catch(_){}}}
+  function ensureDay(){
+    const key=today();
+    if(state.day===key)return false;
+    state={day:key,targets:{}};
+    persist();
+    return true;
+  }
+  function ensureRecord(target){
+    let r=state.targets[target];
+    if(r)return r;
+    r=cleanRecord(null,target);
+    state.targets[target]=r;
+    const keys=Object.keys(state.targets);
+    if(keys.length>maxTargets){
+      keys.sort((a,b)=>Math.max(state.targets[a].lastSentAt,state.targets[a].lastConfirmedAt)-Math.max(state.targets[b].lastSentAt,state.targets[b].lastConfirmedAt));
+      for(let i=0;i<keys.length-maxTargets;i++)delete state.targets[keys[i]];
+    }
+    return r;
+  }
+  function quotaFor(target,via){
+    if(via==='swpCpy'||via==='sweep')return null;
+    if(typeof nativeQuota!=='function')return null;
+    try{const q=nativeQuota(target);return q&&(q.remaining!=null||q.cap!=null)?q:null;}catch(_){return null;}
+  }
+  function applyQuota(record,q,at){
+    if(!q)return false;
+    let changed=false;
+    if(q.remaining!=null&&Number.isFinite(Number(q.remaining))){record.remaining=Number(q.remaining);record.remainingAt=at;changed=true;}
+    if(q.cap!=null&&Number.isFinite(Number(q.cap))&&Number(q.cap)>=0){record.cap=Math.floor(Number(q.cap));changed=true;}
+    if(q.source!=null&&String(q.source)!==record.remainingSource){record.remainingSource=String(q.source);changed=true;}
+    return changed;
+  }
+  function snapshot(record){
+    return {...record,pending:record.pending?{...record.pending}:null,
+      declared:record.cap!=null||record.remaining!=null};
+  }
+  function reconcile(){
+    ensureDay();
+    const map=typeof currentMap==='function'?Number(currentMap()):NaN;
+    const at=now();
+    let changed=false;
+    for(const key of Object.keys(state.targets)){
+      const r=state.targets[key],p=r.pending;
+      if(!p)continue;
+      if(p.kind==='sweep'){
+        if(Number.isFinite(r.remaining)&&p.beforeRemaining!=null&&r.remaining<p.beforeRemaining){
+          r.pending=null;r.confirmed++;r.lastConfirmedAt=at;r.retryAt=0;stats.confirmed++;changed=true;
+        }else if(at-p.at>=ackTimeoutMs){r.pending=null;r.failed++;changed=true;}
+        continue;
+      }
+      if(Number.isFinite(map)&&map>0&&map===Number(p.target)&&Number(p.beforeMap)!==map){
+        r.pending=null;r.confirmed++;r.lastConfirmedAt=at;r.retryAt=0;stats.confirmed++;changed=true;
+        continue;
+      }
+      if(at-p.at>=ackTimeoutMs){
+        r.pending=null;r.failed++;r.timeouts++;stats.timeouts++;changed=true;
+        if(p.lockable&&p.declared&&r.timeouts>=maxAckTimeouts){
+          r.lockedDay=true;r.blockedReason='ack_timeout_locked';stats.locked++;
+        }else{
+          r.retryAt=at+retryDelayMs;
+        }
+      }
+    }
+    if(changed)persist();
+    return changed;
+  }
+  function observe(target,info={}){
+    const id=validTarget(target);if(!id)return null;
+    ensureDay();
+    const r=ensureRecord(id);
+    let changed=applyQuota(r,info&&typeof info==='object'?info:null,now());
+    if(info&&typeof info==='object'&&info.note!=null&&String(info.note)!==r.note){r.note=String(info.note);changed=true;}
+    if(changed)persist();
+    reconcile();
+    return snapshot(r);
+  }
+  function allow(target,opts={}){
+    const id=validTarget(target);
+    if(!id)return {allow:true,reason:'no_target'};
+    ensureDay();
+    reconcile();
+    const r=ensureRecord(id);
+    const q=quotaFor(id,opts&&opts.via);
+    if(applyQuota(r,q,now()))persist();
+    const declared=r.cap!=null||r.remaining!=null;
+    const at=now();
+    let reason=null;
+    if(r.lockedDay)reason='entry_locked_for_day';
+    else if(declared&&r.remaining!=null&&r.remaining<=0)reason='no_remaining_attempts';
+    else if(declared&&r.cap!=null&&r.confirmed>=r.cap)reason='daily_cap_reached';
+    else if(declared&&r.pending&&at-r.pending.at<ackTimeoutMs)reason='entry_in_flight';
+    else if(declared&&r.retryAt>at)reason='entry_backoff';
+    if(reason){
+      if(opts.dryRun!==true){stats.denied++;lastDenied={at,target:id,via:String(opts.via||''),reason};}
+      return {allow:false,reason,target:id,declared};
+    }
+    if(opts.dryRun!==true)stats.allowed++;
+    return {allow:true,reason:'allowed',target:id,declared};
+  }
+  function sent(target,detail={}){
+    const id=validTarget(target);if(!id)return null;
+    ensureDay();
+    const r=ensureRecord(id);
+    const at=now();
+    r.sent++;r.lastSentAt=at;stats.sent++;
+    const kind=String(detail.kind||'scene');
+    const via=String(detail.via||'');
+    const q=quotaFor(id,via);
+    applyQuota(r,q,at);
+    const declared=r.cap!=null||r.remaining!=null;
+    const beforeMap=Number.isFinite(Number(detail.beforeMap))?Number(detail.beforeMap):null;
+    if(kind==='sweep'){
+      r.pending={at,target:id,beforeMap,via,kind,lockable:false,declared,beforeRemaining:r.remaining};
+    }else if(beforeMap!==id){
+      r.pending={at,target:id,beforeMap,via,kind,lockable:detail.lockable===true,declared,beforeRemaining:r.remaining};
+    }
+    persist();
+    return snapshot(r);
+  }
+  function refused(target,detail={}){
+    const id=validTarget(target);if(!id)return null;
+    ensureDay();
+    const r=ensureRecord(id);
+    r.refused++;r.lastSentAt=now();stats.refused++;
+    persist();
+    return snapshot(r);
+  }
+  function confirm(target,detail={}){
+    const id=validTarget(target);if(!id)return null;
+    ensureDay();
+    const r=ensureRecord(id);
+    r.confirmed++;r.lastConfirmedAt=now();r.pending=null;r.retryAt=0;stats.confirmed++;
+    if(detail&&detail.note!=null)r.note=String(detail.note);
+    persist();
+    return snapshot(r);
+  }
+  function reset(day){
+    state={day:day!=null?String(day):today(),targets:{}};
+    lastDenied=null;
+    for(const key of Object.keys(stats))stats[key]=0;
+    persist();
+    return status();
+  }
+  function status(){
+    reconcile();
+    const targets=Object.keys(state.targets).map(key=>snapshot(state.targets[key]));
+    const blocked=targets.filter(r=>r.declared&&(r.lockedDay||(r.remaining!=null&&r.remaining<=0)||(r.cap!=null&&r.confirmed>=r.cap)))
+      .map(r=>({target:r.target,reason:r.lockedDay?'entry_locked_for_day':r.remaining!=null&&r.remaining<=0?'no_remaining_attempts':'daily_cap_reached',confirmed:r.confirmed,remaining:r.remaining,cap:r.cap}));
+    return {version:1,day:state.day,targets,blocked,stats:{...stats},lastDenied:lastDenied?{...lastDenied}:null};
+  }
+  function summary(){
+    reconcile();
+    let blocked=0,declared=0,total=0;
+    for(const key of Object.keys(state.targets)){
+      const r=state.targets[key];total++;
+      if(r.cap==null&&r.remaining==null)continue;
+      declared++;
+      if(r.lockedDay||(r.remaining!=null&&r.remaining<=0)||(r.cap!=null&&r.confirmed>=r.cap))blocked++;
+    }
+    return {version:1,day:state.day,blocked,declared,targets:total,
+      stats:{...stats},lastDenied:lastDenied?{...lastDenied}:null};
+  }
+  function hydrate(raw){
+    if(!raw||typeof raw!=='object')return false;
+    const day=String(raw.day||'');
+    if(!day||day!==today())return false;
+    state={day,targets:{}};
+    const targets=raw.targets&&typeof raw.targets==='object'?raw.targets:{};
+    for(const key of Object.keys(targets)){
+      const id=validTarget(key);if(!id)continue;
+      state.targets[id]=cleanRecord(targets[id],id);
+    }
+    return true;
+  }
+  if(typeof load==='function'){try{hydrate(load());}catch(_){}}
+  return Object.freeze({allow,observe,sent,refused,confirm,reconcile,reset,status,summary,hydrate,
+    target:validTarget,day:today});
+}
+
 // Splice-safe native hook chain (Abigail 2026-12-16 architecture fix).
 // Legacy hooks captured `original` in a closure and restored only when they
 // were still on top, so stopping modules out of install order either left a
@@ -831,6 +1051,40 @@ export function initialize(){
   const panelOpen=(stash.panelOpen&&typeof stash.panelOpen.decide==='function')
     ?stash.panelOpen:createPanelOpenArbiter({now});
   stash.panelOpen=panelOpen;
+  // Daily participation ledger (dungeons/bosses/trials): one per actor+logic
+  // day, survives hot reload via stash and F5 via localStorage. Modules can
+  // declare quota with KVPV_ENTRY_LEDGER.observe(target,{remaining,cap}); the
+  // trial roster maps are read from native timesTab automatically.
+  const ledgerActor=String(W.__KVPV_OWN_ACTOR_ID||initialActor||'');
+  const ledgerStorageKey='kvpv_entry_ledger_v1_'+(ledgerActor||'anon');
+  const ledgerStorage=W.localStorage||null;
+  const ledgerFallbackDay=()=>new Date(now()+2*3600000).toISOString().slice(0,10);
+  const entryLedger=createEntryLedger({
+    now,
+    dayKey:()=>{try{const key=W.KVPV_DAILY_CLOCK?.key?.();if(key)return key;}catch(_){}return ledgerFallbackDay();},
+    currentMap:()=>Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]),
+    nativeQuota:(map)=>{
+      try{
+        const row=W._Ba?._sst?._ist?.inst?.timesTab?.[map];
+        if(Array.isArray(row)&&Number.isFinite(Number(row[6])))return {remaining:Number(row[6]),source:'timesTab'};
+      }catch(_){}
+      return null;
+    },
+    load:()=>{
+      if(stash.entryLedger&&stash.entryLedger.day)return stash.entryLedger;
+      try{const raw=ledgerStorage?.getItem?.(ledgerStorageKey);return raw?JSON.parse(raw):null;}catch(_){return null;}
+    },
+    save:(state)=>{
+      stash.entryLedger=state;
+      try{ledgerStorage?.setItem?.(ledgerStorageKey,JSON.stringify(state));}catch(_){}
+    }
+  });
+  const ledgerRuntime={installed:false};
+  function ledgerSummary(){
+    try{const st=entryLedger.summary();
+      return {day:st.day,installed:ledgerRuntime.installed===true,denied:st.stats.denied,
+        blocked:st.blocked,declared:st.declared,targets:st.targets};}catch(_){return null;}
+  }
   // Hot-reload: a fresh bundle re-runs initialize(); keep the live chain/gate
   // so wrappers installed by the previous bundle stay removable and the
   // stage.auto holder is not forgotten mid-activity.
@@ -1454,6 +1708,75 @@ export function initialize(){
   // repeat' 2026-12-26 08:28) by re-entering the current
   // true-common map; that is not a farm hop. Bump splices v5 out.
   const GUARD_VERSION=12; // v12: splice v11; verified-inside TQ no-exit hold + combat-progress hold (Abigail 2026-12-26 tu thoat)
+  // Entry-quota wrapper: observes every native entry and denies only when
+  // the shared ledger has a declared/native quota that is exhausted, in
+  // flight, backing off or day-locked. Manual clicks (trusted input / user
+  // UI window) are never denied; the old no-touch/spend guard stays off.
+  const LEDGER_WRAP_VERSION=(W.__KVPV_ENTRY_LEDGER_GEN=(Number(W.__KVPV_ENTRY_LEDGER_GEN)||0)+1);
+  function ledgerTargetFor(via,args){
+    const a0=Number(args?.[0]);
+    if(via==='swpCpy')return Number.isSafeInteger(a0)&&a0>0?{target:a0,kind:'sweep'}:null;
+    if(!Number.isSafeInteger(a0)||a0<=0)return null;
+    if(a0===2011)return null; // Thien Quan train entry: floor maps vary, no daily quota
+    if(a0===7401){const map=Number(args?.[1]);return Number.isSafeInteger(map)&&map>0?{target:map,kind:'challenge'}:null;}
+    return {target:a0,kind:'scene'};
+  }
+  function ledgerManualContext(){
+    const at=Date.now();
+    if(at<Number(W.__KVPV_USER_UI_UNTIL||0))return true;
+    const last=Number(W.__KVPV_LAST_TRUSTED_INPUT_AT||0);
+    return last>0&&at-last<3000;
+  }
+  function wrapLedger(owner,key,via){
+    if(!owner||typeof owner[key]!=='function')return false;
+    if(owner[key].__KVPV_ENTRY_LEDGER_WRAP===true&&owner[key].__KVPV_LEDGER_VERSION===LEDGER_WRAP_VERSION)return true;
+    try{
+      let parent=null,cur=owner[key];const seen=new Set();
+      while(typeof cur==='function'&&!seen.has(cur)){
+        seen.add(cur);
+        if(cur.__KVPV_ENTRY_LEDGER_WRAP===true){
+          const next=cur.__KVPV_ORIGINAL;
+          if(parent)parent.__KVPV_ORIGINAL=next;
+          else owner[key]=next;
+          break;
+        }
+        parent=cur;cur=cur.__KVPV_ORIGINAL;
+      }
+    }catch(_){return false;}
+    const original=owner[key];
+    if(typeof original!=='function')return false;
+    const wrapped=function(...args){
+      const info=ledgerTargetFor(via,args);
+      if(info&&!ledgerManualContext()){
+        const decision=entryLedger.allow(info.target,{via});
+        if(!decision.allow){
+          try{W.KVPV_ATTRIBUTION?.record?.({kind:'scene.quota_deny',
+            module:W.KVPV_ATTRIBUTION?.current?.()?.module||null,
+            reason:decision.reason,target:String(info.target),result:'denied_quota'});}catch(_){}
+          return false;
+        }
+      }
+      const beforeMap=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+      const result=original.apply(this,args);
+      if(info){
+        if(result===false)entryLedger.refused(info.target,{via,args});
+        else entryLedger.sent(info.target,{via,args,kind:info.kind,beforeMap,
+          lockable:via==='rqEtScene'&&info.kind==='scene'});
+      }
+      return result;
+    };
+    wrapped.__KVPV_ENTRY_LEDGER_WRAP=true;wrapped.__KVPV_LEDGER_VERSION=LEDGER_WRAP_VERSION;wrapped.__KVPV_ORIGINAL=original;
+    try{owner[key]=wrapped;}catch(_){return false;}
+    return owner[key]===wrapped;
+  }
+  function installEntryLedgerGuard(){
+    const controller=W._Ba?._sst?._Cht?.inst;
+    if(!controller){ledgerRuntime.installed=false;return false;}
+    const rq=wrapLedger(controller,'rqEtScene','rqEtScene');
+    const sw=wrapLedger(controller,'swpCpy','swpCpy');
+    ledgerRuntime.installed=rq||sw;
+    return ledgerRuntime.installed;
+  }
   function wrapNative(owner,key,check,via){
     void check;void via;
     if(owner&&typeof owner[key]==='function'){
@@ -1635,6 +1958,7 @@ export function initialize(){
       return !!pending&&DAILY_TRIAL_SWEEP_MAPS.has(Number(pending.id));}catch(_){return false;}
   }
   function installNoTouchGuard(){
+    try{installEntryLedgerGuard();}catch(_){}
     const controller=W._Ba?._sst?._Cht?.inst;
     // entryDecision() installs on every call; memoize 250ms on the
     // identity fingerprint (controller+managers+net+user). The 1s poll
@@ -1813,6 +2137,21 @@ export function initialize(){
         (noTouchState.spendWatch?.ingotSeen?20:0)+
         (noTouchState.spendWatch?.xjSeen?20:0)+
         (noTouchState.guardSizes?.purchase>=54&&noTouchState.guardSizes?.destructive>=65?20:0)})});
+  // Shared daily participation ledger (dungeons/bosses/trials). Modules
+  // declare native quota with observe(); allow/status are read-only probes.
+  W.KVPV_ENTRY_LEDGER=Object.freeze({
+    status:()=>entryLedger.status(),
+    observe:(target,info)=>entryLedger.observe(target,info),
+    allow:(target,opts)=>entryLedger.allow(target,opts),
+    confirm:(target,detail)=>entryLedger.confirm(target,detail),
+    sent:(target,detail)=>entryLedger.sent(target,detail),
+    refused:(target,detail)=>entryLedger.refused(target,detail),
+    reconcile:()=>entryLedger.reconcile(),
+    reset:(day)=>entryLedger.reset(day),
+    install:()=>installEntryLedgerGuard(),
+    installed:()=>ledgerRuntime.installed===true,
+    summary:()=>ledgerSummary()
+  });
   installNoTouchGuard();
   // Periodic inside-check: entry can also arrive via server invite /
   // native replay that never called a wrapped method. 1s poll, exit
@@ -1880,6 +2219,7 @@ export function initialize(){
     try{outcomes=W.KVPV_SCENE_ENTRY_GUARD.outcomeStats();}catch(_){}
     return {installed:noTouchState.installed.rqEtScene===true,
       installedGuards:{...noTouchState.installed},
+      entryLedger:ledgerSummary(),
       locked:inside.inside===true,reason:inside.inside?inside.reason:'',until:null,
       denied:noTouchState.denied,lastReason:noTouchState.lastReason,
       lastTarget:noTouchState.lastTarget,holds:[],noTouch:inside,
@@ -1900,13 +2240,12 @@ export function initialize(){
       dispatcherSummary:ds?.summary||'none'};
   }
   function entryDecision(map){
-    return {allow:true,reason:'guard_disabled',map:map===undefined?undefined:Number(map)};
-    installNoTouchGuard();
     if(map===undefined)return {allow:true,reason:'no_target'};
-    if(BIG_EVENT_MAP_SET.has(Number(map)))
-      return {allow:true,reason:'big_event_rank1',map:Number(map)};
-    const verdict=noTouchScene(map);
-    return {allow:!verdict.blocked,reason:verdict.reason,...verdict};
+    const id=Number(map);
+    if(!Number.isSafeInteger(id)||id<=0)return {allow:true,reason:'no_target'};
+    const decision=entryLedger.allow(id,{dryRun:true,via:'decision'});
+    if(!decision.allow)return {allow:false,reason:decision.reason,map:id,quota:true};
+    return {allow:true,reason:'entry_allowed',map:id};
   }
   function lockScene(){return sceneEntryStatus(true);}
   function unlockScene(){return sceneEntryStatus();}
@@ -2715,7 +3054,7 @@ const l=lease(),stage=stageState(),job=dailyJob(),running=hitrunRunning();
       denied:state.denied,grants:state.grants,taglessRenew:state.taglessRenew||0,taglessRelease:state.taglessRelease||0,
 
       canCombat:!conflict('combat','',ctx),canDaily:!conflict('daily','',ctx),canStage:!conflict('stage','',ctx),
-      combatDispatch:_disp,dispatcherSummary:_disp.summary||'none',dispatcherFlapping:!!_disp.flapping,dispatcherDampBonus:_disp.dampBonus||0,dispatcherDecayed:!!_disp.decayed,stageOwnership:stageOwnership.status(),sceneEntry:sceneEntry.status(),panelOpen:panelOpen.status()};},
+      combatDispatch:_disp,dispatcherSummary:_disp.summary||'none',dispatcherFlapping:!!_disp.flapping,dispatcherDampBonus:_disp.dampBonus||0,dispatcherDecayed:!!_disp.decayed,stageOwnership:stageOwnership.status(),sceneEntry:sceneEntry.status(),panelOpen:panelOpen.status(),entryLedger:ledgerSummary()};},
 
     // Gate probes only need owner/tag; full status() runs conflict() three
     // times (timeline reservation + far-scope each).
