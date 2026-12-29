@@ -105,6 +105,7 @@ export function initialize(){
     manualDirectNext:false,manualChallengeNext:false,manualDirectTried:false,manualDirectEntries:0,
     manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',
     manualDirectRefreshed:false,manualDirectResets:0,manualEntryResetAt:0,manualSocketReconnects:0,
+    autoEntryResetAt:0,autoEntryResets:0,
     manualSocketReconnectAt:0,nativePanelId:0,nativePanelOpen:false,nativePanelCloses:0,nativePanelLastCloseAt:0,
     manualExit:{count:0,sent:0,lastAt:0,fromMap:0,awaitingSince:0,landing:null,futileMap:0},
     manualGiveUpReason:'',manualLastDeny:'',manualScenePreempt:'',manualPanelPreempt:'',manualStagePreempt:'',
@@ -990,6 +991,37 @@ export function initialize(){
       autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
+    if(!manualForce){
+      // Auto entry from a stage-cycle map (2999/t35 [common]) with a stuck
+      // repeat entry state (intoSce/_hut=2011 while live=299x): every
+      // challenge answers 'mapId:2011 is repeat', the pending window burns
+      // 30s and the actor keeps fighting common mobs at ~82-109 (áp sát).
+      // Reset the entry state once by re-entering the live map itself (the
+      // same native stuck-common recovery the manual path uses), then let
+      // the next tick press entry again.
+      let cfgMap=NaN;
+      try{cfgMap=Number(W._ft?._h$?.ins?.getCfgByLv?.(gate.m.curLv)?.[0]);}catch(_){}
+      if(!Number.isFinite(cfgMap)||cfgMap<=0)cfgMap=Number(gate.m._Vit?.[0]);
+      const live=liveMapId(scope);
+      if(cfgMap>0&&live>0&&repeatEntry(cfgMap,scope)){
+        const now=Date.now();
+        if(now-Number(autoVuot.autoEntryResetAt||0)>=3000){
+          const rpc0=W._Ba?._sst?._Cht?.inst;
+          let reset=false;
+          if(typeof rpc0?.rqEtScene==='function'){
+            autoVuot.autoEntryResetAt=now;autoVuot.autoEntryResets=(autoVuot.autoEntryResets||0)+1;
+            try{reset=rpc0.rqEtScene(live,1);}catch(_){reset=false;}
+          }
+          gate.scene?.release?.('stage');
+          autoVuot.lastReason=reset?'tq_entry_state_reset:'+live+':repeat:'+cfgMap:
+            'tq_entry_state_reset_rejected:'+live;
+          return false;
+        }
+        gate.scene?.release?.('stage');
+        autoVuot.lastReason='tq_entry_waiting_repeat_clear:'+cfgMap;
+        return false;
+      }
+    }
     if(manualForce&&autoVuot.manualDirectNext){
       // Direct scene entry rqEtScene(sceneId,1): sceneId is the
       // stage cfg map 2011 (09-modes live proof: curSceneId 2011
@@ -1234,7 +1266,7 @@ export function initialize(){
       // inside scope confirms the pending entry press. An unverified
       // inside claim (generic boss map misread as TQ) must not confirm
       // or clear the pending press -- that was the 2026-12-26 no-op.
-      if(autoVuot.loop.pendingEntryAt&&verifiedInsideTQ(scope)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();clearEntryPending();clearEntryBackoff();autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;publishManualForce();autoVuot.manualRetryExitFirst=false;autoVuot.manualExit.awaitingSince=0;autoVuot.manualGiveUpReason='';}
+      if(autoVuot.loop.pendingEntryAt&&verifiedInsideTQ(scope)){autoVuot.loop.confirmedEnters++;autoVuot.lastLiveAt=Date.now();clearEntryPending();clearEntryBackoff();autoVuot.loop.entryTimeouts=0;autoVuot.loop.entryBackoffUntil=0;autoVuot.manualForceUntil=0;publishManualForce();autoVuot.manualRetryExitFirst=false;autoVuot.manualExit.awaitingSince=0;autoVuot.manualGiveUpReason='';autoVuot.autoEntryResetAt=0;autoVuot.autoEntryResets=0;}
       // Inside a DIFFERENT far ring after a TQ press is rejection,
       // not confirmation. Live 2026-12-26 07:44 this confirmed on
       // Linh Lung inside, cleared manualForce and reset attempts/
