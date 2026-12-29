@@ -98,6 +98,7 @@ function tick(){if(!S.enabled||!owned())return;
   const scene=Number(raw[2])===2?2412:2411;
   const rpc=W._Ba?._sst?._Cht?.inst;
   if(typeof rpc?.rqEtScene!=='function'){S.reason='native_entry_missing';return;}
+  try{W.KVPV_ENTRY_LEDGER?.observe(scene,{remaining:Math.max(0,MAX_ATTEMPTS-S.attempts),source:'diet_tho_hao_attempts'});}catch(_){}
   S.key=key;S.attempts++;S.reason='native_entry_requested';
   S.nextRetry=Date.now()+Math.min(30000,15000*S.attempts);
   try{rpc.rqEtScene(scene,1);}catch(e){S.error=String(e?.message||e);S.reason='entry_error_will_retry';}

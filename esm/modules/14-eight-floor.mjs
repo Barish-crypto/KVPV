@@ -302,6 +302,7 @@ __esmLocal12=refreshTarget;
       return;
     }
 
+    try{W.KVPV_ENTRY_LEDGER?.observe(7101,{remaining:Math.max(0,C.maxEntriesPerDay-S.attempts),source:'eight_floor_attempts'});}catch(_){}
     S.lastEntry=time;S.attempts++;S.phase='ENTERING';S.reason='waiting_scene_71';note('ENTRY-REQUEST');entryRpc.rqEtScene(7101);
 
   }catch(e){S.lastError=String(e?.message||e);S.reason='error';}}

@@ -2259,6 +2259,21 @@ __esmLocal2=plan;
     try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();
       return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();}
   const modulePanelBulkRows=()=>modulePanelList().filter(m=>m.name!=='KVPV_DEBUG_TOOLS');
+  // Bulk "Bật tất cả module" must not silently arm modules that spend KNB
+  // (20-daily-trial paidSweep buys trial sweeps with ingot). Bulk ON skips
+  // them and reports which; an individual tick is the explicit opt-in.
+  const MODULE_KNB_SPENDERS={KVPV_DAILY_TRIAL:'quét thí luyện trả phí (paidSweep)'};
+  function modulePanelSpendReason(name){
+    if(MODULE_KNB_SPENDERS[name])return MODULE_KNB_SPENDERS[name];
+    try{const st=W[name]?.statusLite?.()??W[name]?.status?.();
+      if(st?.paidSweep===true||st?.spendsKNB===true)return 'tiêu KNB';}catch(_){}
+    return null;}
+  function modulePanelBulkToggle(on){
+    const rows=modulePanelBulkRows(),skipped=[];
+    for(const m of rows){
+      if(on===true){const why=modulePanelSpendReason(m.name);if(why){skipped.push({name:m.name,reason:why});continue;}}
+      modulePanelToggle(m.name,on===true);}
+    return {on:on===true,count:rows.length-skipped.length,skipped};}
   const ALL_MODULE_FILES=[
     "00-account-policy", "00-boss-recovery", "00-boss-session", "00-bot-manager", "00-combat-metrics", "00-daily-clock",
     "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter",
@@ -2488,13 +2503,20 @@ __esmLocal2=plan;
     });
     panel.append(head,detailBtn,detail,search,bulk,list);
     const clearMode=()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}};
+    const spendNote=W.document.createElement('div');spendNote.id='kvpv-module-panel-spend-note';
+    spendNote.style.cssText='display:none;width:100%;margin:0 0 6px;color:#9a4d00;font-size:11px;line-height:1.35';
+    bulk.append(spendNote);
     bAll.addEventListener('click',e=>{
       e.preventDefault?.();e.stopPropagation?.();
       clearMode();
       const rows=modulePanelBulkRows();
       const on=!rows.every(m=>modulePanelRowChecked(m));
-      bAll.checked=on;bAll.indeterminate=false;
-      for(const m of rows)modulePanelToggle(m.name,on);
+      const res=modulePanelBulkToggle(on);
+      if(on&&res.skipped.length){
+        spendNote.textContent='Bỏ qua module tiêu KNB (tick riêng nếu muốn bật): '+
+          res.skipped.map(s=>s.name.replace(/^KVPV_/,'')+' – '+s.reason).join('; ');
+        spendNote.style.display='block';
+      }else{spendNote.textContent='';spendNote.style.display='none';}
       render();
     });
     const keepLocal=e=>{e.stopPropagation?.();};
@@ -2515,6 +2537,7 @@ __esmLocal2=plan;
         box.addEventListener('click',e=>{
           e.preventDefault?.();e.stopPropagation?.();
           box.checked=!box.checked;
+          spendNote.textContent='';spendNote.style.display='none';
           const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}
           const r=modulePanelToggle(m.name,box.checked);
           if(r&&typeof r.then==='function')r.then(render);else render();
@@ -2756,7 +2779,8 @@ __esmLocal2=plan;
   W.KVPV_DEBUG_TOOLS=Object.freeze({start:debugStart,stop:debugStop,
     status:debugStatus,configure:debugConfigure});
   W.KVPV_MODULE_PANEL=Object.freeze({list:modulePanelList,toggle:modulePanelToggle,
-    mount:modulePanelMount,state:modulePanelState,explicit:modulePanelExplicit,applySavedOff:modulePanelApplySavedOff});
+    mount:modulePanelMount,state:modulePanelState,explicit:modulePanelExplicit,applySavedOff:modulePanelApplySavedOff,
+    bulk:modulePanelBulkToggle,spendReason:modulePanelSpendReason});
   modulePanelMount();
   initializeAutoPve();startFarOverlay();
 

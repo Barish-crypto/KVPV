@@ -197,6 +197,10 @@ __esmLocal13=panel;
 
     if(!t.known){S.reason='waiting_ticket_data';return;}
 
+    // Ticket-gated entry: native auto-summon has no rqEtScene call here, so
+    // record the ticket count on the summon map once inside for the ledger.
+    if(inside()){try{W.KVPV_ENTRY_LEDGER?.observe(Number(W._C?._Mn?._Cn?.currentID),{remaining:Number(t.normal),source:'summon_boss_tickets'});}catch(_){}}
+
     if(S.lease)arb()?.renew?.('combat');
 
     if(S.pending){

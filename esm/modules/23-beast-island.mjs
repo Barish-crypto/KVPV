@@ -874,6 +874,7 @@ __esmLocal47=exit;
       if(next===d.boss||br.ready){clearBossRespawnWait();S.bossRespawnPending=false;S.lastBossTargetLevel=0;}
       if(next===d.dragon&&lp.ready)clearLongPhachWait();
 
+      try{W.KVPV_ENTRY_LEDGER?.observe(Number(next.row[0]),{remaining:Number(next.remaining),source:'beast_island_quota'});}catch(_){}
       model().setTempTargetOcc(next.row[4],next===d.boss?1:3);r.rqEtScene(next.row[0],next.row[1]);return;
 
     }

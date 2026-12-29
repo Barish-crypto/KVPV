@@ -303,7 +303,8 @@ __esmLocal11=restore;
   const enterTries=Number(p.enterTries||1);
   if(typeof rpc?.rqEtScene==='function'&&(!p.enterSent||
      (enterTries<3&&now-Number(p.enterLastAt||p.enterAt||0)>=20000))){
-   if(!p.enterSent){p.enterSent=true;p.enterAt=now;p.enterTries=1;}
+   if(!p.enterSent){p.enterSent=true;p.enterAt=now;p.enterTries=1;
+    try{W.KVPV_ENTRY_LEDGER?.observe(3301,{remaining:d.canFight?1:0,source:'guild_boss_can_fight'});}catch(_){}}
    else p.enterTries=enterTries+1;
    p.enterLastAt=now;rpc.rqEtScene(3301);}
 

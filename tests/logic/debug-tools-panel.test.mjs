@@ -30,7 +30,7 @@ test('Bật tất cả module is one on/off checkbox mirroring all rows', () => 
   assert.match(src, /allText\.textContent='Bật tất cả module'/);
   assert.match(src, /bAll\.addEventListener\('click',e=>\{/);
   assert.match(src, /const on=!rows\.every\(m=>modulePanelRowChecked\(m\)\);/);
-  assert.match(src, /for\(const m of rows\)modulePanelToggle\(m\.name,on\);/);
+  assert.match(src, /const res=modulePanelBulkToggle\(on\);/);
   assert.match(src, /bAll\.checked=onCount===bulkRows\.length;bAll\.indeterminate=onCount>0&&onCount<bulkRows\.length;/);
 });
 

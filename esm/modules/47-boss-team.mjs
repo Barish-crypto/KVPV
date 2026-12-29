@@ -159,11 +159,13 @@ __esmLocal10=refresh;
  function eligible(map){if(map===2711){const h=W._Ba?._Dvt?._Hvt?.ins;
   // Client checkCanEnterSenceTeam: challenge OR help strength opens 2711
   // (item cfg240151 also opens it; bag path unverified, not guessed).
+  try{W.KVPV_ENTRY_LEDGER?.observe(2711,{remaining:Math.max(Number(h?.challengePhyStren)||0,Number(h?.helpPhyStren)||0),source:'boss_team_phy_stren'});}catch(_){}
   return Number(h?.challengePhyStren)>0||Number(h?.helpPhyStren)>0;}
 
   // Client: strengthvalue>0 is the entry gate; native auto only enables
   // item-backed entry, it does not block entry. Blocking when auto was on
   // inverted the client rule.
+  try{W.KVPV_ENTRY_LEDGER?.observe(2371,{remaining:Number(model()?.strengthvalue)||0,source:'boss_team_strengthvalue'});}catch(_){}
   return map===2371&&Number(model()?.strengthvalue)>0;}
 __esmLocal11=eligible;
 

@@ -214,7 +214,7 @@ if(pick){const tier=pick[2],entry=W._Ba?._sst?._Cht?.inst;if(typeof entry?.rqEtS
 
  S.lease=true;const stage=W._Ba?._Co?._Mo?.ins,stageAuto=stage?.auto===true;S.stageAuto=stageAuto;if(stageAuto)W.KVPV_STAGE_AUTO?.request?.(stage,'65-marry-arena',false,{priority:80,ttlMs:180000});
 
- S.pending={kind:'battle',tier,count,list,entered:false,scoreBefore:Number(curScore??m.getCurScore?.())||0,at:now};S.lastAction=now;S.entries++;entry.rqEtScene(2391,tier,[1]);S.reason='single_free_turn_battle_requested';return;
+ S.pending={kind:'battle',tier,count,list,entered:false,scoreBefore:Number(curScore??m.getCurScore?.())||0,at:now};S.lastAction=now;S.entries++;try{W.KVPV_ENTRY_LEDGER?.observe(2391,{remaining:Number(count),source:'marry_arena_remain'});}catch(_){}entry.rqEtScene(2391,tier,[1]);S.reason='single_free_turn_battle_requested';return;
 
 }
 

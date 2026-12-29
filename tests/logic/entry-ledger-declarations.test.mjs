@@ -43,3 +43,26 @@ test('bundle carries the declarations into the generated runtime', () => {
     assert.ok(bundle.includes(source), `bundle missing quota source ${source}`);
   }
 });
+
+test('remaining dungeon/boss/event modules declare their quotas', () => {
+  const expectations = {
+    'esm/modules/23-beast-island.mjs': ['beast_island_quota'],
+    'esm/modules/24-summon-boss.mjs': ['summon_boss_tickets'],
+    'esm/modules/47-boss-team.mjs': ['boss_team_phy_stren', 'boss_team_strengthvalue'],
+    'esm/modules/48-guild-boss.mjs': ['guild_boss_can_fight'],
+    'esm/modules/14-eight-floor.mjs': ['eight_floor_attempts'],
+    'esm/modules/65-marry-arena.mjs': ['marry_arena_remain'],
+    'esm/modules/80-diet-tho-hao-auto.mjs': ['diet_tho_hao_attempts'],
+    'esm/modules/86-tien-duyen-dai-chien.mjs': ['tien_duyen_done_today'],
+  };
+  for (const [rel, sources] of Object.entries(expectations)) {
+    const src = read(rel);
+    for (const source of sources) {
+      assert.match(src, new RegExp(`KVPV_ENTRY_LEDGER\\?\\.observe\\([^\\n]*${source}`), `${rel} missing observe for ${source}`);
+    }
+  }
+  const bundle = read('KVPV_V1_ESM.js');
+  for (const source of ['beast_island_quota', 'summon_boss_tickets', 'boss_team_phy_stren', 'boss_team_strengthvalue', 'guild_boss_can_fight', 'eight_floor_attempts', 'marry_arena_remain', 'diet_tho_hao_attempts', 'tien_duyen_done_today']) {
+    assert.ok(bundle.includes(source), `bundle missing quota source ${source}`);
+  }
+});

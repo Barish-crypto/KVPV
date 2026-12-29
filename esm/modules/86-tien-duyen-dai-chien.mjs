@@ -164,6 +164,7 @@ export function initialize(){
   if(W._rka?.inst?.getFcIsOpen?.(859)!==true){S.reason='event_feature_859_closed';return false;}
   const rpc=entryRpc();if(typeof rpc?.rqEtScene!=='function'){S.reason='native_entry_rpc_unavailable';return false;}
   const target=W._Ba?._B_?._I_t?.ins?.getIsCrossGlobal?.()===true?2813:2811;
+  try{W.KVPV_ENTRY_LEDGER?.observe(target,{remaining:doneToday()?0:1,source:'tien_duyen_done_today'});}catch(_){}
   S.entryPending=true;S.entryAt=now;S.entryMap=target;S.entrySent++;S.entryAttempts++;
   try{const ok=rpc.rqEtScene(target);if(ok===false){S.entryPending=false;
    // Local reject (transient team/cooldown) counted as an attempt and
