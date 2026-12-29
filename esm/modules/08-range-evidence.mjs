@@ -2212,6 +2212,23 @@ __esmLocal175=tqActiveExtraIds;
   // default; KVPV_SKILL_VARIETY_23=false restores the old exclusion if native
   // combat() opens a panel on a specific account.
   function varietySafe(id){const v=tqSkillVariety(id);return W.KVPV_SKILL_VARIETY_23===false?v!==2&&v!==3:true;}
+  // Parallel rate lanes for skill varieties 2 and 3 (50-companion-combat.mjs
+  // pattern): one shared 1-second ask budget across the two panel-opening
+  // varieties, but an independent minimum gap per variety so a variety-2 ask
+  // cannot delay a variety-3 ask or the normal lane. Still one _f7t cast
+  // sender; a lane-blocked candidate is skipped in the same ask window rather
+  // than stamped as a native rejection.
+  const varietyLanes={windowStart:0,windowCount:0,lanes:{2:0,3:0}};
+  const VARIETY_LANE_MAX_PER_SEC=16,VARIETY_LANE_MIN_GAP_MS=12;
+  function varietyLaneAllow(id,now){
+    const v=tqSkillVariety(id);
+    if(v!==2&&v!==3)return true;
+    if(now-varietyLanes.windowStart>=1000){varietyLanes.windowStart=now;varietyLanes.windowCount=0;}
+    if(varietyLanes.windowCount>=VARIETY_LANE_MAX_PER_SEC)return false;
+    if(now-(Number(varietyLanes.lanes[v])||0)<VARIETY_LANE_MIN_GAP_MS)return false;
+    varietyLanes.lanes[v]=now;varietyLanes.windowCount++;
+    return true;
+  }
   function tqSkillThuong(id){
     const n=numOf(id);
     if(!isSafeInt(n)||!hasIn(PLAYER_BASIC_SET,n))return false;
@@ -2806,6 +2823,8 @@ __esmLocal175=tqActiveExtraIds;
       out[id]={count:rec.count,firstAt:rec.firstAt,lastAt:rec.lastAt,scene:rec.scene,rowAt:rec.rowAt};}
     return out;}
   function comboStatus(){return {source:comboPolicy.source,cadence:comboPolicy.cadence,askGapMs:askGap(),selection:'damage_first',
+    parallelLanes:{maxPerSec:VARIETY_LANE_MAX_PER_SEC,minGapMs:VARIETY_LANE_MIN_GAP_MS,
+      windowCount:varietyLanes.windowCount,lanes:{2:varietyLanes.lanes[2],3:varietyLanes.lanes[3]}},
     askChain:{tries:ST.askTries,firstHit:ST.askFirstHit,fallbacks:ST.askFallbacks,misses:ST.askMisses,
       hitRatePct:ST.askTries>0?round1(ST.askFirstHit*100/ST.askTries):null,
       thCooldownSkips:ST.thCooldownSkips,thCooldownBasicFills:ST.thCooldownBasicFills??0,thAnimationSkips:ST.thAnimationSkips??0,thBasicFirstSkips:ST.thBasicFirstSkips??0,towerBasicFirst:CFG.towerBasicFirst!==false,thCastAt:copyObj(ST.thCastAt),extraHits:ST.extraHits,
@@ -3287,6 +3306,7 @@ __esmLocal175=tqActiveExtraIds;
       for(const list of [model?.skills,model?.comSkills])if(isArr(list))
         for(const row of list)if(formSkillId(row?.[0])&&varietySafe(row?.[0]))pushTo(rows,row);
       if(!lenOf(rows))return -1;
+      if(!varietyLaneAllow(rows[0][0],now))return -1;
       const id=numOf(sweepPick(pick,selector,rows,[],2));
       if(!formSkillId(id))return -1;
       pace.pending={id,at:now};
@@ -3604,7 +3624,9 @@ __esmLocal175=tqActiveExtraIds;
         // every skill.
         const list=sweepPool,start=preferredTh>0||tqThMode?0:numOf(pace.cursor||0)%lenOf(list);
         for(let i=0;i<lenOf(list)&&tries<ASK_TRIES;i++){
-          const chosen=list[(start+i)%lenOf(list)];tries++;
+          const chosen=list[(start+i)%lenOf(list)];
+          if(!varietyLaneAllow(chosen,now))continue;
+          tries++;
           const got=numOf(sweepPick(pick,selector,[[chosen,0,0]],[],1));
           if(got===chosen){id=chosen;pace.cursor=preferredTh>0||tqThMode?0:(start+i+1)%lenOf(list);break;}
           // Native selector refused a due Tuyet Hoc: bounded per-id backoff so
@@ -3618,7 +3640,7 @@ __esmLocal175=tqActiveExtraIds;
           // reason the actor stops casting. The basic branch cannot run from here
           // because the two are if/else, so the fallback is done locally.
           const fb=lenOf(orderedBasic)?numOf(orderedBasic[0]):0;
-          if(fb>0&&numOf(sweepPick(pick,selector,[[fb,getFrom(readyBasic,fb),0]],[],1))===fb){
+          if(fb>0&&varietyLaneAllow(fb,now)&&numOf(sweepPick(pick,selector,[[fb,getFrom(readyBasic,fb),0]],[],1))===fb){
             id=fb;tries++;bump('sweepFellBack');
           }
         }
@@ -3718,7 +3740,9 @@ __esmLocal175=tqActiveExtraIds;
         }
         const start=biased?0:fairTurn?fairIndex:((num0(pace.basicCursor))%lenOf(list)+lenOf(list))%lenOf(list);
         for(let i=0;i<lenOf(list)&&tries<ASK_TRIES;i++){
-          const chosen=list[(start+i)%lenOf(list)];tries++;
+          const chosen=list[(start+i)%lenOf(list)];
+          if(!varietyLaneAllow(chosen,now))continue;
+          tries++;
           const got=numOf(sweepPick(pick,selector,[[chosen,getFrom(readyBasic,chosen),0]],[],1));
           if(got===chosen){id=chosen;pace.basicCursor=(start+i+1)%lenOf(list);break;}
           // The selector refused this basic: hold it for the retry window
