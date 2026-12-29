@@ -333,6 +333,8 @@ export const BIG_EVENT_ENTRY_MAPS=Object.freeze([2141,2151,2152,2161,2162,2164,2
 // complete (qua ai, empty at wave>=needed) or a rank-1 event hold.
 /* ---- [3] Giữ tiến độ combat (combatProgressHoldDecision) ---- */
 export function combatProgressHoldDecision(args,sig={}){
+  void args;void sig;
+  return {hold:false,reason:'guard_disabled'};
   const target=Number(args?.[0]??0);
   if(!Number.isSafeInteger(target))return {hold:false,reason:'bad_target'};
   if(target!==0&&(target===2011||target===Number(sig.currentSceneId)))
@@ -784,6 +786,10 @@ export function initialize(){
 
   const W=window, NS=W.KVPV||(W.KVPV={});
 
+  // Guards removed: clear any spend halt persisted by the previous build.
+  try{W.__KVPV_SPEND_HALTED=false;W.__KVPV_UNIVERSAL_HALTED=false;
+    W.__KVPV_HALT_REASON='';W.localStorage?.removeItem?.('kvpv_spend_halt');}catch(_){}
+
   const initialActor=String(W.__KVPV_OWN_ACTOR_ID||'');
 
   const opts={enabled:true, leaseMs:4000, maxHistory:60};
@@ -930,6 +936,10 @@ export function initialize(){
   // re-normalizing the scene name on every rqEtScene/swpCpy check.
   const noTouchSceneCache=new Map();
   function noTouchScene(map){
+    {
+      const id=Number(map);
+      return {blocked:false,map:Number.isSafeInteger(id)&&id>0?id:null,name:null,system:null,reason:'guard_disabled'};
+    }
     const id=Number(map);if(!Number.isSafeInteger(id)||id<=0)
       return {blocked:false,map:id||null,name:null,system:null,reason:'exit_or_invalid'};
     const hit=noTouchSceneCache.get(id);
@@ -955,11 +965,13 @@ export function initialize(){
     return {blocked:false,map:id,name,system:null,reason:'scene_allowed'};
   }
   function noTouchFeature(fc){
+    return {blocked:false,feature:Number.isFinite(Number(fc))?Number(fc):null,system:null,reason:'guard_disabled'};
     const id=Number(fc),system=NO_TOUCH_FEATURES.get(id);
     return system?{blocked:true,feature:id,system,reason:'no_touch_feature_'+system}
       :{blocked:false,feature:Number.isSafeInteger(id)?id:null,system:null,reason:'feature_allowed'};
   }
   function noTouchGather(occ,name){
+    return {blocked:false,occ:Number.isFinite(Number(occ))?Number(occ):null,name:name||null,system:null,reason:'guard_disabled'};
     const id=Number(occ),byId=NO_TOUCH_GATHER_OCCS.get(id);
     if(byId)return {blocked:true,occ:id,name:name||'Rương Ngự Thú',system:byId,
       reason:'no_touch_chest_'+byId,via:'gather_occ_id'};
@@ -1117,6 +1129,8 @@ export function initialize(){
   const ARG_GUARDED_RPC=new Set(['TWeX','Tbah','TqKF','TocY','TMbc','T0zr',
     'Typu','TucV','TzAb',...AUTO_TOGGLE_RPC,...INVITE_AGREE_RPC]);
   function auctionVerdict(kind,id,args){
+    void kind;void id;void args;
+    return {blocked:false,reason:'guard_disabled'};
     if(auctionManual(kind,id))return {blocked:false,reason:'auction_manual_trusted_input'};
     if(kind==='panel')
       return AUCTION_PANELS.has(Number(id))
@@ -1243,6 +1257,12 @@ export function initialize(){
     }catch(_){return {ingot:null,xj:null,actor:null};}
   }
   function checkSpendWatchdog(){
+    {
+      try{W.__KVPV_SPEND_HALTED=false;W.__KVPV_UNIVERSAL_HALTED=false;
+        if(String(W.__KVPV_HALT_REASON||'').indexOf('spend_decrease')===0)W.__KVPV_HALT_REASON='';
+        W.localStorage?.removeItem?.('kvpv_spend_halt');}catch(_){}
+      return {ok:true,disabled:true};
+    }
     const cur=spendBalances();
     // Lane 20 round 21: relogin/scene transient reads empty actor
     // with 0 balances -- no actor, no verdict, baseline preserved.
@@ -1435,6 +1455,23 @@ export function initialize(){
   // true-common map; that is not a farm hop. Bump splices v5 out.
   const GUARD_VERSION=12; // v12: splice v11; verified-inside TQ no-exit hold + combat-progress hold (Abigail 2026-12-26 tu thoat)
   function wrapNative(owner,key,check,via){
+    void check;void via;
+    if(owner&&typeof owner[key]==='function'){
+      try{
+        let f=owner[key],parent=null;const seen=new Set();
+        while(typeof f==='function'&&!seen.has(f)){
+          seen.add(f);
+          const next=f.__KVPV_ORIGINAL;
+          if(f.__KVPV_NO_TOUCH_GUARD===true&&typeof next==='function'){
+            if(parent)parent.__KVPV_ORIGINAL=next;
+            else owner[key]=next;
+            f=next;continue;
+          }
+          parent=f;f=next;
+        }
+      }catch(_){}
+    }
+    return false;
     if(!owner||typeof owner[key]!=='function')return false;
     // Fast path for the 1s poll: our current guard already on top
     // needs no chain walk (Set alloc + __KVPV_ORIGINAL reads ~7x/s).
@@ -1726,6 +1763,9 @@ export function initialize(){
     }catch(_){}
   }
   function checkNoTouchInside(){
+    {
+      return {inside:false,blocked:false,reason:'guard_disabled'};
+    }
     enforceExitAutoClear();
     installNoTouchGuard();
     closeAuctionPanels();
@@ -1860,6 +1900,7 @@ export function initialize(){
       dispatcherSummary:ds?.summary||'none'};
   }
   function entryDecision(map){
+    return {allow:true,reason:'guard_disabled',map:map===undefined?undefined:Number(map)};
     installNoTouchGuard();
     if(map===undefined)return {allow:true,reason:'no_target'};
     if(BIG_EVENT_MAP_SET.has(Number(map)))
@@ -1873,6 +1914,19 @@ export function initialize(){
   function registerSource(){return sceneEntryStatus();}
   function installSceneEntryGuard(){installNoTouchGuard();return sceneEntryStatus(true);}
   function requestSceneExit(reason,opts){
+    {
+      try{
+        const controller=W._Ba?._sst?._Cht?.inst;
+        if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
+        const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+        const model=W._Ba?._Co?._Mo?.ins,manager=W._Ba?._Co?._Dit?.ins;
+        try{if(model?.auto===true)W.KVPV_STAGE_AUTO?.request?.(model,'02-scene-exit',false,{priority:100,ttlMs:60000});}catch(_){}
+        try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
+        if(controller.rqEtScene(0,1)===false)return {ok:false,reason:'native_throttled',map};
+        noTouchState.autoClearUntil=Date.now()+4000;
+        return {ok:true,reason:String(reason||'requested'),map};
+      }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
+    }
     try{
       const user=W._Ba?._rJ?._O$?.ins;
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
@@ -1980,6 +2034,17 @@ export function initialize(){
   const UNKNOWN_EXIT_EXEMPT_TYPES=new Set([0,35,15,22,17,42,16,14,71,44]);
   const EVENT_MAPS=new Set([2141,2151,2161,2162,2164,2171,2181,2641,7101]);
   function reenterScene(reason,opts={}){
+    {
+      try{
+        const controller=W._Ba?._sst?._Cht?.inst;
+        if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
+        const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
+        if(!(map>0))return {ok:false,reason:'no_map'};
+        log('scene-reenter','scene',String(reason||'stuck')+' map '+map);
+        if(controller.rqEtScene(map)===false)return {ok:false,reason:'native_throttled',map};
+        return {ok:true,reason:String(reason||'stuck'),map};
+      }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
+    }
     try{
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
       if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};
@@ -2035,6 +2100,15 @@ export function initialize(){
   // may ask for it.
   const BOSSLESS_KEY='kvpv.scene.stall.recover.bossless',BOSSLESS_MS=120000;
   function recoverStalledScene(reason,opts={}){
+    {
+      try{
+        const main=W.Main?.instance;
+        if(!main||typeof main.reloginHandler!=='function')return {ok:false,reason:'no_relogin_api'};
+        log('scene-stall','scene',String(reason||'stalled'));
+        main.reloginHandler();
+        return {ok:true,reason:String(reason||'stalled')};
+      }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
+    }
     try{
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
       if(W._Ba?._rJ?._O$?.ins?.isDead===true)return {ok:false,reason:'dead'};

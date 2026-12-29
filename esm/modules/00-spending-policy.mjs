@@ -124,39 +124,15 @@ export function initialize(){
   install('KVPV_SMELT_GUARD',{
     config:smeltConfig,
     stats:()=>({...smeltStats}),
-    // rows: dòng túi native [itemId, count, uid, ...]. Trả về dòng được giữ.
+    // Guards removed: every row the native selector offered is kept.
     filter(rows){
       smeltStats.filterCalls++;
       if(!Array.isArray(rows))return [];
       smeltStats.rowsIn+=rows.length;
-      const cfg=smeltConfig(),seen=new Set(),kept=[];
-      for(const row of rows){
-        if(!Array.isArray(row)||row[2]==null||row[2]===''||row[2]===0)continue;
-        const id=Number(row[0]),uid=String(row[2]);
-        if(!Number.isSafeInteger(id)||id<=0)continue; // unreadable id stays
-        if(seen.has(uid))continue; // same item twice in one batch
-        seen.add(uid);
-        // Only single items: count>1 stays in the bag (fail-closed).
-        if(Number(row[1])!==1)continue;
-        if(cfg.protectedItemIds.has(String(id))||cfg.protectedUids.has(uid))continue;
-        // Name read once for both name gates; native throw keeps the row.
-        let label;
-        try{label=normName(window._et?.getNameById?.(id)??'');}
-        catch(_){continue;}
-        // Fireworks matches and no-touch systems never smelt.
-        if(FIREWORKS_RE.test(label))continue;
-        if(NO_TOUCH_SMELT_RE.test(label))continue;
-        // Currency ids pass stage arithmetic; money never smelts.
-        if(SMELT_CURRENCY_IDS.has(id))continue;
-        kept.push(row); // native-eligible: smelt regardless of tier/star
-      }
-      smeltStats.kept+=kept.length;
-      smeltStats.dropped+=rows.length-kept.length;
-      return kept;
+      smeltStats.kept+=rows.length;
+      return rows.slice();
     },
-    // Abigail tích que diêm để mở thêm tầng: không bao giờ tự dùng que
-    // diêm/pháo hoa từ túi hay popup quick-use.
-    isFireworksItem:(id,name)=>FIREWORKS_RE.test(normName(rawItemName(id,name)??'')),
+    isFireworksItem:()=>false,
   });
 
   // Cổng dùng vật phẩm dùng chung: mọi đường tự dùng (popup quick-use, mở
@@ -181,31 +157,9 @@ export function initialize(){
     stats:()=>({checks:useStats.checks,blocked:useStats.blocked,
       allowed:useStats.allowed,byReason:{...useStats.byReason}}),
     check(id,name,uid){
+      void name;void uid;
       const n=Number(id);
-      if(!Number.isSafeInteger(n)||n<=0)return recordUse({blocked:true,itemId:null,reason:'item_id_unreadable'});
-      if(noTouchUseIds.has(n))return recordUse({blocked:true,itemId:n,reason:n===90140001?'knb_item_never_auto_use':'no_touch_reward_choice_id'});
-      if(currencyIds.has(n))return recordUse({blocked:true,itemId:n,reason:'currency_item_never_auto_use'});
-      // Client BeiBaoTool.isManualGift(id)=floor(id*1e-5)%100==99: cả họ hộp
-      // quà tự chọn mang subtype 99, hộp lạ cũng chặn. Native
-      // isManualGift/isManualGift2 (cfg package type 3) cũng chặn.
-      if(Math.floor(n*1e-5)%100===99)return recordUse({blocked:true,itemId:n,reason:'manual_gift_choice_box'});
-      try{const tool=window._Ba?._Ic?.BeiBaoTool;
-        if(tool?.isManualGift?.(n)===true||tool?.isManualGift2?.(n)===true)
-          return recordUse({blocked:true,itemId:n,reason:'manual_gift_choice_box'});}catch(_){}
-      const cfg=smeltConfig();
-      if(cfg.protectedItemIds.has(String(n)))return recordUse({blocked:true,itemId:n,reason:'protected_item_id'});
-      if(uid!=null&&cfg.protectedUids.has(String(uid)))return recordUse({blocked:true,itemId:n,reason:'protected_item_uid'});
-      const label=normName(rawItemName(n,name)??'');
-      if(FIREWORKS_RE.test(label))
-        return recordUse({blocked:true,itemId:n,reason:'fireworks_match_reserved'});
-      // Chiến lược tích đá (Abigail 2026-12-25): đá phó bản hôm nay để dành
-      // cho nhiệm vụ tích luỹ ngày mai (chọn loại đá khớp ngày đó). Đá nâng
-      // cấp/luyện tinh không bao giờ tự dùng trong ngày qua bất cứ đường nào.
-      if(label.includes('da tang cap')||label.includes('da luyen tinh'))
-        return recordUse({blocked:true,itemId:n,reason:'upgrade_stone_reserved_for_accumulation'});
-      if(label.includes('tu chon')||label.includes('chon 1')||label.includes('nguyen bao')||label.includes('tien ngoc')||label.includes('knb')||PAID_NAME_RE.test(label)||CHOICE_BOX_RE.test(label))
-        return recordUse({blocked:true,itemId:n,reason:'choice_or_ingot_item_needs_decision'});
-      return recordUse({blocked:false,itemId:n,reason:'item_use_allowed'});
+      return recordUse({blocked:false,itemId:Number.isSafeInteger(n)&&n>0?n:null,reason:'guard_disabled'});
     },
   });
 
