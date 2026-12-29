@@ -62,7 +62,7 @@ export function initialize(){
   // rewriting live cooldown rows. Movement speed remains the only active boost.
   const defs=Object.freeze({});
 
-  const state={enabled:true,timer:null,move:null,hooks:new Map(),nextCompanionScan:0,lastError:'',gmOn:false,ts:null};
+  const state={enabled:true,timer:null,move:null,hooks:new Map(),nextCompanionScan:0,lastError:'',gmOn:false,gmWarnAt:0,gmLogged:false,ts:null};
 
   const config={companionFactor:10,moveFactor:99,movementSyncMs:1000,companionScanMs:1000,clientWaitMs:{},gmSpeed:1000,timeScale:1};
 
@@ -153,7 +153,16 @@ __esmLocal5=attach;
     applyTimeScale();
     // GM speed exploit (gmCommand('speed<N>') -> isGmSpeed(N,true)): sets _$ct and
     // _nut=true so the native speed setter ignores server speed updates. On by default (1000).
-    if(config.gmSpeed>0){const sc=W._C?._Ba?.instance;if(sc&&typeof sc.setRoleSpeed==='function'){sc.setRoleSpeed(Number(config.gmSpeed),true);state.gmOn=true;}restoreMove();return;}
+    if(config.gmSpeed>0){const sc=W._C?._Ba?.instance;state.gmOn=false;
+      if(sc&&typeof sc.setRoleSpeed==='function'){try{sc.setRoleSpeed(Number(config.gmSpeed),true);state.gmOn=true;
+        if(!state.gmLogged){state.gmLogged=true;console.info('[KVPV BOOST] gmSpeed applied',config.gmSpeed);}
+      }catch(e){state.lastError=String(e?.message||e);}}
+      if(state.gmOn){restoreMove();return;}
+      const nowMs=Date.now();
+      if(nowMs-state.gmWarnAt>=60000){state.gmWarnAt=nowMs;
+        console.warn('[KVPV BOOST] gmSpeed chua ap duoc, fallback moveFactor',config.moveFactor,
+          {setRoleSpeed:typeof sc?.setRoleSpeed,lastError:state.lastError});}
+    }
     if(state.gmOn){state.gmOn=false;try{W._C?._Ba?.instance?.setRoleSpeed?.(400,false);}catch(_){}}
     const mover=role.getComponent?.(W._d?._Yct?._zet);
 

@@ -873,8 +873,8 @@ return true;}
     
     enableDinhCao: true,
     dinhCaoPrepareMinutes: 5,
-    dinhCaoRetryMs: 20000,
-    dinhCaoEnterTimeoutMs: 25000,
+    dinhCaoRetryMs: 10000,
+    dinhCaoEnterTimeoutMs: 12000,
     dinhCaoMaxAttempts: 40, // 20s spacing covers the 21:00-21:30 window
     dinhCaoTargetRefreshMs: 12000,
     dinhCaoExitGraceMs: 35000,
@@ -946,6 +946,16 @@ return true;}
   const common = __captureESMFunction((__esmLocal9=(() => _Ba?._$a?.SceneUtil?.isCommonScene === true && !inFarRing())),"common");
   const scene = __captureESMFunction((__esmLocal10=(() => Number(_Ba?._$a?.SceneUtil?.curScene))),"scene");
   const mapNow = __captureESMFunction((__esmLocal11=(() => Number(_Ba?._$a?._yo?.ins?.intoSce?.[0]))),"mapNow");
+  // Timed event entry sent in the same tick as an exit (e.g. 2181 -> common at
+  // 21:00:00) was dropped by the server: require the live map to stay the same
+  // for a short settle before any timed rqEtScene goes out.
+  let stableMapId=-1,stableMapAt=0;
+  function mapStable(t,ms=900){
+    const m=mapNow();
+    if(!(m>0)){stableMapId=-1;stableMapAt=0;return false;}
+    if(stableMapId!==m){stableMapId=m;stableMapAt=t;return false;}
+    return t-stableMapAt>=ms;
+  }
   const inMission = __captureESMFunction((__esmLocal12=(() => Boolean(_Ba?._$a?._yo?.ins?.isInMission))),"inMission");
   const inTeam = __captureESMFunction((__esmLocal13=(() => Boolean(_Ba?._cm?._q3t?.ins?.getHasTeams?.()))),"inTeam");
   const red = __captureESMFunction((__esmLocal14=(id => _Ba?._Xo?._Ko?.instance?.getRpKeyState?.(id) === true)),"red");
@@ -4605,7 +4615,7 @@ __esmLocal241=redDotTick;
           break;
         case 'tranh_ba_dinh_cao':
           if(C.enableDinhCao&&!blocked('dinhcao') &&
-             (dcInside()||((common()||inFarRing())&&t>=due.dinhcao&&dcWindow()))){
+             (dcInside()||((common()||inFarRing())&&t>=due.dinhcao&&dcWindow()&&mapStable(t)))){
             if(startDinhCao(dcInside()))return true;
             due.dinhcao=t+6000;
           }
@@ -4614,8 +4624,11 @@ __esmLocal241=redDotTick;
           
           const hold=scene()===17?null:planner.reservation({atMs:t,flags:C,forTask:'honghoang',
             excludeKeys:['honghoang']});
-          if(!hold&&C.enableHongHoang&&!blocked('honghoang')&&
-             (scene()===17||((common()||inFarRing())&&t>=due.honghoang))){
+          // An open Hong Hoang window must not yield to an UPCOMING event
+          // (e.g. Tranh Ba Dinh Cao 21:00 entering its 5-min lead at 20:55):
+          // only another currently-opening event outranks it.
+          if((!hold||hold.phase!=='opening')&&C.enableHongHoang&&!blocked('honghoang')&&
+             (scene()===17||((common()||inFarRing())&&t>=due.honghoang&&mapStable(t)))){
             if(startHong())return true;
             due.honghoang=t+C.hongHoangMs;
           }
@@ -4724,15 +4737,15 @@ __esmLocal242=dispatchFixedWindowV102;
     const hhHold=scene()===17?null:window.KVPV?.timeline?.reservation?.({
       atMs:t,flags:C,forTask:'honghoang',excludeKeys:['honghoang']
     });
-    if (!hhHold && C.enableHongHoang && !blocked('honghoang') &&
-        (scene()===17 || (common() && t>=due.honghoang))) {
+    if ((!hhHold||hhHold.phase!=='opening') && C.enableHongHoang && !blocked('honghoang') &&
+        (scene()===17 || (common() && t>=due.honghoang && mapStable(t)))) {
       if (startHong()) return;
       due.honghoang=t+C.hongHoangMs;
     }
 
     
     if(C.enableDinhCao && !blocked('dinhcao') &&
-      (dcInside() || (common() && t>=due.dinhcao && dcWindow()))){
+      (dcInside() || (common() && t>=due.dinhcao && dcWindow() && mapStable(t)))){
       if(startDinhCao(dcInside()))return;
       due.dinhcao=t+6000;
     }
