@@ -3121,7 +3121,7 @@ const s=status();console.table([{
 
     lastAction:0,sentStart:0,sentClaim:0,sentAssist:0,confirmedStart:0,confirmedClaim:0,confirmedAssist:0,lastAssistListRead:0,
 
-    timeouts:0,errors:0,lastError:'',history:[],stoppedReason:''};
+    timeouts:0,errors:0,lastError:'',history:[],stoppedReason:'',lastReasonLog:'',lastReasonLogAt:0,lastInfoRefreshAt:0,retryTimer:null};
 
   const game=__captureESMFunction((__esmLocal195=(()=>typeof _Ba==='undefined'?null:_Ba)),"game");
 
@@ -3351,6 +3351,19 @@ __esmLocal219=legacyPending;
 __esmLocal221=plan;
 
 
+  // Bounded diagnostics: one line when the blocker changes (or every 5 min),
+  // so console.jsonl shows WHY Ho Tong / Tro Luc is not acting.
+  function logPlan(s,p){
+    const reason=p?.reason||'';
+    if(reason===S.lastReasonLog&&now()-S.lastReasonLogAt<300000)return;
+    S.lastReasonLog=reason;S.lastReasonLogAt=now();
+    try{console.info('[ESCORT934]',p?.action||'wait',reason,
+      {state:s?.state,left:s?.left,isDouble:s?.isDouble,fairy:s?.fairy,
+       assistReady:s?.assistReady,assistRows:Array.isArray(s?.assistRows)?s.assistRows.length:null,
+       intercept:s?.intercept,assistMax:s?.assistMax,pending:S.pending?.kind||'',blocked:S.blocked?.kind||'',running:S.running});}catch(_){}
+  }
+
+
   function doNative(action,s){
 
     const a=api();const meth=action==='start'?'escortFairy':action==='assist'?'interceptFairy':'getFairyAward';
@@ -3411,6 +3424,8 @@ __esmLocal222=doNative;
 
       }
 
+      logPlan(s,plan(s));
+
       return;
 
     }
@@ -3437,13 +3452,21 @@ __esmLocal222=doNative;
 
     }
 
+    // Keep state/left/isDouble/fairy fresh: the server x2 window opening at
+    // 21:45 does not always push notify 5464, so a model read at login stayed
+    // stale (onlyDouble=false -> "Dang cho Ho Tong x2" forever). Read-only.
+    if(!S.pending&&!S.blocked&&now()-S.lastInfoRefreshAt>=30000){
+      S.lastInfoRefreshAt=now();
+      if(typeof api()?.getFairyInfo==='function')try{api().getFairyInfo();}catch(e){S.errors++;S.lastError=String(e);}
+    }
+
     if(!S.pending&&!S.blocked&&s.assistReady&&now()-S.lastAssistListRead>=15000){
       S.lastAssistListRead=now();try{api().getFairyEscortList();}catch(e){S.errors++;S.lastError=String(e);}
     }
 
+    const p=plan(s);logPlan(s,p);
     if(S.pending||S.blocked)return;
-
-    const p=plan(s);if(p.ready)doNative(p.action,p.snapshot);
+    if(p.ready)doNative(p.action,p.snapshot);
 
   }
 __esmLocal223=tick;
@@ -3475,7 +3498,14 @@ __esmLocal226=detach;
 
     if(S.running)return status();
 
-    if(actor()!==MAIN){console.warn('[ESCORT934] Chi chay tai MAIN');return status();}
+    if(actor()!==MAIN){
+      // Boot/hot-reload race: the actor id can read empty before the game
+      // model exists. Retry until it matches instead of staying stopped
+      // forever; stop() clears retryTimer so a manual stop is respected.
+      console.warn('[ESCORT934] Chi chay tai MAIN (cho actor...)');
+      if(S.retryTimer==null)S.retryTimer=setTimeout(__captureESMFunction((()=>{S.retryTimer=null;try{start();}catch(_){}}),""),3000);
+      return status();
+    }
 
     S.running=true;S.stoppedReason='';legacyDisable();attach();
 
@@ -3498,12 +3528,13 @@ __esmLocal227=start;
   function stop(){
 
     S.running=false;
+    if(S.retryTimer!=null){try{clearTimeout(S.retryTimer);}catch(_){}S.retryTimer=null;}
 
     if(S.timer!=null){
 
-      if(S.scheduler==='shared'&&typeof __KVPV29!=='undefined')__KVPV29.cancel(S.timer);
+    if(S.scheduler==='shared'&&typeof __KVPV29!=='undefined')__KVPV29.cancel(S.timer);
 
-      else clearInterval(S.timer);
+    else clearInterval(S.timer);
 
     }
 
