@@ -1081,7 +1081,7 @@ __esmLocal43=setScanInterval;
 
     finishTarget:null,finishCursor:0,finishLastMove:-Infinity,finishMoveAttempts:0,lastBackgroundTick:-Infinity,skillCursor:0,lastOwnerPhase:null,resumes:0,lastReason:'off',lastError:'',tqSelectedBasic:null,scaledTowerSkillAnimations:0,scaledTowerBasicAnimations:0,
     ringRecoveryAt:null,ringRecoveryDistance:null,ringRecoveryRetries:0,ringRecoveryFrom:null,ringLatchTarget:null,ringLatchMap:null,ringLatchGoal:null,ringLatchHolds:0,
-    lastBossKey:null,lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null,moveAt:0},
+    lastBossKey:null,lastBossScopeKey:'',lastBossPos:null,centerTap:{active:false,phase:'idle',key:null,pos:null,goal:null,at:0,doneKey:null,taps:0,probe:false,probeKey:'',probeAttempts:0,probeAt:0,runAt:0,runX:null,runY:null,moveAt:0},
     castBlock:null,blockedBy:{},history:[],lastBasicId:0,lastBasicCastAt:0,lastThId:0,lastThCastAt:0,lastCloakId:0,lastCloakAt:0};
   const thCalibration={autoLocked:false,skillId:null,completedAt:null,reason:'not_started',minHitsPerSkill:2,maxUnconfirmedPerSkill:3};
   // A Tuyet Hoc cast is cooldown-legal long before the server answers it: on a
@@ -5998,6 +5998,14 @@ __esmLocal266=bind;
     // Scope probes every map source. Reuse one snapshot for this synchronous
     // tick instead of re-resolving the same physical map at every gate.
     const scope=scopeStatus();
+    // The remembered core and an in-flight tap belong to one scene+wave. On a
+    // new floor they must not seed a probe toward the previous floor's boss
+    // spot or keep owning movement while the new floor spawns.
+    const scopeKey=scene()+'/'+centreWaveKey(scope);
+    if(ST.lastBossScopeKey!==scopeKey){
+      if(ST.centerTap.active===true)retireCentreTap(role(),{countProbe:true});
+      ST.lastBossPos=null;ST.lastBossKey=null;ST.lastBossScopeKey=scopeKey;
+    }
     // Same snapshot drives the far-ring ask gap, so the timer check below no
     // longer runs its own six-probe status() on every tick.
     if(ST.timer!=null&&ST.scheduledScanMs!==effectiveScanMs(farKindOf(scope)))restartScanTimer(farKindOf(scope));
@@ -6074,17 +6082,14 @@ __esmLocal266=bind;
       }
       rememberCentreBoss(bossTarget,scope);
 
-      // A probe that found its boss must still finish the bounded exit before
-      // normal combat resumes; otherwise the actor would be left at the core.
+      // The target is back (or a stale post-boss tap outlived its dead boss):
+      // retire the tap at once and fall through to normal ring combat. The old
+      // forced-exit branch kept centreTapTick owning every tick until the actor
+      // reached atFarGoal or the 12s out timeout, so an eligible live boss saw
+      // zero casts (centre_tap_out_progress).
       const probeState=ST.centerTap;
-      if(probeState.active&&probeState.probe&&eligible(r.c.target,scope)){
-        // The boss can move while the probe is inbound. Exit radially from the
-        // live target, not from the remembered core: on Linh Lung / Phù Văn
-        // the loose target gate made the stale anchor the main reason the
-        // actor stayed close after touching the centre.
-        const live=loc(r.c.target);
-        centreTapTick(r,scope,r.c.target,probeState.key,
-          {pos:live||probeState.pos||ST.lastBossPos,probe:true,forceExit:true});return;
+      if(probeState.active===true&&eligible(r.c.target,scope)){
+        retireCentreTap(r,{countProbe:probeState.probe===true});
       }
 
       const owner=combatOwner(),previousPhase=ST.lastOwnerPhase;
@@ -7130,6 +7135,7 @@ __esmLocal398=recoverFarRing;
     }
     const pos=loc(target);if(!pos)return;
     ST.lastBossKey=centreBossKey(target);ST.lastBossPos={x:pos.x,y:pos.y};
+    ST.lastBossScopeKey=scene()+'/'+centreWaveKey(scope);
   }
 
   function centreTapAllowed(scope){
@@ -7181,6 +7187,24 @@ __esmLocal398=recoverFarRing;
     const cooldown=ct.probeAttempts<CENTRE_PROBE_MAX?CENTRE_PROBE_COOLDOWN_MS
       :minNum(60000,30000*2**(ct.probeAttempts-CENTRE_PROBE_MAX));
     return now-ct.probeAt>=cooldown;
+  }
+
+  // A tap owns the movement lane only while the target is missing or dead.
+  // Once the target is back (or the scene/wave changed) it must be retired at
+  // once: holding the forced exit until atFarGoal/12s timeout blocked every
+  // cast and could wedge on a mover that still reported running (live
+  // 2026-12-29 18:14:26 Linh Lung #2021: target HP 82%, d=304, lastReason
+  // centre_tap_out_progress, zero casts since floor entry).
+  function retireCentreTap(r,options={}){
+    const ct=ST.centerTap;
+    if(ct.active!==true)return false;
+    moveAttack()?.endCenterTap?.('08-range-evidence');
+    resetRingRecovery();
+    if(r?.m?.running?.()===true){ST.ownMove=true;try{r.m.stop?.();}finally{ST.ownMove=false;}}
+    ST.positioning=false;ST.moveGoal=null;
+    if(options.countProbe===true||ct.probe===true){ct.probeAttempts=(ct.probeAttempts||0)+1;ct.probeAt=nowMs();}
+    assignObj(ct,{active:false,phase:'idle',key:null,pos:null,goal:null,probe:false});
+    return true;
   }
 
   function centreTapTick(r,scope,target,key,options={}){
