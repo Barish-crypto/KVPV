@@ -193,6 +193,14 @@ export function initialize(){
     // generic stage with no pending press still proves nothing.
     const curLvNow=Number(model?.curLv);
     const stageCycleShape=stageCycle&&(type===0||type===35||type===135);
+    // Live 2026-12-29 21:06-21:20: after a failed rqEtScene(live,1) reset the
+    // client's intoSce[0] points at the 299x instance map instead of 2011 and
+    // the mission flag drops between waves, so repeatEntryState/entryAgrees
+    // no longer proved inside -> FAR_SCOPE OUTSIDE -> no 310 ring -> the actor
+    // hugged mobs at 16..97 and died repeatedly. The active stage config map
+    // 2011 is the TQ stage: any 2990-2999 stage-cycle map under that config is
+    // a TQ instance, regardless of intoSce/mission flicker.
+    const tqStageConfig=stageCycleShape&&expected===2011;
     const pendingActive=Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0);
     // intoSce still points at the cfg stage map (2011) while the live map is
     // a 299x stage-cycle map: the client calls it common, mission flickers
@@ -239,8 +247,8 @@ export function initialize(){
     // while the native mission flag flickers off between waves and after the
     // pending window expires (same map+level); any real map/level change
     // clears confirmedMap/stageSession above.
-    const confirmedStage=(confirmedMap===current||sessionInside)&&stageCycleShape&&
-      (entryAgrees||(expected>0&&entry===expected)||repeatEntryState);
+    const confirmedStage=(confirmedMap===current||sessionInside||tqStageConfig)&&stageCycleShape&&
+      (entryAgrees||(expected>0&&entry===expected)||repeatEntryState||tqStageConfig);
     const entryOkFinal=entryOk||confirmedStage;
     const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||confirmedStage||sessionInside||briefNativeGap;
     const stageCfgMap=expected>0&&current===expected&&!commonScene&&
@@ -268,7 +276,7 @@ export function initialize(){
        (!commonScene&&stamp-insideAt<=60000));
     const inside=proven||stickyInside;
 
-    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,proof:proven?proof:(stickyInside?'sticky':null),proofReason,stageCycle:stageCycleShape,waveInStage,repeatEntryState,stageSession:sessionInside,common:commonScene,entryProvenance,pendingFrom:pendingFrom||null,entryTransitioned,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
+    return {inside,current,entry,expected,type,mission,observedStageMap,stageBossMatches,targetOcc,expectedOcc,briefNativeGap,stickyInside,proof:proven?proof:(stickyInside?'sticky':null),proofReason,stageCycle:stageCycleShape,tqStageConfig,waveInStage,repeatEntryState,stageSession:sessionInside,common:commonScene,entryProvenance,pendingFrom:pendingFrom||null,entryTransitioned,insideAgeMs:insideMap?Math.min(Math.max(0,stamp-insideAt),86400000):null,proofAgeMs:lastStageProof?Math.min(Math.max(0,Date.now()-lastStageProof.at),86400000):null};
 
   }catch(e){return {inside:false,error:String(e)};}}
   __esmLocal1=status;
