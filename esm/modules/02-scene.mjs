@@ -2472,9 +2472,26 @@ export function initialize(){
   function recoverStalledScene(reason,opts={}){
     {
       try{
+        // Verified-inside TQ with a live fight never relogins: a relogin tears
+        // down the socket and drops the actor out of the 310 ring.
+        try{
+          const tqSt=W.KVPV_TQ_SCOPE?.status?.();
+          const liveNow=Number(W._C?._Mn?._Cn?.currentID);
+          const verified=tqSt?.inside===true&&!!tqSt?.proof&&
+            tqSt.proof!=='sticky'&&
+            !(liveNow>0&&Number(tqSt.current)>0&&liveNow!==Number(tqSt.current));
+          if(verified){
+            const mo=W._Ba?._$a?._yo?.ins?.monsters;
+            const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+            const hr=W.KVPV_HITRUN1?.statusLite?.()??W.KVPV_HITRUN1?.status?.(false);
+            if(alive>0||hr?.running===true&&hr.phase==='FIGHT')
+              return {ok:false,reason:'tq_verified_inside_no_relogin',map:liveNow||null};
+          }
+        }catch(_){}
         const main=W.Main?.instance;
         if(!main||typeof main.reloginHandler!=='function')return {ok:false,reason:'no_relogin_api'};
         log('scene-stall','scene',String(reason||'stalled'));
+        try{console?.info?.('[KVPV SCENE-RELOGIN] '+String(reason||'stalled'));}catch(_){}
         main.reloginHandler();
         return {ok:true,reason:String(reason||'stalled')};
       }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
