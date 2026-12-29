@@ -1285,6 +1285,23 @@ __esmLocal1=activity;
       if(p)mode=p.label;}catch(_){}
     return 'build '+build+' · chế độ: '+mode+' · TQ '+tq+' · 310 '+r310+' · basic '+b310;
   }
+  // Entry-quota ledger readout for the Module panel (2026-12-29): declared
+  // maps, exhausted/locked targets, denied count and last denial reason.
+  function ledgerPanelText(){
+    try{const s=W.KVPV_ENTRY_LEDGER?.summary?.();if(!s)return '';
+      const ld=s.lastDenied;
+      return 'Sổ lượt: '+Number(s.declared||0)+' map khai báo · chặn '+Number(s.blocked||0)+
+        ' · khóa '+Number(s.stats?.locked||0)+' · từ chối '+Number(s.stats?.denied||0)+
+        (ld?' · cuối: '+String(ld.target)+' '+String(ld.reason):'');}catch(_){return '';}}
+  function ledgerPanelDetail(){
+    const text=ledgerPanelText(),locked=[];
+    try{const st=W.KVPV_ENTRY_LEDGER?.status?.();
+      for(const r of (st?.targets||[])){
+        if(!r||r.lockedDay!==true)continue;
+        locked.push({target:Number(r.target),reason:String(r.blockedReason||'entry_locked_for_day'),
+          source:String(r.remainingSource||'')});}
+    }catch(_){}
+    return {text,locked};}
   function tqOverlayReason(){
     try{
       const st=W.KVPV_TQ_AUTO_CONTROL?.status?.(),mf=st?.manualForce||{};
@@ -1335,6 +1352,8 @@ __esmLocal1=activity;
       if(headEl&&doc.getElementById?.('kvpv-module-panel')?.style?.display==='block'){
         const line=tqPanelHead();
         if(headEl.textContent!==line)headEl.textContent=line;
+        const ledEl=doc.getElementById?.('kvpv-module-panel-ledger-summary');
+        if(ledEl){const lt=ledgerPanelText();if(ledEl.textContent!==lt)ledEl.textContent=lt;}
         const detailEl=doc.getElementById?.('kvpv-module-panel-detail');
         if(detailEl){const full=tqStatusLine();if(detailEl.textContent!==full)detailEl.textContent=full;}
       }
@@ -2264,6 +2283,11 @@ __esmLocal2=plan;
   // them and reports which; an individual tick is the explicit opt-in.
   const MODULE_KNB_SPENDERS={KVPV_DAILY_TRIAL:'quét thí luyện trả phí (paidSweep)'};
   function modulePanelSpendReason(name){
+    if(name==='KVPV_DAILY_TRIAL'){
+      // paidSweep is opt-in since 2026-12-29: when it is OFF the module
+      // spends nothing, so bulk ON may enable it like any other module.
+      let ps=true;try{ps=(W.KVPV_DAILY_TRIAL?.statusLite?.()??W.KVPV_DAILY_TRIAL?.status?.())?.paidSweep===true;}catch(_){}
+      return ps?MODULE_KNB_SPENDERS.KVPV_DAILY_TRIAL:null;}
     if(MODULE_KNB_SPENDERS[name])return MODULE_KNB_SPENDERS[name];
     try{const st=W[name]?.statusLite?.()??W[name]?.status?.();
       if(st?.paidSweep===true||st?.spendsKNB===true)return 'tiêu KNB';}catch(_){}
@@ -2501,7 +2525,23 @@ __esmLocal2=plan;
       detailBtn.textContent=show?'▾ chi tiết':'▸ chi tiết';
       if(show){detail.textContent=tqStatusLine();}
     });
-    panel.append(head,detailBtn,detail,search,bulk,list);
+    const ledgerBox=W.document.createElement('div');ledgerBox.id='kvpv-module-panel-ledger';
+    ledgerBox.style.cssText='margin:0 0 6px;padding:4px 6px;background:#f3f4f6;border:1px solid #d1d5db;border-radius:6px;color:#374151;font-size:10px;line-height:1.4';
+    const ledgerSummary=W.document.createElement('div');ledgerSummary.id='kvpv-module-panel-ledger-summary';
+    ledgerBox.append(ledgerSummary);
+    panel.append(head,detailBtn,detail,ledgerBox,search,bulk,list);
+    function renderLedger(){
+      const info=ledgerPanelDetail();
+      ledgerSummary.textContent=info.text||'Sổ lượt: chưa có dữ liệu';
+      try{for(const el of [...(ledgerBox.querySelectorAll?.('[data-kvpv-ledger-unlock]')||[])])el.remove();}catch(_){}
+      for(const item of info.locked){
+        const b=W.document.createElement('button');b.type='button';b.dataset.kvpvLedgerUnlock=String(item.target);
+        b.textContent='Mở khóa '+item.target+' ('+item.reason+')';b.style.cssText=panelBtnCss+'margin:3px 4px 0 0';
+        b.addEventListener('click',ev=>{ev?.preventDefault?.();ev?.stopPropagation?.();
+          try{W.KVPV_ENTRY_LEDGER?.unlock?.(item.target);}catch(_){}
+          renderLedger();});
+        ledgerBox.append(b);}
+    }
     const clearMode=()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}};
     const spendNote=W.document.createElement('div');spendNote.id='kvpv-module-panel-spend-note';
     spendNote.style.cssText='display:none;width:100%;margin:0 0 6px;color:#9a4d00;font-size:11px;line-height:1.35';
@@ -2521,7 +2561,7 @@ __esmLocal2=plan;
     });
     const keepLocal=e=>{e.stopPropagation?.();};
     for(const ev of ['pointerdown','mousedown','click'])panel.addEventListener(ev,keepLocal);
-    const render=()=>{head.textContent=tqPanelHead();if(detail.style.display!=='none')detail.textContent=tqStatusLine();list.textContent='';const q=String(search.value||'').toLowerCase();
+    const render=()=>{head.textContent=tqPanelHead();if(detail.style.display!=='none')detail.textContent=tqStatusLine();renderLedger();list.textContent='';const q=String(search.value||'').toLowerCase();
       const bulkRows=modulePanelBulkRows();const onCount=bulkRows.reduce((n,m)=>n+(modulePanelRowChecked(m)?1:0),0);
       bAll.checked=onCount===bulkRows.length;bAll.indeterminate=onCount>0&&onCount<bulkRows.length;
       for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
@@ -2546,6 +2586,19 @@ __esmLocal2=plan;
         label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (nền)':'')
           +(m.name==='KVPV_DEBUG_TOOLS'&&debugState.enabled?` (eruda:${debugState.eruda} chii:${debugState.chii}${debugState.error?' loi:'+debugState.error:''})`:'');
         row.append(box,label);list.append(row);
+        if(m.name==='KVPV_DAILY_TRIAL'){
+          const psWrap=W.document.createElement('label');
+          psWrap.style.cssText='display:flex;gap:5px;align-items:center;padding:0 0 4px 18px;color:#7a4b00;cursor:pointer;user-select:none;touch-action:manipulation';
+          const psBox=W.document.createElement('input');psBox.type='checkbox';psBox.id='kvpv-module-panel-paid-sweep';
+          psBox.style.cssText='accent-color:#2563eb;cursor:pointer;pointer-events:auto';
+          let psOn=false;try{psOn=(W.KVPV_DAILY_TRIAL?.statusLite?.()??W.KVPV_DAILY_TRIAL?.status?.())?.paidSweep===true;}catch(_){}
+          psBox.checked=psOn;
+          psBox.addEventListener('click',e=>{e.preventDefault?.();e.stopPropagation?.();psBox.checked=!psBox.checked;
+            try{W.KVPV_DAILY_TRIAL?.configure?.({paidSweep:psBox.checked});}catch(_){}
+            spendNote.textContent='';spendNote.style.display='none';render();});
+          const psLabel=W.document.createElement('span');psLabel.textContent='Cho phép quét thí luyện trả phí KNB (paidSweep)';
+          psWrap.append(psBox,psLabel);list.append(psWrap);
+        }
         if(m.name==='KVPV_DEBUG_TOOLS'){const u=W.document.createElement('input');
           u.value=debugChiiUrl();u.placeholder='Chii target.js URL';
           u.style.cssText='width:100%;box-sizing:border-box;margin:2px 0 6px;padding:3px 5px;background:#fff;color:#1b1f24;border:1px solid #9ca3af;border-radius:4px';

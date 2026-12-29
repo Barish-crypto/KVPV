@@ -617,6 +617,16 @@ export function createEntryLedger({now=Date.now,dayKey=null,ackTimeoutMs=25000,r
     persist();
     return status();
   }
+  // Manual unlock for a single target (panel button): clears the day lock,
+  // backoff and pending marker but keeps the recorded sent/confirmed counts.
+  function unlock(target){
+    const id=validTarget(target);if(!id)return null;
+    ensureDay();
+    const r=state.targets[id];if(!r)return null;
+    r.lockedDay=false;r.blockedReason='';r.retryAt=0;r.pending=null;r.timeouts=0;
+    persist();
+    return snapshot(r);
+  }
   function status(){
     reconcile();
     const targets=Object.keys(state.targets).map(key=>snapshot(state.targets[key]));
@@ -649,7 +659,7 @@ export function createEntryLedger({now=Date.now,dayKey=null,ackTimeoutMs=25000,r
     return true;
   }
   if(typeof load==='function'){try{hydrate(load());}catch(_){}}
-  return Object.freeze({allow,observe,sent,refused,confirm,reconcile,reset,status,summary,hydrate,
+  return Object.freeze({allow,observe,sent,refused,confirm,reconcile,reset,unlock,status,summary,hydrate,
     target:validTarget,day:today});
 }
 
@@ -2148,6 +2158,7 @@ export function initialize(){
     refused:(target,detail)=>entryLedger.refused(target,detail),
     reconcile:()=>entryLedger.reconcile(),
     reset:(day)=>entryLedger.reset(day),
+    unlock:(target)=>entryLedger.unlock(target),
     install:()=>installEntryLedgerGuard(),
     installed:()=>ledgerRuntime.installed===true,
     summary:()=>ledgerSummary()

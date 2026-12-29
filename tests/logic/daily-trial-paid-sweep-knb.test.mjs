@@ -4,7 +4,12 @@ import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/20-daily-trial.mjs', import.meta.url), 'utf8');
 const scene = readFileSync(new URL('../../esm/modules/02-scene.mjs', import.meta.url), 'utf8');
 test('Abigail 2026-12-25: paid trial sweep open, normal path, no AI assistant', () => {
-  assert.match(src, /paidSweep:true/);
+  // 2026-12-29: paidSweep is an opt-in toggle (default OFF, persisted); the
+  // sweep path itself is unchanged when the user enables it.
+  assert.match(src, /paidSweep:readPaidSweep\(\)/);
+  assert.match(src, /PAID_SWEEP_KEY='kvpv_daily_trial_paid_sweep_v1'/);
+  assert.match(src, /function configure\(opts=\{\}\)\{/);
+  assert.match(src, /W\.KVPV_DAILY_TRIAL=Object\.freeze\(\{start,stop,status,hasPriority,sync,cancelNoTouch,configure,/);
   assert.match(src, /native\.swpCpy\(d\.id\)/);
   assert.doesNotMatch(src, /paid_sweep_disabled/);
   assert.match(src, /SWEEP-REQUEST/);

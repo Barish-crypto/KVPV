@@ -75,3 +75,26 @@ test('entry ledger: ambiguous ACK backs off once then locks declared target for 
   assert.equal(ledger.allow(8888, { via: 'rqEtScene' }).allow, true);
   assert.deepEqual(harness.report().errors, []);
 });
+
+test('entry ledger: manual unlock clears day lock, keeps sent/confirmed counts', () => {
+  const harness = makeHarness({ sceneRpc: true, sceneAck: false });
+  harness.boot();
+  const s = harness.sandbox;
+  const ledger = s.KVPV_ENTRY_LEDGER;
+  const rpc = s._Ba._sst._Cht.inst;
+  ledger.observe(2053, { remaining: 2, cap: 2, source: 'probe' });
+  assert.equal(rpc.rqEtScene(2053, 1), true);
+  harness.advanceExact(26000);
+  harness.advanceExact(31000);
+  assert.equal(rpc.rqEtScene(2053, 1), true);
+  harness.advanceExact(26000);
+  assert.equal(ledger.allow(2053, { via: 'rqEtScene' }).reason, 'entry_locked_for_day');
+  const before = ledger.status().targets.find(t => t.target === 2053);
+  const row = ledger.unlock(2053);
+  assert.equal(row.lockedDay, false);
+  assert.equal(row.sent, before.sent);
+  assert.equal(row.timeouts, 0);
+  assert.equal(ledger.allow(2053, { via: 'rqEtScene' }).allow, true);
+  assert.equal(ledger.unlock(99999), null);
+  assert.deepEqual(harness.report().errors, []);
+});

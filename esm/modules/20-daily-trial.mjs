@@ -187,7 +187,13 @@ export function initialize(){
     return false;
   }
 
-  const C={enabled:true,paidSweep:true,pollMs:1000,refreshMs:30000,entryTimeoutMs:25000,sweepTimeoutMs:15000,
+  // Paid trial sweep buys sweeps with KNB: opt-in since 2026-12-29 so
+  // enabling the module (or the bulk "Bật tất cả module" button) never
+  // spends ingot unless the user ticks the paid-sweep box in the panel.
+  const PAID_SWEEP_KEY='kvpv_daily_trial_paid_sweep_v1';
+  function readPaidSweep(){try{return W.localStorage?.getItem(PAID_SWEEP_KEY)==='1';}catch(_){return false;}}
+
+  const C={enabled:true,paidSweep:readPaidSweep(),pollMs:1000,refreshMs:30000,entryTimeoutMs:25000,sweepTimeoutMs:15000,
     exitRetryMs:15000,exitMaxTries:6,returnTimeoutMs:60000};
 
   const S={timer:null,pending:previous?.actorId===actor&&previous?.pending?{...previous.pending}:null,phase:previous?.phase??'WAITING',reason:'starting',day:handoff?.day??'',sent:new Set(handoff?.sent??[]),history:[],
@@ -760,6 +766,11 @@ __esmLocal41=tick;
 
 
 /* ---- [11] status / stop / sync / start ---- */
+  function configure(opts={}){
+    if(typeof opts?.paidSweep==='boolean'){C.paidSweep=opts.paidSweep;
+      try{W.localStorage?.setItem(PAID_SWEEP_KEY,opts.paidSweep?'1':'0');}catch(_){}}
+    return {enabled:C.enabled,paidSweep:C.paidSweep};
+  }
   function status(){const planned=nextAction(),dungeons=candidates();return {enabled:C.enabled,paidSweep:C.paidSweep,priority:'first_below_big_timed_events',actorId:actor,phase:S.phase,reason:S.reason,
 
     inFlight:!!S.pending,pending:S.pending?JSON.parse(JSON.stringify(S.pending)):null,inspire:cheerData(),inspireEnabledMaps:[],knbInspireAllowed:false,entries:S.entries,returns:S.returns,
@@ -771,7 +782,7 @@ __esmLocal41=tick;
     nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,firstExcluded:planned.firstExcluded,dungeons,remainingMaps:dungeons.filter(d=>d.remaining>0).length,remainingTotal:dungeons.reduce((a,d)=>a+(Number.isFinite(d.remaining)&&d.remaining>0?d.remaining:0),0),history:S.history.slice(),
 
     allowedMaps:[...ALLOWED_MAPS],forbiddenMaps:[...FORBIDDEN_MAPS],
-    note:'Paid trial sweep ON (Abigail 2026-12-25, normal path only, no AI assistant activation); KNB inspire off. Daily trial enters every roster map with attempts left (Abigail 2026-12-22); appearance upgrade/breeding stays no-touch elsewhere. Copper inspire can still be used.'};}
+    note:'Paid trial sweep '+(C.paidSweep?'ON':'OFF')+' (opt-in toggle since 2026-12-29; Abigail 2026-12-25 allowed normal-path sweep, no AI assistant activation); KNB inspire off. Daily trial enters every roster map with attempts left (Abigail 2026-12-22); appearance upgrade/breeding stays no-touch elsewhere. Copper inspire can still be used.'};}
 __esmLocal42=status;
 
 
@@ -803,10 +814,10 @@ __esmLocal46=start;
 
 
 /* ---- [12] KVPV_DAILY_TRIAL ---- */
-  W.KVPV_DAILY_TRIAL=Object.freeze({start,stop,status,hasPriority,sync,cancelNoTouch,
+  W.KVPV_DAILY_TRIAL=Object.freeze({start,stop,status,hasPriority,sync,cancelNoTouch,configure,
     // Full status also builds candidates() + cheerData(); probes only need
     // inFlight/phase/nextAction.
-    statusLite(){const planned=nextAction(),remainingMaps=candidates().filter(d=>d.remaining>0).length;return {enabled:C.enabled,phase:S.phase,remainingMaps,summary:`trial remaining=${remainingMaps} next=${planned.d?.id??'none'} phase=${S.phase} reason=${S.reason}`,
+    statusLite(){const planned=nextAction(),remainingMaps=candidates().filter(d=>d.remaining>0).length;return {enabled:C.enabled,paidSweep:C.paidSweep,phase:S.phase,remainingMaps,summary:`trial remaining=${remainingMaps} next=${planned.d?.id??'none'} phase=${S.phase} reason=${S.reason}`,
       reason:S.reason,inFlight:!!S.pending,pending:S.pending?{id:S.pending.id,kind:S.pending.kind}:null,
       knbInspireAllowed:false,
       nextAction:planned.d?{kind:planned.kind,id:planned.d.id,level:planned.d.level,cost:planned.cost}:null,nextActionId:planned.d?.id??null,

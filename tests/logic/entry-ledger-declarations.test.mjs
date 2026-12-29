@@ -54,6 +54,7 @@ test('remaining dungeon/boss/event modules declare their quotas', () => {
     'esm/modules/65-marry-arena.mjs': ['marry_arena_remain'],
     'esm/modules/80-diet-tho-hao-auto.mjs': ['diet_tho_hao_attempts'],
     'esm/modules/86-tien-duyen-dai-chien.mjs': ['tien_duyen_done_today'],
+    'esm/modules/62-event-priority.mjs': ['event_priority_diet_tho_hao'],
   };
   for (const [rel, sources] of Object.entries(expectations)) {
     const src = read(rel);
@@ -62,7 +63,7 @@ test('remaining dungeon/boss/event modules declare their quotas', () => {
     }
   }
   const bundle = read('KVPV_V1_ESM.js');
-  for (const source of ['beast_island_quota', 'summon_boss_tickets', 'boss_team_phy_stren', 'boss_team_strengthvalue', 'guild_boss_can_fight', 'eight_floor_attempts', 'marry_arena_remain', 'diet_tho_hao_attempts', 'tien_duyen_done_today']) {
+  for (const source of ['beast_island_quota', 'summon_boss_tickets', 'boss_team_phy_stren', 'boss_team_strengthvalue', 'guild_boss_can_fight', 'eight_floor_attempts', 'marry_arena_remain', 'diet_tho_hao_attempts', 'tien_duyen_done_today', 'event_priority_diet_tho_hao']) {
     assert.ok(bundle.includes(source), `bundle missing quota source ${source}`);
   }
 });

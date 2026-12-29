@@ -523,6 +523,8 @@ function entryPlan(event){
   const raw=W._Ba?._sst?._ist?.inst?.getCpSceneStateByType?.(64);
   if(!Array.isArray(raw)||!Number.isFinite(Number(raw[2])))return {blocked:'waiting_native_entry_gate_diet_tho_hao'};
   const map=Number(raw[2])===2?2412:2411;
+  try{const ds=W.KVPV_DIET_THO_HAO_AUTO?.status?.();const mx=Number(ds?.maxAttempts)||3,at=Number(ds?.attempts)||0;
+    W.KVPV_ENTRY_LEDGER?.observe(map,{remaining:Math.max(0,mx-at),source:'event_priority_diet_tho_hao'});}catch(_){}
   return {map,send:()=>rpc.rqEtScene(map,1),inside:()=>currentMap()===2411||currentMap()===2412};
  }
  if(event.key==='tien_duyen_tac_chien'){
