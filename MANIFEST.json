@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "48dced6127f7",
+  "buildId": "b6d646a17383",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "c51f42c596750e2988607bdf21cea26049c98884824e977000fc83b81a5a34a7",
+  "sha256": "caf9a20b0f921dbe2d3e9eefe8c2ac382b0a77f9226f874dbeb62f131aad843a",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "47e33df371d6",
-    "sha256": "2f29dd5bd76f937f5fc66ffbb9ab9a7f9ba21e0afcfd190579a366d40be02832"
+    "buildId": "283fc2d4f6ee",
+    "sha256": "fd2680c3a34204c0b383410352c5c4a82174fa886478944f49faa50d03a8e984"
   },
   "rustCore": {
     "abi": 1,
@@ -28,7 +28,6 @@
     "00-spending-policy.js",
     "00-territory-loot.js",
     "00-thienquan-scope.js",
-    "00-tq-basic-profile.js",
     "01-parallel-actions.js",
     "01-quest-priority.js",
     "01-red-dot-module.js",
@@ -45,7 +44,6 @@
     "09-combat-engine.js",
     "09-modes.js",
     "09-range-keeper310.js",
-    "09-tq-ma-than.js",
     "10-experimental-boost.js",
     "11-auto-tianquan.js",
     "12-basic-outside.js",
@@ -134,7 +132,6 @@
     "99-z-pb-boss-daily.js",
     "90-self-invincibility.js",
     "00-module-scenarios.js",
-    "91-free-tq-rewards.js",
     "93-freeze-heal.js",
     "00-native-adapter.js",
     "00-learning.js"
@@ -153,7 +150,6 @@
     "00-thienquan-scope.js",
     "00-combat-metrics.js",
     "00-skill-pacing.js",
-    "00-tq-basic-profile.js",
     "00-territory-loot.js",
     "02-scene.js",
     "03-daily-core.js",
@@ -190,7 +186,6 @@
     "00-thienquan-scope.js",
     "00-combat-metrics.js",
     "00-skill-pacing.js",
-    "00-tq-basic-profile.js",
     "00-skill-async-observer.js",
     "00-territory-loot.js",
     "62-event-priority.js",
@@ -238,7 +233,6 @@
     "09-modes.js",
     "09-combat-engine.js",
     "09-range-keeper310.js",
-    "09-tq-ma-than.js",
     "10-experimental-boost.js",
     "50-companion-combat.js",
     "20-daily-trial.js",
@@ -296,7 +290,6 @@
     "65-marry-arena.js",
     "90-self-invincibility.js",
     "00-module-scenarios.js",
-    "91-free-tq-rewards.js",
     "93-freeze-heal.js"
   ]
 }

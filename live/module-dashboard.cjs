@@ -27,12 +27,10 @@ const CATEGORY_OVERRIDES = Object.freeze({
   '74-tien-ton-native-auto.js': 'combat',
   '60-quiz-auto.js': 'event',
   '31-cuu-tieu-lenh.js': 'quest',
-  '91-free-tq-rewards.js': 'far'
 });
 
 const PRESETS = Object.freeze({
   tianquan: Object.freeze([
-    '09-tq-ma-than.js',
     '11-auto-tianquan.js',
     '09-range-keeper310.js',
     '84-basic310-universal.js',

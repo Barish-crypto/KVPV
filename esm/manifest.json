@@ -17,7 +17,6 @@
     "00-thienquan-scope.js",
     "00-combat-metrics.js",
     "00-skill-pacing.js",
-    "00-tq-basic-profile.js",
     "00-skill-async-observer.js",
     "00-territory-loot.js",
     "62-event-priority.js",
@@ -65,7 +64,6 @@
     "09-modes.js",
     "09-combat-engine.js",
     "09-range-keeper310.js",
-    "09-tq-ma-than.js",
     "10-experimental-boost.js",
     "50-companion-combat.js",
     "20-daily-trial.js",
@@ -123,7 +121,6 @@
     "65-marry-arena.js",
     "90-self-invincibility.js",
     "00-module-scenarios.js",
-    "91-free-tq-rewards.js",
     "93-freeze-heal.js"
   ],
   "counts": {
@@ -1303,115 +1300,6 @@
           "kind": "arrow",
           "line": 98,
           "column": 40
-        }
-      ],
-      "unsupportedFunctions": []
-    },
-    {
-      "name": "00-tq-basic-profile.js",
-      "module": "./modules/00-tq-basic-profile.mjs",
-      "apis": [
-        "KVPV_TQ_BASIC_PROFILE"
-      ],
-      "functions": [
-        "call_KVPV_TQ_BASIC_PROFILE_create"
-      ],
-      "localFunctions": [
-        {
-          "name": "anonymous_1_1",
-          "binding": "__esmLocal0",
-          "exported": "local_anonymous_1_1_0",
-          "kind": "arrow",
-          "line": 1,
-          "column": 1
-        },
-        {
-          "name": "create",
-          "binding": "__esmLocal1",
-          "exported": "local_create_1",
-          "kind": "method",
-          "line": 3,
-          "column": 52
-        },
-        {
-          "name": "active",
-          "binding": "__esmLocal3",
-          "exported": "local_active_3",
-          "kind": "arrow",
-          "line": 6,
-          "column": 36
-        },
-        {
-          "name": "learned",
-          "binding": "__esmLocal4",
-          "exported": "local_learned_4",
-          "kind": "arrow",
-          "line": 7,
-          "column": 18
-        },
-        {
-          "name": "anonymous_7_33",
-          "binding": "__esmLocal5",
-          "exported": "local_anonymous_7_33_5",
-          "kind": "arrow",
-          "line": 7,
-          "column": 33
-        },
-        {
-          "name": "report",
-          "binding": "__esmLocal23",
-          "exported": "local_report_23",
-          "kind": "declaration",
-          "line": 33,
-          "column": 4
-        },
-        {
-          "name": "allowsTuyetHoc",
-          "binding": "__esmLocal27",
-          "exported": "local_allowsTuyetHoc_27",
-          "kind": "arrow",
-          "line": 36,
-          "column": 48
-        },
-        {
-          "name": "setTuyetHoc",
-          "binding": "__esmLocal28",
-          "exported": "local_setTuyetHoc_28",
-          "kind": "method",
-          "line": 36,
-          "column": 99
-        },
-        {
-          "name": "wait",
-          "binding": "__esmLocal29",
-          "exported": "local_wait_29",
-          "kind": "arrow",
-          "line": 36,
-          "column": 152
-        },
-        {
-          "name": "ids",
-          "binding": "__esmLocal30",
-          "exported": "local_ids_30",
-          "kind": "arrow",
-          "line": 36,
-          "column": 172
-        },
-        {
-          "name": "configure",
-          "binding": "__esmLocal31",
-          "exported": "local_configure_31",
-          "kind": "method",
-          "line": 37,
-          "column": 15
-        },
-        {
-          "name": "anonymous_37_208",
-          "binding": "__esmLocal32",
-          "exported": "local_anonymous_37_208_32",
-          "kind": "arrow",
-          "line": 37,
-          "column": 208
         }
       ],
       "unsupportedFunctions": []
@@ -35843,70 +35731,6 @@
       "unsupportedFunctions": []
     },
     {
-      "name": "09-tq-ma-than.js",
-      "module": "./modules/09-tq-ma-than.mjs",
-      "apis": [
-        "KVPV_TQ_MA_THAN"
-      ],
-      "functions": [
-        "call_KVPV_TQ_MA_THAN_status",
-        "call_KVPV_TQ_MA_THAN_tick",
-        "call_KVPV_TQ_MA_THAN_stop",
-        "call_KVPV_TQ_MA_THAN__handoff"
-      ],
-      "localFunctions": [
-        {
-          "name": "anonymous_2_1",
-          "binding": "__esmLocal0",
-          "exported": "local_anonymous_2_1_0",
-          "kind": "arrow",
-          "line": 2,
-          "column": 1
-        },
-        {
-          "name": "scope",
-          "binding": "__esmLocal1",
-          "exported": "local_scope_1",
-          "kind": "declaration",
-          "line": 7,
-          "column": 4
-        },
-        {
-          "name": "tick",
-          "binding": "__esmLocal2",
-          "exported": "local_tick_2",
-          "kind": "declaration",
-          "line": 8,
-          "column": 4
-        },
-        {
-          "name": "stop",
-          "binding": "__esmLocal3",
-          "exported": "local_stop_3",
-          "kind": "declaration",
-          "line": 28,
-          "column": 4
-        },
-        {
-          "name": "status",
-          "binding": "__esmLocal4",
-          "exported": "local_status_4",
-          "kind": "declaration",
-          "line": 29,
-          "column": 4
-        },
-        {
-          "name": "_handoff",
-          "binding": "__esmLocal5",
-          "exported": "local__handoff_5",
-          "kind": "arrow",
-          "line": 30,
-          "column": 70
-        }
-      ],
-      "unsupportedFunctions": []
-    },
-    {
       "name": "10-experimental-boost.js",
       "module": "./modules/10-experimental-boost.mjs",
       "apis": [
@@ -52712,21 +52536,6 @@
         "KVPV_MODULE_SCENARIOS"
       ],
       "functions": [],
-      "localFunctions": [],
-      "unsupportedFunctions": []
-    },
-    {
-      "name": "91-free-tq-rewards.js",
-      "module": "./modules/91-free-tq-rewards.mjs",
-      "apis": [
-        "KVPV_FREE_TQ_REWARDS"
-      ],
-      "functions": [
-        "call_KVPV_FREE_TQ_REWARDS_start",
-        "call_KVPV_FREE_TQ_REWARDS_stop",
-        "call_KVPV_FREE_TQ_REWARDS_sync",
-        "call_KVPV_FREE_TQ_REWARDS_status"
-      ],
       "localFunctions": [],
       "unsupportedFunctions": []
     },

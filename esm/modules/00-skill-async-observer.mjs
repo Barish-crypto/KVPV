@@ -518,7 +518,6 @@ function resetChain(){chain.pending=null;chain.holdUntil=0;chain.fallbackUntil=0
    ['skillPackagePlayerCombat','KVPV_SKILL_PACKAGE_PLAYER',[false]],
    ['tuyetHoc','KVPV_TH_FAR',[false]],
    ['experimentalBoost','KVPV_EXPERIMENTAL_BOOST',[]],
-   ['tqMaThan','KVPV_TQ_MA_THAN',[]],
    ['basicRotation','KVPV_BASIC10',[]],
    ['basic310','KVPV_BASIC310_UNIVERSAL',[]],
    ['transformSkills','KVPV_TRANSFORM10',[]],

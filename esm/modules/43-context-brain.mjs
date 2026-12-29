@@ -2302,9 +2302,9 @@ __esmLocal2=plan;
     "00-account-policy", "00-boss-recovery", "00-boss-session", "00-bot-manager", "00-combat-metrics", "00-daily-clock",
     "00-far-scope", "00-learning", "00-manual-entry-policy", "00-material-reserve", "00-module-scenarios", "00-native-adapter",
     "00-preflight", "00-skill-async-observer", "00-skill-pacing", "00-spending-policy", "00-territory-loot", "00-thienquan-scope",
-    "00-tq-basic-profile", "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core",
+    "01-parallel-actions", "01-quest-priority", "01-red-dot-module", "02-scene", "03-daily-core",
     "03-timeline", "04-engine", "05-event-manager", "06-range", "07-hitrun-compat", "07-tuyet-hoc",
-    "08-range-evidence", "09-boss-unified", "09-combat-engine", "09-modes", "09-range-keeper310", "09-tq-ma-than",
+    "08-range-evidence", "09-boss-unified", "09-combat-engine", "09-modes", "09-range-keeper310",
     "10-experimental-boost", "11-auto-tianquan", "12-basic-outside", "13-transform-skills", "14-eight-floor", "15-honor-targets",
     "16-phu-van-th", "16-strongest-team", "17-linh-lung-th", "18-supervisors", "19-account-features", "20-daily-trial",
     "21-quick-use", "22-confirm-popups", "23-beast-island", "24-summon-boss", "25-rune-boss", "26-fabao-fast",
@@ -2319,7 +2319,7 @@ __esmLocal2=plan;
     "72-bag-open-session", "72-desktop-control", "73-frame-click", "74-tien-ton-native-auto", "75-dragon-boat-auto", "79-honghoang-map-ready",
     "79-mathan-rage", "80-diet-tho-hao-auto", "82-move-visual99", "83-movement-observer", "84-basic310-universal", "85-le-hoi-khu-thu-boss",
     "86-dinh-cao-basic-combo", "86-tien-duyen-dai-chien", "86-xianfu-tasks", "87-crossserver-achievements", "88-lilian-team-rewards", "89-free-daily-sign",
-    "90-self-invincibility", "91-free-tq-rewards", "93-freeze-heal", "99-manual-entry", "99-z-pb-boss-daily"
+    "90-self-invincibility", "93-freeze-heal", "99-manual-entry", "99-z-pb-boss-daily"
   ];
   // Range modules live under globals whose names do not contain the
   // file name, so the FILE_ fallback duplicated them as unsupported
@@ -2396,9 +2396,9 @@ __esmLocal2=plan;
   // (no implicit "off everything else") so always-on scope/cast modules are
   // never touched by accident. TQ-only also pauses Linh Lung / Phu Van via
   // the shared TQ_FOCUS switch; the other modes restore it.
-  const MODULE_PRESET_CORE=['00-far-scope','00-thienquan-scope','00-skill-pacing','00-tq-basic-profile',
+  const MODULE_PRESET_CORE=['00-far-scope','00-thienquan-scope','00-skill-pacing',
     '00-manual-entry-policy','00-native-adapter','01-parallel-actions','02-scene','03-daily-core','06-range',
-    '07-tuyet-hoc','08-range-evidence','09-combat-engine','09-modes','09-range-keeper310','09-tq-ma-than',
+    '07-tuyet-hoc','08-range-evidence','09-combat-engine','09-modes','09-range-keeper310',
     '11-auto-tianquan','22-confirm-popups','32-combat-stall','43-context-brain','50-companion-combat',
     '62-event-priority','72-desktop-control','79-mathan-rage','82-move-visual99','83-movement-observer',
     '90-self-invincibility','93-freeze-heal'];
@@ -2407,7 +2407,7 @@ __esmLocal2=plan;
     '48-guild-boss','47-boss-team','46-team-coordinator','49-adventure','14-eight-floor','20-daily-trial',
     '99-z-pb-boss-daily','55-crystal-capture','58-idle-daily','56-free-treasure','57-free-daily-bag',
     '61-peak-chest','63-peak-completion','64-eight-chest','66-pet-travel','67-login-streak','69-marry-rewards',
-    '88-lilian-team-rewards','89-free-daily-sign','91-free-tq-rewards','29-quest-goals','30-tienvi-goals',
+    '88-lilian-team-rewards','89-free-daily-sign','29-quest-goals','30-tienvi-goals',
     '31-cuu-tieu-lenh','31-four-async-scans','31-map-task-radar','31-skill-rewards','33-progress-planner',
     '37-reborn-goals','38-reborn-executors','40-soul-stone-fast','41-season-rewards','26-fabao-fast',
     '27-craft-low','28-appearance-auto','34-co-bao-native','34-fabao-treasure','35-equipment-treasure',
