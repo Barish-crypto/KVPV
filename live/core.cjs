@@ -289,13 +289,17 @@ class GameBridge{
       if(!state?.actor){this.nextProbeAt.set(key,Date.now()+60000);return;} // non-actor frames rarely gain an actor; 10s probing was a permanent burst
       if(!state?.ready){this.nextProbeAt.set(key,Date.now()+5000);return;}
       const runtime=payload?.byActor?.get(String(state.actor))||payload;
-      // The bundle already ran (__KVPV_BUNDLE_BUILD) but its live stamp was
-      // lost: reconcile the stamp cheaply instead of re-injecting the same
-      // build and restarting every module (Thiên Quan backoff/timer state).
-      if(state.ready&&state.hasRuntime&&!state.loaded&&runtime?.build&&state.bundleBuild===runtime.build){
-        this.evaluate(context,`window.__KVPV_LIVE_BUILD=${JSON.stringify(runtime.build)};true`).catch(()=>{});
-        this.attempts.set(context.uniqueId||key,runtime.build);
-        this.contextBuilds.set(key,{actor:String(state.actor),build:String(runtime.build),at:Date.now(),...ops});
+
+      // The exact target bundle already ran in this context (__KVPV_BUNDLE_BUILD
+      // is stamped at the top of FULL). A stale/missing __KVPV_LIVE_BUILD must
+      // never trigger a same-build re-inject or reload: that wiped Thiên Quan
+      // entry backoff and restarted every module every ~16s.
+      if(state.ready&&state.hasRuntime&&runtime?.build&&state.bundleBuild===runtime.build){
+        if(state.loaded!==runtime.build){
+          this.evaluate(context,`window.__KVPV_LIVE_BUILD=${JSON.stringify(runtime.build)};true`).catch(()=>{});
+          this.attempts.set(context.uniqueId||key,runtime.build);
+          this.contextBuilds.set(key,{actor:String(state.actor),build:String(runtime.build),at:Date.now(),...ops});
+        }
         this.nextProbeAt.set(key,Date.now()+10000);return;
       }
 

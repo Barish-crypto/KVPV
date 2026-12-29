@@ -9,7 +9,7 @@ test('live core stamps __KVPV_LIVE_BUILD before same-build FULL re-inject', () =
   const src = read('live/core.cjs');
   assert.match(src, /if\(window\.KVPV_V1\)window\.__KVPV_LIVE_BUILD=\$\{JSON\.stringify\(build\)\};try\{\\n\$\{full\}\\n\}catch\(e\)\{if\(!window\.KVPV_V1\)throw e;/);
   assert.match(src, /bundleBuild:W\.__KVPV_BUNDLE_BUILD\|\|null/);
-  assert.match(src, /state\.ready&&state\.hasRuntime&&!state\.loaded&&runtime\?\.build&&state\.bundleBuild===runtime\.build/);
+  assert.match(src, /state\.ready&&state\.hasRuntime&&runtime\?\.build&&state\.bundleBuild===runtime\.build/);
   // build.cjs regenerates edge-addon/core.js from live/core.cjs with a stamp.
   assert.match(read('edge-addon/core.js'), /if\(window\.KVPV_V1\)window\.__KVPV_LIVE_BUILD=\$\{JSON\.stringify\(build\)\};try\{/);
 });
