@@ -13,7 +13,7 @@
  *   7. Hẹn giờ + tick
  *   8. stop / start / statusLite + KVPV_COMBAT_ENGINE
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_COMBAT_ENGINE as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_FAR_SCOPE as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_V1 as __getKVPV9,getKVPV_TRANSFORM10 as __getKVPV10} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_COMBAT_ENGINE as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_FAR_SCOPE as __getKVPV5,getKVPV_TQ_SCOPE as __getKVPV8,getKVPV_V1 as __getKVPV9,getKVPV_TRANSFORM10 as __getKVPV10} from '../api.mjs';
 export function call_KVPV_COMBAT_ENGINE_start(...args){const target=globalThis["KVPV_COMBAT_ENGINE"];const fn=globalThis["KVPV_COMBAT_ENGINE"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_COMBAT_ENGINE.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_COMBAT_ENGINE_stop(...args){const target=globalThis["KVPV_COMBAT_ENGINE"];const fn=globalThis["KVPV_COMBAT_ENGINE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_COMBAT_ENGINE.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_COMBAT_ENGINE_tick(...args){const target=globalThis["KVPV_COMBAT_ENGINE"];const fn=globalThis["KVPV_COMBAT_ENGINE"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_COMBAT_ENGINE.tick is not available");return Reflect.apply(fn,target,args);}
@@ -112,7 +112,7 @@ export function initialize(){
  const farCastBand=()=>{const n=numOf(W.KVPV_FAR_STANDOFF?.castBand);return isFiniteNum(n)&&n>=0&&n<=20?n:7;};
  const playerAskAt=()=>numOf(W.KVPV_PLAYER_ASK_AT??-Infinity);
  const skillPkgRunning=()=>{const p=W.KVPV_SKILL_PACKAGE_PLAYER;return (p?.statusLite?.()??p?.status?.(false))?.running===true;};
- const recoveryStatus=()=>{const r=__getKVPV6();return r?.statusLite?.()??r?.status?.(false);};
+ const recoveryStatus=()=>{const r=null;return r?.statusLite?.()??r?.status?.(false);};
  const comboPolicy=()=>W.KVPV_COMBO_POLICY;
  const castVerify=()=>W.KVPV_SKILL_CAST_VERIFY;
  const sweepCommit=(a,b)=>W.KVPV_MAP_SKILL_SWEEP_COMMIT?.(a,b)===true;

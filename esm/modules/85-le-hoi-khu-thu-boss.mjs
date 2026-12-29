@@ -2,7 +2,7 @@
  * Lễ hội khu thú, đánh boss đã canh đúng map.
  * Dùng bộ skill chung với sàn hỏi KVPV_ASK_GAP_MS. Không áp số tầm của map khác. Không vào map khi sự kiện chưa mở theo lịch đã kiểm.
  */
-import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV3,getKVPV_V1 as __getKVPV5} from '../api.mjs';
+import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV3,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -72,8 +72,8 @@ function tick(){try{
  const now=Date.now();
  if(__getKVPV0()?.manual===true||now<Number(W.__KVPV_USER_UI_UNTIL||0)||
  W._Ba?._rJ?._O$?.ins?.isDead===true){releaseGuard();S.reason='manual_or_dead';return;}
- const scene=W.KVPV?.core?.scene,lease=(scene?.statusLite?.()??scene?.status?.()),hitrun=__getKVPV2(),skillPackage=__getKVPV3();
- if(lease?.owner||(hitrun?.statusLite?.()??hitrun?.status?.(false))?.running===true||
+ const scene=W.KVPV?.core?.scene,lease=(scene?.statusLite?.()??scene?.status?.()),skillPackage=__getKVPV3();
+ if(lease?.owner||
  (skillPackage?.statusLite?.()??skillPackage?.status?.(false))?.running===true||__getKVPV1()?.hold?.()){
  releaseGuard();S.reason='other_owner';return;}
  const role=W._C?._Ba?.instance?.getRole?.(actorId),combat=get(role,'_Het'),target=combat?.target;

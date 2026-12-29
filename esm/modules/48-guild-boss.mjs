@@ -18,7 +18,7 @@
  *   5. stop / remainingWork
  *   6. KVPV_GUILD_BOSS + api
  */
-import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_GUILD_BOSS as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_MODE as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
+import {getKVPV_ENTRY_POLICY as __getKVPV0,getKVPV_EVENT_PRIORITY as __getKVPV1,getKVPV_GUILD_BOSS as __getKVPV2,getKVPV_MODE as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 function callGuildBoss(method,args){
   const target=globalThis.KVPV_GUILD_BOSS;
   const fn=target?.[method];
@@ -146,8 +146,7 @@ __esmLocal9=release;
   if(stageIns)W.KVPV_STAGE_AUTO?.request?.(stageIns,'48-guild-boss',false,{priority:80,ttlMs:180000});
 
   if(!modeProbed)modeStatus=mode?.statusLite?.()??mode?.status?.(false);
-  const hitrun=__getKVPV3();
-  if(modeStatus?.autoMaintain||(hitrun?.statusLite?.()??hitrun?.status?.(false))?.running)mode?.stop?.('fight_team_boss_inspiration_priority');
+  if(modeStatus?.autoMaintain)mode?.stop?.('fight_team_boss_inspiration_priority');
   return true;
  }
 __esmLocal10=hold;

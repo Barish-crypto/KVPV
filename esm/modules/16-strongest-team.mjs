@@ -11,7 +11,7 @@
  *   4. refresh + tick
  *   5. status / stop / start + KVPV_STRONGEST_TEAM + api
  */
-import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_STRONGEST_TEAM as __getKVPV5,getKVPV_TQ_SCOPE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
+import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_STRONGEST_TEAM as __getKVPV5,getKVPV_TQ_SCOPE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_STRONGEST_TEAM_start(...args){const target=globalThis["KVPV_STRONGEST_TEAM"];const fn=globalThis["KVPV_STRONGEST_TEAM"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_STRONGEST_TEAM.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_STRONGEST_TEAM_stop(...args){const target=globalThis["KVPV_STRONGEST_TEAM"];const fn=globalThis["KVPV_STRONGEST_TEAM"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_STRONGEST_TEAM.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_STRONGEST_TEAM_status(...args){const target=globalThis["KVPV_STRONGEST_TEAM"];const fn=globalThis["KVPV_STRONGEST_TEAM"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_STRONGEST_TEAM.status is not available");return Reflect.apply(fn,target,args);}
@@ -136,7 +136,7 @@ __esmLocal8=release;
 
   function reserve(){const arbiter=W.KVPV?.core?.scene,stage=W._Ba?._Co?._Mo?.ins;
 
-    if((__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false))?.running||typeof arbiter?.acquire!=='function')return false;
+    if(null?.running||typeof arbiter?.acquire!=='function')return false;
 
     if(S.stageAuto===null)S.stageAuto=stage?.auto===true;if(stage?.auto===true)W.KVPV_STAGE_AUTO?.request?.(stage,'16-strongest-team',false,{priority:80,ttlMs:180000});
 

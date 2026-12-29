@@ -10,7 +10,7 @@
  *   4. refreshTarget + tick
  *   5. status / stop / start + KVPV_EIGHT_FLOOR
  */
-import {getKVPV_DAILY as __getKVPV0,getKVPV_EIGHT_CHEST as __getKVPV1,getKVPV_EIGHT_FLOOR as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_TQ_SCOPE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
+import {getKVPV_DAILY as __getKVPV0,getKVPV_EIGHT_CHEST as __getKVPV1,getKVPV_EIGHT_FLOOR as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_TQ_SCOPE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_EIGHT_FLOOR_start(...args){const target=globalThis["KVPV_EIGHT_FLOOR"];const fn=globalThis["KVPV_EIGHT_FLOOR"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_EIGHT_FLOOR.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EIGHT_FLOOR_stop(...args){const target=globalThis["KVPV_EIGHT_FLOOR"];const fn=globalThis["KVPV_EIGHT_FLOOR"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_EIGHT_FLOOR.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EIGHT_FLOOR_status(...args){const target=globalThis["KVPV_EIGHT_FLOOR"];const fn=globalThis["KVPV_EIGHT_FLOOR"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_EIGHT_FLOOR.status is not available");return Reflect.apply(fn,target,args);}
@@ -102,7 +102,7 @@ __esmLocal1=clock;
 
   // One HITRUN probe shape for reserve/tick/status: lite first, full fallback,
   // getter resolved once instead of twice per check.
-  function bossRunning(){const h=__getKVPV5();return (h?.statusLite?.()??h?.status?.(false))?.running;}
+  function bossRunning(){const h=null;return (h?.statusLite?.()??h?.status?.(false))?.running;}
 
   // lite (statusLite) skips the native rank read; every field it returns is
   // computed exactly as in the full snapshot.

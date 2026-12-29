@@ -58,8 +58,6 @@ export function getKVPV_FREE_DAILY_SIGN(){return globalThis.KVPV_FREE_DAILY_SIGN
 export function getKVPV_FREE_TREASURE(){return globalThis.KVPV_FREE_TREASURE;}
 export function getKVPV_GEAR36(){return globalThis.KVPV_GEAR36;}
 export function getKVPV_GUILD_BOSS(){return globalThis.KVPV_GUILD_BOSS;}
-export function getKVPV_HITRUN1(){return globalThis.KVPV_HITRUN1;}
-export function getKVPV_HITRUN_AUTO(){return globalThis.KVPV_HITRUN_AUTO;}
 export function getKVPV_HONG_MAP_READY(){return globalThis.KVPV_HONG_MAP_READY;}
 export function getKVPV_HONOR_TARGET(){return globalThis.KVPV_HONOR_TARGET;}
 export function getKVPV_IDLE_DAILY(){return globalThis.KVPV_IDLE_DAILY;}

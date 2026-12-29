@@ -3,7 +3,7 @@
  * progress so các mẫu HP. Cùng một máu chỉ được ghi là nghi ngờ sau ít nhất 4 mẫu và 30 giây. Đó không phải bằng chứng đơ.
  * Chỉ đọc. Không gửi lệnh, không tự hồi phục, không sửa source.
  */
-import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BASIC310_UNIVERSAL as __getKVPV9,getKVPV_COMBAT_ENGINE as __getKVPV10,getKVPV_COMPANION_COMBAT as __getKVPV11,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_MODE as __getKVPV3,getKVPV_RANGE_KEEP310 as __getKVPV12,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_XA_MENH_LV2 as __getKVPV8} from '../api.mjs';
+import {getKVPV_BASIC10 as __getKVPV0,getKVPV_BASIC310_UNIVERSAL as __getKVPV9,getKVPV_COMBAT_ENGINE as __getKVPV10,getKVPV_COMPANION_COMBAT as __getKVPV11,getKVPV_FAR_SCOPE as __getKVPV1,getKVPV_MODE as __getKVPV3,getKVPV_RANGE_KEEP310 as __getKVPV12,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV4,getKVPV_XA_MENH_LV2 as __getKVPV8} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -84,7 +84,7 @@ export function initialize(){
    const scene=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
    const far=state(__getKVPV1()),mode=state(__getKVPV3(),false),
      th=state(__getKVPV4(),false),basics=state(__getKVPV0()),
-     hr=state(__getKVPV2(),false),
+     hr=state(null,false),
      xa=state(__getKVPV8()),
      engine=state(__getKVPV10(),false),basic310=state(__getKVPV9(),false),
      companion=state(__getKVPV11(),false),keeper=state(__getKVPV12(),false);

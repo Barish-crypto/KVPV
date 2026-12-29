@@ -10,7 +10,7 @@
  *   4. sync / hasWork / stop
  *   5. KVPV_FABAO_TREASURE / KVPV_TREASURE_AUTO + api
  */
-import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_FABAO_FAST as __getKVPV2,getKVPV_FABAO_TREASURE as __getKVPV3,getKVPV_FESTIVAL_FREE as __getKVPV4,getKVPV_FREE_TREASURE as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_PROGRESS_PLANNER as __getKVPV7,getKVPV_RED_DOT as __getKVPV8,getKVPV_V1 as __getKVPV10,getKVPV_V8 as __getKVPV11} from '../api.mjs';
+import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_FABAO_FAST as __getKVPV2,getKVPV_FABAO_TREASURE as __getKVPV3,getKVPV_FESTIVAL_FREE as __getKVPV4,getKVPV_FREE_TREASURE as __getKVPV5,getKVPV_PROGRESS_PLANNER as __getKVPV7,getKVPV_RED_DOT as __getKVPV8,getKVPV_V1 as __getKVPV10,getKVPV_V8 as __getKVPV11} from '../api.mjs';
 export function call_KVPV_FABAO_TREASURE_sync(...args){const target=globalThis["KVPV_FABAO_TREASURE"];const fn=globalThis["KVPV_FABAO_TREASURE"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_FABAO_TREASURE.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FABAO_TREASURE_stop(...args){const target=globalThis["KVPV_FABAO_TREASURE"];const fn=globalThis["KVPV_FABAO_TREASURE"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FABAO_TREASURE.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FABAO_TREASURE_hasWork(...args){const target=globalThis["KVPV_FABAO_TREASURE"];const fn=globalThis["KVPV_FABAO_TREASURE"]?.["hasWork"];if(typeof fn!=='function')throw Error("KVPV_FABAO_TREASURE.hasWork is not available");return Reflect.apply(fn,target,args);}
@@ -196,7 +196,7 @@ __esmLocal14=panel;
 
   function safe(){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;const d=__getKVPV1()?.quickState?.();if(!owned())return false;
 
-    const ba=W._Ba,scene=W.KVPV?.core?.scene,hit=__getKVPV6();
+    const ba=W._Ba,scene=W.KVPV?.core?.scene,hit=null;
 
     return ba?._$a?.SceneUtil?.isCommonScene===true&&ba?._$a?._yo?.ins?.isInMission!==true&&ba?._rJ?._O$?.ins?.isDead!==true&&
 

@@ -18,7 +18,7 @@
  *   9. tick / start / stop / status / canStageNow
  *   10. KVPV_EVENT_PRIORITY
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_MODE as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_EVENT_PRIORITY_hold(...args){const target=globalThis["KVPV_EVENT_PRIORITY"];const fn=globalThis["KVPV_EVENT_PRIORITY"]?.["hold"];if(typeof fn!=='function')throw Error("KVPV_EVENT_PRIORITY.hold is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EVENT_PRIORITY_yieldStage(...args){const target=globalThis["KVPV_EVENT_PRIORITY"];const fn=globalThis["KVPV_EVENT_PRIORITY"]?.["yieldStage"];if(typeof fn!=='function')throw Error("KVPV_EVENT_PRIORITY.yieldStage is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_EVENT_PRIORITY_tick(...args){const target=globalThis["KVPV_EVENT_PRIORITY"];const fn=globalThis["KVPV_EVENT_PRIORITY"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_EVENT_PRIORITY.tick is not available");return Reflect.apply(fn,target,args);}
@@ -454,7 +454,7 @@ function resumeIfSafe(){
  const owner=(NS.core?.scene?.statusLite?.()??NS.core?.scene?.status?.())?.owner;
  if(owner){cancel('another_scene_owner');return false;}
  if(__getKVPV0()?.priority?.()===true){cancel('boss_priority');return false;}
- if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running===true){cancel('other_combat_controller');return false;}
+ if(null?.running===true){cancel('other_combat_controller');return false;}
  const m=model();if(!m||m.auto!==false)return false;
  // Native state flag only; never invoke stage entry or emit game-network requests.
  W.KVPV_STAGE_AUTO?.release?.('62-event-priority',m,true);S.pending=null;S.pausedAuto=null;unwatch();S.resumed++;
@@ -480,7 +480,7 @@ function restorePausedAuto(){
  if(canYield())return false;
  if((NS.core?.scene?.statusLite?.()??NS.core?.scene?.status?.())?.owner)return false;
  if(__getKVPV0()?.priority?.()===true)return false;
- if((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running===true)return false;
+ if(null?.running===true)return false;
  W.KVPV_STAGE_AUTO?.release?.('62-event-priority',m,true);S.pausedAuto=null;S.resumed++;
  S.reason='stage_auto_restored_after_cancel';
  note('stage_auto_restored','reservation_cancelled_no_event');

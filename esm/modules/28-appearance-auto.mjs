@@ -14,7 +14,7 @@
  *   7. stop / start
  *   8. KVPV_APPEARANCE_AUTO
  */
-import {getKVPV_APPEARANCE_AUTO as __getKVPV0,getKVPV_BG_RESOURCES as __getKVPV1,getKVPV_CONFIRM_POPUPS as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_FABAO_FAST as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_PARALLEL_ACTIONS as __getKVPV6,getKVPV_RED_DOT as __getKVPV7,getKVPV_UPGRADES as __getKVPV8,getKVPV_V1 as __getKVPV9,getKVPV_V8 as __getKVPV10,getKVPV_V875 as __getKVPV11,getKVPV_V877 as __getKVPV12,getKVPV_V880 as __getKVPV13} from '../api.mjs';
+import {getKVPV_APPEARANCE_AUTO as __getKVPV0,getKVPV_BG_RESOURCES as __getKVPV1,getKVPV_CONFIRM_POPUPS as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_FABAO_FAST as __getKVPV4,getKVPV_PARALLEL_ACTIONS as __getKVPV6,getKVPV_RED_DOT as __getKVPV7,getKVPV_UPGRADES as __getKVPV8,getKVPV_V1 as __getKVPV9,getKVPV_V8 as __getKVPV10,getKVPV_V875 as __getKVPV11,getKVPV_V877 as __getKVPV12,getKVPV_V880 as __getKVPV13} from '../api.mjs';
 export function call_KVPV_APPEARANCE_AUTO_start(...args){const target=globalThis["KVPV_APPEARANCE_AUTO"];const fn=globalThis["KVPV_APPEARANCE_AUTO"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_APPEARANCE_AUTO.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_APPEARANCE_AUTO_stop(...args){const target=globalThis["KVPV_APPEARANCE_AUTO"];const fn=globalThis["KVPV_APPEARANCE_AUTO"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_APPEARANCE_AUTO.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_APPEARANCE_AUTO_sync(...args){const target=globalThis["KVPV_APPEARANCE_AUTO"];const fn=globalThis["KVPV_APPEARANCE_AUTO"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_APPEARANCE_AUTO.sync is not available");return Reflect.apply(fn,target,args);}
@@ -648,13 +648,13 @@ __esmLocal107=takeover;
 
     if(q?.running===true&&parallel?.independent===true&&(q.step==='fighting'||parallel.canDirectDuringPve?.(q)===true))return true;
 
-    const scene=W.KVPV?.core?.scene,lease=scene?.statusLite?.()??scene?.status?.(),hitrun=__getKVPV5();
+    const scene=W.KVPV?.core?.scene,lease=scene?.statusLite?.()??scene?.status?.();
 
     return W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission!==true&&
 
       (!q?.job||q.job==='rảnh'||q.job==='ranh')&&!lease?.owner&&
 
-      !(hitrun?.statusLite?.()??hitrun?.status?.(false))?.running&&(parallel?.independent===true||
+(parallel?.independent===true||
 
       !__getKVPV1()?.status?.()?.busy&&!__getKVPV4()?.status?.()?.pending);
 

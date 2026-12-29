@@ -9,7 +9,7 @@
  *   4. Tháp farm (stopOwnedTower, farmTower)
  *   5. sync / stop + KVPV_PROGRESS_PLANNER
  */
-import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_FABAO_FAST as __getKVPV3,getKVPV_FABAO_TREASURE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_LINHLUNG922 as __getKVPV6,getKVPV_PROGRESS_PLANNER as __getKVPV8,getKVPV_REBORN_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11} from '../api.mjs';
+import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_FABAO_FAST as __getKVPV3,getKVPV_FABAO_TREASURE as __getKVPV4,getKVPV_LINHLUNG922 as __getKVPV6,getKVPV_PROGRESS_PLANNER as __getKVPV8,getKVPV_REBORN_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11} from '../api.mjs';
 export function call_KVPV_PROGRESS_PLANNER_sync(...args){const target=globalThis["KVPV_PROGRESS_PLANNER"];const fn=globalThis["KVPV_PROGRESS_PLANNER"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_PROGRESS_PLANNER.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_PROGRESS_PLANNER_stop(...args){const target=globalThis["KVPV_PROGRESS_PLANNER"];const fn=globalThis["KVPV_PROGRESS_PLANNER"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_PROGRESS_PLANNER.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_PROGRESS_PLANNER_inspect(...args){const target=globalThis["KVPV_PROGRESS_PLANNER"];const fn=globalThis["KVPV_PROGRESS_PLANNER"]?.["inspect"];if(typeof fn!=='function')throw Error("KVPV_PROGRESS_PLANNER.inspect is not available");return Reflect.apply(fn,target,args);}
@@ -267,7 +267,7 @@ __esmLocal18=stopOwnedTower;
 
       W._Ba?._rJ?._O$?.ins?.isDead===true||d?.running!==true||!['rảnh','ranh'].includes(d.job)||
 
-      (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner||__getKVPV10()?.busy?.()||(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running){S.reason='waiting_idle_for_material_tower';return;}
+      (W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner||__getKVPV10()?.busy?.()||null?.running){S.reason='waiting_idle_for_material_tower';return;}
 
     // User order 2026-12-12: progress planner never auto-enters Linh Lung Tháp.
     S.reason='tower_auto_entry_disabled';return;

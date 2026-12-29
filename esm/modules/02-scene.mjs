@@ -31,7 +31,7 @@
  * Debug: KVPV.core.scene.status() -> owner, canCombat, canDaily, canStage.
  * Trap: claim() hết hạn rất nhanh; quên withdraw() là lane bị nghẽn.
  */
-import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_EIGHT_FLOOR as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV7} from '../api.mjs';
+import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_TRIAL as __getKVPV2,getKVPV_EIGHT_FLOOR as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_MODE as __getKVPV6,getKVPV_TQ_SCOPE as __getKVPV7} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -2544,7 +2544,7 @@ export function initialize(){
       const throttleMs=bossless?BOSSLESS_MS:STALL_RELOAD_MS;
       // Never relogin while a fight is live: the exit watchdog can report a
       // swallowed request one tick before the owner reaches FIGHT.
-      const hr=W.KVPV_HITRUN1?.statusLite?.()??W.KVPV_HITRUN1?.status?.(false);
+      const hr=null;
       if(hr?.running===true&&hr.phase==='FIGHT')return {ok:false,reason:'combat_active'};
       const main=W.Main?.instance;
       if(!main||typeof main.reloginHandler!=='function')return {ok:false,reason:'no_relogin_api'};
@@ -2864,13 +2864,7 @@ __esmLocal3=dailyJob;
 
   
 
-  function hitrunRunning(){
-
-    try{return (__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running===true;}
-
-    catch(_){return false;}
-
-  }
+  function hitrunRunning(){return false;}
 __esmLocal4=hitrunRunning;
 
 

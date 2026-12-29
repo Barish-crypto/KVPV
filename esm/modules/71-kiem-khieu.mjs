@@ -5,7 +5,7 @@
  * Mỗi cửa sổ server một lần, ghi localStorage kvpv.kiem-khieu.v1.<actor>. Đánh trong map nằm ở đoạn 71-kiem-khieu-basic trong 07-skill-system.js.
  */
 // Kiếm Khiêu event/window registration and entry flow; scene-84 combo/movement lives in 71-kiem-khieu-basic.mjs.
-import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_HITRUN1 as __getKVPV2,getKVPV_KIEM_KHIEU as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
+import {getKVPV_DAILY as __getKVPV0,getKVPV_DAILY_CLOCK as __getKVPV1,getKVPV_KIEM_KHIEU as __getKVPV3,getKVPV_V1 as __getKVPV4} from '../api.mjs';
 export function call_KVPV_KIEM_KHIEU_sync(...args){const target=globalThis["KVPV_KIEM_KHIEU"];const fn=globalThis["KVPV_KIEM_KHIEU"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_KIEM_KHIEU.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_KIEM_KHIEU_stop(...args){const target=globalThis["KVPV_KIEM_KHIEU"];const fn=globalThis["KVPV_KIEM_KHIEU"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_KIEM_KHIEU.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_KIEM_KHIEU_status(...args){const target=globalThis["KVPV_KIEM_KHIEU"];const fn=globalThis["KVPV_KIEM_KHIEU"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_KIEM_KHIEU.status is not available");return Reflect.apply(fn,target,args);}
@@ -90,7 +90,7 @@ __esmLocal3=once;
   const holdKey=W.KVPV_EVENT_PRIORITY?.hold?.()?.key;
   if(holdKey&&holdKey!=='kiem_khieu_quan_hung')return false;
   const reserved=holdKey==='kiem_khieu_quan_hung';
-  return (reserved||(q?.running===true&&['rảnh','ranh'].includes(q.job)))&&!s?.owner&&(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false))?.running!==true&&
+  return (reserved||(q?.running===true&&['rảnh','ranh'].includes(q.job)))&&!s?.owner&&null?.running!==true&&
 
   W._Ba?._$a?.SceneUtil?.isCommonScene===true&&W._Ba?._$a?._yo?.ins?.isInMission===false&&W._Ba?._cm?._q3t?.ins?.getHasTeams?.()!==true;}
 __esmLocal4=idle;

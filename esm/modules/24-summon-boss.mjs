@@ -10,7 +10,7 @@
  *   3. tick
  *   4. stop / start + KVPV_SUMMON_BOSS
  */
-import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_SUMMON_BOSS as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
+import {getKVPV_BEAST_ISLAND as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_SUMMON_BOSS as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_SUMMON_BOSS_start(...args){const target=globalThis["KVPV_SUMMON_BOSS"];const fn=globalThis["KVPV_SUMMON_BOSS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_SUMMON_BOSS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_SUMMON_BOSS_stop(...args){const target=globalThis["KVPV_SUMMON_BOSS"];const fn=globalThis["KVPV_SUMMON_BOSS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_SUMMON_BOSS.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_SUMMON_BOSS_sync(...args){const target=globalThis["KVPV_SUMMON_BOSS"];const fn=globalThis["KVPV_SUMMON_BOSS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_SUMMON_BOSS.sync is not available");return Reflect.apply(fn,target,args);}
@@ -149,7 +149,7 @@ __esmLocal11=disableAuto;
 
     const a=arb(),l=a?.status?.();
 
-    if(!a||l?.owner&&l.tag!==tag||(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running)return false;
+    if(!a||l?.owner&&l.tag!==tag||null?.running)return false;
 
     const job=__getKVPV2()?.quickState?.()?.job;
 

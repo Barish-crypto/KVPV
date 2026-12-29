@@ -1017,7 +1017,6 @@ function makeHarness(options = {}) {
     if (thienQuan) calls.push(invoke('tq.arm', () => sandbox.KVPV_TQ_AUTO_CONTROL?.start?.()));
     calls.push(invoke('linhLung.arm', () => sandbox.KVPV_LINHLUNG_TH?.request?.() ?? sandbox.KVPV_LINHLUNG_TH?.start?.()));
     calls.push(invoke('skillPackage.status', () => sandbox.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false)));
-    calls.push(invoke('hitrun.status', () => sandbox.KVPV_HITRUN_AUTO?.status?.()));
     calls.push(invoke('mode.status', () => sandbox.KVPV_MODE?.status?.()));
     return calls;
   }

@@ -5,7 +5,7 @@
  * Không phủ scene 48/49 khi đảo thú đang giữ lease.
  * Stage 4100 basic-solo vẫn là opt-in riêng, không tự bật từ đoạn này.
  */
-import {getKVPV_BASIC310_UNIVERSAL as __getKVPV0,getKVPV_BEAST_ISLAND as __getKVPV1,getKVPV_BOSS_TEAM as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_ENTRY_POLICY as __getKVPV4,getKVPV_EVENT_PRIORITY as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_MODE as __getKVPV7,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV8,getKVPV_V1 as __getKVPV10} from '../api.mjs';
+import {getKVPV_BASIC310_UNIVERSAL as __getKVPV0,getKVPV_BEAST_ISLAND as __getKVPV1,getKVPV_BOSS_TEAM as __getKVPV2,getKVPV_DAILY as __getKVPV3,getKVPV_ENTRY_POLICY as __getKVPV4,getKVPV_EVENT_PRIORITY as __getKVPV5,getKVPV_MODE as __getKVPV7,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV8,getKVPV_V1 as __getKVPV10} from '../api.mjs';
 export function call_KVPV_BASIC310_UNIVERSAL_status(...args){const target=globalThis["KVPV_BASIC310_UNIVERSAL"];const fn=globalThis["KVPV_BASIC310_UNIVERSAL"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_BASIC310_UNIVERSAL.status is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BASIC310_UNIVERSAL_tick(...args){const target=globalThis["KVPV_BASIC310_UNIVERSAL"];const fn=globalThis["KVPV_BASIC310_UNIVERSAL"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_BASIC310_UNIVERSAL.tick is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BASIC310_UNIVERSAL_stop(...args){const target=globalThis["KVPV_BASIC310_UNIVERSAL"];const fn=globalThis["KVPV_BASIC310_UNIVERSAL"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BASIC310_UNIVERSAL.stop is not available");return Reflect.apply(fn,target,args);}
@@ -78,7 +78,7 @@ function priority(){
  if(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.physical??''))||(far?.inside===true&&['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(far?.kind??''))))return 'far_ring_owner';
  const q=__getKVPV3()?.quickState?.();
  if(q?.running===true&&!['idle','rảnh','ranh',''].includes(String(q?.job??'').toLowerCase()))return 'daily_job';
- if((__getKVPV8()?.statusLite?.()??__getKVPV8()?.status?.(false))?.running===true||(__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false))?.running===true)return 'boss_owner';
+ if((__getKVPV8()?.statusLite?.()??__getKVPV8()?.status?.(false))?.running===true||null?.running===true)return 'boss_owner';
  if(W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING===true)return 'mode_owner';
  const mode=(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false))?.mode;
  if(mode&&mode!=='OFF')return 'mode_owner';

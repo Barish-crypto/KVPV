@@ -38,7 +38,7 @@
  *   lại waypoint ngay trong tick đó; kẹt 2 lần liên tiếp thì né 30° để vòng qua
  *   vật cản, tự trả về đường radial khi khoảng cách giảm >=5.
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_RANGE_KEEP310 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_ENTRY_POLICY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_FAR_SCOPE as __getKVPV3,getKVPV_RANGE_KEEP310 as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
 export function call_KVPV_RANGE_KEEP310_tick(...args){const target=globalThis["KVPV_RANGE_KEEP310"];const fn=globalThis["KVPV_RANGE_KEEP310"]?.["tick"];if(typeof fn!=='function')throw Error("KVPV_RANGE_KEEP310.tick is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_RANGE_KEEP310_start(...args){const target=globalThis["KVPV_RANGE_KEEP310"];const fn=globalThis["KVPV_RANGE_KEEP310"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_RANGE_KEEP310.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_RANGE_KEEP310_stop(...args){const target=globalThis["KVPV_RANGE_KEEP310"];const fn=globalThis["KVPV_RANGE_KEEP310"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_RANGE_KEEP310.stop is not available");return Reflect.apply(fn,target,args);}
@@ -121,7 +121,7 @@ const inMission=()=>stageIns()?.isInMission===true;
 const farStandoffOff=()=>W.__KVPV_FAR_STANDOFF_OFF===true;
 const farGoal=(kind,fb)=>numOf(W.KVPV_FAR_STANDOFF?.goalFor?.(kind)??fb);
 const hookChain=()=>W.KVPV_HOOK_CHAIN;
-const recoveryStatus=()=>(__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false));
+const recoveryStatus=()=>null;
 const skillPkgStatus=()=>(W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.());
 const ringRecovery=()=>W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true;
 // Read any owner's tap so 09 yields to 08's centre probe instead of blocking

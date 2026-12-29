@@ -9,7 +9,7 @@
  *   3. Đấu trường: arenaPlan, arenaYield, observeArena, arenaProbe, arenaRun
  *   4. sync / stop / KVPV_REBORN_EXECUTORS
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_PARALLEL_ACTIONS as __getKVPV6,getKVPV_QUEST_PRIORITY as __getKVPV7,getKVPV_REBORN_EXECUTORS as __getKVPV8,getKVPV_REBORN_GOALS as __getKVPV9,getKVPV_RED_DOT_MODULE as __getKVPV10,getKVPV_V1 as __getKVPV11,getKVPV_V8 as __getKVPV12,getKVPV_V864 as __getKVPV13,getKVPV_V865 as __getKVPV14} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_PARALLEL_ACTIONS as __getKVPV6,getKVPV_QUEST_PRIORITY as __getKVPV7,getKVPV_REBORN_EXECUTORS as __getKVPV8,getKVPV_REBORN_GOALS as __getKVPV9,getKVPV_RED_DOT_MODULE as __getKVPV10,getKVPV_V1 as __getKVPV11,getKVPV_V8 as __getKVPV12,getKVPV_V864 as __getKVPV13,getKVPV_V865 as __getKVPV14} from '../api.mjs';
 export function call_KVPV_REBORN_EXECUTORS_sync(...args){const target=globalThis["KVPV_REBORN_EXECUTORS"];const fn=globalThis["KVPV_REBORN_EXECUTORS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_REBORN_EXECUTORS.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_REBORN_EXECUTORS_stop(...args){const target=globalThis["KVPV_REBORN_EXECUTORS"];const fn=globalThis["KVPV_REBORN_EXECUTORS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_REBORN_EXECUTORS.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_REBORN_EXECUTORS_cobaoStageGoal(...args){const target=globalThis["KVPV_REBORN_EXECUTORS"];const fn=globalThis["KVPV_REBORN_EXECUTORS"]?.["cobaoStageGoal"];if(typeof fn!=='function')throw Error("KVPV_REBORN_EXECUTORS.cobaoStageGoal is not available");return Reflect.apply(fn,target,args);}
@@ -145,7 +145,7 @@ export function initialize(){
 
     return owned()&&common()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&d?.running===true&&['rảnh','ranh'].includes(d.job)&&
 
-      (!lease?.owner||arena&&lease.tag==='reborn-arena')&&!(__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.running;
+      (!lease?.owner||arena&&lease.tag==='reborn-arena')&&!null?.running;
 
   }
 __esmLocal7=idle;

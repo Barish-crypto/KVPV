@@ -9,7 +9,7 @@
  * Nhận mốc joinAwardStates[1]===1 qua rpc.getTtiJoinAward(index).
  * Sai actor thì không cài. Không mua lượt.
  */
-import {getKVPV_DAILY as __getKVPV0,getKVPV_HITRUN1 as __getKVPV1,getKVPV_TIEN_TON_AUTO as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
+import {getKVPV_DAILY as __getKVPV0,getKVPV_TIEN_TON_AUTO as __getKVPV2,getKVPV_V1 as __getKVPV3} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -134,7 +134,7 @@ __esmLocal9=disableAuto;
   // Only a timed-event job owns the scene; an untimed daily job (smelt,
   // quest, ...) must not block the whole 15-minute window.
   if(q?.running===true&&['honghoang','vinhdu','daotri','tula','dinhcao','tientuyen','lanhdia'].includes(String(q.job))){S.reason='waiting_daily_job_'+q.job;return;}
-  if((__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false))?.running===true){S.reason='waiting_current_combat';return;}
+  if(null?.running===true){S.reason='waiting_current_combat';return;}
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){S.reason='waiting_user_ui';return;}
   const reserve=NS.timeline?.reservation?.({atMs:Date.now(),flags:daily?.config||{},excludeKeys:['tien_ton'],forTask:'long'});
   if(reserve&&!(reserve.key==='vinh_du'&&reserve.phase==='upcoming')){S.reason='reserved_'+reserve.key;return;}

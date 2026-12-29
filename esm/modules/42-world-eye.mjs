@@ -66,7 +66,7 @@ export function initialize(){
   const owned=__captureESMFunction((__esmLocal1=(()=>{if(!actor)return actor;const id=W._Ba?._rJ?._O$?.ins?.actorId;
     return (id===actor||String(id??'')===actor)&&!W.__KVPV_UNIVERSAL_HALTED;})),"owned");
 
-  const groups={boss:['KVPV_BASIC10','KVPV_HITRUN_AUTO'],dungeons:['KVPV_DAILY_TRIAL','KVPV_RUNE_BOSS','KVPV_SUMMON_BOSS','KVPV_BEAST_ISLAND'],
+  const groups={boss:['KVPV_BASIC10'],dungeons:['KVPV_DAILY_TRIAL','KVPV_RUNE_BOSS','KVPV_SUMMON_BOSS','KVPV_BEAST_ISLAND'],
 
     bagSmeltCraft:['KVPV_BG_RESOURCES','KVPV_QUICK_USE','KVPV_CRAFT_LOW'],skillsCharacterPets:['KVPV_APPEARANCE_AUTO','KVPV_SKILL_REWARDS'],
 

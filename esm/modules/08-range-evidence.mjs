@@ -34,7 +34,7 @@
  *   [7] tick                 [8] status/statusImpl     [9] recoverFarRing/centreTapTick/stop
  *   [10] API KVPV_SKILL_PACKAGE_PLAYER
  */
-import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_COMBAT_METRICS as __getKVPV2,getKVPV_DESKTOP_CONTROL as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_RANGE281 as __getKVPV7,getKVPV_SKILL_PACING as __getKVPV9,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV10,getKVPV_TQ112 as __getKVPV11,getKVPV_TQ113 as __getKVPV12,getKVPV_TQ_BASIC_PROFILE as __getKVPV15,getKVPV_TQ_POSITION_ONLY as __getKVPV16,getKVPV_TQ_SCOPE as __getKVPV17,getKVPV_TQ_SINGLE_STRONGEST_TH as __getKVPV18,getKVPV_TRANSFORM10 as __getKVPV19,getKVPV_V1 as __getKVPV20} from '../api.mjs';
+import {getKVPV_ACCOUNT_POLICY as __getKVPV0,getKVPV_BASIC10 as __getKVPV1,getKVPV_COMBAT_METRICS as __getKVPV2,getKVPV_DESKTOP_CONTROL as __getKVPV3,getKVPV_FAR_SCOPE as __getKVPV4,getKVPV_MODE as __getKVPV6,getKVPV_RANGE281 as __getKVPV7,getKVPV_SKILL_PACING as __getKVPV9,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV10,getKVPV_TQ112 as __getKVPV11,getKVPV_TQ113 as __getKVPV12,getKVPV_TQ_BASIC_PROFILE as __getKVPV15,getKVPV_TQ_POSITION_ONLY as __getKVPV16,getKVPV_TQ_SCOPE as __getKVPV17,getKVPV_TQ_SINGLE_STRONGEST_TH as __getKVPV18,getKVPV_TRANSFORM10 as __getKVPV19,getKVPV_V1 as __getKVPV20} from '../api.mjs';
 
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV1} from "./00-far-scope.mjs";
 import {SKILL_CATALOG_META,SKILL_CATALOG_BASIC_IDS,SKILL_CATALOG_ACTIVE_IDS,
@@ -4181,7 +4181,7 @@ __esmLocal180=setTianQuanMpackExtras;
   }
   function bossRange(){const cfg=occRange(prop(role().c?.target,'occ'))||0;
 
-    const observed=num0((__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false))?.observedDangerRadius);return maxNum(cfg,observed);}
+    const observed=num0(null?.observedDangerRadius);return maxNum(cfg,observed);}
 __esmLocal181=bossRange;
 
 
@@ -4218,7 +4218,7 @@ __esmLocal182=outside;
     const nowMsV=nowMs();
     if(nowMsV===combatOwnerMemoAt)return combatOwnerMemo;
     combatOwnerMemo=tqDistanceOnly()?{running:true,phase:'FIGHT',owner:'TQ_DISTANCE_ONLY'}:
-      (__getKVPV5()?.statusLite?.()??__getKVPV5()?.status?.(false));
+      null;
     combatOwnerMemoAt=nowMsV;
     return combatOwnerMemo;
   }
@@ -5869,7 +5869,7 @@ __esmLocal266=bind;
         if(now-sincePhase>=stuckMs&&now>=Number(ST.ownerNextAt||0)){
           ST.ownerNextAt=now+5000;
           let recovered=null;
-          try{recovered=__getKVPV5()?.recoverPhase?.('cast_stall_'+phase.toLowerCase());}catch(_){}
+          try{recovered=undefined;}catch(_){}
           bump('stallRecoveries');
           ST.stallLast={at:now,reason:'hitrun_phase_stuck_'+phase,idleMs:now-sincePhase,
             silentStreak:dispatch.silentStreak,recovered:recovered?.ok===true};
@@ -5883,7 +5883,7 @@ __esmLocal266=bind;
       // policy stop and must not be restarted from here.
       const lr=strRaw(ST.lastReason||'');
       const off=startsStr(lr,'hitrun_')||lr==='trutien_hitrun_wait';
-      const owner=__getKVPV5();
+      const owner=null;
       if(off&&owner&&(owner.statusLite?.()??owner.status?.(false))?.running!==true&&isFn(owner.start)&&now>=numOf(ST.ownerNextAt||0)){
         try{
           owner.start();
@@ -7361,7 +7361,7 @@ __esmLocal398=recoverFarRing;
       restoreSpeedClips();
       moveAttack()?.endCenterTap?.('08-range-evidence');
 
-      if(ST.c && ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Release guarded far-skill hook');
+      if(ST.c && ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)undefined;
 
       unbind();unlisten();if(ownPositioning)r.m?.stop?.();ST.moveGoal=null;
       ST.centerTap.active=false;ST.centerTap.phase='idle';ST.centerTap.key=null;ST.centerTap.pos=null;ST.centerTap.probe=false;
@@ -7658,7 +7658,7 @@ __esmLocal357=setAfterTHWait;
 
     if(!ST.s&&!ST.c&&!ST.target&&!lenOf(ST.movement))return true;
 
-    if(ST.c&&ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)__getKVPV5()?.stop?.('Leave far-map hook ownership');
+    if(ST.c&&ST.c.obj?.combat?.__KVPV_GUARD_PARENT===ST.c.fn)undefined;
 
     unbind();unlisten();ST.moveGoal=null;
     ST.centerTap.active=false;ST.centerTap.phase='idle';ST.centerTap.key=null;ST.centerTap.pos=null;ST.centerTap.probe=false;return true;

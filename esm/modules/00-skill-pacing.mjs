@@ -469,9 +469,8 @@ function maMove(ctx,x,y){
   // forceClaim avoids the 250ms settle delay on the far-ring hard standoff
   // while still yielding to a live higher owner, a centre tap, or HitRun.
   const centreTap=maCenterTap();
-  const hitrun=centreTap?null:(window.KVPV_HITRUN1?.statusLite?.()??window.KVPV_HITRUN1?.status?.(false));
-  if(centreTap||(hitrun?.running===true&&hitrun?.phase!=='FIGHT')){
-    orbit.reason='yield_centre_tap_or_hitrun';return false;
+  if(centreTap){
+    orbit.reason='yield_centre_tap';return false;
   }
   const lane=window.KVPV?.core?.scene?.combat;
   if(lane?.forceClaim&&lane.forceClaim('00-skill-pacing-orbit',70,'movement')!==true){

@@ -13,7 +13,7 @@
  *   8. V111_COMBAT: status / stop / start
  *   9. KVPV_V111_COMBAT
  */
-import {getKVPV_DAILY as __getKVPV0,getKVPV_HITRUN1 as __getKVPV1,getKVPV_HITRUN_AUTO as __getKVPV2,getKVPV_LINHLUNG922 as __getKVPV3,getKVPV_V1 as __getKVPV4,getKVPV_V111_COMBAT as __getKVPV5,getKVPV_V11_STABLE as __getKVPV6} from '../api.mjs';
+import {getKVPV_DAILY as __getKVPV0,getKVPV_LINHLUNG922 as __getKVPV3,getKVPV_V1 as __getKVPV4,getKVPV_V111_COMBAT as __getKVPV5,getKVPV_V11_STABLE as __getKVPV6} from '../api.mjs';
 export function call_KVPV_V111_COMBAT_start(...args){const target=globalThis["KVPV_V111_COMBAT"];const fn=globalThis["KVPV_V111_COMBAT"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_V111_COMBAT.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_V111_COMBAT_stop(...args){const target=globalThis["KVPV_V111_COMBAT"];const fn=globalThis["KVPV_V111_COMBAT"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_V111_COMBAT.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_V111_COMBAT_scan(...args){const target=globalThis["KVPV_V111_COMBAT"];const fn=globalThis["KVPV_V111_COMBAT"]?.["scan"];if(typeof fn!=='function')throw Error("KVPV_V111_COMBAT.scan is not available");return Reflect.apply(fn,target,args);}
@@ -363,9 +363,9 @@ __esmLocal11=eventScan;
 
   function combatScan(t){
 
-    const hit=(__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false));
+    const hit=null;
 
-    const poll=(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false));
+    const poll=null;
 
     state.combat={running:hit?.running===true,phase:hit?.phase||'off',
 
@@ -377,7 +377,7 @@ __esmLocal11=eventScan;
 
        t-state.lastRepairAt<C.pollingRepairCooldownMs)return;
 
-    if(typeof __getKVPV2()?.repairPolling!=='function')return;
+    if(typeof null?.repairPolling!=='function')return;
 
     state.combat.repairEligible=true;
 
@@ -385,7 +385,6 @@ __esmLocal11=eventScan;
 
     state.lastRepairAt=t;
 
-    if(__getKVPV2()?.repairPolling?.()===true){state.repairs++;log('info','Repaired lost HitRun polling timer');}
 
   }
 __esmLocal18=combatScan;
@@ -667,7 +666,7 @@ __esmLocal36=note;
 
     S.scans++;
 
-    const hr=obtain(__captureESMFunction((__esmLocal39=(()=>(__getKVPV1()?.statusLite?.()??__getKVPV1()?.status?.(false)))),""));
+    const hr=obtain(__captureESMFunction((__esmLocal39=(()=>null)),""));
 
     S.combat={running:hr?.running===true,phase:hr?.phase||'off',
 
@@ -741,19 +740,19 @@ __esmLocal36=note;
 
        W.KVPV?.combat?.config?.autoArm!==false && !S.combat.running){
 
-      const poll=obtain(__captureESMFunction((__esmLocal41=(()=>(__getKVPV2()?.statusLite?.()??__getKVPV2()?.status?.(false)))),""));
+      const poll=obtain(__captureESMFunction((__esmLocal41=(()=>null)),""));
 
       if(poll?.enabled===true && poll?.timerActive===true &&
 
          ['waiting-for-boss','scene-busy'].includes(poll.lastMode) &&
 
-         typeof __getKVPV2().scan==='function'){
+         false){
 
         S.tower.bossScans++;
 
         S.lastBossScanAt=at();
 
-        obtain(__captureESMFunction((__esmLocal42=(()=>__getKVPV2()?.scan?.())),""));
+        obtain(__captureESMFunction((__esmLocal42=(()=>undefined)),""));
 
       }
 

@@ -12,7 +12,7 @@
  *   7. status / start / stop
  *   8. api công khai
  */
-import {getKVPV_HITRUN1 as __getKVPV0,getKVPV_MODE as __getKVPV1,getKVPV_V1 as __getKVPV2,getKVPV_V127_BASIC as __getKVPV3} from '../api.mjs';
+import {getKVPV_MODE as __getKVPV1,getKVPV_V1 as __getKVPV2,getKVPV_V127_BASIC as __getKVPV3} from '../api.mjs';
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -101,7 +101,7 @@ export function initialize(){
 
     Mov=W._d?._Yct?._zet;
 
-  if(!actorId||!Comp||!Sel||!Mov||!__getKVPV0()?.status){
+  if(!actorId||!Comp||!Sel||!Mov||!null?.status){
 
     console?.warn?.(TAG,'Chưa sẵn sàng trong game-frame');return;
 
@@ -366,7 +366,7 @@ __esmLocal20=attachTarget;
 
       }
 
-      const hr=(__getKVPV0()?.statusLite?.()??__getKVPV0()?.status?.(false));
+      const hr=null;
 
       if(!hr?.running||hr.phase!=='FIGHT'){
 

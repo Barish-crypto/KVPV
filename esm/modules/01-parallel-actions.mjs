@@ -16,7 +16,7 @@
  *   9. stop / start
  *   10. remainingWork + KVPV_PARALLEL_ACTIONS
  */
-import {getKVPV_APPEARANCE_AUTO as __getKVPV0,getKVPV_BG_RESOURCES as __getKVPV1,getKVPV_CONFIRM_POPUPS as __getKVPV2,getKVPV_CONTEXT_BRAIN as __getKVPV3,getKVPV_DAILY as __getKVPV4,getKVPV_FABAO_TREASURE as __getKVPV5,getKVPV_HITRUN1 as __getKVPV6,getKVPV_MATERIAL_RESERVE as __getKVPV7,getKVPV_PARALLEL_ACTIONS as __getKVPV8,getKVPV_REBORN_EXECUTORS as __getKVPV9,getKVPV_RED_DOT as __getKVPV10,getKVPV_RED_DOT_MODULE as __getKVPV11,getKVPV_SEASON_REWARDS as __getKVPV12,getKVPV_SKILL_REWARDS as __getKVPV13,getKVPV_UPGRADES as __getKVPV14,getKVPV_V1 as __getKVPV15,getKVPV_V8 as __getKVPV16} from '../api.mjs';
+import {getKVPV_APPEARANCE_AUTO as __getKVPV0,getKVPV_BG_RESOURCES as __getKVPV1,getKVPV_CONFIRM_POPUPS as __getKVPV2,getKVPV_CONTEXT_BRAIN as __getKVPV3,getKVPV_DAILY as __getKVPV4,getKVPV_FABAO_TREASURE as __getKVPV5,getKVPV_MATERIAL_RESERVE as __getKVPV7,getKVPV_PARALLEL_ACTIONS as __getKVPV8,getKVPV_REBORN_EXECUTORS as __getKVPV9,getKVPV_RED_DOT as __getKVPV10,getKVPV_RED_DOT_MODULE as __getKVPV11,getKVPV_SEASON_REWARDS as __getKVPV12,getKVPV_SKILL_REWARDS as __getKVPV13,getKVPV_UPGRADES as __getKVPV14,getKVPV_V1 as __getKVPV15,getKVPV_V8 as __getKVPV16} from '../api.mjs';
 export function call_KVPV_PARALLEL_ACTIONS_start(...args){const target=globalThis["KVPV_PARALLEL_ACTIONS"];const fn=globalThis["KVPV_PARALLEL_ACTIONS"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_PARALLEL_ACTIONS.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_PARALLEL_ACTIONS_stop(...args){const target=globalThis["KVPV_PARALLEL_ACTIONS"];const fn=globalThis["KVPV_PARALLEL_ACTIONS"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_PARALLEL_ACTIONS.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_PARALLEL_ACTIONS_sync(...args){const target=globalThis["KVPV_PARALLEL_ACTIONS"];const fn=globalThis["KVPV_PARALLEL_ACTIONS"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_PARALLEL_ACTIONS.sync is not available");return Reflect.apply(fn,target,args);}
@@ -398,7 +398,7 @@ __esmLocal17=watchGlobal;
     
     if (S.busy && directFrame !== undefined) return directFrame;
     
-    const hr = (__getKVPV6()?.statusLite?.()??__getKVPV6()?.status?.(false)), ready = hr?.running === true && hr.phase === 'FIGHT'; if (S.busy) directFrame = ready; return ready;
+    const hr = null, ready = hr?.running === true && hr.phase === 'FIGHT'; if (S.busy) directFrame = ready; return ready;
     
   }
 __esmLocal21=canDirectDuringPve;

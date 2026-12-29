@@ -14,7 +14,7 @@
  *   6. invitedList
  *   7. stop / remainingWork + KVPV_BOSS_TEAM
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_GUILD_BOSS as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_MODE as __getKVPV6,getKVPV_TEAM_COORDINATOR as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_ENTRY_POLICY as __getKVPV2,getKVPV_EVENT_PRIORITY as __getKVPV3,getKVPV_GUILD_BOSS as __getKVPV4,getKVPV_MODE as __getKVPV6,getKVPV_TEAM_COORDINATOR as __getKVPV7,getKVPV_V1 as __getKVPV8} from '../api.mjs';
 export function call_KVPV_BOSS_TEAM_sync(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["sync"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BOSS_TEAM_stop(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["stop"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_BOSS_TEAM_ownsBossTeams(...args){const target=globalThis["KVPV_BOSS_TEAM"],fn=target?.["ownsBossTeams"];if(typeof fn!=='function')throw Error("KVPV_BOSS_TEAM.ownsBossTeams is not available");return Reflect.apply(fn,target,args);}
@@ -185,8 +185,7 @@ __esmLocal11=eligible;
 
   if(st)W.KVPV_STAGE_AUTO?.request?.(st,'47-boss-team',false,{priority:80,ttlMs:180000});
 
-  const hitrun=__getKVPV5();
-  if((hitrun?.statusLite?.()??hitrun?.status?.(false))?.running||(savedNow?autoMaintain:(mode?.statusLite?.()??mode?.status?.(false))?.autoMaintain))mode?.stop?.('priority_private_boss_invitation');
+  if((savedNow?autoMaintain:(mode?.statusLite?.()??mode?.status?.(false))?.autoMaintain))mode?.stop?.('priority_private_boss_invitation');
   return true;
  }
 __esmLocal12=hold;

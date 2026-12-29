@@ -12,7 +12,7 @@
  *   4. sync + remainingWork
  *   5. stop / start + KVPV_QUEST_PRIORITY
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_HITRUN1 as __getKVPV5,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_REBORN_GOALS as __getKVPV7,getKVPV_RED_DOT_MODULE as __getKVPV8,getKVPV_TIENVI_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11,getKVPV_V866 as __getKVPV12} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_EVENT_PRIORITY as __getKVPV4,getKVPV_QUEST_PRIORITY as __getKVPV6,getKVPV_REBORN_GOALS as __getKVPV7,getKVPV_RED_DOT_MODULE as __getKVPV8,getKVPV_TIENVI_GOALS as __getKVPV9,getKVPV_UPGRADES as __getKVPV10,getKVPV_V1 as __getKVPV11,getKVPV_V866 as __getKVPV12} from '../api.mjs';
 export function call_KVPV_QUEST_PRIORITY_start(...args){const target=globalThis["KVPV_QUEST_PRIORITY"];const fn=globalThis["KVPV_QUEST_PRIORITY"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_QUEST_PRIORITY.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_QUEST_PRIORITY_stop(...args){const target=globalThis["KVPV_QUEST_PRIORITY"];const fn=globalThis["KVPV_QUEST_PRIORITY"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_QUEST_PRIORITY.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_QUEST_PRIORITY_sync(...args){const target=globalThis["KVPV_QUEST_PRIORITY"];const fn=globalThis["KVPV_QUEST_PRIORITY"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_QUEST_PRIORITY.sync is not available");return Reflect.apply(fn,target,args);}
@@ -201,12 +201,12 @@ __esmLocal8=restore;
 
   const EXP_MATCH_RE=/Da gui EXP MATCH/;
   function safe(){const d=__getKVPV2()?.quickState?.(),scene=W._Ba?._$a,team=W._Ba?._cm?._q3t?.ins;
-    const v866=__getKVPV12(),hitrun=__getKVPV5();
+    const v866=__getKVPV12();
     const director=v866?.statusLite?.()??v866?.status?.(false);
     return scene?.SceneUtil?.isCommonScene===true&&scene?._yo?.ins?.isInMission!==true&&
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&d?.running===true&&(d.job==='rảnh'||d.job==='ranh')&&
       !(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner&&!__getKVPV10()?.busy?.()&&
-      !(hitrun?.statusLite?.()??hitrun?.status?.(false))?.running&&!team?.getHasTeams?.()&&!(Number(team?.roomId)>0)&&
+      !team?.getHasTeams?.()&&!(Number(team?.roomId)>0)&&
       !EXP_MATCH_RE.test(String(director?.soloIdleReason||''));
   }
 __esmLocal9=safe;

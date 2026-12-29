@@ -29,7 +29,7 @@
  *   11. status / stop / sync / start
  *   12. KVPV_DAILY_TRIAL
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY_CLOCK as __getKVPV3,getKVPV_DAILY_TRIAL as __getKVPV4,getKVPV_ENTRY_POLICY as __getKVPV5,getKVPV_EQUIPMENT_TREASURE as __getKVPV6,getKVPV_EVENT_PRIORITY as __getKVPV7,getKVPV_FAR_SCOPE as __getKVPV8,getKVPV_HITRUN1 as __getKVPV9,getKVPV_PROGRESS_PLANNER as __getKVPV10,getKVPV_RED_DOT_MODULE as __getKVPV12,getKVPV_SPENDING_POLICY as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_CONFIRM_POPUPS as __getKVPV1,getKVPV_DAILY_CLOCK as __getKVPV3,getKVPV_DAILY_TRIAL as __getKVPV4,getKVPV_ENTRY_POLICY as __getKVPV5,getKVPV_EQUIPMENT_TREASURE as __getKVPV6,getKVPV_EVENT_PRIORITY as __getKVPV7,getKVPV_FAR_SCOPE as __getKVPV8,getKVPV_PROGRESS_PLANNER as __getKVPV10,getKVPV_RED_DOT_MODULE as __getKVPV12,getKVPV_SPENDING_POLICY as __getKVPV13,getKVPV_V1 as __getKVPV14} from '../api.mjs';
 export function call_KVPV_DAILY_TRIAL_start(...args){const target=globalThis["KVPV_DAILY_TRIAL"];const fn=globalThis["KVPV_DAILY_TRIAL"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_DAILY_TRIAL.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_DAILY_TRIAL_stop(...args){const target=globalThis["KVPV_DAILY_TRIAL"];const fn=globalThis["KVPV_DAILY_TRIAL"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_DAILY_TRIAL.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_DAILY_TRIAL_status(...args){const target=globalThis["KVPV_DAILY_TRIAL"];const fn=globalThis["KVPV_DAILY_TRIAL"]?.["status"];if(typeof fn!=='function')throw Error("KVPV_DAILY_TRIAL.status is not available");return Reflect.apply(fn,target,args);}
@@ -371,7 +371,7 @@ __esmLocal17=renew;
 
   function busy(){
 
-    if((__getKVPV9()?.statusLite?.()??__getKVPV9()?.status?.(false))?.running)return 'boss_running';
+    if(null?.running)return 'boss_running';
 
     if(__getKVPV8()?.inside?.()===true)return 'far_map_running';
 

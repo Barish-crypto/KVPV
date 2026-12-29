@@ -4,7 +4,7 @@
  * Nâng nhanh theo chấm đỏ 14 đã chuyển sang runFaBaoQuick trong 01-red-dot-module.js, RPC TXio [0].
  * File này không được gửi trùng với handler chấm đỏ. Không mua mảnh.
  */
-import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_FABAO_FAST as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_MATERIAL_RESERVE as __getKVPV4,getKVPV_UPGRADES as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
+import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_FABAO_FAST as __getKVPV2,getKVPV_MATERIAL_RESERVE as __getKVPV4,getKVPV_UPGRADES as __getKVPV5,getKVPV_V1 as __getKVPV6} from '../api.mjs';
 export function call_KVPV_FABAO_FAST_start(...args){const target=globalThis["KVPV_FABAO_FAST"];const fn=globalThis["KVPV_FABAO_FAST"]?.["start"];if(typeof fn!=='function')throw Error("KVPV_FABAO_FAST.start is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FABAO_FAST_stop(...args){const target=globalThis["KVPV_FABAO_FAST"];const fn=globalThis["KVPV_FABAO_FAST"]?.["stop"];if(typeof fn!=='function')throw Error("KVPV_FABAO_FAST.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_FABAO_FAST_sync(...args){const target=globalThis["KVPV_FABAO_FAST"];const fn=globalThis["KVPV_FABAO_FAST"]?.["sync"];if(typeof fn!=='function')throw Error("KVPV_FABAO_FAST.sync is not available");return Reflect.apply(fn,target,args);}
@@ -134,7 +134,7 @@ __esmLocal7=closeOwnPanel;
 
       W._Ba?._rJ?._O$?.ins?.isDead!==true&&(!q?.job||['rảnh','ranh'].includes(q.job))&&!lease?.owner&&
 
-      !(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false))?.running&&!__getKVPV5()?.busy?.();
+      !null?.running&&!__getKVPV5()?.busy?.();
 
   }
 __esmLocal8=idle;

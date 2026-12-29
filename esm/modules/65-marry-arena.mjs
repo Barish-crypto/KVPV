@@ -10,7 +10,7 @@
  *   4. stop + hàm phụ (beatableCount, segAwardsClaimable, countdownSec)
  *   5. KVPV_MARRY_ARENA
  */
-import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_MARRY_ARENA as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
+import {getKVPV_CONFIRM_POPUPS as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_EVENT_PRIORITY as __getKVPV2,getKVPV_MARRY_ARENA as __getKVPV4,getKVPV_V1 as __getKVPV5} from '../api.mjs';
 export function call_KVPV_MARRY_ARENA_sync(...args){const target=globalThis["KVPV_MARRY_ARENA"];const fn=target?.["sync"];if(typeof fn!=='function')throw Error("KVPV_MARRY_ARENA.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MARRY_ARENA_stop(...args){const target=globalThis["KVPV_MARRY_ARENA"];const fn=target?.["stop"];if(typeof fn!=='function')throw Error("KVPV_MARRY_ARENA.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_MARRY_ARENA_status(...args){const target=globalThis["KVPV_MARRY_ARENA"];const fn=target?.["status"];if(typeof fn!=='function')throw Error("KVPV_MARRY_ARENA.status is not available");return Reflect.apply(fn,target,args);}
@@ -97,7 +97,7 @@ function safe(now=Date.now()){const b=W._Ba;
  const scene=W.KVPV?.core?.scene;
  if((scene?.statusLite?.()??scene?.status?.())?.owner)return false;
  if(b?._cm?._q3t?.ins?.getHasTeams?.())return false;
- const hit=__getKVPV3();
+ const hit=null;
  return !((hit?.statusLite?.()??hit?.status?.(false))?.running)&&__getKVPV0()?.beforeTask?.()!==true;}
 __esmLocal6=safe;
 

@@ -14,7 +14,7 @@
  *   7. stop / observe / receive
  *   8. remainingWork + KVPV_TEAM_COORDINATOR
  */
-import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_CLOCK as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_HITRUN1 as __getKVPV4,getKVPV_RED_DOT as __getKVPV5,getKVPV_TEAM_COORDINATOR as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
+import {getKVPV_BOSS_TEAM as __getKVPV0,getKVPV_DAILY as __getKVPV1,getKVPV_DAILY_CLOCK as __getKVPV2,getKVPV_ENTRY_POLICY as __getKVPV3,getKVPV_RED_DOT as __getKVPV5,getKVPV_TEAM_COORDINATOR as __getKVPV6,getKVPV_V1 as __getKVPV7} from '../api.mjs';
 export function call_KVPV_TEAM_COORDINATOR_sync(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["sync"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.sync is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TEAM_COORDINATOR_stop(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["stop"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.stop is not available");return Reflect.apply(fn,target,args);}
 export function call_KVPV_TEAM_COORDINATOR_receive(...args){const target=globalThis["KVPV_TEAM_COORDINATOR"];const fn=target?.["receive"];if(typeof fn!=='function')throw Error("KVPV_TEAM_COORDINATOR.receive is not available");return Reflect.apply(fn,target,args);}
@@ -237,7 +237,7 @@ __esmLocal11=quota;
   if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return 'user_using_ui';
   if(q){const job=String(q.job||'');if(job!=='rảnh'&&job!=='ranh')return 'daily_job_'+String(q.job||'unknown');}
   const owner=(W.KVPV?.core?.scene?.statusLite?.()??W.KVPV?.core?.scene?.status?.())?.owner;if(owner)return 'scene_owned_'+String(owner);
-  if((__getKVPV4()?.statusLite?.()??__getKVPV4()?.status?.(false))?.running)return 'combat_controller_running';
+  if(null?.running)return 'combat_controller_running';
   return 'idle';}
 __esmLocal12=idleReason;
 
