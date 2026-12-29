@@ -552,10 +552,12 @@ __esmLocal7=syncTowerBoss;
     const target=me?.getComponent?.(W._d?._Yct?._Het)?.target;
 
     // Same target-generation rule for Thiên Quan: a new wave/curLv must not
-    // inherit the previous wave's native selection.
+    // inherit the previous wave's native selection. Key it by the WAVE
+    // generation only: including target id/occ force-stopped HitRun and
+    // re-selected on every transient target flicker inside one wave.
     const curLv=strRaw(tqCurLv()??''),targetId=strRaw(target?.property?.get?.('id')??target?.id??'');
     const generationKey=scope.kind+'/'+strRaw(scope.current??'')+'/'+curLv+
-      '/'+strRaw(target?.property?.get?.('occ')??'')+'/'+targetId;
+      '/'+strRaw(tqCurWare()??'');
     if(reacquireFarTarget(scope,target,'wave_changed',{force:true,forceKey:generationKey}))return;
     if(reacquireFarTarget(scope,target,'tian_quan'))return;
     if(!__callKVPV4(target))return;
@@ -763,7 +765,9 @@ __esmLocal10=watchMap;
     // live monster from the prior wave correctly falls through to native re-selection.
     if(!force&&__callKVPV1(target))return false;
     const now=nowMs();
-    if(now-lastFarTargetSearchAt<250)return false;
+    // TQ re-select is throttled to ~1.2s: 250ms thrash re-picked a mob/boss
+    // several times a second during a wave and dropped the boss cast.
+    if(now-lastFarTargetSearchAt<(kindStr==='THIEN'+'_QUAN'?1200:250))return false;
     if(actorDead()||now<userUiUntil())return false;
     const user=combatIns();
     if(!isFn(user?.selectTar))return false;
@@ -890,7 +894,11 @@ __esmLocal10=watchMap;
     else if(monsters){for(const k in monsters){alive=1;break;}}
     const needed=tqNeededWare(model?.curLv);
     const ware=numOf(model?.curWare);
-    const stageComplete=alive===0&&isFiniteNum(needed)&&needed>0&&isFiniteNum(ware)&&ware>=needed;
+    // Recent real cast proves the fight is progressing: an empty monster list
+    // between waves is a spawn gap, never a finished stage. Without this a
+    // 5s empty gap on 299x (curWare 3/3) auto-exited mid-fight.
+    const castRecent=lastFarCastAt>0&&now-lastFarCastAt<noBossMs;
+    const stageComplete=alive===0&&!castRecent&&isFiniteNum(needed)&&needed>0&&isFiniteNum(ware)&&ware>=needed;
     // Start the complete-and-empty clock only when both hold at the same read,
     // and drop it as soon as either does not. A finished stage can never spawn
     // again, so the short dwell is enough; a wave that has not spawned yet is
@@ -930,8 +938,7 @@ __esmLocal10=watchMap;
     // target flicker even with live monsters and recent casts, so the
     // blind clock expired mid-fight. Blind exit is only for no monsters
     // or genuinely stale casting.
-    const castRecent=lastFarCastAt>0&&now-lastFarCastAt<noBossMs;
-    const blind=(obs.targetOk!==true&&alive===0&&!castRecent)||(!bossProof&&alive===0);
+    const blind=alive===0&&!castRecent&&(obs.targetOk!==true||!bossProof);
     const castChanged=isFiniteNum(numOf(obs.casts))&&numOf(obs.casts)!==lastFarCastCount;
     // Never exit a live TQ wave on no-cast alone: 08's cast-stall watchdog
     // re-arms the caster; auto-exiting here throws away a stage mid-fight
@@ -1228,10 +1235,18 @@ __esmLocal10=watchMap;
       const selKey=strRaw(scope.kind)+'/'+strRaw(scope.current??'')+'/'+strRaw(scope.floor??'')+
         '/'+strRaw(tqCurWare()??'')+'/'+selTarget;
       if(!target||selKey!==farSelectKey){farSelectKey=selKey;farSelectCount=0;}
-      if(farSelectCount<FAR_SELECT_MAX_PER_STAGE){
-        farSelectCount++;
-        const key=selKey+'/'+farSelectCount;
-        if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:true,forceKey:key}))pushTo(actions,'target_select');
+      // A vanished target is re-acquired softly (no HitRun stop, 2s throttle,
+      // no 3-per-stage budget spend); a present-but-ineligible target keeps the
+      // bounded forced re-select. The old forced path on a null target capped
+      // out at 3 and left the actor target-less until the auto-exit fired.
+      const noTarget=!target;
+      const canSelect=noTarget
+        ? (now-lastFarTargetSearchAt>=2000)
+        : (farSelectCount<FAR_SELECT_MAX_PER_STAGE);
+      if(canSelect){
+        if(!noTarget)farSelectCount++;
+        const key=selKey+'/'+(noTarget?('t'+Math.floor(now/2000)):farSelectCount);
+        if(reacquireFarTarget(scope,target,'watchdog_'+reason,{force:!noTarget,forceKey:key}))pushTo(actions,'target_select');
       }else{
         lastFarExitReason='target_select_cap';
         pushTo(actions,'target_select_cap');
@@ -1258,6 +1273,7 @@ __esmLocal10=watchMap;
     }
 
     if(targetOk){
+      farSelectCount=0;
       const hr=hitrunStatus();
       if(!tqNoHeal()&&!(hr?.running===true&&hr.phase==='FIGHT')){
         // A stopped HitRun keeps its old bossId. Starting again without
