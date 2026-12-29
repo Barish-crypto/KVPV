@@ -190,7 +190,15 @@ export function initialize(){
       ((mission&&(entryTransitioned||waveInStage)&&
         ((type===35&&sceneNow===35&&!commonScene)||
           (stageCycle&&(type===0||type===35||type===135))))||
-       (entryTransitioned&&stageCycle&&expected>0&&entry===expected));
+       (entryTransitioned&&stageCycle&&expected>0&&entry===expected)||
+       // 2026-12-29 live 2999/t35 [common]: the native mission flag drops
+       // between TQ waves while the client calls the stage-cycle map common.
+       // Our own pending entry press + a consumed stack (wave<needed) on a
+       // stage-cycle map is in-stage evidence on its own; requiring mission
+       // there kept the actor on the common-map chase at ~82-109 (áp sát)
+       // while the TQ stage was still live.
+       (stageCycle&&waveInStage&&(type===0||type===35||type===135)&&
+        (entryTransitioned||entry===current||(expected>0&&entry===expected))));
     // Live 2026-12-26 07:32 lava boss map and 07:34 tower stage
     // 10103 both read inside TQ. A stage-boss occ template is reused
     // by generic bosses/stages, so mission+occ alone -- even type-35
@@ -215,15 +223,23 @@ export function initialize(){
     // apply, and the pending window bounds it in time.
     const entryOk=entryAgrees||(entryProvenance&&(stageCycle||(expected>0&&entry===expected)));
     if(entryOk&&(missionStageBoss||entryProvenance))confirmedMap=current;
-    const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||briefNativeGap;
+    // A stage-cycle map confirmed by a real TQ proof keeps its inside latch
+    // while the native mission flag flickers off between waves (same map,
+    // same entry state); any real map change clears confirmedMap above.
+    const confirmedStage=confirmedMap===current&&stageCycle&&
+      (type===0||type===35||type===135)&&
+      (entryAgrees||(expected>0&&entry===expected));
+    const entryOkFinal=entryOk||confirmedStage;
+    const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||confirmedStage||briefNativeGap;
     const stageCfgMap=expected>0&&current===expected&&!commonScene&&
       (waveInStage||entryProvenance);
-    const proof=!entryOk?null:missionStageBoss?'stage_boss':
+    const proof=!entryOkFinal?null:missionStageBoss?'stage_boss':
       entryProvenance?'entry_press':
       (mission&&confirmedMap===current)?'confirmed_map':
+      confirmedStage?'confirmed_map':
       briefNativeGap?'native_gap':
       stageCfgMap?'stage_cfg_map':null;
-    const proven=Number.isFinite(current)&&current>0&&entryOk&&
+    const proven=Number.isFinite(current)&&current>0&&entryOkFinal&&
       (nativeStage||entryProvenance||stageCfgMap);
 
     const stamp=Date.now();

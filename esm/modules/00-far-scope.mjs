@@ -368,10 +368,14 @@ __esmLocal5=truTien;
     // 07:01 the Vua Server generic boss map still read "inside Thien
     // Quan": mission alone or a boss-occ match alone on a common map is
     // not TQ proof. A common map counts as TQ only with mission AND
-    // stage boss together, or entry_press provenance.
+    // stage boss together, entry_press provenance, or a confirmed_map
+    // latch on a 2990-2999 stage-cycle map (mission flickers off between
+    // TQ waves while the client calls the stage map common).
+    const tqProofCurrent=Number(st?.current);
+    const stageConfirmed=st?.proof==='confirmed_map'&&tqProofCurrent>=2990&&tqProofCurrent<=2999;
     const defaultCommonStage=common&&
       !(st?.mission===true&&st?.stageBossMatches===true)&&
-      st?.proof!=='entry_press';
+      st?.proof!=='entry_press'&&!stageConfirmed;
     if(st?.inside&&!defaultCommonStage)return {...st,inside:true,kind:STAGE_KIND};
     const ex=common?null:expedition(ctx);
     if(ex?.inside)return {...ex,kind:'EXPEDITION'};
