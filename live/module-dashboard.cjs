@@ -35,7 +35,6 @@ const PRESETS = Object.freeze({
     '09-range-keeper310.js',
     '84-basic310-universal.js',
     '62-resume-stage.js',
-    '07-hitrun-compat.js',
     '09-combat-engine.js',
     '50-companion-combat.js',
     '13-transform-skills.js',

@@ -247,9 +247,6 @@ return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaus
     if(blocked)return;
     const key=kind+'/'+String(scope?.current??'')+'/'+String(scope?.floor??'');
     if(key===lastAutoScope&&Date.now()-lastAutoAt<2000){lastAutoBlocked='same_scope';return;}
-    const towerActive=(W.KVPV_LINHLUNG922?.statusLite?.()??W.KVPV_LINHLUNG922?.status?.(false))?.active===true;
-    const mode=String((W.KVPV_MODE?.statusLite?.()??W.KVPV_MODE?.status?.(false))?.mode??'OFF');
-    if(towerActive&&mode!=='OFF'){lastAutoBlocked='tower_active';return;}
     if(Date.now()-lastAutoAt<500){lastAutoBlocked='auto_cooldown';return;}
     lastAutoScope=key;lastAutoAt=Date.now();lastAutoBlocked='';
     try{W.KVPV_LINHLUNG_TH.start();}catch(e){lastAutoBlocked='start_error';}

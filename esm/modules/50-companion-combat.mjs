@@ -1868,7 +1868,7 @@ __esmLocal24=stop;
   }
   function packageDrift(P=effectivePackage()){
     const cc=driftSnapshot(),th=(W.KVPV_SKILL_PACKAGE_PLAYER?.statusLite?.()??W.KVPV_SKILL_PACKAGE_PLAYER?.status?.(false))??null,far=W.KVPV_FAR_SCOPE?.status?.()??null;
-    const maThanDrift=()=>{const s=W.KVPV_TQ_MA_THAN?.status?.();return s?s.enabled!==P.maThan.enabled:false;};
+    const maThanDrift=()=>false;
     // TRANSFORM10.status() builds matchedSkills(), skillCoordinators() and a
     // native transformed() probe: measured 1.125 ms per call, the single most
     // expensive item inside drift. The package only needs the boolean, and the
@@ -1971,8 +1971,6 @@ __esmLocal24=stop;
     // Re-arm the two auto-owners even when every other field is clean. They
     // keep their own gating: start() only re-arms a stopped module, never casts
     // Transforming() and never bypasses the native rage/target/cooldown rules.
-    if(P.maThan.enabled)W.KVPV_TQ_MA_THAN?.start?.();
-    else W.KVPV_TQ_MA_THAN?.stop?.('skill_package_disabled');
     if(P.transform.enabled)W.KVPV_TRANSFORM10?.start?.();
     else W.KVPV_TRANSFORM10?.stop?.();
     // Restore the tower Tuyệt Học gate on every apply, even when companion
@@ -2099,7 +2097,7 @@ __esmLocal24=stop;
       nativeCooldown:W.KVPV_NATIVE_COOLDOWN?.status?.()??null,
       animation:W.KVPV_COMBAT_VISUAL?.status?.()??null,
       damageFirst:W.KVPV_DAMAGE_FIRST?.status?.()??null,
-      maThan:W.KVPV_TQ_MA_THAN?.status?.(false)??null,
+      maThan:null,
       transform:(W.KVPV_TRANSFORM10?.statusLite?.()??W.KVPV_TRANSFORM10?.status?.(false))??null,
     }};
   }

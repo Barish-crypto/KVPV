@@ -1584,17 +1584,6 @@ export function initialize(){
       // excuse drops for up to 10 minutes of panel reading.
       const manual=lastTrusted&&nowMs>=lastTrusted&&nowMs-lastTrusted<8000;
       let dragon=false;
-      if(key==='ingot'&&drop===200){
-        try{const d=W.KVPV_DRAGON_BOAT?.status?.();
-          dragon=d?.role==='clone'&&(d?.entered===true||d?.inMission===true);
-        }catch(_){}
-        if(dragon){
-          const day=new Date(nowMs+7*3600000).toISOString().slice(0,10);
-          if(spendState.cheerAllowedDay!==day){spendState.cheerAllowedDay=day;spendState.cheerAllowed=0;}
-          if(spendState.cheerAllowed+drop>2000)dragon=false;
-          else spendState.cheerAllowed+=drop;
-        }
-      }
       // Authorized daily-trial sweep: exact-cost token armed by the
       // swpCpy wrapper / 20-daily-trial before sending. Any other KNB
       // drop (wrong amount, expired, other currency) still halts.

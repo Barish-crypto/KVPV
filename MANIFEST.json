@@ -1,12 +1,12 @@
 {
   "version": "1.0.0",
-  "buildId": "42a588c03848",
+  "buildId": "60ffc17f5c32",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "9dd0f352b2cfc2699161418cc22ac273d0188488a99de7e37bfb9a410b3b7b07",
+  "sha256": "e076805864b5ea8f9e68c735ef228333f37a110eceb0d384dfd338f4ddfa8782",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "c5c6d6be6f69",
-    "sha256": "d3d692c55dcf79e0dd5c991532c558beb8686e6118b2f87212ce809daeeda314"
+    "buildId": "014157deef99",
+    "sha256": "c0cdd89e65abfc84d530a4c160375a6770cc2521f856eec499999e65a754b3f7"
   },
   "rustCore": {
     "abi": 1,
@@ -37,7 +37,6 @@
     "03-timeline.js",
     "05-event-manager.js",
     "06-range.js",
-    "07-hitrun-compat.js",
     "07-tuyet-hoc.js",
     "08-range-evidence.js",
     "09-boss-unified.js",
@@ -231,7 +230,6 @@
     "62-resume-stage.js",
     "99-z-pb-boss-daily.js",
     "07-tuyet-hoc.js",
-    "07-hitrun-compat.js",
     "09-modes.js",
     "09-combat-engine.js",
     "09-range-keeper310.js",

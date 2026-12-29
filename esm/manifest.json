@@ -61,7 +61,6 @@
     "62-resume-stage.js",
     "99-z-pb-boss-daily.js",
     "07-tuyet-hoc.js",
-    "07-hitrun-compat.js",
     "09-modes.js",
     "09-combat-engine.js",
     "09-range-keeper310.js",
@@ -10137,82 +10136,6 @@
           "kind": "method",
           "line": 234,
           "column": 10
-        }
-      ],
-      "unsupportedFunctions": []
-    },
-    {
-      "name": "07-hitrun-compat.js",
-      "module": "./modules/07-hitrun-compat.mjs",
-      "apis": [
-        "KVPV_HITRUN1",
-        "KVPV_HITRUN_AUTO"
-      ],
-      "functions": [
-        "call_KVPV_HITRUN1_start",
-        "call_KVPV_HITRUN1_stop",
-        "call_KVPV_HITRUN1_status",
-        "call_KVPV_HITRUN_AUTO_rearm",
-        "call_KVPV_HITRUN_AUTO_status",
-        "call_KVPV_HITRUN_AUTO_stop",
-        "call_KVPV_HITRUN_AUTO_repairPolling"
-      ],
-      "localFunctions": [
-        {
-          "name": "anonymous_5_1",
-          "binding": "__esmLocal0",
-          "exported": "local_anonymous_5_1_0",
-          "kind": "arrow",
-          "line": 5,
-          "column": 1
-        },
-        {
-          "name": "own",
-          "binding": "__esmLocal1",
-          "exported": "local_own_1",
-          "kind": "arrow",
-          "line": 11,
-          "column": 10
-        },
-        {
-          "name": "status",
-          "binding": "__esmLocal3",
-          "exported": "local_status_3",
-          "kind": "declaration",
-          "line": 17,
-          "column": 0
-        },
-        {
-          "name": "start",
-          "binding": "__esmLocal4",
-          "exported": "local_start_4",
-          "kind": "declaration",
-          "line": 22,
-          "column": 0
-        },
-        {
-          "name": "stop",
-          "binding": "__esmLocal5",
-          "exported": "local_stop_5",
-          "kind": "declaration",
-          "line": 26,
-          "column": 0
-        },
-        {
-          "name": "rearm",
-          "binding": "__esmLocal6",
-          "exported": "local_rearm_6",
-          "kind": "declaration",
-          "line": 27,
-          "column": 0
-        },
-        {
-          "name": "autoStatus",
-          "binding": "__esmLocal7",
-          "exported": "local_autoStatus_7",
-          "kind": "declaration",
-          "line": 28,
-          "column": 0
         }
       ],
       "unsupportedFunctions": []

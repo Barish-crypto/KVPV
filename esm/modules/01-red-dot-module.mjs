@@ -2654,7 +2654,7 @@ export function initialize() {
 
     function disableLegacyExpeditionTaskPlugins() {
       const T = S.expedition, v = __getKVPV15();
-      if (T.legacyDisabled || !W.KVPV_V81) return;
+      if (T.legacyDisabled) return;
       if (typeof v?.toggle !== 'function') { T.reason = 'waiting_legacy_plugin_api'; return; }
       try {
         v.toggle('dailyExpedition', false);

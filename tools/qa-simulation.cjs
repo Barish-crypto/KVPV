@@ -15,10 +15,6 @@ const { makeHarness } = require('./runtime-console.cjs');
 
 const NO_TOUCH_MAPS = new Set([2301, 2311, 2321, 2331, 2721, 2081, 2071]);
 const KNOWN_PENDING = {
-  '07-hitrun-compat.js': {
-    owner: 'lane1-combat+lane9-infra',
-    reason: 'standby chờ boss (KVPV_HITRUN1 OFF) bị desktop schema coi là chưa start; KVPV_HITRUN_AUTO vẫn enabled+timerActive'
-  },
   '62-resume-stage.js': {
     owner: 'lane7-event/lane3-daily+lane9-infra',
     reason: 'quest-first deferred (quest_first_unknown_remaining_work) bị desktop coi là start failure, pending + waiting_module_api'

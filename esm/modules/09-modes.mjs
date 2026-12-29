@@ -33,23 +33,11 @@
  *   vật chính, pet/thần thú/ngự thú không làm watchdog tưởng còn sống.
  * Debug: KVPV_MODE.status() -> actorValid, bossAutoBlocked,
  *   farWatchdog.{thCasts,castAttempts,lastReason,exits,lastExitReason}.
- * Trap: stub HitRun ở 07-hitrun-compat KHÔNG có bossId. Guard stale boss
- *   chỉ có tác dụng sau khi 04-engine thay stub bằng HitRun thật (profile mặc định).
  */
-import {getKVPV_BASIC10 as __getKVPV0,getKVPV_EXPERIMENTAL_BOOST as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_HITRUN1 as __getKVPV3,getKVPV_HITRUN_AUTO as __getKVPV4,getKVPV_MODE as __getKVPV5,getKVPV_RANGE281 as __getKVPV6,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV7,getKVPV_TH_FAR as __getKVPV8,getKVPV_TQ_POSITION_ONLY as __getKVPV9,getKVPV_TQ_SCOPE as __getKVPV10,getKVPV_V1 as __getKVPV12} from '../api.mjs';
+import {getKVPV_BASIC10 as __getKVPV0,getKVPV_EXPERIMENTAL_BOOST as __getKVPV1,getKVPV_FAR_SCOPE as __getKVPV2,getKVPV_MODE as __getKVPV5,getKVPV_RANGE281 as __getKVPV6,getKVPV_SKILL_PACKAGE_PLAYER as __getKVPV7,getKVPV_TH_FAR as __getKVPV8,getKVPV_TQ_POSITION_ONLY as __getKVPV9,getKVPV_TQ_SCOPE as __getKVPV10,getKVPV_V1 as __getKVPV12} from '../api.mjs';
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV0} from "./00-far-scope.mjs";
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV1} from "./00-far-scope.mjs";
-import {call_KVPV_HITRUN1_stop as __callKVPV2} from "./07-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_start as __callKVPV3} from "./07-hitrun-compat.mjs";
 import {call_KVPV_FAR_SCOPE_eligible as __callKVPV4} from "./00-far-scope.mjs";
-import {call_KVPV_HITRUN_AUTO_rearm as __callKVPV5} from "./07-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_status as __callKVPV6} from "./07-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_start as __callKVPV7} from "./07-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_stop as __callKVPV8} from "./07-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_stop as __callKVPV9} from "./07-hitrun-compat.mjs";
-import {call_KVPV_HITRUN1_stop as __callKVPV10} from "./07-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_rearm as __callKVPV11} from "./07-hitrun-compat.mjs";
-import {call_KVPV_HITRUN_AUTO_status as __callKVPV12} from "./07-hitrun-compat.mjs";
 function __captureESMFunction(fn,name){
   if(fn.name!==name)Object.defineProperty(fn,"name",{value:name,configurable:true});
   return fn;
@@ -175,7 +163,7 @@ export function initialize(){
   const scopeLockTq=()=>strRaw((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.scopeLock??'ALL')==='THIEN_QUAN';
   const ringRecovery=()=>W.KVPV_MOVE_ATTACK?.ringRecovery?.()===true;
   const hookChain=()=>W.KVPV_HOOK_CHAIN;
-  const hitrunStatus=()=>(__getKVPV3()?.statusLite?.()??__getKVPV3()?.status?.(false));
+  const hitrunStatus=()=>null;
   const skillPkgStatus=()=>(__getKVPV7()?.statusLite?.()??__getKVPV7()?.status?.(false));
   const moveStandStill=()=>W.KVPV_MOVE_ATTACK?.standStill?.()===true;
   const entryManual=()=>W.KVPV_ENTRY_POLICY?.manual===true;
@@ -529,10 +517,9 @@ __esmLocal5=guardEntryMove;
 
     try{
 
-      if(hr?.running)__callKVPV2('Chuyển Boss phó bản: '+id);
       const pkg=__getKVPV7();
 
-      __callKVPV3();pkg.sync?.();log('TOWER-HITRUN',key);
+      pkg.sync?.();log('TOWER-HITRUN',key);
       rearmFarRing('tower/'+key,'tower_handoff');
       rearmFarSkillPackage(scope);
 
@@ -596,9 +583,6 @@ __esmLocal7=syncTowerBoss;
       if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!noHeal;
 
       if(noHeal)stopTqHealing('TQ 310 distance only');
-      else __callKVPV5();
-
-      if(!noHeal&&__callKVPV6(false)?.running!==true)__callKVPV7();
 
       pkg.sync?.();S.lastError='';S.switches++;S.lastChangedAt=new Date().toISOString();log('TQ-BOSS-HANDOFF',key);
       rearmFarRing('tq/'+key,'tq_handoff');
@@ -699,7 +683,6 @@ __esmLocal8=syncTianQuanBoss;
 
       }
 
-      if(z.auto?.enabled===true&&z.auto?.timerActive===false)__getKVPV4()?.repairPolling?.();
 
       __getKVPV7()?.repairPolling?.();
 
@@ -778,16 +761,6 @@ __esmLocal10=watchMap;
     if(!isFn(user?.selectTar))return false;
     lastFarTargetSearchAt=now;farTargetSearches++;
     if(force&&forcedKey!=='')lastFarForcedKey=forcedKey;
-    // HITRUN treats a target id change as "Target changed" and safety-stops
-    // with a console error before the new wave can be handed off. Release the
-    // old boss first; the next handoff/watchdog pass starts HitRun on the new
-    // native target without an error or a stale bossId latch.
-    if(force){
-      try{
-        const hr=hitrunStatus();
-        if(hr?.running)__callKVPV2('Far-ring target generation change');
-      }catch(error){S.lastError=errStr(error);}
-    }
     try{user.selectTar(1,-1);log('FAR-TARGET-SEARCH',kindStr+'/'+strRaw(reason||'no_eligible_target'));}
     catch(error){S.lastError=errStr(error);log('FAR-TARGET-ERROR',S.lastError);}
     S.reason='Far ring: đang chọn lại Boss';
@@ -1279,18 +1252,6 @@ __esmLocal10=watchMap;
 
     if(targetOk){
       farSelectCount=0;
-      const hr=hitrunStatus();
-      if(!tqNoHeal()&&!(hr?.running===true&&hr.phase==='FIGHT')){
-        // A stopped HitRun keeps its old bossId. Starting again without
-        // clearing that latch immediately safety-stops on "Boss target lost".
-        const targetId=strRaw(target.property?.get?.('id')??target.id??'');
-        if(strRaw(hr?.bossId??'')!==''&&strRaw(hr.bossId)!==targetId){
-          try{__callKVPV2('watchdog stale boss');pushTo(actions,'hitrun_stop_stale');}
-          catch(error){pushTo(actions,'hitrun_stop_error');S.lastError=errStr(error);}
-        }
-        try{__callKVPV3();pushTo(actions,'hitrun_start');}catch(error){pushTo(actions,'hitrun_start_error');S.lastError=errStr(error);}
-        try{__callKVPV5();pushTo(actions,'auto_rearm');}catch(error){pushTo(actions,'auto_rearm_error');S.lastError=errStr(error);}
-      }
       if(scope.kind==='THIEN'+'_QUAN')syncTianQuanBoss();else syncTowerBoss();
       try{__getKVPV7()?.sync?.();pushTo(actions,'skillPackage_sync');}catch(error){pushTo(actions,'skillPackage_sync_error');S.lastError=errStr(error);}
       // Force the ring state machine itself to recover. Controller re-arms
@@ -1374,9 +1335,9 @@ __esmLocal10=watchMap;
     inspectMemo=inspectInner();inspectMemoAt=nowAt;
     return inspectMemo;
   })),"inspect");
-  const inspectInner=__captureESMFunction((()=>({boss:readStatus(__getKVPV3,'boss'),
+  const inspectInner=__captureESMFunction((()=>({boss:null,
 
-    auto:readStatus(__getKVPV4,'auto'),
+    auto:null,
 
     range:readStatus(__getKVPV6,'range'),
 
@@ -1393,8 +1354,6 @@ __esmLocal10=watchMap;
   function stopTqHealing(reason){
     if(!tqNoHeal())return;
     // Stop only the HP-retreat owner; the far-range controller remains running.
-    try{if(__getKVPV4()?.status?.(false)?.enabled===true)__callKVPV8(true);}catch(e){log('tq-auto-stop-error',strRaw(e));}
-    try{if(hitrunStatus()?.running===true)__callKVPV9(reason);}catch(e){log('tq-hitrun-stop-error',strRaw(e));}
     try{if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=false;}catch(e){log('tq-autoarm-error',strRaw(e));}
   }
 __esmLocal15=stopTqHealing;
@@ -1403,9 +1362,7 @@ __esmLocal15=stopTqHealing;
 
     // Release temporary HitRun wrappers before removing the skill hook beneath.
 
-    try{__getKVPV4()?.stop?.(true);}catch(e){log('auto-stop-error',strRaw(e));}
 
-    try{if(hitrunStatus()?.running)__callKVPV10(reason);}catch(e){log('boss-stop-error',strRaw(e));}
 
     try{__getKVPV7()?.stop?.(reason);}catch(e){log('long-stop-error',strRaw(e));}
 
@@ -1632,9 +1589,6 @@ __esmLocal20=stop;
       // With the legacy combat facade present, the old branch only flipped a
       // flag and left HitRun OFF, so maintenance called start() again every
       // 2s and printed a console.table each time.
-      if(skillTarget&&!noHeal&&!(z.boss?.running===true&&z.boss?.phase==='FIGHT')){
-        try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',errStr(e));}
-      }
       return status(false);
     }
 
@@ -1677,13 +1631,6 @@ __esmLocal20=stop;
         // existing owner for Skill Package modes, regardless of the facade shape.
         if(W.KVPV?.combat?.config)W.KVPV.combat.config.autoArm=!noHeal;
         else if(noHeal)stopTqHealing('TQ 310 distance only');
-        else if(!__getKVPV4()||!__getKVPV3())throwErr('Thiếu module combat trong V1');
-
-        if(skillTarget&&!noHeal&&__getKVPV4()){
-          try{__callKVPV11();}catch(e){log('AUTO-REARM-ERROR',errStr(e));}
-          const ar=__callKVPV12(false);
-          if(ar?.enabled!==true)throwErr('Boss auto-arm chưa bật');
-        }
 
         if(skillTarget)pkg.sync?.();
 
