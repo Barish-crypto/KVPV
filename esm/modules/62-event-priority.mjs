@@ -441,7 +441,10 @@ function yieldStage(event=hold()){
   // requires common). TQ never reaches here: canYield() is false inside TQ.
   // Exit even when stage-map/far-scope recognition
   // misses (live TQ/default map 2998): recognition must not gate exit.
-  if(C.exitStageForEvent&&((inside||(farInside&&isBigEvent(event)))||(sc?.SceneUtil?.isCommonScene===false&&!insideEventMap(event)))){
+  // 19:00-22:00 VN: eveningExitTq() owns the controlled TQ/far-ring exit;
+  // the raw exitDungeon/0 1 here was proven ineffective on 299x type-35.
+  const eveningOwnsExit=eveningEventYield()&&(tqInside()||farInside);
+  if(C.exitStageForEvent&&!eveningOwnsExit&&((inside||(farInside&&isBigEvent(event)))||(sc?.SceneUtil?.isCommonScene===false&&!insideEventMap(event)))){
   const now=Date.now(),tag=event.key+'/'+map;
   // Leave fast enough to be free when the window opens: a 15 s exit retry could
   // keep the character inside the dungeon past the entry minute.
@@ -468,12 +471,55 @@ __esmLocal24=yieldStage;
 function eveningEventYield(){
  try{return __getKVPV1()?.eveningEventYield?.()===true;}catch(_){return false;}
 }
-// Synthetic opening event used only inside 19:00-22:00: yieldStage() pauses
-// native stage-auto and exits a running TQ/far-ring instance to the common
-// scene so the actor is free for the evening events (even in the gaps
-// between windows). Never passed to enterOpening().
-const EVENING_YIELD_EVENT=Object.freeze({key:'evening_event_yield',name:'Khung event toi 19-22h',
- phase:'opening',priority:1,requiresManualEntry:true,big:true});
+// 19:00-22:00 VN: controlled TQ/far-ring exit. Live 20:20-20:21 showed
+// yieldStage's raw exitDungeon/rqEtScene(0) every ~4 s does NOT change map
+// on a type-35 TQ instance the client reports as [common] (2991/2992), so
+// the actor sat in TQ spamming 0 1 and died. One guarded exit request, then
+// verify the map for 5 s, then the guarded relogin recovery (throttled in
+// 02-scene), then a long fail-safe cooldown with no further sends.
+const EVENING_EXIT={map:0,phase:'idle',sentAt:0,attempts:0,nextAt:0,lastReason:''};
+function eveningExitTq(){
+ const map=currentMap()||0,now=Date.now(),st=EVENING_EXIT;
+ if(!map)return false;
+ if(st.map!==map){st.map=map;st.phase='idle';st.sentAt=0;st.attempts=0;st.nextAt=0;}
+ // pause native stage auto + release stage lease without a blind exit send.
+ const m=model();
+ if(m?.auto===true){try{W.KVPV_STAGE_AUTO?.request?.(m,'62-event-priority',false,{priority:85,ttlMs:180000});}catch(_){}}
+ try{NS.core?.scene?.release?.('stage');}catch(_){}
+ if(st.phase==='blocked'){
+  if(now<st.nextAt)return false;
+  st.phase='idle';st.attempts=0;
+ }
+ if(st.phase==='verify'||st.phase==='relogin'){
+  if(now-st.sentAt<(st.phase==='verify'?5000:20000))return false;
+  // map unchanged: escalate once to guarded recovery, then fail-safe.
+  if(st.phase==='verify'){
+   st.phase='relogin';st.sentAt=now;st.attempts=2;
+   const rec=W.KVPV_SCENE_ENTRY_GUARD?.recover?.('evening_event_yield_exit_ignored');
+   st.lastReason=String(rec?.reason||'no_recover');
+   if(rec?.ok===true){note('evening_exit_relogin',st.lastReason);return true;}
+  }
+  st.phase='blocked';st.nextAt=now+120000;st.attempts=0;
+  S.reason='evening_event_yield_exit_blocked:'+st.lastReason;
+  note('evening_exit_blocked',st.lastReason);
+  return false;
+ }
+ // idle: one guarded exit request
+ st.attempts=1;st.sentAt=now;
+ const guard=W.KVPV_SCENE_ENTRY_GUARD;
+ const r=guard?.exit?.('evening_event_yield',{commonStage:true});
+ st.lastReason=String(r?.reason||'no_scene_guard');
+ if(r?.ok===true){st.phase='verify';note('evening_exit_requested',st.lastReason);return true;}
+ // native_denied/not_in_mission/etc: no retry spam; escalate to guarded recovery.
+ st.phase='relogin';st.sentAt=now;
+ const rec=guard?.recover?.('evening_event_yield_exit_denied:'+st.lastReason);
+ st.lastReason=String(rec?.reason||st.lastReason);
+ if(rec?.ok===true){note('evening_exit_relogin',st.lastReason);return true;}
+ st.phase='blocked';st.nextAt=now+120000;
+ S.reason='evening_event_yield_exit_blocked:'+st.lastReason;
+ note('evening_exit_blocked',st.lastReason);
+ return false;
+}
 
 function resumeIfSafe(){
  if(__getKVPV2()?.manual===true)return false;
@@ -658,15 +704,14 @@ function tick(){
  if(S.pending)guardPending();
  if(event&&canYield(event)){yieldStage(event);enterOpening(event);}
  else{
-  const evening=eveningEventYield();
-  // 19:00-22:00 VN: leave a running TQ/far-ring instance even between event
-  // windows; an event map entered by another module is never touched here.
-  if(evening&&(tqInside()||farBossInside()))yieldStage(EVENING_YIELD_EVENT);
   const tqHold=!!event&&tqStay();
   if(event&&event.phase==='opening'&&!tqHold)enterOpening(event); // reservation-only: record reason, never exits
   if(S.pending)resumeIfSafe();
-  else if(!restorePausedAuto())S.reason=tqHold?'tq_stay_310_during_event_'+event.key:(event?(event.phase==='opening'?'hold_reservation_only_no_yield':'hold_upcoming_no_yield'):(S.pausedAuto?'stage_restore_blocked':(evening?'evening_event_yield':'stage_can_resume_when_idle')));
+  else if(!restorePausedAuto())S.reason=tqHold?'tq_stay_310_during_event_'+event.key:(event?(event.phase==='opening'?'hold_reservation_only_no_yield':'hold_upcoming_no_yield'):(S.pausedAuto?'stage_restore_blocked':(eveningEventYield()?'evening_event_yield':'stage_can_resume_when_idle')));
  }
+ // 19:00-22:00 VN: controlled exit out of TQ/far-ring (also between windows);
+ // an event map entered by another module is never touched here.
+ if(eveningEventYield()&&(tqInside()||farBossInside()))eveningExitTq();
 }
 __esmLocal26=tick;
 

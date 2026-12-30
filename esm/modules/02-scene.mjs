@@ -2282,44 +2282,6 @@ export function initialize(){
   function registerSource(){return sceneEntryStatus();}
   function installSceneEntryGuard(){installNoTouchGuard();return sceneEntryStatus(true);}
   function requestSceneExit(reason,opts){
-    {
-      try{
-        // Verified-inside TQ keeps its 310 ring: event holds, auto-recovery
-        // and frozen-stage checks must not evict a live Thiên Quan instance
-        // (Abigail 2026-12-29). Only a truly finished empty stage may leave.
-        try{
-          const tqSt=W.KVPV_TQ_SCOPE?.status?.();
-          const liveNow=Number(W._C?._Mn?._Cn?.currentID);
-          const verified=tqSt?.inside===true&&!!tqSt?.proof&&
-            tqSt.proof!=='sticky'&&
-            !(liveNow>0&&Number(tqSt.current)>0&&liveNow!==Number(tqSt.current));
-          if(verified){
-            const sm=W._Ba?._Co?._Mo?.ins;
-            const scene=W._Ba?._$a?._yo?.ins;
-            const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(sm?.curLv)?.[2]);
-            const mo=scene?.monsters;
-            const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
-            // Live 2026-12-29 23:06-23:29: frozenStageExit fired far_stage_frozen
-            // four times while isInMission was still true (empty wave gap), and
-            // 11-auto immediately re-challenged 2011 -> exit/enter churn. Only
-            // leave when the client itself cleared the mission and the final
-            // wave is empty.
-            if(scene?.isInMission===true||!(needed>0&&Number(sm?.curWare)>=needed&&alive===0))
-              return {ok:false,reason:'tq_verified_inside_no_exit',map:liveNow||null};
-          }
-        }catch(_){}
-        const controller=W._Ba?._sst?._Cht?.inst;
-        if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
-        const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
-        const model=W._Ba?._Co?._Mo?.ins,manager=W._Ba?._Co?._Dit?.ins;
-        try{if(model?.auto===true)W.KVPV_STAGE_AUTO?.request?.(model,'02-scene-exit',false,{priority:100,ttlMs:60000});}catch(_){}
-        try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
-        if(controller.rqEtScene(0,1)===false)return {ok:false,reason:'native_throttled',map};
-        try{console?.info?.('[KVPV SCENE-EXIT] '+String(reason||'requested')+' map='+map);}catch(_){}
-        noTouchState.autoClearUntil=Date.now()+4000;
-        return {ok:true,reason:String(reason||'requested'),map};
-      }catch(error){return {ok:false,reason:'error:'+String(error?.message??error)};}
-    }
     try{
       const user=W._Ba?._rJ?._O$?.ins;
       if(W.__KVPV_UNIVERSAL_HALTED===true)return {ok:false,reason:'halted'};
@@ -2410,6 +2372,7 @@ export function initialize(){
       try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
       if(controller.rqEtScene(0,1)===false)
         return {ok:false,reason:'native_throttled',map,cfgType};
+      try{console?.info?.('[KVPV SCENE-EXIT] '+String(reason||'requested')+' map='+map);}catch(_){}
       noTouchState.autoClearUntil=Date.now()+4000;
       if(unknownIdleKey)try{W.sessionStorage?.setItem?.(unknownIdleKey,String(Date.now()));}catch(_){}
       return {ok:true,reason:String(reason||'requested'),map,cfgType,
@@ -2509,7 +2472,25 @@ export function initialize(){
             // relogins on an empty verified TQ dropped the actor to map 1002
             // and triggered death+ReqEnterScene 0 1. A relogin tears down the
             // socket, so never relogin out of a verified TQ instance.
-            return {ok:false,reason:'tq_verified_inside_no_relogin',map:liveNow||null};
+            // Exception (Abigail 2026-12-30 evening yield): a type-35 TQ map
+            // the client reports as [common] ignores rqEtScene(0,1) (live
+            // 20:20-20:21: 0 1 every 4 s, map stayed 2991/2992). For that
+            // broken state only, the relogin is the sole proven way back to
+            // the common scene; throttled 5 min per tab session.
+            const tqFull=W.KVPV_TQ_SCOPE?.status?.();
+            const commonType35=commonSceneCached()===true&&Number(tqFull?.type)===35;
+            if(!commonType35)
+              return {ok:false,reason:'tq_verified_inside_no_relogin',map:liveNow||null};
+            const key='kvpv.scene.stall.recover.tqcommon',last=Number(W.sessionStorage?.getItem?.(key)||0);
+            if(Number.isFinite(last)&&last>0&&Date.now()-last<300000)
+              return {ok:false,reason:'tq_common_relogin_throttled',map:liveNow||null};
+            const main=W.Main?.instance;
+            if(!main||typeof main.reloginHandler!=='function')return {ok:false,reason:'no_relogin_api'};
+            log('scene-stall','scene',String(reason||'stalled')+'/tqcommon');
+            try{console?.info?.('[KVPV SCENE-RELOGIN] '+String(reason||'stalled')+'/tqcommon');}catch(_){}
+            main.reloginHandler();
+            try{W.sessionStorage?.setItem?.(key,String(Date.now()));}catch(_){}
+            return {ok:true,reason:String(reason||'stalled'),map:liveNow||null,via:'tq_common_type35'};
           }
         }catch(_){}
         const main=W.Main?.instance;
