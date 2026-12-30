@@ -214,6 +214,42 @@ for(const [globalName,writers] of globalWriters){
 }
 if(disciplineViolations.length)throw Error('Discipline gate failed:\n'+disciplineViolations.join('\n'));
 
+// O3.2 ratchet: freeze the 6 existing >420-line functions as named extraction
+// units; any NEW oversized function breaks the build instead of growing debt.
+const GIANT_FUNCTION_BASELINE=new Set([
+  '01-red-dot-module.mjs:installSmeltAckEvents','08-range-evidence.mjs:tick',
+  '22-confirm-popups.mjs:tick','08-range-evidence.mjs:mapSkillSweep',
+  '08-range-evidence.mjs:bind','11-auto-tianquan.mjs:autoVuotTick'
+]);
+function braceEnd(src,open){
+  let depth=0,mode=0;
+  for(let i=open;i<src.length;i++){
+    const c=src[i];
+    if(mode===0){
+      if(c==="'"||c==='"'||c==='`'){mode=c==="'"?1:c==='"'?2:3;continue;}
+      if(c==='{')depth++;
+      else if(c==='}'){depth--;if(depth===0)return i;}
+    }else{
+      if(c==='\\'){i++;continue;}
+      if((mode===1&&c==="'")||(mode===2&&c==='"')||(mode===3&&c==='`'))mode=0;
+    }
+  }
+  return -1;
+}
+for(const file of actualFiles){
+  const code=stripModuleComments(fs.readFileSync(path.join(moduleDir,file),'utf8'));
+  for(const m of code.matchAll(/^[ \t]*function\s+([A-Za-z0-9_$]+)\s*\(/gm)){
+    const open=code.indexOf('{',m.index);
+    if(open<0)continue;
+    const end=braceEnd(code,open);
+    if(end<0||end-m.index<420)continue; // cheap char floor before line count
+    const lines=code.slice(m.index,end+1).split('\n').length;
+    if(lines>420&&!GIANT_FUNCTION_BASELINE.has(file+':'+m[1]))
+      disciplineViolations.push('new oversized function '+file+':'+m[1]+' ('+lines+' lines)');
+  }
+}
+if(disciplineViolations.length)throw Error('Discipline gate failed:\n'+disciplineViolations.join('\n'));
+
 const rustDir=path.join(root,'rust-core');
 const cargoPath=process.platform==='win32'?path.join(process.env.USERPROFILE||'','.cargo','bin','cargo.exe'):'cargo';
 const cargoCommand=cargoPath!=='cargo'&&fs.existsSync(cargoPath)?cargoPath:'cargo';
