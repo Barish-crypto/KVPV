@@ -61,6 +61,10 @@ No remaining frozen function has a byte-identical, zero-`return`, feature-named 
 
 Both genuine items are P3 (no cast/scene/disconnect impact) and adding an uncalled `stop()` would be dead machinery under the minimal-code policy; they stay documented as accepted session-lifetime timers. `contract 9` is therefore **7 scanner false positives + 2 accepted P3**, not 9 missing teardowns.
 
+## R1 — read-only console evidence (2026-12-30 08:58 local, no browser/game interaction)
+
+Last 800 lines of `.kvpv-live/console.jsonl` (window 07:53:47–08:58:29 local, single `tabId=1013971899`): **0** stale pre-`f3238355` fingerprints (`[V8.6.6]`, `[TQ SMART112]`, `[TQ114..119]`, `[BOSS921]`, `[TU VUOT V3.3]`, `HITRUN`), **0** `[KVPV SCENE-EXIT]`, **0** `FAR-STAGE-EXIT`; **322** `[KVPV CONTEXT]` + **65** `[KVPV ATTR]` from `KVPV_LIVE_FULL.js`; **9** `[KVPV DEATH]` + **20** `重置死亡状态` + **24** `ReqEnterScene 0 1` → the observed exits are client death-respawn, not extension-requested. Conclusion: single current runtime, no manual F5 needed at this checkpoint. This is read-only log evidence, **not** a live-behaviour verification.
+
 ## Manual verification protocol (proposal — not executed)
 
 Run only when the user authorizes live verification. All checks are read-only against `.kvpv-live/console.jsonl` and the game tab; never inject extra code.
