@@ -2986,11 +2986,21 @@ export function initialize() {
       if (T.pending) {
         const p = T.pending, now = treasureState(p.type, p.redId), reply = m?.xbRep;
         if (now && now.signature !== p.before && now.free === false) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_free_draw'; S.confirmed++; return; }
-        if (reply !== p.reply && Array.isArray(reply) && Number(reply[0]) === p.type && Number(reply[1]) !== 0) { T.blocked = { before: p.before, at: p.at }; T.pending = null; T.reason = 'server_rejected_no_retry'; return; }
+        if (reply !== p.reply && Array.isArray(reply) && Number(reply[0]) === p.type) {
+          if (Number(reply[1]) === 0) { T.pending = null; T.blocked = null; T.reason = 'server_acknowledged_free_draw'; S.confirmed++; return; }
+          T.blocked = { before: p.before, at: p.at }; T.pending = null; T.reason = 'server_rejected_no_retry'; return;
+        }
         if (Date.now() - p.at > 25000) { T.blocked = { before: p.before, at: p.at }; T.pending = null; T.reason = 'ack_timeout_no_retry'; }
         else { T.blocking = true; T.reason = 'waiting_server_ack'; return; }
       }
-      if (!S.enabled || !owned() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true || !svipContext()) {
+      // TWeX [type,0,false,false] is a pure native free draw: no UI, no scene
+      // change, no currency/item spend. svipContext()'s common-scene and
+      // !inFarRing() gates starved all 9 daily free turns while the actor farms
+      // Thiên Quan or runs timed events. Keep owned / user-UI / popup / death /
+      // scene-transition gates; the server ACK (xbRep / isFirst) decides the rest.
+      const scene = W.KVPV?.core?.scene;
+      if (!S.enabled || !owned() || Date.now() < Number(W.__KVPV_USER_UI_UNTIL || 0) || __getKVPV2()?.beforeTask?.() === true ||
+          W._Ba?._rJ?._O$?.ins?.isDead === true || (scene?.statusLite?.() ?? scene?.status?.())?.owner) {
         T.reason = 'waiting_safe_context'; return;
       }
       const type = treasureTypes.get(Number(redId));
@@ -8162,6 +8172,12 @@ export function initialize() {
             S.reason = 'daily_trial_priority_' + String(trial?.phase || 'ready'); return;
           }
         }
+        // Red dot = change detection; opcode = the call. Free treasure fires
+        // from model state (isFirst + feature open), not from the dot being lit,
+        // and does not wait on event/boss dispatch holds: it only sends
+        // TWeX [type,0,false,false] under its own safe-context gate.
+        if (!S.treasureFree.pending && !S.treasureFree.blocking)
+          pendingStep('treasureFreeOpcode', S.treasureFree, () => sweepTreasureFreeOpcode());
         const holdReason = dispatchHoldReason();
         if (holdReason && holdReason !== 'user_using_ui' && holdReason !== 'priority_popup') { S.reason = holdReason; return; }
         const expTeamState = __getKVPV12()?.status?.();
@@ -8173,10 +8189,6 @@ export function initialize() {
         pendingStep('refreshCloak', null, () => refreshCloakRedDots());
         inspectRed(true);
         pendingStep('syncBuiltInHandlers', null, () => syncBuiltInHandlers());
-        // Red dot = change detection; opcode = the call. Free treasure fires
-        // from model state (isFirst + feature open), not from the dot being lit.
-        if (!S.treasureFree.pending && !S.treasureFree.blocking)
-          pendingStep('treasureFreeOpcode', S.treasureFree, () => sweepTreasureFreeOpcode());
         if (!S.inventoryUse.pending && tickAt - S.inventoryUse.lastBagFullProbeAt >= 1000 && !api.isActive(118)) {
           pendingStep('inventoryBagFull', S.inventoryUse, () => { if (clonePropBagFull()) { S.inventoryUse.lastBagFullProbeAt = tickAt; runInventoryUse(); } });
         }
