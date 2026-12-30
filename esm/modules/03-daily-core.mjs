@@ -4716,10 +4716,15 @@ __esmLocal242=dispatchFixedWindowV102;
 
   
   // Boss entry (Tinh Than/Boss Nhom/Man Hoang/Yeu Vuong) outranks train
-  // and quest AFK, and runs evening/night: it used to sit at the bottom of
-  // dispatch behind tuVuotIdle() train re-entry, and begin() rejected
-  // untimed jobs >=17h, so these bosses never auto-entered in the evening.
+  // and quest AFK, and runs at night outside the 19-22h event block: it used
+  // to sit at the bottom of dispatch behind tuVuotIdle() train re-entry, and
+  // begin() rejected untimed jobs >=17h, so these bosses never auto-entered.
   function dispatchBoss(t){
+    // 19:00-22:00 VN evening big-event block (Abigail 2026-12-30, duyệt A):
+    // never start untimed bosses (Tinh Than/Boss Nhom/Man Hoang/Yeu Vuong).
+    // Live 20:58 manhoang 2351 and 21:00:01 yeuvuong 2101 trapped the actor in
+    // a mission map exactly when the timed event opened. Gaps stay on TQ farm.
+    if(tuVuotEveningYield())return false;
     if(!common()||inTeam())return false;
     // Same TQ hold as dispatchFixedWindowV102: bossnhom/manhoang entries
     // bypass 02-scene.requestSceneExit and evicted a live TQ at 02:44.

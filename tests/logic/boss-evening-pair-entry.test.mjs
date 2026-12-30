@@ -29,6 +29,13 @@ test('boss entry dispatch runs at night and before train', () => {
   assert.ok(bossAt > 0 && trainAt > bossAt, 'boss before train re-entry');
 });
 
+test('untimed bosses blocked in 19-22h evening event block (A, 2026-12-30)', () => {
+  const s = read('esm/modules/03-daily-core.mjs');
+  const at = s.indexOf('function dispatchBoss(t){');
+  assert.ok(at > 0, 'dispatchBoss found');
+  assert.match(s.slice(at, at + 700), /if\(tuVuotEveningYield\(\)\)return false;/);
+});
+
 test('tinh than pair gate: both online, higher-power main only', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /waiting_both_accounts_online/);
