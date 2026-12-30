@@ -17,7 +17,19 @@ Canonical runtime source: `esm/modules/*.mjs` (120 modules, 119 initialized + 1 
 | `08-range-evidence.mjs` | 7,808 | TOC at `08-range-evidence.mjs:31-35`, 13 banners | `[1]` helper · `[2]` pure exports · `[3]` CFG/ring 310 · `[4]` ST (UCB, rotation, TH calibration, native dispatch, `GAP_SKILL_RETREAT`, `MAP_SKILL_SWEEP(_COMMIT)`, hotkey/cast path) · `[5]` native bind/unbind · `[6]` stall watchdog · `[7]` tick · `[8]` status · `[9]` recoverFarRing/centreTapTick/stop · `[10]` public API |
 | `03-daily-core.mjs` | 5,866 | TOC at `03-daily-core.mjs:7-13`, 35 banners | Tự Vượt · Vinh Dự · Tranh Bá Đỉnh Cao · Tụ La 27 · Đạo Nguyên · timeline/sự kiện · Tiên Tôn · Luyện đồ 25 · Hồng Hoang · Tiên Duyên 925 · Thủy Tinh · Tổ đội/sao · Ghép trang bị · Tuyệt Học · job dispatch/follow/tick · `remainingWork` · `status` |
 
-Giant function ratchet (`build.cjs:217-224`): 5 functions >420 lines remain frozen as extraction units (`01-red-dot-module.mjs:6042 installSmeltAckEvents`, `08-range-evidence.mjs:5984 tick`, `22-confirm-popups.mjs:278 tick`, `08-range-evidence.mjs:3280 mapSkillSweep`, `08-range-evidence.mjs:5259 bind`); any new >420-line function fails the build. `11-auto-tianquan.mjs:autoVuotTick` was reduced 424 → 373 lines by extracting the 54-line `autoVuotPendingEntry` (byte-identical body, zero `return` coupling) and removed from the baseline. Splitting the remaining 5 requires explicit approval.
+Giant function ratchet (`build.cjs:217-224`): 5 functions >420 lines remain frozen as extraction units; any new >420-line function fails the build. `11-auto-tianquan.mjs:autoVuotTick` was reduced 424 → 373 lines by extracting the 54-line `autoVuotPendingEntry` (byte-identical body, zero `return` coupling) and removed from the baseline.
+
+R5 measurement (read-only, brace-matched line counts; `maxReturnFreeRun` = longest run without `return`, which upper-bounds any byte-identical extraction):
+
+| Function | Lines | Needs ≥ | maxReturnFreeRun | Verdict |
+|---|---:|---:|---:|---|
+| `01-red-dot-module.mjs:6042 installSmeltAckEvents` | 959 | 539 | 952 | Flat 950-line registration list with only 4 `return` (wrapper only), but the bulk has **no feature banners** — splitting it into arbitrary numbered chunks would satisfy the line metric while degrading naming, so deliberately not split |
+| `08-range-evidence.mjs:5984 tick` | 677 | 257 | 69 | Stateful hot tick, `return` every ~69 lines — no safe extraction |
+| `22-confirm-popups.mjs:278 tick` | 531 | 111 | 379 | Has a 379-line return-free run, but it is a stateful popup-dispatch sequence with no named feature boundary — needs explicit approval + live verification |
+| `08-range-evidence.mjs:3280 mapSkillSweep` | 514 | 94 | 107 | Policy-owned sweep (`MAP_SKILL_SWEEP(_COMMIT)`) — touching it needs explicit approval |
+| `08-range-evidence.mjs:5259 bind` | 467 | 47 | 73 | Nested native-hook installer, 20+ `return`s inside closures — no safe extraction |
+
+No remaining frozen function has a byte-identical, zero-`return`, feature-named extraction unit comparable to `autoVuotPendingEntry`; R5 stops here rather than manufacture a risky split.
 
 ## Measured release gates (`kvpv-release-scan.cjs --json`, 2026-12-30)
 
