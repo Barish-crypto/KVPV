@@ -1059,6 +1059,17 @@ __esmLocal20=vnTime;
   }
 __esmLocal22=tvData;
 
+  // Abigail 2026-12-30: 19:00-22:00 VN is the evening big-event block
+  // (Đảo Nguyên, Tiên Tôn, Vinh Dự, Diệt Thổ Hào, Tu La, Hồng Hoang,
+  // Thiên Thể/Đỉnh Cao, Chiến Tuyến). Tự Vượt yields the whole block,
+  // gaps included, so the actor stays free to focus on events and resumes
+  // by itself at 22:00. Follows the same VN/server wall clock as events.
+  const TUVUOT_EVENT_YIELD_START=19*60,TUVUOT_EVENT_YIELD_END=22*60;
+  function tuVuotEveningYield(){
+    const c=vnClock(),m=c.h*60+c.min;
+    return m>=TUVUOT_EVENT_YIELD_START&&m<TUVUOT_EVENT_YIELD_END;
+  }
+
   function tvDisable() {
     const m=_Ba?._Co?._Mo?.ins;
     if(m?.auto) W.KVPV_STAGE_AUTO?.request?.(m,'03-daily-tuvuot',false,{priority:50,ttlMs:30000});
@@ -1130,6 +1141,15 @@ __esmLocal26=tvFail;
     // Inside a far ring, 11 owns the native auto flag; a leftover daily job or
     // the cfg-map mismatch (instance id != cfg[0]) must not clear it mid-wave.
     if(inFarRing())return;
+    // 19:00-22:00 VN big-event block: Tự Vượt yields (native stage-auto off)
+    // for the whole block so events get the actor. Leaving a stage for an
+    // event is not a defeat, so drop the run record instead of counting it.
+    if(tuVuotEveningYield()) {
+      if(tuVuot.run)tuVuot.run=null;
+      tvDisable();
+      tuVuot.reason='event_evening_yield';
+      return;
+    }
 
     
     // CRITICAL: any assigned job owns navigation, including non-common PvP scenes.
@@ -1191,6 +1211,9 @@ __esmLocal26=tvFail;
 __esmLocal27=tuVuotObserve;
 
   function tuVuotIdle() {
+    // 19:00-22:00 VN big-event block: never start Tự Vượt; the actor is
+    // reserved for the evening event windows and resumes at 22:00.
+    if(tuVuotEveningYield()){tuVuot.reason='event_evening_yield';return false;}
     // Quest-first (Abigail, 2026-12-17): chưa xong hết nhiệm vụ thì không
     // chạy Thiên Quan — bản sao tuVuotIdle ở 03 cũng phải qua cổng, và
     // kết quả request stage-auto=false (02 từ chối) không được coi là đã vào.
@@ -1282,6 +1305,7 @@ __esmLocal31=tuVuotReset;
       expPerMin:'unknown',expPerMinReason:'exp_field_unverified_no_guess',
       rejected:tuVuot.rejected,maxRejected:C.tuVuotMaxRejectedEntries,
       locked:tuVuot.stopped,reason:tuVuot.reason,
+      eveningEventYield:tuVuotEveningYield(),
       inStage:!!tuVuot.run?.entered,
       totalWins:tuVuot.totalWins,enabled:C.enableTuVuot,
       nextRetrySeconds:Math.ceil(Math.max(0,tuVuot.nextTryAt-now())/1000),
@@ -1294,6 +1318,7 @@ __esmLocal31=tuVuotReset;
         tuVuot.stopped?(tuVuot.reason||'Da khoa'):
         !timer&&!__getKVPV7()?.ownsProgression?.()?'Auto Daily dang dung':job?('Dang lam '+job.type):
         inMission()?'Dang lam nhiem vu':inTeam()?'Dang trong doi':
+        tuVuotEveningYield()?'Dang nhuong event toi 19-22h':
         !common()?'Dang o canh khac':
         !waveReady?'Cho tich du '+Math.min(TU_VUOT_WAVE_GATE,Math.max(0,d.needed))+' quai':
         now()<tuVuot.nextTryAt?'Cho retry':
@@ -5816,6 +5841,7 @@ __esmLocal279=lichDay;
     smelt25Stop:__captureESMFunction((__esmLocal289=(()=>{C.smeltEnabled.equip=false;smeltDrainEquip=false;return C.smeltEnabled.equip;})),"smelt25Stop"),
     smelt25Start:__captureESMFunction((__esmLocal290=(()=>{C.smeltEnabled.equip=true;due.smelt=0;return C.smeltEnabled.equip;})),"smelt25Start"),
     tuVuotCanRun:__captureESMFunction((__esmLocal291=(()=>C.enableTuVuot&&!tuVuot.stopped)),"tuVuotCanRun"),
+    eveningEventYield:tuVuotEveningYield,
     tuVuotIdle,
     tuVuotProgressTick:tuVuotObserve,
     start:()=>status(),stop,reset,check,status,remainingWork,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={reason:vinhReason,gioVN:kvpvViClockText(),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
