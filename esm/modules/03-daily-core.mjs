@@ -1128,6 +1128,17 @@ __esmLocal26=tvFail;
     const d=tvData(),r=tuVuot.run;
     if(!d.m) return;
     if(Number.isFinite(d.level))tuVuot.lastLevel=d.level;
+    // 19:00-22:00 VN big-event block: Tự Vượt yields (native stage-auto off)
+    // on every map, far rings included. 11-auto-tianquan reads the same
+    // KVPV_DAILY.eveningEventYield() gate, so both writers stand down and
+    // the block is not bypassed inside Thiên Quan/Linh Lung/Phù Văn.
+    // Leaving a stage for an event is not a defeat: drop the run record.
+    if(tuVuotEveningYield()) {
+      if(tuVuot.run)tuVuot.run=null;
+      tvDisable();
+      tuVuot.reason='event_evening_yield';
+      return;
+    }
     // Never renew a stage lease that Daily no longer owns. tvDisable() below
     // clears m.auto and releases the lease, but this renewal sat BEFORE the job
     // guard: an assigned job (live: 'ranh', blockedReason 'Cho tich du 3 quai')
@@ -1141,15 +1152,6 @@ __esmLocal26=tvFail;
     // Inside a far ring, 11 owns the native auto flag; a leftover daily job or
     // the cfg-map mismatch (instance id != cfg[0]) must not clear it mid-wave.
     if(inFarRing())return;
-    // 19:00-22:00 VN big-event block: Tự Vượt yields (native stage-auto off)
-    // for the whole block so events get the actor. Leaving a stage for an
-    // event is not a defeat, so drop the run record instead of counting it.
-    if(tuVuotEveningYield()) {
-      if(tuVuot.run)tuVuot.run=null;
-      tvDisable();
-      tuVuot.reason='event_evening_yield';
-      return;
-    }
 
     
     // CRITICAL: any assigned job owns navigation, including non-common PvP scenes.
@@ -1279,7 +1281,9 @@ __esmLocal29=tuVuotStop;
     tuVuot.run=null;
     tuVuot.nextTryAt=0;
     asyncStagePriorityAt=0;
-    console.log('[TỰ VƯỢT] Da bat (toi da 3 thua lien tiep); se tiep tuc khi ranh.');
+    console.log(tuVuotEveningYield()?
+      '[TỰ VƯỢT] Da bat; dang nhuong event toi 19-22h, se chay sau 22h.':
+      '[TỰ VƯỢT] Da bat (toi da 3 thua lien tiep); se tiep tuc khi ranh.');
     return tuVuotStatus();
   }
 __esmLocal30=tuVuotStart;

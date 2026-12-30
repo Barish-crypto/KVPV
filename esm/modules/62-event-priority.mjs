@@ -346,6 +346,11 @@ function tqInside(){
  try{return W.KVPV_TQ_SCOPE?.status?.()?.inside===true;}catch(_){return false;}
 }
 function tqStay(){
+ // 19:00-22:00 VN (Abigail 2026-12-30): Tự Vượt yields the whole evening
+ // big-event block, so the TQ stay latch must not keep the actor parked in
+ // TQ against the events nor block daily/event entry. Latch is cleared so
+ // it re-arms only after 22:00 when TQ auto enters again.
+ if(eveningEventYield()){tqStayLatched=false;return false;}
  const inside=tqInside();
  let requested=false;
  try{requested=(W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true;}catch(_){}
@@ -463,6 +468,12 @@ __esmLocal24=yieldStage;
 function eveningEventYield(){
  try{return __getKVPV1()?.eveningEventYield?.()===true;}catch(_){return false;}
 }
+// Synthetic opening event used only inside 19:00-22:00: yieldStage() pauses
+// native stage-auto and exits a running TQ/far-ring instance to the common
+// scene so the actor is free for the evening events (even in the gaps
+// between windows). Never passed to enterOpening().
+const EVENING_YIELD_EVENT=Object.freeze({key:'evening_event_yield',name:'Khung event toi 19-22h',
+ phase:'opening',priority:1,requiresManualEntry:true,big:true});
 
 function resumeIfSafe(){
  if(__getKVPV2()?.manual===true)return false;
@@ -647,10 +658,14 @@ function tick(){
  if(S.pending)guardPending();
  if(event&&canYield(event)){yieldStage(event);enterOpening(event);}
  else{
+  const evening=eveningEventYield();
+  // 19:00-22:00 VN: leave a running TQ/far-ring instance even between event
+  // windows; an event map entered by another module is never touched here.
+  if(evening&&(tqInside()||farBossInside()))yieldStage(EVENING_YIELD_EVENT);
   const tqHold=!!event&&tqStay();
   if(event&&event.phase==='opening'&&!tqHold)enterOpening(event); // reservation-only: record reason, never exits
   if(S.pending)resumeIfSafe();
-  else if(!restorePausedAuto())S.reason=tqHold?'tq_stay_310_during_event_'+event.key:(event?(event.phase==='opening'?'hold_reservation_only_no_yield':'hold_upcoming_no_yield'):(S.pausedAuto?'stage_restore_blocked':'stage_can_resume_when_idle'));
+  else if(!restorePausedAuto())S.reason=tqHold?'tq_stay_310_during_event_'+event.key:(event?(event.phase==='opening'?'hold_reservation_only_no_yield':'hold_upcoming_no_yield'):(S.pausedAuto?'stage_restore_blocked':(evening?'evening_event_yield':'stage_can_resume_when_idle')));
  }
 }
 __esmLocal26=tick;
