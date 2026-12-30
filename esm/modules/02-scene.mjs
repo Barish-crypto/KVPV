@@ -1755,10 +1755,12 @@ export function initialize(){
         }
       }
       // Abigail 2026-12-30: stand in Thiên Quan and fight; the only legal exit
-      // is boss dead (final wave cleared and empty). Runs on the single active
-      // rqEtScene wrapper so every extension/native exit caller obeys it;
-      // player death and trusted manual input always pass.
-      if(via==='rqEtScene'&&Number(args[0])===0&&!manual)try{
+      // is boss dead (final wave cleared and empty). Runs on every active exit
+      // chokepoint (rqEtScene(0) and native exitDungeon, which sends
+      // ReqEnterScene 0 1 internally); player death and trusted manual input
+      // always pass.
+      const isExit=via==='exitDungeon'||(via==='rqEtScene'&&Number(args[0])===0);
+      if(isExit&&!manual)try{
         const tqSt=W.KVPV_TQ_SCOPE?.status?.();
         const liveNow=Number(W._C?._Mn?._Cn?.currentID);
         const verified=tqSt?.inside===true&&!!tqSt?.proof&&
@@ -1779,7 +1781,8 @@ export function initialize(){
           if(!dead&&!bossDead){
             try{W.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',
               module:W.KVPV_ATTRIBUTION?.current?.()?.module||null,
-              reason:'tq_stay_until_boss_dead',target:'0',result:'denied_tq_stay'});}catch(_){}
+              reason:'tq_stay_until_boss_dead',target:via==='exitDungeon'?'exitDungeon':'0',
+              result:'denied_tq_stay'});}catch(_){}
             return false;
           }
         }
@@ -1802,6 +1805,7 @@ export function initialize(){
     if(!controller){ledgerRuntime.installed=false;return false;}
     const rq=wrapLedger(controller,'rqEtScene','rqEtScene');
     const sw=wrapLedger(controller,'swpCpy','swpCpy');
+    wrapLedger(W._Ba?._$a?._Gr?.ins,'exitDungeon','exitDungeon');
     ledgerRuntime.installed=rq||sw;
     return ledgerRuntime.installed;
   }
