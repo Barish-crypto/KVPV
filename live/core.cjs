@@ -145,11 +145,17 @@ const KEY_BRIDGE=`(() => {
  window.addEventListener('blur',()=>{for(const code of held)send('keyup',code);held.clear();},true);
 })()`;
 
-// Stamp the live build BEFORE re-evaluating FULL on an already-installed
-// runtime. A same-build re-inject that throws or returns early must not leave
-// __KVPV_LIVE_BUILD unset: that made sync() retry the 5 MB bundle every 15 s,
-// wiping Thiên Quan entry backoff and re-calling tuVuotStart() every cycle.
-function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;if(window.KVPV_V1)window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};try{\n${full}\n}catch(e){if(!window.KVPV_V1)throw e;console.warn('[KVPV] same-build re-inject stopped:',String(e?.message||e));return {ready:true,loaded:window.__KVPV_LIVE_BUILD};}if(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
+// Same-build re-inject: stamp the live build BEFORE re-evaluating FULL on an
+// already-installed runtime. A same-build re-inject that throws or returns
+// early must not leave __KVPV_LIVE_BUILD unset: that made sync() retry the
+// 5 MB bundle every 15 s, wiping Thiên Quan entry backoff and re-calling
+// tuVuotStart() every cycle.
+// Cross-build hot-swap: do NOT pre-stamp. If the new FULL throws or returns
+// early (e.g. dead actor), the old runtime is still the one running; reporting
+// the target build here hid the failed swap and left the stale bundle ticking
+// beside the new one. Leaving the old stamp makes sync() fall back to the
+// bounded reload, which evicts the stale runtime.
+function injection(full,build){return `(() => { const before=${probe};if(!before.ready)return before;if(window.KVPV_V1&&String(before.bundleBuild||'')===${JSON.stringify(build)})window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};try{\n${full}\n}catch(e){if(!window.KVPV_V1)throw e;console.warn('[KVPV] same-build re-inject stopped:',String(e?.message||e));return {ready:true,loaded:window.__KVPV_LIVE_BUILD};}if(!window.KVPV_V1)throw Error('FULL did not install');window.__KVPV_LIVE_BUILD=${JSON.stringify(build)};return {ready:true,loaded:window.__KVPV_LIVE_BUILD};})()\n//# sourceURL=KVPV_LIVE_FULL.js`;}
 
 class GameBridge{
 
@@ -310,10 +316,13 @@ class GameBridge{
       // differs, and module guards are build-stamped with prev-stop, so the
       // new modules replace the old in place and game state survives.
       // One hot attempt per from->to; only a failed swap falls back to the
-      // old bounded tab reload.
-      if(runtime.build&&state.loaded&&String(state.loaded)!==String(runtime.build)){
+      // old bounded tab reload. The running bundle stamp (__KVPV_BUNDLE_BUILD)
+      // is authoritative: a context whose live stamp was pre-set to the target
+      // while an older bundle still ticks (failed earlier swap) is stale too.
+      const runningBuild=String(state.bundleBuild||state.loaded||'');
+      if(runtime.build&&runningBuild&&runningBuild!==String(runtime.build)){
         this.attempts.delete(context.uniqueId||key);
-        const swapKey=String(state.actor||key)+'|'+String(state.loaded)+'->'+String(runtime.build);
+        const swapKey=String(state.actor||key)+'|'+runningBuild+'->'+String(runtime.build);
         if(!this.hotSwapAttempts)this.hotSwapAttempts=new Map();
         if(this.hotSwapAttempts.get(swapKey)!==runtime.build){
           this.hotSwapAttempts.set(swapKey,runtime.build);
@@ -327,17 +336,17 @@ class GameBridge{
             if(result?.loaded===runtime.build){
               this.attempts.set(context.uniqueId||key,runtime.build);
               this.contextBuilds.set(key,{actor:String(state.actor),build:String(runtime.build),at:Date.now()});
-              this.log('HOT SWAP '+String(state.loaded)+' → '+String(runtime.build)+' actor '+state.actor+' (không F5)');
+              this.log('HOT SWAP '+runningBuild+' → '+String(runtime.build)+' actor '+state.actor+' (không F5)');
               this.nextProbeAt.set(key,Date.now()+2000);return;
             }
-            this.log('HOT SWAP NOT READY '+String(state.loaded)+' → '+String(runtime.build)+' (fallback reload)');
+            this.log('HOT SWAP NOT READY '+runningBuild+' → '+String(runtime.build)+' (fallback reload)');
           }catch(error){
             this.log('HOT SWAP ERROR '+String(error?.message||error).slice(0,200)+' (fallback reload)');
           }
         }
         const now=Date.now();
         if(this.reloadAllowed(this.buildReloads,swapKey,now)){
-          this.log('BUILD UPDATE '+String(state.loaded)+' → '+String(runtime.build)+' (tự tải lại tab để nạp bản mới)');
+          this.log('BUILD UPDATE '+runningBuild+' → '+String(runtime.build)+' (tự tải lại tab để nạp bản mới)');
           try{await this.cdp.send('Page.reload',{ignoreCache:false},context.sessionId);}
           catch(error){this.log('BUILD UPDATE RELOAD ERROR: '+String(error?.message||error));}
         }
@@ -362,7 +371,7 @@ class GameBridge{
       // Loaded check FIRST: after a successful load the probe stops
       // returning the module set, so checking runtimeModules first trapped
       // the context forever and the actor claim was never refreshed.
-      if(state.loaded===runtime.build){refreshActorClaim(String(state.actor),key);this.nextProbeAt.set(key,Date.now()+10000);if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
+      if(state.loaded===runtime.build&&(!state.bundleBuild||state.bundleBuild===runtime.build)){refreshActorClaim(String(state.actor),key);this.nextProbeAt.set(key,Date.now()+10000);if(this.attempts.get(attemptKey)!==runtime.build){this.attempts.set(attemptKey,runtime.build);this.log('READY '+runtime.build+' actor '+state.actor);}return;}
       if(state.hasRuntime&&!Array.isArray(state.runtimeModules)){this.nextProbeAt.set(key,Date.now()+10000);return;}
       // Module-set mismatch with nothing loaded = partial/stale runtime:
       // fall through and inject (prepareUpdate stops the old controllers)
