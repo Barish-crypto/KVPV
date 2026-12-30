@@ -4405,7 +4405,7 @@ __esmLocal227=tuyetHocStatus;
   function begin(type, step, target={}) {
     const vnHour=Number(vnTime()?.hour);
     if(!TIMED_JOB_TYPES.includes(type)&&!BOSS_JOB_TYPES.includes(type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return false;
-    if(TIMED_SLOTS[type]){const c=vnClock(),minute=c.h*60+c.min+c.sec/60;if(TIMED_SLOTS[type].some(([a,b])=>minute>=a&&b-minute<2))return false;}
+    if(TIMED_SLOTS[type]){const c=vnClock(),minute=c.h*60+c.min+c.sec/60;if(TIMED_SLOTS[type].some(([a,b])=>minute>=a&&minute<b&&b-minute<2))return false;}
     job = {type, step, target, at:now(), started:now(), deadAt:0};
     window.KVPV?.core?.scene?.acquire?.('daily',type);
     sceneLeaseClaimAt=0;claimSceneLease();

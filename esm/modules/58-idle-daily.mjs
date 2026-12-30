@@ -26,8 +26,9 @@ export function initialize(){
   'use strict';
   const W=window;
   __getKVPV1()?.stop?.();
-  let timer=null,reason='red_dot_only';
+  let timer=null,reason='red_dot_only',done=false;
   function stopWatcher(){
+    done=true;
     if(timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(timer);
     timer=null;
   }
@@ -35,16 +36,24 @@ __esmLocal1=stopWatcher;
 
   function sync(){
     try{
+      if(done)return;
       const daily=__getKVPV0(),q=daily?.quickState?.();
+      // Evening 19:00-22:00: keep the daily timer alive; 03 tick is the
+      // fallback that dispatches timed evening events (Hong Hoang 20:45)
+      // when the red-dot loop is busy or throttled.
+      if(daily?.eveningEventYield?.()===true){reason='evening_event_window';return;}
       if(q&&!['rảnh','ranh'].includes(q.job)){reason='handoff_active_job';return;}
-      daily?.stop?.('red-dot-only');reason='daily_scheduler_stopped';stopWatcher();
+      reason='daily_scheduler_stopped';
+      if(timer!==null)(__getKVPV2()?.timers?.clearInterval??W.clearInterval)(timer);
+      timer=null;done=true;
+      daily?.stop?.('red-dot-only');
     }catch(e){reason='shutdown_error:'+String(e?.message||e);}
   }
 __esmLocal2=sync;
 
   W.KVPV_IDLE_DAILY=Object.freeze({sync,stop:stopWatcher,status:__captureESMFunction((__esmLocal3=(()=>({enabled:false,reason}))),"status")});
   sync();
-  if(timer===null&&reason==='handoff_active_job')timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(sync,500);
+  if(timer===null&&!done&&(reason==='handoff_active_job'||reason==='evening_event_window'))timer=(__getKVPV2()?.timers?.setInterval??W.setInterval)(sync,500);
 })),""))();
 
 }

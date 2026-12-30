@@ -443,7 +443,7 @@ test('tình huống: status infeasibleCount đếm actionable slack<0', () => {
 
 test('tình huống: begin timed còn <2p trong slot thì không vào futile', () => {
   const fn = slice(core, 'function begin(type, step, target={}) {', 'function finish(ok, msg, blockFor=0) {');
-  assert.match(fn, /if\(TIMED_SLOTS\[type\]\)\{const c=vnClock\(\),minute=c\.h\*60\+c\.min\+c\.sec\/60;if\(TIMED_SLOTS\[type\]\.some\(\(\[a,b\]\)=>minute>=a&&b-minute<2\)\)return false;\}/);
+  assert.match(fn, /if\(TIMED_SLOTS\[type\]\)\{const c=vnClock\(\),minute=c\.h\*60\+c\.min\+c\.sec\/60;if\(TIMED_SLOTS\[type\]\.some\(\(\[a,b\]\)=>minute>=a&&minute<b&&b-minute<2\)\)return false;\}/);
 });
 
 test('item planner: rank EXP 3, big timed 5, daily thường 30', () => {
