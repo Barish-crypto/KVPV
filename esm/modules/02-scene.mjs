@@ -2397,6 +2397,19 @@ export function initialize(){
         if(!controller||typeof controller.rqEtScene!=='function')return {ok:false,reason:'no_scene_controller'};
         const map=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
         if(!(map>0))return {ok:false,reason:'no_map'};
+        // Never re-enter a TQ stage cfg (2011) or a 299x instance. Live
+        // 20:24-20:26: on a 2992 [common] type-35 instance the native
+        // intoSce[0] still pointed at 2011, so 02 autoRecover
+        // (recover_transition, 30 s) sent ReqEnterScene 2011 1 every 31 s
+        // during the 19-22h evening event yield.
+        if(map===2011||(map>=2990&&map<=2999))return {ok:false,reason:'stage_map_no_reenter',map};
+        // 19:00-22:00 VN yield: inside a far ring the TQ owner (62) controls
+        // exit; recovery must not re-enter the instance.
+        if(W.KVPV_DAILY?.eveningEventYield?.()===true){
+          const far=W.KVPV_FAR_SCOPE?.statusLite?.()??W.KVPV_FAR_SCOPE?.status?.();
+          if(far?.inside===true||far?.physical||['THIEN_QUAN','LINH_LUNG','PHU_VAN'].includes(String(far?.kind??far?.effectiveKind??'')))
+            return {ok:false,reason:'evening_event_yield',map};
+        }
         log('scene-reenter','scene',String(reason||'stuck')+' map '+map);
         if(controller.rqEtScene(map)===false)return {ok:false,reason:'native_throttled',map};
         return {ok:true,reason:String(reason||'stuck'),map};

@@ -477,11 +477,16 @@ function eveningEventYield(){
 // the actor sat in TQ spamming 0 1 and died. One guarded exit request, then
 // verify the map for 5 s, then the guarded relogin recovery (throttled in
 // 02-scene), then a long fail-safe cooldown with no further sends.
-const EVENING_EXIT={map:0,phase:'idle',sentAt:0,attempts:0,nextAt:0,lastReason:''};
+const EVENING_EXIT={map:0,phase:'idle',sentAt:0,attempts:0,nextAt:0,lastReason:'',reloginAt:0};
 function eveningExitTq(){
  const map=currentMap()||0,now=Date.now(),st=EVENING_EXIT;
  if(!map)return false;
  if(st.map!==map){st.map=map;st.phase='idle';st.sentAt=0;st.attempts=0;st.nextAt=0;}
+ // Live 20:24: the relogin returned the actor to the same 299x TQ map, and
+ // the transient 2041 hop reset the per-map state, so the whole exit/relogin
+ // ladder restarted every few minutes. One relogin per 10 min per tab
+ // session, independent of map flaps.
+ if(st.reloginAt&&now-st.reloginAt<600000)return false;
  // pause native stage auto + release stage lease without a blind exit send.
  const m=model();
  if(m?.auto===true){try{W.KVPV_STAGE_AUTO?.request?.(m,'62-event-priority',false,{priority:85,ttlMs:180000});}catch(_){}}
@@ -494,7 +499,7 @@ function eveningExitTq(){
   if(now-st.sentAt<(st.phase==='verify'?5000:20000))return false;
   // map unchanged: escalate once to guarded recovery, then fail-safe.
   if(st.phase==='verify'){
-   st.phase='relogin';st.sentAt=now;st.attempts=2;
+   st.phase='relogin';st.sentAt=now;st.attempts=2;st.reloginAt=now;
    const rec=W.KVPV_SCENE_ENTRY_GUARD?.recover?.('evening_event_yield_exit_ignored');
    st.lastReason=String(rec?.reason||'no_recover');
    if(rec?.ok===true){note('evening_exit_relogin',st.lastReason);return true;}
@@ -511,7 +516,7 @@ function eveningExitTq(){
  st.lastReason=String(r?.reason||'no_scene_guard');
  if(r?.ok===true){st.phase='verify';note('evening_exit_requested',st.lastReason);return true;}
  // native_denied/not_in_mission/etc: no retry spam; escalate to guarded recovery.
- st.phase='relogin';st.sentAt=now;
+ st.phase='relogin';st.sentAt=now;st.reloginAt=now;
  const rec=guard?.recover?.('evening_event_yield_exit_denied:'+st.lastReason);
  st.lastReason=String(rec?.reason||st.lastReason);
  if(rec?.ok===true){note('evening_exit_relogin',st.lastReason);return true;}
