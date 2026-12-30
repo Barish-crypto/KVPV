@@ -7,6 +7,8 @@ const crypto=require('node:crypto');
 const {spawnSync}=require('node:child_process');
 const {compileModuleRuntime,moduleCatalog,moduleRuntimeStart,moduleRuntimeEnd}=require('./live/runtime-bundles.cjs');
 const {CONTROL_PROFILE_VERSION}=require('./live/desktop-controls.cjs');
+const {transformSync}=require('esbuild');
+const {buildEdgeAddonCore}=require('./build-edge-addon.cjs');
 
 const root=__dirname;
 const esmDir=path.join(root,'esm');
@@ -141,6 +143,71 @@ for(const file of Object.keys(dashboardModuleSchema))if(Object.hasOwn(controlSch
 const fullControlSchema=require('./live/desktop-controls.cjs').moduleSchema;
 for(const file of Object.keys(fullControlSchema))if(!moduleNames.includes(file))
   throw Error('Control module is not present in the ESM source: '+file);
+
+// Deterministic discipline gate (O1.1): current known debt is frozen as an
+// explicit baseline so any NEW violation breaks the build instead of adding
+// more prose rules. Keep the baseline in sync only when reducing debt.
+const CONTRACT_BASELINE=new Set([
+  '00-learning.js: stop() with timers','00-module-scenarios.js: api re-export',
+  '00-skill-pacing.js: stop() with timers','02-scene.js: stop() with timers',
+  '11-auto-tianquan.js: stop() with timers','13-transform-skills.js: stop() with timers',
+  '16-phu-van-th.js: stop() with timers','17-linh-lung-th.js: stop() with timers',
+  '32-xa-menh-lv2-cd0.js: api re-export','43-context-brain.js: stop() with timers',
+  '58-idle-daily.js: stop() with timers','90-self-invincibility.js: api re-export',
+  '93-freeze-heal.js: api re-export'
+]);
+const MULTIWRITER_BASELINE=new Map([
+  ['KVPV_PLAYER_ASK_AT',['08-range-evidence.js','09-combat-engine.js','09-modes.js','71-kiem-khieu-basic.js','86-tien-duyen-dai-chien.js']],
+  ['KVPV_PLAYER_ASK_OPEN',['08-range-evidence.js','09-combat-engine.js','09-modes.js']],
+  ['KVPV_ASK_GAP_MS',['00-skill-async-observer.js','00-skill-pacing.js']],
+  ['KVPV_FAR_ASK_GAP_MS',['00-skill-pacing.js','08-range-evidence.js']],
+  ['KVPV_ADVENTURE',['01-red-dot-module.js','49-adventure.js']],
+  ['KVPV_TD925',['03-daily-core.js','19-account-features.js']],
+  ['KVPV_MATHAN_SUMMON',['72-desktop-control.js','79-mathan-rage.js']]
+]);
+const DOCUMENTED_SENDERS=new Set([
+  '08-range-evidence.js','09-combat-engine.js','12-basic-outside.js','50-companion-combat.js',
+  '71-kiem-khieu-basic.js','75-pvp-luofeng.js','76-trutien-pvp.js','77-strongest-team-pvp.js',
+  '78-tula-pvp.js','80-tienma-quyetchien-pvp.js','81-tranh-ba-tu-phuong-pvp.js',
+  '84-basic310-universal.js','86-tien-duyen-dai-chien.js','86-dinh-cao-basic-combo.js'
+]);
+const SENDER_BASELINE=new Set([
+  '23-beast-island.js','85-le-hoi-khu-thu-boss.js','90-self-invincibility.js',
+  '00-skill-pacing.js','09-range-keeper310.js'
+]);
+const stripModuleComments=src=>src
+  .replace(/\/\*[\s\S]*?\*\//g,m=>m.replace(/[^\n]/g,''))
+  .replace(/(^|[^:'"\\])\/\/[^\n]*/g,'$1');
+const disciplineViolations=[];
+const globalWriters=new Map();
+for(const file of actualFiles){
+  const raw=fs.readFileSync(path.join(moduleDir,file),'utf8');
+  const name=file.replace(/\.mjs$/,'.js');
+  for(const w of transformSync(raw,{loader:'js',logLevel:'silent',sourcefile:file}).warnings)
+    if(w.id==='duplicate-object-key')disciplineViolations.push('duplicate object key '+name+':'+w.location.line);
+  const code=stripModuleComments(raw);
+  const missing=[
+    !/export function initialize\s*\(/.test(code)&&'initialize()',
+    !/export const api\s*=/.test(code)&&'api object',
+    !/from '\.\.\/api\.mjs'/.test(code)&&'api re-export',
+    /\bset(?:Timeout|Interval)\b/.test(code)&&!/\bfunction\s+stop\s*\(/.test(code)&&'stop() with timers'
+  ].filter(Boolean);
+  for(const item of missing){const key=name+': '+item;if(!CONTRACT_BASELINE.has(key))disciplineViolations.push('new module contract violation '+key);}
+  for(const m of code.matchAll(/(?:globalThis|window|self|W)\.(KVPV_[A-Z0-9_]+)\s*=(?!=)/g)){
+    if(!globalWriters.has(m[1]))globalWriters.set(m[1],new Set());
+    globalWriters.get(m[1]).add(name);
+  }
+  if(/\.selectSkill\s*\(|(?<![.\w$])combat\s*\(|\.combat\s*\(|\.moveTo\s*\(/.test(code)&&!DOCUMENTED_SENDERS.has(name)&&!SENDER_BASELINE.has(name))
+    disciplineViolations.push('undocumented sender '+name);
+  if(/delete\s+(?:window|W|globalThis)\.KVPV_|\bnew\s+Function\s*\(|(?<![.\w$])eval\s*\(|allowKNB\s*:\s*true/.test(code))
+    disciplineViolations.push('forbidden API '+name);
+}
+for(const [globalName,writers] of globalWriters){
+  const baseline=MULTIWRITER_BASELINE.get(globalName);
+  if(!baseline){if(writers.size>1)disciplineViolations.push('new multi-writer global '+globalName+' ('+[...writers].join(',')+')');continue;}
+  for(const writer of writers)if(!baseline.includes(writer))disciplineViolations.push('new writer of '+globalName+': '+writer);
+}
+if(disciplineViolations.length)throw Error('Discipline gate failed:\n'+disciplineViolations.join('\n'));
 
 const rustDir=path.join(root,'rust-core');
 const cargoPath=process.platform==='win32'?path.join(process.env.USERPROFILE||'','.cargo','bin','cargo.exe'):'cargo';
@@ -289,9 +356,15 @@ new vm.Script(fullBundle,{filename:'KVPV_V1_FULL.js'});
 new vm.Script(extensionBundle,{filename:'KVPV_V1_ESM.js'});
 new vm.Script(patch,{filename:'KVPV_SCAN_LIVE_PATCH.js'});
 
+const gitCommit=(()=>{try{return spawnSync('git',['rev-parse','HEAD'],{cwd:root,encoding:'utf8',timeout:5000}).stdout.trim();}catch(_){return '';}})();
+const rustcVersion=(()=>{try{return spawnSync('rustc',['--version'],{cwd:root,encoding:'utf8',timeout:5000}).stdout.trim();}catch(_){return '';}})();
+const edgeCore=buildEdgeAddonCore();
+for(const f of ['background.js','popup.js'])new vm.Script(fs.readFileSync(path.join(root,'edge-addon',f),'utf8'),{filename:f});
 const outputManifest=JSON.stringify({
   version:'1.0.0',
   buildId,
+  baseCommit:gitCommit,
+  rustc:rustcVersion,
   file:'KVPV_V1_FULL.js',
   sha256:crypto.createHash('sha256').update(fullBundle).digest('hex'),
   extension:{file:'KVPV_V1_ESM.js',buildId:extensionBuildId,sha256:crypto.createHash('sha256').update(extensionBundle).digest('hex')},
@@ -306,9 +379,10 @@ writeArtifactsAtomically([
   ['KVPV_PB_BOSS_DAILY.js',fullBundle],
   ['KVPV_V1_ESM.js',extensionBundle],
   ['KVPV_SCAN_LIVE_PATCH.js',patch],
+  ['edge-addon/core.js',edgeCore],
   ['MANIFEST.json',outputManifest]
 ]);
 
 console.log('Built V1 '+buildId+': '+modules.length+' ESM source modules; syntax OK.');
 console.log('Built extension ESM bundle: '+extensionBuildId+' ('+extensionBundle.length+' bytes).');
-require('./build-edge-addon.cjs');
+console.log('Built Chromium (Edge/Chrome) addon core');

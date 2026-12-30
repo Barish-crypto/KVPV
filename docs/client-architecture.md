@@ -1,5 +1,7 @@
 # Kiến trúc client game & phân lớp module KVPV
 
+> **Snapshot lịch sử (2026-12-20):** số liệu module, sơ đồ lớp và lộ trình bên dưới phản ánh thời điểm đó (còn `04-engine.mjs`, `07-hitrun-compat.mjs`, 124 module). Kiến trúc hiện hành xem `AGENTS.md` (mục Singularity) và `esm/manifest.json`; `docs/module-layers.json` / `docs/native-hooks.json` là manifest pin của test, không phải danh mục runtime hiện tại.
+
 ## Client game sắp xếp thế nào (từ file Abigail gửi 2026-12-20)
 
 | Lớp | File | Vai trò | Bot móc vào bằng |

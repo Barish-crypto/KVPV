@@ -1,5 +1,7 @@
 # KVPV QA harness mô phỏng (làn 12)
 
+> **Snapshot lịch sử:** các dòng `07-hitrun-compat` / `KVPV_HITRUN*` đã bị xóa; không còn phản ánh runtime hiện tại (`AGENTS.md` + `esm/manifest.json`).
+
 Harness chạy bundle thật `KVPV_V1_FULL.js` trong Node `vm` với thế giới game
 giả deterministic: actor/scene/panel/socket `W._v.ins`/Laya timer/storage/
 document, đồng hồ ảo và RNG có seed. Không mở game/live/browser, không network

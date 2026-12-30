@@ -24,7 +24,7 @@
     "qa:sweep": "node tools/qa-simulation.cjs --scenario sweep --minutes 5"
   },
   "devDependencies": {
-    "esbuild": "^0.28.2"
+    "esbuild": "0.28.2"
   },
   "engines": {
     "node": ">=22"

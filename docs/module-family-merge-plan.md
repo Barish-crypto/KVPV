@@ -1,5 +1,7 @@
 # Module family merge plan (Abigail 2026-12-22)
 
+> **Historical snapshot:** `04-engine.mjs`, `07-hitrun-compat.mjs` and the TQ113–119 family were deleted in the Singularity cleanup. Current runtime: `AGENTS.md` + `esm/manifest.json`.
+
 Why TQ113/114/115/116 exist: each Thien Quan fix added a new versioned
 global instead of editing one module. Debt, not design.
 

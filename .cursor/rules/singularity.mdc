@@ -5,26 +5,24 @@ alwaysApply: true
 
 # KVPV Singularity
 
+Canonical source of truth: `AGENTS.md` (top section) + `esm/manifest.json`. This file is a short rule summary, not a second policy document.
+
 ## One job
 
-Combat position: **đứng xa vòng 310** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`) cùng far-scope / pacing.
-
-Cast (đường Singularity duy nhất — **chỉ 92**): **`KVPV_RECURSIVE_CAST`** + bot **`singularity-cast`** — **tự start**; **1 cast/tick**, gap **100ms**; **basic CD~0 → BASIC_GAP 1000ms**; đứng im đôi **chỉ Tuyệt Học**; sender khác (84/12/09/71/86/companion) **yield khi RUNNING**. Không tái đưa TH300 / combat-engine / companion cast / PvP cast / cast-stall.
+Game client casts skills natively. The extension's combat position duty is **stand at exactly 305 in Thiên Quan / Linh Lung / Phù Văn** and **310 on ordinary maps** (`09-range-keeper310.mjs` / `KVPV_RANGE_KEEP310`, legacy API name), with far-scope / pacing.
 
 ## Keep
 
-- Standoff 310 + far-scope / TQ scope / pacing khoảng cách
-- Hoạt động: Daily (05–17 VN), Đêm chỉ TQ (22–05), Thiên Quan vào ải, Boss, Thần Thú Đảo, Chấm đỏ, nhiệm vụ, sự kiện
+- Activity modules (Daily, Thiên Quan, bosses, red-dot, quests, events) **continuously on, day and night**. Night TQ-only (22–05) is opt-in only (`KVPV_TQ_FOCUS.configure({nightAuto:true})`, default off since `2475b64`); monitor ON means `enabled`, temporary waits show in the reason column.
 - Dashboard local: `npm run monitor` → `http://127.0.0.1:3939` (bật/tắt module, preset)
-- Build: chỉ `npm run build`; không test/verify/live browser trừ khi user yêu cầu
-- Commit sau mỗi thay đổi code; không push trừ khi user yêu cầu; không tự F5/reload tab game
+- Local validation: `npm run build` + read-only scans; `npm test` is CI-only locally. No `live/verify.cjs`, game/browser, or live mode unless explicitly asked.
+- Commit in the same turn as every code change; `.git/hooks/post-commit` auto-pushes `main` and tags in the background (Abigail, 2026-12-20). Never push a red build. Do not F5/reload the game tab automatically.
 
 ## Never reintroduce
 
-- Module tung skill cũ (TH300 / combat-engine / companion / PvP cast / cast-stall / …) — chỉ dùng `KVPV_RECURSIVE_CAST` nếu cần cast phía extension
-- Preset / API / sender thứ hai song song với recursive cast
-- Focus spoof / CDP focus timers
-- Tự tiêu KNB
+- Skill selection, `selectSkill()` / `combat()` senders, combo/Skill Package/cast-stall, companion cast, or PvP cast controllers; module 92 recursive cast (`KVPV_RECURSIVE_CAST`) was removed entirely ("bỏ 92 đi") — no second cast sender
+- `04-engine.mjs`, `07-hitrun-compat.mjs`, HitRun
+- Focus spoof / CDP focus timers, tự tiêu KNB (`allowKNB` stays false)
 - Báo cáo / dashboard inject trong game / diagnostics file mới (trừ artifact user yêu cầu)
 
 ## Change discipline

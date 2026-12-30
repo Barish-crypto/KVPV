@@ -1,5 +1,7 @@
 # Đặc tả 8 trường monitor còn thiếu (làn 10 vòng 15)
 
+> **Snapshot lịch sử:** `04-engine` đã bị xóa; monitor hiện hành xem `AGENTS.md` + `monitor-local.cjs`.
+
 Snapshot chung (`prototype/lane10-ux/unified-snapshot.mjs`) cần 15
 trường; xuất thật của monitor hiện phủ 7/15 (47%, vòng 14). Bảng
 dưới đặc tả nguồn dữ liệu thật cho 8 trường còn thiếu để monitor bổ

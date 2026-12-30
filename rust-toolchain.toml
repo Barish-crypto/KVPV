@@ -1,4 +1,9 @@
 [toolchain]
+# Exact version pin deferred: only the floating `stable` toolchain is
+# installed locally (rustc 1.99.1); pinning a version would force a rustup
+# download and break offline/scratch gate builds. build.cjs records the
+# effective `rustc --version` in MANIFEST.json for release traceability,
+# and hashes this file + rustWasm into buildId.
 channel = "stable"
 profile = "minimal"
 targets = ["wasm32-unknown-unknown"]

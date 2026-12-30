@@ -1,5 +1,7 @@
 # Tích hợp native adapter (làn 16 chuẩn bị, làn chính quyết)
 
+> **Snapshot lịch sử (2026-12-20):** tham chiếu `04-engine` và số liệu làn cũ chỉ có giá trị lịch sử; kiến trúc hiện hành xem `AGENTS.md` + `esm/manifest.json`.
+
 Trạng thái đo 2026-12-20 trên branch `lane16-update` (vòng 43):
 adapter `esm/modules/00-native-adapter.mjs` có **303 resolver** tự
 thích nghi + selectorRows + status/fingerprint. Độ phủ theo lượt gọi
