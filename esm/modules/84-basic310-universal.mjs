@@ -49,7 +49,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,old=__getKVPV0();old?.stop?.('reload');
 let actor=String(W.__KVPV_OWN_ACTOR_ID??'');
-const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,wasDead:false,lastDeath:null,deathCandidateAt:0,lastMap:null,mapChangedAt:0,ringLatchTarget:null,ringLatchMap:null,ringLatchHolds:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
+const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,ringLatchTarget:null,ringLatchMap:null,ringLatchHolds:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const BASIC_IDS=Object.freeze(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]),CRYSTAL_MAP=2992,CRYSTAL_SCENE=35;
 const G={combat:null,wrapper:null,descriptor:null,chain:false};
 const own=__captureESMFunction((__esmLocal1=(()=>{const live=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
@@ -103,41 +103,14 @@ function tick(){try{
  if(!crystal)releaseCrystalGuard();
  S.hpPct=ownHpPct();
  const curMap=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
- if(Number.isFinite(curMap)&&curMap!==S.lastMap){if(S.lastMap!==null)S.mapChangedAt=Date.now();S.lastMap=curMap;}
- const deadFlag=W._Ba?._rJ?._O$?.ins?.isDead===true;
- const hpZero=S.hpPct!==null&&S.hpPct<=0;
- // Live 2026-12-25: [KVPV DEATH] hpPct=0 fired twice while CONTEXT showed
- // HP 96-100% during ReqEnterScene repeats - a transient single signal
- // (stale role hp / isDead flicker across scene change) is not death.
- // Confirm: both signals together, or one signal sustained 1.5s with a
- // stable map. Unconfirmed candidate still stops casting (safe side).
- if(deadFlag||hpZero){
-  const nowMs=Date.now();
-  if(!S.deathCandidateAt)S.deathCandidateAt=nowMs;
-  const confirmed=(deadFlag&&hpZero&&nowMs-S.mapChangedAt>=500)||
-   (nowMs-S.deathCandidateAt>=1500&&nowMs-S.mapChangedAt>=1500);
-  if(!confirmed){releaseCrystalGuard();scheduleTick(100);S.reason='death_unconfirmed';return;}
-  // Death transition log once; no revive click (unverified API, may spend KNB).
-  if(!S.wasDead){S.wasDead=true;
-   // currentID lags during ReqEnterScene, so a death on the 2011TuVuot
-   // transition was logged with the previous common map (2991/2995/2996).
-   // Use the same scene reader as 43-context-brain.readMap().
-   const map=Number((W.KVPV_NATIVE?.scene?.()??W._Ba?._$a?._yo?.ins)?.intoSce?.[0])||curMap;
-   const role=W._C?._Ba?.instance?.getRole?.(Number(actor));
-   const target=get(role,'_Het')?.target;
-   S.lastDeath={at:Date.now(),map:Number.isFinite(map)?map:null,hpPct:S.hpPct,
-    target:target?.property?.get?.('id')??target?.property?.get?.('occ')??null};
-   console.warn('[KVPV DEATH] map='+S.lastDeath.map+' hpPct='+S.lastDeath.hpPct+' target='+S.lastDeath.target);
-  }
-  releaseCrystalGuard();scheduleTick(100);S.reason='dead';return;
- }
- S.wasDead=false;S.deathCandidateAt=0;
+ // Abigail 2026-12-31 "đừng có nhận diện player chết": no death detection,
+ // no [KVPV DEATH] log, no dead/death_unconfirmed stop-cast gate here.
  if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0)){releaseCrystalGuard();scheduleTick(100);S.reason='manual_ui';return;}
  // Priority first: on the far ring (Thien Quan/Linh Lung/Phu Van) this module
  // is not the caster and yields to the ring owner.
  const blocked=priority();if(blocked){releaseCrystalGuard();scheduleTick(100);S.hpGateActive=false;S.reason=blocked;return;}
  // Abigail 2026-12-26 "bỏ cái thấp máu chờ hồi đi": no low-HP stop-cast.
- // Keep casting/fighting in place at any HP above death (death gate above).
+ // Keep casting/fighting in place at any HP; death is owned by the client.
  S.hpGateActive=false;
  scheduleTick(16);
  const role=W._C?._Ba?.instance?.getRole?.(Number(actor)),combat=get(role,'_Het'),selector=get(role,'_Eet'),mover=get(role,'_zet'),target=combat?.target;
@@ -199,7 +172,7 @@ __esmLocal10=tick;
 function stop(reason='stop'){S.enabled=false;releaseCrystalGuard();const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;if(S.timer!==null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal13=stop;
 
-function status(){return {enabled:S.enabled,hpPct:S.hpPct,hpGate:{threshold:0,active:false,reason:'low_hp_wait_removed'},lastDeath:S.lastDeath,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:S.pollMs||16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
+function status(){return {enabled:S.enabled,hpPct:S.hpPct,hpGate:{threshold:0,active:false,reason:'low_hp_wait_removed'},lastDeath:null,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:S.pollMs||16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
 __esmLocal14=status;
 
 function start(){S.enabled=true;S.reason='waiting';const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;if(S.timer===null&&typeof W.setInterval==='function'&&typeof schedule==='function'){S.pollMs=16;S.timer=schedule(tick,16);}tick();return status();}
