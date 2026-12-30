@@ -1149,6 +1149,15 @@ __esmLocal26=tvFail;
     if(d.m.auto===true&&C.enableTuVuot&&!tuVuot.stopped&&!job)
       window.KVPV?.core?.scene?.renew?.('stage');
     if(!C.enableTuVuot||tuVuot.stopped || __getKVPV5()?.blocking?.()) {tvDisable();return;}
+    // Bounded watchdog: when an auto entry from a 2990-2999 stage-cycle map
+    // was refused ('mapId:2011 is repeat'), far-scope flickers inside right
+    // after challenge() and the 30s unconfirmed-entry check below was skipped
+    // by inFarRing(), so failures/nextTryAt never engaged (live 23:00-23:02).
+    const live=scene();
+    if(r&&!r.entered&&live>=2990&&live<=2999&&!job&&t-r.requestedAt>=
+      Math.max(8000,Number(C.tuVuotEnterRetryMs)||30000)){
+      tvFail('Game tu tat Tu Vuot truoc khi vao map '+r.map,true);return;
+    }
     // Inside a far ring, 11 owns the native auto flag; a leftover daily job or
     // the cfg-map mismatch (instance id != cfg[0]) must not clear it mid-wave.
     if(inFarRing())return;
@@ -1229,6 +1238,13 @@ __esmLocal27=tuVuotObserve;
     if(now()<tuVuot.nextTryAt)return false;
     const d=tvData();
     if(!d.valid||!common()||inTeam()||inMission())return false;
+    // 2990-2999 are Thiên Quan stage-cycle maps the client calls [common];
+    // challenge(2011) from there answers 'mapId:2011 is repeat' and leaves
+    // intoSce/_hut stuck at 2011. Stage-cycle maps are never a press origin
+    // (same invariant as 11-auto-tianquan.trueCommon), so refuse auto entry
+    // here instead of looping 2011 -> death -> reset -> 2011 forever.
+    const live=scene();
+    if(live>=2990&&live<=2999){tuVuot.reason='stage_cycle_map_no_auto_entry';return false;}
     if(d.m.auto)return false;
     // Chỉ cần 3 quái/wave đã tích thì bật auto; không chờ đủ d.needed.
     // Đủ 3 stack cũng vượt job daily đang chạy (Abigail, 2026-12-20).
