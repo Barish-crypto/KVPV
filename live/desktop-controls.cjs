@@ -148,6 +148,15 @@ function readControlDocument(root,preserveInvalid=false){
  const doc=JSON.parse(fs.readFileSync(file,'utf8').replace(/^\uFEFF/, ''));
  if(doc?.schema!==1||!doc.actors||typeof doc.actors!=='object'||Array.isArray(doc.actors)||Object.keys(doc.actors).length>8)throw Error('Desktop controls file has an invalid schema');
  for(const [actor,profile]of Object.entries(doc.actors)){
+  // Deleted modules (04-engine, 09-boss-unified, 91-free-tq-rewards...) linger
+  // in old profiles and fail `invalid modules`, making readDesktopControls()
+  // drop every actor so the dashboard "Bật tất cả" preset cannot work. Prune
+  // unknown keys on both read and write paths; never invent missing keys.
+  if(profile&&profile.modules&&typeof profile.modules==='object'&&!Array.isArray(profile.modules)){
+   const clean={};
+   for(const [k,v]of Object.entries(profile.modules))if(Object.hasOwn(schema,k)&&typeof v==='boolean')clean[k]=v;
+   profile.modules=clean;
+  }
   if(preserveInvalid)continue; // write path must not silently drop profiles it cannot validate
   if(!/^[1-9]\d{4,24}$/.test(actor)){delete doc.actors[actor];continue;} // partial invalid: keep valid actors
   if(profileValidationIssue(profile))delete doc.actors[actor];
