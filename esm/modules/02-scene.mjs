@@ -1754,11 +1754,12 @@ export function initialize(){
           return false;
         }
       }
-      // Abigail 2026-12-30: stand in Thiên Quan and fight; the only legal exit
-      // is boss dead (final wave cleared and empty). Runs on every active exit
-      // chokepoint (rqEtScene(0) and native exitDungeon, which sends
-      // ReqEnterScene 0 1 internally); player death and trusted manual input
-      // always pass.
+      // Abigail 2026-12-30 / 12-31: stand in Thiên Quan and fight; the only
+      // legal bot exit is boss dead (final wave cleared and empty). Runs on
+      // every active exit chokepoint (rqEtScene(0) and native exitDungeon,
+      // which sends ReqEnterScene 0 1 internally). No player-death bypass:
+      // death detection is removed by user order, respawn belongs to client;
+      // trusted manual input still passes.
       const isExit=via==='exitDungeon'||(via==='rqEtScene'&&Number(args[0])===0);
       if(isExit&&!manual)try{
         const tqSt=W.KVPV_TQ_SCOPE?.status?.();
@@ -1767,18 +1768,13 @@ export function initialize(){
           tqSt.proof!=='sticky'&&
           !(liveNow>0&&Number(tqSt.current)>0&&liveNow!==Number(tqSt.current));
         if(verified){
-          const user=W._Ba?._rJ?._O$?.ins;
-          const role=W._C?._Ba?.instance?.getRole?.(Number(user?.actorId??user?.id));
-          const hp=role?.property?.get?.('hp');
-          const dead=user?.isDead===true||
-            (Array.isArray(hp)&&Number(hp[1])>0&&Number(hp[0])<=0);
           const sm=W._Ba?._Co?._Mo?.ins,scene=W._Ba?._$a?._yo?.ins;
           const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(sm?.curLv)?.[2]);
           const mo=scene?.monsters;
           const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
           const bossDead=scene?.isInMission!==true&&
             needed>0&&Number(sm?.curWare)>=needed&&alive===0;
-          if(!dead&&!bossDead){
+          if(!bossDead){
             try{W.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',
               module:W.KVPV_ATTRIBUTION?.current?.()?.module||null,
               reason:'tq_stay_until_boss_dead',target:via==='exitDungeon'?'exitDungeon':'0',
