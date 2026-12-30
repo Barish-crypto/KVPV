@@ -56,6 +56,7 @@ export function getKVPV_FOUR_WORSHIP(){return globalThis.KVPV_FOUR_WORSHIP;}
 export function getKVPV_FREE_DAILY_BAG(){return globalThis.KVPV_FREE_DAILY_BAG;}
 export function getKVPV_FREE_DAILY_SIGN(){return globalThis.KVPV_FREE_DAILY_SIGN;}
 export function getKVPV_FREE_TREASURE(){return globalThis.KVPV_FREE_TREASURE;}
+export function getKVPV_FREEZE_HEAL(){return globalThis.KVPV_FREEZE_HEAL;}
 export function getKVPV_GEAR36(){return globalThis.KVPV_GEAR36;}
 export function getKVPV_GUILD_BOSS(){return globalThis.KVPV_GUILD_BOSS;}
 export function getKVPV_HONG_MAP_READY(){return globalThis.KVPV_HONG_MAP_READY;}
@@ -80,6 +81,7 @@ export function getKVPV_MODE(){return globalThis.KVPV_MODE;}
 export function getKVPV_MONSTER_PLATE(){return globalThis.KVPV_MONSTER_PLATE;}
 export function getKVPV_MOVEMENT_OBSERVER(){return globalThis.KVPV_MOVEMENT_OBSERVER;}
 export function getKVPV_MOVE_VISUAL99(){return globalThis.KVPV_MOVE_VISUAL99;}
+export function getKVPV_MODULE_SCENARIOS(){return globalThis.KVPV_MODULE_SCENARIOS;}
 export function getKVPV_NATIVE(){return globalThis.KVPV_NATIVE;}
 export function getKVPV_PARALLEL_ACTIONS(){return globalThis.KVPV_PARALLEL_ACTIONS;}
 export function getKVPV_PB_BOSS_DAILY(){return globalThis.KVPV_PB_BOSS_DAILY;}
@@ -105,6 +107,7 @@ export function getKVPV_RUNES930(){return globalThis.KVPV_RUNES930;}
 export function getKVPV_RUNE_BOSS(){return globalThis.KVPV_RUNE_BOSS;}
 export function getKVPV_RUNE_INLAY931(){return globalThis.KVPV_RUNE_INLAY931;}
 export function getKVPV_SEASON_REWARDS(){return globalThis.KVPV_SEASON_REWARDS;}
+export function getKVPV_SELF_INVINCIBILITY(){return globalThis.KVPV_SELF_INVINCIBILITY;}
 export function getKVPV_SKILL_ASYNC_OBSERVER(){return globalThis.KVPV_SKILL_ASYNC_OBSERVER;}
 export function getKVPV_SKILL_PACING(){return globalThis.KVPV_SKILL_PACING;}
 export function getKVPV_FRAME_CLICK(){return globalThis.KVPV_FRAME_CLICK;}

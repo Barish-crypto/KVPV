@@ -74,3 +74,4 @@ __esmLocal4=disabled;
 }
 export const api=Object.freeze({
 });
+export {getKVPV_XA_MENH_LV2} from '../api.mjs';

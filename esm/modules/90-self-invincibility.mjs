@@ -407,3 +407,4 @@ export function initialize() {
 export const api = Object.freeze({
   get KVPV_SELF_INVINCIBILITY() { return globalThis.KVPV_SELF_INVINCIBILITY; }
 });
+export {getKVPV_SELF_INVINCIBILITY} from '../api.mjs';

@@ -684,3 +684,4 @@ c.companion?.enabled === true ||
 export const api = Object.freeze({
   get KVPV_FREEZE_HEAL(){ return globalThis.KVPV_FREEZE_HEAL; }
 });
+export {getKVPV_FREEZE_HEAL} from '../api.mjs';

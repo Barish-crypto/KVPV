@@ -147,15 +147,20 @@ for(const file of Object.keys(fullControlSchema))if(!moduleNames.includes(file))
 // Deterministic discipline gate (O1.1): current known debt is frozen as an
 // explicit baseline so any NEW violation breaks the build instead of adding
 // more prose rules. Keep the baseline in sync only when reducing debt.
+// The 9 remaining "stop() with timers" entries manage their timers through
+// window.KVPV_* runtime API stop methods (called by 72-desktop-control), not
+// through an ESM `export function stop` that the runtime never imports.
 const CONTRACT_BASELINE=new Set([
-  '00-learning.js: stop() with timers','00-module-scenarios.js: api re-export',
-  '00-skill-pacing.js: stop() with timers','02-scene.js: stop() with timers',
-  '11-auto-tianquan.js: stop() with timers','13-transform-skills.js: stop() with timers',
-  '16-phu-van-th.js: stop() with timers','17-linh-lung-th.js: stop() with timers',
-  '32-xa-menh-lv2-cd0.js: api re-export','43-context-brain.js: stop() with timers',
-  '58-idle-daily.js: stop() with timers','90-self-invincibility.js: api re-export',
-  '93-freeze-heal.js: api re-export'
+  '00-learning.js: stop() with timers','00-skill-pacing.js: stop() with timers',
+  '02-scene.js: stop() with timers','11-auto-tianquan.js: stop() with timers',
+  '13-transform-skills.js: stop() with timers','16-phu-van-th.js: stop() with timers',
+  '17-linh-lung-th.js: stop() with timers','43-context-brain.js: stop() with timers',
+  '58-idle-daily.js: stop() with timers'
 ]);
+// These 7 globals are intentional cooperative contracts, not conflicting
+// owners: guarded fallback stubs (ADVENTURE/TD925/MATHAN_SUMMON), default
+// init + adaptive governor (ASK_GAP_MS/FAR_ASK_GAP_MS), and save/restore
+// cross-sender pacing (PLAYER_ASK_AT/PLAYER_ASK_OPEN). New writers stay blocked.
 const MULTIWRITER_BASELINE=new Map([
   ['KVPV_PLAYER_ASK_AT',['08-range-evidence.js','09-combat-engine.js','09-modes.js','71-kiem-khieu-basic.js','86-tien-duyen-dai-chien.js']],
   ['KVPV_PLAYER_ASK_OPEN',['08-range-evidence.js','09-combat-engine.js','09-modes.js']],

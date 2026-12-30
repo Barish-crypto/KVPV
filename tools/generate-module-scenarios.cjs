@@ -33,6 +33,7 @@ function deepFreeze(value){
 const SCENARIOS=deepFreeze(${JSON.stringify(config)});
 export function initialize(){window.KVPV_MODULE_SCENARIOS=SCENARIOS;}
 export const api=Object.freeze({get KVPV_MODULE_SCENARIOS(){return globalThis.KVPV_MODULE_SCENARIOS;}});
+export {getKVPV_MODULE_SCENARIOS} from '../api.mjs';
 `;
   fs.mkdirSync(path.dirname(outputPath), { recursive: true });
   fs.writeFileSync(outputPath, body);
