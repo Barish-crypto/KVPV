@@ -1,6 +1,6 @@
 # KVPV V1 — Codebase Audit (2026-12-30, build `3b6c79107acd`)
 
-Canonical runtime source: `esm/modules/*.mjs` (120 modules, 119 initialized + 1 on-demand `09-boss-unified.js`, 78,046 lines). Generated artifacts (`KVPV_V1_FULL.js`, `KVPV_FULL_THIEN_QUAN.js`, `KVPV_PB_BOSS_DAILY.js`, `KVPV_V1_ESM.js`, `KVPV_SCAN_LIVE_PATCH.js`, `MANIFEST.json`, `edge-addon/core.js`, `android/`) are rebuilt, never hand-edited. `src/` is a legacy snapshot; `docs/client-architecture.md` and sibling lane docs are historical snapshots (see banners).
+Canonical runtime source: `esm/modules/*.mjs` (120 modules, 119 initialized + 1 on-demand `09-boss-unified.js`, 77,926 lines by `wc -l esm/modules/*`; 78,046 by line-split counting that adds a trailing empty line per file). Generated artifacts (`KVPV_V1_FULL.js`, `KVPV_FULL_THIEN_QUAN.js`, `KVPV_PB_BOSS_DAILY.js`, `KVPV_V1_ESM.js`, `KVPV_SCAN_LIVE_PATCH.js`, `MANIFEST.json`, `edge-addon/core.js`, `android/`) are rebuilt, never hand-edited. `src/` is a legacy snapshot; `docs/client-architecture.md` and sibling lane docs are historical snapshots (see banners).
 
 ## Hard gates (do not change without explicit user authorization)
 
@@ -25,11 +25,29 @@ Giant function ratchet (`build.cjs:194-225`): 6 functions >420 lines are frozen 
 |---|---|---|
 | source-integrity | PASS | 120 declared = 120 on disk, 119 initialized |
 | artifact-integrity | PASS | 7 artifacts atomic, `MANIFEST.json` sha256 matches FULL & ESM; 3 FULL aliases byte-identical |
-| atomicity | scan FAIL (heuristic), build path verified | `build-edge-addon.cjs` RSA key bootstrap is now `require.main === module` only; `buildEdgeAddonCore()` has no writes. Scan still matches `writeFileSync(file` + `manifest.key` in the same file; `.bak` is deleted on success, recovery is git |
-| determinism | FAIL | `esbuild` pinned `0.28.2`, repeat builds identical; `rust-toolchain.toml` stays `channel="stable"` (only `stable` installed, rustc 1.99.1) and `Date.now()` remains in lock staleness only, not in `buildId` inputs |
+| atomicity | scan FAIL (by design), build path verified | `build-edge-addon.cjs` no longer writes `edge-addon/manifest.json` at all (dead RSA bootstrap removed); `addonMutatesTrackedManifest=false`. Remaining scan issue is `.bak` deleted on success — recovery is `git checkout -- <artifact>`, intentionally not leaving untracked `.bak` files |
+| determinism | FAIL (accepted policy) | `esbuild` pinned `0.28.2`, repeat builds identical; `rust-toolchain.toml` stays `channel="stable"` because only `stable-x86_64-pc-windows-msvc` is installed (`rustc 1.99.1`) and pinning `1.99.1` would force a rustup download in offline scratch builds; `MANIFEST.json.rustc` records the effective compiler. The 3 `Date.now()` hits (`build.cjs:24,46`, `live/desktop-controls.cjs:185`) are lock token/staleness only, not `buildId` inputs — weakening locks to satisfy the coarse scanner heuristic is rejected |
 | traceability | FAIL | `MANIFEST.json` now carries `baseCommit` + `rustc`; Android regenerated in sync with `3b6c79107acd`; 0 git tags (creating a tag publishes via post-commit hook, so intentionally not created) |
 | authorization | PASS | no deploy/publish/tag script; post-commit hook auto-pushes `main` + tags |
 | runtime-behaviour | BLOCKED | `new vm.Script()` parses only; no oracle in the tree; live tab needs explicit authorization |
+
+## Contract `stop() with timers` classification (9 candidates, source review only)
+
+`kvpv-review-scan.cjs:159` requires literal `function stop(`; method shorthand and named teardown functions are false positives. Confirmed by reading each module:
+
+| Module | Verdict | Evidence |
+|---|---|---|
+| `02-scene.mjs` | false positive | `stop()` at `02-scene.mjs:3132` |
+| `11-auto-tianquan.mjs` | false positive | `stop()` at `11-auto-tianquan.mjs:1694` calls `stopTimer()` |
+| `13-transform-skills.mjs` | false positive | `stop()` at `13-transform-skills.mjs:280` clears `timer` |
+| `17-linh-lung-th.mjs` | false positive | `stop(teardown)` at `17-linh-lung-th.mjs:189` calls `stopTimer()` |
+| `58-idle-daily.mjs` | false positive | `stopWatcher()` at `58-idle-daily.mjs:30` clears `timer`; exported as `stop` at `58-idle-daily.mjs:45` |
+| `00-skill-pacing.mjs` | false positive | `maStopOrbit()` at `00-skill-pacing.mjs:786` clears `orbit.timer`; exported as `stop` at `00-skill-pacing.mjs:994` |
+| `43-context-brain.mjs` | false positive | `stopAutoPve()` at `43-context-brain.mjs:162` clears `autoPve.timer`/`initTimer`; `debugStop()` at `43-context-brain.mjs:2815` calls `debugRelayTeardown()` |
+| `00-learning.mjs` | genuine P3 | `saveTimer=setTimeout` at `00-learning.mjs:1056` (self-nulling one-shot); `brainTimer=setInterval(...,60000)` at `00-learning.mjs:1100` with no clear/stop path — session-lifetime daemon, unref'd |
+| `16-phu-van-th.mjs` | genuine P3 | `applyRetryTimer=schedule(retryApply,500)` at `16-phu-van-th.mjs:44` inside a poll until Phù Văn entry, no clear/stop path |
+
+Both genuine items are P3 (no cast/scene/disconnect impact) and adding an uncalled `stop()` would be dead machinery under the minimal-code policy; they stay documented as accepted session-lifetime timers. `contract 9` is therefore **7 scanner false positives + 2 accepted P3**, not 9 missing teardowns.
 
 ## Manual verification protocol (proposal — not executed)
 
