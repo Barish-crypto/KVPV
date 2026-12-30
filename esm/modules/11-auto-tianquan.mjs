@@ -556,6 +556,19 @@ export function initialize(){
     return st.live>0&&st.common&&!st.mission&&
       st.type!==35&&st.type!==135&&!stageCycleMap(st.live);
   }
+  // Native challenge() arms a 2s _sgt retry that re-sends cfg[0] even after
+  // 'mapId:2011 is repeat'; on a 2990-2999 cycle map with intoSce/_hut stuck
+  // at 2011 it self-sustains 2011 -> death -> 重置死亡状态 -> 2011 forever
+  // (live 2026-12-30 23:00-23:44). Cancel only that exact stuck state.
+  function clearStuckTqChallenge(scope){
+    const live=liveMapId(scope),es=entryState(scope);
+    if(!(live>=2990&&live<=2999)||scope?.inside===true||!(es.repeat>0))return false;
+    const manager=W._Ba?._Co?._Dit?.ins,m=W._Ba?._Co?._Mo?.ins;
+    try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
+    try{if(m?.auto===true)W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:3000});}catch(_){}
+    autoVuot.lastReason='stuck_tq_challenge_retry_cleared:'+live+':'+es.repeat;
+    return true;
+  }
   function repeatEntry(mapId,scope){
     if(!(mapId>0))return false;
     // Live 2026-12-26 10:27-10:30 build 798ec3477fcb: att 2 exit 2
@@ -1012,6 +1025,14 @@ export function initialize(){
       autoVuot.lastReason='manual_tq_press_rejected:not_true_common:'+
         liveMapId(scope)+'/t'+mapType(liveMapId(scope));
       autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
+    // Auto TQ entry from a 2990-2999 stage-cycle map (client calls it
+    // [common], intoSce/_hut stuck at 2011) answers 'mapId:2011 is repeat'.
+    // Manual path already requires trueCommon(); auto path must obey the
+    // same invariant or it keeps pressing challenge from the stage map.
+    if(!manualForce&&!trueCommon(scope)){
+      autoVuot.lastReason='auto_tq_waiting_true_common:'+
+        liveMapId(scope)+'/t'+mapType(liveMapId(scope));
+      return false;}
     const gate=stageGate('tq-auto-entry',true,true,scope);
     if(!gate)return false;
     if(!manualForce){
@@ -1278,6 +1299,7 @@ export function initialize(){
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
     publishManualForce();closeNativeTqPanel();
     autoVuot.lastReason='idle';autoVuot.ready=false;
+    clearStuckTqChallenge(scope);
     if(!requested||W.__KVPV_UNIVERSAL_HALTED===true){autoVuot.lastReason='tq_not_requested';return;}
     // Chii 2026-12-26: TQ 1s timer chen Linh Lung/death-respawn. Inside
     // another far ring or dead (no manual force) the TQ timer stands down.
