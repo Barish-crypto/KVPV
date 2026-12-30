@@ -1337,8 +1337,16 @@ document.addEventListener('keydown',e=>{
 initPrefsUI();refresh(false);
 </script></body></html>`;
 
+const JSON_HEADERS = Object.freeze({
+  'Content-Type': 'application/json; charset=utf-8',
+  'Cache-Control': 'no-store',
+  'Content-Security-Policy': "default-src 'none'",
+  'Cross-Origin-Resource-Policy': 'same-origin',
+  'X-Content-Type-Options': 'nosniff'
+});
+
 function reject(res, guardError) {
-  res.writeHead(guardError.status, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(guardError.status, JSON_HEADERS);
   res.end(JSON.stringify({ ok: false, error: guardError.error }));
 }
 
@@ -1363,7 +1371,7 @@ const server = http.createServer(async (req, res) => {
   }
   if (pathname === '/api/status' && req.method === 'GET') {
     const data=await cachedPollCharacters(); // cache stamped after the CDP poll; one shared in-flight sweep
-    res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+    res.writeHead(200, JSON_HEADERS);
     res.end(JSON.stringify({...data,ops:readOpsStatus()}));
     return;
   }
@@ -1372,10 +1380,10 @@ const server = http.createServer(async (req, res) => {
       const body = await readBody(req);
       if (typeof body.enable !== 'boolean') throw Error('enable must be boolean');
       const out = await toggleModule(body.actor, body.id, body.enable);
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(200, JSON_HEADERS);
       res.end(JSON.stringify(out));
     } catch (e) {
-      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(400, JSON_HEADERS);
       res.end(JSON.stringify({ ok: false, error: e.message }));
     }
     return;
@@ -1384,10 +1392,10 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const out = await healActor(body.actor);
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(200, JSON_HEADERS);
       res.end(JSON.stringify(out));
     } catch (e) {
-      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(400, JSON_HEADERS);
       res.end(JSON.stringify({ ok: false, error: e.message }));
     }
     return;
@@ -1396,10 +1404,10 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const out = await pressActorSkill(body.actor, body.code);
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(200, JSON_HEADERS);
       res.end(JSON.stringify(out));
     } catch (e) {
-      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(400, JSON_HEADERS);
       res.end(JSON.stringify({ ok: false, error: e.message }));
     }
     return;
@@ -1408,20 +1416,20 @@ const server = http.createServer(async (req, res) => {
     try {
       const body = await readBody(req);
       const out = await applyPreset(body.actor, body.preset);
-      res.writeHead(200, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(200, JSON_HEADERS);
       res.end(JSON.stringify(out));
     } catch (e) {
-      res.writeHead(400, { 'Content-Type': 'application/json; charset=utf-8' });
+      res.writeHead(400, JSON_HEADERS);
       res.end(JSON.stringify({ ok: false, error: e.message }));
     }
     return;
   }
   if (req.method === 'GET' && (pathname === '/' || pathname === '/index.html')) {
-    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "frame-ancestors 'none'", 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
+    res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store', 'Content-Security-Policy': "frame-ancestors 'none'", 'Cross-Origin-Resource-Policy': 'same-origin', 'Referrer-Policy': 'no-referrer', 'X-Content-Type-Options': 'nosniff' });
     res.end(guard.embedToken(HTML));
     return;
   }
-  res.writeHead(404, { 'Content-Type': 'application/json; charset=utf-8' });
+  res.writeHead(404, JSON_HEADERS);
   res.end(JSON.stringify({ ok: false, error: 'Not found' }));
 });
 

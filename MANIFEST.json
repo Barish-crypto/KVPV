@@ -1,7 +1,7 @@
 {
   "version": "1.0.0",
   "buildId": "3b6c79107acd",
-  "baseCommit": "57d6255d40402b669a06948fdb23ec432358fc71",
+  "baseCommit": "72cf30986bf00d9b9d5387d22a213f93592a5870",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "file": "KVPV_V1_FULL.js",
   "sha256": "76271bbd9337f156308f501881a0c2ef7c475d215508e293f3cdf37e95f632c7",
