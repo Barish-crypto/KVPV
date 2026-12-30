@@ -333,6 +333,11 @@ const RESERVATION_ONLY_KEYS=new Set(['tranh_ba_tu_phuong','chien_doi']);
 // Thiên Quan keeps its 310 ring through every event window (Abigail
 // 2026-12-29): the hold still vetoes new entries elsewhere, but it never
 // yields, stops, or exits TQ. Cheap far-scope read first, TQ scope fallback.
+// Unbounded TQ stay latch (Abigail 2026-12-30 "không giới hạn"): once the
+// actor was verified inside TQ with TQ auto requested, tqStay() stays true
+// across death-respawn / common-scene transitions until TQ auto is stopped.
+// Prevents bossnhom / timed-event dispatch from evicting the actor mid re-entry.
+let tqStayLatched=false;
 function tqInside(){
  try{
   const fs=__getKVPV4(),s=fs?.statusLite?.()??fs?.status?.();
@@ -340,14 +345,21 @@ function tqInside(){
  }catch(_){}
  try{return W.KVPV_TQ_SCOPE?.status?.()?.inside===true;}catch(_){return false;}
 }
-function tqStay(){return tqInside();}
+function tqStay(){
+ const inside=tqInside();
+ let requested=false;
+ try{requested=(W.KVPV_TQ_AUTO_CONTROL?.statusLite?.()??W.KVPV_TQ_AUTO_CONTROL?.status?.())?.requested===true;}catch(_){}
+ if(inside&&requested)tqStayLatched=true;
+ if(!requested)tqStayLatched=false;
+ return inside||tqStayLatched;
+}
 // A hold may preempt a running stage only once the window is actually open
 // and an entry path exists. A lead-time 'upcoming' reservation must not stop
 // combat or exit a stage (live 2026-12-29 21:25: tientuyen's 5-minute lead
 // yielded TQ before the window opened and left the actor idle/defenseless).
 function canYield(event=hold()){
  if(!event||event.phase!=='opening')return false;
- if(tqInside())return false;
+ if(tqStay())return false;
  return !RESERVATION_ONLY_KEYS.has(event.key);
 }
 function hold(){
@@ -398,7 +410,7 @@ __esmLocal23=hold;
 /* ---- [7] Nhường stage (yieldStage, resumeIfSafe, owner, restorePausedAuto) ---- */
 function yieldStage(event=hold()){
  if(!event||!owned()||__getKVPV2()?.manual===true)return false;
- if(!canYield(event)){S.reason=event.phase==='opening'?(tqInside()?'tq_stay_310_during_event':'hold_no_entry_no_yield'):'hold_upcoming_no_yield';return false;}
+ if(!canYield(event)){S.reason=event.phase==='opening'?(tqStay()?'tq_stay_310_during_event':'hold_no_entry_no_yield'):'hold_upcoming_no_yield';return false;}
  if(deferInBossScope()&&event?.requiresManualEntry!==true&&!isBigEvent(event)){S.reason='event_deferred_uninterruptible_boss';return false;}
  const m=model(),sc=scene();
  if(!m)return false;
@@ -563,7 +575,7 @@ function enterOpening(event){
  const now=Date.now();
  if(!event||event.phase!=='opening'){if(S.entry&&S.entry.phase!=='opening')resetEntry('window_not_open');return;}
  // TQ never enters an event map while it holds the 310 ring.
- if(tqInside()){S.reason='tq_stay_skip_event_entry_'+event.key;return;}
+ if(tqStay()){S.reason='tq_stay_skip_event_entry_'+event.key;return;}
  // Hard deadline: the window end is the only thing that may stop retrying.
  const wallMinute=serverMs()/60000+420;
  const endMinute=Number.isFinite(Number(event.end))?Number(event.end):null;
@@ -627,7 +639,7 @@ function tick(){
  if(S.pending)guardPending();
  if(event&&canYield(event)){yieldStage(event);enterOpening(event);}
  else{
-  const tqHold=!!event&&tqInside();
+  const tqHold=!!event&&tqStay();
   if(event&&event.phase==='opening'&&!tqHold)enterOpening(event); // reservation-only: record reason, never exits
   if(S.pending)resumeIfSafe();
   else if(!restorePausedAuto())S.reason=tqHold?'tq_stay_310_during_event_'+event.key:(event?(event.phase==='opening'?'hold_reservation_only_no_yield':'hold_upcoming_no_yield'):(S.pausedAuto?'stage_restore_blocked':'stage_can_resume_when_idle'));
@@ -655,7 +667,7 @@ function status(){return {enabled:C.enabled,actor,hold:hold(),observedActivities
   nextRetryInMs:S.entry.nextRetryAt&&Number.isFinite(S.entry.nextRetryAt)?Math.max(0,S.entry.nextRetryAt-Date.now()):null,
   lastReason:S.entry.lastReason}:null,
  confirmedEvents:S.confirmedEvents||0,
- nativeStageAuto:model()?.auto===true,timerActive:S.timer!=null,lastError:S.lastError,history:S.history.slice(-20),
+ nativeStageAuto:model()?.auto===true,tqStayLatched,timerActive:S.timer!=null,lastError:S.lastError,history:S.history.slice(-20),
  manualPriorityKeys:Object.keys(C.manualPriorityKeys||{}).filter(__captureESMFunction((__esmLocal30=(k=>C.manualPriorityKeys[k]===true)),"")),
  note:'Automatic events keep native Daily entry; manual-only events reserve time but require user entry. Restore only in the same stage without manual input. No invented RPC or KNB.'};}
 __esmLocal29=status;
@@ -677,7 +689,7 @@ W.KVPV_EVENT_PRIORITY=Object.freeze({config:C,hold,canYield,tqStay,canStageNow,y
  // Radar/entry gates only need reason/hold/entry key; full status probes
  // observedActivities + server clock and copies history.
  statusLite:()=>({enabled:C.enabled,reason:S.reason,hold:hold(),
-   eventEntry:S.entry?{key:S.entry.key,attempts:S.entry.attempts,lastReason:S.entry.lastReason,maxAttempts:ENTRY.maxAttempts,nextRetryInMs:S.entry.nextRetryAt&&Number.isFinite(S.entry.nextRetryAt)?Math.max(0,S.entry.nextRetryAt-Date.now()):null,pendingSince:S.entry.pendingSince||0,nextRetryAt:Number.isFinite(S.entry.nextRetryAt)?S.entry.nextRetryAt:null}:null,exitRequests:S.exitRequests,confirmedEvents:S.confirmedEvents||0,lastError:S.lastError,timerActive:S.timer!=null,nativeStageAuto:model()?.auto===true,clockSkewMs:serverMs()-Date.now(),stageEnabled:__getKVPV1()?.config?.enableTuVuot??null,pausedAuto:S.pausedAuto?{map:S.pausedAuto.map,at:S.pausedAuto.at}:null,manualPriorityKeys:Object.keys(C.manualPriorityKeys||{}).filter(k=>C.manualPriorityKeys[k]===true),historyCount:S.history.length}),
+   eventEntry:S.entry?{key:S.entry.key,attempts:S.entry.attempts,lastReason:S.entry.lastReason,maxAttempts:ENTRY.maxAttempts,nextRetryInMs:S.entry.nextRetryAt&&Number.isFinite(S.entry.nextRetryAt)?Math.max(0,S.entry.nextRetryAt-Date.now()):null,pendingSince:S.entry.pendingSince||0,nextRetryAt:Number.isFinite(S.entry.nextRetryAt)?S.entry.nextRetryAt:null}:null,exitRequests:S.exitRequests,confirmedEvents:S.confirmedEvents||0,lastError:S.lastError,timerActive:S.timer!=null,nativeStageAuto:model()?.auto===true,tqStayLatched,clockSkewMs:serverMs()-Date.now(),stageEnabled:__getKVPV1()?.config?.enableTuVuot??null,pausedAuto:S.pausedAuto?{map:S.pausedAuto.map,at:S.pausedAuto.at}:null,manualPriorityKeys:Object.keys(C.manualPriorityKeys||{}).filter(k=>C.manualPriorityKeys[k]===true),historyCount:S.history.length}),
  _handoff:__captureESMFunction((__esmLocal31=(()=>({actor,paused:S.paused,resumed:S.resumed,exitRequests:S.exitRequests,
   pending:S.pending?{...S.pending}:null,pausedAuto:S.pausedAuto?{...S.pausedAuto}:null,entry:S.entry?{...S.entry}:null,confirmedEvents:S.confirmedEvents||0,
   lastExitAt:S.lastExitAt,lastExitKey:S.lastExitKey,history:S.history.slice(-60),
