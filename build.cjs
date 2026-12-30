@@ -214,12 +214,12 @@ for(const [globalName,writers] of globalWriters){
 }
 if(disciplineViolations.length)throw Error('Discipline gate failed:\n'+disciplineViolations.join('\n'));
 
-// O3.2 ratchet: freeze the 6 existing >420-line functions as named extraction
+// O3.2 ratchet: freeze the 5 remaining >420-line functions as named extraction
 // units; any NEW oversized function breaks the build instead of growing debt.
 const GIANT_FUNCTION_BASELINE=new Set([
   '01-red-dot-module.mjs:installSmeltAckEvents','08-range-evidence.mjs:tick',
   '22-confirm-popups.mjs:tick','08-range-evidence.mjs:mapSkillSweep',
-  '08-range-evidence.mjs:bind','11-auto-tianquan.mjs:autoVuotTick'
+  '08-range-evidence.mjs:bind'
 ]);
 function braceEnd(src,open){
   let depth=0,mode=0;

@@ -1211,6 +1211,60 @@ export function initialize(){
     return true;
   }
   /* ---- [6] Vòng lặp autoVuotTick ---- */
+  function autoVuotPendingEntry(scope){
+    // Pending entry press unconfirmed for 30s is a failed entry, not a
+    // wait: clear it so enterFromCommon can press again instead of the
+    // stale press masking a stuck entry forever.
+    if(!verifiedInsideTQ(scope)&&autoVuot.loop.pendingEntryAt&&
+       Date.now()<autoVuot.manualForceUntil&&
+       Date.now()-autoVuot.loop.pendingEntryAt>=10000){
+      // Manual press unconfirmed 10s: rejected (silent native
+      // refusal), not a 30s wait eating the 120s window.
+      // Name the reject state: bare still_foreign_instance hid
+      // whether the actor farm-hopped, landed on an unverified
+      // stage map, or flipped mission/common after a click from
+      // true-common (live 09:42 npClick:1007/t10/common ->
+      // still_foreign_instance_give_up, no map named).
+      const es=entryState(scope);
+      manualPressRejected(
+        (es.type===35||es.type===135||stageCycleMap(es.live)||
+         (String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true))
+          // Name origin + intoSce: landed after a real transition
+          // (from!=live) vs refused standing on the origin map
+          // (from==live) are different mechanisms with the same
+          // bare cond (live 10:22-10:24 landed 2991/t35, repeat:-).
+          ?'landed_stage_unverified:'+es.live+'/t'+es.type+
+            '/from'+(autoVuot.loop.pendingEntryMap||0)+
+            '/entry'+(es.entry||0)
+          :foreignInstance()
+            ?'still_foreign_instance:'+es.live+'/t'+es.type+
+              (es.mission?'/mission':'')+(es.common?'/common':'/foreign')
+            :'no_verified_entry');
+    }
+    if(!verifiedInsideTQ(scope)&&autoVuot.loop.pendingEntryAt&&Date.now()-autoVuot.loop.pendingEntryAt>=30000){
+      clearEntryPending();autoVuot.autoEntryResetMap=0;autoVuot.loop.entryTimeouts++;
+      // Repeated unconfirmed entries back off exponentially (30s,60s,
+      // 120s... cap 300s) instead of pressing into a broken entry loop.
+      // A manual overlay click bounds this differently: up to 3 forced
+      // presses with no backoff, then give up loudly instead of silently.
+      const wasManual=Date.now()<autoVuot.manualForceUntil;
+      const manualRetry=wasManual&&autoVuot.manualForceAttempts<3;
+      if(manualRetry)autoVuot.manualRetryExitFirst=true;
+      autoVuot.loop.entryBackoffUntil=manualRetry?0:
+        Date.now()+Math.min(300000,30000*Math.pow(2,autoVuot.loop.entryTimeouts-1));
+      if(manualRetry)clearEntryBackoff();else persistEntryBackoff();
+      if(!manualRetry&&Date.now()<autoVuot.manualForceUntil)autoVuot.manualForceUntil=0;
+      autoVuot.entryArmed=false;
+      if(wasManual&&!manualRetry)autoVuot.manualGiveUpReason='entry_pending_timeout:entry_rejected_give_up'+(inTeam()?':in_team':'');
+      autoVuot.lastReason=manualRetry?'entry_pending_timeout_retry_manual:entry_rejected_exit_first':(wasManual?'entry_pending_timeout:entry_rejected_give_up':'entry_pending_timeout');
+      __getKVPV9()?.diagnostics?.record?.({type:'tq_entry_pending_timeout',
+        timeouts:autoVuot.loop.entryTimeouts,manualRetry,
+        attempts:autoVuot.manualForceAttempts,at:Date.now()});
+      try{console?.warn?.('[KVPV TQ] entry press unconfirmed 30s, '+
+        (manualRetry?'retrying manual force':'backing off')+
+        ' timeouts='+autoVuot.loop.entryTimeouts);}catch(_){}
+    }
+  }
   function autoVuotTick(scope=W.KVPV_FAR_SCOPE?.status?.()){
     publishManualForce();closeNativeTqPanel();
     autoVuot.lastReason='idle';autoVuot.ready=false;
@@ -1320,58 +1374,7 @@ export function initialize(){
       autoVuot.loop.wasInside=false;autoVuot.loop.insideKey='';
       autoVuot.loop.exits++;autoVuot.loop.lastAt=Date.now();
     }
-    // Pending entry press unconfirmed for 30s is a failed entry, not a
-    // wait: clear it so enterFromCommon can press again instead of the
-    // stale press masking a stuck entry forever.
-    if(!verifiedInsideTQ(scope)&&autoVuot.loop.pendingEntryAt&&
-       Date.now()<autoVuot.manualForceUntil&&
-       Date.now()-autoVuot.loop.pendingEntryAt>=10000){
-      // Manual press unconfirmed 10s: rejected (silent native
-      // refusal), not a 30s wait eating the 120s window.
-      // Name the reject state: bare still_foreign_instance hid
-      // whether the actor farm-hopped, landed on an unverified
-      // stage map, or flipped mission/common after a click from
-      // true-common (live 09:42 npClick:1007/t10/common ->
-      // still_foreign_instance_give_up, no map named).
-      const es=entryState(scope);
-      manualPressRejected(
-        (es.type===35||es.type===135||stageCycleMap(es.live)||
-         (String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true))
-          // Name origin + intoSce: landed after a real transition
-          // (from!=live) vs refused standing on the origin map
-          // (from==live) are different mechanisms with the same
-          // bare cond (live 10:22-10:24 landed 2991/t35, repeat:-).
-          ?'landed_stage_unverified:'+es.live+'/t'+es.type+
-            '/from'+(autoVuot.loop.pendingEntryMap||0)+
-            '/entry'+(es.entry||0)
-          :foreignInstance()
-            ?'still_foreign_instance:'+es.live+'/t'+es.type+
-              (es.mission?'/mission':'')+(es.common?'/common':'/foreign')
-            :'no_verified_entry');
-    }
-    if(!verifiedInsideTQ(scope)&&autoVuot.loop.pendingEntryAt&&Date.now()-autoVuot.loop.pendingEntryAt>=30000){
-      clearEntryPending();autoVuot.autoEntryResetMap=0;autoVuot.loop.entryTimeouts++;
-      // Repeated unconfirmed entries back off exponentially (30s,60s,
-      // 120s... cap 300s) instead of pressing into a broken entry loop.
-      // A manual overlay click bounds this differently: up to 3 forced
-      // presses with no backoff, then give up loudly instead of silently.
-      const wasManual=Date.now()<autoVuot.manualForceUntil;
-      const manualRetry=wasManual&&autoVuot.manualForceAttempts<3;
-      if(manualRetry)autoVuot.manualRetryExitFirst=true;
-      autoVuot.loop.entryBackoffUntil=manualRetry?0:
-        Date.now()+Math.min(300000,30000*Math.pow(2,autoVuot.loop.entryTimeouts-1));
-      if(manualRetry)clearEntryBackoff();else persistEntryBackoff();
-      if(!manualRetry&&Date.now()<autoVuot.manualForceUntil)autoVuot.manualForceUntil=0;
-      autoVuot.entryArmed=false;
-      if(wasManual&&!manualRetry)autoVuot.manualGiveUpReason='entry_pending_timeout:entry_rejected_give_up'+(inTeam()?':in_team':'');
-      autoVuot.lastReason=manualRetry?'entry_pending_timeout_retry_manual:entry_rejected_exit_first':(wasManual?'entry_pending_timeout:entry_rejected_give_up':'entry_pending_timeout');
-      __getKVPV9()?.diagnostics?.record?.({type:'tq_entry_pending_timeout',
-        timeouts:autoVuot.loop.entryTimeouts,manualRetry,
-        attempts:autoVuot.manualForceAttempts,at:Date.now()});
-      try{console?.warn?.('[KVPV TQ] entry press unconfirmed 30s, '+
-        (manualRetry?'retrying manual force':'backing off')+
-        ' timeouts='+autoVuot.loop.entryTimeouts);}catch(_){}
-    }
+    autoVuotPendingEntry(scope);
     // Manual overlay click at full stack forces an entry press unless
     // verifiably inside real Thien Quan. Without this the tick fell
     // into maintainStageAuto on a misclassified boss map and waited
