@@ -2226,13 +2226,14 @@ __esmLocal84=followDaoTri;
   // native entry path may be auto; notice events need the player unless an
   // entry RPC is explicitly registered in KVPV_EVENT_PRIORITY.
   // Ranks are unique per window so overlap resolution is deterministic.
+  // The table is kept in priority order (rank 1 first: Hồng Hoang Bí Bảo),
+  // then ascending rank, so every list/readout of the calendar shows the
+  // top-priority event first.
   const EVENT_SCHEDULE = [
-    {key:'dao_nguyen', name:'Đảo Nguyên Dao Trì', slots:['19:00-19:30'], days:[0,1,3,5], action:'auto', priority:6},
-    {key:'tien_phuc', name:'Sự Kiện Tiên Phúc', instants:['15:00','15:30','18:00','18:30','23:00'], priority:20},
-    {key:'tien_ton', name:'Tiên Tôn Đấu Kỹ', slots:['19:30-19:45'], action:'auto', priority:5},
-    {key:'diet_tho_hao', name:'Diệt Thổ Hào', slots:['20:00-20:30'], days:[4,5,6], action:'auto', entry:'diet_tho_hao', priority:7},
-    {key:'vinh_du', name:'Chiến Trường Vinh Dự', slots:['19:45-20:00'],action:'auto', priority:6},
-    {key:'tranh_ba_tu_phuong', name:'Tranh Bá Tứ Phương', slots:['20:30-20:45'],days:[6], action:'notice', entry:'tranh_ba_tu_phuong', priority:8},
+    {key:'honghoang', name:'Hồng Hoang Bí Bảo', slots:['11:30-12:00','20:45-21:00'], action:'auto', priority:1},
+    {key:'thien_the', name:'Thiên Thể 8 Tầng', slots:['21:00-21:30'], days:[0,1,3,5], action:'auto', unlock:'Liên server đủ 30 ngày', entry:'thien_the', priority:2},
+    {key:'tientuyen', name:'BOSS Chiến Tuyến Lv.1300', slots:['12:00-12:25','21:30-22:00'], action:'auto', priority:2},
+    {key:'lanhdia', name:'Lãnh Địa BOSS', slots:['12:30-12:45'], action:'auto', priority:2},
     // Client scene_limittime (scene 2161): mature servers (day >=30) run Tue/Thu/Sat
     // (complementary to thien_the Sun/Mon/Wed/Fri 21:00); newer servers (day <30)
     // run daily. The schedule/reservation uses the mature days; startDinhCao still
@@ -2241,17 +2242,20 @@ __esmLocal84=followDaoTri;
     // Restored 2026-12-20: days had been dropped, making a phantom 21:00 hold
     // every Thien The night (incl. Sunday).
     {key:'tranh_ba_dinh_cao', name:'Tranh Bá Đỉnh Cao', slots:['21:00-21:30'], days:[2,4,6], action:'auto', entry:'tranh_ba_dinh_cao', priority:3},
-    {key:'tien_ma', name:'Tiên Ma Quyết Chiến', slots:['20:30-20:45'], days:[5], action:'notice', entry:'tien_ma', priority:8},
     {key:'tu_la', name:'Tu La Lôi Đài', slots:['20:30-20:45'], days:[0,1,2,3], action:'auto', priority:4},
+    {key:'kiem_khieu_quan_hung', name:'Kiếm Khiếu Quần Hùng', slots:['20:00-20:30'], days:[0], action:'auto', entry:'kiem_khieu_quan_hung', unlock:'Liên server đủ 18 ngày', priority:4}, // big event (Abigail 2026-12-20 live: train tab never left TQ): 71 registers c2sName(1581) + enters rqEtScene(8501) straight from far-ring train
+    {key:'tien_ton', name:'Tiên Tôn Đấu Kỹ', slots:['19:30-19:45'], action:'auto', priority:5},
+    {key:'dao_nguyen', name:'Đảo Nguyên Dao Trì', slots:['19:00-19:30'], days:[0,1,3,5], action:'auto', priority:6},
+    {key:'vinh_du', name:'Chiến Trường Vinh Dự', slots:['19:45-20:00'],action:'auto', priority:6},
+    {key:'dua_thuyen', name:'Đua Thuyền Rồng', slots:['15:00-15:30'], action:'auto', priority:6},
+    {key:'diet_tho_hao', name:'Diệt Thổ Hào', slots:['20:00-20:30'], days:[4,5,6], action:'auto', entry:'diet_tho_hao', priority:7},
+    {key:'tranh_ba_tu_phuong', name:'Tranh Bá Tứ Phương', slots:['20:30-20:45'],days:[6], action:'notice', entry:'tranh_ba_tu_phuong', priority:8},
+    {key:'tien_ma', name:'Tiên Ma Quyết Chiến', slots:['20:30-20:45'], days:[5], action:'notice', entry:'tien_ma', priority:8},
     {key:'tien_duyen_tac_chien', name:'Tiên Duyên Tác Chiến', slots:['20:00-20:25'], days:[1], action:'auto', entry:'tien_duyen_tac_chien', priority:8},
     {key:'chien_doi', name:'Chiến Đội Mạnh Nhất', slots:['20:00-20:27'], days:[3], action:'notice', priority:9},
     {key:'sa_thanh', name:'Quyết Chiến Sa Thành', slots:['20:00-20:30'], days:[2], unlock:'Liên server đủ 45 ngày', entry:'sa_thanh', priority:9},
     {key:'tam_tien', name:'Tầm Tiên Vấn Đạo', slots:['19:00-19:30'], days:[2,6], unlock:'Liên server đủ 30 ngày', entry:'tam_tien', priority:9},
-    {key:'thien_the', name:'Thiên Thể 8 Tầng', slots:['21:00-21:30'], days:[0,1,3,5], action:'auto', unlock:'Liên server đủ 30 ngày', entry:'thien_the', priority:2},
-    {key:'honghoang', name:'Hồng Hoang Bí Bảo', slots:['11:30-12:00','20:45-21:00'], action:'auto', priority:1},
-    {key:'tientuyen', name:'BOSS Chiến Tuyến Lv.1300', slots:['12:00-12:25','21:30-22:00'], action:'auto', priority:2},
-    {key:'lanhdia', name:'Lãnh Địa BOSS', slots:['12:30-12:45'], action:'auto', priority:2},
-    {key:'dua_thuyen', name:'Đua Thuyền Rồng', slots:['15:00-15:30'], action:'auto', priority:6},
+    {key:'tien_phuc', name:'Sự Kiện Tiên Phúc', instants:['15:00','15:30','18:00','18:30','23:00'], priority:20},
     {key:'ho_tong', name:'Hộ Tống x2', slots:['15:15-17:00','21:45-22:45'], priority:20},
     {key:'trieu_hoi', name:'Triệu Hồi Hỗ Trợ', slots:['12:40-13:45'], priority:20},
     // Additional windows decoded from game client scene_limittime / activity_all.
@@ -2261,7 +2265,6 @@ __esmLocal84=followDaoTri;
     {key:'tien_vuc_tranh_phong', name:'Tiên Vực Tranh Phong', slots:['20:30-20:45'], days:[5], unlock:'Chưa mở bản này', priority:20},
     {key:'di_tich_co_than', name:'Di Tích Cổ Thần', slots:['20:30-20:45'], days:[4], unlock:'Liên server đủ 45 ngày', priority:20},
     {key:'kiem_tien_dau_phap', name:'Kiếm Tiên Đấu Pháp', slots:['20:00-20:30'], days:[1,2,3,4,5,6], unlock:'Máy 1-7 ngày', priority:20},
-    {key:'kiem_khieu_quan_hung', name:'Kiếm Khiếu Quần Hùng', slots:['20:00-20:30'], days:[0], action:'auto', entry:'kiem_khieu_quan_hung', unlock:'Liên server đủ 18 ngày', priority:4}, // big event (Abigail 2026-12-20 live: train tab never left TQ): 71 registers c2sName(1581) + enters rqEtScene(8501) straight from far-ring train
     {key:'cong_thanh_chien', name:'Công Thành Chiến', slots:['10:00-22:00'], unlock:'Máy 2-7 ngày', priority:20},
     {key:'tru_tien_dai_chien', name:'Tru Tiên Đại Chiến', slots:['10:00-22:00'], days:[3,4,5,6,0], unlock:'Liên server đủ 15 ngày', priority:20},
     {key:'boss_thien_mo', name:'BOSS Thiên Mộ', slots:['06:00-03:00'], unlock:'Liên server đủ 28 ngày', priority:20},
@@ -2420,6 +2423,9 @@ __esmLocal92=eventOccurrences;
       if(nowMinute>=x.start&&nowMinute<x.end)active.push(x);
       else if(x.start>nowMinute&&upcoming.length<10)upcoming.push(x);
     }
+    // Active list is shown in arbitration order: highest priority (rank 1 =
+    // Hồng Hoang) first, then earliest end/start, then key.
+    active.sort((a,b)=>a.priority-b.priority||a.end-b.end||a.start-b.start||a.key.localeCompare(b.key));
     return {
       tz:'Asia/Ho_Chi_Minh',
       localTime:kvpvViClockText(),
