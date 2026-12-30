@@ -14,8 +14,7 @@ Combat position duty is **stand at exactly 305 in Thiên Quan/Linh Lung/Phù Vă
 
 ```
 KVPV_TU_DONG_GITHUB_EXTENSION/
-├── src/                  # ⚠️ LEGACY SNAPSHOT — do not use for builds or changes; see src/README.md
-├── esm/                  # Canonical ESM modules and runtime entry
+├── esm/                  # Canonical ESM modules and runtime entry (src/ no longer exists on disk)
 ├── edge-addon/           # Edge browser extension
 ├── git-sync/             # GitHub auto-sync tools
 ├── KVPV_V1_FULL.js       # Generated, consolidated runtime bundle
@@ -29,7 +28,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 
 - `npm run build` - Generate FULL, ESM, MANIFEST, and the Edge addon core from the ESM source.
 - `node build-android.cjs` - Regenerate the Android userscript and import ZIP from the current FULL artifact.
-- `npm test` remains the CI gate on push/PR to main, but the approved **local** validation gate is `npm run build` (including its deterministic discipline checks) + read-only scans; do not run `npm test`, scenario checks, `node live/verify.cjs`, or open the game/browser locally unless explicitly asked.
+- `.github/workflows/ci.yml` on push/PR to main runs `npm run build`, MANIFEST/hash checks, bundle syntax checks and `node build-android.cjs` — it does **not** invoke `npm test`. The approved **local** validation gate is `npm run build` (including its deterministic discipline checks) + read-only scans; do not run `npm test`, scenario checks, `node live/verify.cjs`, or open the game/browser locally unless explicitly asked.
 - `.git/hooks/post-commit` auto-pushes `main` and tags in the background after every commit (Abigail, 2026-12-20 authorization); never push a red build.
 
 ## Development Workflow
@@ -38,8 +37,8 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 2. Optimize the edited module and its directly affected hot paths for runtime cost (see "Code Optimization" below); do not change behavior, ownership, gates, or policy.
 3. `npm run build` bundles the ESM source into `KVPV_V1_FULL.js`. The extension does not run the ESM artifact.
 4. The Edge addon loads KVPV Live FULL (`KVPV_V1_FULL.js`) for every character. Do not inject `KVPV_V1_ESM.js` or rebuild a per-character ESM runtime.
-5. Keep `src/` as a legacy reference only (see `src/README.md`); never use it as the source for new changes or builds. Module catalog labels in `01-red-dot-module.mjs` now reference `esm/` paths.
-6. After every code change, create a git commit immediately without asking. Include the build hash in the commit message when relevant. Push to GitHub `main` without asking once build+tests are green (Abigail, 2026-12-20 19:45: "sửa rồi TỰ PUSH GitHub không cần duyệt"); never push a red build. Her machine auto-updates from GitHub by default (git-sync poll 60 s + Native Host check 5 min, scratch build/test gate, ff-only merge, rollback+quarantine on failure, extension stamp self-reload + FULL re-inject; kill switch `TAT_TU_CAP_NHAT.bat` / `KVPV_UPDATE_AUTO=0`), so a pushed fix applies live overnight with no manual pull/approve/reload.
+5. `src/` was removed from disk (legacy snapshot only in git history); never use it as the source for new changes or builds. Module catalog labels in `01-red-dot-module.mjs` reference `esm/` paths.
+6. After every code change, create a git commit immediately without asking. Include the build hash in the commit message when relevant. Push to GitHub `main` without asking once the build is green (Abigail, 2026-12-20 19:45: "sửa rồi TỰ PUSH GitHub không cần duyệt"); never push a red build. Her machine auto-updates from GitHub by default (git-sync poll 60 s + Native Host check 5 min, scratch build/test gate, ff-only merge, rollback+quarantine on failure, extension stamp self-reload + FULL re-inject; kill switch `TAT_TU_CAP_NHAT.bat` / `KVPV_UPDATE_AUTO=0`), so a pushed fix applies live overnight with no manual pull/approve/reload.
 
 ## Code Optimization (all modules)
 
