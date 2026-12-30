@@ -29,7 +29,7 @@ KVPV_TU_DONG_GITHUB_EXTENSION/
 - `npm run build` - Generate FULL, ESM, MANIFEST, and the Edge addon core from the ESM source.
 - `node build-android.cjs` - Regenerate the Android userscript and import ZIP from the current FULL artifact.
 - `.github/workflows/ci.yml` on push/PR to main runs `npm run build`, MANIFEST/hash checks, bundle syntax checks and `node build-android.cjs` — it does **not** invoke `npm test`. The approved **local** validation gate is `npm run build` (including its deterministic discipline checks) + read-only scans; do not run `npm test`, scenario checks, `node live/verify.cjs`, or open the game/browser locally unless explicitly asked.
-- `.git/hooks/post-commit` auto-pushes `main` and tags in the background after every commit (Abigail, 2026-12-20 authorization); never push a red build.
+- `.git/hooks/post-commit` auto-pushes `main` in the background after every commit (Abigail, 2026-12-20 authorization); tags are deliberately **not** auto-pushed (publish explicitly with `git push origin <tag>`); never push a red build.
 
 ## Development Workflow
 

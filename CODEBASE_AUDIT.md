@@ -7,7 +7,7 @@ Canonical runtime source: `esm/modules/*.mjs` (120 modules, 119 initialized + 1 
 - Game client casts skills natively: no `selectSkill()` / `combat()` senders, combo/Skill Package/cast-stall, companion cast, PvP cast, or module 92 recursive cast (`AGENTS.md:7-11`, `.cursor/rules/singularity.mdc`).
 - Position duty: 305 in Thiên Quan / Linh Lung / Phù Văn, 310 ordinary maps (`09-range-keeper310.mjs`).
 - `allowKNB=false`, `ENTRY_POLICY.manual`, `EVENT_PRIORITY`, `GAP_SKILL_RETREAT`, `MAP_SKILL_SWEEP(_COMMIT)`, `PLAYER_ASK_AT`, `01.safeContext()`, `exit(reason)`, one window = one sender, lanes `player|companion|movement|manual`.
-- Validation gate: `npm run build` (includes the deterministic discipline gate in `build.cjs:147-225`) + read-only scans. `npm test`, scenario checks, `live/verify.cjs`, browser/game require explicit authorization. `.git/hooks/post-commit` auto-pushes `main` and tags in the background.
+- Validation gate: `npm run build` (includes the deterministic discipline gate in `build.cjs:147-225`) + read-only scans. `npm test`, scenario checks, `live/verify.cjs`, browser/game require explicit authorization. `.git/hooks/post-commit` auto-pushes `main` in the background; tags are not auto-pushed (publish explicitly).
 
 ## Feature map — 3 giant modules (extraction units, 29.3% of LOC)
 
@@ -39,8 +39,8 @@ No remaining frozen function has a byte-identical, zero-`return`, feature-named 
 | artifact-integrity | PASS | 7 artifacts atomic, `MANIFEST.json` sha256 matches FULL & ESM; 3 FULL aliases byte-identical |
 | atomicity | scan FAIL (by design), build path verified | `build-edge-addon.cjs` no longer writes `edge-addon/manifest.json` at all (dead RSA bootstrap removed); `addonMutatesTrackedManifest=false`. Remaining scan issue is `.bak` deleted on success — recovery is `git checkout -- <artifact>`, intentionally not leaving untracked `.bak` files |
 | determinism | FAIL (accepted policy) | `esbuild` pinned `0.28.2`, repeat builds identical; `rust-toolchain.toml` stays `channel="stable"` because only `stable-x86_64-pc-windows-msvc` is installed (`rustc 1.99.1`) and pinning `1.99.1` would force a rustup download in offline scratch builds; `MANIFEST.json.rustc` records the effective compiler. The 3 `Date.now()` hits (`build.cjs:24,46`, `live/desktop-controls.cjs:185`) are lock token/staleness only, not `buildId` inputs — weakening locks to satisfy the coarse scanner heuristic is rejected |
-| traceability | FAIL | `MANIFEST.json` now carries `baseCommit` + `rustc`; Android regenerated in sync with `74097b7b12cb`; 0 git tags (creating a tag publishes via post-commit hook, so intentionally not created) |
-| authorization | PASS | no deploy/publish/tag script; post-commit hook auto-pushes `main` + tags |
+| traceability | FAIL | `MANIFEST.json` now carries `baseCommit` + `rustc`; Android regenerated in sync with `74097b7b12cb`; 0 git tags (local tagging is now safe after R7 hook decoupling, but tag creation itself still awaits explicit user instruction) |
+| authorization | PASS | no deploy/publish/tag script; post-commit hook auto-pushes `main` only, tags require explicit `git push origin <tag>` |
 | runtime-behaviour | BLOCKED | `new vm.Script()` parses only; no oracle in the tree; live tab needs explicit authorization |
 
 ## Contract `stop() with timers` classification (9 candidates, source review only)
