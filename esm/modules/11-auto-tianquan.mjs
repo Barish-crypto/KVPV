@@ -287,11 +287,18 @@ export function initialize(){
   // cancels native _sgt at tick start, then pressStageAuto / maintainStageAuto
   // immediately call manager.challenge(2011) in the SAME tick and re-arm it,
   // sustaining 0 1 -> 重置死亡状态 0 -> 2011 1. A true-common map keeps its
-  // normal entry path; only repeat challenges from a stage-cycle map are blocked.
+  // normal entry path; any challenge whose target matches entryState().repeat
+  // is blocked (stage-cycle or common origin).
   let lastRepeatBlockLog=0;
   function stuckRepeatChallenge(mapId){
+    // Live 2026-12-31 22:00 VN (tab 1013971899): a 120s manual-force TQ
+    // window re-armed challenge(2011) from true-common maps (1009/1001/
+    // 7401) while entryState().repeat was still 2011, sustaining a ~7s
+    // 2011 -> 0 1 -> 重置死亡状态 0 -> 2011 loop. repeat===mapId is the
+    // client's own 'mapId:2011 is repeat' state regardless of live map,
+    // so the old stage-cycle-only scope missed those common origins.
     const live=liveMapId();
-    if(!(live>=2990&&live<=2999)||!(mapId>0)||entryState().repeat!==mapId)return false;
+    if(!(mapId>0)||entryState().repeat!==mapId)return false;
     autoVuot.repeatChallengeBlocked=(Number(autoVuot.repeatChallengeBlocked)||0)+1;
     const now=Date.now();
     if(now-lastRepeatBlockLog>=30000){
@@ -1123,6 +1130,15 @@ export function initialize(){
       let mapId=NaN;
       try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(gate.m.curLv)?.[0]);}catch(_){}
       if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(gate.m._Vit?.[0]);
+      // rqEtScene(2011,1) bypasses 02's entry quota and
+      // stuckRepeatChallenge (2011 is exempt). While the client still
+      // reports repeat===2011, allow at most one direct send per manual
+      // force window so repeated rejects cannot re-arm the 2011 loop.
+      if(entryState(scope).repeat===mapId&&autoVuot.manualDirectEntries>0){
+        gate.scene?.release?.('stage');
+        autoVuot.manualDirectNext=false;autoVuot.manualRetryExitFirst=true;
+        autoVuot.lastReason='manual_tq_direct_entry_repeat_guard:'+mapId;
+        autoVuot.manualLastDeny=autoVuot.lastReason;return false;}
       // Never direct from a stage map (2999/t35 live repeat refusal):
       // exit-first owns getting to verified true-common, direct
       // stays armed for the tick that lands there. Exception: an
