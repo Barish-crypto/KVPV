@@ -1710,7 +1710,7 @@ export function initialize(){
   // flight, backing off or day-locked. Manual clicks (trusted input / user
   // UI window) are never denied; the old no-touch/spend guard stays off.
   const LEDGER_WRAP_VERSION=(W.__KVPV_ENTRY_LEDGER_GEN=(Number(W.__KVPV_ENTRY_LEDGER_GEN)||0)+1);
-  let nearDeathHold={map:null,at:0};
+  let nearDeathHold={map:null,at:0},lastNearDeathLog={map:null,at:0};
   function ledgerTargetFor(via,args){
     const a0=Number(args?.[0]);
     if(via==='swpCpy')return Number.isSafeInteger(a0)&&a0>0?{target:a0,kind:'sweep'}:null;
@@ -1809,6 +1809,14 @@ export function initialize(){
                 reason:'boss_near_death_no_exit:'+liveMap+':'+Math.round(hpPct),
                 target:via==='exitDungeon'?'exitDungeon':'0',
                 result:'denied_boss_near_death'});}catch(_){}
+              // Attribution console has a 10s global floor shared with
+              // denied_tq_stay; emit one bounded line so this guard is
+              // observable live when it actually fires.
+              if(lastNearDeathLog.map!==liveMap||nowMs-lastNearDeathLog.at>=10000){
+                lastNearDeathLog={map:liveMap,at:nowMs};
+                try{console.info('[KVPV NEAR-DEATH-HOLD] map='+liveMap+
+                  ' hp='+Math.round(hpPct)+'% via='+via+' denied');}catch(_){}
+              }
               return false;
             }
           }

@@ -562,10 +562,16 @@ export function initialize(){
   // (live 2026-12-30 23:00-23:44). Cancel only that exact stuck state.
   function clearStuckTqChallenge(scope){
     const live=liveMapId(scope),es=entryState(scope);
-    if(!(live>=2990&&live<=2999)||scope?.inside===true||!(es.repeat>0))return false;
+    // Live 2026-12-31 11:21-11:37: intoSce/_hut stuck at 2011 on a
+    // verified-inside 2997/2998 stage map still answers
+    // 'mapId:2011 is repeat' and native _sgt keeps re-sending 2011.
+    // The old scope.inside===true exclusion left that exact retry alive.
+    // Clear the stuck retry in both states, but only clear stage auto
+    // when NOT inside a live fight (stage arbitration stays untouched).
+    if(!(live>=2990&&live<=2999)||!(es.repeat>0))return false;
     const manager=W._Ba?._Co?._Dit?.ins,m=W._Ba?._Co?._Mo?.ins;
     try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
-    try{if(m?.auto===true)W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:3000});}catch(_){}
+    if(scope?.inside!==true)try{if(m?.auto===true)W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:60,ttlMs:3000});}catch(_){}
     autoVuot.lastReason='stuck_tq_challenge_retry_cleared:'+live+':'+es.repeat;
     return true;
   }
