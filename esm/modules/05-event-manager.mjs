@@ -324,6 +324,20 @@ export {__esmLocal133 as local_anonymous_1358_15_133};
 export {__esmLocal134 as local_action_134};
 export {__esmLocal135 as local_clearUnconfirmed_135};
 export function initialize(){
+  // Abigail 2026-12-31: the three legacy V8.6.23/24/25 IIFEs below all require
+  // KVPV_V8 + KVPV_UPGRADES, which no canonical ESM module publishes. They
+  // bailed at their own guards every ~5s and emitted 3 console.error lines
+  // (2,772 lines in a 10-min live window); every canonical consumer already
+  // reads KVPV_EVENTS13/24/25 with ?. and sees null/undefined today. Skip them
+  // once at the top; if the legacy globals ever appear, nothing changes.
+  const W=window;
+  if(!W.KVPV_V8?.register||!W.KVPV_V8?.toggle||!W.KVPV_UPGRADES?.busy){
+    if(W.__KVPV_EVENTS_LEGACY_SKIPPED!==W.__KVPV_BUNDLE_BUILD){
+      W.__KVPV_EVENTS_LEGACY_SKIPPED=W.__KVPV_BUNDLE_BUILD;
+      try{console.info('[KVPV EVENTS] legacy V8.6.23/24/25 skipped: no KVPV_V8/KVPV_UPGRADES');}catch(_){}
+    }
+    return;
+  }
 /* ---- [1] Khởi tạo + V8.6.23 EVENTS13 (13 sự kiện, 3 cờ native an toàn) ---- */
 /* =============== V8.6.23 EVENTS 13 =============== */
 

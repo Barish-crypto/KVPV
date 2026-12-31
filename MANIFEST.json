@@ -1,14 +1,14 @@
 {
   "version": "1.0.0",
-  "buildId": "a37cf2fc808a",
-  "baseCommit": "650d6f73ba744adfdf9be4e1b88e0c14f30952ae",
+  "buildId": "4a84094b7385",
+  "baseCommit": "60e9d59599d9c6abf7b2e98aaa0ecdf6e00d90b7",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "3b42788e1050db03d3d10bb89b65aa49c127e4e82024b605a58adc6ef2f6b8bc",
+  "sha256": "6b767a14a395171ca103ef4ec29059b49d06591d27ef9dcb3b9550245183faff",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "453368175c42",
-    "sha256": "ba97d2f2667091e1664131bc8e58bcead9a40c80f4420b7a8a69dbb7da89e2f4"
+    "buildId": "6c89522c9393",
+    "sha256": "e706703a7ea840ded171ce08351a2e4dfad0f77b89ebd033a4cbf153e8754b1f"
   },
   "rustCore": {
     "abi": 1,
