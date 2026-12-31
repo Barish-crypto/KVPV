@@ -1710,6 +1710,7 @@ export function initialize(){
   // flight, backing off or day-locked. Manual clicks (trusted input / user
   // UI window) are never denied; the old no-touch/spend guard stays off.
   const LEDGER_WRAP_VERSION=(W.__KVPV_ENTRY_LEDGER_GEN=(Number(W.__KVPV_ENTRY_LEDGER_GEN)||0)+1);
+  let nearDeathHold={map:null,at:0};
   function ledgerTargetFor(via,args){
     const a0=Number(args?.[0]);
     if(via==='swpCpy')return Number.isSafeInteger(a0)&&a0>0?{target:a0,kind:'sweep'}:null;
@@ -1782,6 +1783,40 @@ export function initialize(){
             return false;
           }
         }
+        // Abigail 2026-12-31: "đánh sắp chết boss rồi thì nó lại tự thoát ra".
+        // The TQ proof gate above only covers verified 2990-2999 instances;
+        // boss fights in mission/stage maps (3002, 2051, 2614, ...) had no
+        // exit guard at all. Hold any live near-death target (0 < HP <= 30%)
+        // in a mission or stage-cycle map, bounded to 120s per map so a stale
+        // target can never freeze the actor forever. Boss dead / target gone /
+        // trusted manual input still pass.
+        const scNow=W._Ba?._$a?._yo?.ins;
+        const liveMap=liveNow>0?liveNow:Number(scNow?.intoSce?.[0]);
+        if(scNow?.isInMission===true||(liveMap>=2990&&liveMap<=2999))try{
+          const usr=W._Ba?._rJ?._O$?.ins;
+          const role=W._C?._Ba?.instance?.getRole?.(Number(usr?.actorId??usr?.id));
+          const tgt=role?.getComponent?.(W._d?._Yct?._Het)?.target;
+          const raw=tgt?.isValid!==false?tgt?.property?.get?.('hp'):null;
+          const hpPct=Array.isArray(raw)&&Number(raw[1])>0?
+            Number(raw[0])*100/Number(raw[1]):null;
+          if(hpPct!==null&&hpPct>0&&hpPct<=30){
+            const nowMs=Date.now();
+            const holdExpired=nearDeathHold.map===liveMap&&nowMs-nearDeathHold.at>120000;
+            if(!holdExpired){
+              if(nearDeathHold.map!==liveMap)nearDeathHold={map:liveMap,at:nowMs};
+              try{W.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',
+                module:W.KVPV_ATTRIBUTION?.current?.()?.module||null,
+                reason:'boss_near_death_no_exit:'+liveMap+':'+Math.round(hpPct),
+                target:via==='exitDungeon'?'exitDungeon':'0',
+                result:'denied_boss_near_death'});}catch(_){}
+              return false;
+            }
+          }
+        }catch(_){}
+        try{W.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',
+          module:W.KVPV_ATTRIBUTION?.current?.()?.module||null,
+          reason:'exit_allowed',target:via==='exitDungeon'?'exitDungeon':'0',
+          result:'allowed'});}catch(_){}
       }catch(_){}
       const beforeMap=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
       const result=original.apply(this,args);
