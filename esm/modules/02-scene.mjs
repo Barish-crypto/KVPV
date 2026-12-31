@@ -2410,11 +2410,15 @@ export function initialize(){
       // challenge retry, or eat the unknown-idle throttle.
       if(typeof controller.checkEnterScene==='function'&&controller.checkEnterScene(0,false)!==true)
         return {ok:false,reason:'native_denied'};
+      // Only clear stage.auto / _sgt after the exit is actually accepted:
+      // the exit gate can deny rqEtScene(0,1) (near-death boss hold, quota),
+      // and killing native auto for 60s on a denied exit stalls the wave.
+      // rqEtScene sends synchronously, so clearing right after is safe.
+      if(controller.rqEtScene(0,1)===false)
+        return {ok:false,reason:'native_throttled',map,cfgType};
       const model=W._Ba?._Co?._Mo?.ins,manager=W._Ba?._Co?._Dit?.ins;
       try{if(model?.auto===true)W.KVPV_STAGE_AUTO?.request?.(model,'02-scene-exit',false,{priority:100,ttlMs:60000});}catch(_){}
       try{if(manager&&typeof manager._sgt==='function')W.Laya?.timer?.clear?.(manager,manager._sgt);}catch(_){}
-      if(controller.rqEtScene(0,1)===false)
-        return {ok:false,reason:'native_throttled',map,cfgType};
       try{console?.info?.('[KVPV SCENE-EXIT] '+String(reason||'requested')+' map='+map);}catch(_){}
       noTouchState.autoClearUntil=Date.now()+4000;
       if(unknownIdleKey)try{W.sessionStorage?.setItem?.(unknownIdleKey,String(Date.now()));}catch(_){}
