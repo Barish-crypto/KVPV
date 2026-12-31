@@ -148,9 +148,12 @@ function tierOf(file) {
 // Rank inside P1 (the only ordering now that everything is P1):
 // quest-first is a hard gate, so its owners must outrank the far-ring/farm
 // scene holders they gate (live: farm once held ~12min).
-// Rank bands: skill package 08/50 -1 (Abigail 2026-12-31: "đưa bộ skill
-// package lên đầu" -- start first, stop last, top lease priority) <
-// safety/context 0 < big timed events 5 < daily trial 6
+// Rank bands: event 62 + timeline -2 (Abigail 2026-12-31: "đưa module
+// event lên đầu, tự vượt phải khi rảnh" -- event reservation outranks
+// every writer, Tự Vượt is the idle fallback only) < skill package
+// 08/50 -1 (Abigail 2026-12-31: "đưa bộ skill package lên đầu" --
+// start first, stop last, top lease priority) < safety/context 0 <
+// big timed event executors 5 < daily trial 6
 // (Abigail 2026-12-21: thi luyen ngay uu tien len dau; only a timed big
 // event that would be lost by waiting stays above it) < popup 10 <
 // remaining-work owners quest/daily/mail/parallel/88/04/team 30
@@ -158,15 +161,15 @@ function tierOf(file) {
 // < far-ring/farm 40 < supervisors 45 < misc 50. 59 before 12, 83 before 82.
 // Timed events still preempt quest/daily/red-dot. 08/50 always-on.
 const MODULE_RANK = new Map([
+  ['62-event-priority.js', -2], ['03-timeline.js', -2],
   ['08-range-evidence.js', -1], ['50-companion-combat.js', -1],
   ['43-context-brain.js', 0], ['02-scene.js', 0], ['72-desktop-control.js', 0],
   ['22-confirm-popups.js', 10], ['00-spending-policy.js', 0],
   ['00-account-policy.js', 0], ['00-preflight.js', 0],
-  // Big timed events first (Abigail, 2026-12-20: "sự kiện lớn phải ưu
-  // tiên hàng đầu, hơn cả train"): event reservation/executors sit at
-  // rank 5, above popup/cast/daily/red-dot/far-ring train/farm. Only
-  // safety/context/spending (0) stays above them.
-  ['62-event-priority.js', 5], ['03-timeline.js', 5],
+  // Big timed event executors (Abigail, 2026-12-20: "sự kiện lớn phải ưu
+  // tiên hàng đầu, hơn cả train"): rank 5, above
+  // popup/cast/daily/red-dot/far-ring train/farm. 62-event-priority and
+  // 03-timeline decide the schedule itself and now sit at -2.
 ['75-dragon-boat-auto.js', 5],
   ['74-tien-ton-native-auto.js', 5], ['60-quiz-auto.js', 5],
   ['86-tien-duyen-dai-chien.js', 5], ['85-le-hoi-khu-thu-boss.js', 5],

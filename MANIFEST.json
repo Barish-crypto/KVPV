@@ -1,14 +1,14 @@
 {
   "version": "1.0.0",
-  "buildId": "4a84094b7385",
-  "baseCommit": "60e9d59599d9c6abf7b2e98aaa0ecdf6e00d90b7",
+  "buildId": "d4ec4825c7c9",
+  "baseCommit": "50ebc430359bfe8378ae00ec7a0cba744bf65575",
   "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "6b767a14a395171ca103ef4ec29059b49d06591d27ef9dcb3b9550245183faff",
+  "sha256": "ffd370e2f8bd02ceab1b0384237b8b6b605dbc0a483b47c6ab0af4fa8473cc00",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "6c89522c9393",
-    "sha256": "e706703a7ea840ded171ce08351a2e4dfad0f77b89ebd033a4cbf153e8754b1f"
+    "buildId": "18c06b72411f",
+    "sha256": "0996c9dd7349b078846e31e085ac743fada560d7950174cc76202fe33806dc65"
   },
   "rustCore": {
     "abi": 1,
@@ -138,6 +138,7 @@
   ],
   "embeddedModules": [
     "00-bot-manager.js",
+    "03-timeline.js",
     "00-native-adapter.js",
     "00-learning.js",
     "00-boss-recovery.js",
@@ -154,7 +155,6 @@
     "00-territory-loot.js",
     "02-scene.js",
     "03-daily-core.js",
-    "03-timeline.js",
     "06-range.js",
     "08-range-evidence.js",
     "32-xa-menh-lv2-cd0.js",
@@ -172,6 +172,8 @@
   ],
   "liveModules": [
     "00-bot-manager.js",
+    "03-timeline.js",
+    "62-event-priority.js",
     "00-native-adapter.js",
     "00-learning.js",
     "00-boss-recovery.js",
@@ -189,10 +191,8 @@
     "00-tq-basic-profile.js",
     "00-skill-async-observer.js",
     "00-territory-loot.js",
-    "62-event-priority.js",
     "02-scene.js",
     "03-daily-core.js",
-    "03-timeline.js",
     "05-event-manager.js",
     "06-range.js",
     "08-range-evidence.js",

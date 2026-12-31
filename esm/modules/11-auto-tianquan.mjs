@@ -50,11 +50,17 @@ export function initialize(){
       return !!(h&&h.phase==='opening');
     }catch(_){return false;}
   }
-  // 19:00-22:00 VN big-event block (Abigail 2026-12-30): Tự Vượt yields so
-  // events get the actor. Same single clock as Daily/62 (KVPV_DAILY
-  // eveningEventYield); every TQ press/entry/maintain path reads this gate.
-  function eveningEventYield(){
-    try{return W.KVPV_DAILY?.eveningEventYield?.()===true;}catch(_){return false;}
+  // Event-first / idle-only (Abigail 2026-12-31): Tự Vượt yields to 19-22h
+  // events, any event hold, and any active Daily job. Single gate shared
+  // with 03-daily-core (KVPV_DAILY.tuVuotIdleBlock); every TQ
+  // press/entry/maintain path reads it, falling back to the time-only
+  // eveningEventYield when 03 is not yet loaded.
+  function tuVuotIdleYield(){
+    try{
+      const block=W.KVPV_DAILY?.tuVuotIdleBlock?.();
+      if(typeof block==='string')return block||false;
+    }catch(_){}
+    try{return W.KVPV_DAILY?.eveningEventYield?.()===true?'event_evening_yield':false;}catch(_){return false;}
   }
   W.KVPV_TQ_SINGLE_STRONGEST_TH=true;
   W.KVPV_TQ_POSITION_ONLY=Object.freeze({enabled:false,get distance(){return farStandoffGoal();},heal:false});
@@ -206,7 +212,8 @@ export function initialize(){
     if(autoVuot.nativeAuto&&!entry)return deny('native_auto_on');
     if((W.KVPV_DESKTOP_CONTROL?.statusLite?.()??W.KVPV_DESKTOP_CONTROL?.status?.())?.stageAuto===false)return deny('manual_stage_auto_off');
     if(W.KVPV_DAILY?.tuVuotCanRun?.()===false)return deny('daily_tu_vuot_disabled');
-    if(eveningEventYield())return deny('evening_event_yield');
+    const idleBlock=tuVuotIdleYield();
+    if(idleBlock)return deny(idleBlock===true?'evening_event_yield':idleBlock);
     if(W.KVPV_EVENT_PRIORITY?.hold?.()&&(entry||eventYieldHold()))return deny('event_hold');
     if(W.KVPV_ENTRY_POLICY?.manual===true)return deny('manual_entry_policy');
     const uiBlock=userUiBlockReason(entry&&Date.now()<autoVuot.manualForceUntil);
@@ -408,9 +415,10 @@ export function initialize(){
   }
   function maintainStageAuto(scope){
     if(String(scope?.kind??'')!==STAGE_KIND||scope?.inside!==true)return false;
-    // 19:00-22:00 VN: never re-arm/rewrite/challenge inside TQ; the tick's
-    // yield branch has already cleared the native auto flag.
-    if(eveningEventYield()){autoVuot.lastReason='evening_event_yield';return true;}
+    // Event-first / idle-only: never re-arm/rewrite/challenge inside TQ
+    // while an event or Daily job owns the actor.
+    const idleBlock=tuVuotIdleYield();
+    if(idleBlock){autoVuot.lastReason=idleBlock===true?'evening_event_yield':idleBlock;return true;}
     const {m,wave,needed}=stageWave();if(!m)return false;
     const monsters=W._Ba?._$a?._yo?.ins?.monsters;
     const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
@@ -1348,13 +1356,13 @@ export function initialize(){
     // re-challenging 2011 right after every exit (tug-of-war: no event entry).
     const stageYieldHold=eventYieldHold();
     const stageYieldManual=W.KVPV_ENTRY_POLICY?.manual===true;
-    const stageYieldEvening=eveningEventYield();
+    const stageYieldBusy=tuVuotIdleYield();
     if(String(scope?.kind??'')===STAGE_KIND&&scope?.inside===true&&liveMonsters()>0&&
-       !stageYieldHold&&!stageYieldManual&&!stageYieldEvening&&!W._Ba?._rJ?._O$?.ins?.target){try{W._Ba._rJ._O$.ins.selectTar?.(1,-1);}catch(_){}}
-    if(stageYieldHold||stageYieldManual||stageYieldEvening){
+       !stageYieldHold&&!stageYieldManual&&!stageYieldBusy&&!W._Ba?._rJ?._O$?.ins?.target){try{W._Ba._rJ._O$.ins.selectTar?.(1,-1);}catch(_){}}
+    if(stageYieldHold||stageYieldManual||stageYieldBusy){
       const m=W._Ba?._Co?._Mo?.ins;
       if(m?.auto===true){try{W.KVPV_STAGE_AUTO?.request?.(m,'11-auto-tianquan',false,{priority:110,ttlMs:30000});}catch(_){}}
-      autoVuot.lastReason=stageYieldHold?'event_hold_yield_stage_auto':stageYieldManual?'manual_entry_policy_yield':'evening_event_yield';
+      autoVuot.lastReason=stageYieldHold?'event_hold_yield_stage_auto':stageYieldManual?'manual_entry_policy_yield':(stageYieldBusy===true?'evening_event_yield':stageYieldBusy);
     }
     // Singularity: native client casts. Keep stage auto ON and target
     // selected every tick; other paths clearing auto must not freeze cast.

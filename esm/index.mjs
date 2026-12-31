@@ -8623,6 +8623,8 @@ try{globalThis.KVPV_INIT_ERRORS=__initErrors;}catch(_){}
 export function initializeAll(){
   if(initialized)return moduleApis;
   __safeInit('136',()=>{__initialize136();});
+  __safeInit('22',()=>{__initialize22();});
+  __safeInit('96',()=>{__initialize96();});
   __safeInit('140',()=>{__initialize140();});
   __safeInit('141',()=>{__initialize141();});
   __safeInit('1',()=>{__initialize1();});
@@ -8640,10 +8642,8 @@ export function initializeAll(){
   __safeInit('15',()=>{__initialize15();});
   __safeInit('9',()=>{__initialize9();});
   __safeInit('13',()=>{__initialize13();});
-  __safeInit('96',()=>{__initialize96();});
   __safeInit('20',()=>{__initialize20();});
   __safeInit('21',()=>{__initialize21();});
-  __safeInit('22',()=>{__initialize22();});
   __safeInit('24',()=>{__initialize24();});
   __safeInit('25',()=>{__initialize25();});
   __safeInit('28',()=>{__initialize28();});

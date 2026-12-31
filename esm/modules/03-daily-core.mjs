@@ -1070,6 +1070,20 @@ __esmLocal22=tvData;
     return m>=TUVUOT_EVENT_YIELD_START&&m<TUVUOT_EVENT_YIELD_END;
   }
 
+  // Abigail 2026-12-31 ("đưa module event lên đầu, tự vượt phải khi rảnh"):
+  // Tự Vượt is strictly the idle fallback, at every hour. The 19-22h block
+  // stays a hard yield, and outside it any event reservation in
+  // KVPV_EVENT_PRIORITY.hold() or any active Daily job preempts Tự Vượt.
+  // Returns '' when idle, else a short machine reason. Kept separate from
+  // eveningEventYield() so 62's evening-exit state machine stays time-only.
+  function tuVuotIdleBlock(){
+    if(tuVuotEveningYield())return 'event_evening_yield';
+    let h=null;try{h=__getKVPV3()?.hold?.();}catch(_){}
+    if(h)return 'event_hold_'+String(h.key||'active');
+    if(job)return 'daily_job_'+String(job.type||'active');
+    return '';
+  }
+
   function tvDisable() {
     const m=_Ba?._Co?._Mo?.ins;
     if(m?.auto) W.KVPV_STAGE_AUTO?.request?.(m,'03-daily-tuvuot',false,{priority:50,ttlMs:30000});
@@ -1128,15 +1142,17 @@ __esmLocal26=tvFail;
     const d=tvData(),r=tuVuot.run;
     if(!d.m) return;
     if(Number.isFinite(d.level))tuVuot.lastLevel=d.level;
-    // 19:00-22:00 VN big-event block: Tự Vượt yields (native stage-auto off)
-    // on every map, far rings included. 11-auto-tianquan reads the same
-    // KVPV_DAILY.eveningEventYield() gate, so both writers stand down and
-    // the block is not bypassed inside Thiên Quan/Linh Lung/Phù Văn.
-    // Leaving a stage for an event is not a defeat: drop the run record.
-    if(tuVuotEveningYield()) {
+    // Event-first / idle-only: Tự Vượt yields (native stage-auto off) on
+    // every map, far rings included, during 19-22h, any event hold or any
+    // active Daily job. 11-auto-tianquan reads the same
+    // KVPV_DAILY.tuVuotIdleBlock() gate, so both writers stand down and it
+    // is not bypassed inside Thiên Quan/Linh Lung/Phù Văn. Leaving a stage
+    // for an event is not a defeat: drop the run record.
+    const busy=tuVuotIdleBlock();
+    if(busy) {
       if(tuVuot.run)tuVuot.run=null;
       tvDisable();
-      tuVuot.reason='event_evening_yield';
+      tuVuot.reason=busy;
       return;
     }
     // Never renew a stage lease that Daily no longer owns. tvDisable() below
@@ -1222,9 +1238,10 @@ __esmLocal26=tvFail;
 __esmLocal27=tuVuotObserve;
 
   function tuVuotIdle() {
-    // 19:00-22:00 VN big-event block: never start Tự Vượt; the actor is
-    // reserved for the evening event windows and resumes at 22:00.
-    if(tuVuotEveningYield()){tuVuot.reason='event_evening_yield';return false;}
+    // Event-first / idle-only: never start Tự Vượt while an event hold or
+    // Daily job owns the actor (19-22h included); it resumes when idle.
+    const busy=tuVuotIdleBlock();
+    if(busy){tuVuot.reason=busy;return false;}
     // Quest-first (Abigail, 2026-12-17): chưa xong hết nhiệm vụ thì không
     // chạy Thiên Quan — bản sao tuVuotIdle ở 03 cũng phải qua cổng, và
     // kết quả request stage-auto=false (02 từ chối) không được coi là đã vào.
@@ -1318,6 +1335,7 @@ __esmLocal31=tuVuotReset;
     const d=tvData();
     const wave=Number(d.m?.curWare);
     const waveReady=tuVuotWaveReady(d.m?.curWare,d.needed);
+    const idleBlock=tuVuotIdleBlock();
     const ret={level:d.level,map:d.targetMap,gameAuto:!!d.m?.auto,
       wave:Number.isFinite(wave)?wave:null,needed:d.needed,
       waveGate:Math.min(TU_VUOT_WAVE_GATE,Math.max(0,d.needed)),waveReady,
@@ -1326,6 +1344,7 @@ __esmLocal31=tuVuotReset;
       rejected:tuVuot.rejected,maxRejected:C.tuVuotMaxRejectedEntries,
       locked:tuVuot.stopped,reason:tuVuot.reason,
       eveningEventYield:tuVuotEveningYield(),
+      idleBlock,
       inStage:!!tuVuot.run?.entered,
       totalWins:tuVuot.totalWins,enabled:C.enableTuVuot,
       nextRetrySeconds:Math.ceil(Math.max(0,tuVuot.nextTryAt-now())/1000),
@@ -1336,9 +1355,10 @@ __esmLocal31=tuVuotReset;
       currentJob:job?.type||'ranh',
       blockedReason:!C.enableTuVuot?'Da tat thu cong':
         tuVuot.stopped?(tuVuot.reason||'Da khoa'):
-        !timer&&!__getKVPV7()?.ownsProgression?.()?'Auto Daily dang dung':job?('Dang lam '+job.type):
+        !timer&&!__getKVPV7()?.ownsProgression?.()?'Auto Daily dang dung':
+        idleBlock.startsWith('event_')?('Dang nhuong su kien ('+idleBlock+')'):
+        job?('Dang lam '+job.type):
         inMission()?'Dang lam nhiem vu':inTeam()?'Dang trong doi':
-        tuVuotEveningYield()?'Dang nhuong event toi 19-22h':
         !common()?'Dang o canh khac':
         !waveReady?'Cho tich du '+Math.min(TU_VUOT_WAVE_GATE,Math.max(0,d.needed))+' quai':
         now()<tuVuot.nextTryAt?'Cho retry':
@@ -5867,6 +5887,7 @@ __esmLocal279=lichDay;
     smelt25Start:__captureESMFunction((__esmLocal290=(()=>{C.smeltEnabled.equip=true;due.smelt=0;return C.smeltEnabled.equip;})),"smelt25Start"),
     tuVuotCanRun:__captureESMFunction((__esmLocal291=(()=>C.enableTuVuot&&!tuVuot.stopped)),"tuVuotCanRun"),
     eveningEventYield:tuVuotEveningYield,
+    tuVuotIdleBlock,
     tuVuotIdle,
     tuVuotProgressTick:tuVuotObserve,
     start:()=>status(),stop,reset,check,status,remainingWork,config:C,teamStatus:__captureESMFunction((__esmLocal292=(()=>({...team,cloneId:C.tinhThanCloneId,enabled:C.enableTinhThan,members:Number(starRefs()?.model?.teamLength)||0}))),"teamStatus"),lich,lichDay,lichData:__captureESMFunction((__esmLocal293=(()=>eventScheduleStatus())),"lichData"),lichEvents:__captureESMFunction((__esmLocal294=(()=>EVENT_SCHEDULE.map(__captureESMFunction((__esmLocal295=(x=>({...x}))),"")))),"lichEvents"),tienTonTrace,tuVuotStatus,tuVuotReset,tuVuotStart,tuVuotStop,composeStatus,composePreview,tuyetHocStatus,tuLaStatus,dinhCaoStatus,vinhDu:__captureESMFunction((__esmLocal296=(()=>{const d=vinhData();const x={reason:vinhReason,gioVN:kvpvViClockText(),trongGio:vinhWindow(),coChienDoi:d.hasTeam,serverMo:d.open,hetCho:d.ready,dangTrongTran:d.inside,soLanThu:vinhEnterAttempts,soLanDaVao:vinhConfirmed};console.table([x]);return x;})),"vinhDu")};
