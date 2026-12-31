@@ -648,18 +648,8 @@ __esmLocal8=syncTianQuanBoss;
 
     
 
-    const me=W._C?._Ba?.instance?.getRole?.(numOf(initialActor));
-
-    const hp=me?.property?.get?.('hp');
-
-    const dead=actorDead()||(isArr(hp)&&hp[0]!==null&&hp[0]!==''&&numOf(hp[0])<=0);
-
-    if(dead){
-
-      const z=inspect();if(S.mode!==MODE.OFF||z.auto?.enabled||z.boss?.running||z.long?.running)stopOwners('Chết: chờ hồi sinh, giữ chế độ tự động');
-
-    }
-
+    // Abigail 2026-12-31 "đừng có nhận diện player chết": no death-based
+    // stopOwners('Chết: chờ hồi sinh...') on syncMap; client owns revive.
     
 
     if(S.mode!==MODE.OFF&&nowMs()-lastMaintenanceAt>=2000){
