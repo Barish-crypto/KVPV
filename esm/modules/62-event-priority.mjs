@@ -509,10 +509,15 @@ function eveningExitTq(){
   note('evening_exit_blocked',st.lastReason);
   return false;
  }
- // idle: one guarded exit request
+ // idle: one guarded exit request. Stamp the exact call so 02-scene's
+ // tq_stay_until_boss_dead / tq_verified_inside_no_exit gates can admit
+ // only this approved evening exit (near-death boss hold still applies).
  st.attempts=1;st.sentAt=now;
  const guard=W.KVPV_SCENE_ENTRY_GUARD;
- const r=guard?.exit?.('evening_event_yield',{commonStage:true});
+ try{W.__KVPV_EVENING_EXIT_AT=now;}catch(_){}
+ let r;
+ try{r=guard?.exit?.('evening_event_yield',{commonStage:true});}
+ finally{try{W.__KVPV_EVENING_EXIT_AT=0;}catch(_){}}
  st.lastReason=String(r?.reason||'no_scene_guard');
  if(r?.ok===true){st.phase='verify';note('evening_exit_requested',st.lastReason);return true;}
  // native_denied/not_in_mission/etc: no retry spam; escalate to guarded recovery.

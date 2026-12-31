@@ -1770,6 +1770,12 @@ export function initialize(){
         // instance is provably empty with an unfinished wave. Near-death boss
         // hold below still applies.
         const stallExit=Date.now()-Number(W.__KVPV_TQ_EMPTY_STALL_EXIT_AT||0)<2000;
+        // Abigail 2026-12-31: 62's guarded 19-22h event exit was denied here
+        // for 21 minutes (denied_tq_stay attributed to 62-event-priority.js),
+        // missing Đào Nguyên 2141. Only the stamped evening exit may pass;
+        // the near-death boss hold below still applies to every exit.
+        const eveningExit=Date.now()-Number(W.__KVPV_EVENING_EXIT_AT||0)<2000&&
+          W.KVPV_DAILY?.eveningEventYield?.()===true;
         const tqSt=W.KVPV_TQ_SCOPE?.status?.();
         const liveNow=Number(W._C?._Mn?._Cn?.currentID);
         const verified=tqSt?.inside===true&&!!tqSt?.proof&&
@@ -1784,7 +1790,7 @@ export function initialize(){
             needed>0&&Number(sm?.curWare)>=needed&&alive===0;
           const emptyStall=stallExit&&alive===0&&scene?.isInMission!==true&&
             !(needed>0&&Number(sm?.curWare)>=needed);
-          if(!bossDead&&!emptyStall){
+          if(!bossDead&&!emptyStall&&!eveningExit){
             try{W.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',
               module:W.KVPV_ATTRIBUTION?.current?.()?.module||null,
               reason:'tq_stay_until_boss_dead',
@@ -2358,7 +2364,9 @@ export function initialize(){
           const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
           const stallExit=String(reason||'')==='tq_common_scene_stall'&&
             alive===0&&sc?.isInMission!==true&&!(needed>0&&Number(sm?.curWare)>=needed);
-          if(!(needed>0&&Number(sm?.curWare)>=needed&&alive===0)&&!stallExit)
+          const eveningExit=Date.now()-Number(W.__KVPV_EVENING_EXIT_AT||0)<2000&&
+            W.KVPV_DAILY?.eveningEventYield?.()===true;
+          if(!eveningExit&&!(needed>0&&Number(sm?.curWare)>=needed&&alive===0)&&!stallExit)
             return {ok:false,reason:'tq_verified_inside_no_exit',map:liveNow||null};
         }
       }catch(_){}
