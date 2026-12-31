@@ -148,14 +148,17 @@ function tierOf(file) {
 // Rank inside P1 (the only ordering now that everything is P1):
 // quest-first is a hard gate, so its owners must outrank the far-ring/farm
 // scene holders they gate (live: farm once held ~12min).
-// Rank bands: safety/context 0 < big timed events 5 < daily trial 6
+// Rank bands: skill package 08/50 -1 (Abigail 2026-12-31: "đưa bộ skill
+// package lên đầu" -- start first, stop last, top lease priority) <
+// safety/context 0 < big timed events 5 < daily trial 6
 // (Abigail 2026-12-21: thi luyen ngay uu tien len dau; only a timed big
 // event that would be lost by waiting stays above it) < popup 10 <
-// cast 08/50 20 < remaining-work owners quest/daily/mail/parallel/88/04/team 30
+// remaining-work owners quest/daily/mail/parallel/88/04/team 30
 // < red-dot 35 (daily/quest before red-dot, Abigail 2026-12-20)
 // < far-ring/farm 40 < supervisors 45 < misc 50. 59 before 12, 83 before 82.
 // Timed events still preempt quest/daily/red-dot. 08/50 always-on.
 const MODULE_RANK = new Map([
+  ['08-range-evidence.js', -1], ['50-companion-combat.js', -1],
   ['43-context-brain.js', 0], ['02-scene.js', 0], ['72-desktop-control.js', 0],
   ['22-confirm-popups.js', 10], ['00-spending-policy.js', 0],
   ['00-account-policy.js', 0], ['00-preflight.js', 0],
@@ -168,7 +171,6 @@ const MODULE_RANK = new Map([
   ['74-tien-ton-native-auto.js', 5], ['60-quiz-auto.js', 5],
   ['86-tien-duyen-dai-chien.js', 5], ['85-le-hoi-khu-thu-boss.js', 5],
   ['14-eight-floor.js', 5], ['71-kiem-khieu.js', 5],
-  ['08-range-evidence.js', 20], ['50-companion-combat.js', 20],
   ['01-quest-priority.js', 30], ['03-daily-core.js', 30],
   ['20-daily-trial.js', 6], ['01-red-dot-module.js', 35], // trial rank6 Abigail 2026-12-21
   ['44-red-navigator.js', 30], ['01-parallel-actions.js', 30],
