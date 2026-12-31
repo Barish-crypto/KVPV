@@ -1763,6 +1763,13 @@ export function initialize(){
       // trusted manual input still passes.
       const isExit=via==='exitDungeon'||(via==='rqEtScene'&&Number(args[0])===0);
       if(isExit&&!manual)try{
+        // Abigail 2026-12-31: 11-auto-tianquan's bounded `tq_common_scene_stall`
+        // recovery (30s sustained empty + 60s cooldown + native checkEnterScene)
+        // was denied here forever, parking the actor 20-30 min with no target.
+        // Only that exact recovery may pass the TQ hold, and only while the
+        // instance is provably empty with an unfinished wave. Near-death boss
+        // hold below still applies.
+        const stallExit=Date.now()-Number(W.__KVPV_TQ_EMPTY_STALL_EXIT_AT||0)<2000;
         const tqSt=W.KVPV_TQ_SCOPE?.status?.();
         const liveNow=Number(W._C?._Mn?._Cn?.currentID);
         const verified=tqSt?.inside===true&&!!tqSt?.proof&&
@@ -1775,10 +1782,13 @@ export function initialize(){
           const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
           const bossDead=scene?.isInMission!==true&&
             needed>0&&Number(sm?.curWare)>=needed&&alive===0;
-          if(!bossDead){
+          const emptyStall=stallExit&&alive===0&&scene?.isInMission!==true&&
+            !(needed>0&&Number(sm?.curWare)>=needed);
+          if(!bossDead&&!emptyStall){
             try{W.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',
               module:W.KVPV_ATTRIBUTION?.current?.()?.module||null,
-              reason:'tq_stay_until_boss_dead',target:via==='exitDungeon'?'exitDungeon':'0',
+              reason:'tq_stay_until_boss_dead',
+              target:via==='exitDungeon'?'exitDungeon':'0',
               result:'denied_tq_stay'});}catch(_){}
             return false;
           }
@@ -1823,7 +1833,8 @@ export function initialize(){
         }catch(_){}
         try{W.KVPV_ATTRIBUTION?.record?.({kind:'scene.request',
           module:W.KVPV_ATTRIBUTION?.current?.()?.module||null,
-          reason:'exit_allowed',target:via==='exitDungeon'?'exitDungeon':'0',
+          reason:stallExit?'tq_empty_stall_exit_allowed':'exit_allowed',
+          target:via==='exitDungeon'?'exitDungeon':'0',
           result:'allowed'});}catch(_){}
       }catch(_){}
       const beforeMap=Number(W._C?._Mn?._Cn?.currentID??W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
@@ -2342,9 +2353,12 @@ export function initialize(){
         if(verified){
           const sm=W._Ba?._Co?._Mo?.ins;
           const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(sm?.curLv)?.[2]);
-          const mo=W._Ba?._$a?._yo?.ins?.monsters;
+          const sc=W._Ba?._$a?._yo?.ins;
+          const mo=sc?.monsters;
           const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
-          if(!(needed>0&&Number(sm?.curWare)>=needed&&alive===0))
+          const stallExit=String(reason||'')==='tq_common_scene_stall'&&
+            alive===0&&sc?.isInMission!==true&&!(needed>0&&Number(sm?.curWare)>=needed);
+          if(!(needed>0&&Number(sm?.curWare)>=needed&&alive===0)&&!stallExit)
             return {ok:false,reason:'tq_verified_inside_no_exit',map:liveNow||null};
         }
       }catch(_){}
@@ -2414,7 +2428,12 @@ export function initialize(){
       // the exit gate can deny rqEtScene(0,1) (near-death boss hold, quota),
       // and killing native auto for 60s on a denied exit stalls the wave.
       // rqEtScene sends synchronously, so clearing right after is safe.
-      if(controller.rqEtScene(0,1)===false)
+      const stallExit=String(reason||'')==='tq_common_scene_stall';
+      if(stallExit)W.__KVPV_TQ_EMPTY_STALL_EXIT_AT=Date.now();
+      let sent;
+      try{sent=controller.rqEtScene(0,1);}
+      finally{if(stallExit)W.__KVPV_TQ_EMPTY_STALL_EXIT_AT=0;}
+      if(sent===false)
         return {ok:false,reason:'native_throttled',map,cfgType};
       const model=W._Ba?._Co?._Mo?.ins,manager=W._Ba?._Co?._Dit?.ins;
       try{if(model?.auto===true)W.KVPV_STAGE_AUTO?.request?.(model,'02-scene-exit',false,{priority:100,ttlMs:60000});}catch(_){}
