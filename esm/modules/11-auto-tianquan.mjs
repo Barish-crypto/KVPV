@@ -119,7 +119,7 @@ export function initialize(){
     until:autoVuot.loop.entryBackoffUntil,timeouts:autoVuot.loop.entryTimeouts,at:Date.now()};};
   const clearEntryBackoff=()=>{if(W.__KVPV_TQ_ENTRY_BACKOFF)W.__KVPV_TQ_ENTRY_BACKOFF=null;};
   const autoVuot={
-    pressed:0,entries:0,mapEntries:0,directChallenges:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
+    pressed:0,entries:0,mapEntries:0,directChallenges:0,repeatChallengeBlocked:0,lastAt:0,lastReason:'idle',ware:null,ready:false,nativeAuto:false,
     manualForceUntil:0,manualForceAttempts:0,manualRetryExitFirst:false,manualEntryBackoffUntil:0,
     manualDirectNext:false,manualChallengeNext:false,manualDirectTried:false,manualDirectEntries:0,
     manualDirectRejects:0,manualDirectRearms:0,manualDirectLastAt:0,manualDirectArgs:'',
@@ -275,9 +275,32 @@ export function initialize(){
     if(scene?.acquire?.('stage',leaseOwner)===false)return deny('scene_lease_denied');
     return {m,scene};
   }
+  // Live 2026-12-31 15:58 (tab 1423634228): on a 2990-2999 cycle map with
+  // intoSce/_hut stuck at 2011 ('mapId:2011 is repeat'), clearStuckTqChallenge
+  // cancels native _sgt at tick start, then pressStageAuto / maintainStageAuto
+  // immediately call manager.challenge(2011) in the SAME tick and re-arm it,
+  // sustaining 0 1 -> 重置死亡状态 0 -> 2011 1. A true-common map keeps its
+  // normal entry path; only repeat challenges from a stage-cycle map are blocked.
+  let lastRepeatBlockLog=0;
+  function stuckRepeatChallenge(mapId){
+    const live=liveMapId();
+    if(!(live>=2990&&live<=2999)||!(mapId>0)||entryState().repeat!==mapId)return false;
+    autoVuot.repeatChallengeBlocked=(Number(autoVuot.repeatChallengeBlocked)||0)+1;
+    const now=Date.now();
+    if(now-lastRepeatBlockLog>=30000){
+      lastRepeatBlockLog=now;
+      try{console.info('[KVPV TQ] repeat_entry_challenge_blocked:'+mapId+' map='+live);}catch(_){}
+    }
+    return true;
+  }
   function pressStageAuto(m,scene,counter,reason,entry=false){
     const qf=questFirstGate();
     if(!qf.allow){scene?.release?.('stage');clearStageAuto(qf.reason);return false;}
+    let mapId=NaN;
+    try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(m.curLv)?.[0]);}catch(_){}
+    if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(m._Vit?.[0]);
+    if(stuckRepeatChallenge(mapId)){
+      scene?.release?.('stage');autoVuot.lastReason='repeat_entry_challenge_blocked:'+mapId;return false;}
     // Manual entry preempts only the transient system exit/clear
     // stage-auto holder (02-scene-exit prio100 ttl60s): the exit-first
     // path itself creates that holder, then the entry press prio60 was
@@ -311,9 +334,6 @@ export function initialize(){
     // always ask the client to enter.
     const {wave:w0,needed:n0}=stageWave();
     if(entry||!(Number.isFinite(n0)&&n0>0&&Number.isFinite(w0)&&w0>=n0)){
-      let mapId=NaN;
-      try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(m.curLv)?.[0]);}catch(_){}
-      if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(m._Vit?.[0]);
       const manager=W._Ba?._Co?._Dit?.ins;
       if(mapId>0&&typeof manager?.challenge==='function'){
         try{manager.challenge(mapId);autoVuot.directChallenges++;}
@@ -463,7 +483,7 @@ export function initialize(){
       try{mapId=Number(W._ft?._h$?.ins?.getCfgByLv?.(m.curLv)?.[0]);}catch(_){}
       if(!Number.isFinite(mapId)||mapId<=0)mapId=Number(m._Vit?.[0]);
       const manager=W._Ba?._Co?._Dit?.ins;
-      if(mapId>0&&typeof manager?.challenge==='function'){
+      if(!stuckRepeatChallenge(mapId)&&mapId>0&&typeof manager?.challenge==='function'){
         try{manager.challenge(mapId);autoVuot.directChallenges++;}catch(_){}
       }
     }
