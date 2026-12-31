@@ -1107,7 +1107,13 @@ export function initialize(){
     W.KVPV_STAGE_AUTO=createStageAutoGate({now,seedHolder,
       questGate:()=>W.KVPV_CONTEXT_BRAIN?.farRingGate?.(),
       canRestore:()=>W.KVPV_DESKTOP_CONTROL?.stageAllowed?.()!==false&&
-        !(W.KVPV_EVENT_PRIORITY?.canYield?.()??W.KVPV_EVENT_PRIORITY?.hold?.())});
+        !(W.KVPV_EVENT_PRIORITY?.canYield?.()??W.KVPV_EVENT_PRIORITY?.hold?.())&&
+        // Abigail 2026-12-31: canYield() is false for an 'upcoming' event
+        // reservation and 19-22h gaps have no hold, so orphan pause expiry
+        // restored model.auto=true (native challenge(2011) retry). Share the
+        // single idle gate with 03/11; fail open only if 03 is not loaded.
+        (()=>{try{const b=W.KVPV_DAILY?.tuVuotIdleBlock?.();
+          return typeof b!=='string'||b==='';}catch(_){return true;}})()});
   }
 
   // NO-TOUCH SCENE BLACKLIST (Abigail live 2026-12-17 11:05: character was
