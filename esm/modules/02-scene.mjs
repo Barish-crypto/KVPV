@@ -1717,6 +1717,17 @@ export function initialize(){
   // UI window) are never denied; the old no-touch/spend guard stays off.
   const LEDGER_WRAP_VERSION=(W.__KVPV_ENTRY_LEDGER_GEN=(Number(W.__KVPV_ENTRY_LEDGER_GEN)||0)+1);
   let nearDeathHold={map:null,at:0},lastNearDeathLog={map:null,at:0};
+  // Abigail 2026-12-31 23:55: 09-modes.frozenStageExit sees an empty TQ
+  // instance with an unfinished wave (alive===0, curWare<needed) and asks to
+  // leave via 'tq_no_boss' / 'tq_no_cast_stuck' / 'far_stage_frozen'. The
+  // 2s empty-stall stamp was only granted to 11's 'tq_common_scene_stall',
+  // and 11's recovery is disabled while verifiedInsideTQ is true -- so every
+  // frozenStageExit was denied forever and the actor sat target-less/no cast.
+  // All four reasons share the same stamped path and the same provably-empty
+  // preconditions at both TQ gates; near-death boss hold still runs after.
+  const EMPTY_STALL_REASONS=new Set(['tq_common_scene_stall','tq_no_boss',
+    'tq_no_cast_stuck','far_stage_frozen']);
+  const isEmptyStallExit=reason=>EMPTY_STALL_REASONS.has(String(reason||''));
   function ledgerTargetFor(via,args){
     const a0=Number(args?.[0]);
     if(via==='swpCpy')return Number.isSafeInteger(a0)&&a0>0?{target:a0,kind:'sweep'}:null;
@@ -1775,7 +1786,8 @@ export function initialize(){
         // Only that exact recovery may pass the TQ hold, and only while the
         // instance is provably empty with an unfinished wave. Near-death boss
         // hold below still applies.
-        const stallExit=Date.now()-Number(W.__KVPV_TQ_EMPTY_STALL_EXIT_AT||0)<2000;
+        const stallExit=isEmptyStallExit(reason)&&
+          Date.now()-Number(W.__KVPV_TQ_EMPTY_STALL_EXIT_AT||0)<2000;
         // Abigail 2026-12-31: 62's guarded 19-22h event exit was denied here
         // for 21 minutes (denied_tq_stay attributed to 62-event-priority.js),
         // missing Đào Nguyên 2141. Only the stamped evening exit may pass;
@@ -2368,7 +2380,7 @@ export function initialize(){
           const sc=W._Ba?._$a?._yo?.ins;
           const mo=sc?.monsters;
           const alive=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
-          const stallExit=String(reason||'')==='tq_common_scene_stall'&&
+          const stallExit=isEmptyStallExit(reason)&&
             alive===0&&sc?.isInMission!==true&&!(needed>0&&Number(sm?.curWare)>=needed);
           const eveningExit=Date.now()-Number(W.__KVPV_EVENING_EXIT_AT||0)<2000&&
             W.KVPV_DAILY?.eveningEventYield?.()===true;
@@ -2442,7 +2454,7 @@ export function initialize(){
       // the exit gate can deny rqEtScene(0,1) (near-death boss hold, quota),
       // and killing native auto for 60s on a denied exit stalls the wave.
       // rqEtScene sends synchronously, so clearing right after is safe.
-      const stallExit=String(reason||'')==='tq_common_scene_stall';
+      const stallExit=isEmptyStallExit(reason);
       if(stallExit)W.__KVPV_TQ_EMPTY_STALL_EXIT_AT=Date.now();
       let sent;
       try{sent=controller.rqEtScene(0,1);}
