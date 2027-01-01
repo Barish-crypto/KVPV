@@ -5216,8 +5216,12 @@ __esmLocal245=dispatch;
           const r=_Ba?._XLt?._YLt?.inst, state=boss()?.getCpSceneStateByType?.(s);
           const ids=_ft?._q6i?.ins?.getOccAll?.(state?.[8]) || [];
           const id=ids.find(__captureESMFunction((__esmLocal261=(x=>Number(r?.getCfgByid?.(x)?.[6])===1300 && alive(bossFlag(x)))),""));
-          if (id!=null && j.target.selected!==id && typeof r?.setSelTarget==='function') {
-            r.setSelTarget(id);j.target.selected=id;log('🎯 Chiến Tuyến chỉ chọn Boss Lv1300');
+          // Re-arm on respawn: a killed Lv.1300 revives under the same occ id
+          // while the native selection was invalidated by its death, so a
+          // changed-id-only guard never re-selects. Same 15s re-issue as the
+          // Tinh Than flow (setSelTarget periodic re-arm).
+          if (id!=null && (j.target.selected!==id || t-Number(j.target.lastSelect||0)>=15000) && typeof r?.setSelTarget==='function') {
+            r.setSelTarget(id);j.target.selected=id;j.target.lastSelect=t;log('🎯 Chiến Tuyến chỉ chọn Boss Lv1300');
           }
         } else {
           const m=_Ba?._zLt?._VLt?.ins, ids=m?.getBsList?.() || [];

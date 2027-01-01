@@ -1246,7 +1246,7 @@ export function initialize() {
       tombGear: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       tombBoss: { pending: null, blocking: false, reason: 'waiting', attempts: 0, dayKey: '', blockedBosses: new Set(), activeBoss: null },
       expGroup: { blocking: false, reason: 'waiting_red_dot' },
-      frontline: { pending: null, attempted: '', attempts: 0, nextRetry: 0, enteredAt: 0, exitSent: false, reason: 'waiting' },
+      frontline: { pending: null, attempted: '', attempts: 0, nextRetry: 0, enteredAt: 0, exitSent: false, lastReselectAt: 0, reason: 'waiting' },
       treasureFree: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       weeklyWelfare: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       jiuXiaoLing: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
@@ -5572,10 +5572,14 @@ export function initialize() {
         const stage = W._Ba?._Co?._Mo?.ins;
         if (stage && stage.auto !== true && W.KVPV_EVENT_PRIORITY?.canStageNow?.('stage:frontline')!==false) W.KVPV_STAGE_AUTO?.request?.(stage,'01-red-dot-frontline',true,{priority:55,ttlMs:30000});
         try {
-          W.KVPV.frontline1300?.refresh?.();
           const state = boss?.getCpSceneStateByType?.(scene), ids = W._ft?._q6i?.ins?.getOccAll?.(state?.[8]) || [];
           const target = ids.find(__captureESMFunction((__esmLocal295 = (id => Number(reward?.getCfgByid?.(id)?.[6]) === 1300 && [0, false].includes(boss?.getBsInfoById?.(id)?.[2]?.[0]))), ""));
-          if (target != null && reward?.lstBsOcc !== target) reward?.setSelTarget?.(target);
+          // Re-arm on respawn (Abigail 2027-01-01 "không tự nhận diện boss 1300
+          // hồi sinh"): a killed Lv.1300 revives under the same occ id while
+          // the native selection was invalidated by its death, so a
+          // changed-id-only guard never re-selects and the actor idles. Re-issue
+          // at most every 15s, mirroring the proven Tinh Than flow.
+          if (target != null && (reward?.lstBsOcc !== target || Date.now() - Number(F.lastReselectAt || 0) >= 15000) && typeof reward?.setSelTarget === 'function') { reward.setSelTarget(target); F.lastReselectAt = Date.now(); }
         } catch (e) { __getKVPV14()?.diagnostics?.record?.(e); }
         if (!clock.slot && !F.exitSent) {
           const exit = W._Ba?._$a?._Gr?.ins?.exitDungeon;
