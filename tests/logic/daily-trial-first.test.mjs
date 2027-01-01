@@ -21,7 +21,11 @@ const read = f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8');
 test('trial rank 6: below big timed event, above everything else', () => {
   assert.equal(bm.rankOf('20-daily-trial.js'), 6);
   assert.ok(bm.priorityOf('62-event-priority.js') < bm.priorityOf('20-daily-trial.js'));
-  for (const f of ['22-confirm-popups.js', '08-range-evidence.js', '03-daily-core.js',
+  // 2026-12-31: skill package 08/50 moved to rank -1 (start first, stop
+  // last, top lease priority), so cast now sits above trial rank 6.
+  assert.equal(bm.rankOf('08-range-evidence.js'), -1);
+  assert.ok(bm.priorityOf('08-range-evidence.js') < bm.priorityOf('20-daily-trial.js'));
+  for (const f of ['22-confirm-popups.js', '03-daily-core.js',
     '01-quest-priority.js', '01-red-dot-module.js', '12-basic-outside.js', '11-auto-tianquan.js'])
     assert.ok(bm.priorityOf('20-daily-trial.js') < bm.priorityOf(f), f);
   bm.stop();
@@ -56,6 +60,6 @@ test('farm signal, trial exit/yield, red sync order, scene conflict pins', () =>
   assert.ok(red.indexOf('daily_trial_priority_') < red.indexOf('const holdReason = dispatchHoldReason();'),
     'trial syncs before red dispatch hold');
   const scene = read('02-scene.mjs');
-  assert.match(scene, /tag!=='daily-trial'&&!hitrun\(\)&&!s\.inside/);
+  assert.match(scene, /tag!=='daily-trial'&&!s\.inside&&\s*\(!l\|\|l\.who!=='combat'\|\|l\.tag==='daily-trial'\)&&trialPriority\(\)/); // HitRun removed; combat lease is the remaining guard
   assert.match(scene, /tag!=='daily-trial'\)return 'daily job '/);
 });

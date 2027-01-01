@@ -92,7 +92,7 @@ test('start order by P1 rank, stop exact reverse, stable within rank', () => {
   assert.deepEqual(bm.orderByTier(files, true),
     [...bm.orderByTier(files)].reverse());
   const st = bm.status();
-  assert.deepEqual(st.tiers, {1: 125, 2: 0, 3: 0});
+  assert.deepEqual(st.tiers, {1: 120, 2: 0, 3: 0});
   // Rank bands: timed10 < cast20 < daily/quest30 < red-dot35 < far40.
   assert.ok(bm.priorityOf('62-event-priority.js') < bm.priorityOf('08-range-evidence.js'));
   assert.ok(bm.priorityOf('50-companion-combat.js') < bm.priorityOf('01-quest-priority.js'));

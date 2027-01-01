@@ -17,7 +17,9 @@ const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
 function scheduleRows(src) {
-  const m = src.match(/\{key:'dao_nguyen'[\s\S]*?\n  \];/);
+  // Table is priority-ordered now (honghoang first), not dao_nguyen-first;
+  // anchor on the EVENT_SCHEDULE declaration itself.
+  const m = src.match(/const EVENT_SCHEDULE = \[[\s\S]*?\n  \];/);
   assert.ok(m, 'EVENT_SCHEDULE array found');
   const rows = {};
   for (const line of m[0].split('\n')) {
@@ -78,8 +80,9 @@ test('03 EVENT_SCHEDULE matches client-decoded table (30 events)', () => {
 test('03 is the only event schedule table; 04 has no stale copy', () => {
   const a = scheduleRows(read('esm/modules/03-daily-core.mjs'));
   assert.ok(Object.keys(a).length > 10);
-  assert.ok(!read('esm/modules/04-engine.mjs').includes("key:'dao_nguyen'"),
-    '04 không còn bảng EVENT_SCHEDULE riêng');
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false,
+    '04-engine removed, no stale EVENT_SCHEDULE copy');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
 });
 
 test('21:00 alternates: Dinh Cao Tue/Thu/Sat vs Thien The Sun/Mon/Wed/Fri', () => {
@@ -97,5 +100,9 @@ test('dcPrepare holds only on Dinh Cao days unless server reports open', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /function dcDay\(\)\{[^}]*\[2,4,6\][^}]*vnClock\(\)\.day/);
   assert.match(s, /\(dcDay\(\)\|\|dcData\(\)\.open\)/);
-  assert.ok(!read('esm/modules/04-engine.mjs').includes('function dcDay('), '04 không còn bản sao');
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false,
+    '04-engine removed, no dcDay copy');
+  const defs = fs.readdirSync(path.join(ROOT, 'esm/modules')).filter(f => f.endsWith('.mjs'))
+    .filter(f => read('esm/modules/' + f).includes('function dcDay('));
+  assert.deepEqual(defs, ['03-daily-core.mjs'], 'dcDay defined in 03 only');
 });

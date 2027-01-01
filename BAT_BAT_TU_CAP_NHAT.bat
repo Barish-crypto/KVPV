@@ -17,5 +17,5 @@ if not defined GITDIR (
 )
 > "%GITDIR%\kvpv-auto-update.txt" echo 1
 echo [KVPV] Da bat tu cap nhat. Host/git-sync se tu ap dung commit moi sau khi build+test xanh.
-echo [KVPV] Commit fail van bi quarantine, khong tu retry. Tat: TAT_TU_CAP_NHAT.bat
+echo [KVPV] Commit fail bi quarantine, tu retry sau 60 giay toi da 5 lan, sau do can duyet tay. Tat: TAT_TU_CAP_NHAT.bat
 pause

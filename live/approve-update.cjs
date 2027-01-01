@@ -41,8 +41,9 @@ function approve(root, sha) {
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file + '.tmp', sha + '@' + Date.now() + '\n'); // timestamped: approval expires (see update-approval TTL)
   fs.renameSync(file + '.tmp', file);
-  // Explicit re-approval is the only way out of quarantine for a SHA that
-  // previously failed build/verify.
+  // Quarantined SHAs auto-retry after a 60s cooldown, up to 5 failures;
+  // explicit re-approval clears quarantine immediately and is required
+  // once that retry budget is exhausted.
   const failed = readFailedUpdate(root);
   if (failed && failed.sha === sha) clearFailedUpdate(root);
   return file;

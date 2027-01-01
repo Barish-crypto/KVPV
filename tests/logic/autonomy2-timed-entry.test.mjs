@@ -180,6 +180,12 @@ test('86: Tiên Duyên Mon 20:00 auto-enter, boss exit latches done_today', asyn
     mapId = 100; // boss dead, server exits ~20:12
     nowMs += 11 * 60000;
     api.tick();
+    // Done latch now needs a short stable common-scene exit (2s) so a
+    // transient flicker/kick mid-boss cannot falsely finish the event.
+    assert.equal(api.status().doneToday, false);
+    assert.equal(api.status().reason, 'confirming_boss_completion');
+    nowMs += 2001;
+    api.tick();
     assert.equal(api.status().doneToday, true);
     assert.equal(api.status().reason, 'done_today');
     api.tick();

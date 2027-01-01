@@ -20,18 +20,19 @@ test('eruda pinned, chii url configurable with localhost default', () => {
   assert.match(src, /127\.0\.0\.1:8080\/target\.js/);
 });
 
-test('panel bulk toggle skips debug, checkbox reflects debug state', () => {
+test('bulk toggle skips debug; panel DOM removed (dashboard only)', () => {
   assert.match(src, /const modulePanelBulkRows=\(\)=>modulePanelList\(\)\.filter\(m=>m\.name!=='KVPV_DEBUG_TOOLS'\);/);
-  assert.match(src, /function modulePanelRowChecked\(m\)\{return m\.name==='KVPV_DEBUG_TOOLS'\?debugState\.enabled:/);
-  assert.match(src, /box\.checked=modulePanelRowChecked\(m\);/);
+  // Panel DOM deleted 2027-01-01 ("chỉ cập nhật qua dashboard"): no
+  // per-row checkbox rendering remains in 43.
+  assert.match(src, /Panel DOM XÓA/);
+  assert.ok(!src.includes('modulePanelRowChecked'), 'row checkbox renderer removed with panel DOM');
 });
 
-test('Bật tất cả module is one on/off checkbox mirroring all rows', () => {
-  assert.match(src, /allText\.textContent='Bật tất cả module'/);
-  assert.match(src, /bAll\.addEventListener\('click',e=>\{/);
-  assert.match(src, /const on=!rows\.every\(m=>modulePanelRowChecked\(m\)\);/);
-  assert.match(src, /const res=modulePanelBulkToggle\(on\);/);
-  assert.match(src, /bAll\.checked=onCount===bulkRows\.length;bAll\.indeterminate=onCount>0&&onCount<bulkRows\.length;/);
+test('bulk toggle API remains for dashboard; no Bật-tất-cả checkbox', () => {
+  assert.match(src, /function modulePanelBulkToggle\(on\)\{/);
+  assert.match(src, /bulk:modulePanelBulkToggle/);
+  assert.ok(!src.includes("allText.textContent='Bật tất cả module'"),
+    'bulk checkbox removed with panel DOM');
 });
 
 test('debug api exposed with start/stop/status/configure', () => {
@@ -45,8 +46,8 @@ test('eruda and chii load in parallel with timeout, stop race guarded', () => {
   assert.match(src, /off_reload_to_close/);
 });
 
-test('panel has chii url input, configure reloads chii while enabled', () => {
-  assert.match(src, /Chii target\.js URL/);
+test('configure reloads chii while enabled; panel url input removed', () => {
+  assert.ok(!src.includes('Chii target.js URL'), 'panel chii-url input removed with panel DOM');
   assert.match(src, /if\(opts\?\.chiiUrl&&debugState\.enabled\)debugLoadChii\(debugGen\)/);
 });
 
@@ -97,8 +98,10 @@ test('extension stamp covers chii-relay, unverified hint names git pull + chrome
   // panel hint did not name git pull / new-permission check.
   const ops = fs.readFileSync(path.join(ROOT, 'live/ops-state.cjs'), 'utf8');
   assert.match(ops, /'edge-addon\/chii-relay\.js'/);
-  assert.match(src, /git pull trong thư mục repo extension/);
-  assert.match(src, /chrome:\/\/extensions/);
+  // The panel hint naming git pull / chrome://extensions was removed
+  // with the panel DOM (2027-01-01); no stale hint text remains in 43.
+  assert.ok(!src.includes('git pull trong thư mục repo extension'), 'panel hint removed');
+  assert.ok(!src.includes('chrome://extensions'), 'panel hint removed');
 });
 
 test('chii relay transport is CustomEvent, never postMessage echo loop', () => {
@@ -132,8 +135,13 @@ test('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a outside 
   assert.match(src, /ring\.goalReason!=='not_far_ring_scope'/);
   const bm = fs.readFileSync(path.join(ROOT, 'esm/modules/00-bot-manager.mjs'), 'utf8');
   assert.match(bm, /attrLogSeen\.get\('__last'\)/);
-  const eng = fs.readFileSync(path.join(ROOT, 'esm/modules/04-engine.mjs'), 'utf8');
-  assert.match(eng, /__KVPV_FAST926_LOG_KEY/);
+  // FAST926 log throttle lived in 04-engine, now removed entirely.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'esm/manifest.json'), 'utf8').includes('04-engine'),
+    '04-engine not in manifest');
+  const mods = fs.readdirSync(path.join(ROOT, 'esm/modules')).filter(f => f.endsWith('.mjs'));
+  assert.ok(!mods.some(f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8')
+    .includes('__KVPV_FAST926_LOG_KEY')), 'FAST926 log key removed with 04');
   // Daily V7 log throttle moved to 03 (single source).
   const daily = fs.readFileSync(path.join(ROOT, 'esm/modules/03-daily-core.mjs'), 'utf8');
   assert.match(daily, /logSeenAt\.get\(msg\)/);
@@ -143,8 +151,12 @@ test('console log spam floors: CONTEXT/ATTR/FAST/V7 throttled, ring n/a outside 
 
 test('death unconfirmed transient + console.table guard pins', () => {
   const basic = fs.readFileSync(new URL('../../esm/modules/84-basic310-universal.mjs', import.meta.url), 'utf8');
-  assert.match(basic, /death_unconfirmed/);
-  assert.match(basic, /deadFlag&&hpZero/);
+  // Death detection removed 2026-12-31 ("đừng có nhận diện player
+  // chết"): no death_unconfirmed gate remains in basic310.
+  assert.match(basic, /no death detection/);
+  assert.ok(!/death_unconfirmed/.test(basic.replace('no dead/death_unconfirmed stop-cast gate', '')),
+    'death_unconfirmed gate removed');
+  assert.ok(!basic.includes('deadFlag&&hpZero'), 'dead-flag gate removed');
   const mgr = fs.readFileSync(new URL('../../esm/modules/00-bot-manager.mjs', import.meta.url), 'utf8');
   assert.match(mgr, /__KVPV_TABLE_GUARD/);
   assert.match(mgr, /attrLogSeen\.get\('__last'\)\|\|0\)>=10000/);

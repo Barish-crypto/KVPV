@@ -7,5 +7,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/62-event-priority.mjs', import.meta.url), 'utf8');
 test('insideEventMap dua_thuyen map 2641', () => {
-  assert.match(src, /event\.key==='dua_thuyen'\)return map===2641;/);
+  assert.match(src, /dua_thuyen:2641/); // INSIDE_MAPS table, consolidated from the explicit branch
+  assert.match(src, /const v=INSIDE_MAPS\[key\];return Array\.isArray\(v\)\?v\.includes\(map\):v===map;/);
 });

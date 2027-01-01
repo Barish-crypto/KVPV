@@ -216,7 +216,6 @@ const MODULE_RANK = new Map([
   ['00-skill-pacing.js', 53],
   ['00-territory-loot.js', 52],
   ['00-thienquan-scope.js', 52],
-  [ 52],
   ['00-tq-basic-profile.js', 52],
   ['05-event-manager.js', 51],
   ['06-range.js', 52],
@@ -250,7 +249,8 @@ const MODULE_RANK = new Map([
   ['52-item-trace.js', 56],
   ['62-resume-stage.js', 52],
   ['71-kiem-khieu-basic.js', 53],
-  ['71-kiem-khieu.js', 53],
+  // 71-kiem-khieu.js stays at big-event rank 5 above; a duplicate misc
+  // entry here (53) silently overwrote it in the Map.
   ['72-bag-open-session.js', 56],
   ['73-frame-click.js', 50],
   ['79-mathan-rage.js', 53],

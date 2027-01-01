@@ -19,8 +19,16 @@ test('stale timed job releases at slot+grace, no 2h latch (03)', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /function staleTimedJob\(j,t\)\{\s*\n\s*if\(!TIMED_SLOTS\[j\.type\]\)return false;/);
   assert.ok(!s.includes('t-j.started<=7200000'));
-  const e = read('esm/modules/04-engine.mjs');
-  assert.ok(!e.includes('function staleTimedJob('), '04 không còn bản sao scheduler');
+  // 04-engine was deleted; the scheduler must stay single-source in 03.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false,
+    '04-engine.mjs is absent');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'),
+    '04-engine is not in esm/manifest.json');
+  const staleOwners = fs.readdirSync(path.join(ROOT, 'esm/modules'))
+    .filter(n => n.endsWith('.mjs'))
+    .filter(f => read('esm/modules/' + f).includes('function staleTimedJob('));
+  assert.deepEqual(staleOwners, ['03-daily-core.mjs'],
+    '04 không còn bản sao scheduler');
 });
 
 test('thien_the reservation lead: readiness accepts upcoming, open is entry gate only', () => {
@@ -36,8 +44,11 @@ test('tu la: quest AFK and far-ring train do not block entry (03)', () => {
   assert.ok(!s.includes("tuLaReason='waiting_mission_end'"));
   assert.match(s, /if\(!common\(\)&&!inFarRing\(\)\)\{tuLaReason='waiting_common_map';return false;\}/);
   assert.match(s, /if\(inTeam\(\)\)\{tuLaReason='waiting_leave_team';return false;\}/);
-  const e = read('esm/modules/04-engine.mjs');
-  assert.ok(!e.includes('function startTuLa('), '04 không còn bản sao scheduler');
+  const tuLaOwners = fs.readdirSync(path.join(ROOT, 'esm/modules'))
+    .filter(n => n.endsWith('.mjs'))
+    .filter(f => read('esm/modules/' + f).includes('function startTuLa('));
+  assert.deepEqual(tuLaOwners, ['03-daily-core.mjs'],
+    '04 không còn bản sao scheduler');
 });
 
 test('14: enters 7101 straight from far-ring train Mon 21:05, daily busy', async () => {

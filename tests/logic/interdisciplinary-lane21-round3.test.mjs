@@ -326,7 +326,7 @@ test('ready verdict also needs positive evDelta trend', async () => {
   assert.deepEqual(shadow.verdictReasons, ['ev_avg<=0']);
 });
 
-test('shadowPlan defaults to server time _Sa.svrTime seconds', async () => {
+test('shadowPlan defaults to server time _Sa.svrTime milliseconds', async () => {
   const atMs = Date.UTC(2026, 11, 20, 14, 0); // 21:00 VN
   globalThis.localStorage = {getItem: () => null, setItem: () => {}};
   delete globalThis.KVPV.timeline;
@@ -336,12 +336,17 @@ test('shadowPlan defaults to server time _Sa.svrTime seconds', async () => {
   timeline.setSchedule([
     {key: 'thien_the', name: 'Thien The', slots: ['21:00-21:30'], action: 'auto', priority: 2},
   ]);
-  globalThis._Sa = {svrTime: atMs / 1000};
+  // _Sa.svrTime is epoch ms (62/03/05 convention) with a +-12h sanity
+  // window vs local clock: pin local 1h behind server so the 21:00 VN
+  // reading can only come from server time, not Date.now().
+  globalThis._Sa = {svrTime: atMs};
+  const realNow = Date.now;
+  Date.now = () => atMs - 3600000;
   try {
     const shadow = timeline.shadowPlan({flags: {}});
     assert.deepEqual(shadow.plannedOrder, ['thien_the']);
     assert.equal(timeline.status(undefined, {}).vietnamTime, '21:00');
-  } finally { delete globalThis._Sa; }
+  } finally { delete globalThis._Sa; Date.now = realNow; }
 });
 
 test('decision EV reads client cfg parallel arrays', () => {

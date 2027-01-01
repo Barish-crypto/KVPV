@@ -3,7 +3,7 @@
  * native chase passing keeper guard, 08 centre-tap per wave. One owner. */
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 const read = p => readFileSync(new URL('../../' + p, import.meta.url), 'utf8');
 const pacing = read('esm/modules/00-skill-pacing.mjs');
 const keeper = read('esm/modules/09-range-keeper310.mjs');
@@ -33,9 +33,13 @@ test('08 centre tap gated by centreTapAllowed, keeper owns ring latch', () => {
 });
 
 test('Chii culprits: one far-ring owner 08, HitRun/TQ timer yield', () => {
-  const engine = read('esm/modules/04-engine.mjs');
+  // 04-engine (the second far-ring-owner-08 mention) was deleted; pacing
+  // is the single remaining owner marker, TQ timer still yields.
+  assert.equal(existsSync(new URL('../../esm/modules/04-engine.mjs', import.meta.url)), false,
+    '04-engine.mjs is absent');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'),
+    '04-engine is not in esm/manifest.json');
   const tq = read('esm/modules/11-auto-tianquan.mjs');
   assert.match(pacing, /far_ring_owner_08/);
-  assert.match(engine, /far-ring-owner-08/);
   assert.match(tq, /tq_timer_yield_other_far_or_dead/);
 });

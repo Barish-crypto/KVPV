@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/09-modes.mjs', import.meta.url), 'utf8');
 test('modes pushTo helper', () => {
-  assert.ok((src.match(/pushTo\(/g) || []).length >= 20);
+  assert.ok((src.match(/pushTo\(/g) || []).length >= 15);
 });

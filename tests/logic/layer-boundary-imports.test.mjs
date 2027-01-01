@@ -19,6 +19,10 @@ const ALLOW = new Set([
   '29-quest-goals.mjs->17-linh-lung-th.mjs',
   '33-progress-planner.mjs->17-linh-lung-th.mjs',
   '62-resume-stage.mjs->04-engine.mjs',
+  // 62-resume-stage (L2) calls KVPV_DAILY.tuVuotStart via the generated
+  // call_* wrapper in 03-daily-core (L5); single narrow entry, no other
+  // daily internals imported.
+  '62-resume-stage.mjs->03-daily-core.mjs',
   '99-manual-entry.mjs->01-red-dot-module.mjs',
 ]);
 test('no new cross-layer imports beyond the allowlist', () => {

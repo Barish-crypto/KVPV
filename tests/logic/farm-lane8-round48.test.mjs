@@ -17,5 +17,5 @@ test('unstable verdict shrinks the slice cap', () => {
 });
 
 test('summary carries verdictUnstable', () => {
-  assert.match(farm, /'ok',verdictUnstable:\(S\.farm\.verdictChanges\|\|0\)>=5,diagnosisShort:/);
+  assert.match(farm, /summary:\{[^}]*verdictUnstable:\(S\.farm\.verdictChanges\|\|0\)>=5,verdictPrev:/); // verdictUnstable inside summary, before verdict
 });

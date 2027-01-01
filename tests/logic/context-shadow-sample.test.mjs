@@ -8,28 +8,25 @@ const popups = readFileSync(new URL('../../esm/modules/22-confirm-popups.mjs', i
 // choose() returned neither: every M4 shadow sample threw TypeError and was
 // swallowed by autoPveTick, leaving shadow ring/stats permanently empty.
 test('module toggle panel pins', () => {
-  // First panel restored 2026-12-23 (Abigail): simple searchable list,
-  // safety locked, Linh Lung/Phu Van manual-only, no presets/groups.
+  // Panel DOM removed 2027-01-01 ("chỉ cập nhật qua dashboard"): no
+  // on-screen button/F9 panel/presets; the KVPV_MODULE_PANEL API and the
+  // manual-off registry remain, mount only reapplies saved-off +
+  // range default after hot-swap. Toggling is done from the dashboard.
   assert.match(src, /KVPV_MODULE_PANEL/);
-  assert.match(src, /kvpv-module-panel-btn/);
-  assert.match(src, /modulePanelLocked/);
-  assert.match(src, /modulePanelManual/);
+  assert.doesNotMatch(src, /kvpv-module-panel-btn/);
+  assert.doesNotMatch(src, /e\.key==='F9'/);
+  assert.doesNotMatch(src, /const MODULE_PRESETS=\[/);
+  assert.match(src, /Panel DOM XÓA/);
+  assert.match(src, /modulePanelLocked=name=>false/);
+  assert.match(src, /modulePanelManual=name=>false/);
   assert.match(src, /kvpv_module_panel_v1/);
-  assert.match(src, /e\.key==='F9'/);
   assert.match(src, /unsupported/);
-  // Background/API-less rows must be toggleable in the UI, not locked on.
-  assert.doesNotMatch(src, /box\.disabled=m\.unsupported===true/);
-  assert.match(src, /m\.unsupported\?' \(nền\)'/);
-  assert.match(src, /bấm overlay/);
-  // Abigail 2026-12-27: presets Chỉ Thiên Quan / Hằng ngày / Events were requested
-  // for the panel; safety modules still cannot be killed by a preset (CORE stays on).
-  assert.match(src, /const MODULE_PRESETS=\[/);
   assert.doesNotMatch(src, /MODULE_CATALOG/);
   assert.doesNotMatch(src, /TQ_ONLY_ON/);
-  // Abigail 2026-12-26 supersedes lane11 audit: explicit UI off
-  // reapplies at mount; pre-fix stale states migrate away (v2 stamp)
-  // so stale presets still cannot kill cast/movement/scene.
-  assert.match(src, /Saved-off reapply at mount \(Abigail 2026-12-26\)/);
+  // Abigail 2026-12-26: explicit UI off reapplies at mount; pre-fix
+  // stale states migrate away (v2 stamp) so stale presets still cannot
+  // kill cast/movement/scene.
+  assert.match(src, /modulePanelApplySavedOff\(\)/);
   assert.match(src, /__manualOffV2/);
 });
 

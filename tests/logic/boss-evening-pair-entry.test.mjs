@@ -16,7 +16,12 @@ test('boss jobs exempt from 05-17h untimed pause (03)', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /BOSS_JOB_TYPES=\['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'\]/);
   assert.match(s, /!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)/);
-  assert.ok(!read('esm/modules/04-engine.mjs').includes('BOSS_JOB_TYPES='), '04 không còn bản sao');
+  // 04-engine removed; BOSS_JOB_TYPES is defined in 03 only.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
+  const defs = fs.readdirSync(path.join(ROOT, 'esm/modules')).filter(f => f.endsWith('.mjs'))
+    .filter(f => read('esm/modules/' + f).includes('BOSS_JOB_TYPES='));
+  assert.deepEqual(defs, ['03-daily-core.mjs'], 'single BOSS_JOB_TYPES definition');
 });
 
 test('boss entry dispatch runs at night and before train', () => {
@@ -41,8 +46,8 @@ test('tinh than pair gate: both online, higher-power main only', () => {
   assert.match(s, /waiting_both_accounts_online/);
   assert.match(s, /clone_waiting_main_invite/);
   assert.match(s, /myPower>=Number\(clone\?\.power\|\|0\)/);
-  const e = read('esm/modules/04-engine.mjs');
-  assert.ok(!e.includes('waiting_both_accounts_online'), '04 không còn bản sao pair gate');
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false,
+    '04-engine removed, no duplicate pair gate');
 });
 
 test('ma than pair gate: clone online peer required, higher-power main', () => {

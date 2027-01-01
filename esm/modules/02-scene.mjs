@@ -1587,7 +1587,6 @@ export function initialize(){
       // the purchase (<8s; poll is 1s). Panel lock alone used to
       // excuse drops for up to 10 minutes of panel reading.
       const manual=lastTrusted&&nowMs>=lastTrusted&&nowMs-lastTrusted<8000;
-      let dragon=false;
       // Authorized daily-trial sweep: exact-cost token armed by the
       // swpCpy wrapper / 20-daily-trial before sending. Any other KNB
       // drop (wrong amount, expired, other currency) still halts.
@@ -1596,6 +1595,29 @@ export function initialize(){
         const tok=W.__KVPV_DAILY_TRIAL_SWEEP;
         if(tok&&nowMs<Number(tok.until||0)&&tok.cost!=null&&drop===Number(tok.cost)){
           trialSweep=true;delete W.__KVPV_DAILY_TRIAL_SWEEP;}
+      }
+      // Dragon-boat alt cheer excuse (restored; the assignment was
+      // lost, leaving dragon permanently false): only an exact
+      // 200 KNB ingot drop (cheer cost in 75-dragon-boat-auto)
+      // while that module reports the alt/clone racing, and only
+      // within the existing 2000/day cap tracked in
+      // spendState.cheerAllowed (VN calendar day, matching 75's
+      // cheer ledger). Any other amount, currency, role, phase,
+      // or a drop past the cap falls through to the latch below.
+      // This does not re-enable the watchdog: checkSpendWatchdog
+      // still returns early above (guards removed), so the excuse
+      // is latent until that guard is deliberately re-enabled.
+      let dragon=false;
+      if(key==='ingot'&&drop===200){
+        try{
+          const boat=W.KVPV_DRAGON_BOAT_AUTO?.status?.();
+          const day=new Date(nowMs+7*3600000).toISOString().slice(0,10);
+          if(spendState.cheerAllowedDay!==day){
+            spendState.cheerAllowedDay=day;spendState.cheerAllowed=0;}
+          if(!manual&&!trialSweep&&boat?.phase==='racing'&&
+             boat?.role==='clone'&&!(spendState.cheerAllowed+drop>2000)){
+            dragon=true;spendState.cheerAllowed+=drop;}
+        }catch(_){}
       }
       spendState[key]=after;
       const attr=W.KVPV_ATTRIBUTION;

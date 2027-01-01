@@ -189,16 +189,17 @@ test('(c) silent dispatch + HitRun KITE wedge are measured as no cast', () => {
   assert.match(range, /if\(dispatch\.signals\+dispatch\.unverifiable>signalsBefore\)\{\s*\n\s*bump\('fastCasts'\);/);
   assert.match(range, /setReason\('cast_silent_dispatch'\);/);
   assert.doesNotMatch(range, /ST\.lastInvocation=Date\.now\(\);ST\.lastDispatchAt=ST\.lastInvocation;ST\.ownerFailStreak=0;/);
-  // Phase-stuck watchdog recovers through the owner API, then casts.
+  // Phase-stuck watchdog: HitRun/04-engine owner removed (Singularity),
+  // combatOwner() now only reports null or phase FIGHT, so a KITE wedge
+  // cannot occur; the watchdog branch remains as a bounded guard that
+  // records owner_phase_stuck/recovered and retries a recovering cast.
   assert.match(range, /\['RETREAT','DODGE','KITE_OUT','KITE_IN'\]\.includes\(phase\)/);
-  assert.match(range, /recoverPhase\?\.\('cast_stall_'\+phase\.toLowerCase\(\)\)/);
-  assert.match(range, /hitrun_phase_stuck_/);
-  // 04 owner: recoverPhase ends the phase via internal finish paths; the
-  // guard counts swallowed combat instead of returning silently.
-  const engine = read('esm/modules/04-engine.mjs');
-  assert.match(engine, /function recoverPhase\(reason='cast_stall'\)/);
-  assert.match(engine, /S\.swallowedCombat=\(Number\(S\.swallowedCombat\)\|\|0\)\+1;/);
-  assert.match(engine, /else S\._tq115\?\.end\?\.\(String\(reason\),clock\(\),true\);/);
+  assert.doesNotMatch(range, /recoverPhase/);
+  assert.doesNotMatch(range, /hitrun_phase_stuck_/);
+  assert.match(range, /owner_phase_stuck_'\+phase/);
+  assert.match(range, /bump\('stallRecoveries'\);/);
+  assert.match(range, /setReason\('owner_phase_recovered_'\+phase\);/);
+  assert.match(range, /if\(canFight\(\)\)fastCast\(r,\{recovering:true\}\);/);
   // 09 far watchdog measures real casts, not attempts.
   const modes = read('esm/modules/09-modes.mjs');
   assert.match(modes, /const casts=farThCastCount;/);

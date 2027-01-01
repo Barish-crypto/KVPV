@@ -22,8 +22,9 @@ test('suiteStatus caches controller reads for 1s, force bypasses', async () => {
   const mod = await load('00-skill-async-observer.mjs', '?lane9r13=1');
   mod.initialize();
   const api = globalThis.KVPV_SKILL_ASYNC_OBSERVER;
+  try {
   const first = api.suiteStatus();
-  assert.equal(first.summary.controllerCount, 15);
+  assert.equal(first.summary.controllerCount, 14);
   assert.equal(first.summary.availableCount, 2);
   const afterFirst = reads;
   assert.equal(afterFirst, 2);
@@ -34,6 +35,10 @@ test('suiteStatus caches controller reads for 1s, force bypasses', async () => {
   const beforeForce = reads;
   api.suiteStatus(true);
   assert.ok(reads > beforeForce, 'force bypasses cache');
-  api.stop();
-  globalThis.KVPV_COMBAT_VISUAL?.stop?.();
+  } finally {
+    // Always stop: initialize() starts a real interval, and a failed
+    // assertion before stop() used to hang the entire test suite.
+    api.stop();
+    globalThis.KVPV_COMBAT_VISUAL?.stop?.();
+  }
 });

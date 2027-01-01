@@ -99,8 +99,10 @@ test('dependent gate (67) asks the owner, not the daily timer', async () => {
 test('one-owner guards are pinned in source (03, 04, gates)', () => {
   const read = f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8');
   assert.match(read('03-daily-core.mjs'), /ownsProgression\?\.\(\)\)\{\s*\n\s*\/\/ The red-dot main loop owns progression/);
-  // 04 không còn bản sao scheduler daily/tick legacy.
-  assert.doesNotMatch(read('04-engine.mjs'), /function tick\(\) \{\s*if \(!timer\) return;/);
+  // 04-engine (legacy scheduler copy) removed entirely.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'esm/manifest.json'), 'utf8').includes('04-engine'),
+    '04-engine not in manifest');
   assert.match(read('58-idle-daily.mjs'), /stop\?\.\('red-dot-only'\)/);
   for (const f of ['44-red-navigator.mjs', '67-login-streak.mjs', '68-festival-free.mjs',
                    '69-marry-rewards.mjs', '70-four-worship.mjs']) {

@@ -40,8 +40,14 @@ test('daily defers other dungeons inside Thien Quan (no switch banner)', () => {
   // switch runs there (Abigail 2026-12-20: Dao Tri never entered from TQ).
   assert.ok(s.includes('if (inFarRing()) { dispatchFixedWindowV102(t,c); return; }'));
   assert.ok(!s.includes('function dispatchFixedWindowV102(t,c){\n    if (inFarRing()) return false;'));
-  // 04 no longer carries a duplicate daily dispatch/far-ring deferral copy.
-  const e = read('esm/modules/04-engine.mjs');
-  assert.ok(!e.includes('function dispatchFixedWindowV102('));
-  assert.ok(!e.includes('if (inFarRing()) return false;'));
+  // 04-engine was deleted; daily dispatch/far-ring deferral must stay
+  // single-source in 03 (no duplicate copy in any remaining module).
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false,
+    '04-engine.mjs is absent');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'),
+    '04-engine is not in esm/manifest.json');
+  const dispatchOwners = fs.readdirSync(path.join(ROOT, 'esm/modules'))
+    .filter(n => n.endsWith('.mjs'))
+    .filter(f => read('esm/modules/' + f).includes('function dispatchFixedWindowV102('));
+  assert.deepEqual(dispatchOwners, ['03-daily-core.mjs']);
 });

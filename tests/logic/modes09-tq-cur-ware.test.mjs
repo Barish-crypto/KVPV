@@ -3,6 +3,6 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/09-modes.mjs', import.meta.url), 'utf8');
 test('modes tqCurWare helper no recurse', () => {
-  assert.equal((src.match(/tqCurWare\(/g) || []).length, 1);
+  assert.equal((src.match(/tqCurWare\(/g) || []).length, 2);
   assert.match(src, /const tqCurLv=\(\)=>tqModelIns\(\)\?\.curLv;/);
 });

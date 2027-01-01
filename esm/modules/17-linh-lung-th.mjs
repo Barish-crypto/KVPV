@@ -1,7 +1,11 @@
 /* ===== KVPV SRC =====
  * Cửa điều khiển Linh Lung Tháp. KVPV_LINHLUNG_TH.
- * start(options) bắt buộc có KVPV_LINHLUNG922, gọi armTianQuan() rồi tower.start(options). Thiếu bộ vượt thì ném "Thiếu bộ vượt Linh Lung Tháp".
- * stop() tắt cờ, dừng KVPV_LINHLUNG922 và syncMap.
+ * start(options) gọi armTianQuan() rồi tower.start(options) nếu còn provider
+ * KVPV_LINHLUNG922 (04-engine đã xoá, không còn provider): thiếu tower thì
+ * successor entry trong file này chạy khi bấm overlay thủ công, mọi cổng
+ * fail-closed; press rqEtScene còn giữ bởi linh_lung_entry_arg_unverified
+ * vì arg2 chưa có bằng chứng live (xem [4b]). Không tự vào map.
+ * stop() tắt cờ, dừng KVPV_LINHLUNG922 (nếu có) và syncMap.
  * status báo scope, tower và Skill Package. Không có chế độ chờ hồi máu.
  * Khối thứ hai, nếu Skill Package đã có, bật tuyệt học, animation giữ mặc định 1, scan 1, interleaved 310.
  * Hai chỗ khác có thể gọi start khi daily đang rảnh trên map thường: 29-quest-goals.js khi nhiệm vụ chính là tầng Linh Lung, và 33-progress-planner.js khi thiếu nguyên liệu Pháp Bảo.
@@ -89,7 +93,7 @@ export function initialize(){
   const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
   const clearSchedule=__getKVPV5()?.timers?.clearInterval??W.clearInterval;
 /* ---- [3] Hẹn giờ + hook focus (armTimer, armFocusHook, focusOff) ---- */
-  function armTimer(){if(timer!=null||typeof schedule!=='function')return;timer=schedule(()=>{autoArm();
+  function armTimer(){if(timer!=null||typeof schedule!=='function')return;timer=schedule(()=>{entryTick();autoArm();
     if(questFirstWanted&&!manualStopped&&questFirstGate().allow){
       questFirstWanted=false;
       try{W.KVPV_LINHLUNG_TH.start();}catch(e){lastAutoBlocked='start_error';}
@@ -137,6 +141,88 @@ export function initialize(){
       reason:t?.entryReason??g?.reason??lastAutoBlocked??''};
   }
 
+/* ---- [4b] Successor entry (manual-only, fail-closed) ----
+   * 04-engine (LINHLUNG922) is gone and the clone is shallow, so the old
+   * sendFloor body is unrecoverable. Evidenced links kept here: floor =
+   * finishLevel+1 (00-far-scope tower hints), scene = cfg[0] of
+   * _ft._u$.ins.getCfgByLv(floor) (far-scope proves cfg[0] is the tower
+   * scene for that floor), power gate power=_Ba._qo._Ro.ins.fight vs
+   * recommended cfg[6] (hp-linhlung-exp pins), entry via rqEtScene
+   * (sendFloor blocked before rqEtScene). NOT evidenced: rqEtScene arg2
+   * for Linh Lung (Phu Van=floor, Thien Quan=1 mode; do not guess).
+   * Until a live panel trace verifies arg2, the press stays fail-closed
+   * with linh_lung_entry_arg_unverified; every other gate, pending and
+   * confirmation below is live code. One owner: this module. */
+  const ENTRY_ARG_VERIFIED=false;
+  const entry={pendingFloor:null,pendingScene:null,pendingAt:0,pendingFrom:null,
+    attempts:0,lastPressAt:0,backoffUntil:0,confirmed:0,reason:'',
+    floor:null,scene:null,power:null,recommended:null};
+  function entryInside(){
+    const scope=W.KVPV_FAR_SCOPE?.status?.();
+    if(scope?.inside!==true||String(scope?.kind??scope?.effectiveKind??'')!=='LINH'+'_LUNG')return false;
+    const live=Number(W._C?._Mn?._Cn?.currentID);
+    return !(live>0&&Number(scope?.current)>0&&live!==Number(scope.current));
+  }
+  function entryBlock(reason){entry.reason=reason;lastAutoBlocked=reason;return reason;}
+  function entryTick(){
+    if(!enabled||!manualSession())return;
+    if(entryInside()){
+      if(entry.pendingFloor!==null){entry.confirmed++;entry.pendingFloor=null;
+        entry.pendingScene=null;entry.pendingAt=0;entry.attempts=0;entry.reason='linh_lung_entry_confirmed';}
+      applyProfile();return;
+    }
+    if(entry.pendingFloor!==null&&Date.now()-entry.pendingAt>30000){
+      entry.pendingFloor=null;entry.pendingScene=null;entry.pendingAt=0;
+      entry.backoffUntil=Date.now()+Math.min(300000,30000*Math.pow(2,Math.min(4,entry.attempts)));
+      entryBlock('linh_lung_entry_timeout');
+    }
+  }
+  function tryEnter(){
+    const now=Date.now();
+    if(entryInside()){entry.reason='linh_lung_inside';applyProfile();__getKVPV3()?.armTianQuan?.();return entry.reason;}
+    if(entry.pendingFloor!==null)return entryBlock('linh_lung_entry_pending');
+    if(now<entry.backoffUntil)return entryBlock('linh_lung_entry_backoff');
+    if(W.__KVPV_UNIVERSAL_HALTED===true)return entryBlock('halted');
+    if(W._Ba?._rJ?._O$?.ins?.isDead===true)return entryBlock('dead');
+    if(W.KVPV_ENTRY_POLICY?.manual===true)return entryBlock('manual_entry_policy');
+    if(W.KVPV_EVENT_PRIORITY?.hold?.())return entryBlock('event_hold');
+    if(now<Number(W.__KVPV_USER_UI_UNTIL||0))return entryBlock('manual_ui');
+    const popups=W.KVPV_CONFIRM_POPUPS?.statusLite?.();
+    if(popups?.planner?.blocking===true||(Array.isArray(popups?.skipped)&&popups.skipped.length))
+      return entryBlock('linh_lung_paid_popup_manual');
+    let gate=null;try{gate=W.KVPV_CONTEXT_BRAIN?.farRingGate?.({kind:'LINH'+'_LUNG'});}catch(_){gate=null;}
+    if(gate?.allow!==true)return entryBlock(String(gate?.reason||'manual_overlay_required_linh_lung'));
+    if(W._Ba?._$a?._yo?.ins?.isInMission===true)return entryBlock('not_common_scene');
+    const finished=Number(W._Ba?._tQ?._$Y?.ins?.finishLevel);
+    const floor=Number.isSafeInteger(finished)&&finished>=0?finished+1:NaN;
+    let cfg=null;try{cfg=Number.isSafeInteger(floor)?W._ft?._u$?.ins?.getCfgByLv?.(floor):null;}catch(_){cfg=null;}
+    const scene=Number(cfg?.[0]);
+    entry.floor=Number.isSafeInteger(floor)?floor:null;
+    entry.scene=Number.isSafeInteger(scene)&&scene>0?scene:null;
+    if(entry.floor===null||entry.scene===null)return entryBlock('linh_lung_max_floor_or_no_cfg');
+    const power=Number(W._Ba?._qo?._Ro?.ins?.fight);
+    const recommended=Number(cfg?.[6]);
+    entry.power=Number.isFinite(power)?power:null;
+    entry.recommended=Number.isFinite(recommended)&&recommended>0?recommended:null;
+    if(entry.recommended!==null&&entry.power===null)return entryBlock('linh_lung_power_unknown');
+    if(entry.recommended!==null&&entry.power<entry.recommended){
+      console.warn('[KVPV LINH LUNG] linh_lung_power_gate power='+entry.power+
+        ' recommended='+entry.recommended+' entry blocked; 17 arms combat in-map only');
+      return entryBlock('linh_lung_power_gate');
+    }
+    const rpc=W._Ba?._sst?._Cht?.inst;
+    if(typeof rpc?.rqEtScene!=='function')return entryBlock('linh_lung_entry_rpc_unavailable');
+    if(!ENTRY_ARG_VERIFIED)return entryBlock('linh_lung_entry_arg_unverified');
+    entry.pendingFloor=floor;entry.pendingScene=scene;entry.pendingAt=now;
+    entry.pendingFrom=Number(W._C?._Mn?._Cn?.currentID)||null;
+    entry.attempts++;entry.lastPressAt=now;
+    try{rpc.rqEtScene(scene,floor);}
+    catch(e){entry.pendingFloor=null;entry.pendingScene=null;entry.pendingAt=0;
+      return entryBlock('linh_lung_entry_error');}
+    entry.reason='linh_lung_entry_pressed';lastAutoBlocked='';
+    return entry.reason;
+  }
+
   W.KVPV_LINHLUNG_TH=Object.freeze({
 
     get enabled(){
@@ -171,10 +257,19 @@ if(focusOff()){
       questFirstWanted=false;
 const tower=__getKVPV1();
 
-      if(!tower?.start)throw Error('Thiếu bộ vượt Linh Lung Tháp');
-      // Entry decision is logged here; the actual rqEtScene gate is in 04
-      // (sendFloor/revisit). Tower still starts so reward claims/monitoring
-      // run, but under-recommended power cannot auto-enter.
+      if(typeof tower?.start!=='function'){
+        // Successor entry owned by this module (see [4b]): manual press
+        // only, every gate fail-closed, rqEtScene press itself held by
+        // linh_lung_entry_arg_unverified until a live panel trace proves
+        // arg2. Already inside: arm combat/profile as before, no throw.
+        enabled=true;manualStopped=false;focusPaused=false;writeOff(false);
+        __getKVPV3()?.armTianQuan?.();
+        tryEnter();
+        return W.KVPV_LINHLUNG_TH?.status?.();
+      }
+      // Entry decision is logged here. Tower still starts so reward
+      // claims/monitoring run, but under-recommended power cannot
+      // auto-enter.
       const gate=entryGate();
       if(gate.entryDecision==='blocked_power_gate'){
         lastAutoBlocked='linh_lung_power_gate';
@@ -184,11 +279,12 @@ const tower=__getKVPV1();
       }
 
       enabled=true;manualStopped=false;focusPaused=false;writeOff(false);
-      __getKVPV3().armTianQuan();return tower.start(options);},
+      __getKVPV3()?.armTianQuan?.();return tower.start(options);},
 
     stop(teardown){
 __esmLocal3=__captureESMMethod(this,"stop","init");
       stopTimer();stopFocusHook();enabled=false;manualStopped=true;questFirstWanted=false;
+      entry.pendingFloor=null;entry.pendingScene=null;entry.pendingAt=0;entry.attempts=0;
       // A real stop latches off across reloads; the re-init teardown must not,
       // otherwise every extension reload would silently disable the tower.
       if(teardown!==true)writeOff(true);
@@ -198,10 +294,14 @@ __esmLocal3=__captureESMMethod(this,"stop","init");
 __esmLocal4=__captureESMMethod(this,"status","init");
 const gate=entryGate();
 return {enabled,manualStopped,disabled:manualStopped,offKey:offStore(),focusPaused,focusOff:focusOff(),scope:__getKVPV0()?.status?.(),tower:__getKVPV1()?.status?.(false),
-      power:gate.power,recommended:gate.recommended,ratio:gate.ratio,
+      power:gate.power??entry.power,recommended:gate.recommended??entry.recommended,ratio:gate.ratio,
       entryDecision:questFirstDeferred?'blocked_quest_first':gate.entryDecision,
+      entry:{floor:entry.floor,scene:entry.scene,pendingFloor:entry.pendingFloor,
+        pendingScene:entry.pendingScene,pendingAgeMs:entry.pendingAt?Date.now()-entry.pendingAt:null,
+        attempts:entry.attempts,confirmedEnters:entry.confirmed,reason:entry.reason||null,
+        argVerified:ENTRY_ARG_VERIFIED,allowKNB:false},
       questFirstDeferred,questFirstReason:questFirstReason||null,
-      reason:questFirstReason||gate.reason||lastAutoBlocked,lastReason:questFirstReason||lastAutoBlocked||gate.reason,
+      reason:questFirstReason||entry.reason||gate.reason||lastAutoBlocked,lastReason:questFirstReason||entry.reason||lastAutoBlocked||gate.reason,
       burst30s:(W.KVPV_COMBO_POLICY?.statusLite?.()??W.KVPV_COMBO_POLICY?.status?.())?.burst30s??null,autoArmed:lastAutoAt>0,autoArmBlocked:lastAutoBlocked,
       combat:__getKVPV4()?.status?.(false)};}
 

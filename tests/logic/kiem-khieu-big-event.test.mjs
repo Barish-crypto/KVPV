@@ -23,16 +23,20 @@ test('schedule/timeline/rank/label: kiem khieu is big event priority 4, rank 5',
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /\{key:'kiem_khieu_quan_hung'[^}]*slots:\['20:00-20:30'\], days:\[0\], action:'auto', entry:'kiem_khieu_quan_hung'[^}]*priority:4\}/);
   assert.match(s, /case 'kiem_khieu_quan_hung':\{const st=window\._Ba\?\._T_t\?\._k_t\?\.ins\?\.getSceneState1/, 'readiness native');
-  // 04 no longer keeps a duplicate schedule/readiness copy.
-  assert.ok(!read('esm/modules/04-engine.mjs').includes('kiem_khieu_quan_hung'), '04 has no duplicate event row');
+  // 04-engine removed; no duplicate schedule/readiness copy remains.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
   assert.match(read('esm/modules/03-timeline.mjs'), /kiem_khieu_quan_hung:5/, 'timeline lead 5m');
   assert.match(read('esm/modules/00-bot-manager.mjs'), /\['71-kiem-khieu\.js', 5\]/, '71 rank 5');
   assert.match(read('esm/modules/43-context-brain.mjs'), /8501:'Kiếm Khiếu Quần Hùng'/, '8501 label');
   const ev = read('esm/modules/62-event-priority.mjs');
   assert.match(ev, /kiem_khieu_quan_hung:true/, '62 manual priority list');
   assert.match(ev, /e\.key==='kiem_khieu_quan_hung'&&!!globalThis\._Ba\?\._T_t\?\._k_t\?\.ins\?\.getSceneState1/, '62 verified unlock');
-  assert.match(ev, /event\.key==='kiem_khieu_quan_hung'\)return map===8501/, '62 inside map');
-  assert.match(ev, /send:\(\)=>W\.KVPV_KIEM_KHIEU\.sync\(\)/, '62 delegates entry to 71, no second sender');
+  assert.match(ev, /kiem_khieu_quan_hung:8501/, '62 inside map table');
+  // 62 only reserves/yields; entry is delegated to 71, no second sender.
+  assert.match(ev, /event\.key==='kiem_khieu_quan_hung'\)\{S\.reason='entry_delegated_to_71_kiem_khieu';return;\}/,
+    '62 delegates entry to 71, no second sender');
+  assert.ok(!ev.includes('KVPV_KIEM_KHIEU.sync'), '62 never sends kiem-khieu entry itself');
 });
 
 // --- 71 functional: far-ring train context must not block register/entry ---

@@ -53,11 +53,15 @@ test('range explicit off survives new builds: no force-on stamp', () => {
   assert.match(brain, /if\(modulePanelExplicit\(n\)!==false&&typeof W\[n\]\?\.start==='function'/);
 });
 
-test('mount/hot-swap reapplies saved-off, checkbox shows explicit state', () => {
+test('mount/hot-swap reapplies saved-off, explicit registry honored', () => {
   assert.match(brain, /function modulePanelApplySavedOff\(\)/);
   assert.match(brain, /rangeDefaultOn\(\);modulePanelApplySavedOff\(\);/);
   assert.match(brain, /setTimeout\?\.\(\(\)=>\{rangeDefaultOn\(\);modulePanelApplySavedOff\(\);\},ms\)/);
-  assert.match(brain, /const explicit=modulePanelExplicit\(m\.name\);if\(typeof explicit==='boolean'\)return explicit;/);
+  // Panel DOM deleted 2027-01-01 (dashboard-only); the explicit-state
+  // registry it wrote is still read back through modulePanelExplicit.
+  assert.doesNotMatch(brain, /kvpv-module-panel-btn/);
+  assert.match(brain, /function modulePanelExplicit\(name\)\{const st=modulePanelState\(\);/);
+  assert.match(brain, /if\(typeof st\[k\]==='boolean'\)return st\[k\];/);
 });
 
 test('turning back on in UI starts the real global and clears manual-off', () => {

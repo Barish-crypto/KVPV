@@ -197,9 +197,13 @@ export function initialize(){
     // client's intoSce[0] points at the 299x instance map instead of 2011 and
     // the mission flag drops between waves, so repeatEntryState/entryAgrees
     // no longer proved inside -> FAR_SCOPE OUTSIDE -> no 310 ring -> the actor
-    // hugged mobs at 16..97 and died repeatedly. The active stage config map
-    // 2011 is the TQ stage: any 2990-2999 stage-cycle map under that config is
-    // a TQ instance, regardless of intoSce/mission flicker.
+    // hugged mobs at 16..97 and died repeatedly. That flicker is covered by
+    // the confirmedMap/stageSession latch earned from a real proof (below),
+    // NOT by the stage config alone: cfg 2011 is the active stage config on
+    // every map, so stageCycleShape+cfg2011 also matches generic 2990-2999
+    // boss/stage maps at full stack (live 2026-12-26 07:01/07:32/07:34,
+    // tq-inside-proof). tqStageConfig stays a diagnostic field only; it must
+    // never prove inside by itself.
     const tqStageConfig=stageCycleShape&&expected===2011;
     const pendingActive=Date.now()<Number(W.__KVPV_TQ_ENTRY_PENDING_UNTIL||0);
     // intoSce still points at the cfg stage map (2011) while the live map is
@@ -207,6 +211,7 @@ export function initialize(){
     // off between waves, and challenge/direct answers 'mapId:2011 is repeat'.
     const repeatEntryState=stageCycleShape&&expected>0&&entry===expected&&entry!==current;
     if(stageSession&&(stageSession.map!==current||stageSession.lv!==curLvNow))stageSession=null;
+    const sessionInside=!!stageSession&&stageSession.map===current&&stageSession.lv===curLvNow;
     const entryProvenance=
       (pendingActive&&
         ((mission&&(entryTransitioned||waveInStage)&&
@@ -218,7 +223,11 @@ export function initialize(){
          // pending press + consumed stack (wave<needed) is in-stage evidence.
          (stageCycleShape&&waveInStage&&
           (entryTransitioned||entry===current||(expected>0&&entry===expected)))))||
-      repeatEntryState||
+      // intoSce still at cfg 2011 on a 299x map is repeat state, not proof:
+      // standing on the generic origin map at full stack reads exactly like
+      // that (dien dao 2026-12-26 10:14). It only corroborates a latch
+      // earned from a real proof, or in-stage evidence (stack consumed).
+      (repeatEntryState&&(waveInStage||sessionInside||confirmedMap===current))||
       (stageCycleShape&&waveInStage&&entry!==current&&mission);
     // Live 2026-12-26 07:32 lava boss map and 07:34 tower stage
     // 10103 both read inside TQ. A stage-boss occ template is reused
@@ -228,7 +237,6 @@ export function initialize(){
     // curWare is below needed, or the map was already confirmed by
     // our entry press / an earlier in-stage wave. A first sighting
     // at full stack on a generic stage must not latch confirmedMap.
-    const sessionInside=!!stageSession&&stageSession.map===current&&stageSession.lv===curLvNow;
     const missionStageBoss=mission&&stageBossMatches&&
       ((type===35&&sceneNow===35)||type===0)&&
       (waveInStage||confirmedMap===current||sessionInside);
@@ -247,8 +255,8 @@ export function initialize(){
     // while the native mission flag flickers off between waves and after the
     // pending window expires (same map+level); any real map/level change
     // clears confirmedMap/stageSession above.
-    const confirmedStage=(confirmedMap===current||sessionInside||tqStageConfig)&&stageCycleShape&&
-      (entryAgrees||(expected>0&&entry===expected)||repeatEntryState||tqStageConfig);
+    const confirmedStage=(confirmedMap===current||sessionInside)&&stageCycleShape&&
+      (entryAgrees||(expected>0&&entry===expected)||repeatEntryState);
     const entryOkFinal=entryOk||confirmedStage;
     const nativeStage=missionStageBoss||(mission&&confirmedMap===current)||confirmedStage||sessionInside||briefNativeGap;
     const stageCfgMap=expected>0&&current===expected&&!commonScene&&

@@ -335,3 +335,29 @@ test('pending landing 2991 common type135/35 mission proves inside, origin does 
   assert.equal(api.status().inside, false, 'origin-map pending is not proof');
   assert.equal(api.status().proof, null);
 });
+
+/* Live 2026-12-29 21:06-21:20: mission flag drops between TQ waves and
+ * intoSce points at the 299x instance map. The latch earned from a real
+ * stage-boss proof keeps inside through that flicker (cfg 2011 alone
+ * must not, per the generic-map cases above); a real map change clears
+ * the latch even though cfg stays 2011. */
+test('real proof latch survives mission flicker, map change clears it', async () => {
+  const api = await loadTqScope((g, role) => {
+    g._Ba._Co._Mo.ins.curWare = 2; // stack consumed by entry
+    role.getComponent = () => ({ target: { isValid: true,
+      property: { get: k => ({ type: 1, occ: 777, hp: [100] })[k] } } });
+  });
+  assert.equal(api.status().proof, 'stage_boss');
+  await new Promise(r => setTimeout(r, 30)); // outlive the 25ms status memo
+  globalThis._Ba._$a._yo.ins.isInMission = false; // flicker between waves
+  globalThis._Ba._Co._Mo.ins.curWare = 3;
+  const flicker = api.status();
+  assert.equal(flicker.tqStageConfig, true, 'cfg 2011 shape still present');
+  assert.equal(flicker.inside, true, 'latch, not cfg, keeps inside');
+  assert.equal(flicker.proof, 'confirmed_map');
+  await new Promise(r => setTimeout(r, 30));
+  globalThis._C._Mn._Cn.currentID = 2997; // real map change, same cfg
+  globalThis._Ba._$a._yo.ins.intoSce = [2997];
+  assert.equal(api.status().inside, false, 'latch cleared on map change');
+  assert.equal(api.status().proof, null);
+});

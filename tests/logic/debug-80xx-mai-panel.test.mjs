@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 const read = f => readFileSync(new URL(`../../esm/modules/${f}`, import.meta.url), 'utf8');
 
 test('rp 8011/8013-8032 classified catalog-only unknown, no dispatch', () => {
@@ -9,10 +9,18 @@ test('rp 8011/8013-8032 classified catalog-only unknown, no dispatch', () => {
   assert.match(s, /8011: 'rp key dãy 80xx/);
 });
 
-test('04 scan known set includes red-dot catalog (no spam for classified ids)', () => {
-  const s = read('04-engine.mjs');
-  assert.match(s, /catalogIds=\(\(\)=>\{try\{return \(__getKVPV58\(\)\?\.catalog\?\.\(\)/);
-  assert.match(s, /new Set\(\[\.\.\.Object\.keys\(KNOWN_RED\)\.map\(Number\),\.\.\.catalogIds,/);
+test('red-dot scan known set is the 01 catalog (no spam for classified ids)', () => {
+  // The 04 KNOWN_RED/catalogIds scan is gone; 01 filters unknown reds
+  // against its own redCatalog so classified ids never spam.
+  const s = read('01-red-dot-module.mjs');
+  assert.match(s, /redCatalog\.has\(e\.id\)/);
+  assert.match(s, /!redCatalog\.has\(id\)/);
+  assert.ok(!existsSync(new URL('../../esm/modules/04-engine.mjs', import.meta.url)), '04-engine removed');
+  assert.ok(!readFileSync(new URL('../../esm/manifest.json', import.meta.url), 'utf8').includes('04-engine'),
+    '04-engine not in manifest');
+  const mods = readdirSync(new URL('../../esm/modules/', import.meta.url)).filter(f => f.endsWith('.mjs'));
+  for (const sym of ['KNOWN_RED', 'catalogIds'])
+    assert.ok(!mods.some(f => read(f).includes(sym)), sym + ' removed with 04');
 });
 
 test('expedition/milestone stale blocked retries after 10 minutes', () => {

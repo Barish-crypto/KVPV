@@ -17,6 +17,7 @@
     "qa:perf": "node tools/qa-simulation.cjs --scenario perf --minutes 1 --frame-ms 16.7",
     "bridge": "node bridge/server.cjs",
     "doctor": "node live/doctor.cjs",
+    "report": "node tools/ops-report.cjs",
     "qa:stuck": "node tools/qa-simulation.cjs --scenario stuck",
     "qa:event": "node tools/qa-simulation.cjs --scenario event",
     "qa:reset": "node tools/qa-simulation.cjs --scenario reset",

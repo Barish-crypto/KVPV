@@ -17,14 +17,19 @@ test('evening timed dispatch runs in daily tick >=17h, untimed stays blocked', (
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /vnHour>=17[\s\S]{0,600}dispatchFixedWindowV102\(now\(\),vnTime\(\)\)/);
   assert.match(s, /vnHour<5\|\|vnHour>=17[\s\S]{0,500}finish\(false,'ngoài cửa sổ 05-17h/);
-  // 04 no longer keeps a duplicate daily tick (03 is the single source).
-  const e = read('esm/modules/04-engine.mjs');
-  assert.ok(!e.includes('evening-timed'), '04 has no duplicate evening dispatch');
+  // 04-engine removed entirely; 03 is the single evening-dispatch owner.
+  assert.ok(s.includes('evening-timed'), '03 owns evening dispatch');
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
 });
 
-test('canonical schedule re-asserted over 04 stale setSchedule; thien_the auto+reserved', () => {
+test('canonical schedule set once (04 stale copy gone); thien_the auto+reserved', () => {
   const s = read('esm/modules/03-daily-core.mjs');
-  assert.match(s, /timelineConfiguredAt<5000/);
+  // No 5s periodic re-assert: with 04 gone nothing overwrites the
+  // schedule, so configureTimeline only re-asserts on instance swap.
+  assert.match(s, /if\(timeline===configuredTimeline\)return false;/);
+  assert.match(s, /timeline\.setSchedule\?\.\(EVENT_SCHEDULE\)/);
+  assert.doesNotMatch(s, /timelineConfiguredAt<5000/);
   assert.match(s, /key:'thien_the'[^}]*action:'auto'[^}]*priority:2/);
   assert.match(s, /case 'thien_the':\{const e=\(window\.KVPV_EIGHT_FLOOR/);
   const t = read('esm/modules/03-timeline.mjs');

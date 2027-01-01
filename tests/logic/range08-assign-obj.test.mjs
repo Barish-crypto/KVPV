@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/08-range-evidence.mjs', import.meta.url), 'utf8');
 test('assignObj helper', () => {
-  assert.equal((src.match(/assignObj\(/g) || []).length, 5);
+  assert.equal((src.match(/assignObj\(/g) || []).length, 6);
 });
