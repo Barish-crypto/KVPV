@@ -117,7 +117,7 @@ export function initialize(){
     const map=Number(W._C?._Mn?._Cn?.currentID??
       W._Ba?._$a?._yo?.ins?.intoSce?.[0]);
     return {day:c.day,withinHours:c.minute>=C.windowStart&&c.minute<C.windowEnd,
-      open:m?.isopen===true,entered:m?.isHave===true,
+      open:m?.isopen===true,entered:m?.isHave===true,warLive:m?.isWar===true,
       ranking:Number.isFinite(Number(m?.myRanking))?Number(m.myRanking):null,
       enterCd:Number(m?.getEnterCD?.()||0),
       hasTeam:p?.getHasTeams?.()===true,
@@ -136,7 +136,11 @@ export function initialize(){
       try{const x=JSON.parse(localStorage.getItem(cheerKey(d.day))||'null');
         if(x){S.cheers=Math.max(0,Number(x.cheers)||0);S.cheerSpentKnb=Math.max(0,Number(x.spent)||0);}}catch(_){}}
     // Verified race only: phase flips on entry request, before server ACK.
-    if(!(d.entered||(d.inMission&&!d.common))){S.reason='alt_cheer_waiting_race_ack';return;}
+    // Passenger alt (Abigail 2027-01-01 "không tự trợ lực"): the alt joins as
+    // a passenger and never uses its own attempt, so isHave stays false and
+    // the old gate waited forever. The server-pushed war flag (same signal
+    // 06-range guards with) verifies the live race for every room member.
+    if(!(d.entered||(d.inMission&&!d.common)||model()?.isWar===true)){S.reason='alt_cheer_waiting_race_ack';return;}
     const cfg=cheerCfg();
     if(S.cheers>=cfg.maxCount){S.reason='alt_cheer_count_cap';return;}
     // Giá mặc định 200/lần (client) nên trần KNB là cổng cứng; chỉ khi
@@ -156,7 +160,7 @@ export function initialize(){
     if(S.phase==='racing')return false; // tick chính xử lý đua/trợ lực
     if(!d.withinHours){S.phase='idle';S.reason='outside_1500_1530';return true;}
     if(d.inBoatRoom){
-      if(d.entered||d.inMission||!d.common){
+      if(d.entered||d.inMission||!d.common||model()?.isWar===true){
         S.phase='racing';S.enteredAt=S.enteredAt||Date.now();
         S.reason='racing_auto';return false;}
       S.reason='alt_in_room_waiting_main_start';return true;}
@@ -192,7 +196,10 @@ export function initialize(){
       // Chỉ acc phụ trợ lực, chỉ trong lúc đua, có trần KNB + số lần.
       // Main/solo không bao giờ chạm DragonBoatCheer.
       if(role()==='clone')cheer(d);
-      if(d.entered&&d.common&&!d.inMission&&
+      // Main/solo: server ACK (isHave) still the completion authority. The
+      // passenger clone never gets isHave, so a live-war-then-war-ended cycle
+      // in the room completes its race day.
+      if((d.entered||(role()==='clone'&&model()?.isWar!==true))&&d.common&&!d.inMission&&
          Date.now()-S.enteredAt>10000){S.races++;finish(d,'race_completed');return;}
       if(Date.now()-S.enteredAt>C.raceTimeoutMs){
         // Không vào lại: isHave/attempt đã bị server ghi nhận, đua lại chỉ

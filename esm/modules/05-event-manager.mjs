@@ -720,7 +720,7 @@ function probeEvent(k){
 
      typeof rpc?.escortFairy==='function';
 
-  const idle=!claim&&isIdle();
+  const idle=!claim&&isIdle('ho_tong');
 
   return {...base,...x,executable:!!(claim||(start&&idle)||!e.active),action:claim?'claim':start?'start':!e.active?'delegated_upcoming':'wait',
 
@@ -803,7 +803,7 @@ const defs=[
 
 const LEGACY_E23=new Set(['e23_escort_claim','e23_boat_rank','e23_siege_enter','e23_escort_start']);
 
-function pluginProbe(d){if(!config.enabled||(d.kind!=='claim'&&!isIdle(d.k==='sa_thanh'?'sa_thanh':null)))return {ready:false,signature:'inactive'};
+function pluginProbe(d){if(!config.enabled||(d.kind!=='claim'&&!isIdle(d.k==='sa_thanh'||d.k==='ho_tong'?d.k:null)))return {ready:false,signature:'inactive'};
 
  const p=probeEvent(d.k);const limitSpacing=now()-S.lastAction>=config.minimumActionSpacingMs;
 
@@ -821,7 +821,7 @@ function runDef(d,old){
 
  if(!current.ready||String(current.signature)!==String(old.signature))throw Error('Event state changed before queue execution');
 
- if(d.kind!=='claim'&&!isIdle(d.k==='sa_thanh'?'sa_thanh':null))throw Error('Another event or quest is running');
+ if(d.kind!=='claim'&&!isIdle(d.k==='sa_thanh'||d.k==='ho_tong'?d.k:null))throw Error('Another event or quest is running');
 
  S.lastAction=now();S.sent++;d.fn(current.p);append('SENT '+d.id,{event:d.k,action:d.act});
 

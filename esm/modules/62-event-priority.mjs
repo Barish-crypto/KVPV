@@ -112,8 +112,12 @@ const C={enabled:true,pollMs:1000,cacheMs:1000,exitRetryMs:3000,exitStageForEven
  manualLeadMinutes:same?(carry?.manualLeadMinutes??5):5,
  manualPriorityKeys:{
    tien_ma:true,tien_duyen_tac_chien:true,chien_doi:true,tranh_ba_tu_phuong:true,tam_tien:true,
+   // ho_tong (Abigail 2027-01-01 "không tự hộ tống"): escort start requires an
+   // idle common-scene context; without this reservation the daily quick job
+   // ran straight through the x2 window and isIdle() never passed. Entry is
+   // owned by 05-event-manager (escortFairy), 62 only reserves the stage.
    ...(same&&carry?.manualPriorityKeys?carry.manualPriorityKeys:{}),
-   diet_tho_hao:true,dua_thuyen:true,kiem_khieu_quan_hung:true
+   diet_tho_hao:true,dua_thuyen:true,kiem_khieu_quan_hung:true,ho_tong:true
  }};
 const S={timer:null,cachedAt:0,hold:null,lastHoldKey:'',paused:same?(carry.paused||0):0,
   resumed:same?(carry.resumed||0):0,exitRequests:same?(carry.exitRequests||0):0,
