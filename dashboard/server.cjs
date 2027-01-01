@@ -17,8 +17,8 @@ const MAX_BODY = 16 * 1024;
 
 const PAGE = String.raw`<!doctype html><html lang="vi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>KVPV Modules</title>
 <style>
-:root{--bg:#f6f8fb;--fg:#172033;--mut:#667085;--line:#e3e8f0;--card:#fff;--card-off:#fafbfc;--on:#0f9d58;--off:#a6adba;--acc:#2563eb;--warn:#b54708;--pill-bg:#eef4ff;--pill-fg:#20428a;--pill-bd:#d7e3ff}
-body.dark{--bg:#0b1120;--fg:#e2e8f0;--mut:#94a3b8;--line:#24324d;--card:#111a2e;--card-off:#0f172a;--on:#10b981;--off:#475569;--acc:#3b82f6;--warn:#fbbf24;--pill-bg:#17223a;--pill-fg:#93c5fd;--pill-bd:#1e3a5f}
+:root{color-scheme:light;--bg:#f6f8fb;--fg:#172033;--mut:#667085;--line:#e3e8f0;--card:#fff;--card-off:#fafbfc;--on:#0f9d58;--off:#a6adba;--acc:#2563eb;--warn:#b54708;--pill-bg:#eef4ff;--pill-fg:#20428a;--pill-bd:#d7e3ff}
+body.dark{color-scheme:dark;--bg:#0b1120;--fg:#e2e8f0;--mut:#94a3b8;--line:#24324d;--card:#111a2e;--card-off:#0f172a;--on:#10b981;--off:#475569;--acc:#3b82f6;--warn:#fbbf24;--pill-bg:#17223a;--pill-fg:#93c5fd;--pill-bd:#1e3a5f}
 *{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--fg);font:13px/1.4 system-ui,"Segoe UI",sans-serif}
 .wrap{max-width:1100px;margin:0 auto;padding:12px 14px 30px}
 .bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center;background:var(--card);border:1px solid var(--line);border-radius:9px;padding:8px 10px;margin-bottom:8px}
