@@ -1280,7 +1280,7 @@ export function initialize() {
     /* ---- Catalog chấm đỏ ---- */
     const redCatalog = new Map([
       [15, { name: 'Luyện Khí – Cường Hóa nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native oneKeyUp while owned material and copper permit; promote eligible ranks; no purchase calls', automatic: true }], [16, { name: 'Luyện Khí – Đá Hồn', module: 'esm/01-red-dot-module.mjs', route: 'native quick socket into empty slots; promote master rank only when server marks it ready; no replacement or purchase', automatic: true }], [156, { name: 'Luyện Khí – Thôn Phệ và Đúc Hồn nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native ShOperOneKey for eligible soul-eating parts 1–6 first; then ZhOperOneKey with owned selected material; await server ACK; no purchase', automatic: true }], [249, { name: 'Ghép trang bị', module: 'esm/44-red-navigator.mjs', route: 'action 249', automatic: true }],
-      [110, { name: 'Boss Chiến Tuyến Lv.1300', module: 'esm/01-red-dot-module.mjs', route: 'red dot 110; timed native entry to map 2151/2152, select only a live Lv.1300 Boss, exit at event end; no attempt purchase', automatic: true }],
+      [110, { name: 'Boss Chiến Tuyến Lv.1300', module: 'esm/01-red-dot-module.mjs', route: 'timed window entry (clock-owned, red dot 110 not required); native rqEtScene to map 2151/2152, select only a live Lv.1300 Boss, exit at event end; no attempt purchase', automatic: true }],
       [842, { name: 'Trang Bị Thiên Mộ – Rã nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native getSplitRewards selection + Tmei resolve packet; wait for inventory ACK before strengthening', automatic: true }], [828, { name: 'Trang Bị Thiên Mộ – Cường hóa nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native oneKeyUp after dismantle ACK; precheck owned upgrade material; never purchase currency', automatic: true }],
       [1, { name: 'Bồi dưỡng Linh Thú', module: '', route: 'tắt theo chính sách người dùng', automatic: false }], [7, { name: 'Bồi dưỡng Ngự Thú/Thú Cưỡi', module: '', route: 'tắt theo chính sách người dùng', automatic: false }],
       [19, { name: 'Nâng cấp kỹ năng đặc biệt', module: '', route: 'chưa có handler tự động', automatic: false }],
@@ -5584,7 +5584,11 @@ export function initialize() {
         }
         return;
       }
-      if (!S.enabled || !owned() || !clock.slot || !api.isActive(110)) { F.reason = !clock.slot ? 'outside_frontline_hours' : 'frontline_red_dot_clear'; return; }
+      // Clock-owned entry: the native ready state below (getCpSceneStateByType
+      // [2]===2 && [7] && remainTimes>0) is the authoritative "event open"
+      // gate. A server that never lights red dot 110 no longer leaves the
+      // actor outside for the whole window (Abigail 2027-01-01).
+      if (!S.enabled || !owned() || !clock.slot) { F.reason = 'outside_frontline_hours'; return; }
       if (F.attempted !== clock.key) { F.attempted = clock.key; F.attempts = 0; F.nextRetry = 0; }
       if (F.attempts >= 6) { F.reason = 'frontline_entry_retry_limit'; return; }
       if (Date.now() < F.nextRetry) { F.reason = 'frontline_entry_backoff'; return; }
@@ -5607,7 +5611,11 @@ export function initialize() {
       // stone ids in the reward table must not lock event entry. Client
       // bag guards protect the stones once received.
       if (typeof entry?.rqEtScene !== 'function') { F.reason = 'native_frontline_entry_unavailable'; return; }
-      if (W._Ba?._Co?._Mo?.ins?.auto === true) { F.reason = 'waiting_stage_stop'; return; }
+      // A running native stage auto used to outlive the slot start and hold
+      // entry off forever ('waiting_stage_stop' with nobody releasing it).
+      // Pause it through the owned gate — false writes always pass — and the
+      // inside branch re-requests auto=true once entry is confirmed.
+      if (W._Ba?._Co?._Mo?.ins?.auto === true) { W.KVPV_STAGE_AUTO?.request?.(W._Ba._Co._Mo.ins,'01-red-dot-frontline',false,{priority:55,ttlMs:30000}); F.reason = 'waiting_stage_stop'; return; }
       F.pending = { kind: 'enter', key: clock.key, map, at: Date.now() }; F.blocking = true; F.reason = 'waiting_frontline_entry'; S.sent++; F.attempts++;
       try { entry.rqEtScene(map); } catch (e) { F.pending = null; F.nextRetry = Date.now() + 10000; F.reason = 'frontline_entry_error_will_retry'; S.lastError = String(e); }
     }
@@ -8013,7 +8021,11 @@ export function initialize() {
       if (S.inventoryUse.pending) pendingStep('inventoryUse', S.inventoryUse, () => runInventoryUse());
       for (const key of Object.keys(S.smelt)) if (S.smelt[key].pending) pendingStep('smelt_' + key, S.smelt[key], () => runSmelt(key));
       if (S.compose.pending) pendingStep('compose', S.compose, () => runCompose(S.compose.pending.kind));
-      if (S.frontline.pending || [21, 68].includes(frontlineScene())) pendingStep('frontline', S.frontline, () => runFrontline());
+      // Clock-owned entry (Abigail 2027-01-01 "boss chiến tuyến phải tự vào"):
+      // during the slot window this handler runs even with no pending row, no
+      // scene 21/68 presence and no lit red dot — the window + native ready
+      // state below decide the entry, not the dot.
+      if (S.frontline.pending || [21, 68].includes(frontlineScene()) || frontlineClock().slot) pendingStep('frontline', S.frontline, () => runFrontline());
       if (S.tombBoss.pending || S.tombBoss.blocking) pendingStep('tombBoss', S.tombBoss, () => runTombBoss());
       if (S.treasureFree.pending) pendingStep('treasureFree', S.treasureFree, () => runTreasureFree(S.treasureFree.pending.redId));
       if (S.weeklyWelfare.pending) pendingStep('weeklyWelfare', S.weeklyWelfare, () => runWeekWelfare());
@@ -8400,7 +8412,7 @@ export function initialize() {
       for (const [id, name] of [[635, 'Ngoại Hình Tiên Phủ – Tăng cấp'], [636, 'Ngoại Hình Tiên Phủ – Kỹ năng feed'], [637, 'Ngoại Hình Tiên Phủ – Ảo Hóa'], [638, 'Ngoại Hình Tiên Phủ – Tu Luyện Phụ Hồn'], [817, 'Ngoại Hình Tiên Phủ – Kỹ năng Ảo Hóa']]) register(id, { name, module: 'esm/01-red-dot-module.mjs', route: ({ 635: 'native FeedXianFuShow; only owned material and wait for feed-level ACK', 636: 'native AddXianFuShowSkillLevel(skillId); require feed-level gate and wait for skill ACK', 637: 'native AddXianFuMagicShow(id); require owned material and SVIP gate; wait for show-level ACK', 638: 'native AddXianFuShowRefine(type,flag); use only owned material and wait for refine-level ACK', 817: 'native ActiveXianFuSkill(showId); require activated illusion, native level gate, and wait for skill ACK' })[id], automatic: true, handler: __captureESMFunction((__esmLocal412 = (() => runXianfuAppearance(id))), "handler") });
       for (const [id, name] of [[76, 'Tiên Phủ – Nhận Tụ Linh Trận'], [77, 'Tiên Phủ – Nhận Tụ Bảo Bồn'], [78, 'Tiên Phủ – Lò Luyện Đơn'], [85, 'Đồ Giám Dị Thú – Lam'], [86, 'Đồ Giám Dị Thú – Tím'], [87, 'Đồ Giám Dị Thú – Cam'], [88, 'Đồ Giám Dị Thú – Đỏ']]) register(id, { name, module: 'esm/01-red-dot-module.mjs', route: id === 76 || id === 77 ? 'native getBuildProduceAward when building status is 3; wait for building-state update, no red-dot signal required' : id === 78 ? 'claim finished furnace output, then makeItem max affordable quantity in recipe order; no purchase or instant-finish' : `native PromoteIllustratedHandbook for quality ${id - 85}; require next level and owned material`, automatic: true, handler: __captureESMFunction((__esmLocal413 = (() => runXianfu(id))), "handler") });
       register(559, { name: 'Thần Thú – Cường hóa nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native anmlSptStrth(animalId); chỉ khi canStrength xác nhận đủ Tinh Thạch Thú Linh cho một lượt; không tự đổi hoặc trang bị; chờ server ACK', automatic: true, handler: runThanThuStrength });
-      register(110, { name: 'Boss Chiến Tuyến Lv.1300', module: 'esm/01-red-dot-module.mjs', route: 'red dot 110; only during 12:00-12:30/21:30-22:00, native rqEtScene(2151/2152), select live Lv.1300 Boss, exit when event closes; no attempt purchase', automatic: true, handler: runFrontline });
+      register(110, { name: 'Boss Chiến Tuyến Lv.1300', module: 'esm/01-red-dot-module.mjs', route: 'only during 12:00-12:30/21:30-22:00 (clock-owned, red dot 110 not required), native rqEtScene(2151/2152), select live Lv.1300 Boss, exit when event closes; no attempt purchase', automatic: true, handler: runFrontline });
       register(842, { name: 'Trang Bị Thiên Mộ – Rã nhanh', module: 'esm/01-red-dot-module.mjs', route: 'use the game-selected getSplitRewards list and native Tmei packet; wait for inventory ACK before strengthening', automatic: true, handler: runTombGear });
       register(828, { name: 'Trang Bị Thiên Mộ – Cường hóa nhanh', module: 'esm/01-red-dot-module.mjs', route: 'native oneKeyUp after dismantle ACK; verify owned material; never purchase currency', automatic: true, handler: runTombGear });
       register(15, { name: 'Luyện Khí – Cường Hóa nhanh', module: 'esm/01-red-dot-module.mjs', route: 'repeat native oneKeyUp while the game confirms owned material and copper; process ready rank promotions; no purchase RPC', automatic: true, handler: runGearStrength });
