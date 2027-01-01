@@ -1171,12 +1171,12 @@ __esmLocal1=activity;
   // ready. Outside the ring a consumed stack opens nothing new.
   const stackLatch={armedAt:0,scopeKey:'',insideDeadline:0};
   const FAR_KINDS=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'];
-  // Manual overlay (Abigail, 2026-12-20; chốt lại 2026-12-21): 3 element
-  // ở góc trên màn hình. Linh Lung / Phù Văn KHÔNG tự động bật: chỉ khi
-  // bấm nút overlay mới vào train (vượt quest-first, đúng map đó thôi);
-  // quest clear / đủ 3 stack không còn tự mở hai map này. Thiên Quan giữ
-  // nguyên: không cần click, đủ 3 stack tự bấm Tự Vượt, trong map 310.
-  // Click lại nút đang active = tắt phiên train tay.
+  // Manual far rings (Abigail, 2026-12-20; chốt lại 2026-12-21): Linh
+  // Lung / Phù Văn KHÔNG tự động bật. Overlay 3 nút ở góc màn hình đã
+  // XÓA (2027-01-01, "chỉ cập nhật qua dashboard"): arming chỉ còn qua
+  // KVPV_CONTEXT_BRAIN.requestFarRing (API/dashboard), logic session
+  // giữ nguyên cho farRingGate. Thiên Quan giữ nguyên: không cần
+  // click, đủ 3 stack tự bấm Tự Vượt, trong map 310.
   // Live 2026-12-25 18:55: clicking Phu Van reset Linh Lung to
   // "bam train" and vice versa -- one shared session made the two
   // trains mutually exclusive. Each kind now holds its own session;
@@ -1206,7 +1206,6 @@ __esmLocal1=activity;
       else W.KVPV_RUNE_BOSS?.start?.();}catch(_){}
     return manualFarStatus();
   }
-  const overlay={root:null,timer:null,buttons:{}};
   // Verified inside: scope claim plus scope.current agreeing with the
   // live map id. Live 2026-12-26 07:01 overlay read "trong map 310" on
   // the Vua Server generic boss map; the context label already required
@@ -1225,151 +1224,6 @@ __esmLocal1=activity;
     // current non-sticky proof, same as 11 verifiedInsideTQ.
     if(kind==='THIEN'+'_QUAN'&&(!scope.proof||scope.proof==='sticky'))return null;
     return kind;
-  }
-  // Live 2026-12-26 07:15: panel showed no build id and no TQ
-  // reason, Chii console unreachable -- a silent TQ no-op could not
-  // be diagnosed live. Overlay + panel head now carry build id and
-  // manualForce/exitFirst/giveUpReason straight from 11 status.
-  function tqStatusLine(){
-    const build=String(W.__KVPV_BUNDLE_BUILD||'?');
-    try{
-      const st=W.KVPV_TQ_AUTO_CONTROL?.status?.(),mf=st?.manualForce||{};
-      return 'build '+build+' · TQ '+(st?.lastReason||'?')+
-        ' · force '+(mf.active?'on':'off')+' att '+(mf.attempts??0)+
-        ' exit '+(mf.exitFirst?.sent??mf.exitFirst?.count??0)+
-        (mf.retryExitFirst?' retryExitFirst':'')+(mf.inTeam?' inTeam':'')+
-        ' direct:'+(mf.directEntries??0)+'/'+(mf.directRejects??0)+
-        '/r'+(mf.directRearms??0)+
-        '/'+(mf.directNext?'next':mf.directTried?'tried':'-')+
-        (mf.directArgs?' directArgs:'+mf.directArgs:'')+
-        ' freeze:'+(mf.freeze?'on':'off')+
-        ' trueCommon:'+(mf.trueCommon?'yes':'no')+
-        ' repeat:'+(mf.entryState?.repeat??'-')+
-        ' socket:'+(mf.socket?(mf.socket.open?'open':'closed'):'?')+
-        ' futile:'+(mf.exitFirst?.futileMap??'-')+
-        ' nativePanel:disabled/'+(mf.nativePanel?.open?'open':'closed')+
-        '/closes'+(mf.nativePanel?.closes??0)+
-        (mf.panelLock?' panelLock:'+(mf.panelLockIds??'unknown'):'')+
-        (mf.panelPreempt?' panelPreempt:'+mf.panelPreempt:'')+
-        (mf.exitFirst?.landing?' landing:'+mf.exitFirst.landing.map+
-          (mf.exitFirst.landing.mission?'/mission':'')+
-          (mf.exitFirst.landing.common?'/common':'/foreign')+
-          (mf.exitFirst.landing.type?'/t'+mf.exitFirst.landing.type:''):'')+
-        (mf.giveUpReason?' · giveUp '+mf.giveUpReason:'')+
-        (()=>{try{const k=W.KVPV_RANGE_KEEP310?.statusLite?.()??W.KVPV_RANGE_KEEP310?.status?.();
-          const b=W.KVPV_BASIC310_UNIVERSAL?.status?.();
-          return ' · range310:'+(k?(k.enabled?'on':'off')+'/'+(k.scope||'?')+'/'+(k.reason||'?')+
-            (k.distance!=null?' d'+Math.round(k.distance):''):'missing')+
-            ' basic310:'+(b?(b.enabled?'on':'off')+'/'+(b.reason||'?'):'missing');}catch(_){return ' · range310:?';}})()+
-        (()=>{try{const sm=W.KVPV_RED_DOT_MODULE?.statusLite?.()?.smelt;if(!sm)return ' · smelt:?';
-          const seg=(label,t)=>label+':'+(t?(t.reason||'?')+'/r'+(t.readyItems??'?')+'/h'+(t.heldItems??0)+
-            (t.pendingItems?'/p'+t.pendingItems:'')+(t.blockedItems?'/b'+t.blockedItems:''):'?');
-          return ' · smelt '+seg('equip',sm.equip)+' '+seg('holy',sm.holy)+' '+seg('pet',sm.pet);
-        }catch(_){return ' · smelt:?';}})();
-    }catch(_){return 'build '+build+' · TQ ?';}
-  }
-  // Compact panel header (Abigail 2026-12-28): the old head printed the full
-  // tqStatusLine every second, which buried the active mode and read like a
-  // wall of diagnostics. Keep the compact line in the header and move the
-  // full diagnostics into a collapsible detail block inside the panel.
-  function tqPanelHead(){
-    const build=String(W.__KVPV_BUNDLE_BUILD||'?');
-    let tq='?';try{tq=String(W.KVPV_TQ_AUTO_CONTROL?.status?.()?.lastReason||'?');}catch(_){}
-    let r310='?',b310='?';
-    try{const k=W.KVPV_RANGE_KEEP310?.statusLite?.()??W.KVPV_RANGE_KEEP310?.status?.();
-      r310=k?(k.enabled?'on':'off')+'/'+(k.scope||'?'):'?';}catch(_){}
-    try{const b=W.KVPV_BASIC310_UNIVERSAL?.status?.();
-      b310=b?(b.enabled?'on':'off')+'/'+(b.reason||'?'):'?';}catch(_){}
-    let mode='tự chọn';
-    try{const st=modulePanelState();const p=MODULE_PRESETS.find(x=>x.id===st.__mode);
-      if(p)mode=p.label;}catch(_){}
-    return 'build '+build+' · chế độ: '+mode+' · TQ '+tq+' · 310 '+r310+' · basic '+b310;
-  }
-  // Entry-quota ledger readout for the Module panel (2026-12-29): declared
-  // maps, exhausted/locked targets, denied count and last denial reason.
-  function ledgerPanelText(){
-    try{const s=W.KVPV_ENTRY_LEDGER?.summary?.();if(!s)return '';
-      const ld=s.lastDenied;
-      return 'Sổ lượt: '+Number(s.declared||0)+' map khai báo · chặn '+Number(s.blocked||0)+
-        ' · khóa '+Number(s.stats?.locked||0)+' · từ chối '+Number(s.stats?.denied||0)+
-        (ld?' · cuối: '+String(ld.target)+' '+String(ld.reason):'');}catch(_){return '';}}
-  function ledgerPanelDetail(){
-    const text=ledgerPanelText(),locked=[];
-    try{const st=W.KVPV_ENTRY_LEDGER?.status?.();
-      for(const r of (st?.targets||[])){
-        if(!r||r.lockedDay!==true)continue;
-        locked.push({target:Number(r.target),reason:String(r.blockedReason||'entry_locked_for_day'),
-          source:String(r.remainingSource||'')});}
-    }catch(_){}
-    return {text,locked};}
-  function tqOverlayReason(){
-    try{
-      const st=W.KVPV_TQ_AUTO_CONTROL?.status?.(),mf=st?.manualForce||{};
-      const r=mf.giveUpReason||(mf.active?st?.lastReason:null);
-      return r?' · '+String(r).slice(0,64):'';
-    }catch(_){return '';}
-  }
-  function overlayLabel(kind){
-    const st=manualFarStatus(),scope=readScope();
-    const inside=verifiedInsideKind(scope)===kind;
-    if(kind==='THIEN'+'_QUAN'){
-      const s=st.stack;
-      return 'Thiên Quan '+(s?Math.min(s.wave,s.gate)+'/'+s.gate+' stack':'…')+
-        (inside?' · trong map 310':s?.ready?' · Tự Vượt!':' · tự vượt khi đủ 3')+
-        (inside?'':tqOverlayReason());
-    }
-    const name=kind==='LINH'+'_LUNG'?'Linh Lung':'Phù Văn';
-    return name+(inside?' · đang train 310':st.kinds.includes(kind)?' · đang vào… (bấm tắt)':' · bấm train');
-  }
-  function overlayTick(){
-    try{
-      const doc=W.document;
-      if(!doc?.createElement||!doc.body)return;
-      if(!overlay.root||!doc.body.contains(overlay.root)){
-        const old=doc.getElementById?.('kvpv-far-overlay');old?.remove?.();
-        const rootEl=doc.createElement('div');rootEl.id='kvpv-far-overlay';
-        rootEl.style.cssText='position:fixed;left:8px;top:8px;z-index:2147483647;'+
-          'display:flex;flex-direction:column;gap:6px;font:13px sans-serif';
-        for(const kind of ['LINH'+'_LUNG','PHU'+'_VAN','THIEN'+'_QUAN']){
-          const b=doc.createElement('button');b.type='button';
-          b.dataset.kvpvFarKind=kind;
-          b.style.cssText='padding:8px 10px;border:1px solid #d8a93c;border-radius:8px;'+
-            'background:rgba(20,16,8,.82);color:#ffe9b0;cursor:pointer;text-align:left';
-          b.addEventListener('click',ev=>{
-            try{ev?.stopPropagation?.();}catch(_){}
-            if(kind==='THIEN'+'_QUAN'){
-              // Thiên Quan: click chỉ bật lại bộ tự vượt; vào map vẫn chờ
-              // đủ 3 stack, trong map keeper giữ vòng 310.
-              try{W.KVPV_TQ_AUTO_CONTROL?.start?.({manual:true});}catch(_){}
-            }else requestFarRing(kind);
-            overlayTick();
-          });
-          overlay.buttons[kind]=b;rootEl.appendChild(b);
-        }
-        doc.body.appendChild(rootEl);overlay.root=rootEl;
-      }
-      const headEl=doc.getElementById?.('kvpv-module-panel-head');
-      if(headEl&&doc.getElementById?.('kvpv-module-panel')?.style?.display==='block'){
-        const line=tqPanelHead();
-        if(headEl.textContent!==line)headEl.textContent=line;
-        const ledEl=doc.getElementById?.('kvpv-module-panel-ledger-summary');
-        if(ledEl){const lt=ledgerPanelText();if(ledEl.textContent!==lt)ledEl.textContent=lt;}
-        const detailEl=doc.getElementById?.('kvpv-module-panel-detail');
-        if(detailEl){const full=tqStatusLine();if(detailEl.textContent!==full)detailEl.textContent=full;}
-      }
-      for(const kind of Object.keys(overlay.buttons)){
-        const b=overlay.buttons[kind],label=overlayLabel(kind);
-        if(b.textContent!==label)b.textContent=label;
-        const active=manualFarStatus().kinds.includes(kind);
-        b.style.background=active?'rgba(120,72,0,.92)':'rgba(20,16,8,.82)';
-      }
-    }catch(_){}
-  }
-  function startFarOverlay(){
-    if(overlay.timer!==null)return;
-    overlayTick();
-    const schedule=__getKVPV5()?.timers?.setInterval??W.setInterval;
-    if(typeof schedule==='function')overlay.timer=schedule(overlayTick,1000);
   }
   function farRingGate(options){
     try{
@@ -2271,12 +2125,6 @@ __esmLocal2=plan;
     for(const k of modulePanelLinkedKeys(name))
       if(typeof st[k]==='boolean')return st[k];
     return undefined;}
-  // One checked predicate for both individual rows and the bulk toggle,
-  // so the "Bật tất cả module" box always mirrors the visible rows.
-  function modulePanelRowChecked(m){return m.name==='KVPV_DEBUG_TOOLS'?debugState.enabled:(()=>{
-    const explicit=modulePanelExplicit(m.name);if(typeof explicit==='boolean')return explicit;
-    try{const st=W[m.name]?.statusLite?.()??W[m.name]?.status?.();
-      return typeof st?.enabled==='boolean'?st.enabled:true;}catch(_){return true;}})();}
   const modulePanelBulkRows=()=>modulePanelList().filter(m=>m.name!=='KVPV_DEBUG_TOOLS');
   // Bulk "Bật tất cả module" must not silently arm modules that spend KNB
   // (20-daily-trial paidSweep buys trial sweeps with ingot). Bulk ON skips
@@ -2391,55 +2239,9 @@ __esmLocal2=plan;
       modulePanelSave(state);
       return p&&typeof p.then==='function'?p.then(()=>true,()=>true):true;}
     catch(_){return false;}}
-  // Quick mode presets (Abigail 2026-12-27): one click sets the module set
-  // for a play style. Each preset toggles only the rows in its ON/OFF lists
-  // (no implicit "off everything else") so always-on scope/cast modules are
-  // never touched by accident. TQ-only also pauses Linh Lung / Phu Van via
-  // the shared TQ_FOCUS switch; the other modes restore it.
-  const MODULE_PRESET_CORE=['00-far-scope','00-thienquan-scope','00-skill-pacing','00-tq-basic-profile',
-    '00-manual-entry-policy','00-native-adapter','01-parallel-actions','02-scene','03-daily-core','06-range',
-    '08-range-evidence','09-combat-engine','09-modes','09-range-keeper310',
-    '11-auto-tianquan','22-confirm-popups','32-combat-stall','43-context-brain','50-companion-combat',
-    '62-event-priority','72-desktop-control','79-mathan-rage','82-move-visual99','83-movement-observer',
-    '90-self-invincibility','93-freeze-heal'];
-  const MODULE_PRESET_DAILY=['01-red-dot-module','44-red-navigator','12-basic-outside',
-    '84-basic310-universal','16-phu-van-th','17-linh-lung-th','25-rune-boss','23-beast-island','24-summon-boss',
-    '48-guild-boss','47-boss-team','46-team-coordinator','49-adventure','14-eight-floor','20-daily-trial',
-    '99-z-pb-boss-daily','55-crystal-capture','58-idle-daily','56-free-treasure','57-free-daily-bag',
-    '61-peak-chest','63-peak-completion','64-eight-chest','66-pet-travel','67-login-streak','69-marry-rewards',
-    '88-lilian-team-rewards','89-free-daily-sign','29-quest-goals','30-tienvi-goals',
-    '31-cuu-tieu-lenh','31-four-async-scans','31-map-task-radar','31-skill-rewards','33-progress-planner',
-    '37-reborn-goals','38-reborn-executors','40-soul-stone-fast','41-season-rewards','26-fabao-fast',
-    '27-craft-low','28-appearance-auto','34-co-bao-native','34-fabao-treasure','35-equipment-treasure',
-    '42-world-eye','52-item-trace','19-account-features','21-quick-use','15-honor-targets','62-resume-stage',
-    '59-road-cadence','79-honghoang-map-ready','86-dinh-cao-basic-combo'];
-  const MODULE_PRESET_EVENT=['05-event-manager','60-quiz-auto','65-marry-arena','68-festival-free',
-    '70-four-worship','74-tien-ton-native-auto','75-dragon-boat-auto','86-tien-duyen-dai-chien',
-    '86-xianfu-tasks','87-crossserver-achievements','85-le-hoi-khu-thu-boss','80-diet-tho-hao-auto',
-    '71-kiem-khieu','71-kiem-khieu-basic'];
-  const MODULE_PRESETS=[
-    {id:'tq',label:'Chỉ Thiên Quan',focus:true,
-      on:MODULE_PRESET_CORE,
-      off:MODULE_PRESET_DAILY.concat(MODULE_PRESET_EVENT,['03-daily-core','12-basic-outside','84-basic310-universal','16-phu-van-th','17-linh-lung-th','25-rune-boss','62-resume-stage'])},
-    {id:'daily',label:'Hằng ngày',focus:false,
-      on:MODULE_PRESET_CORE.concat(MODULE_PRESET_DAILY),
-      off:MODULE_PRESET_EVENT},
-    {id:'events',label:'Events',focus:false,
-      on:MODULE_PRESET_CORE.concat(MODULE_PRESET_EVENT,['12-basic-outside','84-basic310-universal']),
-      off:MODULE_PRESET_DAILY.filter(f=>f!=='12-basic-outside'&&f!=='84-basic310-universal')}
-  ];
-  function modulePanelRowName(list,base){
-    const globals=modulePanelGlobalsForFile(base).concat(modulePanelManifestApis(base));
-    for(const m of list)if(m.name==='FILE_'+base||globals.includes(m.name))return m.name;
-    for(const m of list){const b=modulePanelFileForGlobal(m.name);if(b===base)return m.name;}
-    return 'FILE_'+base;}
-  function modulePanelApplyPreset(preset){
-    const list=modulePanelList();
-    for(const base of preset.on||[])modulePanelToggle(modulePanelRowName(list,base),true);
-    for(const base of preset.off||[])modulePanelToggle(modulePanelRowName(list,base),false);
-    try{W.KVPV_TQ_FOCUS?.configure?.({enabled:preset.focus===true,linhLung:false,phuVan:false});}catch(_){}
-    const state=modulePanelState();state.__manualOffV2=2;state.__mode=preset.id;modulePanelSave(state);
-    return preset.id;}
+  // Panel presets (Chỉ Thiên Quan / Hằng ngày / Events) XÓA cùng panel
+  // trên màn hình (2027-01-01, "chỉ cập nhật qua dashboard"): preset
+  // tương đương vẫn làm được từ dashboard qua /api/preset + /api/category.
   // Hot-swap/build mới: module autostart on init, so reapply every
   // explicit saved-off after init (mount + retries). Explicit ON
   // needs no reapply: autostart/profile already start it, and 72
@@ -2476,156 +2278,9 @@ __esmLocal2=plan;
     rangeDefaultOn();modulePanelApplySavedOff();
     for(const ms of [1500,4000,10000])
       try{W.setTimeout?.(()=>{rangeDefaultOn();modulePanelApplySavedOff();},ms);}catch(_){}
-    if(!W.document?.body)return;
-    // Hot-swap a new bundle keeps the old panel DOM alive; rebuild it so
-    // checkbox/toggle changes reach the live tab without a page reload.
-    let wasOpen=false;
-    try{const oldBtn=W.document.getElementById('kvpv-module-panel-btn');
-      const oldPanel=W.document.getElementById('kvpv-module-panel');
-      wasOpen=oldPanel?.style?.display==='block';
-      oldBtn?.remove?.();oldPanel?.remove?.();}catch(_){}
-    const btn=W.document.createElement('button');btn.id='kvpv-module-panel-btn';
-    btn.textContent='⚙ Module';
-    btn.style.cssText='position:fixed;right:8px;top:8px;z-index:2147483646;padding:4px 8px;font:12px Arial,sans-serif;cursor:pointer;background:#fff;color:#1b1f24;border:1px solid #6b7280;border-radius:6px;box-shadow:0 2px 8px rgba(0,0,0,.25)';
-    const panel=W.document.createElement('div');panel.id='kvpv-module-panel';
-    panel.style.cssText='position:fixed;right:8px;top:40px;z-index:2147483646;width:260px;max-height:60vh;overflow:auto;background:rgba(255,255,255,.97);color:#1b1f24;font:12px Arial,sans-serif;padding:8px;border:1px solid #6b7280;border-radius:8px;box-shadow:0 6px 24px rgba(0,0,0,.35);color-scheme:light;display:none';
-    const search=W.document.createElement('input');search.placeholder='Tìm module…';
-    search.style.cssText='width:100%;box-sizing:border-box;margin-bottom:6px;padding:3px 5px;background:#fff;color:#1b1f24;border:1px solid #9ca3af;border-radius:4px';
-    const list=W.document.createElement('div');
-    const bulk=W.document.createElement('div');
-    bulk.style.cssText='display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px';
-    const panelBtnCss='padding:2px 6px;font:11px Arial,sans-serif;cursor:pointer;background:#eef2f7;color:#1b1f24;border:1px solid #9ca3af;border-radius:4px';
-    const allLabel=W.document.createElement('label');
-    allLabel.style.cssText='display:flex;gap:5px;align-items:center;width:100%;margin-bottom:6px;color:#1b1f24;cursor:pointer;user-select:none;touch-action:manipulation';
-    const bAll=W.document.createElement('input');bAll.type='checkbox';bAll.id='kvpv-module-panel-all';
-    bAll.style.cssText='accent-color:#2563eb;cursor:pointer';
-    const allText=W.document.createElement('span');allText.textContent='Bật tất cả module';
-    allLabel.append(bAll,allText);
-    bulk.append(allLabel);
-    for(const preset of MODULE_PRESETS){
-      const b=W.document.createElement('button');
-      b.textContent=preset.label;b.dataset.preset=preset.id;b.style.cssText=panelBtnCss;
-      b.addEventListener('click',()=>{modulePanelApplyPreset(preset);render();});
-      bulk.append(b);
-    }
-    const head=W.document.createElement('div');
-    head.id='kvpv-module-panel-head';
-    head.style.cssText='margin-bottom:4px;color:#7a4b00;word-break:break-all';
-    const detailBtn=W.document.createElement('button');
-    detailBtn.type='button';detailBtn.textContent='▸ chi tiết';
-    detailBtn.style.cssText='margin:0 0 6px;'+panelBtnCss;
-    const detail=W.document.createElement('pre');
-    detail.id='kvpv-module-panel-detail';
-    detail.style.cssText='display:none;margin:0 0 6px;padding:4px 6px;max-height:30vh;overflow:auto;'+
-      'background:#f3f4f6;border:1px solid #d1d5db;border-radius:6px;color:#374151;font-size:10px;line-height:1.35;'+
-      'white-space:pre-wrap;word-break:break-all';
-    detailBtn.addEventListener('click',()=>{
-      const show=detail.style.display==='none';
-      detail.style.display=show?'block':'none';
-      detailBtn.textContent=show?'▾ chi tiết':'▸ chi tiết';
-      if(show){detail.textContent=tqStatusLine();}
-    });
-    const ledgerBox=W.document.createElement('div');ledgerBox.id='kvpv-module-panel-ledger';
-    ledgerBox.style.cssText='margin:0 0 6px;padding:4px 6px;background:#f3f4f6;border:1px solid #d1d5db;border-radius:6px;color:#374151;font-size:10px;line-height:1.4';
-    const ledgerSummary=W.document.createElement('div');ledgerSummary.id='kvpv-module-panel-ledger-summary';
-    ledgerBox.append(ledgerSummary);
-    panel.append(head,detailBtn,detail,ledgerBox,search,bulk,list);
-    function renderLedger(){
-      const info=ledgerPanelDetail();
-      ledgerSummary.textContent=info.text||'Sổ lượt: chưa có dữ liệu';
-      try{for(const el of [...(ledgerBox.querySelectorAll?.('[data-kvpv-ledger-unlock]')||[])])el.remove();}catch(_){}
-      for(const item of info.locked){
-        const b=W.document.createElement('button');b.type='button';b.dataset.kvpvLedgerUnlock=String(item.target);
-        b.textContent='Mở khóa '+item.target+' ('+item.reason+')';b.style.cssText=panelBtnCss+'margin:3px 4px 0 0';
-        b.addEventListener('click',ev=>{ev?.preventDefault?.();ev?.stopPropagation?.();
-          try{W.KVPV_ENTRY_LEDGER?.unlock?.(item.target);}catch(_){}
-          renderLedger();});
-        ledgerBox.append(b);}
-    }
-    const clearMode=()=>{const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}};
-    const spendNote=W.document.createElement('div');spendNote.id='kvpv-module-panel-spend-note';
-    spendNote.style.cssText='display:none;width:100%;margin:0 0 6px;color:#9a4d00;font-size:11px;line-height:1.35';
-    bulk.append(spendNote);
-    bAll.addEventListener('click',e=>{
-      e.preventDefault?.();e.stopPropagation?.();
-      clearMode();
-      const rows=modulePanelBulkRows();
-      const on=!rows.every(m=>modulePanelRowChecked(m));
-      const res=modulePanelBulkToggle(on);
-      if(on&&res.skipped.length){
-        spendNote.textContent='Bỏ qua module tiêu KNB (tick riêng nếu muốn bật): '+
-          res.skipped.map(s=>s.name.replace(/^KVPV_/,'')+' – '+s.reason).join('; ');
-        spendNote.style.display='block';
-      }else{spendNote.textContent='';spendNote.style.display='none';}
-      render();
-    });
-    const keepLocal=e=>{e.stopPropagation?.();};
-    for(const ev of ['pointerdown','mousedown','click'])panel.addEventListener(ev,keepLocal);
-    const render=()=>{head.textContent=tqPanelHead();if(detail.style.display!=='none')detail.textContent=tqStatusLine();renderLedger();list.textContent='';const q=String(search.value||'').toLowerCase();
-      const bulkRows=modulePanelBulkRows();const onCount=bulkRows.reduce((n,m)=>n+(modulePanelRowChecked(m)?1:0),0);
-      bAll.checked=onCount===bulkRows.length;bAll.indeterminate=onCount>0&&onCount<bulkRows.length;
-      for(const m of modulePanelList()){if(q&&!m.name.toLowerCase().includes(q))continue;
-        const row=W.document.createElement('label');
-        row.style.cssText='display:flex;gap:6px;align-items:center;padding:2px 0;color:#1b1f24;cursor:pointer;user-select:none;touch-action:manipulation';
-        const box=W.document.createElement('input');box.type='checkbox';
-        box.style.cssText='accent-color:#2563eb;cursor:pointer;pointer-events:auto';
-        box.checked=modulePanelRowChecked(m);
-        // Game canvas traps pointer/mouse events at document level: keep
-        // them inside the panel and drive the checkbox toggle explicitly.
-        // Background/API-less rows are toggleable too: state persists in
-        // kvpv_module_panel_v1 (__manualOffV2), honored by 72-desktop-control.
-        box.addEventListener('click',e=>{
-          e.preventDefault?.();e.stopPropagation?.();
-          box.checked=!box.checked;
-          spendNote.textContent='';spendNote.style.display='none';
-          const st0=modulePanelState();if(st0.__mode!==undefined){delete st0.__mode;modulePanelSave(st0);}
-          const r=modulePanelToggle(m.name,box.checked);
-          if(r&&typeof r.then==='function')r.then(render);else render();
-        });
-        const label=W.document.createElement('span');
-        label.textContent=(MODULE_LABEL[m.name]||m.name.replace(/^KVPV_/,''))+(m.locked?' 🔒':m.manual?' (bấm overlay)':m.unsupported?' (nền)':'')
-          +(m.name==='KVPV_DEBUG_TOOLS'&&debugState.enabled?` (eruda:${debugState.eruda} chii:${debugState.chii}${debugState.error?' loi:'+debugState.error:''})`:'');
-        row.append(box,label);list.append(row);
-        if(m.name==='KVPV_DAILY_TRIAL'){
-          const psWrap=W.document.createElement('label');
-          psWrap.style.cssText='display:flex;gap:5px;align-items:center;padding:0 0 4px 18px;color:#7a4b00;cursor:pointer;user-select:none;touch-action:manipulation';
-          const psBox=W.document.createElement('input');psBox.type='checkbox';psBox.id='kvpv-module-panel-paid-sweep';
-          psBox.style.cssText='accent-color:#2563eb;cursor:pointer;pointer-events:auto';
-          let psOn=false;try{psOn=(W.KVPV_DAILY_TRIAL?.statusLite?.()??W.KVPV_DAILY_TRIAL?.status?.())?.paidSweep===true;}catch(_){}
-          psBox.checked=psOn;
-          psBox.addEventListener('click',e=>{e.preventDefault?.();e.stopPropagation?.();psBox.checked=!psBox.checked;
-            try{W.KVPV_DAILY_TRIAL?.configure?.({paidSweep:psBox.checked});}catch(_){}
-            spendNote.textContent='';spendNote.style.display='none';render();});
-          const psLabel=W.document.createElement('span');psLabel.textContent='Cho phép quét thí luyện trả phí KNB (paidSweep)';
-          psWrap.append(psBox,psLabel);list.append(psWrap);
-        }
-        if(m.name==='KVPV_DEBUG_TOOLS'){const u=W.document.createElement('input');
-          u.value=debugChiiUrl();u.placeholder='Chii target.js URL';
-          u.style.cssText='width:100%;box-sizing:border-box;margin:2px 0 6px;padding:3px 5px;background:#fff;color:#1b1f24;border:1px solid #9ca3af;border-radius:4px';
-          u.addEventListener('change',()=>{debugConfigure({chiiUrl:u.value});render();});
-          list.append(u);
-          if(debugState.enabled&&debugState.chii==='code_loaded_ws_unverified'){
-            const hint=W.document.createElement('div');
-            hint.style.cssText='margin:0 0 6px;color:#9a4d00';
-            hint.textContent='Chii chưa nối (không thấy relay): chạy git pull trong thư mục repo extension, vào chrome://extensions kiểm tra extension KVPV có cảnh báo quyền mới hoặc lỗi đỏ không (chấp nhận quyền nếu có), bấm tải lại extension, tải lại tab game, rồi bật lại DEBUG_TOOLS. Cách khác: ổ khóa cạnh địa chỉ trang game → Quyền của trang web → Local Network Access → Cho phép.';
-            list.append(hint);}
-          if(debugState.enabled&&debugState.chii==='ws_failed'){
-            const hint=W.document.createElement('div');
-            hint.style.cssText='margin:0 0 6px;color:#9a4d00';
-            hint.textContent='Chii relay không nối được server: kiểm tra npx chii đang chạy ở cổng 8080, rồi bỏ tick và tick lại DEBUG_TOOLS.';
-            list.append(hint);}}}};
-    search.addEventListener('input',render);
-    const togglePanel=()=>{panel.style.display=panel.style.display==='none'?'block':'none';
-      if(panel.style.display==='block')render();};
-    btn.addEventListener('click',togglePanel);
-    W.addEventListener?.('keydown',e=>{if(e.key==='F9'){e.preventDefault?.();togglePanel();}});
-    W.document.body.append(btn,panel);
-    rangeDefaultOn();modulePanelApplySavedOff();
-    if(wasOpen){panel.style.display='block';render();}
-    // Saved-off reapply at mount (Abigail 2026-12-26): explicit UI
-    // off persists across hot-swap/builds. Pre-fix stale states are
-    // migrated away by modulePanelMigrate, so only her real toggles
-    // are honored.
+    // Panel DOM XÓA (2027-01-01, "chỉ cập nhật qua dashboard"): nút ⚙,
+    // panel F9, overlay 3 nút đều bỏ. Mount giờ chỉ reapply saved-off +
+    // range default sau hot-swap/build; bật/tắt module làm từ dashboard.
   }catch(_){}}
 
   // Debug tools (Abigail 2026-12-24): Eruda in-page console + Chii remote
@@ -2835,7 +2490,7 @@ __esmLocal2=plan;
     mount:modulePanelMount,state:modulePanelState,explicit:modulePanelExplicit,applySavedOff:modulePanelApplySavedOff,
     bulk:modulePanelBulkToggle,spendReason:modulePanelSpendReason});
   modulePanelMount();
-  initializeAutoPve();startFarOverlay();
+  initializeAutoPve();
 
 })),""))();
 
