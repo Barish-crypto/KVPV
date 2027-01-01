@@ -323,18 +323,18 @@ test('auto (no manual order): panel lock ignored, TQ still enters and presses', 
 /* Live 2026-12-26 07:32: build 4070dab0edeb in tab, click 3/3,
  * overlay thoáng scene_busy, then force off att 0 exit 0, overlay
  * "trong map 305" on lava boss map, head tq_stall_exit_window. */
-test('scene_busy HitRun farm holder: manual rank-1 preempts and presses', async () => {
+test('scene_busy farm combat holder: manual rank-1 preempts and presses', async () => {
   const { ctl, order } = await loadCtl({
     scope: { kind: 'COMMON', inside: false, current: 1001, proof: null },
     mission: false, common: true,
-    sceneReason: () => 'HitRun active',
+    sceneReason: () => 'reserved by combat',
     exitImpl: () => ({ ok: true, reason: 'requested' }),
   });
   ctl.start({ manual: true });
   assert.deepEqual(order, ['challenge'],
     'lower-rank farm combat does not block manual TQ entry');
   assert.equal(ctl.status().manualForce.attempts, 1);
-  assert.equal(ctl.status().manualForce.scenePreempt, 'HitRun active');
+  assert.equal(ctl.status().manualForce.scenePreempt, 'reserved by combat');
 });
 
 test('scene_busy event reservation transient: retry in window, then press', async () => {
@@ -500,17 +500,23 @@ test('source pins: 01 publishes locked panel ids; 02 system-exit preempt narrow'
   assert.match(scene02, /preemptSystemExit===true/);
 });
 
-test('source pins: panel/overlay show build + TQ manualForce reason; 02 exit allowance', () => {
+test('source pins: panel DOM removed, TQ manualForce reason in 11 status; 02 exit allowance', () => {
   const brain43 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
-  assert.match(brain43, /kvpv-module-panel-head/, 'panel head line exists');
-  assert.match(brain43, /__KVPV_BUNDLE_BUILD/, 'panel head shows build id');
-  assert.match(brain43, /giveUpReason/, 'giveUpReason displayed');
-  assert.match(brain43, /panelLockIds/, 'panel head names locked panel ids');
-  assert.match(brain43, /panelPreempt/, 'panel head shows panel preempt');
-  assert.match(brain43, /tqOverlayReason\(\)/, 'overlay label carries TQ reason');
+  assert.doesNotMatch(brain43, /kvpv-module-panel-head/,
+    'panel head removed 2027-01-01, dashboard only');
+  assert.match(brain43, /Panel DOM XÓA \(2027-01-01/,
+    'mount only reapplies saved-off + range default');
   assert.match(brain43, /scope\.proof==='sticky'/,
-    'overlay trong map requires non-sticky TQ proof');
+    'far-ring gate requires non-sticky TQ proof');
+  const tq11 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs'), 'utf8');
+  assert.match(tq11, /giveUpReason:autoVuot\.manualGiveUpReason/,
+    'giveUpReason exposed in status');
+  assert.match(tq11, /panelLockIds:W\.__KVPV_PANEL_LOCK_IDS/,
+    'status names locked panel ids');
+  assert.match(tq11, /panelPreempt:autoVuot\.manualPanelPreempt/,
+    'status shows panel preempt');
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
   assert.match(scene02, /tqManualForce/, '02 exit lifts not_in_mission only for manual TQ force');
@@ -787,11 +793,14 @@ test('source pins: 02 defers foreign entries in manual TQ window, guard v12, dir
     'foreign rqEtScene deferred while manual TQ order runs');
   assert.match(scene02, /__KVPV_TQ_MANUAL_FORCE_UNTIL/,
     'hold keyed to the window 11 publishes');
-  const brain43 = fs.readFileSync(
-    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
-  assert.match(brain43, /landing:/, 'panel head shows last exit landing');
-  assert.match(brain43, /direct:'\+\(mf\.directEntries/,
-    'panel head shows direct entries/rejects/next');
+  const tq11 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs'), 'utf8');
+  assert.match(tq11, /landing:autoVuot\.manualExit\.landing/,
+    'status shows last exit landing');
+  assert.match(tq11, /directEntries:autoVuot\.manualDirectEntries/,
+    'status shows direct entries');
+  assert.match(tq11, /directRejects:autoVuot\.manualDirectRejects/,
+    'status shows direct rejects');
 });
 
 /* Live 2026-12-26 08:04-08:07: build 5d6c04b896cd, press_sent ->
@@ -1016,17 +1025,15 @@ test('direct native denied: named reject, no send, refresh once, args in status'
     delete globalThis._j; delete globalThis._Sa;
   } finally { Date.now = realNow; }
 });
-test('source pins: direct mode arg, refresh, native gate, head directArgs', () => {
+test('source pins: direct mode arg, refresh, native gate, status directArgs', () => {
   const src11 = fs.readFileSync(path.join(ROOT,
     'esm/modules/11-auto-tianquan.mjs'), 'utf8');
-  const src43 = fs.readFileSync(path.join(ROOT,
-    'esm/modules/43-context-brain.mjs'), 'utf8');
   assert.match(src11, /rpc\.rqEtScene\(mapId,1\)/);
   assert.doesNotMatch(src11, /rqEtScene\(mapId,Number\(gate\.m\.curLv\)\)/);
   assert.match(src11, /getCopyTianguan/);
   assert.match(src11, /checkEnterScene\(mapId,false\)/);
   assert.match(src11, /manual_tq_direct_entry_native_denied:/);
-  assert.match(src43, /directArgs:/);
+  assert.match(src11, /directArgs:autoVuot\.manualDirectArgs/);
 });
 
 /* Live 2026-12-26 08:26-08:29 build 14b1a4f87ac5: map
@@ -1074,22 +1081,20 @@ test('live chain 2999/t35 repeat: freeze, reset in place, direct verified, no ex
   } finally { Date.now = realNow; }
 });
 
-test('source pins: freeze, trueCommon, repeat reset, head fields', () => {
+test('source pins: freeze, trueCommon, repeat reset, status fields', () => {
   const src11 = fs.readFileSync(path.join(ROOT,
     'esm/modules/11-auto-tianquan.mjs'), 'utf8');
   const src02 = fs.readFileSync(path.join(ROOT,
     'esm/modules/02-scene.mjs'), 'utf8');
-  const src43 = fs.readFileSync(path.join(ROOT,
-    'esm/modules/43-context-brain.mjs'), 'utf8');
   assert.match(src11, /__KVPV_TQ_MANUAL_FREEZE_UNTIL/);
   assert.match(src11, /manual_tq_direct_entry_waiting_true_common:/);
   assert.match(src11, /manual_tq_entry_state_reset:/);
   assert.match(src11, /manual_tq_direct_entry_repeat:/);
   assert.match(src02, /Number\(args\[0\]\)!==Number\(W\._C\?\._Mn\?\._Cn\?\.currentID\)/,
     'same-map reset reenter exempt from manual-force hold');
-  assert.match(src43, /freeze:/);
-  assert.match(src43, /trueCommon:/);
-  assert.match(src43, /repeat:/);
+  assert.match(src11, /freeze:Date\.now\(\)<autoVuot\.manualForceUntil/);
+  assert.match(src11, /trueCommon:trueCommon\(\)/);
+  assert.match(src11, /entryState:entryState\(\)/);
 });
 
 /* Live 2026-12-26 08:35-08:37: build 3f278638091b freeze:on
@@ -1154,11 +1159,12 @@ test('exit throws WebSocket not open: waiting, no budget eaten', async () => {
   } finally { Date.now = realNow; }
 });
 
-test('source pin: panel head shows socket state', () => {
-  const brain43 = fs.readFileSync(
-    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
-  assert.match(brain43, /socket:'\+\(mf\.socket\?\(mf\.socket\.open\?'open':'closed'\)/,
-    'head socket:open/closed');
+test('source pin: status shows socket state', () => {
+  const tq11 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs'), 'utf8');
+  assert.match(tq11, /socket:socketState\(\)/,
+    'status socket open/closed');
+  assert.match(tq11, /open:rs===1/, 'socket open only at readyState 1');
 });
 
 /* Live 2026-12-26 08:39-08:42: build 4ac728987089 socket:open
@@ -1242,26 +1248,26 @@ test('stale _hut only (repeat:-): no reset, direct sends from futile stage', asy
   } finally { Date.now = realNow; }
 });
 
-test('source pin: panel head shows futile stage route', () => {
-  const brain43 = fs.readFileSync(
-    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
-  assert.match(brain43, /futile:'\+\(mf\.exitFirst\?\.futileMap/,
-    'head futile:<map|->');
-});
-
-test('source pin: panel head shows nativePanel disabled/closed', () => {
-  const brain43 = fs.readFileSync(
-    path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
-  assert.match(brain43, /nativePanel:disabled\//,
-    'head nativePanel:disabled/open|closed/closesN');
+test('source pin: status shows futile stage route', () => {
   const tq11 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs'), 'utf8');
+  assert.match(tq11, /futileMap:autoVuot\.manualExit\.futileMap/,
+    'status exitFirst.futileMap');
+});
+
+test('source pin: status shows nativePanel disabled/closed', () => {
+  const tq11 = fs.readFileSync(
+    path.join(ROOT, 'esm/modules/11-auto-tianquan.mjs'), 'utf8');
+  assert.match(tq11, /nativePanel:\{disabled:true,/,
+    'status nativePanel disabled/open/closes');
   assert.doesNotMatch(tq11, /openByActionId\(46\)|nativePanelFlow|armNativePanel/,
     'no native panel open/click path in 11');
-  const engine04 = fs.readFileSync(
-    path.join(ROOT, 'esm/modules/04-engine.mjs'), 'utf8');
-  assert.doesNotMatch(engine04, /openByActionId\(C\.thienKiepActionId\)/,
-    '04 never opens fc46; stage reward claims via getCpAward RPC');
+  for (const f of ['01-red-dot-module.mjs', '38-reborn-executors.mjs']) {
+    const src = fs.readFileSync(path.join(ROOT, 'esm/modules/' + f), 'utf8');
+    assert.doesNotMatch(src, /openByActionId\??\.?\(46\)/,
+      f + ' never opens fc46; stage reward claims via getCpAward RPC');
+    assert.match(src, /getCpAward/, f + ' claims via getCpAward RPC');
+  }
 });
 
 test('native TQ panel already open: bot closes it, never clicks', async () => {
@@ -1292,12 +1298,14 @@ test('native TQ panel already open: bot closes it, never clicks', async () => {
   } finally { Date.now = realNow; }
 });
 
-test('range 300-310 restored in panel, native panel disabled (Abigail 09:27+09:56)', () => {
+test('range 300-310 default-on kept, native panel disabled (Abigail 09:27+09:56)', () => {
   const brain43 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/43-context-brain.mjs'), 'utf8');
-  assert.match(brain43, /RANGE_KEEP310/, 'range keeper panel entry kept');
-  assert.match(brain43, /range310:/, 'head shows range310 state');
-  assert.match(brain43, /basic310:/, 'head shows basic310 state');
+  assert.match(brain43, /RANGE_KEEP310/, 'range keeper alias kept');
+  assert.match(brain43, /'84-basic310-universal':'KVPV_BASIC310_UNIVERSAL'/,
+    'basic310 alias kept');
+  assert.match(brain43, /rangeDefaultOn\(\);modulePanelApplySavedOff\(\);/,
+    'mount restores range default-on, explicit off wins');
   const scene02 = fs.readFileSync(
     path.join(ROOT, 'esm/modules/02-scene.mjs'), 'utf8');
   assert.match(scene02, /GUARD_VERSION=12/, 'guard v12 splices stale v11');

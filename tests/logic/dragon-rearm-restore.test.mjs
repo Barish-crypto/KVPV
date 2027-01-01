@@ -11,7 +11,7 @@ test('restorePausedAuto shares manual/dead/hold guards',()=>{
   const s=read('esm/modules/62-event-priority.mjs');
   const seg=s.slice(s.indexOf('function restorePausedAuto'));
   assert.match(seg,/manual===true/);assert.match(seg,/enableTuVuot!==true/);
-  assert.match(seg,/isDead===true/);assert.match(seg,/if\(hold\(\)\)return false;/);
+  assert.match(seg,/isDead===true/);assert.match(seg,/if\(canYield\(\)\)return false;/); // canYield() defaults to hold(): opening big-event hold blocks restore; upcoming lead does not idle stage-auto
 });
 test('rearm set covers timed modules',()=>{
   const s=read('esm/modules/72-desktop-control.mjs');

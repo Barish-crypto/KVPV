@@ -1,24 +1,35 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { readFileSync } from 'node:fs';
+import { readFileSync, existsSync, readdirSync } from 'node:fs';
 const read = (f) => readFileSync(new URL('../../esm/modules/' + f, import.meta.url), 'utf8');
+const moduleFiles = () => readdirSync(new URL('../../esm/modules/', import.meta.url)).filter(f => f.endsWith('.mjs'));
+const anyModule = (needle) => moduleFiles().some(f => read(f).includes(needle));
+const engineAbsent = () => !existsSync(new URL('../../esm/modules/04-engine.mjs', import.meta.url))
+  && !readFileSync(new URL('../../esm/manifest.json', import.meta.url), 'utf8').includes('04-engine');
 test('batch lite probes carry needed fields', () => {
-  assert.ok(read('04-engine.mjs').includes('observedDangerRadius:S.observedDangerRadius'));
+  // 04-engine removed; the danger-radius field is recorded by 00-boss-session.
+  assert.ok(read('00-boss-session.mjs').includes('observedDangerRadius:data.observedDangerRadius'));
   assert.ok(read('08-range-evidence.mjs').includes('confirmedSkillCount:confirmedSkillCount()'));
   assert.ok(read('09-modes.mjs').includes('evidence.confirmedSkillCount'));
 });
 test('tower lite probes in 29/33', () => {
-  assert.ok(read('04-engine.mjs').includes('pendingClaim:S.claim?.key'));
+  // No module produces a pendingClaim lite field any more (04 removed);
+  // 29/33 still read it optionally off the tower lite probe.
+  assert.ok(!anyModule('pendingClaim:'), 'pendingClaim producer removed with 04');
+  assert.ok(read('29-quest-goals.mjs').includes('s?.pendingClaim'));
+  assert.ok(read('33-progress-planner.mjs').includes('s?.pendingClaim'));
   assert.ok(read('29-quest-goals.mjs').includes('statusLite'));
   assert.ok(read('33-progress-planner.mjs').includes('statusLite'));
 });
-test('HITRUN_AUTO lite + five via lite', () => {
-  assert.ok(read('04-engine.mjs').includes('timerActive:timer!==null,lastMode'));
+test('HITRUN_AUTO removed with 04; supervisors still probe via lite', () => {
+  assert.ok(engineAbsent(), '04-engine absent and unregistered');
+  assert.ok(!anyModule('KVPV_HITRUN'), 'no HITRUN API remains in any module');
   assert.ok(read('18-supervisors.mjs').includes('statusLite'));
 });
-test('V127 lite probe', () => {
-  assert.ok(read('07-tuyet-hoc.mjs').includes('nextImpactInMs'));
-  assert.ok(read('04-engine.mjs').includes('nextImpactInMs:s.nextImpactInMs'));
+test('V127 lite probe removed with 07/04', () => {
+  assert.ok(!existsSync(new URL('../../esm/modules/07-tuyet-hoc.mjs', import.meta.url)), '07-tuyet-hoc removed');
+  assert.ok(engineAbsent(), '04-engine absent and unregistered');
+  assert.ok(!anyModule('nextImpactInMs'), 'nextImpactInMs producer removed');
 });
 test('scene statusLite owner probe', () => {
   assert.ok(read('02-scene.mjs').includes('statusLite(){const l=lease()'));
@@ -80,7 +91,8 @@ test('no bare W in daily closure', () => {
   const s = read('03-daily-core.mjs');
   assert.ok(s.includes("W.KVPV_STAGE_AUTO?.request?.(m,'03-daily-tuvuot'"));
   assert.ok(s.includes('const guard=W.KVPV_SMELT_GUARD'));
-  assert.ok(!read('04-engine.mjs').includes("'04-daily-tuvuot'"));
+  assert.ok(engineAbsent(), '04-engine absent and unregistered');
+  assert.ok(!anyModule("'04-daily-tuvuot'"), 'no 04 daily-tuvuot writer remains');
 });
 test('yieldStageForCombat no dead probe', () => {
   assert.ok(!read('02-scene.mjs').includes('const l=lease(),scope='));

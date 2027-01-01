@@ -28,8 +28,16 @@ test('spend halt latches: heal only clears actor_changed halts', () => {
   const scene = mod('02-scene.mjs');
   assert.match(scene, /__KVPV_HALT_REASON='spend_decrease_'\+key/);
   assert.match(scene, /__KVPV_SPEND_HALTED=true/);
-  const engine = mod('04-engine.mjs');
-  assert.match(engine, /__KVPV_HALT_REASON='actor_changed'/);
+  // 04-engine (the actor_changed halt setter) was deleted: no module may
+  // tag a halt actor_changed anymore, so the 09 heal can never clear a
+  // halt that exists today (only the latched spend halt remains).
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false,
+    '04-engine.mjs is absent');
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'esm/manifest.json'), 'utf8')
+    .includes('04-engine'), '04-engine is not in esm/manifest.json');
+  for (const f of fs.readdirSync(path.join(ROOT, 'esm/modules')).filter(n => n.endsWith('.mjs')))
+    assert.ok(!mod(f).includes("__KVPV_HALT_REASON='actor_changed'"),
+      f + ' must not tag a healable actor_changed halt');
   const modes = mod('09-modes.mjs');
   assert.match(modes, /__KVPV_SPEND_HALTED===true/);
   assert.match(modes, /__KVPV_HALT_REASON!=='actor_changed'/);

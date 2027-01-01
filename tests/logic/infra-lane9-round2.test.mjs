@@ -94,12 +94,20 @@ test('thien quan sticky inside is bounded, not forever', async () => {
   const scope = globalThis.KVPV_TQ_SCOPE;
   assert.equal(scope.status().inside, true, 'proven inside instance');
   assert.equal(scope.status().proof, 'stage_boss', 'mission + stage boss proof');
-  // Proof disappears: mission off + boss gone, same entry map (sticky grace).
+  // Proof flickers: mission off + boss gone, same instance map. Since the
+  // 2026-12-29 live fixes a confirmed stage-cycle map (cfg 2011) keeps its
+  // inside latch through mission flicker (confirmed_map, not sticky), so
+  // the ring is not lost between waves.
   globalThis._Ba._$a._yo.ins.isInMission = false;
   globalThis._C._Ba.instance.getRoles = () => [];
   now += 30000;
-  assert.equal(scope.status().inside, true, 'sticky grace still holds at 30s');
-  assert.equal(scope.status().stickyInside, true);
+  assert.equal(scope.status().inside, true, 'confirmed map holds through flicker at 30s');
+  assert.equal(scope.status().proof, 'confirmed_map');
+  assert.equal(scope.status().stickyInside, false);
   now += 31000;
-  assert.equal(scope.status().inside, false, 'sticky capped: not inside forever');
+  assert.equal(scope.status().inside, true, 'still physically on the instance map');
+  // Bounded by the map, not forever: leaving the instance clears inside.
+  globalThis._C._Mn._Cn.currentID = 100;
+  globalThis._Ba._$a._yo.ins.intoSce = [100];
+  assert.equal(scope.status().inside, false, 'leaving instance map clears inside');
 });

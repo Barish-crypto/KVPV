@@ -7,5 +7,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/62-event-priority.mjs', import.meta.url), 'utf8');
 test('insideEventMap chien_doi scene 82', () => {
-  assert.match(src, /event\.key==='chien_doi'\)return type===82;/);
+  assert.match(src, /if\(key==='chien_doi'\)return type===82;/); // key = event?.key hoisted in insideEventMap
 });

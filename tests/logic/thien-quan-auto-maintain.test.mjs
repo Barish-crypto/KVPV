@@ -88,9 +88,17 @@ test('source pins: profile/observe/night gates cannot re-lock Thiên Quan', () =
   assert.doesNotMatch(resume, /tuVuotStop/, '62 stop must not lock Tự Vượt');
   const daily = read('esm/modules/03-daily-core.mjs');
   assert.match(daily, /if\(inFarRing\(\)\)return;/, '03 observe exempts far ring');
-  const engine = read('esm/modules/04-engine.mjs');
-  assert.doesNotMatch(engine, /function tvDisable\(/,
-    '04 không còn bản sao night pause/Tự Vượt (chỉ 03 giữ)');
+  // 04-engine was deleted outright; tvDisable (night pause/Tự Vượt)
+  // must stay single-source in 03.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false,
+    '04-engine.mjs is absent');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'),
+    '04-engine is not in esm/manifest.json');
+  const tvOwners = fs.readdirSync(path.join(ROOT, 'esm/modules'))
+    .filter(n => n.endsWith('.mjs'))
+    .filter(f => read('esm/modules/' + f).includes('function tvDisable('));
+  assert.deepEqual(tvOwners, ['03-daily-core.mjs'],
+    'chỉ 03 giữ night pause/Tự Vượt');
   const modes = read('esm/modules/09-modes.mjs');
   assert.match(modes, /blindAllowExit/, 'blind/no-cast can exit despite auto');
   const scene = read('esm/modules/02-scene.mjs');

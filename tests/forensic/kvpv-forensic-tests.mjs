@@ -179,7 +179,11 @@ test('MOVE-RUNNING-GUARD-STATIC', 'REAL-SOURCE', 'movement senders block a secon
     '84 does not moveTo while native movement is running');
 
   const beast = src('esm/modules/23-beast-island.mjs');
-  assert.match(beast, /orbitActive\?\.\(\)!==true&&typeof mover\?\.moveTo==='function'&&Date\.now\(\)-B\.lastMove>=800&&mover\.running\?\.\(\)!==true/,
+  // 23 moveTo lives only in the running()!==true branch; while a native
+  // path runs it only arms the >=1200ms stall watchdog (stop, no moveTo).
+  assert.match(beast, /orbitActive\?\.\(\)!==true&&typeof mover\?\.moveTo==='function'&&Date\.now\(\)-B\.lastMove>=800/,
+    '23 move gate: orbit + 800ms throttle');
+  assert.match(beast, /if\(mover\.running\?\.\(\)===true\)\{[\s\S]*?now-B\.stall\.at>=1200[\s\S]*?mover\.stop\?\.\(\);[\s\S]*?\}else\{[\s\S]*?mover\.moveTo\(b\.x\+mx\*310\/d/,
     '23 does not moveTo while native movement is running');
 
   const speedOnly71 = src('esm/modules/71-kiem-khieu-basic.mjs');
@@ -254,32 +258,37 @@ test('TOWER-GOAL-STATIC', 'REAL-SOURCE', 'all far rings stand exactly 310 and 09
   assert.match(modes, /farGoal\(kind,310\)/, 'standstill guard uses scoped 310 goal');
 });
 
-test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'sendAndWait uses owner-scoped listener and single-shot finish (BUG-11)', () => {
-  const engine = src('esm/modules/04-engine.mjs');
-  const start = engine.indexOf('async function sendAndWait(');
-  assert.ok(start >= 0, 'sendAndWait located');
+test('ACK-SCOPE-STATIC', 'REAL-SOURCE', 'waitAck uses owner-scoped listener and single-shot finish (BUG-11)', () => {
+  // 04-engine.mjs was deleted; its sendAndWait helper lives on as waitAck in
+  // 79-mathan-rage.mjs, the only remaining ACK waiter on event 6365.
+  const engine = src('esm/modules/79-mathan-rage.mjs');
+  const start = engine.indexOf('function waitAck(event,timeout,send){');
+  assert.ok(start >= 0, 'waitAck located');
   const body = engine.slice(start, start + 1800);
-  assert.match(body, /const owner=\{\}; let done=false,timer=null;/, 'unique listener owner and done guard');
-  assert.match(body, /if\(done\)return; done=true; cleanup\(\);/, 'single-shot resolution');
-  assert.match(body, /notify\.on\(event,owner,onEvent\)/, 'listener registered before send');
-  assert.match(body, /notify\.off\(event,owner,onEvent\)/, 'listener removed in cleanup');
-  assert.match(body, /try \{ send\(\); \} catch\(e\) \{ finish\(e\); \}/, 'send failure resolves the promise');
-  const events = [...new Set([...engine.matchAll(/sendAndWait\((\d+)/g)].map(m => m[1]))].sort();
+  assert.match(body, /const token=\{\};\s*let done=false,timer;/, 'unique listener owner and done guard');
+  assert.match(body, /if\(done\)return;done=true;cleanup\(\);resolve\(result\);/, 'single-shot resolution');
+  assert.match(body, /notify\.on\(event,token,onEvent\)/, 'listener registered before send');
+  assert.match(body, /notify\.off\(event,token,onEvent\)/, 'listener removed in cleanup');
+  assert.match(body, /send\(\);\s*\}catch\(e\)\{finish\(\{acked:false/, 'send failure resolves the promise');
+  assert.ok(body.indexOf('notify.on(event,token,onEvent)') < body.indexOf('send();', body.indexOf('notify.on(event,token,onEvent)')), 'listener registered before send call');
+  const events = [...new Set([...engine.matchAll(/waitAck\((\d+)/g)].map(m => m[1]))].sort();
   assert.deepEqual(events, ['6365'], 'only one ACK event code uses this helper');
   // Payload correlation is still absent: onEvent ignores its argument. Keep
   // BUG-11 POSSIBLE until a native trace shows an unrelated ACK on these codes.
 });
 
-test('SCHEDULER-SYNC-STATIC', 'REAL-SOURCE', 'unified scheduler callbacks remain synchronous (BUG-12)', () => {
-  const engine = src('esm/modules/04-engine.mjs');
-  assert.match(engine, /try\{slot\.callback\(\.\.\.slot\.args\);\}/, 'callback runs inside sync try/catch');
-  for (const match of engine.matchAll(/\.every\(/g)) {
+test('SCHEDULER-SYNC-STATIC', 'REAL-SOURCE', 'scheduler callbacks remain synchronous (BUG-12)', () => {
+  // The 04-engine unified scheduler is gone; __KVPV29.every in 03-daily-core
+  // is now a thin wrapper over the shared timer API. The invariant is the
+  // same: interval callbacks are synchronous, never awaited by the scheduler.
+  const engine = src('esm/modules/03-daily-core.mjs');
+  assert.match(engine, /every\(fn,ms\)\{[\s\S]{0,200}return timers\.setInterval\(fn,Math\.max\(1000,Number\(ms\)\|\|1000\)\);}/,
+    'every() forwards the callback synchronously to setInterval');
+  for (const match of engine.matchAll(/__KVPV29\.every\(/g)) {
     const window = engine.slice(match.index, match.index + 200);
     assert.equal(/\basync\b/.test(window), false, `async callback near offset ${match.index}`);
   }
-  for (const name of ['tick', 'poll', 'watch', 'inspect', 'scan', 'safeTick', 'loop', 'observe']) {
-    assert.equal(new RegExp('async function ' + name + '\\b').test(engine), false, `${name} is not async`);
-  }
+  assert.equal(/slot\.callback/.test(engine), false, 'unified scheduler slot dispatch stays deleted');
   // No awaitable callback is registered today; the non-awaited call is inert.
 });
 
@@ -306,20 +315,21 @@ test('DISPATCH-CLAIM-CLEANUP-STATIC', 'REAL-SOURCE', 'dispatcher drops only losi
  * REAL-SOURCE: structural conditions cited by the older reports
  * ------------------------------------------------------------------ */
 
-test('RC-08-STATIC', 'REAL-SOURCE', '04-engine execute() wraps native pre-reads in try/finally (inverted after P0-1)', () => {
-  const text = src('esm/modules/04-engine.mjs');
-  const start = text.indexOf('async function execute(op)');
-  const end = text.indexOf('__esmLocal1926=execute', start);
-  assert.ok(start > 0 && end > start, 'execute() body located');
-  const body = text.slice(start, end);
-  const busy = body.indexOf('ST.busy=true');
-  const tryAt = body.indexOf('try{', busy);
-  const bag = body.indexOf('const b=bag()', tryAt);
-  const count = body.indexOf('getItemCountById?.(op.result)', tryAt);
-  const fin = body.indexOf('finally{ST.pending=null;ST.busy=false;}');
-  assert.ok(busy >= 0 && tryAt > busy && bag > tryAt && count > bag && fin > count,
-    'busy=true -> try -> bag() -> getItemCountById -> finally ordering');
-  assert.match(text, /void execute\(op\);/);
+test('RC-08-STATIC', 'REAL-SOURCE', '04-engine quest-feed executor removed; busy flag still reset in finally (RC-08)', () => {
+  // The 04-engine execute(op) quest-feed executor was deleted with the whole
+  // module; pin the removal so the unguarded executor surface stays gone,
+  // and pin the surviving invariant in its successor: 21-quick-use sets
+  // S.busy before the native call and resets it in finally.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false,
+    '04-engine module file is absent');
+  assert.equal(src('esm/manifest.json').includes('04-engine'), false,
+    '04-engine is not registered in the manifest');
+  const text = src('esm/modules/21-quick-use.mjs');
+  const busy = text.indexOf('S.busy=true');
+  const tryAt = text.indexOf('try{popup._M_0();}', busy);
+  const fin = text.indexOf('finally{S.busy=false;}', tryAt);
+  assert.ok(busy >= 0 && tryAt > busy && fin > tryAt,
+    'busy=true -> try native call -> finally busy=false ordering');
 });
 
 test('Skill Package-STATIC', 'REAL-SOURCE', 'Skill Package start validates goal before publishing running flag (P0-2)', () => {

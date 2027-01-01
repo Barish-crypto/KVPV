@@ -15,7 +15,10 @@ const stripComments = s => s.replace(/\/\*[\s\S]*?\*\//g, '').replace(/^\s*\/\/.
 const read = f => stripComments(fs.readFileSync(path.join(dir, f), 'utf8'));
 test('every one-key fusion sender references the smelt guard', () => {
   const senders = files.filter(f => /c2sOneKeyFusion\(/.test(read(f)));
-  assert.ok(senders.length >= 3, 'fusion senders exist: ' + senders.join(','));
+  // Exactly the reviewed set (the 04-engine fusion sender was removed);
+  // a new sender must be reviewed for the smelt guard before landing here.
+  assert.deepEqual(senders, ['03-daily-core.mjs', '22-confirm-popups.mjs'],
+    'fusion sender set is exactly the reviewed set: ' + senders.join(','));
   for (const f of senders)
     assert.match(read(f), /KVPV_SMELT_GUARD/, f + ' must gate via SMELT_GUARD');
 });
@@ -23,7 +26,6 @@ test('use-bag-item sender set is exactly the reviewed set', () => {
   const senders = files.filter(f => /c2sUseBagItem\(/.test(read(f))) // call sites only; adapter typeof fingerprint is not a sender.sort();
   assert.deepEqual(senders, [
     '01-red-dot-module.mjs',   // REWARD_GUARD no-touch
-    '04-engine.mjs',           // isManualGift + cfg action + name regex
     '38-reborn-executors.mjs', // named reborn items, owner lane
     '72-bag-open-session.mjs', // ITEM_USE_GUARD (lane 15)
   ]);

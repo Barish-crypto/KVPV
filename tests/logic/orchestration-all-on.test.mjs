@@ -29,32 +29,44 @@ const bm = globalThis.KVPV_BOT_MANAGER;
 const sceneMod = await import(pathToFileURL(
   path.join(ROOT, 'esm/modules/02-scene.mjs')).href + '?orch=1');
 
-test('all-on coverage: 124 modules, one tier + one layer each, init or lazy installer', () => {
+test('all-on coverage: 120 modules, one tier + one layer each, init or lazy installer', () => {
+  assert.equal(moduleFiles.length, 120);
   assert.equal(moduleFiles.length, moduleNames.length);
+  assert.ok(!moduleFiles.includes('04-engine.mjs'), '04-engine removed');
+  assert.ok(!moduleNames.includes('04-engine.js'), '04-engine not in manifest');
   const tiers = bm.tiers();
   const tiered = [...tiers[1], ...tiers[2], ...tiers[3]];
   assert.equal(new Set(tiered).size, moduleNames.length, 'tier duplicates');
   assert.deepEqual([...tiered].sort(), [...moduleNames].sort());
 
+  // docs/module-layers.json still lists five deleted modules (incl.
+  // 04-engine); pin that exact set, every live module in exactly one layer.
+  const DELETED_LAYERS = ['04-engine.mjs', '07-hitrun-compat.mjs',
+    '07-tuyet-hoc.mjs', '09-tq-ma-than.mjs', '91-free-tq-rewards.mjs'];
   const layers = JSON.parse(read('docs/module-layers.json')).layers;
   const layered = Object.values(layers).flatMap(l => l.modules);
-  assert.equal(new Set(layered).size, moduleFiles.length, 'layer duplicates');
-  assert.deepEqual([...layered].sort(), moduleFiles);
+  assert.equal(new Set(layered).size, layered.length, 'layer duplicates');
+  assert.deepEqual(layered.filter(f => !moduleFiles.includes(f)).sort(),
+    DELETED_LAYERS);
+  assert.deepEqual(layered.filter(f => !DELETED_LAYERS.includes(f)).sort(),
+    moduleFiles);
 
   // Every module is either initialized in manifest order or installed
   // lazily by desktop-control through __KVPV_CONTROL_INSTALLERS
-  // (04-engine / 09-boss-unified). Nothing is silently never installed,
-  // and nothing is initialized twice.
+  // (09-boss-unified only, since 04-engine was deleted). Nothing is
+  // silently never installed, and nothing is initialized twice.
   const init = manifest.initializedModules;
   assert.equal(new Set(init).size, init.length, 'init duplicates');
   const lazy = moduleNames.filter(n => !init.includes(n));
-  assert.deepEqual(lazy.sort(), ['04-engine.js', '09-boss-unified.js']);
+  assert.deepEqual(lazy.sort(), ['09-boss-unified.js']);
   const index = read('esm/index.mjs');
   for (const name of lazy)
     assert.ok(index.includes(`"${name}":__initialize`), name + ' has an installer');
   // Arbiters install before the modules that use them.
   assert.equal(init[0], '00-bot-manager.js');
-  assert.equal(init[1], '00-native-adapter.js');
+  assert.equal(init[1], '03-timeline.js');
+  assert.equal(init[2], '62-event-priority.js');
+  assert.equal(init[3], '00-native-adapter.js');
   assert.ok(init.indexOf('62-event-priority.js') < init.indexOf('02-scene.js') ||
     init.indexOf('02-scene.js') < init.indexOf('01-red-dot-module.js'));
   assert.ok(init.indexOf('43-context-brain.js') < init.indexOf('01-quest-priority.js'));
@@ -69,9 +81,7 @@ test('all-on globals: multi-writer KVPV_* globals are an explicit allowlist', ()
     KVPV_ADVENTURE: '01 stub vs 49 real, desktop schema single lifecycle owner',
     KVPV_ASK_GAP_MS: '00-skill-pacing seeds default, 00-skill-async-observer governor writes',
     KVPV_FAR_ASK_GAP_MS: '00-skill-pacing seeds default, 08 writes profile value',
-    KVPV_HITRUN1: '04 real, 07 compat stub must not stop it',
-    KVPV_HITRUN_AUTO: '04 real, 07 compat stub must not stop it',
-    KVPV_MATHAN_SUMMON: '72 stub until 04/79 real installs, single sender rule',
+    KVPV_MATHAN_SUMMON: '72 stub until 79 real installs, single sender rule (04 deleted)',
     KVPV_PLAYER_ASK_AT: 'shared ask stamp, every sender stamps (pacer)',
     KVPV_PLAYER_ASK_OPEN: 'shared ask-open flag paired with the stamp',
     KVPV_TD925: '03 core vs 19 override, same build-stamp guard',
@@ -79,8 +89,7 @@ test('all-on globals: multi-writer KVPV_* globals are an explicit allowlist', ()
     __KVPV_DAILY_TRIAL_SWEEP: 'exact-cost sweep token, 20 trial + 02 scene stamp, watchdog excuse only',
     __KVPV_FAR_MODE_REARM_AT: 'shared rearm stamp 11 + 72, one rearm per stop',
     __KVPV_TQ_FOCUS_ON_HOOKS: 'shared hook registry array 16/17/25 push-only',
-    __KVPV_HALT_REASON: '02 spend halt vs 04 actor_changed, 09 heals only actor_changed',
-    __KVPV_UNIVERSAL_HALTED: '02/04 set halt, 09 clears only spurious halt',
+    __KVPV_UNIVERSAL_HALTED: '02 sets spend halt, 09 clears only spurious halt (04 setter deleted)',
     __KVPV_VISUAL_TWEEN_OWNER: '00 observer vs 82, owner tag checked before write',
   };
   const writers = new Map();
@@ -105,7 +114,7 @@ test('all-on leases: every module contends, exactly one holder per resource', ()
   try {
     bm.stop();
     for (const resource of ['scene', 'ui', 'progression', 'movement', 'cast']) {
-      // All 124 modules try to take the resource in start order.
+      // All 120 modules try to take the resource in start order.
       const results = bm.orderByTier(moduleNames)
         .map(f => [f, bm.acquire(resource, f, 60000)]);
       const holder = bm.holder(resource);
@@ -190,12 +199,12 @@ test('all-on combat lanes + stage ownership: one winner per channel/key', () => 
   for (const key of ['daily', 'stage', 'combat']) {
     const got = moduleFiles.filter(f =>
       ownership.acquire(key, f.replace(/\.mjs$/, ''), 60000));
-    assert.equal(got.length, 1, key + ': exactly one of 124 acquires');
+    assert.equal(got.length, 1, key + ': exactly one of 120 acquires');
     assert.equal(ownership.status().holders.filter(h => h.key === key).length, 1);
   }
 });
 
-test('all-on hook chain: 124 owners install, remove in any order, native restored', () => {
+test('all-on hook chain: 120 owners install, remove in any order, native restored', () => {
   const chain = sceneMod.createHookChain();
   const native = function (x) { return x + 1; };
   const obj = { open: native };
@@ -204,7 +213,7 @@ test('all-on hook chain: 124 owners install, remove in any order, native restore
     const token = chain.install(obj, 'open', owner, (next, self, args) => next(...args));
     assert.ok(token, owner + ' installs');
   }
-  assert.equal(obj.open(41), 42, 'chain of 124 pass-through hooks works');
+  assert.equal(obj.open(41), 42, 'chain of 120 pass-through hooks works');
   // Remove in a scrambled deterministic order (middle removals splice).
   const scrambled = [...owners].sort((a, b) =>
     ((a.length * 31 + a.charCodeAt(3)) % 97) - ((b.length * 31 + b.charCodeAt(3)) % 97));
@@ -330,7 +339,7 @@ test('health enrollment: desktop enrolls on-modules, heartbeat from lastFire', (
   assert.match(desktop, /check:\(\)=>states\.get\(file\)===true/);
   assert.match(desktop, /bm\.heartbeat\?\.\(file\)/);
   assert.match(desktop, /healthEnrolled:healthEnrolled\.size/);
-  // Registry cap must fit all 124 modules, not just the 3 self-registered.
+  // Registry cap must fit all 120 modules, not just the 3 self-registered.
   assert.match(read('esm/modules/00-bot-manager.mjs'), /health\.size >= 160/);
   // Behavioural: sweep restarts a stale enrolled module, never a desired-off one.
   let restarts = 0;
@@ -405,11 +414,18 @@ test('orderByTier deterministic under input permutation (58 misc-rank ties)', ()
 
 test('every module has an explicit rank; misc ties split by layer', () => {
   const src = read('esm/modules/00-bot-manager.mjs');
-  const ranked = new Set([...src.matchAll(/\['([\w.-]+\.js)',\s*\d+\]/g)].map(m => m[1]));
+  const ranked = new Set([...src.matchAll(/\['([\w.-]+\.js)',\s*-?\d+\]/g)].map(m => m[1]));
   const missing = moduleNames.filter(name => !ranked.has(name));
   assert.deepEqual(missing, [], 'modules without explicit rank');
-  // Existing bands unchanged.
-  assert.equal(bm.rankOf('62-event-priority.js'), 5);
+  // Current bands (Abigail 2026-12-31): event/timeline -2 on top, then
+  // skill package 08/50 -1, then safety/context 0.
+  assert.equal(bm.rankOf('62-event-priority.js'), -2);
+  assert.equal(bm.rankOf('03-timeline.js'), -2);
+  assert.equal(bm.rankOf('08-range-evidence.js'), -1);
+  assert.equal(bm.rankOf('50-companion-combat.js'), -1);
+  assert.equal(bm.rankOf('43-context-brain.js'), 0);
+  assert.equal(bm.rankOf('20-daily-trial.js'), 6);
+  assert.equal(bm.rankOf('22-confirm-popups.js'), 10);
   assert.equal(bm.rankOf('03-daily-core.js'), 30);
   assert.equal(bm.rankOf('01-red-dot-module.js'), 35);
   assert.equal(bm.rankOf('18-supervisors.js'), 45);
@@ -458,11 +474,11 @@ test('no unguarded hard read of a later-init global inside initialize()', () => 
 test('bare setInterval bypass sites are allowlisted with reasons', () => {
   // Round 14: 9 bare setInterval sites bypass timerAPI stagger/
   // attribution/health. 19 monitor routed through timerAPI; remaining
-  // 8 are runtime-absent fallbacks (19 x5, only when __KVPV29 missing),
-  // 00-learning 60s unref brain tick, and 04-engine tower/monitor
-  // (lane-owned file, bare set+clear pair). New bare sites turn red.
+  // 7 are runtime-absent fallbacks (19 x5, only when __KVPV29 missing)
+  // plus the 00-learning 60s unref brain tick; the 04-engine tower/monitor
+  // pair went with the deleted file. New bare sites turn red.
   const allowed = {
-    '00-learning.mjs': 1, '04-engine.mjs': 2, '08-range-evidence.mjs': 1, '19-account-features.mjs': 5, // 08: lane1 setTimer helper wraps the pre-existing timers?.setInterval||setInterval fallback
+    '00-learning.mjs': 1, '08-range-evidence.mjs': 1, '19-account-features.mjs': 5, // 08: lane1 setTimer helper wraps the pre-existing timers?.setInterval||setInterval fallback
   };
   const found = {};
   for (const f of moduleFiles) {
@@ -510,13 +526,20 @@ test('notify listeners without off are inventoried; 61/64 hot-reload safe', () =
 });
 
 test('document/window listeners are hot-reload deduped or paired', () => {
-  // Round 18: addEventListener inventory -- 43/60 are DOM-element
-  // listeners (GC with the element), 04 abort listeners are once:true,
-  // 08/18/19/62 pair add/remove. 04 visibility/focus had no guard and
-  // stacked a stale resumeDue pair per hot-reload; now stashed+removed.
-  const src = read('esm/modules/04-engine.mjs');
-  assert.ok(src.includes('__KVPV_RESUME_DUE')
-    && src.includes("removeEventListener('visibilitychange',prev)"));
+  // Round 18 inventory, post-04: 43/60 are DOM-element listeners (GC with
+  // the element), 19 abort listener is once:true, 01/08/18/62 pair
+  // add/remove. The 04 visibility/focus resumeDue pair was deleted with
+  // 04-engine; 18 is the only remaining visibilitychange listener and it
+  // removes before re-adding via stop/start pairing.
+  assert.ok(!moduleFiles.includes('04-engine.mjs'), '04-engine removed');
+  const vis = moduleFiles.filter(f =>
+    read(`esm/modules/${f}`).includes('visibilitychange'));
+  assert.deepEqual(vis, ['18-supervisors.mjs']);
+  const src = read('esm/modules/18-supervisors.mjs');
+  assert.ok(src.includes("document.removeEventListener('visibilitychange',onWake)")
+    && src.includes("document.addEventListener('visibilitychange',onWake)"));
+  for (const f of moduleFiles)
+    assert.ok(!read(`esm/modules/${f}`).includes('__KVPV_RESUME_DUE'), f);
 });
 
 test('global hook-array pushes dedupe by marker on hot-reload', () => {
@@ -669,12 +692,12 @@ test('sparse timers cannot false-trigger health restart', () => {
 
 test('visibility wake paths are inventoried and deduped', () => {
   // Round 31: tab hidden pauses Laya timers but bot timers keep
-  // running; wake paths are 04 resumeDue (stash-deduped round18),
-  // 18 onWake (remove-before-add), 73 hidden check. No new path
-  // without review.
+  // running; the 04 resumeDue wake path was deleted with 04-engine,
+  // leaving 18 onWake (remove-before-add) as the only visibilitychange
+  // path. No new path without review.
   const files = moduleFiles.filter(f =>
     read(`esm/modules/${f}`).includes('visibilitychange'));
-  assert.deepEqual(files, ['04-engine.mjs', '18-supervisors.mjs']);
+  assert.deepEqual(files, ['18-supervisors.mjs']);
 });
 
 test('bot never calls native closeAll/skipOpen mass-close', () => {
@@ -689,11 +712,11 @@ test('bot never calls native closeAll/skipOpen mass-close', () => {
 
 test('panel isShow checks stay in known files', () => {
   // Round 34: client isShow 599 refs vs isOpened 218; open != shown
-  // while atlas loads. Bot isShow checks in exactly 4 files; new
-  // files must justify opened-vs-shown semantics.
+  // while atlas loads. Bot isShow checks in exactly 3 files since
+  // 04-engine was deleted; new files must justify opened-vs-shown.
   const files = moduleFiles.filter(f => read(`esm/modules/${f}`).includes('isShow'));
   assert.deepEqual(files, ['00-native-adapter.mjs', '01-red-dot-module.mjs',
-    '04-engine.mjs', '43-context-brain.mjs']);
+    '43-context-brain.mjs']);
 });
 
 test('rqEtScene caller inventory and bypass set stay pinned', () => {
@@ -918,12 +941,18 @@ test('scenario: event rank5 preempts ui lease held by daily work', () => {
   bm.release('ui', '62-event-priority.js', ev.generation);
 });
 
-test('scenario: safety rank0 preempts event rank5 lease', () => {
+test('scenario: event rank-2 resists safety rank0, safety preempts trial', () => {
+  // Abigail 2026-12-31: event reservation sits at rank -2, above
+  // safety/context 0; safety still preempts every band below it.
   bm.stop();
   assert.equal(bm.acquire('scene', '62-event-priority.js', 30000).ok, true);
+  assert.equal(bm.acquire('scene', '43-context-brain.js', 30000).ok, false,
+    'safety cannot preempt the event reservation');
+  bm.release('scene', '62-event-priority.js');
+  assert.equal(bm.acquire('scene', '20-daily-trial.js', 30000).ok, true);
   const safe = bm.acquire('scene', '43-context-brain.js', 30000);
   assert.equal(safe.ok, true);
-  assert.equal(safe.preempted, '62-event-priority.js');
+  assert.equal(safe.preempted, '20-daily-trial.js');
   bm.release('scene', '43-context-brain.js', safe.generation);
 });
 
@@ -1165,12 +1194,17 @@ test('scenario: equal rank movement owners do not flap', () => {
   bm.release('movement', '03-daily-core.js');
 });
 
-test('scenario: safety rank0 preempts stale combat scene lease', () => {
+test('scenario: cast rank-1 resists safety rank0, safety preempts farm', () => {
+  // Abigail 2026-12-31: skill package 08/50 at rank -1, above safety 0.
   bm.stop();
   assert.equal(bm.acquire('scene', '08-range-evidence.js', 60000).ok, true);
+  assert.equal(bm.acquire('scene', '43-context-brain.js', 30000).ok, false,
+    'safety cannot preempt the skill package');
+  bm.release('scene', '08-range-evidence.js');
+  assert.equal(bm.acquire('scene', '12-basic-outside.js', 30000).ok, true);
   const safety = bm.acquire('scene', '43-context-brain.js', 30000);
   assert.equal(safety.ok, true);
-  assert.equal(safety.preempted, '08-range-evidence.js');
+  assert.equal(safety.preempted, '12-basic-outside.js');
   bm.release('scene', '43-context-brain.js', safety.generation);
 });
 
@@ -1237,17 +1271,14 @@ test('scenario: trial roster maps all before daily', () => {
   assert.equal(planned.plannedOrder.filter(id => id.startsWith('trial:')).length, 3);
 });
 
-test('canonical TQ module aggregates TQ112-119 aliases', () => {
-  const engine = read('esm/modules/04-engine.mjs');
-  assert.ok(engine.includes('W.KVPV_TQ=Object.freeze'));
-  for (const name of ['KVPV_TQ112','KVPV_TQ113','KVPV_TQ114','KVPV_TQ115',
-    'KVPV_TQ117','KVPV_TQ118','KVPV_TQ119'])
-    assert.ok(engine.includes(`'${name}'`), name);
+test('canonical TQ aggregate gone with 04 (no KVPV_TQ publisher)', () => {
+  for (const f of moduleFiles)
+    assert.ok(!read('esm/modules/' + f).includes('W.KVPV_TQ=Object.freeze'), f);
 });
 
-test('canonical boss engine aggregates BOSS92/921', () => {
-  const engine = read('esm/modules/04-engine.mjs');
-  assert.ok(engine.includes('W.KVPV_BOSS_ENGINE=Object.freeze'));
+test('canonical boss engine aggregate gone with 04', () => {
+  for (const f of moduleFiles)
+    assert.ok(!read('esm/modules/' + f).includes('KVPV_BOSS_ENGINE'), f);
 });
 
 test('canonical events aggregates EVENTS13/24/25', () => {
@@ -1267,14 +1298,14 @@ test('scenario: event before trial roster then trial continues', () => {
   assert.equal(planned.plannedOrder.length, 3);
 });
 
-test('canonical V9 family aggregates V92x', () => {
-  assert.ok(read('esm/modules/04-engine.mjs').includes('W.KVPV_V9_FAMILY=Object.freeze'));
+test('canonical V9 family aggregate gone with 04', () => {
+  for (const f of moduleFiles)
+    assert.ok(!read('esm/modules/' + f).includes('KVPV_V9_FAMILY'), f);
 });
 
-test('canonical V8 family aggregates V8xx layers', () => {
-  const engine = read('esm/modules/04-engine.mjs');
-  assert.ok(engine.includes('W.KVPV_V8_FAMILY=Object.freeze'));
-  assert.ok(engine.includes("'KVPV_V881'"));
+test('canonical V8 family aggregate gone with 04', () => {
+  for (const f of moduleFiles)
+    assert.ok(!read('esm/modules/' + f).includes('KVPV_V8_FAMILY'), f);
 });
 
 test('scenario: low EV high rank beats high EV low rank', () => {
@@ -1306,14 +1337,18 @@ test('scenario: trial smelt timed order planner', () => {
   assert.deepEqual(planned.plannedOrder, ['smelt:s','trial:t','timed:p']);
 });
 
-test('scenario: safety preempts event then event retakes scene', () => {
+test('scenario: event holds scene vs safety, retakes after safety', () => {
   bm.stop();
   assert.equal(bm.acquire('scene', '62-event-priority.js', 30000).ok, true);
+  assert.equal(bm.acquire('scene', '43-context-brain.js', 30000).ok, false,
+    'event rank-2 holds against safety rank0');
+  bm.release('scene', '62-event-priority.js');
   const safety = bm.acquire('scene', '43-context-brain.js', 30000);
   assert.equal(safety.ok, true);
-  assert.equal(safety.preempted, '62-event-priority.js');
-  bm.release('scene', '43-context-brain.js', safety.generation);
-  assert.equal(bm.acquire('scene', '62-event-priority.js', 30000).ok, true);
+  const event = bm.acquire('scene', '62-event-priority.js', 30000);
+  assert.equal(event.ok, true);
+  assert.equal(event.preempted, '43-context-brain.js');
+  bm.release('scene', '62-event-priority.js', event.generation);
 });
 
 test('scenario: manual-only excluded while event runs', () => {
@@ -1434,24 +1469,33 @@ test('scenario: all bands reverse EV still rank order', () => {
 
 test('scenario: lease preempt chain ten bands', () => {
   bm.stop();
+  // Ascending priority: misc50 < supervisor45 < farm40 < red35 < daily30
+  // < popup10 < trial6 < safety0 < cast-1 < event-2.
   const chain = ['unknown.js','18-supervisors.js','12-basic-outside.js',
-    '01-red-dot-module.js','03-daily-core.js','08-range-evidence.js',
-    '22-confirm-popups.js','20-daily-trial.js','62-event-priority.js',
-    '43-context-brain.js'];
+    '01-red-dot-module.js','03-daily-core.js','22-confirm-popups.js',
+    '20-daily-trial.js','43-context-brain.js','08-range-evidence.js',
+    '62-event-priority.js'];
   for (const file of chain) {
     assert.equal(bm.acquire('scene', file, 30000).ok, true, file);
   }
-  assert.equal(bm.holder('scene').file, '43-context-brain.js');
+  assert.equal(bm.holder('scene').file, '62-event-priority.js');
 });
 
 test('scenario: safety holder resists all lower bands', () => {
   bm.stop();
   assert.equal(bm.acquire('scene', '43-context-brain.js', 30000).ok, true);
-  for (const file of ['62-event-priority.js','20-daily-trial.js',
-    '22-confirm-popups.js','08-range-evidence.js','03-daily-core.js',
-    '01-red-dot-module.js','12-basic-outside.js','18-supervisors.js']) {
+  for (const file of ['20-daily-trial.js','22-confirm-popups.js',
+    '03-daily-core.js','01-red-dot-module.js','12-basic-outside.js',
+    '18-supervisors.js']) {
     assert.equal(bm.acquire('scene', file, 30000).ok, false, file);
   }
+  // Only event (-2) and skill package (-1) sit above safety.
+  const cast = bm.acquire('scene', '08-range-evidence.js', 30000);
+  assert.equal(cast.ok, true);
+  assert.equal(cast.preempted, '43-context-brain.js');
+  const event = bm.acquire('scene', '62-event-priority.js', 30000);
+  assert.equal(event.ok, true);
+  assert.equal(event.preempted, '08-range-evidence.js');
 });
 
 test('scenario: event holder resists trial timed cast', () => {
@@ -1463,22 +1507,30 @@ test('scenario: event holder resists trial timed cast', () => {
   }
 });
 
-test('scenario: trial holder resists timed cast daily', () => {
+test('scenario: trial holder resists timed daily farm', () => {
   bm.stop();
   assert.equal(bm.acquire('scene', '20-daily-trial.js', 30000).ok, true);
-  for (const file of ['22-confirm-popups.js','08-range-evidence.js',
-    '03-daily-core.js','12-basic-outside.js']) {
+  for (const file of ['22-confirm-popups.js','03-daily-core.js',
+    '12-basic-outside.js']) {
     assert.equal(bm.acquire('scene', file, 30000).ok, false, file);
   }
+  // Skill package (-1) and safety (0) are above trial (6).
+  const safety = bm.acquire('scene', '43-context-brain.js', 30000);
+  assert.equal(safety.ok, true);
+  assert.equal(safety.preempted, '20-daily-trial.js');
 });
 
-test('scenario: timed holder resists cast daily red farm', () => {
+test('scenario: timed holder resists daily red farm', () => {
   bm.stop();
   assert.equal(bm.acquire('ui', '22-confirm-popups.js', 30000).ok, true);
-  for (const file of ['08-range-evidence.js','03-daily-core.js',
-    '01-red-dot-module.js','12-basic-outside.js']) {
+  for (const file of ['03-daily-core.js','01-red-dot-module.js',
+    '12-basic-outside.js']) {
     assert.equal(bm.acquire('ui', file, 30000).ok, false, file);
   }
+  // Skill package (-1) is above popup (10).
+  const cast = bm.acquire('ui', '08-range-evidence.js', 30000);
+  assert.equal(cast.ok, true);
+  assert.equal(cast.preempted, '22-confirm-popups.js');
 });
 
 test('scenario: cast holder resists daily red farm supervisor', () => {
@@ -1881,8 +1933,9 @@ test('guard removal: stageGuard lock gone from red-dot', () => {
   assert.ok(!read('esm/modules/01-red-dot-module.mjs').includes('stageGuard?.isLocked'));
 });
 
-test('guard removal: stageGuard lock gone from engine', () => {
-  assert.ok(!read('esm/modules/04-engine.mjs').includes('stageGuard?.isLocked'));
+test('guard removal: stageGuard lock gone everywhere (04 deleted)', () => {
+  for (const f of moduleFiles)
+    assert.ok(!read('esm/modules/' + f).includes('stageGuard'), f);
 });
 
 test('guard removal: dinh-cao cast filter gone', () => {
@@ -1907,12 +1960,21 @@ test('guard removal: trial entry preflight clear', () => {
   assert.ok(read('esm/modules/20-daily-trial.mjs').includes("reason:'guard_removed'"));
 });
 
-test('guard removal: power gate never blocks', () => {
-  assert.ok(read('esm/modules/04-engine.mjs').includes('const blocked=false/*guard removed*/'));
+test('guard removal: power gate never blocks entry decision in 17', () => {
+  // The 04 const blocked=false pin went with the file; 17 only logs the
+  // power gate (entryDecision) and arms combat in-map, tower start is
+  // not refused by power.
+  const s = read('esm/modules/17-linh-lung-th.mjs');
+  assert.ok(s.includes("entryDecision:t?.entryDecision??(g?.blocked?'blocked_power_gate':'unknown')"));
+  assert.ok(s.includes("lastAutoBlocked='linh_lung_power_gate'"));
+  assert.ok(!s.includes('const blocked=false/*guard removed*/'));
+  for (const f of moduleFiles)
+    assert.ok(!read('esm/modules/' + f).includes('guard removed'), f);
 });
 
-test('guard removal: quest-first tower gate clear', () => {
-  assert.ok(read('esm/modules/04-engine.mjs').includes("function qfGateTower(){qfGateTowerDeferred=false"));
+test('guard removal: quest-first tower gate clear (qfGate gone with 04)', () => {
+  for (const f of moduleFiles)
+    assert.ok(!read('esm/modules/' + f).includes('qfGate'), f);
 });
 
 test('guard removal: quest-first gates clear', () => {
@@ -1996,13 +2058,15 @@ test('clean: unrelated g replacements reverted', () => {
   assert.ok(!read('esm/modules/01-red-dot-module.mjs').includes('svipPending?.reason ='));
 });
 
-test('clean: 04 capture blocks kept', () => {
-  assert.ok(read('esm/modules/04-engine.mjs').includes('if(false/*guard removed*/)'));
+test('clean: 04 capture blocks gone with 04', () => {
+  assert.ok(!moduleFiles.includes('04-engine.mjs'), '04-engine removed');
+  for (const f of moduleFiles)
+    assert.ok(!read('esm/modules/' + f).includes('if(false/*guard removed*/)'), f);
 });
 
-test('clean: only 04 keeps if(false) blocks', () => {
+test('clean: no module keeps if(false) guard blocks', () => {
   const files=moduleFiles.filter(f=>read(`esm/modules/${f}`).includes('if(false/*guard removed*/)'));
-  assert.deepEqual(files,['04-engine.mjs']);
+  assert.deepEqual(files,[]);
 });
 
 test('clean: red-dot false guard remnants gone', () => {
@@ -2017,8 +2081,8 @@ test('clean: red-dot true guard remnant gone', () => {
   assert.ok(!read('esm/modules/01-red-dot-module.mjs').includes('true/*guard removed*/'));
 });
 
-test('clean: guard removed comments stripped outside 04', () => {
-  const files=moduleFiles.filter(f=>f!=='04-engine.mjs'&&read(`esm/modules/${f}`).includes('guard removed'));
+test('clean: guard removed comments stripped everywhere', () => {
+  const files=moduleFiles.filter(f=>read(`esm/modules/${f}`).includes('guard removed'));
   assert.deepEqual(files,[]);
 });
 
@@ -2038,17 +2102,19 @@ test('clean: questFirst wrappers all clear', () => {
       read(`esm/modules/${f}`).includes("decision:'clear'"),f);
 });
 
-test('clean: qfGate wrappers inventory in 04', () => {
-  assert.equal((read('esm/modules/04-engine.mjs').match(/function qfGate/g)||[]).length,9);
+test('clean: qfGate wrappers inventory (deleted with 04)', () => {
+  const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/function qfGate/g)||[]).length,0);
+  assert.equal(n,0);
 });
 
-test('clean: qfGate wrappers clear', () => {
-  assert.ok(read('esm/modules/04-engine.mjs').includes('qfGate'));
+test('clean: qfGate wrappers clear (symbol absent everywhere)', () => {
+  for (const f of moduleFiles)
+    assert.ok(!read('esm/modules/' + f).includes('qfGate'), f);
 });
 
 test('clean: questFirstDeferred inventory', () => {
   const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/questFirstDeferred/g)||[]).length,0);
-  assert.equal(n,40);
+  assert.equal(n,33); // was 40 with 04-engine quest-feed wrappers
 });
 
 test('clean: questFirstReason inventory', () => {
@@ -2058,27 +2124,27 @@ test('clean: questFirstReason inventory', () => {
 
 test('clean: questFirstReason count', () => {
   const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/questFirstReason/g)||[]).length,0);
-  assert.equal(n,50);
+  assert.equal(n,43); // was 50 with 04-engine
 });
 
 test('clean: qfGateDeferred count', () => {
   const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/qfGate[A-Za-z0-9]*Deferred/g)||[]).length,0);
-  assert.equal(n,37);
+  assert.equal(n,0); // qfGate*Deferred deleted with 04-engine
 });
 
 test('clean: farRingGate/stageGuard inventory', () => {
   const c=s=>moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(new RegExp(s,'g'))||[]).length,0);
-  assert.equal(c('farRingGate'),26); assert.equal(c('stageGuard'),4);
+  assert.equal(c('farRingGate'),20); // +1 successor entry gate in 17 assert.equal(c('stageGuard'),0); // 04 deleted
 });
 
 test('clean: manualPause inventory', () => {
   const n=moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(/manualPause/g)||[]).length,0);
-  assert.equal(n,4);
+  assert.equal(n,0); // manualPause lived in deleted 04-engine
 });
 
 test('clean: EVENT_PRIORITY/isLocked inventory', () => {
   const c=s=>moduleFiles.reduce((a,f)=>a+(read(`esm/modules/${f}`).match(new RegExp(s,'g'))||[]).length,0);
-  assert.equal(c('EVENT_PRIORITY'),98); assert.equal(c('isLocked'),3);
+  assert.equal(c('EVENT_PRIORITY'),97); // +1 successor entry gate in 17 assert.equal(c('isLocked'),0); // 04 deleted
 });
 
 test('clean: eventHold inventory', () => {

@@ -3,5 +3,5 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 const src = readFileSync(new URL('../../esm/modules/09-modes.mjs', import.meta.url), 'utf8');
 test('modes throwErr helper', () => {
-  assert.equal((src.match(/throwErr\(/g) || []).length, 4);
+  assert.equal((src.match(/throwErr\(/g) || []).length, 2);
 });

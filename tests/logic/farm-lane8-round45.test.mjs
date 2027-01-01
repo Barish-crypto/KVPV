@@ -13,7 +13,7 @@ const farm = readFileSync(path.join(ROOT, 'esm/modules/12-basic-outside.mjs'), '
 
 test('summary verdict is one word by priority', () => {
   assert.match(farm, /verdict:lane8Health\(\)<50\?'critical':\(S\.farm\.volatileEpisodes\|\|0\)>=3\?'volatile':/);
-  assert.match(farm, /\?'resting':lane8Health\(\)>=90\?'excellent':'ok',verdictUnstable:/);
+  assert.match(farm, /\?'resting':lane8Health\(\)>=90\?'excellent':'ok',diagnosisShort:/); // verdictUnstable moved before verdict in summary
 });
 
 test('rest diagnosis explains the shrunken cap', () => {

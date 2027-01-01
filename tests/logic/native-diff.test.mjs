@@ -33,10 +33,10 @@ test('native-diff: đổi tên _O$ -> báo đường gãy, segment mất, ứng 
   assert.deepEqual(r.lostAnchors, []);
 });
 
-test('native-diff: quét bot thật 336 đường / 2942 lượt', () => {
+test('native-diff: quét bot thật 334 đường / 2447 lượt', () => {
   const bot = scanBotPaths(modulesDir);
-  assert.equal(bot.size, 336);
-  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 2942);
+  assert.equal(bot.size, 334);
+  assert.equal([...bot.values()].reduce((a, b) => a + b, 0), 2447);
 });
 
 test('native-diff CLI: --fail-on-missing thoát 1 khi có đường gãy', () => {
@@ -602,8 +602,8 @@ test('vòng 121: phân bố root native _Ba/_ft/_C', () => {
   const bot = scanBotPaths(modulesDir); const roots = {};
   for (const [p, r] of bot) { const k = p.split('.')[0];
     roots[k] = roots[k] || { paths: 0, refs: 0 }; roots[k].paths++; roots[k].refs += r; }
-  assert.deepEqual(roots, { _Ba: { paths: 225, refs: 2190 },
-    _C: { paths: 2, refs: 171 }, _ft: { paths: 109, refs: 581 } });
+  assert.deepEqual(roots, { _Ba: { paths: 223, refs: 1783 },
+    _C: { paths: 2, refs: 163 }, _ft: { paths: 109, refs: 501 } });
 });
 
 test('vòng 122: độ sâu đường native 2/3/4 segment', () => {
@@ -611,26 +611,26 @@ test('vòng 122: độ sâu đường native 2/3/4 segment', () => {
   const bot = scanBotPaths(modulesDir); const d = {};
   for (const [p, r] of bot) { const k = p.split('.').length;
     d[k] = d[k] || { paths: 0, refs: 0 }; d[k].paths++; d[k].refs += r; }
-  assert.deepEqual(d, { 2: { paths: 128, refs: 913 },
-    3: { paths: 201, refs: 2004 }, 4: { paths: 7, refs: 25 } });
+  assert.deepEqual(d, { 2: { paths: 128, refs: 768 },
+    3: { paths: 199, refs: 1656 }, 4: { paths: 7, refs: 23 } });
 });
 
-test('vòng 123: 438 segment native phân biệt', () => {
+test('vòng 123: 436 segment native phân biệt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const seg = new Set();
   for (const p of scanBotPaths(modulesDir).keys())
     for (const s of p.split('.').slice(1)) seg.add(s);
-  assert.equal(seg.size, 438);
+  assert.equal(seg.size, 436);
 });
 
-test('vòng 124: segment rủi ro nhất _\$a 356 lượt, _rJ/_O\$ 327 lượt', () => {
+test('vòng 124: segment rủi ro nhất _\$a 271 lượt, _rJ/_O\$ 260 lượt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir))
     for (const s of new Set(p.split('.').slice(1))) {
       c[s] = c[s] || { paths: 0, refs: 0 }; c[s].paths++; c[s].refs += r; }
-  assert.deepEqual(c['_rJ'], { paths: 1, refs: 327 });
-  assert.deepEqual(c['_$a'], { paths: 3, refs: 356 });
+  assert.deepEqual(c['_rJ'], { paths: 1, refs: 260 });
+  assert.deepEqual(c['_$a'], { paths: 3, refs: 271 });
 });
 
 test('vòng 125: độ phủ theo root _Ba/_C/_ft', () => {
@@ -638,8 +638,8 @@ test('vòng 125: độ phủ theo root _Ba/_C/_ft', () => {
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.')[0];
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
-  assert.deepEqual(c, { _Ba: { cov: 2179, tot: 2190 },
-    _C: { cov: 171, tot: 171 }, _ft: { cov: 569, tot: 581 } });
+  assert.deepEqual(c, { _Ba: { cov: 1772, tot: 1783 },
+    _C: { cov: 163, tot: 163 }, _ft: { cov: 489, tot: 501 } });
 });
 
 test('vòng 126: độ phủ theo độ sâu segment', () => {
@@ -647,23 +647,23 @@ test('vòng 126: độ phủ theo độ sâu segment', () => {
   const c = {};
   for (const [p, r] of scanBotPaths(modulesDir)) { const k = p.split('.').length;
     c[k] = c[k] || { cov: 0, tot: 0 }; c[k].tot += r; if (COVERED[p]) c[k].cov += r; }
-  assert.deepEqual(c, { 2: { cov: 897, tot: 913 },
-    3: { cov: 1998, tot: 2004 }, 4: { cov: 24, tot: 25 } });
+  assert.deepEqual(c, { 2: { cov: 752, tot: 768 },
+    3: { cov: 1650, tot: 1656 }, 4: { cov: 22, tot: 23 } });
 });
 
-test('vòng 127: phân bố refs median 4 p90 12 max 327', () => {
+test('vòng 127: phân bố refs median 4 p90 9 max 260', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const vals = [...scanBotPaths(modulesDir).values()].sort((a, b) => a - b);
   assert.equal(vals[167], 4);
-  assert.equal(vals[Math.floor(vals.length * 0.9)], 12);
-  assert.equal(vals.at(-1), 327);
-  assert.equal(vals.filter(v => v === 1).length, 19);
+  assert.equal(vals[Math.floor(vals.length * 0.9)], 9);
+  assert.equal(vals.at(-1), 260);
+  assert.equal(vals.filter(v => v === 1).length, 20);
 });
 
-test('vòng 128: top 10 đường chiếm 1135/2942 lượt', () => {
+test('vòng 128: top 10 đường chiếm 936/2447 lượt', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   const vals = [...scanBotPaths(modulesDir).values()].sort((a, b) => b - a);
-  assert.equal(vals.slice(0, 10).reduce((a, b) => a + b, 0), 1135);
+  assert.equal(vals.slice(0, 10).reduce((a, b) => a + b, 0), 936);
 });
 
 test('vòng 129: 113 namespace mid, _Ba._rJ rủi ro nhất', () => {
@@ -673,7 +673,7 @@ test('vòng 129: 113 namespace mid, _Ba._rJ rủi ro nhất', () => {
     if (a.length >= 3) { const k = a[0] + '.' + a[1];
       mid[k] = mid[k] || { paths: 0, refs: 0 }; mid[k].paths++; mid[k].refs += r; } }
   assert.equal(Object.keys(mid).length, 113);
-  assert.deepEqual(mid['_Ba._rJ'], { paths: 1, refs: 327 });
+  assert.deepEqual(mid['_Ba._rJ'], { paths: 1, refs: 260 });
 });
 
 test('vòng 131: leaf segment dài 3–4 ký tự', () => {
@@ -681,14 +681,14 @@ test('vòng 131: leaf segment dài 3–4 ký tự', () => {
   const c = {};
   for (const p of scanBotPaths(modulesDir).keys()) {
     const leaf = p.split('.').at(-1); c[leaf.length] = (c[leaf.length] || 0) + 1; }
-  assert.deepEqual(c, { 3: 98, 4: 238 });
+  assert.deepEqual(c, { 3: 98, 4: 236 });
 });
 
 test('vòng 132: đường chứa $ segment', () => {
   const { scanBotPaths } = require('../../scripts/native-diff.cjs');
   let paths = 0, refs = 0;
   for (const [p, r] of scanBotPaths(modulesDir)) if (p.includes('$')) { paths++; refs += r; }
-  assert.equal(paths, 22); assert.equal(refs, 814);
+  assert.equal(paths, 22); assert.equal(refs, 636);
 });
 
 test('vòng 141: plannerReadiness theo driftScore', () => {

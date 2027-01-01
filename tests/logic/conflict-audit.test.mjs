@@ -15,12 +15,18 @@ test('conflict audit: profile default missing = ON everywhere', () => {
 
 test('conflict audit: shared globals have one lifecycle owner in schema', () => {
   const s = read('live/desktop-controls.cjs');
-  for (const pair of ["['49-adventure.js','KVPV_ADVENTURE']", "['03-daily-core.js','KVPV_DAILY']", "['07-hitrun-compat.js','KVPV_HITRUN_AUTO']"])
+  for (const pair of ["['49-adventure.js','KVPV_ADVENTURE']", "['03-daily-core.js','KVPV_DAILY']"])
     assert.ok(s.includes(pair), pair);
+  // 07-hitrun-compat / KVPV_HITRUN_AUTO were removed with the HitRun stack.
+  assert.ok(!s.includes('07-hitrun-compat'), 'hitrun compat schema row removed');
+  assert.ok(!s.includes('KVPV_HITRUN_AUTO'), 'HITRUN_AUTO global removed');
 });
 
-test('conflict audit: 17 on forces 04 dependency on', () => {
-  assert.match(read('live/module-dashboard.cjs'), /04-engine\.js' && profile\?\.modules\?\.\['17-linh-lung-th\.js'\] !== false/);
+test('conflict audit: 17 no longer forces a 04 dependency (04 removed)', () => {
+  assert.ok(!read('live/module-dashboard.cjs').includes('04-engine'),
+    'dashboard has no 04-engine dependency row');
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
 });
 
 test('conflict audit: all-off keeps skill package + ring keeper', () => {
@@ -36,8 +42,13 @@ test('conflict audit: pacing hot-reload stops prev orbit, keeps ask gap', () => 
 });
 
 test('conflict audit: Ma Than single summon sender', () => {
-  assert.match(read('esm/modules/79-mathan-rage.mjs'), /mathan_summon_owned_elsewhere/);
-  assert.match(read('esm/modules/04-engine.mjs'), /do not steal|Engine chưa vào vòng Ma Thần'\)W\.KVPV_MATHAN_SUMMON=maAPI/);
+  const s = read('esm/modules/79-mathan-rage.mjs');
+  assert.match(s, /mathan_summon_owned_elsewhere/);
+  // 79 is the sole summon owner now: it only fills KVPV_MATHAN_SUMMON when
+  // nothing usable owns it, and the old 04 maAPI publisher is gone.
+  assert.match(s, /if\(typeof W\.KVPV_MATHAN_SUMMON\?\.status!=='function'\)W\.KVPV_MATHAN_SUMMON=api/);
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
 });
 
 test('conflict audit: focus hooks are tagged and removed', () => {

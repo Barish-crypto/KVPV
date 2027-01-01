@@ -10,6 +10,7 @@
  */
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 
@@ -79,33 +80,16 @@ function makeAsk(rows, pickFn) {
   return { ask, askCommit, pace };
 }
 
-test('bossDodgeLearnDelays: two skills learn independently', async () => {
-  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/04-engine.mjs')).href);
-  const casts = [
-    { at: 0, skillId: 1001 }, { at: 0, skillId: 1002 },
-    { at: 10000, skillId: 1001 }, { at: 10000, skillId: 1002 },
-  ];
-  // Same impact indexes for both skills; B reported via damage marker.
-  const impacts = [
-    { at: 1000, skillId: 1001 }, { at: 1000, marker: 1002 * 10000 },
-    { at: 11000, skillId: 1001 }, { at: 11000, marker: 1002 * 10000 },
-  ];
-  const models = mod.bossDodgeLearnDelays(casts, impacts);
-  assert.equal(models.length, 2, `both skills must qualify, got ${JSON.stringify(models)}`);
-  for (const id of [1001, 1002]) {
-    const m = models.find(x => x.skillId === id);
-    assert.ok(m, `skill ${id} learned`);
-    assert.equal(m.samples, 2);
-    assert.equal(m.medianMs, 1000);
-  }
-  // Sample bound preserved: at most 6 delays kept per skill.
-  const manyCasts = [], manyImpacts = [];
-  for (let i = 0; i < 8; i++) {
-    manyCasts.push({ at: i * 10000, skillId: 1001 });
-    manyImpacts.push({ at: i * 10000 + 1000, skillId: 1001 });
-  }
-  const capped = mod.bossDodgeLearnDelays(manyCasts, manyImpacts);
-  assert.equal(capped[0].samples, 6, 'delay sample cap unchanged');
+test('bossDodgeLearnDelays removed with 04-engine (pinned absent)', () => {
+  // The dodge-delay learner lived only in 04-engine; no successor module
+  // exports it, so pin the removal instead of importing a dead module.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'esm/manifest.json'), 'utf8').includes('04-engine'),
+    '04-engine not in manifest');
+  const mods = fs.readdirSync(path.join(ROOT, 'esm/modules')).filter(f => f.endsWith('.mjs'));
+  for (const sym of ['bossDodgeLearnDelays', 'bossDodgeWaypoint'])
+    assert.ok(!mods.some(f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8').includes(sym)),
+      sym + ' has no successor producer');
 });
 
 test('TH selector reject: basic fills, no anim freeze, backoff kept', async () => {
@@ -187,15 +171,10 @@ test('confirmed cast: pose hold capped by client skill lock (max 2s)', async () 
   assert.ok(th.status(false).thGate.animTimeouts >= 1);
 });
 
-test('bossDodgeWaypoint: far-ring dodge stays on exact 305 ring', async () => {
-  const mod = await import(pathToFileURL(path.join(ROOT, 'esm/modules/04-engine.mjs')).href);
-  const wp = mod.bossDodgeWaypoint({ x: 305, y: 0 }, { x: 0, y: 0 }, {
-    sign: 1, farStandoffOff: false,
-    farStandoff: { off: false, goal: 305, min: 305, max: 305 },
-  });
-  assert.ok(wp, 'waypoint produced');
-  assert.ok(Math.abs(Math.hypot(wp.x, wp.y) - 305) < 1e-9,
-    `dodge radius must be 305, got ${Math.hypot(wp.x, wp.y)}`);
-  assert.equal(wp.distanceFromBoss, 305);
-  assert.notEqual(wp.y, 0, 'dodge still moves sideways');
+test('bossDodgeWaypoint removed with 04-engine; 310 ring keeper remains', () => {
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  // Far-ring duty is owned by the range keeper (310 since 2026-12-26),
+  // not a dodge waypoint helper.
+  const keeper = fs.readFileSync(path.join(ROOT, 'esm/modules/09-range-keeper310.mjs'), 'utf8');
+  assert.match(keeper, /distance:310/, 'keeper still holds the 310 ring');
 });

@@ -104,8 +104,13 @@ test('chỉ bấm overlay mới mở đúng map đó; bấm lại tắt', () => 
 
 test('source pins: overlay góc trên, 17/25 start chỉ khi có phiên overlay', () => {
   const brain43 = read('esm/modules/43-context-brain.mjs');
-  assert.match(brain43, /position:fixed;left:8px;top:8px/, 'overlay góc trên màn hình');
+  // Overlay DOM removed 2027-01-01 ("chỉ cập nhật qua dashboard"):
+  // no on-screen buttons; requestFarRing/manualFarStatus API remains
+  // and the manual-only gate below is unchanged.
+  assert.doesNotMatch(brain43, /kvpv-far-overlay/, 'không còn overlay DOM trên màn hình');
+  assert.doesNotMatch(brain43, /position:fixed;left:8px;top:8px/, 'không còn nút overlay góc trên');
   assert.doesNotMatch(brain43, /top:42%/, 'không còn overlay giữa màn hình');
+  assert.match(brain43, /requestFarRing/, 'API phiên manual còn cho dashboard');
   assert.match(brain43, /manual_overlay_required_/);
 
   const ll = read('esm/modules/17-linh-lung-th.mjs');

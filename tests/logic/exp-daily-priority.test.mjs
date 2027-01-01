@@ -52,7 +52,11 @@ test('daily core: EXP item rank 3, dispatch smelt -> EXP -> red gate', () => {
   // Pair flow giu nguyen: leader tao phong EXP.
   assert.match(daily, /creSerAreRoom\(\[2,'EXP 4 ACC',2091/);
   assert.match(daily, /rank:id==='exp'\?3:slots\?5:30/);
-  // 04 no longer keeps a duplicate daily dispatch copy.
-  const eng = fs.readFileSync(path.join(ROOT, 'esm/modules/04-engine.mjs'), 'utf8');
-  assert.ok(!eng.includes("creSerAreRoom([2,'EXP 4 ACC'"), '04 has no EXP dispatch copy');
+  // 04-engine removed; EXP room creation lives in 03 only.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'esm/manifest.json'), 'utf8').includes('04-engine'),
+    '04-engine not in manifest');
+  const defs = fs.readdirSync(path.join(ROOT, 'esm/modules')).filter(f => f.endsWith('.mjs'))
+    .filter(f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8').includes('EXP 4 ACC'));
+  assert.deepEqual(defs, ['03-daily-core.mjs'], 'single EXP dispatch owner');
 });

@@ -92,9 +92,13 @@ test('tab freeze 2026-12-18: 0ms popup loop, pump budget, probe backoff, monitor
   const pop = read('esm/modules/22-confirm-popups.mjs');
   assert.match(pop, /mayClose/);
   assert.match(pop, /mayClose\(id\)\{return true;\}/);
-  const eng = read('esm/modules/04-engine.mjs');
-  assert.doesNotMatch(eng, /ran>0&&tnow\(\)-now>8/);
-  assert.match(eng, /Math\.max\(16,govFloor/);
+ // 04 unified scheduler pump removed; the successor scheduler in 03
+ // (__KVPV29.every) is a setInterval wrapper floored at 1000ms, so no
+ // sub-second pump batch can spin the tab.
+ const daily = read('esm/modules/03-daily-core.mjs');
+ assert.match(daily, /every\(fn,ms\)\{[\s\S]{0,200}timers\.setInterval\(fn,Math\.max\(1000,Number\(ms\)\|\|1000\)\)/);
+ assert.equal(fs.existsSync(new URL('../../esm/modules/04-engine.mjs', import.meta.url)), false, '04-engine removed');
+ assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
   const f93 = read('esm/modules/93-freeze-heal.mjs');
   assert.match(f93, /P\.level = 0/);
   const core = read('live/core.cjs');

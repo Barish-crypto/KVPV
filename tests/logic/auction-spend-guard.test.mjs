@@ -32,7 +32,10 @@ test('auction red dots/objective/confirm paths excluded', () => {
   assert.match(r, /\['KNB-or-ticket', \[[^\]]*454,455/);
   assert.doesNotMatch(r, /\['navigation-only', \[[^\]]*\b455\b/);
   assert.match(r, /auction_objective_fc_445/);
-  assert.match(mod('04-engine.mjs'), /auction objective fc445 blocked/);
+  // 04-engine removed; the fc445 objective block lives only in 01 (above).
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'esm/manifest.json'), 'utf8').includes('04-engine'),
+    '04-engine not in manifest');
   assert.match(mod('44-red-navigator.mjs'), /auction_red_dot_blocked/);
   assert.match(mod('22-confirm-popups.mjs'), /id===903\|\|id===904\|\|id===905/);
 });

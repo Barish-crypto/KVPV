@@ -46,16 +46,18 @@ test('paidSweep defaults OFF and bulk ON skips the spender only while it is ON',
   assert.equal(harness.report().errors.length, 0);
 });
 
-test('module panel pins: ledger readout + unlock button + paid-sweep checkbox', async () => {
+test('module panel pins: bulk KNB-spend guard, panel DOM removed', async () => {
   const { readFileSync } = await import('node:fs');
   const { fileURLToPath } = await import('node:url');
   const path = await import('node:path');
   const src = readFileSync(path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../../esm/modules/43-context-brain.mjs'), 'utf8');
-  assert.match(src, /id='kvpv-module-panel-ledger'/);
-  assert.match(src, /id='kvpv-module-panel-ledger-summary'/);
-  assert.match(src, /data-kvpv-ledger-unlock/);
-  assert.match(src, /W\.KVPV_ENTRY_LEDGER\?\.unlock\?\.\(item\.target\)/);
-  assert.match(src, /id='kvpv-module-panel-paid-sweep'/);
-  assert.match(src, /W\.KVPV_DAILY_TRIAL\?\.configure\?\.\(\{paidSweep:psBox\.checked\}\)/);
-  assert.match(src, /renderLedger\(\)/);
+  // In-page panel DOM (ledger readout, unlock button, paid-sweep checkbox)
+  // was deleted 2027-01-01 ("chỉ cập nhật qua dashboard"); the bulk-toggle
+  // spend guard behind it must stay.
+  assert.doesNotMatch(src, /kvpv-module-panel-ledger/);
+  assert.doesNotMatch(src, /kvpv-module-panel-paid-sweep/);
+  assert.match(src, /const MODULE_KNB_SPENDERS=\{KVPV_DAILY_TRIAL:/);
+  assert.match(src, /function modulePanelSpendReason\(name\)/);
+  assert.match(src, /paidSweep===true/);
+  assert.match(src, /skipped\.push\(\{name:m\.name,reason:why\}\)/);
 });

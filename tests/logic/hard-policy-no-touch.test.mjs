@@ -80,11 +80,21 @@ test('hard policy: seven systems catalog-only, register/controls cannot enable',
   assert.deepEqual(sent, [], 'still nothing sent');
 });
 
-test('hard policy: 04-engine quest feed executors default off', () => {
-  const src = fs.readFileSync(path.join(ROOT, 'esm/modules/04-engine.mjs'), 'utf8');
-  assert.ok(!/autoFeed:true/.test(src), 'pet/mount feed executors off');
-  assert.ok(!/autoWeapon:true|autoWing:true|autoArm:true/.test(src),
-    'Thần Binh/Linh Dực/Linh Tí quest executors off');
+test('hard policy: quest feed executors removed with 04-engine', () => {
+  // The quest-feed executor/qfGate stack was deleted with 04-engine;
+  // pin its absence across every module, not just a default-off flag.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!fs.readFileSync(path.join(ROOT, 'esm/manifest.json'), 'utf8').includes('04-engine'),
+    '04-engine not in manifest');
+  const mods = fs.readdirSync(path.join(ROOT, 'esm/modules')).filter(f => f.endsWith('.mjs'));
+  const all = mods.map(f => fs.readFileSync(path.join(ROOT, 'esm/modules', f), 'utf8')).join('\n');
+  assert.ok(!/qfGate|questFeed/.test(all), 'quest-feed executor gate removed');
+  assert.ok(!/autoFeed:\s*true/.test(all), 'pet/mount feed executors never enabled');
+  assert.ok(!/autoWeapon:\s*true|autoWing:\s*true/.test(all),
+    'Thần Binh/Linh Dực quest executors never enabled');
+  // 00-material-reserve actively disables the legacy upgrade config keys.
+  const reserve = fs.readFileSync(path.join(ROOT, 'esm/modules/00-material-reserve.mjs'), 'utf8');
+  assert.match(reserve, /disable\(__getKVPV8\(\)\?\.config,\['autoWeapon','autoWing','autoArm'\]\)/);
   const appearance = fs.readFileSync(path.join(ROOT, 'esm/modules/28-appearance-auto.mjs'), 'utf8');
   assert.match(appearance, /allowedRedPointKeys=new Set\(\[\]\)/,
     'appearance-auto queue stays empty');

@@ -30,8 +30,14 @@ test('queue floor: aged/EDF daily never crosses timed/safety band, safety stays 
   assert.equal(bm.acquire('scene', '03-daily-core.js', 60000).ok, false, 'aged daily cannot preempt timed');
   assert.equal(bm.acquire('scene', '03-daily-core.js', 60000, now + 60000).ok, false, 'EDF daily cannot preempt timed');
   bm.stop();
+  // Skill package 08/50 sits at rank -1 since 2026-12-31 (top lease
+  // priority), above the EDF/aging floor 111: daily cannot preempt it.
   assert.equal(bm.acquire('scene', '08-range-evidence.js', 60000).ok, true);
-  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000, now + 60000).ok, true, 'EDF daily still preempts cast band');
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000, now + 60000).ok, false, 'EDF daily cannot preempt skill-package band');
+  bm.stop();
+  // EDF daily still preempts below-band holders (red-dot rank 35).
+  assert.equal(bm.acquire('scene', '01-red-dot-module.js', 60000).ok, true);
+  assert.equal(bm.acquire('scene', '03-daily-core.js', 60000, now + 60000).ok, true, 'EDF daily still preempts red-dot band');
   bm.stop();
 });
 

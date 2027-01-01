@@ -50,6 +50,10 @@ test('invariant 11: day rollover resets 86 latch and 74 refresh', async () => {
   globalThis._Ba._$a.SceneUtil.curScene = 1;
   globalThis._Ba._$a._yo.ins.intoSce = [100];
   td.tick();
+  // Done latch needs a stable common-scene exit for >=2s (anti flicker).
+  assert.equal(td.status().doneToday, false, 'exit not yet confirmed');
+  now += 3000;
+  td.tick();
   assert.equal(td.status().doneToday, true, 'Monday done latch set');
   const tt74 = await import('../../esm/modules/74-tien-ton-native-auto.mjs');
   tt74.initialize();

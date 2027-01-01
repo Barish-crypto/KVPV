@@ -825,10 +825,13 @@ __esmLocal30=approachRoad;
     if(!a||!b||![a.x,a.y,b.x,b.y].every(Number.isFinite)||typeof m?.moveTo!=='function')return false;
     const d=Math.hypot(a.x-b.x,a.y-b.y);
     if(d<1)return false;
-    // Chỉ 3 map far-ring dùng vòng đúng 310. Map khác áp sát theo tầm native
-    // của chính target, không đợi profile TQ hay scene owner.
+    // Chỉ khi thật sự inside 1 trong 3 far-ring (Thiên Quan/Linh Lung/Phù
+    // Văn) mới dùng vòng 305. scope.physical chỉ là hint map vật lý/flicker
+    // một tick: map thường/default 2998 từng bị đọc thành Thiên Quan và áp
+    // vòng far-ring ở khoảng cách 0 (lane8 round 99 live). Chưa inside thì
+    // áp sát theo tầm native của chính target, không đợi profile TQ.
     const scope=W.KVPV_FAR_SCOPE?.status?.();
-    const farKind=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''))?scope.kind:(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.physical??''))?scope.physical:'');const farRing=!!farKind;
+    const farKind=['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.kind??''))?scope.kind:(['THIEN'+'_QUAN','LINH'+'_LUNG','PHU'+'_VAN'].includes(String(scope?.physical??''))?scope.physical:'');const farRing=!!farKind&&scope?.inside===true;
     const band=farRing?null:W.KVPV_TQ_OUTSIDE_BAND?.(combat?.target);
     const requested=Number(farRing?(W.KVPV_FAR_STANDOFF?.goalFor?.(farKind)??(W.__KVPV_FAR_STANDOFF_OFF===true?240:310)):(band?.goal??W.KVPV_TQ_OUTSIDE_RANGE_GOAL??190));
     const ring=Number.isFinite(requested)&&requested>1?requested:310;

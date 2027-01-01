@@ -223,11 +223,14 @@ __esmLocal12=cast;
       if(chargedConsumed){activationReason='already_requested_this_charge';return;}
 
       const who=W._Ba?._rJ?._O$?.ins;
-      const maThan=__getKVPV14()?.statusLite?.()??__getKVPV14()?.status?.();
-      if(maThan?.enabled===true&&maThan.scope===true){activationReason='delegated_ma_than_transform';return;}
+      // 09-tq-ma-than (the former presser this deferred to) was deleted
+      // with the 04/07/09 cast stack; this module is the remaining native
+      // Transforming() presser, so there is no delegation target. The old
+      // delegation probe referenced an identifier that is not imported
+      // or defined here and threw ReferenceError before every press.
 
-      // Abigail 2026-12-20: fallback press on EVERY map, continuously, same
-      // as 09-tq-ma-than. No basic-only / target / range / cooldown / user-UI /
+      // Abigail 2026-12-20: fallback press on EVERY map, continuously.
+      // No basic-only / target / range / cooldown / user-UI /
       // boss-team / PvP / flying / moving gate; the native button validates
       // locally and the 3s retry guard below retries. Only dead + manual hold.
       if(who?.isDead!==false){activationReason='dead';return;}

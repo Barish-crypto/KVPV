@@ -1,6 +1,6 @@
 # KVPV: ChatGPT → GitHub → Windows → Extension
 
-Mục đích: sau khi người dùng **thiết lập một lần**, mỗi bản sửa mã nguồn được **commit/push lên `main`** sẽ được phát hiện sau khoảng 60 giây và **tự áp dụng**: máy tự test trong scratch, merge, build, xác thực FULL/manifest, extension tự reload và nạp bản mới vào tab game — **không cần duyệt, không git pull tay, không reload extension tay** (lệnh Abigail 2026-12-20 19:45: fix qua đêm tự áp dụng live). Không cần tải ZIP hoặc copy FULL mỗi lần.
+Mục đích: sau khi người dùng **thiết lập một lần**, mỗi bản sửa mã nguồn được **commit/push lên `main`** sẽ được phát hiện sau khoảng 10 giây (nhịp poll mặc định của git-sync) và **tự áp dụng**: máy tự build trong scratch và kiểm tra artifact (bộ test logic/security đầy đủ chỉ chạy khi đặt `KVPV_UPDATE_FULL_TEST=1`), merge, build, xác thực FULL/manifest, extension tự reload và nạp bản mới vào tab game — **không cần duyệt, không git pull tay, không reload extension tay** (lệnh Abigail 2026-12-20 19:45: fix qua đêm tự áp dụng live). Không cần tải ZIP hoặc copy FULL mỗi lần.
 
 ## Giới hạn quan trọng
 
@@ -34,9 +34,9 @@ Chạy `npm run doctor`: kiểm tra Node/git/cargo, bundle trên đĩa, extensio
 
 ## Tự cập nhật mặc định BẬT (không cần duyệt)
 
-Mặc định **tự chạy bản mới**: cả hai đường cập nhật (git-sync poll 60 giây và Native Host check 5 phút, dùng chung một lock) fetch commit mới từ `main`, build + chạy logic/security test trong scratch worktree, xanh mới `merge --ff-only`, verify lại, rồi Native Host build FULL và nạp vào tab; file extension thay đổi thì extension tự `chrome.runtime.reload()` theo stamp và gắn lại tab game. Toàn bộ không cần thao tác tay sau lần thiết lập đầu tiên ở trên.
+Mặc định **tự chạy bản mới**: cả hai đường cập nhật (git-sync poll 10 giây và Native Host check 5 phút, dùng chung một lock) fetch commit mới từ `main`, build trong scratch worktree và kiểm tra artifact (bộ test logic/security đầy đủ chỉ chạy khi đặt `KVPV_UPDATE_FULL_TEST=1`), xanh mới `merge --ff-only`, verify lại, rồi Native Host build FULL và nạp vào tab; file extension thay đổi thì extension tự `chrome.runtime.reload()` theo stamp và gắn lại tab game. Toàn bộ không cần thao tác tay sau lần thiết lập đầu tiên ở trên.
 
-Điều kiện duy nhất để vòng lặp chạy: máy đang bật, Chrome/extension + Native Host đang chạy (tab game đã gắn), và thư mục KVPV là checkout `main` sạch (không sửa tay file nguồn — sửa tay sẽ chặn cập nhật để không ghi đè). Nếu chưa từng chạy `CAI_GITHUB_AUTO_SYNC.bat`, Native Host vẫn tự check GitHub mỗi 5 phút khi extension kết nối; chạy thêm bộ git-sync thì rút xuống ~60 giây và chạy cả khi Chrome đóng.
+Điều kiện duy nhất để vòng lặp chạy: máy đang bật, Chrome/extension + Native Host đang chạy (tab game đã gắn), và thư mục KVPV là checkout `main` sạch (không sửa tay file nguồn — sửa tay sẽ chặn cập nhật để không ghi đè). Nếu chưa từng chạy `CAI_GITHUB_AUTO_SYNC.bat`, Native Host vẫn tự check GitHub mỗi 5 phút khi extension kết nối; chạy thêm bộ git-sync thì rút xuống ~10 giây và chạy cả khi Chrome đóng.
 
 Tắt/bật lại:
 

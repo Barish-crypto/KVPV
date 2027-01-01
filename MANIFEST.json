@@ -1,18 +1,18 @@
 {
   "version": "1.0.0",
-  "buildId": "9988909efc4d",
-  "baseCommit": "c3bedb6e88b8005f47d86b586fee7aa8e39e7767",
-  "rustc": "rustc 1.99.1 (58cf8f9c3 2026-10-13)",
+  "buildId": "06e5e7b55fa9",
+  "baseCommit": "",
+  "rustc": "",
   "file": "KVPV_V1_FULL.js",
-  "sha256": "28163ea49d1e29b0ded4adc555529c5bb005126df48574113722b53f6dd67f78",
+  "sha256": "0bc60e3eabccca8fb9b54011a7e66b161391bca9d41be1a0274672d3605c91d4",
   "extension": {
     "file": "KVPV_V1_ESM.js",
-    "buildId": "7b274e0dd698",
-    "sha256": "5bb0c0663030a5c55e8820f4420d0b3ff5a5a0a58252c67c35a1c97e32452670"
+    "buildId": "69d4d2b717da",
+    "sha256": "2e3391a12a736edf7d50e81d1b281a8c8958a969b2e57c48416afd5c8ec57a6e"
   },
   "rustCore": {
     "abi": 1,
-    "sha256": "119baf0de0ed3730cc050db5bcaf9005881713c911adf6c9eea055b62afa42eb"
+    "sha256": "3c5a905f355cd78f09224f7bde1189566e5abaca1e5a675f026dc998849f864b"
   },
   "modules": [
     "00-account-policy.js",

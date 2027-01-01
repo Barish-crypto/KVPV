@@ -198,8 +198,12 @@ test('Hong Hoang chest blacklist: 2181 allowed, 2181002 Ngự Thú blocked, chai
   assert.match(m, /honghoang_chest_phap_thuat/);
   assert.ok(m.indexOf('native_chain_sanitized_to_phap_thuat') <
     m.indexOf('Rương Pháp Thuật ${h.count}'), 'sanitize before retarget log');
-  const e = mod('04-engine.mjs');
-  assert.ok(!e.includes('honghoang_entry'), '04 has no duplicate honghoang chain');
+  // 04-engine removed; honghoang_entry is defined in 03 only.
+  assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
+  assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
+  const defs = fs.readdirSync(path.join(ROOT, 'esm/modules')).filter(f => f.endsWith('.mjs'))
+    .filter(f => mod(f).includes('honghoang_entry'));
+  assert.deepEqual(defs, ['03-daily-core.mjs'], 'single honghoang chain owner');
 });
 
 test('attribution ring/wrapper/observer names owner or native_unknown', () => {
