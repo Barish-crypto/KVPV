@@ -365,8 +365,18 @@ function opsHealthSummary(ops) {
   }
   if (o.autoOptIn === false) issues.push('auto-update tắt (kill-switch)');
   if (o.spawnError) issues.push('spawn lỗi ' + String(o.spawnError).replace(/[\r\n]+/g, ' ').slice(0, 40));
+  // Snapshot freshness: the host rewrites ops-status every update cycle
+  // (~10s healthy). A pill/doctor verdict from a frozen snapshot must not
+  // say "ổn" while the host has stopped writing. Live 2027-01-01: dashboard
+  // showed ok while the machine was actually in a broken state.
+  if (Number.isFinite(o.at) && Number.isFinite(o.now)) {
+    if (o.at - o.now > 3600000) issues.push('snapshot ops từ tương lai — đồng hồ máy lệch');
+    else if (o.now - o.at > 600000) issues.push('snapshot ops cũ ' + Math.round((o.now - o.at) / 60000) + ' phút — host ngừng ghi?');
+  }
   if (issues.length) return { level: 'bad', line: issues.join(' · ') };
   const warns = [];
+  if (Number.isFinite(o.at) && Number.isFinite(o.now) && o.now - o.at > 120000)
+    warns.push('snapshot ops cũ ' + Math.round((o.now - o.at) / 60000) + ' phút');
   if (o.opsWriteFailures !== 0 && Number.isFinite(o.opsWriteFailures)) warns.push('ghi ops-status fail ' + Math.max(-1000, Math.min(1000, o.opsWriteFailures)) + ' lần');
   const pendingAt = o.pending ? Date.parse(o.pending.at || '') : NaN;
   if (Number.isFinite(pendingAt) && Number.isFinite(o.now) && pendingAt - o.now > 3600000) {
