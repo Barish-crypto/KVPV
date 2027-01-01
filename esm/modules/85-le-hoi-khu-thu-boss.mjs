@@ -45,7 +45,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,KEY='KVPV_LE_HOI_KHU_THU',prior=W[KEY],actor=String(W.__KVPV_OWN_ACTOR_ID??''),actorId=Number(actor);
 try{prior?.stop?.('reload');}catch(_){}
-const S={enabled:false,timer:null,pollMs:null,mapId:null,sceneType:null,casts:0,moves:0,lastMove:0,distance:null,reason:'stopped',error:'',sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
+const S={enabled:false,timer:null,pollMs:null,mapId:null,sceneType:null,casts:0,moves:0,lastMove:0,distance:null,reason:'stopped',error:'',moveStall:{at:0,x:0,y:0,retries:0,angle:0,best:Infinity,stops:0},sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const G={combat:null,wrapper:null,descriptor:null,chain:false};
 const own=__captureESMFunction((__esmLocal1=(()=>{if(!actor||W.__KVPV_UNIVERSAL_HALTED)return false;const id=W._Ba?._rJ?._O$?.ins?.actorId;return id===actor||String(id??'')===actor;})),"own");
 const map=__captureESMFunction((__esmLocal2=(()=>Number(W._C?._Mn?._Cn?.currentID))),"map");
@@ -86,16 +86,40 @@ function tick(){try{
  // Hand movement to the orbit so the character circles the ring while casting.
  const moveAttack=W.KVPV_MOVE_ATTACK;
  if((moveAttack?.statusLite?.()??moveAttack?.status?.())?.owner!==true)moveAttack?.owner?.(true,310);
- if(Math.abs(d-310)>5){
-  const orbit=moveAttack?.orbitActive?.()===true;
-  if(!orbit&&d>1&&now-S.lastMove>=800){
-   const mover=get(role,'_zet');
-   if(typeof mover?.moveTo==='function'&&mover.running?.()!==true){
-    const k=310/d;mover.moveTo(b.x+dx*k,b.y+dy*k);S.moves++;S.lastMove=now;
+  if(Math.abs(d-310)>5){
+   const orbit=moveAttack?.orbitActive?.()===true;
+   if(!orbit&&d>1&&now-S.lastMove>=800){
+    const mover=get(role,'_zet');
+    if(typeof mover?.moveTo==='function'){
+     // Owner-side stall watchdog (same failure 09-range-keeper310 self-heals on
+     // common scenes): a native path can stay running()===true on a blocked
+     // waypoint and the old running()!==true gate waited forever on this event
+     // map. No movement >=1200ms stops the path; two stalls at one spot
+     // alternate a 30-degree detour until the boss distance improves by 5.
+     if(d<S.moveStall.best-5){S.moveStall.best=d;S.moveStall.retries=0;S.moveStall.angle=0;}
+     if(mover.running?.()===true){
+      if(!S.moveStall.at){S.moveStall.at=now;S.moveStall.x=a.x;S.moveStall.y=a.y;}
+      else if(now-S.moveStall.at>=1200){
+       if(Math.hypot(a.x-S.moveStall.x,a.y-S.moveStall.y)<0.5){
+        try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}
+        S.moveStall.stops++;S.moveStall.retries++;
+        if(S.moveStall.retries>=2)S.moveStall.angle=(S.moveStall.retries%2?1:-1)*Math.PI/6;
+        S.reason='move_stall_stopped';
+       }
+       S.moveStall.at=now;S.moveStall.x=a.x;S.moveStall.y=a.y;
+      }
+     }else{
+      S.moveStall.at=0;
+      const ang=Number(S.moveStall.angle)||0;
+      let mx=dx,my=dy;
+      if(ang){const ca=Math.cos(ang),sa=Math.sin(ang);mx=dx*ca-dy*sa;my=dx*sa+dy*ca;}
+      const k=310/d;mover.moveTo(b.x+mx*k,b.y+my*k);S.moves++;S.lastMove=now;
+     }
+    }
    }
+   S.reason=orbit?'move_attack_orbit_owner':'moving_to_310';return;
   }
-  S.reason=orbit?'move_attack_orbit_owner':'moving_to_310';return;
- }
+  S.moveStall.at=0;S.moveStall.retries=0;S.moveStall.angle=0;
  if(combat?.isValidTarget?.()!==true||combat?.isValidRange?.()!==true){S.reason='native_range_invalid';return;}
  const selector=get(role,'_Eet');
  if(typeof selector?._f7t!=='function'||typeof combat?.combat!=='function'){S.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
@@ -117,7 +141,7 @@ __esmLocal14=stop;
 
 function start(){S.enabled=true;scheduleTick(16);S.reason=S.mapId===null?'requires_event_map_calibration':'started';return status();}
 
-function status(){return {enabled:S.enabled,calibratedMap:S.mapId,sceneType:S.sceneType,inside:inside(),skill:'skill_thuong_and_tuyet_hoc',goal:310,pollMs:16,casts:S.casts,moves:S.moves,distance:S.distance,reason:S.reason,error:S.error,filteredNon8001:0,nativeCooldown:false,allowKNB:false};}
+function status(){return {enabled:S.enabled,calibratedMap:S.mapId,sceneType:S.sceneType,inside:inside(),skill:'skill_thuong_and_tuyet_hoc',goal:310,pollMs:16,casts:S.casts,moves:S.moves,distance:S.distance,reason:S.reason,error:S.error,moveStallStops:S.moveStall.stops,moveStallAngleDeg:Math.round((S.moveStall.angle||0)*180/Math.PI),filteredNon8001:0,nativeCooldown:false,allowKNB:false};}
 __esmLocal15=status;
 
 W[KEY]=Object.freeze({calibrateHere,status,tick,start,stop});

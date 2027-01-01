@@ -1024,7 +1024,7 @@ __esmLocal56=setBossLevel;
   }
 __esmLocal57=basicCombatReady;
 
-  const B={guard:null,casts:0,moves:0,distance:null,reason:'waiting_boss',filtered:0,lastMove:0,lastMainTick:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
+  const B={guard:null,casts:0,moves:0,distance:null,reason:'waiting_boss',filtered:0,lastMove:0,lastMainTick:0,stall:{at:0,x:0,y:0,retries:0,angle:0,best:Infinity,stops:0},sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
   const component=__captureESMFunction((__esmLocal58=((role,key,ids)=>{const id=(ids||W._d?._Yct)?.[key];return id?role?.getComponent?.(id):null;})),"component");
   const posA={x:0,y:0},posB={x:0,y:0};
   const rolePos=__captureESMFunction((__esmLocal59=((r,out)=>{const p=r?.property?.get?.('position'),x=Number(p?.x),y=Number(p?.y);
@@ -1061,11 +1061,37 @@ __esmLocal61=installBasicGuard;
       const ma=W.KVPV_MOVE_ATTACK;
       if((ma?.statusLite?.()??ma?.status?.())?.owner!==true)ma?.owner?.(true,310);
       if(Math.abs(d-310)>5){
-        if(ma?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-B.lastMove>=800&&mover.running?.()!==true){mover.moveTo(b.x+dx*310/d,b.y+dy*310/d);B.moves++;B.lastMove=Date.now();}
+        if(ma?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-B.lastMove>=800){
+          // Owner-side stall watchdog (same failure 09-range-keeper310 self-heals):
+          // a native path can stay running()===true on a blocked waypoint, and the
+          // old running()!==true gate then waited forever on this non-common scene.
+          // No movement >=1200ms stops the path; two stalls at one spot alternate a
+          // 30-degree detour until the boss distance improves by 5.
+          if(d<B.stall.best-5){B.stall.best=d;B.stall.retries=0;B.stall.angle=0;}
+          if(mover.running?.()===true){
+            const now=Date.now();
+            if(!B.stall.at){B.stall.at=now;B.stall.x=a.x;B.stall.y=a.y;}
+            else if(now-B.stall.at>=1200){
+              if(Math.hypot(a.x-B.stall.x,a.y-B.stall.y)<0.5){
+                try{mover.stop?.();}catch(_){}
+                B.stall.stops++;B.stall.retries++;
+                if(B.stall.retries>=2)B.stall.angle=(B.stall.retries%2?1:-1)*Math.PI/6;
+                B.reason='boss_move_stall_stopped';
+              }
+              B.stall.at=now;B.stall.x=a.x;B.stall.y=a.y;
+            }
+          }else{
+            B.stall.at=0;
+            const ang=Number(B.stall.angle)||0;
+            let mx=dx,my=dy;
+            if(ang){const ca=Math.cos(ang),sa=Math.sin(ang);mx=dx*ca-dy*sa;my=dx*sa+dy*ca;}
+            mover.moveTo(b.x+mx*310/d,b.y+my*310/d);B.moves++;B.lastMove=Date.now();
+          }
+        }
         // Same dead time as 84-basic310-universal: the walk back to the ring
         // used to drop every cast. Keep casting while still farther than the
         // ring; the native range gate below decides whether it lands.
-        if(d<=310+5){B.reason=ma?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;}
+        if(d<=310+5){B.stall.at=0;B.stall.retries=0;B.stall.angle=0;B.reason=ma?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;}
       }
       if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){B.reason='native_range';return;}
       if(typeof selector?._f7t!=='function'){B.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
@@ -1187,7 +1213,7 @@ __esmLocal63=basicBossTick;
       lastError:S.lastError,
 
       allowKNB:false,
-      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[...(catalog?.basicIds??[]),...(catalog?.activeIds??[])],goal:310,pollMs:100,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered}
+      basicCombat:{enabled:true,active:S.bossCombatOcc!==null&&S.lease,skillIds:[...(catalog?.basicIds??[]),...(catalog?.activeIds??[])],goal:310,pollMs:100,casts:B.casts,moves:B.moves,distance:B.distance,reason:B.reason,filteredNon8001:B.filtered,moveStallStops:B.stall.stops,moveStallAngleDeg:Math.round((B.stall.angle||0)*180/Math.PI)}
 
     };
 
