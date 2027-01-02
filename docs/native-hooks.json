@@ -612,14 +612,13 @@
     },
     {
       "path": "_Ba._Xo._Ko",
-      "refs": 23,
+      "refs": 22,
       "files": [
         "00-native-adapter.mjs",
         "01-red-dot-module.mjs",
         "03-daily-core.mjs",
         "04-engine.mjs",
         "28-appearance-auto.mjs",
-        "34-fabao-treasure.mjs",
         "40-soul-stone-fast.mjs",
         "44-red-navigator.mjs",
         "87-crossserver-achievements.mjs",

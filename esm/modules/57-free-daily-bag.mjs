@@ -57,7 +57,7 @@ export function initialize(){
 
  const logicDay=__captureESMFunction((()=>W.KVPV_DAILY_CLOCK?.key?.()||new Date(Date.now()+2*3600000).toISOString().slice(0,10)),"logicDay");
 
- let targetIds=null;
+ let targetIds=null,targetScanAt=0;
 
  const norm=__captureESMFunction((__esmLocal4=(s=>String(s??'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase())),"norm");
 
@@ -65,7 +65,8 @@ export function initialize(){
 
   if(!table)return out;
 
-  if(targetIds===null){const rows=Object.values(table).slice(0,20000);if(!rows.length)return out;
+  // Never latch an empty scan: item config may load after the shop table.
+  if(!targetIds?.length&&Date.now()-targetScanAt>=60000){targetScanAt=Date.now();const rows=Object.values(table).slice(0,20000);if(!rows.length)return out;
 
    targetIds=rows.filter(__captureESMFunction((__esmLocal6=(r=>{if(!Array.isArray(r))return false;const n=norm(W._ft?._mY?.ins?.getItemCfgById?.(r[1])?.[1]);return /tui\s*phuc\s*m[ae]nh/.test(n)&&n.includes('tuyet');})),"")).map(__captureESMFunction((__esmLocal7=(r=>r[0])),""));}
 

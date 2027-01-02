@@ -263,7 +263,9 @@ __esmLocal20=signature;
 
     const d=selected.draw,panelId=catalog.get(type).panel,u=ui(),p=u?.getPanelById?.(panelId);
 
-    return {...d,ready:d.ready&&u?.isOpened?.(panelId)===true&&p?._Qh===type&&!!p.parent&&p.visible!==false,kind:'draw',signature:JSON.stringify([type,d.key,d.cost,d.count,d.free])};
+    // Free daily draw (red 261) is owned by 01-red-dot-module; never
+    // dispatch it here, only key draws once isFirst has cleared.
+    return {...d,ready:d.ready&&!d.free&&u?.isOpened?.(panelId)===true&&p?._Qh===type&&!!p.parent&&p.visible!==false,kind:'draw',signature:JSON.stringify([type,d.key,d.cost,d.count,d.free])};
 
   }
 __esmLocal22=probe;
@@ -309,11 +311,12 @@ __esmLocal23=run;
 
 /* ---- [4] sync / hasWork / stop ---- */
   function sync(){try{if(!S.enabled)return;if(!owned()){stop();return;}observe();if(S.pending)return;
-    if(__getKVPV8()?.isActive?.(261)!==true&&W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(261)!==true){S.reason='waiting_treasure_red_dot';return;}
-
+    // Do not gate on red 261: it clears when the core claims the free
+    // draw, which used to strand key draws and warehouse withdrawal.
     const selected=next();
 
     if(!selected){S.reason='no_authorized_free_or_key_work';if(S.ownedPanel&&panel()){ui().close?.(114);S.ownedPanel=false;}return;}
+    if(selected.kind==='draw'&&selected.draw.free){S.reason='waiting_free_treasure_red_dot_core';return;}
 
     if(blocked()){S.reason='waiting_idle_or_popup';return;}
 
