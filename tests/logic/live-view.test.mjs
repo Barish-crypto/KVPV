@@ -116,7 +116,8 @@ test('capture pacing: off/paused/hidden/busy/throttled never capture', () => {
   assert.equal(lv.normalizeIntervalMs(500), 500);
   assert.equal(lv.normalizeIntervalMs(123), 1000);
   assert.equal(lv.normalizeIntervalMs(undefined), 1000);
-  assert.deepEqual(lv.screenshotParams(), { format: 'jpeg', quality: 55, fromSurface: true, captureBeyondViewport: false });
+  assert.deepEqual(lv.screenshotParams(), { format: 'jpeg', quality: 70, fromSurface: true, captureBeyondViewport: false },
+    'default medium quality is sharper than the old fixed 55');
 });
 
 // Fake CDP socket: answers enable/capture, can emit console events,
@@ -126,6 +127,7 @@ class FakeWs {
     this.url = url;
     this.handlers = {};
     this.sent = [];
+    this.sentParams = [];
     FakeWs.instances.push(this);
     queueMicrotask(() => this.emit('open', {}));
   }
@@ -134,6 +136,7 @@ class FakeWs {
   send(raw) {
     const msg = JSON.parse(raw);
     this.sent.push(msg.method);
+    this.sentParams.push(msg.params || {});
     queueMicrotask(() => {
       const result = msg.method === 'Page.captureScreenshot'
         ? { data: Buffer.from('jpeg-bytes').toString('base64') }
@@ -258,6 +261,8 @@ test('endpoint guard: /api/liveview needs token+origin like dashboard v2', async
       'x-kvpv-token': monitor.guard.token, origin: 'http://evil.example',
     });
     assert.equal(badOrigin.status, 403);
+    const debugNoToken = await request({ action: 'debug' });
+    assert.equal(debugNoToken.status, 403, 'debug package keeps the same guard');
     const badAction = await request({ action: 'click' }, { 'x-kvpv-token': monitor.guard.token });
     assert.equal(badAction.status, 400);
     assert.match(badAction.json.error, /không hợp lệ/);
@@ -273,6 +278,7 @@ test('UI panel is off by default, view-only, hidden tab stops capture', () => {
   for (const marker of [
     'Live View — màn hình game + console (chỉ xem)', 'Bật Live View', 'Tạm dừng chụp',
     'lvLvlLog', 'lvLvlWarn', 'lvLvlError', 'lvKeyword', 'lvAutoScroll', 'Xóa log',
+    'Gói debug cho Muse', 'Copy tóm tắt', 'hiện log game', 'lvQualitySel', 'Chất lượng ảnh',
     'chỉ xem', 'không gửi click/phím/lệnh vào game',
   ]) assert.ok(monitorSrc.includes(marker), marker);
   assert.match(monitorSrc, /const lv=\{on:false/);
@@ -280,4 +286,125 @@ test('UI panel is off by default, view-only, hidden tab stops capture', () => {
   assert.match(monitorSrc, /slice\(-500\)/);
   // No control path may sneak into the live-view module.
   assert.doesNotMatch(liveSrc, /Input\.|Runtime\.evaluate|dispatchMouse|dispatchKey/);
+});
+
+// Fixture from Rivera's live screenshot: analytics JSON with raw
+// account/device/distinct ids drowning the KVPV line.
+const ANALYTICS_LINE = '{"#time":"2027-01-02 16:56:34.166","#distinct_id":"1a2d588e2edd9c-008077938d6b4d8-26071051-2073600-1a2d588e2eee66","#account_id":"179027593749874617848538","#event_name":"ta_page_hide","properties":{"#device_id":"1a2d588e2edd9c-008077938d6b4d8-26071051-2073600-1a2d588e2eee66","#lib_version":"2.5.0"}}';
+
+test('analytics noise hidden by default, ids redacted, KVPV/error never hidden', () => {
+  const noise = lv.consoleEventToEntry('Runtime.consoleAPICalled', {
+    type: 'log', args: [{ type: 'string', value: ANALYTICS_LINE }],
+  }, 5000);
+  assert.equal(noise.noise, true);
+  assert.doesNotMatch(noise.text, /179027593749874617848538|1a2d588e2edd9c|1a2d588e2eee66/);
+  assert.match(noise.text, /ta_page_hide/, 'event name stays as debug context');
+
+  const kvpv = lv.consoleEventToEntry('Runtime.consoleAPICalled', {
+    type: 'log', args: [{ type: 'string', value: '[KVPV ATTR] panel1.close native_unknown no_matching_close 45' }],
+  }, 5001);
+  assert.equal(kvpv.noise, undefined);
+  const err = lv.consoleEventToEntry('Runtime.consoleAPICalled', {
+    type: 'error', args: [{ type: 'string', value: '#event_name ta_page_hide boom' }],
+  }, 5002);
+  assert.equal(err.noise, undefined, 'error level is never noise');
+  const kvpvAnalytics = lv.consoleEventToEntry('Runtime.consoleAPICalled', {
+    type: 'log', args: [{ type: 'string', value: '[KVPV] saw #event_name ta_page_hide' }],
+  }, 5003);
+  assert.equal(kvpvAnalytics.noise, undefined, 'KVPV lines are never noise');
+
+  const entries = [noise, kvpv, err];
+  assert.deepEqual(lv.filterEntries(entries, {}).map(e => e.level), ['log', 'error']);
+  assert.equal(lv.filterEntries(entries, { showGame: true }).length, 3);
+  // Bare UUIDs and long *_id numbers redact even outside analytics JSON.
+  assert.doesNotMatch(
+    lv.redactLogText('user_id=123456789012 id 123e4567-e89b-12d3-a456-426614174000 keep rp63'),
+    /123456789012|123e4567/);
+  assert.match(lv.redactLogText('keep rp63'), /rp63/);
+});
+
+test('quality tiers: default medium, fast+large frame steps down', () => {
+  assert.equal(lv.normalizeQuality('high'), 'high');
+  assert.equal(lv.normalizeQuality('bogus'), 'medium');
+  assert.equal(lv.screenshotParams('low').quality, 45);
+  assert.equal(lv.screenshotParams('high', 1000, 2_000_000).quality, 85, 'slow cadence keeps sharp');
+  assert.deepEqual(lv.effectiveQuality('high', 500, 700_000),
+    { quality: 'medium', jpegQuality: 70, downgraded: true });
+  assert.deepEqual(lv.effectiveQuality('high', 500, 1_300_000),
+    { quality: 'low', jpegQuality: 45, downgraded: true });
+  assert.equal(lv.effectiveQuality('medium', 500, 100_000).downgraded, false);
+});
+
+test('debug package: screenshot+console+trace+incidents+build, no raw ids/token', () => {
+  const status = {
+    at: 1700000000000, ok: true, latestBuildId: '525199224aa6',
+    ops: { commit: 'de900b3abc12', diskBuild: '525199224aa6' },
+    rows: [{
+      actor: '12345', loaded: true, buildId: '525199224aa6',
+      scheduler: { enabled: true, tickP95Ms: 0.1, deferred: 2, overBudget: 0 },
+      modules: [
+        { g: 'KVPV_A', k: 'Module A', r: 'hồ sơ BẬT, chưa chạy' },
+        { g: 'KVPV_B', k: 'Module B', r: 'hồ sơ BẬT, chưa chạy' },
+      ],
+      account_id: '179027593749874617848538',
+    }],
+  };
+  const shot = Buffer.from('jpeg-bytes-'.repeat(600)).toString('base64');
+  const snapshot = {
+    connected: true, tabTitle: 'Kiếm Vũ Phong Vân', error: '', frameAgeMs: 120,
+    frame: { data: shot, at: 1700000000000, bytes: 6600, quality: 'debug', jpegQuality: 80 },
+    entries: [
+      { at: 1, level: 'log', source: 'console', noise: true, text: ANALYTICS_LINE },
+      { at: 2, level: 'log', source: 'console', text: '[KVPV ATTR] panel1.close native_unknown token=leakme' },
+      { at: 3, level: 'error', source: 'exception', text: 'TypeError: boom' },
+    ],
+  };
+  const out = monitor.buildDebugPackage(status, snapshot, { actor: '12345', at: 1700000000000 });
+  assert.equal(out.ok, true);
+  assert.match(out.filename, /^kvpv-debug-\d{8}-\d{6}\.json$/);
+  const pkg = out.package;
+  assert.equal(pkg.kind, 'kvpv-debug-package');
+  assert.equal(pkg.screenshot.dataBase64, shot, 'screenshot attached after redaction, never truncated');
+  assert.equal(pkg.screenshot.jpegQuality, 80);
+  assert.equal(pkg.console.total, 3);
+  assert.equal(pkg.console.noise, 1);
+  assert.ok(pkg.trace, 'module trace included');
+  assert.equal(pkg.build.commit, 'de900b3abc12');
+  assert.equal(pkg.scheduler['12345'].tickP95Ms, 0.1);
+  const grouped = pkg.incidents.find(i => i.reason === 'module_not_running');
+  assert.equal(grouped.count, 2);
+  assert.deepEqual(grouped.modules, ['Module A', 'Module B']);
+  assert.match(out.summary, /Sự cố: 2 \(1 nhóm\)/);
+  assert.match(out.summary, /panel1\.close/);
+  assert.doesNotMatch(out.summary, /ta_page_hide/, 'summary excludes analytics noise');
+  const whole = JSON.stringify(pkg);
+  assert.doesNotMatch(whole, /179027593749874617848538|1a2d588e2edd9c|leakme/);
+});
+
+test('fake CDP debug frame captures at q80, summary needs no capture', async () => {
+  FakeWs.instances = [];
+  const view = lv.createLiveView({
+    listTabs: async () => [{ id: 'AAA', title: 'Game A', wsUrl: 'ws://127.0.0.1:9222/devtools/page/AAA' }],
+    WebSocketImpl: FakeWs,
+    now: () => 200000,
+  });
+  await view.start('AAA');
+  const sock = FakeWs.instances[0];
+  sock.pushEvent('Runtime.consoleAPICalled', { type: 'log', args: [{ type: 'string', value: ANALYTICS_LINE }] });
+  sock.pushEvent('Runtime.consoleAPICalled', { type: 'log', args: [{ type: 'string', value: '[KVPV] stuck reason=x' }] });
+  const dbg = await view.captureDebugFrame();
+  assert.equal(dbg.captured, true);
+  assert.equal(dbg.jpegQuality, 80);
+  const captureParams = sock.sentParams[sock.sent.lastIndexOf('Page.captureScreenshot')];
+  assert.equal(captureParams.quality, 80);
+  const snap = view.debugSnapshot();
+  assert.equal(snap.entries.length, 2);
+  assert.equal(snap.entries[0].noise, true);
+  assert.equal(snap.frame.quality, 'debug');
+  const summary = lv.debugSummaryText({ at: 200000, tabTitle: 'Game A', incidents: [], entries: snap.entries });
+  assert.match(summary, /\[KVPV\] stuck/);
+  assert.doesNotMatch(summary, /ta_page_hide|1790275937/);
+  assert.ok(sock.sent.every(m => ['Runtime.enable', 'Log.enable', 'Page.enable', 'Page.captureScreenshot'].includes(m)),
+    'debug path stays view-only');
+  view.stop();
 });

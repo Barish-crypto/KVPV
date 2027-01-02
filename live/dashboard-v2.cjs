@@ -13,8 +13,8 @@
  *     canToggle, pinned, tier, file, noTouch, alwaysOn, manualOff,
  *     internal }] }
  *   scheduler (monitor-normalized): { enabled, tickP50Ms, tickP95Ms,
- *     deferred, coalescedSkips, overBudget, bands } — note it carries NO
- *     budgetMs/queueDepth; those exist only on the raw
+ *     deferred, queueDepth, coalescedSkips, overBudget, bands } — note it
+ *     carries NO budgetMs; that exists only on the raw
  *     KVPV_V1.timers.status().scheduler (runtime-v1.js schedulerStatus:
  *     budgetMs, effectiveBudgetMs, windowMs, pumpDelayMs, maxDeferMs,
  *     deferred, agedRuns, overBudget, stretchedSkips, admitted,
@@ -281,7 +281,11 @@ function reasonVi(reason) {
 /* ---------------- incidents ---------------- */
 
 const SEVERITY_RANK = { critical: 0, warn: 1, info: 2 };
-function buildIncidents(status) {
+// opts.overBudgetPrev: {actor: count} baseline from the previous poll.
+// overBudget is cumulative since tab load, so with a baseline only a
+// recent increase is an incident; without one (standalone trace/report)
+// the cumulative total is reported as-is.
+function buildIncidents(status, opts) {
   const out = [];
   const push = (severity, actor, module, reason, detail, sinceMs, moduleName) => {
     if (out.length >= 200) return;
@@ -323,7 +327,10 @@ function buildIncidents(status) {
       } else if (sch) {
         if (safeGet(sch, 'enabled') === false) push('warn', actor, null, 'scheduler_off', null);
         const over = num(safeGet(sch, 'overBudget'));
-        if (over !== null && over > 0) push('warn', actor, null, 'scheduler_over_budget', 'overBudget=' + over);
+        const prevMap = opts && isObj(opts.overBudgetPrev) ? opts.overBudgetPrev : null;
+        if (over !== null && over > 0 && !prevMap) push('warn', actor, null, 'scheduler_over_budget', 'overBudget=' + over);
+        else if (over !== null && prevMap && actor !== null && num(prevMap[actor]) !== null && over > num(prevMap[actor]))
+          push('warn', actor, null, 'scheduler_over_budget', '+' + (over - num(prevMap[actor])) + ' gần đây (tổng ' + over + ')');
         const p95 = tickP95Of(sch);
         if (p95 !== null && p95 > 33) push('warn', actor, null, 'tick_p95_high', 'p95=' + p95 + 'ms');
       }
@@ -448,7 +455,7 @@ function healthSample(status, ts) {
     if (drift !== null) driftMs = driftMs === null ? drift : Math.max(driftMs, drift);
   }
   // Worst tick/drift across actors; queue/deferred summed. Absent stays null
-  // (monitor-normalized scheduler has no queueDepth, so it stays null there).
+  // (older tabs without queueDepth stay null, never deferred).
   return {
     ts: num(ts) ?? num(isObj(status) ? safeGet(status, 'at') : null) ?? Date.now(),
     tickP95, driftMs, queueDepth, deferred,
@@ -763,11 +770,11 @@ function validateAlertConfig(cfg) {
   return { ok: true, errors: [], config };
 }
 
-function alertCenter(status, config) {
+function alertCenter(status, config, opts) {
   const validation = validateAlertConfig(config);
   const cfg = validation.ok ? validation.config : { channel: 'none', enabled: false };
   const minRank = SEVERITY_RANK[cfg.minSeverity] ?? SEVERITY_RANK.warn;
-  const alerts = buildIncidents(status)
+  const alerts = buildIncidents(status, opts)
     .filter(i => SEVERITY_RANK[i.severity] <= minRank)
     .map(i => ({
       severity: i.severity, actor: i.actor, module: i.module,
@@ -979,7 +986,7 @@ function buildTraceBundle(status, opts) {
 
 /* ---------------- daily report ---------------- */
 
-function dailyReport(status) {
+function dailyReport(status, opts) {
   const rows = rowsOf(status);
   const scheduler = {};
   for (const row of rows) {
@@ -1001,7 +1008,7 @@ function dailyReport(status) {
       dailyJob: str(safeGet(row, 'dailyJob'), 120),
       redDotPending: str(safeGet(row, 'redDotPending'), 200),
     })),
-    incidents: buildIncidents(status),
+    incidents: buildIncidents(status, opts),
     scheduler: rows.length ? scheduler : null,
     health: healthSample(status),
     redDot: redDotCenter(status),

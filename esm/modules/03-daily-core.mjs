@@ -4430,17 +4430,16 @@ __esmLocal227=tuyetHocStatus;
   }
   function releaseStaleJob(){
     if(!job)return;
-    const vnHour=Number(vnTime()?.hour);
+    // Daily runs 24/24 (Rivera 2027-01-02): no 05-17h window release.
+    // Timed jobs still release when their slot+grace passes.
     if(staleTimedJob(job,now()))finish(false,'job timed quá slot + ân hạn, tự nhả');
-    else if(!TIMED_JOB_TYPES.includes(job.type)&&!BOSS_JOB_TYPES.includes(job.type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
-      finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
   }
   const TIMED_SLOTS={tientuyen:[[720,745],[1290,1320]],lanhdia:[[750,765]],daotri:[[1140,1170]],vinhdu:[[1185,1200]],tula:[[1230,1245]],dinhcao:[[1260,1290]],honghoang:[[690,720],[1245,1260]]};
   const TIMED_JOB_TYPES=['tientuyen','lanhdia','daotri','vinhdu','tula','dinhcao','honghoang'];
   const BOSS_JOB_TYPES=['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'];
   function begin(type, step, target={}) {
-    const vnHour=Number(vnTime()?.hour);
-    if(!TIMED_JOB_TYPES.includes(type)&&!BOSS_JOB_TYPES.includes(type)&&Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))return false;
+    // Daily 24/24 (Rivera 2027-01-02): untimed jobs may begin at any hour.
+    // Event priority still preempts via dispatch holds / evening yield.
     if(TIMED_SLOTS[type]){const c=vnClock(),minute=c.h*60+c.min+c.sec/60;if(TIMED_SLOTS[type].some(([a,b])=>minute>=a&&minute<b&&b-minute<2))return false;}
     job = {type, step, target, at:now(), started:now(), deadAt:0};
     window.KVPV?.core?.scene?.acquire?.('daily',type);
@@ -4512,9 +4511,7 @@ __esmLocal233=enter;
     // universally halted (03 previously relied on init-time checks only).
     if(!actor||actor!==String(W._Ba?._rJ?._O$?.ins?.actorId??'')||W.__KVPV_UNIVERSAL_HALTED)
       return {handled:false,reason:'actor_or_halt_gate'};
-    const vnHour=Number(vnTime()?.hour);
-    if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17))
-      return {handled:false,reason:'night_pause_untimed_daily'};
+    // Daily 24/24: red-dot boss/daily dispatch is not hour-gated.
     id=Number(id);
     if((id!==36&&id!==37&&id!==44&&id!==377)||!red(id))return {handled:false,reason:'red_dot_inactive'};
     if(now()<redDotNextAt[id])return {handled:false,reason:'red_dot_dispatch_cooldown',nextAt:redDotNextAt[id]};
@@ -5328,20 +5325,9 @@ __esmLocal267=updateFishTimer;
   /* ---- Vòng lặp chính ---- */
   function tick() {
     if (!timer) return;
-    const vnHour=Number(vnTime()?.hour);
-    if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){
-      if(job&&!TIMED_JOB_TYPES.includes(job.type)&&!BOSS_JOB_TYPES.includes(job.type)){
-        finish(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng');
-      }
-      // Untimed daily stays 05-17h, but timed evening events (Tu La 20:30,
-      // Hong Hoang 20:45, Thien The hold 21:00) must not depend solely on
-      // the red-dot loop calling redDotTick.
-      if(!job){
-        try{if(dispatchFixedWindowV102(now(),vnTime()))return;}catch(e){diagWarn('evening-timed','[LICH KVPV] Loi event toi:',e);}
-        try{if(dispatchBoss(now()))return;}catch(e){diagWarn('evening-boss','[BOSS] Loi vao boss toi:',e);}
-        window.KVPV?.core?.scene?.release?.('daily',job?.type||'night-pause');return;
-      }
-    }
+    // Daily 24/24 (Rivera 2027-01-02): no night window. Timed evening
+    // events and untimed daily share this tick; dispatch() still yields
+    // to fixed-window events and the event-priority hold first.
     if(__getKVPV7()?.ownsProgression?.()){
       // The red-dot main loop owns progression and calls redDotTick for any handoff job.
       return;
@@ -5476,8 +5462,7 @@ __esmLocal271=reset;
       const untimed=(id,label,enabled,classify)=>{
         if(seen.has(id))return;
         if(!enabled){add(id,label,'excluded','config_off_policy');return;}
-        const vnHour=Number(vnTime()?.hour);
-        if(Number.isFinite(vnHour)&&(vnHour<5||vnHour>=17)){add(id,label,'deferred','night_pause_untimed_daily',at+((300-minute+1440)%1440)*60000);return;}
+        // Daily 24/24: untimed work is actionable at any hour.
         try{classify();}catch(e){add(id,label,'unknown','remaining_read_error');}
       };
       const waitingOpen=(id,label,w)=>

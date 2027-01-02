@@ -13,12 +13,12 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test('evening timed dispatch runs in daily tick >=17h, untimed stays blocked', () => {
+test('evening timed dispatch runs in daily tick, untimed daily 24/24', () => {
   const s = read('esm/modules/03-daily-core.mjs');
-  assert.match(s, /vnHour>=17[\s\S]{0,600}dispatchFixedWindowV102\(now\(\),vnTime\(\)\)/);
-  assert.match(s, /vnHour<5\|\|vnHour>=17[\s\S]{0,500}finish\(false,'ngoài cửa sổ 05-17h/);
+  assert.doesNotMatch(s, /night_pause_untimed_daily/);
+  assert.match(s, /dispatchFixedWindowV102\(t,c\)/);
   // 04-engine removed entirely; 03 is the single evening-dispatch owner.
-  assert.ok(s.includes('evening-timed'), '03 owns evening dispatch');
+  assert.ok(s.includes('dispatchFixedWindowV102'), '03 owns evening dispatch');
   assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
   assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
 });

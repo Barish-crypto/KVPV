@@ -121,13 +121,13 @@ test('normalizeScheduler + schedulerPill: missing is "chưa có", never zero', (
     perf: { probeDrift: 12 },
   });
   assert.match(full.text, /p95 18ms/);
-  assert.match(full.text, /hoãn 2/);
+  assert.match(full.text, /tổng hoãn 2/);
   assert.match(full.text, /gộp 7/);
   assert.match(full.title, /bands/);
   const off = monitor.schedulerPill({ scheduler: { enabled: false } });
   assert.match(off.text, /Lập lịch: TẮT/);
   const bad = monitor.normalizeScheduler({ enabled: 'yes', tickP95Ms: -1, deferred: 'x', bands: [1, 2, 3, 4, 5, 6, 7, 8, 9] });
-  assert.deepEqual(bad, { enabled: null, tickP50Ms: null, tickP95Ms: null, deferred: null, coalescedSkips: null, overBudget: null, bands: [1, 2, 3, 4, 5, 6, 7, 8] });
+  assert.deepEqual(bad, { enabled: null, tickP50Ms: null, tickP95Ms: null, deferred: null, queueDepth: null, coalescedSkips: null, overBudget: null, bands: [1, 2, 3, 4, 5, 6, 7, 8] });
 });
 
 test('EVAL_EXPR: build object id, scheduler, drift null, daily/cast-stall ON', () => {
