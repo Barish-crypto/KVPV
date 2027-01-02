@@ -76,9 +76,19 @@ export function initialize(){
     return {allow:true,decision:'clear',reason:String(g?.reason||'quest_first_clear'),
       blocking:g?.blocking??null,deferred:g?.deferred??null,excluded:g?.excluded??null};
   }
+  // A dead boss can stay in the monsters collection (and stay selected)
+  // after the kill. Counting it as alive kept maintainStageAuto re-arming
+  // native auto and blocked the complete+empty clear / frozen exit, so
+  // the actor stayed in cast state after the boss died (Rivera live:
+  // "đánh xong boss thiên quan thì bị kẹt cast"). Only proven-dead
+  // entities (hp<=0 or isValid===false) are excluded; an unreadable hp
+  // still counts as alive so a live wave is never abandoned on a flaky read.
+  function monsterAlive(m){if(!m||typeof m!=='object')return true;if(m.isValid===false)return false;
+    const hp=m.property?.get?.('hp');return !(Array.isArray(hp)&&hp[0]!==null&&hp[0]!==''&&Number(hp[0])<=0);}
   function liveMonsters(){
-    const mo=W._Ba?._$a?._yo?.ins?.monsters;
-    return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+    const mo=W._Ba?._$a?._yo?.ins?.monsters;if(!mo)return 0;
+    const list=Array.isArray(mo)?mo:Object.values(mo);
+    let n=0;for(const m of list)if(monsterAlive(m))n++;return n;
   }
   function clearStageAuto(reason){
     const {m}=stageWave();
@@ -243,8 +253,8 @@ export function initialize(){
     // the level. Measured on the clone account: map 2996, ware 3/3, 0 monsters,
     // isInMission true, `auto` true, both `stageGate` (`native_auto_on`) and the
     // exit (`model.auto===true`) refusing for minutes.
-    const stage=W._Ba?._$a?._yo?.ins,monsters=stage?.monsters;
-    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    const stage=W._Ba?._$a?._yo?.ins;
+    const alive=liveMonsters();
     const stageComplete=Number.isFinite(needed)&&needed>0&&Number(wave)>=Number(needed);
     if(!entry&&stage?.isInMission===true&&alive===0)return deny(stageComplete?'stage_complete_empty':'waiting_stage_spawn');
     // Live wave with no proven TQ boss: waiting for a spawn is the only safe
@@ -427,8 +437,7 @@ export function initialize(){
     const idleBlock=tuVuotIdleYield();
     if(idleBlock){autoVuot.lastReason=idleBlock===true?'evening_event_yield':idleBlock;return true;}
     const {m,wave,needed}=stageWave();if(!m)return false;
-    const monsters=W._Ba?._$a?._yo?.ins?.monsters;
-    const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+    const alive=liveMonsters();
     const stallUser=W._Ba?._rJ?._O$?.ins;
     if(tqStallWatch(scope,m,alive,stallUser))return true;
     // Live 2026-12-23 14:47 VN Abigail asleep, TQ standing frozen: hard
@@ -1411,8 +1420,7 @@ export function initialize(){
          Date.now()-questFirstExitAt>=15000){
         // A live wave is still a fight worth finishing; only exit when the
         // scene is empty (or the caller is truly idle).
-        const mo=W._Ba?._$a?._yo?.ins?.monsters;
-        const aliveNow=mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
+        const aliveNow=liveMonsters();
         if(aliveNow>0){autoVuot.lastReason='quest_first_defer_live_wave';return;}
         questFirstExitAt=Date.now();
         const exit=W.KVPV_SCENE_ENTRY_GUARD?.exit?.('quest_first_defer');
@@ -1556,10 +1564,6 @@ export function initialize(){
       // exit there throws away a stage that was being cleared. Only an EMPTY
       // instance is a missing stage; a populated one is left to 08 and the
       // native auto flag already set on it.
-      const liveMonsters=()=>{
-        const mo=W._Ba?._$a?._yo?.ins?.monsters;
-        return mo?(Array.isArray(mo)?mo.length:Object.keys(mo).length):0;
-      };
       if(liveMonsters()>0){
         autoVuot.lastReason='live_wave_no_mission_flag';
         return;
@@ -1659,8 +1663,7 @@ export function initialize(){
     // merely between waves still has its monsters and is left alone.
     {
       const {m:sm,wave:sw,needed:sn}=stageWave();
-      const smon=W._Ba?._$a?._yo?.ins?.monsters;
-      const salive=smon?(Array.isArray(smon)?smon.length:Object.keys(smon).length):0;
+      const salive=liveMonsters();
       const complete=Number.isFinite(sn)&&sn>0&&Number(sw)>=Number(sn);
       const noProof=!tqBossProof(scope)&&!autoVuot.entryArmed;
       const stageId=[String(scope?.current??''),String(sm?.curLv??''),String(sw)].join('/');
@@ -1898,9 +1901,7 @@ export function initialize(){
       // Additional re-arm trigger: stuck in empty TQ stage (stageComplete, no monsters)
       // This handles the case where frozenStageExit couldn't run because model.auto was true
       const model=W._Ba?._Co?._Mo?.ins;
-      const stage=W._Ba?._$a?._yo?.ins;
-      const monsters=stage?.monsters;
-      const alive=monsters?(Array.isArray(monsters)?monsters.length:Object.keys(monsters).length):0;
+      const alive=liveMonsters();
       const needed=Number(W._ft?._h$?.ins?.getCfgByLv?.(model?.curLv)?.[2]);
       const ware=Number(model?.curWare);
       const stageComplete=alive===0&&Number.isFinite(needed)&&needed>0&&Number.isFinite(ware)&&ware>=needed;

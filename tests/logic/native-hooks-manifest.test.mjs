@@ -9,10 +9,10 @@ const manifest = JSON.parse(readFileSync(new URL('../../docs/native-hooks.json',
 // manifest is regenerated and this pin is updated with it.
 const CURRENT = {
   distinctNativePaths: 334,
-  totalRefs: 2447,
+  totalRefs: 2442,
   topHookRefs: {
     "_Ba._rJ._O$": 260,
-    "_Ba._$a._yo": 152,
+    "_Ba._$a._yo": 147,
     "_Ba._$a": 105,
     "_C._Mn._Cn": 101,
     "_Ba._Ic._aQ": 64,

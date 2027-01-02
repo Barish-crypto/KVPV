@@ -175,16 +175,24 @@ test('MOVE-RUNNING-GUARD-STATIC', 'REAL-SOURCE', 'movement senders block a secon
     '08 radial/centre waypoints are serialized');
 
   const basic = src('esm/modules/84-basic310-universal.mjs');
-  assert.match(basic, /W\.KVPV_MOVE_ATTACK\?\.orbitActive\?\.\(\)!==true&&typeof mover\?\.moveTo==='function'&&Date\.now\(\)-S\.lastMoveAt>=\d+&&mover\.running\?\.\(\)!==true/,
-    '84 does not moveTo while native movement is running');
+  // Ordinary path still serializes on orbit + 3000ms throttle + running();
+  // the bounded stallEscape (>=1200ms still off-ring, sampled outside the
+  // orbit gate the controller itself leases) stops a wedged path first.
+  assert.match(basic, /stallEscape\|\|\(W\.KVPV_MOVE_ATTACK\?\.orbitActive\?\.\(\)!==true&&Date\.now\(\)-S\.lastMoveAt>=\d+&&mover\.running\?\.\(\)!==true\)/,
+    '84 ordinary move gate: orbit + throttle + running()');
+  assert.match(basic, /stallNow-S\.moveStall\.at>=1200[\s\S]*?if\(stallEscape&&mover\.running\?\.\(\)===true\)\{try\{mover\.stop\?\.\(\);[\s\S]*?mover\.moveTo\(x,y\)/,
+    '84 stall escape stops wedged path before moveTo');
 
   const beast = src('esm/modules/23-beast-island.mjs');
-  // 23 moveTo lives only in the running()!==true branch; while a native
-  // path runs it only arms the >=1200ms stall watchdog (stop, no moveTo).
-  assert.match(beast, /orbitActive\?\.\(\)!==true&&typeof mover\?\.moveTo==='function'&&Date\.now\(\)-B\.lastMove>=800/,
-    '23 move gate: orbit + 800ms throttle');
-  assert.match(beast, /if\(mover\.running\?\.\(\)===true\)\{[\s\S]*?now-B\.stall\.at>=1200[\s\S]*?mover\.stop\?\.\(\);[\s\S]*?\}else\{[\s\S]*?mover\.moveTo\(b\.x\+mx\*310\/d/,
-    '23 does not moveTo while native movement is running');
+  // Ordinary path still serializes on orbit + 800ms throttle; the >=1200ms
+  // stall sample runs outside the orbit gate (23 leases the orbit itself,
+  // so the old gate made watchdog + moveTo dead code) and the escape stops
+  // a wedged path before re-issuing. A running path with a moving actor
+  // is never interrupted.
+  assert.match(beast, /stallEscape\|\|\(ma\?\.orbitActive\?\.\(\)!==true&&Date\.now\(\)-B\.lastMove>=800\)/,
+    '23 move gate: escape or orbit + 800ms throttle');
+  assert.match(beast, /stallNow-B\.stall\.at>=1200[\s\S]*?if\(mover\.running\?\.\(\)===true&&!stallEscape\)\{[\s\S]*?\}else\{[\s\S]*?mover\.stop\?\.\(\);[\s\S]*?mover\.moveTo\(b\.x\+mx\*310,/,
+    '23 escape stops wedged path before moveTo, live path untouched');
 
   const speedOnly71 = src('esm/modules/71-kiem-khieu-basic.mjs');
   const speedOnlyCombat = src('esm/modules/09-combat-engine.mjs');
