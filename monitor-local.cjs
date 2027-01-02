@@ -10,7 +10,7 @@ if (!Number.isInteger(CDP_PORT) || CDP_PORT < 1 || CDP_PORT > 65535) throw new E
 const { createLocalGuard } = require('./live/local-http-guard.cjs');
 const { gameURL } = require('./live/core.cjs');
 const guard = createLocalGuard();
-const { createLiveView, normalizeIntervalMs: normalizeLiveIntervalMs } = require('./live/live-view.cjs');
+const { createLiveView, normalizeIntervalMs: normalizeLiveIntervalMs, normalizeQuality: normalizeLiveQuality, redactLogText, debugSummaryText } = require('./live/live-view.cjs');
 
 // Dashboard v2 (Cụm A: live/dashboard-v2.cjs) is optional at runtime: when it
 // has not landed yet (or throws on load) every v2 panel must read "chưa có"
@@ -40,12 +40,14 @@ function safeV2(name, args, override) {
 // Trace bundles leave the machine (copy/paste to chat, file download), so
 // redaction is enforced here even when Cụm A's redact() exists: its output
 // still passes through this local scrub for credential-shaped keys/values.
-const REDACT_KEY = /(token|password|passwd|secret|authorization|cookie|session|gg_?id|api[_-]?key|private[_-]?key)/i;
+const REDACT_KEY = /(token|password|passwd|secret|authorization|cookie|session|gg_?id|account_id|device_id|distinct_id|api[_-]?key|private[_-]?key)/i;
 function localRedact(value, seen = new WeakMap(), depth = 0) {
   if (typeof value === 'string') {
     return value
       .replace(/([?&](?:gg_?id|token|access_token|session|auth)=)[^&\s"']+/gi, '$1[đã ẩn]')
       .replace(/\bBearer\s+[A-Za-z0-9._-]+/g, 'Bearer [đã ẩn]')
+      .replace(/(["']?#?[\w-]*_id["']?\s*[:=]\s*["']?)[A-Za-z0-9][A-Za-z0-9_-]{7,}/gi, '$1[đã ẩn]')
+      .replace(/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}(-\d+)*\b/gi, '[đã ẩn]')
       .replace(/\b[0-9a-f]{64}\b/gi, '[đã ẩn]')
       .slice(0, 4000);
   }
@@ -56,7 +58,10 @@ function localRedact(value, seen = new WeakMap(), depth = 0) {
   if (Array.isArray(value)) return value.slice(0, 500).map(item => localRedact(item, seen, depth + 1));
   const out = {};
   for (const [key, item] of Object.entries(value).slice(0, 200)) {
-    out[key] = REDACT_KEY.test(key) ? '[đã ẩn]' : localRedact(item, seen, depth + 1);
+    // Any *_id key carrying a long UUID/number is identity data, not debug
+    // context; short ids (module/red-dot ids) stay readable.
+    const longId = /_id$/i.test(key) && ((typeof item === 'string' && item.length >= 8) || (typeof item === 'number' && Math.abs(item) >= 1e7));
+    out[key] = REDACT_KEY.test(key) || longId ? '[đã ẩn]' : localRedact(item, seen, depth + 1);
   }
   return out;
 }
@@ -162,6 +167,7 @@ function normalizeScheduler(raw) {
     tickP50Ms: num(raw.tickP50Ms ?? raw.tickMs?.p50),
     tickP95Ms: num(raw.tickP95Ms ?? raw.tickMs?.p95),
     deferred: num(raw.deferred),
+    queueDepth: num(raw.queueDepth),
     coalescedSkips: num(raw.coalescedSkips),
     overBudget: num(raw.overBudget),
     bands
@@ -177,11 +183,14 @@ function schedulerPill(row) {
   const bits = [];
   if (sch.tickP95Ms !== null) bits.push('p95 ' + sch.tickP95Ms + 'ms');
   if (sch.tickP50Ms !== null) bits.push('p50 ' + sch.tickP50Ms + 'ms');
-  if (sch.deferred) bits.push('hoãn ' + sch.deferred);
-  if (sch.overBudget) bits.push('quá ngân sách ' + sch.overBudget);
+  if (sch.queueDepth) bits.push('hàng đợi ' + sch.queueDepth);
+  if (sch.deferred) bits.push('tổng hoãn ' + sch.deferred);
+  if (sch.overBudget) bits.push('tổng quá ngân sách ' + sch.overBudget);
   if (sch.coalescedSkips) bits.push('gộp ' + sch.coalescedSkips);
   const head = sch.enabled === false ? 'Lập lịch: TẮT' : 'Lập lịch' + (bits.length ? ' ' + bits.join(' · ') : ': BẬT');
-  const cls = sch.enabled === false || sch.overBudget > 0 ? 'warn' : sch.deferred > 0 ? 'warn' : 'ok';
+  // deferred/overBudget are cumulative since tab load: totals only,
+  // never a current-state warning. Queue depth is the live signal.
+  const cls = sch.enabled === false ? 'warn' : 'ok';
   const bandText = sch.bands && typeof sch.bands === 'object'
     ? ' · bands ' + Object.entries(sch.bands)
       .filter(([, v]) => v === null || typeof v !== 'object')
@@ -343,6 +352,7 @@ const EVAL_EXPR = `(()=>{
     tickP50Ms:schNum(schRaw.tickP50Ms ?? schRaw.tickMs?.p50),
     tickP95Ms:schNum(schRaw.tickP95Ms ?? schRaw.tickMs?.p95),
     deferred:schNum(schRaw.deferred ?? tmr.deferred),
+    queueDepth:schNum(schRaw.queueDepth ?? tmr.queueDepth),
     coalescedSkips:schNum(schRaw.coalescedSkips ?? tmr.coalescedSkips),
     overBudget:schNum(schRaw.overBudget ?? tmr.overBudget),
     bands:Array.isArray(schRaw.bands)?schRaw.bands.slice(0,8):(schRaw.bands&&typeof schRaw.bands==='object'?Object.fromEntries(Object.entries(schRaw.bands).slice(0,8)):null)
@@ -389,7 +399,7 @@ const EVAL_EXPR = `(()=>{
     KVPV_TQ_AUTO_CONTROL:'Thiên Quan',
     KVPV_SKILL_PACKAGE_PLAYER:'Skill package · Nhân vật',
     KVPV_RANGE_KEEP310:'Giữ vòng 305',
-    KVPV_DAILY:'Daily (05-17h)',
+    KVPV_DAILY:'Daily (24/24)',
     KVPV_TQ_FOCUS:'Đêm chỉ TQ (22-05h)',
     KVPV_BEAST_ISLAND:'Thần Thú Đảo',
     KVPV_SUMMON_BOSS:'Boss Triệu Hồi',
@@ -792,7 +802,71 @@ async function listLiveTabs() {
     .filter(t => t.id);
 }
 const liveView = createLiveView({ listTabs: listLiveTabs });
-async function handleLiveView(body) {
+// One-click debug package for Muse: sharper screenshot + last 500 console
+// lines + module trace + incidents + build/commit/scheduler, one JSON file
+// (screenshot base64 inside). Every part is redacted before assembly; the
+// screenshot is attached after redaction so base64 is never truncated.
+function buildDebugPackage(status, snapshot, opts = {}) {
+  const at = Number.isFinite(opts.at) ? opts.at : Date.now();
+  const snap = snapshot && typeof snapshot === 'object' ? snapshot : {};
+  const actor = opts.actor === undefined || opts.actor === null || opts.actor === '' ? '*' : String(opts.actor);
+  let trace = buildTraceResponse(status, actor, opts.override);
+  let traceNote = '';
+  if (!trace.ok) {
+    traceNote = 'Không có trace riêng cho nhân vật đã chọn (' + (trace.error || 'không rõ') + '), dùng trace toàn cục.';
+    trace = buildTraceResponse(status, '*', opts.override);
+  }
+  const incidents = redactTrace(safeV2('buildIncidents', [status, { overBudgetPrev: overBudgetBaseline(status, at) }], opts.override) || [], opts.override);
+  const entries = (Array.isArray(snap.entries) ? snap.entries : []).slice(-500)
+    .map(e => ({ at: e.at ?? null, level: e.level || 'log', source: e.source || 'console', ...(e.noise ? { noise: true } : {}), text: redactLogText(e.text) }));
+  const rows = Array.isArray(status?.rows) ? status.rows : [];
+  const scheduler = {};
+  for (const row of rows) {
+    const sch = normalizeSchedulerFull(row?.scheduler ?? row?.perf?.scheduler);
+    if (sch) scheduler[String(row?.actor || 'unknown')] = sch;
+  }
+  const build = {
+    latestBuildId: status?.latestBuildId || null,
+    diskBuild: status?.ops?.diskBuild || null,
+    commit: status?.ops?.commit || null,
+  };
+  const summary = debugSummaryText({
+    at, tabTitle: snap.tabTitle || '', build: build.diskBuild || build.latestBuildId,
+    commit: build.commit, incidents, entries,
+  });
+  const stamp = new Date(at).toISOString().replace(/[-:]/g, '').replace('T', '-').slice(0, 15);
+  const filename = 'kvpv-debug-' + stamp + '.json';
+  const pkg = {
+    kind: 'kvpv-debug-package',
+    version: 1,
+    generatedAt: new Date(at).toISOString(),
+    actorScope: actor,
+    tab: { title: snap.tabTitle || '', connected: snap.connected === true, error: snap.error || '' },
+    screenshot: snap.frame ? {
+      format: 'jpeg',
+      quality: snap.frame.quality || null,
+      jpegQuality: snap.frame.jpegQuality || null,
+      at: snap.frame.at,
+      ageMs: snap.frameAgeMs ?? null,
+      bytes: snap.frame.bytes ?? null,
+      dataBase64: snap.frame.data,
+    } : null,
+    console: {
+      total: entries.length,
+      noise: entries.filter(e => e.noise).length,
+      entries,
+    },
+    incidents,
+    trace: trace.ok ? trace.bundle : null,
+    ...(traceNote ? { traceNote } : {}),
+    scheduler: redactTrace(scheduler, opts.override),
+    build,
+    summary,
+  };
+  return { ok: true, filename, summary, package: pkg };
+}
+
+async function handleLiveView(body, status) {
   const action = String(body && body.action || '');
   if (action === 'tabs') return liveView.tabs();
   if (action === 'start') {
@@ -805,14 +879,25 @@ async function handleLiveView(body) {
       intervalMs: normalizeLiveIntervalMs(body.intervalMs),
       paused: body.paused === true,
       hidden: body.hidden === true,
+      quality: normalizeLiveQuality(body.quality),
     });
+  }
+  if (action === 'debug' || action === 'summary') {
+    const actor = body.actor === undefined || body.actor === null || body.actor === '' ? '*' : String(body.actor);
+    if (actor !== '*' && !ACTOR_RE.test(actor)) return { ok: false, invalid: true, error: 'Mã nhân vật không hợp lệ' };
+    // Debug package gets a fresh sharper frame; summary is text-only and
+    // never triggers a capture.
+    if (action === 'debug') await liveView.captureDebugFrame();
+    const snapshot = liveView.debugSnapshot();
+    const out = buildDebugPackage(status || { rows: [] }, snapshot, { actor });
+    return action === 'summary' ? { ok: true, summary: out.summary } : out;
   }
   if (action === 'console') {
     const since = Number(body.since);
     return liveView.consoleSince(Number.isFinite(since) && since >= 0 ? Math.floor(since) : 0);
   }
   if (action === 'stop') return liveView.stop();
-  return { ok: false, invalid: true, error: 'Hành động Live View không hợp lệ (chỉ tabs/start/frame/console/stop)' };
+  return { ok: false, invalid: true, error: 'Hành động Live View không hợp lệ (chỉ tabs/start/frame/console/debug/summary/stop)' };
 }
 
 async function toggleModule(actor, modId, enable) {
@@ -876,24 +961,51 @@ async function redDotManual(actor) {
 // rp63 stays manual-only, the spend watchdog is read-only (no safe toggle
 // API exists in the tab, so no button is offered), alerts never send.
 const ACTOR_RE = /^[1-9]\d{4,24}$/;
+// overBudget is cumulative since tab load; track per-actor increases so the
+// incident center only warns about recent over-budget ticks (5min window),
+// not a total that grows forever. Returns the baseline map buildIncidents
+// compares against; first sight / counter reset is its own baseline.
+const overBudgetTrack = new Map();
+function overBudgetBaseline(status, now = Date.now()) {
+  const prev = {};
+  const rows = Array.isArray(status?.rows) ? status.rows : [];
+  for (const row of rows) {
+    const actor = String(row?.actor || '');
+    const sch = row?.scheduler ?? row?.perf?.scheduler;
+    const over = Number.isFinite(sch?.overBudget) ? sch.overBudget : null;
+    if (!actor || over === null) continue;
+    const tr = overBudgetTrack.get(actor);
+    if (!tr || over < tr.count) {
+      overBudgetTrack.set(actor, { count: over, delta: 0, at: 0 });
+      prev[actor] = over;
+    } else if (over > tr.count) {
+      tr.delta = over - tr.count; tr.count = over; tr.at = now;
+      prev[actor] = over - tr.delta;
+    } else {
+      prev[actor] = (tr.delta > 0 && now - tr.at < 300000) ? tr.count - tr.delta : tr.count;
+    }
+  }
+  return prev;
+}
 function buildV2Panels(status, alertConfig, override) {
   const mod = override !== undefined ? override : dashboardV2;
   const cfg = alertConfig && typeof alertConfig === 'object' ? alertConfig : { channel: 'none' };
   const at = Number.isFinite(status?.at) ? status.at : Date.now();
   const dailyText = safeV2('dailyReportText', [status], override);
+  const incidentOpts = { overBudgetPrev: overBudgetBaseline(status, at) };
   const available = Boolean(mod) && ['buildIncidents', 'healthSample', 'redDotCenter', 'knbLedger', 'alertCenter']
     .some(name => typeof mod[name] === 'function');
   return {
     available,
     error: available ? '' : (override !== undefined ? 'chưa có live/dashboard-v2.cjs (Cụm A chưa nạp)' : dashboardV2Error),
-    incidents: safeV2('buildIncidents', [status], override),
+    incidents: safeV2('buildIncidents', [status, incidentOpts], override),
     healthSample: safeV2('healthSample', [status, at], override),
     topExpensive: safeV2('topExpensive', [status, 5], override),
     redDot: safeV2('redDotCenter', [status], override),
     knb: safeV2('knbLedger', [status], override),
-    alerts: safeV2('alertCenter', [status, cfg], override),
+    alerts: safeV2('alertCenter', [status, cfg, incidentOpts], override),
     timeline: safeV2('timeline', [status], override),
-    dailyReport: safeV2('dailyReport', [status], override),
+    dailyReport: safeV2('dailyReport', [status, incidentOpts], override),
     dailyReportText: typeof dailyText === 'string' ? dailyText.slice(0, 4000) : null
   };
 }
@@ -1352,7 +1464,15 @@ button.pill:disabled{opacity:.5;cursor:wait}
       <option value="2000">2 giây</option>
       <option value="5000">5 giây</option>
     </select>
+    <label for="lvQualitySel">Chất lượng ảnh</label>
+    <select id="lvQualitySel" onchange="lvSetQuality(this.value)">
+      <option value="low">Thấp</option>
+      <option value="medium" selected>Vừa</option>
+      <option value="high">Nét</option>
+    </select>
     <button class="btn" id="lvPauseBtn" onclick="lvTogglePause(this)" disabled>Tạm dừng chụp</button>
+    <button class="btn" id="lvDebugBtn" onclick="lvDebugPackage(this)" title="Tải một file JSON: ảnh nét + 500 dòng console đã ẩn ID/token + trace module + sự cố + build/commit/scheduler">Gói debug cho Muse</button>
+    <button class="btn" id="lvSummaryBtn" onclick="lvCopySummary(this)" title="Copy tóm tắt ngắn: sự cố + 30 dòng console KVPV/error gần nhất">Copy tóm tắt</button>
     <span id="lvStatus" class="legend">Đang tắt — không chụp, không nghe console khi panel tắt.</span>
   </div>
   <div class="lv-grid">
@@ -1367,10 +1487,11 @@ button.pill:disabled{opacity:.5;cursor:wait}
         <label><input type="checkbox" id="lvLvlWarn" checked onchange="lvRenderConsole()"> warn</label>
         <label><input type="checkbox" id="lvLvlError" checked onchange="lvRenderConsole()"> error</label>
         <input type="search" id="lvKeyword" placeholder="Lọc từ khóa…" oninput="lvRenderConsole()">
+        <label title="Log analytics của game bị ẩn mặc định vì ngập console"><input type="checkbox" id="lvShowGame" onchange="lvRenderConsole()"> hiện log game</label>
         <label><input type="checkbox" id="lvAutoScroll" checked> tự cuộn</label>
         <button class="btn" onclick="lvClearConsole()">Xóa log</button>
       </div>
-      <div class="lv-console" id="lvConsole"><div class="lv-time">Console trực tiếp sẽ hiện ở đây khi bật Live View (giữ tối đa 500 dòng, đã ẩn token/cookie/session).</div></div>
+      <div class="lv-console" id="lvConsole"><div class="lv-time">Console trực tiếp sẽ hiện ở đây khi bật Live View (giữ tối đa 500 dòng, đã ẩn token/cookie/session/ID, log analytics của game ẩn mặc định).</div></div>
     </div>
   </div>
   <div class="readonly-note">Chỉ xem: panel không gửi click/phím/lệnh vào game. Tab monitor ẩn thì tự dừng chụp; đóng panel là ngắt kết nối CDP của Live View.</div>
@@ -1709,11 +1830,11 @@ function healthPoint(){
   const s=lastData&&lastData.v2?lastData.v2.healthSample:null;
   let p95=numOrNull(s&&(s.tickP95Ms??s.p95Ms??s.p95??s.tickP95));
   let drift=numOrNull(s&&(s.probeDriftMs??s.driftMs??s.drift??s.probeDriftEmaMs));
-  let queue=numOrNull(s&&(s.queueDepth??s.queue??s.deferred));
+  let queue=numOrNull(s&&(s.queueDepth??s.queue));
   for(const row of (lastData&&lastData.rows)||[]){
     if(p95===null)p95=numOrNull(row.scheduler&&row.scheduler.tickP95Ms);
     if(drift===null)drift=numOrNull(row.perf&&row.perf.probeDrift);
-    if(queue===null)queue=numOrNull(row.scheduler&&(row.scheduler.queueDepth??row.scheduler.deferred));
+    if(queue===null)queue=numOrNull(row.scheduler&&row.scheduler.queueDepth);
   }
   return {at:(lastData&&lastData.at)||Date.now(),p95,drift,queue};
 }
@@ -2242,7 +2363,7 @@ document.addEventListener('keydown',e=>{
 // is self-paced (next capture scheduled only after the previous response
 // returns, so captures never stack) and stops while the monitor tab is
 // hidden; console polls by sequence number and keeps at most 500 lines.
-const lv={on:false,paused:false,intervalMs:1000,tabId:'',entries:[],since:0,frameTimer:null,consoleTimer:null,frameInFlight:false,frameAt:0};
+const lv={on:false,paused:false,intervalMs:1000,quality:'medium',qualityLabel:'',tabId:'',entries:[],since:0,frameTimer:null,consoleTimer:null,frameInFlight:false,frameAt:0};
 async function lvApi(payload){
   return fetch('/api/liveview',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify(payload)}).then(x=>x.json());
 }
@@ -2251,7 +2372,7 @@ function lvFrameMeta(){
   const el=document.getElementById('lvFrameMeta');if(!el)return;
   if(!lv.frameAt){el.textContent='';return;}
   const age=Math.max(0,Math.round((Date.now()-lv.frameAt)/1000));
-  el.textContent='Ảnh chụp lúc '+new Date(lv.frameAt).toLocaleTimeString('vi-VN')+' · tuổi ảnh '+age+'s'+(lv.paused?' · đang tạm dừng chụp':'')+(document.hidden?' · tab monitor đang ẩn, đã dừng chụp':'');
+  el.textContent='Ảnh chụp lúc '+new Date(lv.frameAt).toLocaleTimeString('vi-VN')+' · tuổi ảnh '+age+'s'+(lv.qualityLabel?' · chất lượng '+lv.qualityLabel:'')+(lv.paused?' · đang tạm dừng chụp':'')+(document.hidden?' · tab monitor đang ẩn, đã dừng chụp':'');
 }
 async function lvLoadTabs(){
   const r=await lvApi({action:'tabs'});
@@ -2277,12 +2398,13 @@ async function lvFrameLoop(){
   if(lv.frameInFlight){lv.frameTimer=setTimeout(lvFrameLoop,200);return;}
   lv.frameInFlight=true;
   try{
-    const r=await lvApi({action:'frame',intervalMs:lv.intervalMs,paused:lv.paused,hidden:document.hidden});
+    const r=await lvApi({action:'frame',intervalMs:lv.intervalMs,paused:lv.paused,hidden:document.hidden,quality:lv.quality});
     if(r&&r.frame){
       const img=document.getElementById('lvFrame'),empty=document.getElementById('lvFrameEmpty');
       if(img){img.src='data:image/jpeg;base64,'+r.frame;img.style.display='block';}
       if(empty)empty.style.display='none';
       if(r.frameAt)lv.frameAt=r.frameAt;
+      if(r.quality)lv.qualityLabel=r.quality+(r.jpegQuality?' q'+r.jpegQuality:'')+(r.qualityDowngraded?' (tự hạ vì nhịp nhanh/ảnh lớn)':'');
     }
     if(r&&r.error)lvSetStatus(r.error);
     else if(r&&r.connected)lvSetStatus('Đang xem: '+(r.tabTitle||'tab game'));
@@ -2311,12 +2433,38 @@ function lvRenderConsole(){
   const box=document.getElementById('lvConsole');if(!box)return;
   const levels={log:document.getElementById('lvLvlLog')?.checked,warn:document.getElementById('lvLvlWarn')?.checked,error:document.getElementById('lvLvlError')?.checked};
   const kw=(document.getElementById('lvKeyword')?.value||'').trim().toLowerCase();
-  const shown=lv.entries.filter(e=>levels[e.level]!==false&&(!kw||String(e.text||'').toLowerCase().includes(kw)));
+  const showGame=document.getElementById('lvShowGame')?.checked===true;
+  const shown=lv.entries.filter(e=>(showGame||!e.noise)&&levels[e.level]!==false&&(!kw||String(e.text||'').toLowerCase().includes(kw)));
   box.innerHTML=shown.length?shown.map(e=>'<div class="lv-'+esc(e.level)+'"><span class="lv-time">['+esc(new Date(e.at).toLocaleTimeString('vi-VN'))+']</span> '+esc(e.level.toUpperCase())+' '+esc(e.text)+'</div>').join(''):'<div class="lv-time">Không có dòng nào khớp bộ lọc.</div>';
   if(document.getElementById('lvAutoScroll')?.checked)box.scrollTop=box.scrollHeight;
 }
 function lvClearConsole(){lv.entries=[];lvRenderConsole();}
 function lvSetInterval(v){lv.intervalMs=[500,1000,2000,5000].includes(Number(v))?Number(v):1000;}
+function lvSetQuality(v){lv.quality=['low','medium','high'].includes(v)?v:'medium';}
+function lvDebugActor(){const sel=document.getElementById('v2ActorSel');return sel&&sel.value?sel.value:'*';}
+async function lvDebugPackage(btn){
+  if(btn)btn.disabled=true;
+  lvSetStatus('Đang đóng gói debug (chụp ảnh nét + console + trace + sự cố)…');
+  try{
+    const r=await lvApi({action:'debug',actor:lvDebugActor()});
+    if(!r||!r.ok||!r.package)throw new Error((r&&r.error)||'Không tạo được gói debug');
+    const blob=new Blob([JSON.stringify(r.package,null,2)],{type:'application/json'});
+    const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=r.filename||'kvpv-debug.json';a.click();
+    setTimeout(()=>URL.revokeObjectURL(a.href),5000);
+    lvSetStatus('Đã tải '+(r.filename||'gói debug')+' — gửi file này cho Muse để debug.');
+  }catch(e){lvSetStatus('Lỗi gói debug: '+e.message);}
+  finally{if(btn)btn.disabled=false;}
+}
+async function lvCopySummary(btn){
+  if(btn)btn.disabled=true;
+  try{
+    const r=await lvApi({action:'summary',actor:lvDebugActor()});
+    if(!r||!r.ok||!r.summary)throw new Error((r&&r.error)||'Không tạo được tóm tắt');
+    try{await navigator.clipboard.writeText(r.summary);lvSetStatus('Đã copy tóm tắt debug — dán vào chat cho Muse.');}
+    catch(_){window.prompt('Copy tóm tắt debug:',r.summary);}
+  }catch(e){lvSetStatus('Lỗi tóm tắt: '+e.message);}
+  finally{if(btn)btn.disabled=false;}
+}
 function lvTogglePause(btn){
   lv.paused=!lv.paused;
   if(btn){btn.textContent=lv.paused?'Tiếp tục chụp':'Tạm dừng chụp';btn.classList.toggle('paused',lv.paused);}
@@ -2429,7 +2577,9 @@ const server = http.createServer(async (req, res) => {
   if (pathname === '/api/liveview' && req.method === 'POST') {
     try {
       const body = await readBody(req);
-      const out = await handleLiveView(body);
+      const needsStatus = body && (body.action === 'debug' || body.action === 'summary');
+      const status = needsStatus ? { ...(await cachedPollCharacters()), ops: readOpsStatus() } : undefined;
+      const out = await handleLiveView(body, status);
       res.writeHead(out.invalid ? 400 : 200, JSON_HEADERS);
       res.end(JSON.stringify(out));
     } catch (e) {
@@ -2525,7 +2675,7 @@ module.exports = {
   CDP_PORT, PRESET_DEFS, EVAL_EXPR,
   fetchJson, evalExprInTab, pollCharacters, cachedPollCharacters, runInActorTab,
   toggleModule, applyPreset, pressActorSkill, healActor, redDotManual, RED_DOT_MANUAL_ID,
-  buildAllOffExpr, buildToggleExpr, buildProfilePushExpr, buildHealExpr, buildSkillExpr, buildPresetExpr, buildRedDotManualExpr, readLatestBuildId, readOpsStatus, normalizeScheduler, schedulerPill, applyProfileState, NO_TOUCH_FILE, NO_TOUCH_LABEL,
+  overBudgetBaseline, buildAllOffExpr, buildToggleExpr, buildProfilePushExpr, buildHealExpr, buildSkillExpr, buildPresetExpr, buildRedDotManualExpr, readLatestBuildId, readOpsStatus, normalizeScheduler, schedulerPill, applyProfileState, NO_TOUCH_FILE, NO_TOUCH_LABEL,
   buildV2Panels, buildTraceResponse, redactTrace, localRedact, controlScheduler, buildSchedulerExpr, resolveSchedulerConfig, normalizeSchedulerConfig, normalizeSchedulerFull, evaluateAlerts, SCHEDULER_PRESETS, ALERT_CHANNELS,
-  liveView, handleLiveView, listLiveTabs
+  liveView, handleLiveView, listLiveTabs, buildDebugPackage
 };

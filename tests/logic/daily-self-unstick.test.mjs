@@ -206,23 +206,27 @@ test('remainingWork: unknown boss đối chiếu RP native, không unknown mù',
     assert.match(fn, new RegExp(`rpClassify\\('${id}','[^']+',${rp}\\)`));
 });
 
-test('ngoài 05-17h: job untimed tự nhả, boss job được vào đêm (Abigail 2026-12-21)', () => {
-  assert.match(core, /if\(job&&!TIMED_JOB_TYPES\.includes\(job\.type\)&&!BOSS_JOB_TYPES\.includes\(job\.type\)\)\{/);
-  assert.match(core, /finish\(false,'ngoài cửa sổ 05-17h, nhả job untimed tới sáng'\);/);
-  assert.match(core, /const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)\n      return \{handled:false,reason:'night_pause_untimed_daily'\};/);
+test('daily 24/24: không còn cửa sổ 05-17h hay night_pause (Rivera 2027-01-02)', () => {
+  assert.doesNotMatch(core, /night_pause_untimed_daily/);
+  assert.doesNotMatch(core, /vnHour<5\|\|vnHour>=17/);
+  assert.doesNotMatch(core, /ngoài cửa sổ 05-17h/);
   assert.doesNotMatch(engine, /night_pause_untimed_daily/);
 });
 
-test('tick 03 ngoài 05-17h chỉ chạy timed/boss, 04 không còn tick daily trùng', () => {
+test('tick 03 chạy 24/24, dispatch nhường event hold, 04 không còn tick daily trùng', () => {
   const tick = slice(core, 'function tick() {', 'function stop() {');
-  assert.match(tick, /const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)\{/);
-  assert.match(tick, /if\(!job\)\{[\s\S]*?dispatchFixedWindowV102\(now\(\),vnTime\(\)\)/);
-  assert.match(tick, /if\(!job\)\{[\s\S]*?dispatchBoss\(now\(\)\)/);
+  assert.doesNotMatch(tick, /vnHour<5\|\|vnHour>=17/);
+  assert.match(tick, /ownsProgression/);
+  const dispatch = slice(core, 'function dispatch() {', 'function follow()');
+  assert.match(dispatch, /dispatchFixedWindowV102\(t,c\)/);
+  assert.match(dispatch, /__getKVPV3\(\)\?\.hold\?\.\(\)/);
   assert.doesNotMatch(engine, /Number\.isFinite\(vnHour\)/);
 });
 
-test('begin() là choke-point: untimed (trừ boss) ngoài 05-17h không tạo job', () => {
-  assert.match(core, /function begin\(type, step, target=\{\}\) \{\n(?:\n)?    const vnHour=Number\(vnTime\(\)\?\.hour\);\n    if\(!TIMED_JOB_TYPES\.includes\(type\)&&!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)return false;/);
+test('begin() không gate giờ: untimed tạo job mọi giờ, timed vẫn chặn 2 phút cuối slot', () => {
+  const begin = slice(core, 'function begin(type, step, target={}) {', 'function finish(');
+  assert.doesNotMatch(begin, /vnHour/);
+  assert.match(begin, /TIMED_SLOTS\[type\]/);
   assert.match(core, /if\(!begin\(type,'entering',target\)\)return( false)?;/);
   assert.doesNotMatch(engine, /function begin\(type, step, target=\{\}\) \{/);
 });
@@ -289,15 +293,10 @@ test('redDotDispatch cooldown trả nextAt; status báo deferred còn sống', (
   assert.match(fn, /redDotNextAt:Object\.fromEntries\(Object\.entries\(redDotNextAt\)\.filter\(\(\[,v\]\)=>v>now\(\)\)\),/);
 });
 
-test('remainingWork untimed: ngoài 05-17h deferred night, không actionable đêm', () => {
+test('remainingWork untimed: actionable mọi giờ, không deferred night', () => {
   const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
-  assert.match(fn, /const vnHour=Number\(vnTime\(\)\?\.hour\);\n        if\(Number\.isFinite\(vnHour\)&&\(vnHour<5\|\|vnHour>=17\)\)\{add\(id,label,'deferred','night_pause_untimed_daily',at\+\(\(300-minute\+1440\)%1440\)\*60000\);return;\}/);
-});
-
-test('remainingWork đêm: nextAt đúng 05:00 kế tiếp, không mốc 1h tuỳ tiện', () => {
-  const fn = slice(core, 'function remainingWork(){', 'function status(print=false) {');
-  assert.match(fn, /'night_pause_untimed_daily',at\+\(\(300-minute\+1440\)%1440\)\*60000/);
-  assert.doesNotMatch(fn, /'night_pause_untimed_daily',at\+3600000/);
+  assert.doesNotMatch(fn, /night_pause_untimed_daily/);
+  assert.match(fn, /const untimed=\(id,label,enabled,classify\)=>\{/);
 });
 
 test('unknown stale: đã chờ 10p thì recheck 60s, không chờ thêm 10p', () => {

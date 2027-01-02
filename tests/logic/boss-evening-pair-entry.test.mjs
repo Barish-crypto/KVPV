@@ -12,10 +12,10 @@ import { fileURLToPath } from 'node:url';
 const ROOT = path.resolve(fileURLToPath(new URL('../..', import.meta.url)));
 const read = f => fs.readFileSync(path.join(ROOT, f), 'utf8');
 
-test('boss jobs exempt from 05-17h untimed pause (03)', () => {
+test('daily 24/24: no hour gate in begin, BOSS_JOB_TYPES single owner (03)', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /BOSS_JOB_TYPES=\['tinhthan','bossnhom','manhoang','yeuvuong','thanthu'\]/);
-  assert.match(s, /!BOSS_JOB_TYPES\.includes\(type\)&&Number\.isFinite\(vnHour\)/);
+  assert.doesNotMatch(s, /night_pause_untimed_daily/);
   // 04-engine removed; BOSS_JOB_TYPES is defined in 03 only.
   assert.equal(fs.existsSync(path.join(ROOT, 'esm/modules/04-engine.mjs')), false, '04-engine removed');
   assert.ok(!read('esm/manifest.json').includes('04-engine'), '04-engine not in manifest');
@@ -27,7 +27,7 @@ test('boss jobs exempt from 05-17h untimed pause (03)', () => {
 test('boss entry dispatch runs at night and before train', () => {
   const s = read('esm/modules/03-daily-core.mjs');
   assert.match(s, /function dispatchBoss\(t\)\{/);
-  assert.match(s, /dispatchFixedWindowV102\(now\(\),vnTime\(\)\)\)return;\}catch[\s\S]{0,200}dispatchBoss\(now\(\)\)/);
+  assert.match(s, /dispatchFixedWindowV102\(t,c\)/);
   assert.match(s, /if\(dispatchBoss\(t\)\)return;/);
   const bossAt = s.indexOf('if(dispatchBoss(t))return;');
   const trainAt = s.indexOf('if (C.asyncStagePriority');
