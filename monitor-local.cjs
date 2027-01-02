@@ -42,23 +42,84 @@ const TIER_FILE = (() => {
   return new Map([...byName].filter(([, files]) => files.length === 1).map(([name, files]) => [name, files[0]]));
 })();
 
-function readOpsStatus() {
+function boundedPlanner(planner) {
+  if (!planner || typeof planner !== 'object') return null;
+  const num = (v, lo, hi) => Number.isFinite(v) ? Math.max(lo, Math.min(hi, v)) : null;
+  return {
+    at: Number.isFinite(planner.at) ? planner.at : null,
+    effectiveSamples: num(planner.effectiveSamples, 0, 1000000) || 0,
+    maeSamples: num(planner.maeSamples, 0, 1000000) || 0,
+    maeMinutes: num(planner.maeMinutes, 0, 10080),
+    evDelta: num(planner.evDelta, -1000000, 1000000)
+  };
+}
+
+function readOpsStatus(now = Date.now()) {
   // Lane 13 ops snapshot written by native host / git-sync. Bounded fields
-  // only; absent file = host has not run yet on this machine.
+  // only; absent file = host has not run yet on this machine. Health + age
+  // ride along: the API used to return ops that the UI never rendered, so a
+  // frozen snapshot (host dead) looked exactly like a healthy one.
   try {
-    const ops = JSON.parse(fs.readFileSync(path.join(__dirname, '.kvpv-live', 'ops-status.json'), 'utf8'));
+    const ops = JSON.parse(fs.readFileSync(path.join(__dirname, '.kvpv-live', 'ops-status.json'), 'utf8').replace(/^\uFEFF/, ''));
     if (!ops || typeof ops !== 'object') return null;
+    const at = Number.isFinite(ops.at) ? ops.at : null;
     return {
-      at: Number.isFinite(ops.at) ? ops.at : null,
-      autoOptIn: ops.autoOptIn === true,
+      at,
+      ageMs: at === null ? null : now - at,
+      // Tri-state: a snapshot without the field is "unknown", not kill-switch.
+      autoOptIn: ops.autoOptIn === true ? true : ops.autoOptIn === false ? false : null,
       pending: ops.pending?.sha ? String(ops.pending.sha).slice(0, 12) : null,
       failed: ops.failed?.sha ? String(ops.failed.sha).slice(0, 12) : null,
       spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
-      lastGitCheck: ops.lastGitCheck?.status ? String(ops.lastGitCheck.status).slice(0, 40) : null,
-      planner: ops.planner && typeof ops.planner === 'object' ? ops.planner : null,
-      plannerDecision: (() => { try { return ops.planner ? require('./live/ops-state.cjs').plannerLiveDecision({ ...ops.planner, quarantined: !!ops.failed, autoUpdateOff: ops.autoOptIn === false, now: Date.now() }) : null; } catch (_) { return null; } })()
+      lastGitCheck: ops.lastGitCheck && typeof ops.lastGitCheck === 'object'
+        ? { status: String(ops.lastGitCheck.status || '').slice(0, 40), at: Number.isFinite(ops.lastGitCheck.at) ? ops.lastGitCheck.at : null }
+        : null,
+      health: (() => { try { return require('./live/ops-state.cjs').opsHealthSummary({ ...ops, now }); } catch (_) { return null; } })(),
+      planner: boundedPlanner(ops.planner),
+      plannerDecision: (() => { try { return ops.planner ? require('./live/ops-state.cjs').plannerLiveDecision({ ...ops.planner, quarantined: !!ops.failed, autoUpdateOff: ops.autoOptIn === false, now }) : null; } catch (_) { return null; } })()
     };
   } catch (_) { return null; }
+}
+
+// Scheduler health (Cụm A adds KVPV_V1.timers.status().scheduler; older tabs
+// have none). Missing/non-finite fields stay null so the UI can say
+// "chưa có" instead of inventing zeros that read as healthy.
+function normalizeScheduler(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const num = v => Number.isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : null;
+  const bands = Array.isArray(raw.bands)
+    ? raw.bands.slice(0, 8).map(v => (typeof v === 'number' || typeof v === 'string') ? v : null)
+    : raw.bands && typeof raw.bands === 'object'
+      ? Object.fromEntries(Object.entries(raw.bands).slice(0, 8)
+        .map(([k, v]) => [String(k).slice(0, 24), Number.isFinite(v) ? v : String(v ?? '').slice(0, 24)]))
+      : null;
+  return {
+    enabled: raw.enabled === true ? true : raw.enabled === false ? false : null,
+    tickP50Ms: num(raw.tickP50Ms ?? raw.tickMs?.p50),
+    tickP95Ms: num(raw.tickP95Ms ?? raw.tickMs?.p95),
+    deferred: num(raw.deferred),
+    coalescedSkips: num(raw.coalescedSkips),
+    overBudget: num(raw.overBudget),
+    bands
+  };
+}
+
+function schedulerPill(row) {
+  const sch = normalizeScheduler(row?.scheduler ?? row?.perf?.scheduler);
+  const drift = Number.isFinite(row?.perf?.probeDrift) ? Math.round(row.perf.probeDrift)
+    : Number.isFinite(row?.perf?.probeDriftEmaMs) ? Math.round(row.perf.probeDriftEmaMs) : null;
+  const driftBit = drift === null ? '' : ' · drift ' + drift + 'ms';
+  if (!sch) return { cls: 'warn', text: 'Lập lịch: chưa có' + driftBit, title: 'Tab chưa báo KVPV_V1.timers.status().scheduler (build cũ hoặc Cụm A chưa nạp) — không suy ra số 0.' };
+  const bits = [];
+  if (sch.tickP95Ms !== null) bits.push('p95 ' + sch.tickP95Ms + 'ms');
+  if (sch.tickP50Ms !== null) bits.push('p50 ' + sch.tickP50Ms + 'ms');
+  if (sch.deferred) bits.push('hoãn ' + sch.deferred);
+  if (sch.overBudget) bits.push('quá ngân sách ' + sch.overBudget);
+  if (sch.coalescedSkips) bits.push('gộp ' + sch.coalescedSkips);
+  const head = sch.enabled === false ? 'Lập lịch: TẮT' : 'Lập lịch' + (bits.length ? ' ' + bits.join(' · ') : ': BẬT');
+  const cls = sch.enabled === false || sch.overBudget > 0 ? 'warn' : sch.deferred > 0 ? 'warn' : 'ok';
+  const bandText = sch.bands ? ' · bands ' + JSON.stringify(sch.bands).slice(0, 160) : '';
+  return { cls, text: head + driftBit, title: 'KVPV_V1.timers.status().scheduler' + bandText + (drift === null ? ' · probeDrift chưa có' : ' · probeDrift ' + drift + 'ms') };
 }
 
 function readLatestBuildId() {
@@ -196,7 +257,9 @@ const EVAL_EXPR = `(()=>{
     latchClears:Number(tqCtl.autoLatch?.clears)||0,
     reason:String(tqCtl.reason||'')
   }:null;
-  const buildId=String(W.KVPV_V1?.build||W.KVPV_V1?.buildId||'').slice(0,12);
+  // KVPV_V1.build is an object {id,...}: String() on it gave "[object Obj",
+  // which never equals the disk build, so every tab wore a false "bản cũ".
+  const buildId=String(W.KVPV_V1?.build?.id||W.KVPV_V1?.buildId||(typeof W.KVPV_V1?.build==='string'?W.KVPV_V1.build:'')).slice(0,12);
   const rdSt=s(()=>W.KVPV_RED_DOT_MODULE?.status?.())||null;
   const redDotPending=Array.isArray(rdSt?.pending)
     ?rdSt.pending.map(row=>String(row?.id??row?.redId??'')).filter(Boolean).join(', ')
@@ -205,15 +268,29 @@ const EVAL_EXPR = `(()=>{
   const gov=s(()=>W.__KVPV_PERF_GOVERNOR)||null;
   const tmr=s(()=>W.KVPV_V1?.timers?.status?.())||null;
   const obs=s(()=>W.KVPV_SKILL_ASYNC_OBSERVER?.status?.());
+  const schRaw=tmr&&typeof tmr==='object'&&tmr.scheduler&&typeof tmr.scheduler==='object'?tmr.scheduler:null;
+  const schNum=v=>Number.isFinite(v)&&v>=0?Math.round(v*10)/10:null;
+  const scheduler=schRaw?{
+    enabled:schRaw.enabled===true?true:schRaw.enabled===false?false:null,
+    tickP50Ms:schNum(schRaw.tickP50Ms ?? schRaw.tickMs?.p50),
+    tickP95Ms:schNum(schRaw.tickP95Ms ?? schRaw.tickMs?.p95),
+    deferred:schNum(schRaw.deferred ?? tmr.deferred),
+    coalescedSkips:schNum(schRaw.coalescedSkips ?? tmr.coalescedSkips),
+    overBudget:schNum(schRaw.overBudget ?? tmr.overBudget),
+    bands:Array.isArray(schRaw.bands)?schRaw.bands.slice(0,8):(schRaw.bands&&typeof schRaw.bands==='object'?Object.fromEntries(Object.entries(schRaw.bands).slice(0,8)):null)
+  }:null;
+  const driftRaw=gov?.probeDriftEmaMs??fh?.perf?.probeDriftEmaMs;
   const perf=fh||gov||tmr?{
     level:Number(gov?.level)||0,
     scanFloor:Number(gov?.scanFloorMs)||0,
-    probeDrift:Number(gov?.probeDriftEmaMs??fh?.perf?.probeDriftEmaMs)||0,
+    // null, not 0: no probe sample yet must not read as "drift 0 = healthy".
+    probeDrift:Number.isFinite(driftRaw)?Math.round(driftRaw*10)/10:null,
     frameGap:Number(gov?.frameGapEmaMs)||0,
     frameCount:Number(fh?.perf?.frameCount)||0,
     classification:String(fh?.classification||''),
     intervals:Number(tmr?.intervals)||0,
-    coalesced:Number(tmr?.coalescedSkips)||0
+    coalesced:Number(tmr?.coalescedSkips)||0,
+    scheduler
   }:null;
   const freezeHeal=fh?{
     on:fh.enabled===true,
@@ -298,7 +375,12 @@ const EVAL_EXPR = `(()=>{
     let on=false;
     if(k==='KVPV_SKILL_PACKAGE_PLAYER')on=W.KVPV_SKILL_PACKAGE_PLAYER_RUNNING===true||st?.running===true;
     else if(k==='KVPV_TQ_AUTO_CONTROL')on=st?.requested===true||st?.running===true||st?.enabled===true;
-    else if(k==='KVPV_DAILY')on=st?.running===true;
+    // Daily handed to red-dot owner has no timer (running=false) but is ON,
+    // same rule live/core uses; status() alone hid that.
+    else if(k==='KVPV_DAILY')on=dailyQs?dailyQs.running===true||dailyQs.owner==='red-dot'||dailyQs.stoppedReason==='red-dot-only':st?.running===true;
+    // Cast-stall specialist status has no enabled/running field at all:
+    // presence of its status is the ON signal, absence already skipped above.
+    else if(k==='KVPV_CAST_STALL_BOT')on=Boolean(st);
     else if(st&&typeof st==='object')on=st.running===true||st.enabled===true||st.active===true||st.on===true;
     const reason=k==='KVPV_SKILL_PACKAGE'&&pkgInfo
       ?(pkgInfo.basicIds.length&&pkgInfo.thIds.length
@@ -332,6 +414,7 @@ const EVAL_EXPR = `(()=>{
     redDotPending,
     freezeHeal,
     perf,
+    scheduler,
     skill,
     skillPackage,
     pkgInfo,
@@ -481,7 +564,7 @@ function evalExprInTab(wsUrl, expression, timeoutMs = 2500) {
 // (Abigail 2026-12-18). A light row proves the tab/extension connection
 // and names the degradation instead of disappearing.
 const heavyTimeoutAt = new Map();
-const LIGHT_EXPR = `(()=>{const W=window;const a=W._Ba?._rJ?._O$?.ins;const actor=String(a?.actorId??'');if(!actor||actor==='undefined')return null;return {actor,name:String(a?.name??a?.roleName??''),loaded:!!W.KVPV_V1,buildId:String(W.KVPV_V1?.build?.id||W.KVPV_V1?.build||'').slice(0,12),isDead:a?.isDead===true,modules:[],degraded:'status_timeout'};})()`;
+const LIGHT_EXPR = `(()=>{const W=window;const a=W._Ba?._rJ?._O$?.ins;const actor=String(a?.actorId??'');if(!actor||actor==='undefined')return null;return {actor,name:String(a?.name??a?.roleName??''),loaded:!!W.KVPV_V1,buildId:String(W.KVPV_V1?.build?.id||W.KVPV_V1?.buildId||(typeof W.KVPV_V1?.build==='string'?W.KVPV_V1.build:'')).slice(0,12),isDead:a?.isDead===true,modules:[],degraded:'status_timeout'};})()`;
 
 async function pollCharacters() {
   try {
@@ -579,6 +662,8 @@ function applyProfileState(row, profiles) {
   // stays visible under the F5 warning, exactly as before tiers existed.
   const hasPriority = Boolean(row.priority);
   for (const m of row.modules || []) m.internal = hasPriority && !m.tier && !m.pinned;
+  row.scheduler = normalizeScheduler(row.scheduler ?? row.perf?.scheduler);
+  row.schedulerPill = schedulerPill(row);
   row.noTouchLabel = NO_TOUCH_LABEL;
   const shown = (row.modules || []).filter(m => !m.internal);
   row.total = shown.length;
@@ -636,6 +721,21 @@ async function toggleModule(actor, modId, enable) {
     }
   }
   return runInActorTab(actor, buildToggleExpr(actor, modId, enable));
+}
+
+// rp63 Rã Phù Văn: manual-only by Rivera's decision (consumes items; the
+// god-rune guard lives in the handler). The id is hard-coded here — the
+// client never picks a red-dot id, so this route cannot become a generic
+// runManual(anything) backdoor.
+const RED_DOT_MANUAL_ID = 63;
+function buildRedDotManualExpr(actor) {
+  const a = JSON.stringify(String(actor));
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,id:${RED_DOT_MANUAL_ID},reason:'not_loaded',error:'Chưa nạp KVPV_V1 trong tab này'};const api=W.KVPV_RED_DOT_MODULE;if(!api||typeof api.runManual!=='function')return {ok:false,id:${RED_DOT_MANUAL_ID},reason:'run_manual_missing',error:'Tab chạy build cũ, thiếu runManual — F5 tab game'};try{const r=api.runManual(${RED_DOT_MANUAL_ID})||{};return {ok:r.ok===true,id:${RED_DOT_MANUAL_ID},reason:String(r.reason||'')};}catch(e){return {ok:false,id:${RED_DOT_MANUAL_ID},reason:'exception',error:String(e?.message||e)};}})()`;
+}
+
+async function redDotManual(actor) {
+  if (!/^[1-9]\d{4,24}$/.test(String(actor))) return { ok: false, id: RED_DOT_MANUAL_ID, error: 'Mã nhân vật không hợp lệ' };
+  return runInActorTab(actor, buildRedDotManualExpr(actor));
 }
 
 async function healActor(actor) {
@@ -875,6 +975,7 @@ button.pill:disabled{opacity:.5;cursor:wait}
   <button id="autoBtn" class="btn" onclick="toggleAuto()">Tạm dừng tự động</button>
 </div>
 <div id="alerts" class="alerts"></div>
+<div id="opsLine" class="sub" style="margin-bottom:10px"></div>
 <div id="root" class="grid"></div>
 <details id="logBox" class="logbox"><summary><span id="logTitle">Nhật ký thay đổi gần đây (0)</span><span style="display:flex;gap:6px"><button class="btn" type="button" onclick="event.preventDefault();exportLogs()">Xuất log</button><button class="btn" type="button" onclick="event.preventDefault();exportAllSnapshots()">Xuất snapshot</button><button class="btn" type="button" onclick="event.preventDefault();clearLogs()">Xóa log</button></span></summary><div id="logList" class="loglist">Chưa có sự kiện nào.</div></details>
 <div id="toast" class="toast"></div>
@@ -992,7 +1093,11 @@ function updateMeta(){
   if(!lastData)return;
   const t=new Date(lastData.at||Date.now()).toLocaleTimeString('vi-VN');
   const tail=autoRefresh?(' · Tự động '+fmtCycle(intervalMs)+(nextRefreshAt?' (còn '+fmtDur(nextRefreshAt-Date.now())+')':'')):' · Đang tạm dừng';
-  document.getElementById('meta').textContent='Cập nhật: '+t+' · CDP cổng '+lastData.cdpPort+' · Nhân vật: '+(lastData.rows?.length||0)+tail;
+  // Cards keep showing the last good poll when refresh stalls/pauses;
+  // name the age instead of letting stale rows read as live.
+  const ageMs=Date.now()-(lastData.at||Date.now());
+  const stale=ageMs>Math.max(30000,intervalMs*2)?' · ⚠ DỮ LIỆU CŨ '+fmtDur(ageMs):'';
+  document.getElementById('meta').textContent='Cập nhật: '+t+' · CDP cổng '+lastData.cdpPort+' · Nhân vật: '+(lastData.rows?.length||0)+tail+stale;
 }
 function setIntervalMs(ms){
   intervalMs=Number.isFinite(ms)&&ms>=2000?ms:2000;
@@ -1009,7 +1114,8 @@ function toggleAuto(){
   else{nextRefreshAt=0;updateMeta();}
 }
 setInterval(()=>{
-  if(!autoRefresh||inFlight||!nextRefreshAt||document.hidden)return;
+  if(document.hidden)return;
+  if(!autoRefresh||inFlight||!nextRefreshAt){updateMeta();return;}
   if(Date.now()>=nextRefreshAt)refresh(false);
   else updateMeta();
 },1000);
@@ -1044,6 +1150,26 @@ async function runPreset(btn,actor,preset,label){
     else{showToast(label+' · đã cập nhật '+(r.changed||0)+' module'+(actor==='*'?' ('+(r.actors||0)+' acc)':' (ID '+actor+')')+(r.reloadRequired?' · cần F5 tab game':''));pushLog(actor==='*'?'Tất cả acc':'ID '+actor,label+' ('+(r.changed||0)+' module)');}
     await refresh(false);
   }catch(e){showToast('Lỗi: '+e.message);}
+  finally{btn.disabled=false;}
+}
+const RP63_REASON={
+  manual_dispatched:'đã gửi lệnh rã, chờ server xác nhận (bag ACK)',
+  red_dot_clear:'chấm đỏ 63 không sáng — không có phù văn đủ điều kiện rã',
+  red_dot_disabled:'module Chấm Đỏ đang TẮT',
+  not_manual_handler:'handler rp63 không khả dụng ở build này',
+  run_manual_missing:'tab build cũ, thiếu runManual — F5 tab game',
+  not_loaded:'chưa nạp KVPV trong tab'
+};
+async function runRedDot63(btn,actor){
+  if(!window.confirm('Rã Phù Văn (rp63) cho ID '+actor+'?\\n\\n• TIÊU VẬT PHẨM: phù văn đủ điều kiện sẽ bị rã, không hoàn lại được.\\n• Guard giữ nguyên: rune thần (subtype ≥ 90) được bỏ qua, không bị rã.\\n• Chỉ chạy khi chấm đỏ 63 đang sáng; chờ server xác nhận.'))return;
+  btn.disabled=true;
+  try{
+    const r=await fetch('/api/reddot-manual',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify({actor})}).then(x=>x.json());
+    const why=RP63_REASON[r&&r.reason]||(r&&(r.error||r.reason))||'không rõ';
+    if(r&&r.ok){showToast('Rã Phù Văn: '+why);pushLog('ID '+actor,'Rã Phù Văn (rp63): '+why);}
+    else{showToast('Rã Phù Văn chưa chạy: '+why);pushLog('ID '+actor,'Rã Phù Văn (rp63) chưa chạy: '+why);}
+    await refresh(false);
+  }catch(e){showToast('Lỗi: '+e.message);pushLog('ID '+actor,'Rã Phù Văn (rp63) lỗi: '+e.message);}
   finally{btn.disabled=false;}
 }
 async function healNow(btn,actor){
@@ -1101,7 +1227,7 @@ function contextCard(c){
   const ctx=c.ctx;
   if(!ctx||!ctx.line)return '<div class="ctx-line"><b>Context:</b> ? (context_brain_unavailable — tab build cũ, cần F5)</div>';
   const miss=Array.isArray(ctx.missing)&&ctx.missing.length
-    ?' <span class="miss" title="'+esc(ctx.missing.map(m=>m.field+': '+m.reason).join('\n'))+'">thiếu '+ctx.missing.length+' mục</span>':'';
+    ?' <span class="miss" title="'+esc(ctx.missing.map(m=>m.field+': '+m.reason).join('\\n'))+'">thiếu '+ctx.missing.length+' mục</span>':'';
   const hb=ctx.heartbeat&&ctx.heartbeat.reason&&ctx.heartbeat.reason!=='sampling'
     ?' <span class="miss">heartbeat: '+esc(ctx.heartbeat.reason)+'</span>':'';
   return '<div class="ctx-line"><b>Context:</b> '+esc(ctx.line)+miss+hb+'</div>';
@@ -1119,8 +1245,25 @@ function renderRows(actor,list){
     return '<tr><td class="name" title="'+esc(m.g+(m.file?' · '+m.file:''))+'">'+starBtn+tierChip+esc(m.k)+lockChip+'</td><td class="ctrl">'+ctrl+'</td><td class="reason" title="'+esc(m.r)+'">'+esc(humanReason(m.r)||'—')+'</td></tr>';
   }).join('');
 }
+function renderOpsLine(){
+  const el=document.getElementById('opsLine');if(!el)return;
+  const r=lastData,o=r&&r.ops;
+  if(!o){el.textContent='⚠ Ops: chưa có snapshot — native host chưa chạy/ghi trên máy này, không kết luận được auto-update.';return;}
+  const ageMs=Number.isFinite(o.ageMs)?o.ageMs+Math.max(0,Date.now()-(r.at||Date.now())):null;
+  const age=ageMs===null?'tuổi không rõ':ageMs<0?'từ tương lai '+Math.round(-ageMs/1000)+'s (đồng hồ lệch)':'cách đây '+(ageMs<90000?Math.round(ageMs/1000)+'s':Math.round(ageMs/60000)+' phút');
+  const h=o.health||{level:'warn',line:'không đọc được health'};
+  const bits=['Ops '+(h.level==='ok'?'ổn':h.level==='bad'?'LỖI':'cảnh báo')+': '+h.line,
+    'snapshot '+age,
+    'auto-update '+(o.autoOptIn===true?'bật':o.autoOptIn===false?'TẮT (kill-switch)':'chưa rõ')];
+  if(o.pending)bits.push('chờ duyệt '+o.pending);
+  if(o.failed)bits.push('quarantine '+o.failed);
+  if(o.lastGitCheck&&o.lastGitCheck.status)bits.push('git check '+o.lastGitCheck.status);
+  if(o.spawnError)bits.push('spawn lỗi '+o.spawnError);
+  el.textContent=(h.level==='ok'?'':'⚠ ')+bits.join(' · ');
+}
 function render(){
   const r=lastData;if(!r)return;
+  renderOpsLine();
   const root=document.getElementById('root');
   root.querySelectorAll('.scroll[data-actor]').forEach(el=>{scrollByActor.set(el.dataset.actor,el.scrollTop);});
   const allAct=document.getElementById('allAct');
@@ -1225,6 +1368,7 @@ function render(){
         return '<span class="badge'+(bad?' warn':'')+'" title="'+esc(tip)+'">⟳ '+P.basicIds.length+'+'+P.thIds.length+'</span>';
       })(),
       healthBadge,
+      c.schedulerPill?'<span class="badge '+(c.schedulerPill.cls==='ok'?'ok':c.schedulerPill.cls==='off'?'off':'warn')+'" title="'+esc(c.schedulerPill.title||'')+'">'+esc(c.schedulerPill.text)+'</span>':'',
       hpBadge,
       bossBadge,
       '<span class="badge">'+activeCount+'/'+total+' đang BẬT</span>',
@@ -1265,7 +1409,7 @@ function render(){
     const standoffBtn=rk&&rk.canToggleStandoff?'<button class="qbtn" title="Đổi tầm giữ vòng xa (305 ↔ 240)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'standoff310\\','+(!rk.standoff310)+')">'+(rk.standoff310?'305→240':'240→305')+'</button>':'';
     // Only draw the self-firing switch when the tab actually reports auto state,
     // otherwise an old build would accept configure({auto:true}) and do nothing.
-    const autoBtn=c.skill.auto?'<button class="skbtn auto'+(c.skill.auto.on?' on':'')+'" title="Tự gọi press() liên tục theo cooldown native (không lưu qua F5)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'skillauto\\','+(!c.skill.auto.on)+')">TỰ</button>':'';
+    const autoBtn=c.skill?.auto?'<button class="skbtn auto'+(c.skill.auto.on?' on':'')+'" title="Tự gọi press() liên tục theo cooldown native (không lưu qua F5)" onclick="toggleMod(this,\\''+esc(c.actor)+'\\',\\'skillauto\\','+(!c.skill.auto.on)+')">TỰ</button>':'';
     const skillBar=c.loaded===false||!c.skill||c.skill.api!==true?'':'<div class="skillbar"><span class="sk-lab" title="Gọi KVPV_SKILL_HOTKEY.press() trong tab — không dùng bàn phím">Chiêu</span>'
       +'<button class="skbtn" title="Basic 1 (8001)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit1\\')">1</button>'
       +'<button class="skbtn" title="Basic 2 (8002)" onclick="pressSkill(this,\\''+esc(c.actor)+'\\',\\'Digit2\\')">2</button>'
@@ -1283,6 +1427,7 @@ function render(){
       +'<button class="qbtn act" title="Bật lại toàn bộ module trong hồ sơ" onclick="runPreset(this,\\''+esc(c.actor)+'\\',\\'all_on\\',\\'Bật tất cả\\')">Bật tất cả</button>'
       +standoffBtn
       +'<button class="qbtn" title="Sửa ngay đơ cast / treo map (dùng API của module sở hữu)" onclick="healNow(this,\\''+esc(c.actor)+'\\')">Sửa đơ</button>'
+      +'<button class="qbtn" title="Rã Phù Văn thủ công (rp63) — tiêu vật phẩm, guard rune thần giữ nguyên, hỏi xác nhận trước" onclick="runRedDot63(this,\\''+esc(c.actor)+'\\')">Rã Phù Văn (rp63)</button>'
       +'<button class="qbtn" title="Copy JSON trạng thái nhân vật" onclick="copySnapshot(\\''+esc(c.actor)+'\\')">Copy</button>'
       +'</div>';
     return '<div class="card">'
@@ -1412,6 +1557,21 @@ const server = http.createServer(async (req, res) => {
     }
     return;
   }
+  if (pathname === '/api/reddot-manual' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      // Only rp63 exists on this route; any other id is a client bug or a
+      // probe, never forwarded to runManual.
+      if (body.id !== undefined && body.id !== RED_DOT_MANUAL_ID) throw Error('Chỉ hỗ trợ Rã Phù Văn (rp63)');
+      const out = await redDotManual(body.actor);
+      res.writeHead(200, JSON_HEADERS);
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      res.writeHead(400, JSON_HEADERS);
+      res.end(JSON.stringify({ ok: false, error: e.message }));
+    }
+    return;
+  }
   if (pathname === '/api/preset' && req.method === 'POST') {
     try {
       const body = await readBody(req);
@@ -1443,9 +1603,9 @@ if (require.main === module) {
 // Bridge (bridge/server.cjs) reuses these frozen expressions and control paths
 // instead of duplicating CDP logic. Exporting them changes no monitor behavior.
 module.exports = {
-  isCandidatePage, isLocalCdpWs, server,
+  isCandidatePage, isLocalCdpWs, server, guard,
   CDP_PORT, PRESET_DEFS, EVAL_EXPR,
   fetchJson, evalExprInTab, pollCharacters, cachedPollCharacters, runInActorTab,
-  toggleModule, applyPreset, pressActorSkill, healActor,
-  buildAllOffExpr, buildToggleExpr, buildProfilePushExpr, buildHealExpr, buildSkillExpr, buildPresetExpr, readLatestBuildId, applyProfileState, NO_TOUCH_FILE, NO_TOUCH_LABEL
+  toggleModule, applyPreset, pressActorSkill, healActor, redDotManual, RED_DOT_MANUAL_ID,
+  buildAllOffExpr, buildToggleExpr, buildProfilePushExpr, buildHealExpr, buildSkillExpr, buildPresetExpr, buildRedDotManualExpr, readLatestBuildId, readOpsStatus, normalizeScheduler, schedulerPill, applyProfileState, NO_TOUCH_FILE, NO_TOUCH_LABEL
 };
