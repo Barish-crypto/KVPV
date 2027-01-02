@@ -10,6 +10,7 @@ if (!Number.isInteger(CDP_PORT) || CDP_PORT < 1 || CDP_PORT > 65535) throw new E
 const { createLocalGuard } = require('./live/local-http-guard.cjs');
 const { gameURL } = require('./live/core.cjs');
 const guard = createLocalGuard();
+const { createLiveView, normalizeIntervalMs: normalizeLiveIntervalMs } = require('./live/live-view.cjs');
 
 // Dashboard v2 (Cụm A: live/dashboard-v2.cjs) is optional at runtime: when it
 // has not landed yet (or throws on load) every v2 panel must read "chưa có"
@@ -773,6 +774,47 @@ async function runInActorTab(actor, expr) {
   }
 }
 
+// Live View (chỉ xem): screenshot + console stream of one game tab over
+// the same CDP port. Candidate pages only (same game-URL + loopback-ws
+// checks as every control path); tab URLs never leave this process
+// because they carry gg_id. Session lives in live/live-view.cjs and
+// self-closes when the panel stops polling.
+async function listLiveTabs() {
+  let targets;
+  try {
+    targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
+  } catch (e) {
+    throw new Error(cdpErrorMessage(CDP_PORT, e.message));
+  }
+  return (Array.isArray(targets) ? targets : [])
+    .filter(isCandidatePage).slice(0, 32)
+    .map(p => ({ id: String(p.id || ''), title: p.title || '', wsUrl: p.webSocketDebuggerUrl }))
+    .filter(t => t.id);
+}
+const liveView = createLiveView({ listTabs: listLiveTabs });
+async function handleLiveView(body) {
+  const action = String(body && body.action || '');
+  if (action === 'tabs') return liveView.tabs();
+  if (action === 'start') {
+    const tabId = String(body.tabId || '');
+    if (tabId && !/^[A-Za-z0-9_-]{1,128}$/.test(tabId)) return { ok: false, invalid: true, error: 'Mã tab không hợp lệ' };
+    return liveView.start(tabId);
+  }
+  if (action === 'frame') {
+    return liveView.captureFrame({
+      intervalMs: normalizeLiveIntervalMs(body.intervalMs),
+      paused: body.paused === true,
+      hidden: body.hidden === true,
+    });
+  }
+  if (action === 'console') {
+    const since = Number(body.since);
+    return liveView.consoleSince(Number.isFinite(since) && since >= 0 ? Math.floor(since) : 0);
+  }
+  if (action === 'stop') return liveView.stop();
+  return { ok: false, invalid: true, error: 'Hành động Live View không hợp lệ (chỉ tabs/start/frame/console/stop)' };
+}
+
 async function toggleModule(actor, modId, enable) {
   if (modId !== 'nightauto' && modId !== 'standoff310' && modId !== 'skillauto' && !/^KVPV_[A-Z0-9_]+$/.test(String(modId))) {
     return { ok: false, error: 'Module không hợp lệ' };
@@ -1232,6 +1274,17 @@ button.pill:disabled{opacity:.5;cursor:wait}
 .spark{width:100%;height:90px;display:block;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
 .legend{font-size:11.5px;color:var(--mut);margin-top:5px}
 .readonly-note{font-size:11.5px;color:#c4b5fd;margin-top:6px}
+.liveview{margin-bottom:12px}
+.liveview .lv-grid{display:grid;grid-template-columns:minmax(0,3fr) minmax(0,2fr);gap:12px}
+@media (max-width:900px){.liveview .lv-grid{grid-template-columns:1fr}}
+.liveview img.lv-frame{width:100%;display:block;background:#020617;border:1px solid var(--line);border-radius:8px;min-height:180px;object-fit:contain}
+.liveview .lv-empty{display:flex;align-items:center;justify-content:center;min-height:180px;background:#020617;border:1px dashed var(--line);border-radius:8px;color:var(--mut);font-size:12px;text-align:center;padding:12px}
+.liveview .lv-console{height:320px;overflow-y:auto;background:#020617;border:1px solid var(--line);border-radius:8px;padding:6px 8px;font:11.5px/1.5 ui-monospace,Consolas,monospace;color:#cbd5e1}
+.liveview .lv-console div{overflow-wrap:anywhere;white-space:pre-wrap}
+.liveview .lv-console .lv-warn{color:#fcd34d}
+.liveview .lv-console .lv-error{color:#fda4af}
+.liveview .lv-console .lv-time{color:#64748b}
+.liveview input[type=search]{background:var(--bg);border:1px solid var(--line);color:#f8fafc;padding:5px 8px;border-radius:7px;font:inherit;min-width:140px}
 @media (max-width:640px){body{padding:10px}.grid{grid-template-columns:1fr}.kv{grid-template-columns:1fr}.kv dt{margin-top:4px}}
 </style></head><body>
 <div class="top">
@@ -1287,6 +1340,41 @@ button.pill:disabled{opacity:.5;cursor:wait}
   <section class="panel" id="panelAutoUpdate"><h2>Auto-update (chỉ đọc)</h2><div class="empty">chưa có</div></section>
   <section class="panel" id="panelAlerts"><h2>Cảnh báo</h2><div class="empty">chưa có</div></section>
 </div>
+<section class="panel liveview" id="panelLiveView">
+  <h2>Live View — màn hình game + console (chỉ xem)</h2>
+  <div class="row">
+    <button class="btn" id="lvToggle" onclick="lvTogglePanel(this)">Bật Live View</button>
+    <label for="lvTabSel">Tab game</label><select id="lvTabSel" onchange="lvSwitchTab()"><option value="">chưa tải danh sách tab</option></select>
+    <label for="lvIntervalSel">Nhịp chụp</label>
+    <select id="lvIntervalSel" onchange="lvSetInterval(this.value)">
+      <option value="500">0,5 giây</option>
+      <option value="1000" selected>1 giây</option>
+      <option value="2000">2 giây</option>
+      <option value="5000">5 giây</option>
+    </select>
+    <button class="btn" id="lvPauseBtn" onclick="lvTogglePause(this)" disabled>Tạm dừng chụp</button>
+    <span id="lvStatus" class="legend">Đang tắt — không chụp, không nghe console khi panel tắt.</span>
+  </div>
+  <div class="lv-grid">
+    <div>
+      <div class="lv-empty" id="lvFrameEmpty">Chưa có ảnh. Bật Live View để xem màn hình game.</div>
+      <img class="lv-frame" id="lvFrame" alt="Màn hình tab game (chỉ xem)" style="display:none">
+      <div class="legend" id="lvFrameMeta"></div>
+    </div>
+    <div>
+      <div class="row">
+        <label><input type="checkbox" id="lvLvlLog" checked onchange="lvRenderConsole()"> log</label>
+        <label><input type="checkbox" id="lvLvlWarn" checked onchange="lvRenderConsole()"> warn</label>
+        <label><input type="checkbox" id="lvLvlError" checked onchange="lvRenderConsole()"> error</label>
+        <input type="search" id="lvKeyword" placeholder="Lọc từ khóa…" oninput="lvRenderConsole()">
+        <label><input type="checkbox" id="lvAutoScroll" checked> tự cuộn</label>
+        <button class="btn" onclick="lvClearConsole()">Xóa log</button>
+      </div>
+      <div class="lv-console" id="lvConsole"><div class="lv-time">Console trực tiếp sẽ hiện ở đây khi bật Live View (giữ tối đa 500 dòng, đã ẩn token/cookie/session).</div></div>
+    </div>
+  </div>
+  <div class="readonly-note">Chỉ xem: panel không gửi click/phím/lệnh vào game. Tab monitor ẩn thì tự dừng chụp; đóng panel là ngắt kết nối CDP của Live View.</div>
+</section>
 <div id="root" class="grid"></div>
 <details id="logBox" class="logbox"><summary><span id="logTitle">Nhật ký thay đổi gần đây (0)</span><span style="display:flex;gap:6px"><button class="btn" type="button" onclick="event.preventDefault();exportLogs()">Xuất log</button><button class="btn" type="button" onclick="event.preventDefault();exportAllSnapshots()">Xuất snapshot</button><button class="btn" type="button" onclick="event.preventDefault();clearLogs()">Xóa log</button></span></summary><div id="logList" class="loglist">Chưa có sự kiện nào.</div></details>
 <div id="toast" class="toast"></div>
@@ -2150,6 +2238,111 @@ document.addEventListener('keydown',e=>{
   else if(e.key==='Escape'&&document.activeElement===inp){inp.value='';inp.blur();render();}
   else if((e.key==='r'||e.key==='R')&&document.activeElement!==inp&&!e.ctrlKey&&!e.metaKey&&!e.altKey){refresh(true);}
 });
+// Live View client: off by default, zero cost until enabled. Frame loop
+// is self-paced (next capture scheduled only after the previous response
+// returns, so captures never stack) and stops while the monitor tab is
+// hidden; console polls by sequence number and keeps at most 500 lines.
+const lv={on:false,paused:false,intervalMs:1000,tabId:'',entries:[],since:0,frameTimer:null,consoleTimer:null,frameInFlight:false,frameAt:0};
+async function lvApi(payload){
+  return fetch('/api/liveview',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify(payload)}).then(x=>x.json());
+}
+function lvSetStatus(text){const el=document.getElementById('lvStatus');if(el)el.textContent=text;}
+function lvFrameMeta(){
+  const el=document.getElementById('lvFrameMeta');if(!el)return;
+  if(!lv.frameAt){el.textContent='';return;}
+  const age=Math.max(0,Math.round((Date.now()-lv.frameAt)/1000));
+  el.textContent='Ảnh chụp lúc '+new Date(lv.frameAt).toLocaleTimeString('vi-VN')+' · tuổi ảnh '+age+'s'+(lv.paused?' · đang tạm dừng chụp':'')+(document.hidden?' · tab monitor đang ẩn, đã dừng chụp':'');
+}
+async function lvLoadTabs(){
+  const r=await lvApi({action:'tabs'});
+  const sel=document.getElementById('lvTabSel');
+  const tabs=(r&&r.tabs)||[];
+  if(sel){
+    sel.innerHTML=tabs.length?tabs.map(t=>'<option value="'+esc(t.id)+'">'+esc(t.title||'Tab game')+'</option>').join(''):'<option value="">không thấy tab game</option>';
+    if(lv.tabId&&tabs.some(t=>t.id===lv.tabId))sel.value=lv.tabId;
+    lv.tabId=sel.value||'';
+  }
+  if(r&&r.error)lvSetStatus(r.error);
+  return tabs;
+}
+async function lvStart(){
+  const r=await lvApi({action:'start',tabId:lv.tabId});
+  if(r&&r.tabId)lv.tabId=r.tabId;
+  lvSetStatus(r&&r.connected?('Đang xem: '+(r.tabTitle||'tab game')):((r&&r.error)||'Chưa nối được tab game.'));
+  return r;
+}
+async function lvFrameLoop(){
+  if(!lv.on)return;
+  if(document.hidden||lv.paused){lvFrameMeta();lv.frameTimer=setTimeout(lvFrameLoop,500);return;}
+  if(lv.frameInFlight){lv.frameTimer=setTimeout(lvFrameLoop,200);return;}
+  lv.frameInFlight=true;
+  try{
+    const r=await lvApi({action:'frame',intervalMs:lv.intervalMs,paused:lv.paused,hidden:document.hidden});
+    if(r&&r.frame){
+      const img=document.getElementById('lvFrame'),empty=document.getElementById('lvFrameEmpty');
+      if(img){img.src='data:image/jpeg;base64,'+r.frame;img.style.display='block';}
+      if(empty)empty.style.display='none';
+      if(r.frameAt)lv.frameAt=r.frameAt;
+    }
+    if(r&&r.error)lvSetStatus(r.error);
+    else if(r&&r.connected)lvSetStatus('Đang xem: '+(r.tabTitle||'tab game'));
+    lvFrameMeta();
+  }catch(e){lvSetStatus('Lỗi Live View: '+e.message);}
+  finally{lv.frameInFlight=false;}
+  if(lv.on)lv.frameTimer=setTimeout(lvFrameLoop,lv.intervalMs);
+}
+async function lvConsoleLoop(){
+  if(!lv.on)return;
+  if(!document.hidden){
+    try{
+      const r=await lvApi({action:'console',since:lv.since});
+      const fresh=(r&&r.entries)||[];
+      if(fresh.length){
+        lv.entries=lv.entries.concat(fresh).slice(-500);
+        lv.since=fresh[fresh.length-1].seq;
+        lvRenderConsole();
+      }
+      if(r&&r.error&&!r.connected)lvSetStatus(r.error);
+    }catch(_){}
+  }
+  if(lv.on)lv.consoleTimer=setTimeout(lvConsoleLoop,1000);
+}
+function lvRenderConsole(){
+  const box=document.getElementById('lvConsole');if(!box)return;
+  const levels={log:document.getElementById('lvLvlLog')?.checked,warn:document.getElementById('lvLvlWarn')?.checked,error:document.getElementById('lvLvlError')?.checked};
+  const kw=(document.getElementById('lvKeyword')?.value||'').trim().toLowerCase();
+  const shown=lv.entries.filter(e=>levels[e.level]!==false&&(!kw||String(e.text||'').toLowerCase().includes(kw)));
+  box.innerHTML=shown.length?shown.map(e=>'<div class="lv-'+esc(e.level)+'"><span class="lv-time">['+esc(new Date(e.at).toLocaleTimeString('vi-VN'))+']</span> '+esc(e.level.toUpperCase())+' '+esc(e.text)+'</div>').join(''):'<div class="lv-time">Không có dòng nào khớp bộ lọc.</div>';
+  if(document.getElementById('lvAutoScroll')?.checked)box.scrollTop=box.scrollHeight;
+}
+function lvClearConsole(){lv.entries=[];lvRenderConsole();}
+function lvSetInterval(v){lv.intervalMs=[500,1000,2000,5000].includes(Number(v))?Number(v):1000;}
+function lvTogglePause(btn){
+  lv.paused=!lv.paused;
+  if(btn){btn.textContent=lv.paused?'Tiếp tục chụp':'Tạm dừng chụp';btn.classList.toggle('paused',lv.paused);}
+  lvFrameMeta();
+}
+async function lvSwitchTab(){
+  const sel=document.getElementById('lvTabSel');
+  lv.tabId=sel?sel.value:'';
+  lv.entries=[];lv.since=0;lv.frameAt=0;lvRenderConsole();
+  if(lv.on)await lvStart();
+}
+async function lvTogglePanel(btn){
+  lv.on=!lv.on;
+  if(btn){btn.textContent=lv.on?'Tắt Live View':'Bật Live View';btn.classList.toggle('active',lv.on);}
+  const pauseBtn=document.getElementById('lvPauseBtn');if(pauseBtn)pauseBtn.disabled=!lv.on;
+  if(lv.on){
+    lvSetStatus('Đang nối tab game…');
+    try{await lvLoadTabs();await lvStart();}catch(e){lvSetStatus('Lỗi Live View: '+e.message);}
+    lvFrameLoop();lvConsoleLoop();
+  }else{
+    clearTimeout(lv.frameTimer);clearTimeout(lv.consoleTimer);
+    lvSetStatus('Đang tắt — không chụp, không nghe console khi panel tắt.');
+    try{await lvApi({action:'stop'});}catch(_){}
+  }
+}
+document.addEventListener('visibilitychange',()=>{if(lv.on)lvFrameMeta();});
 initPrefsUI();refresh(false);
 </script></body></html>`;
 
@@ -2225,6 +2418,18 @@ const server = http.createServer(async (req, res) => {
       const data=await cachedPollCharacters();
       const status={...data,ops:readOpsStatus()};
       const out = evaluateAlerts(status, body.config);
+      res.writeHead(out.invalid ? 400 : 200, JSON_HEADERS);
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      res.writeHead(400, JSON_HEADERS);
+      res.end(JSON.stringify({ ok: false, error: e.message }));
+    }
+    return;
+  }
+  if (pathname === '/api/liveview' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const out = await handleLiveView(body);
       res.writeHead(out.invalid ? 400 : 200, JSON_HEADERS);
       res.end(JSON.stringify(out));
     } catch (e) {
@@ -2321,5 +2526,6 @@ module.exports = {
   fetchJson, evalExprInTab, pollCharacters, cachedPollCharacters, runInActorTab,
   toggleModule, applyPreset, pressActorSkill, healActor, redDotManual, RED_DOT_MANUAL_ID,
   buildAllOffExpr, buildToggleExpr, buildProfilePushExpr, buildHealExpr, buildSkillExpr, buildPresetExpr, buildRedDotManualExpr, readLatestBuildId, readOpsStatus, normalizeScheduler, schedulerPill, applyProfileState, NO_TOUCH_FILE, NO_TOUCH_LABEL,
-  buildV2Panels, buildTraceResponse, redactTrace, localRedact, controlScheduler, buildSchedulerExpr, resolveSchedulerConfig, normalizeSchedulerConfig, normalizeSchedulerFull, evaluateAlerts, SCHEDULER_PRESETS, ALERT_CHANNELS
+  buildV2Panels, buildTraceResponse, redactTrace, localRedact, controlScheduler, buildSchedulerExpr, resolveSchedulerConfig, normalizeSchedulerConfig, normalizeSchedulerFull, evaluateAlerts, SCHEDULER_PRESETS, ALERT_CHANNELS,
+  liveView, handleLiveView, listLiveTabs
 };
