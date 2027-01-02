@@ -200,6 +200,13 @@ __esmLocal12=cast;
 
       const m=W._Ba?._s3?._ZJ?.ins;if(transformed()||m?.isTransforming?.()===true){if(activation){activationConfirmed++;}activation=null;chargedConsumed=true;activationReason='native_form_active';return;}
 
+      // Form ended (or a confirmed cycle carried over a reload) with rage
+      // still full: chargedConsumed only cleared when strength dropped
+      // below the need, so a refill during the form latched
+      // 'already_requested_this_charge' forever and the press never fired
+      // again on any map. No pending activation + no native send in flight
+      // means this charge is pressable again; the 3s guard still bounds it.
+      if(chargedConsumed&&!activation&&m?.sendTrans!==true){chargedConsumed=false;ackTimeouts=0;}
       const energyNeed=Number(W._ft?._gY?.ins?.getCfgById?.(92001)?.[2]?.[0]);
       const energyNow=Number(m?.curStrength);
       if(!activation&&m?.sendTrans!==true&&Number.isFinite(energyNeed)&&energyNeed>0&&Number.isFinite(energyNow)&&energyNow<energyNeed){

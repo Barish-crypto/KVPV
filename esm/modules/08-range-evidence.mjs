@@ -6078,7 +6078,14 @@ __esmLocal266=bind;
       const bossTarget=r.c.target,bossHp=prop(bossTarget,'hp'),bossKey=centreBossKey(bossTarget);
       if(isArr(bossHp)&&finiteNum(bossHp[0])&&numOf(bossHp[0])<=0&&
          isFarRingKind(farKindOf(scope))&&centreTapAllowed(scope)){
-        centreTapTick(r,scope,bossTarget,bossKey);return;
+        // Tap still walking in/out owns the tick. Once it is done
+        // (doneKey latched) it must release: the native target can keep
+        // pointing at the dead boss, and returning on centre_tap_done
+        // every tick parked the cast session forever ("đánh xong boss
+        // thiên quan thì bị kẹt cast", Rivera live). Release the session
+        // and let 11/09 own exit / next-wave target re-selection.
+        if(centreTapTick(r,scope,bossTarget,bossKey))return;
+        unlisten();setReason('post_boss_dead_target_released');return;
       }
       rememberCentreBoss(bossTarget,scope);
 
@@ -6102,9 +6109,11 @@ __esmLocal266=bind;
       // During a Tian Quan wave the native target is a mob, not the promoted
       // boss. Keep it out of the boss standoff path but let the normal skill
       // sweep fire at it from where the actor already stands.
+      const targetHp=prop(r.c?.target,'hp');
+      const targetAlive=!(isArr(targetHp)&&targetHp[0]!==null&&targetHp[0]!==''&&numOf(targetHp[0])<=0);
       const stageWave=(scope?.kind===STAGE_KIND&&scope?.inside===true&&boolOf(r.c?.target)&&
-        numOf(prop(r.c.target,'type'))===1&&!targetEligible)||
-        (bosslessTq()&&boolOf(r.c?.target)&&numOf(prop(r.c.target,'type'))===1);
+        numOf(prop(r.c.target,'type'))===1&&targetAlive&&!targetEligible)||
+        (bosslessTq()&&boolOf(r.c?.target)&&numOf(prop(r.c.target,'type'))===1&&targetAlive);
       if(!targetEligible&&!stageWave){
         // Why the target stopped being eligible matters: a scope sub-condition
         // flickering and a genuinely different target need opposite fixes. Keep
@@ -7245,7 +7254,9 @@ __esmLocal398=recoverFarRing;
     }
     ct.runAt=0;ct.runX=null;ct.runY=null;
     if(!ct.active){
-      if(!probe&&ct.doneKey===key){setReason('centre_tap_done');return true;}
+      // Done is a release signal, not a hold: returning true here owned
+      // every later tick while the dead boss stayed selected.
+      if(!probe&&ct.doneKey===key){setReason('centre_tap_done');return false;}
       if(!centreTapAllowed(scope)){setReason('centre_tap_gated');return false;}
       if(W.KVPV?.core?.scene?.combat?.forceClaim?.('08-centre-tap',90,'movement')!==true){
         setReason('centre_tap_dispatch_wait');return true;

@@ -207,3 +207,44 @@ test('alt: default cost 200 (client) -> 2000 KNB cap = 10 cheers, cadence >=5s',
   assert.equal(api.status().altCheer.spentKnbEst, 2000);
   api.stop(); globalThis.Date = RealDate;
 });
+
+test('main in room: pre-entry gates flipping after create do not strand challenge', async () => {
+  const calls = setup({ actor: MAIN, vnHour: 15, vnMinute: 2, party: {
+    getHasTeams: () => true, getHasTeamByType: () => true,
+    getTeamAllMembers: () => [[MAIN], [ALT]],
+  } });
+  // Lobby flips scene non-common, daily picks up a job, user-UI panel lock
+  // arms, another event takes the hold: all after the room already exists.
+  globalThis._Ba._$a.SceneUtil.isCommonScene = false;
+  globalThis.KVPV_DAILY.quickState = () => ({ running: true, job: 'train' });
+  globalThis.__KVPV_USER_UI_UNTIL = nowMs + 600000;
+  globalThis.KVPV_EVENT_PRIORITY = { hold: () => ({ key: 'tien_ma' }) };
+  const api = await load();
+  assert.equal(calls.enter.length, 1, 'challenge fires from inside the room');
+  assert.deepEqual(calls.enter[0], [4, 777, 2641, -1, 0, 0]);
+  api.stop();
+  globalThis.__KVPV_USER_UI_UNTIL = 0;
+  globalThis.KVPV_EVENT_PRIORITY = undefined;
+  globalThis.Date = RealDate;
+});
+
+test('main: swallowed challenge ACK re-sends bounded, then slow retry', async () => {
+  const calls = setup({ actor: MAIN, vnHour: 15, vnMinute: 2, party: {
+    getHasTeams: () => true, getHasTeamByType: () => true,
+    getTeamAllMembers: () => [[MAIN], [ALT]],
+  } });
+  const api = await load(); // first challenge, phase racing, no ACK state
+  assert.equal(calls.enter.length, 1);
+  advance(5000); api.tick();
+  assert.equal(calls.enter.length, 1, 'no resend inside enterRetryMs');
+  advance(11000); api.tick();
+  assert.equal(calls.enter.length, 2, 'bounded re-challenge after 15s no ACK');
+  advance(16000); api.tick();
+  assert.equal(calls.enter.length, 3);
+  advance(16000); api.tick();
+  assert.equal(calls.enter.length, 3, 'enterMax binds');
+  assert.equal(api.status().reason, 'entry_retry_slow');
+  advance(60000); api.tick();
+  assert.equal(calls.enter.length, 4, 'slow retry reopens');
+  api.stop(); globalThis.Date = RealDate;
+});

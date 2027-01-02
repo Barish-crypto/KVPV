@@ -55,7 +55,7 @@ export function initialize(){
     enterKey:same?carry.enterKey:null,enterAt:0,enterAttempts:same?carry.enterAttempts:0,
     enteredAt:same?carry.enteredAt:0,races:same?carry.races:0,
     inviteKey:same?carry.inviteKey:null,inviteAt:0,inviteAttempts:same?carry.inviteAttempts:0,
-    roomSince:same?carry.roomSince:0,joinKey:same?carry.joinKey:null,
+    roomSince:same?carry.roomSince:0,roomKey:same?carry.roomKey:null,joinKey:same?carry.joinKey:null,
     cheerDay:same?carry.cheerDay:null,cheers:same?carry.cheers:0,
     cheerSpentKnb:same?carry.cheerSpentKnb:0,cheerAt:0,
     history:same?carry.history.slice(-30):[],clockCache:null,clockCacheAt:0,
@@ -201,6 +201,22 @@ export function initialize(){
       // in the room completes its race day.
       if((d.entered||(role()==='clone'&&model()?.isWar!==true))&&d.common&&!d.inMission&&
          Date.now()-S.enteredAt>10000){S.races++;finish(d,'race_completed');return;}
+      // Challenge sent but no server ACK (not entered, no live war, still
+      // leader in the room on a common scene): the first send flipped phase
+      // to racing, which made the enterRetryMs/enterMax machinery below
+      // unreachable, so one swallowed/rejected challenge stranded the room
+      // for the whole window. Re-send bounded like 46-team-coordinator.
+      if(role()!=='clone'&&d.inBoatRoom&&d.isLeader&&!d.entered&&!d.warLive&&
+         d.common&&!d.inMission&&d.withinHours&&d.open&&S.enterAt&&
+         Date.now()-S.enterAt>=C.enterRetryMs){
+        if(S.enterAttempts>=C.enterMax&&Date.now()-S.enterAt<60000){
+          S.reason='entry_retry_slow';return;}
+        if(S.enterAttempts>=C.enterMax)S.enterAttempts=0;
+        if(typeof rpc()?.sendInviteChatInfo!=='function'){
+          S.reason='entry_rpc_unavailable';return;}
+        S.enterAt=Date.now();S.enterAttempts++;S.enteredAt=Date.now();
+        rpc().sendInviteChatInfo([C.teamType,Number(d.roomId),C.mapId,-1,0,0]);
+        S.reason='race_entry_retry';note('race_entry_retry');return;}
       if(Date.now()-S.enteredAt>C.raceTimeoutMs){
         // Không vào lại: isHave/attempt đã bị server ghi nhận, đua lại chỉ
         // rủi ro tốn lượt hỗ trợ. Đánh dấu xong ngày, báo rõ timeout.
@@ -211,6 +227,14 @@ export function initialize(){
     if(d.entered){finish(d,'already_entered_today');return;}
     // With 62 holding dua_thuyen, daily already yielded; a busy job label
     // must not block entry for the whole window (quiz precedent).
+    // Pre-entry gates only guard STARTING (creating the room). Once the
+    // room exists they must not strand it: the team lobby can flip the
+    // scene non-common (altTick already reads in-room + non-common as race
+    // live), daily can pick up a job label, a panel lock can arm user-UI,
+    // and another event can take the hold/reservation after creation.
+    // Challenge is free and window-bound; halt/manual/window/open/leader/
+    // enterCd below still guard it.
+    if(!d.inBoatRoom){
     const holdKey=W.KVPV_EVENT_PRIORITY?.hold?.()?.key;
     if(holdKey&&holdKey!=='dua_thuyen'){S.reason='waiting_event_hold';return;}
     const reserved=holdKey==='dua_thuyen';
@@ -221,7 +245,7 @@ export function initialize(){
       S.reason='waiting_user_ui';return;}
     const reserve=NS.timeline?.reservation?.({atMs:Date.now(),
       flags:daily?.config||{},excludeKeys:['dua_thuyen'],forTask:'long'});
-    if(reserve){S.reason='reserved_'+reserve.key;return;}
+    if(reserve){S.reason='reserved_'+reserve.key;return;}}
     // Đang ở đội khác: giữ nguyên, không phá đội của người chơi.
     if(d.hasTeam&&!d.inBoatRoom){S.reason='other_team_preserved';return;}
     if(!d.inBoatRoom){
@@ -237,7 +261,7 @@ export function initialize(){
         S.reason='waiting_party_create_ack';return;}
       if(typeof rpc()?.creSerAreRoom!=='function'){
         S.reason='party_rpc_unavailable';return;}
-      S.createAt=Date.now();S.createAttempts++;S.phase='creating_team';S.roomSince=0;
+      S.createAt=Date.now();S.createAttempts++;S.phase='creating_team';
       rpc().creSerAreRoom([C.teamType,'DRAGON BOAT',C.mapId,1,0,0,0,1,false,false]);
       S.reason='creating_party';note('create_party');return;}
     // Đã trong phòng thuyền: kiểm tra leader trước khi Khiêu chiến.
@@ -245,6 +269,8 @@ export function initialize(){
     // Mời acc phụ rồi chờ có hạn; alt không tới thì đua solo miễn phí.
     const clone=cloneId();
     if(clone&&clone!==actor&&!members().includes(clone)){
+      const rkey=d.day+'/'+String(d.roomId);
+      if(S.roomKey!==rkey){S.roomKey=rkey;S.roomSince=Date.now();}
       if(!S.roomSince)S.roomSince=Date.now();
       const waited=Date.now()-S.roomSince;
       const c=clock(),windowLeftMs=Math.max(0,(C.windowEnd-c.minute)*60000-c.second*1000-60000);
@@ -311,7 +337,7 @@ export function initialize(){
       createAttempts:S.createAttempts,enterKey:S.enterKey,
       enterAttempts:S.enterAttempts,enteredAt:S.enteredAt,races:S.races,
       inviteKey:S.inviteKey,inviteAttempts:S.inviteAttempts,
-      roomSince:S.roomSince,joinKey:S.joinKey,cheerDay:S.cheerDay,
+      roomSince:S.roomSince,roomKey:S.roomKey,joinKey:S.joinKey,cheerDay:S.cheerDay,
       cheers:S.cheers,cheerSpentKnb:S.cheerSpentKnb,
       history:S.history.slice()})});
   W.KVPV_DRAGON_BOAT_AUTO=api;NS.dragonBoat=api;W.__KVPV_DRAGON_BOAT_OWNER=true;

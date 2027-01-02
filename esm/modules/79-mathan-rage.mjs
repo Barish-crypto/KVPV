@@ -52,11 +52,15 @@ function world(){return W._C?._Ba?.instance;}
 function valid(){const id=actorId();if(!owner&&id)owner=id;return S.running&&!!owner&&id===owner&&!!world()?.getRole?.(Number(owner));}
 __esmLocal1=valid;
 function snapshot(){
- const m=W._Ba?._u3?._YQ?.ins,now=Number(W._Sa?.svrTime),end=Number(m?.endTimer),call=Number(m?.callEndTimer),selected=Number(m?.msShowid);
+ const m=W._Ba?._u3?._YQ?.ins,now=Number(W._Sa?.svrTime),end=Number(m?.endTimer),callRaw=m?.callEndTimer,call=Number(callRaw),selected=Number(m?.msShowid);
  const warcraft=Number(world()?.getRole?.(Number(owner))?.property?.get?.('warcraft')?.[0])||0;
  const summoned=warcraft>0;
- const validClock=Number.isFinite(now)&&now>0&&Number.isFinite(end)&&end>=0&&Number.isFinite(call)&&call>=0;
- return {serverNow:now,selectedMaThan:selected,callEndTimer:call,endTimer:end,warcraft,summoned,summoning:validClock&&end>now,ready:validClock&&selected>0&&!summoned&&end<=now&&call<=now,validClock};
+ // callEndTimer is optional (the cycle-key fallback below already assumes
+ // a client build may not expose it); requiring it in validClock made the
+ // summon never fire on such a build, on every map. endTimer stays required.
+ const hasCall=callRaw!=null&&Number.isFinite(call)&&call>=0;
+ const validClock=Number.isFinite(now)&&now>0&&Number.isFinite(end)&&end>=0;
+ return {serverNow:now,selectedMaThan:selected,callEndTimer:hasCall?call:NaN,endTimer:end,warcraft,summoned,summoning:validClock&&end>now,ready:validClock&&selected>0&&!summoned&&end<=now&&(!hasCall||call<=now),validClock};
 }
 __esmLocal2=snapshot;
 // The client event bus is OPTIONAL. Every other module in this project treats
@@ -141,7 +145,7 @@ async function tick(){
   const until=Date.now()+steps*VERIFY_STEP_MS;
   for(let step=0;step<steps&&valid()&&Date.now()<until;step++){
    const after=snapshot();
-   if(after.summoned||after.summoning||after.callEndTimer!==s.callEndTimer){S.confirmed++;S.doneKey=key;S.reason='Server đã xác nhận trạng thái Ma Thần';return;}
+   if(after.summoned||after.summoning||(Number.isFinite(s.callEndTimer)&&after.callEndTimer!==s.callEndTimer)){S.confirmed++;S.doneKey=key;S.reason='Server đã xác nhận trạng thái Ma Thần';return;}
    await sleep(VERIFY_STEP_MS);
   }
   if(result.acked){

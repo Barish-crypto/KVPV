@@ -847,9 +847,15 @@ __esmLocal10=watchMap;
     const curMap=strRaw(scope.current??''),noBossMs=tqNoBossExitMs();
     const model=tqModelIns(),stage=stageIns();
     const monsters=stage?.monsters;
+    // A dead boss left in the collection must not read as a live wave:
+    // alive>0 suppressed stageComplete/blind forever, so the finished
+    // stage never exited and cast state never released. Unreadable hp
+    // still counts as alive (never abandon a possibly-live wave).
     let alive=0;
-    if(isArr(monsters))alive=lenOf(monsters);
-    else if(monsters){for(const k in monsters){alive=1;break;}}
+    const monsterList=isArr(monsters)?monsters:(monsters?Object.values(monsters):[]);
+    for(const m of monsterList){if(m&&typeof m==='object'&&m.isValid===false)continue;
+      const mhp=m?.property?.get?.('hp');
+      if(isArr(mhp)&&mhp[0]!==null&&mhp[0]!==''&&numOf(mhp[0])<=0)continue;alive++;}
     const needed=tqNeededWare(model?.curLv);
     const ware=numOf(model?.curWare);
     // Recent real cast proves the fight is progressing: an empty monster list

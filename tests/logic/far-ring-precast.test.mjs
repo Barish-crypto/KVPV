@@ -13,7 +13,9 @@ test('pre-cast centre sequence gates cast once per boss/wave in far rings', () =
   assert.match(src, /function centreBossKey\(target\)\{return strRaw\(identity\(target\)\|\|''\)\+'\/'\+strRaw\(prop\(target,'occ'\)\?\?''\);\}/);
   assert.match(src, /function centreWaveKey\(scope\)\{/);
   assert.match(src, /function centreProbeKey\(scope\)\{/);
-  assert.match(src, /if\(!probe&&ct\.doneKey===key\)\{setReason\('centre_tap_done'\);return true;\}/);
+  // Done latch releases the tick (return false): returning true parked the
+  // cast session forever while the dead boss stayed selected.
+  assert.match(src, /if\(!probe&&ct\.doneKey===key\)\{setReason\('centre_tap_done'\);return false;\}/);
   assert.match(src, /assignObj\(ct,\{active:false,phase:'idle',key:null,pos:null,goal:null,doneKey:key,probe:false\}\)/);
   // gate sits before towerFinish/fastCast paths
   assert.ok(src.indexOf('centreTapTick(r,scope,bossTarget,bossKey)') < src.indexOf('if(towerFinish()&&canFight())'));

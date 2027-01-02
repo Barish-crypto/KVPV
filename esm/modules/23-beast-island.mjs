@@ -1056,43 +1056,54 @@ __esmLocal61=installBasicGuard;
       if(!installBasicGuard(combat)){B.reason='basic_guard_unavailable';return;}
       const a=rolePos(role,posA),b=rolePos(target,posB);if(!a||!b){B.reason='waiting_position';return;}
       const dx=a.x-b.x,dy=a.y-b.y,d=Math.sqrt(dx*dx+dy*dy);B.distance=Math.round(d*100)/100;
-      if(d<1){B.reason='invalid_distance';return;}
+      // d<1 (boss standing on the actor): native range is invalid at d~0,
+      // so returning here parked the actor forever. Fall through to the
+      // radial waypoint with an axis fallback (same escape as 09/84).
       // Hand movement to the orbit so the character circles the ring while casting.
       const ma=W.KVPV_MOVE_ATTACK;
       if((ma?.statusLite?.()??ma?.status?.())?.owner!==true)ma?.owner?.(true,310);
       if(Math.abs(d-310)>5){
-        if(ma?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-B.lastMove>=800){
-          // Owner-side stall watchdog (same failure 09-range-keeper310 self-heals):
-          // a native path can stay running()===true on a blocked waypoint, and the
-          // old running()!==true gate then waited forever on this non-common scene.
-          // No movement >=1200ms stops the path; two stalls at one spot alternate a
-          // 30-degree detour until the boss distance improves by 5.
-          if(d<B.stall.best-5){B.stall.best=d;B.stall.retries=0;B.stall.angle=0;}
-          if(mover.running?.()===true){
-            const now=Date.now();
-            if(!B.stall.at){B.stall.at=now;B.stall.x=a.x;B.stall.y=a.y;}
-            else if(now-B.stall.at>=1200){
-              if(Math.hypot(a.x-B.stall.x,a.y-B.stall.y)<0.5){
-                try{mover.stop?.();}catch(_){}
-                B.stall.stops++;B.stall.retries++;
-                if(B.stall.retries>=2)B.stall.angle=(B.stall.retries%2?1:-1)*Math.PI/6;
-                B.reason='boss_move_stall_stopped';
-              }
-              B.stall.at=now;B.stall.x=a.x;B.stall.y=a.y;
-            }
+        // Owner-side stall watchdog (same failure 09-range-keeper310 self-heals):
+        // a native path can stay running()===true on a blocked waypoint, and the
+        // old running()!==true gate then waited forever on this non-common scene.
+        // No movement >=1200ms stops the path; two stalls at one spot alternate a
+        // 30-degree detour until the boss distance improves by 5.
+        // The sample must run OUTSIDE the orbit gate (Rivera live 2027-01-02):
+        // this tick leases the orbit itself just above, so orbitActive() is
+        // (almost) always true, yet the orbit never walks on ordinary maps
+        // (00-skill-pacing standing_latched_cast) -- the watchdog and the only
+        // moveTo were both dead code and the actor stood off-ring forever on
+        // scene 48/49, where 09's keeperScope never rescues. Still >=1200ms
+        // off-ring is a bounded stallEscape: stop any wedged path and issue
+        // the ring waypoint here. A live orbit path moves the sample.
+        if(d<B.stall.best-5){B.stall.best=d;B.stall.retries=0;B.stall.angle=0;}
+        const stallNow=Date.now();
+        let stallEscape=false;
+        if(!B.stall.at){B.stall.at=stallNow;B.stall.x=a.x;B.stall.y=a.y;}
+        else if(stallNow-B.stall.at>=1200){
+          if(Math.hypot(a.x-B.stall.x,a.y-B.stall.y)<0.5){
+            stallEscape=true;B.stall.stops++;B.stall.retries++;
+            if(B.stall.retries>=2)B.stall.angle=(B.stall.retries%2?1:-1)*Math.PI/6;
+            B.reason='boss_move_stall_stopped';
+          }
+          B.stall.at=stallNow;B.stall.x=a.x;B.stall.y=a.y;
+        }
+        if(typeof mover?.moveTo==='function'&&(stallEscape||(ma?.orbitActive?.()!==true&&Date.now()-B.lastMove>=800))){
+          if(mover.running?.()===true&&!stallEscape){
+            // Path in flight and the actor is moving: let it finish.
           }else{
-            B.stall.at=0;
+            if(mover.running?.()===true){try{mover.stop?.();}catch(_){}}
             const ang=Number(B.stall.angle)||0;
-            let mx=dx,my=dy;
-            if(ang){const ca=Math.cos(ang),sa=Math.sin(ang);mx=dx*ca-dy*sa;my=dx*sa+dy*ca;}
-            mover.moveTo(b.x+mx*310/d,b.y+my*310/d);B.moves++;B.lastMove=Date.now();
+            let mx=d>1e-6?dx/d:1,my=d>1e-6?dy/d:0;
+            if(ang){const ca=Math.cos(ang),sa=Math.sin(ang),rx=mx*ca-my*sa;my=mx*sa+my*ca;mx=rx;}
+            mover.moveTo(b.x+mx*310,b.y+my*310);B.moves++;B.lastMove=Date.now();
           }
         }
         // Same dead time as 84-basic310-universal: the walk back to the ring
         // used to drop every cast. Keep casting while still farther than the
         // ring; the native range gate below decides whether it lands.
         if(d<=310+5){B.stall.at=0;B.stall.retries=0;B.stall.angle=0;B.reason=ma?.orbitActive?.()===true?'move_attack_orbit_owner':'moving_to_310';return;}
-      }
+      }else{B.stall.at=0;B.stall.retries=0;B.stall.angle=0;B.stall.best=Infinity;}
       if(combat.isValidTarget?.()!==true||combat.isValidRange?.()!==true){B.reason='native_range';return;}
       if(typeof selector?._f7t!=='function'){B.reason='waiting_ready_skill_thuong_or_tuyet_hoc';return;}
       const skill=Number(W.KVPV_MAP_SKILL_SWEEP?.(selector,B.sweep)??-1);

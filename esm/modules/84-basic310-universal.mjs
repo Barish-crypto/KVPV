@@ -49,7 +49,7 @@ export function initialize(){
 (__captureESMFunction((__esmLocal0=(()=>{'use strict';
 const W=window,old=__getKVPV0();old?.stop?.('reload');
 let actor=String(W.__KVPV_OWN_ACTOR_ID??'');
-const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,ringLatchTarget:null,ringLatchMap:null,ringLatchHolds:0,sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
+const S={enabled:true,timer:null,casts:0,moves:0,lastMoveAt:0,lastCastAt:0,crystalCasts:0,crystalBlocked:0,distance:null,reason:'waiting',error:'',skill:8001,hpPct:null,hpGateActive:false,ringLatchTarget:null,ringLatchMap:null,ringLatchHolds:0,moveStall:{at:0,x:0,y:0,retries:0,angle:0,best:Infinity,stops:0,target:null,map:null},sweep:{cursor:0,basicCursor:0,weave:false,lastAt:-Infinity,pending:null}};
 const BASIC_IDS=Object.freeze(W.KVPV_SKILL_CATALOG?.basicIds??[8001,8002,8003,8004,8005,8007,8008,8009,8006]),CRYSTAL_MAP=2992,CRYSTAL_SCENE=35;
 const G={combat:null,wrapper:null,descriptor:null,chain:false};
 const own=__captureESMFunction((__esmLocal1=(()=>{const live=String(W._Ba?._rJ?._O$?.ins?.actorId??'');
@@ -130,10 +130,13 @@ function tick(){try{
  }
  const a=pos(role),b=pos(target);if(!a||!b){S.reason='waiting_positions';return;}
  const d=Math.hypot(a.x-b.x,a.y-b.y);S.distance=Math.round(d*100)/100;
- if(d<1){S.reason='overlap';return;}
  // Move-once latch (Abigail 2026-12-26): arrive 310±10 -> stand cast;
  // re-move only on large drift (<285 or >325) or target/map change.
- if(Math.abs(d-310)<=10){S.ringLatchTarget=target;S.ringLatchMap=curMap;}
+ // d<1 (target standing on the actor) used to return 'overlap' forever:
+ // native range is invalid at d~0, so nobody cast and nobody moved. Fall
+ // through to the radial waypoint with an axis fallback, same escape
+ // 09-range-keeper310 uses on ordinary maps.
+ if(Math.abs(d-310)<=10){S.ringLatchTarget=target;S.ringLatchMap=curMap;S.moveStall.at=0;S.moveStall.retries=0;S.moveStall.angle=0;S.moveStall.best=Infinity;}
  const ringLatched=S.ringLatchTarget===target&&S.ringLatchMap===curMap&&d>=285&&d<=325;
  if(ringLatched)S.ringLatchHolds++;
  if(!ringLatched&&Math.abs(d-310)>10&&!(W.KVPV_MOVE_ATTACK?.standStill?.()===true&&d>=295)){
@@ -149,9 +152,34 @@ function tick(){try{
   if(W.KVPV?.core?.scene?.combat?.claim?.('84-basic310-universal',50,'movement')!==true){S.reason='movement_dispatch_wait';return;}
   // The active orbit owns the ring path; let it walk the character back in.
   if((W.KVPV_MOVE_ATTACK?.statusLite?.()??W.KVPV_MOVE_ATTACK?.status?.())?.owner!==true)W.KVPV_MOVE_ATTACK?.owner?.(true,310);
-  if(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&typeof mover?.moveTo==='function'&&Date.now()-S.lastMoveAt>=3000&&mover.running?.()!==true){
-   const x=b.x+(a.x-b.x)*310/d,y=b.y+(a.y-b.y)*310/d;
-   if(Number.isFinite(x)&&Number.isFinite(y)){try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'84-basic310-universal',reason:'moving_to_310',result:'moveTo'});}catch(_){}mover.moveTo(x,y);S.moves++;S.lastMoveAt=Date.now();}
+  // Bounded stall escape (Rivera live 2027-01-02 "nhân vật ở map còn bị kẹt
+  // di chuyển"): this controller leases the orbit itself, so orbitActive()
+  // is (almost) always true, yet the orbit never walks on ordinary maps
+  // (00-skill-pacing standing_latched_cast: keeper/basic310 own the one
+  // move out). Gating the only moveTo on orbitActive therefore parked the
+  // actor forever wherever 09's keeperScope does not rescue (mission /
+  // dungeon / non-common scene). Sample the position OUTSIDE that gate:
+  // still >=1200ms off-ring (same window as the 09/12/23/85 watchdogs)
+  // stops a wedged native path and issues the ring waypoint here; two
+  // stalls at one spot alternate a 30-degree detour until d improves by 5.
+  // An orbit that is really carrying the actor moves the sample, so this
+  // never fights a live orbit path.
+  const stallNow=Date.now();
+  if(S.moveStall.target!==target||S.moveStall.map!==curMap){S.moveStall.target=target;S.moveStall.map=curMap;S.moveStall.at=0;S.moveStall.retries=0;S.moveStall.angle=0;S.moveStall.best=Infinity;}
+  if(d<S.moveStall.best-5){S.moveStall.best=d;S.moveStall.retries=0;S.moveStall.angle=0;}
+  let stallEscape=false;
+  if(!S.moveStall.at){S.moveStall.at=stallNow;S.moveStall.x=a.x;S.moveStall.y=a.y;}
+  else if(stallNow-S.moveStall.at>=1200){
+   if(Math.hypot(a.x-S.moveStall.x,a.y-S.moveStall.y)<0.5){stallEscape=true;S.moveStall.stops++;S.moveStall.retries++;if(S.moveStall.retries>=2)S.moveStall.angle=(S.moveStall.retries%2?1:-1)*Math.PI/6;}
+   S.moveStall.at=stallNow;S.moveStall.x=a.x;S.moveStall.y=a.y;
+  }
+  if(typeof mover?.moveTo==='function'&&(stallEscape||(W.KVPV_MOVE_ATTACK?.orbitActive?.()!==true&&Date.now()-S.lastMoveAt>=3000&&mover.running?.()!==true))){
+   if(stallEscape&&mover.running?.()===true){try{mover.stop?.();}catch(e){S.error=String(e?.message??e);}}
+   let ux=d>1e-6?(a.x-b.x)/d:1,uy=d>1e-6?(a.y-b.y)/d:0;
+   const ang=Number(S.moveStall.angle)||0;
+   if(ang){const ca=Math.cos(ang),sa=Math.sin(ang),rx=ux*ca-uy*sa;uy=ux*sa+uy*ca;ux=rx;}
+   const x=b.x+ux*310,y=b.y+uy*310;
+   if(Number.isFinite(x)&&Number.isFinite(y)){try{W.KVPV_ATTRIBUTION?.record?.({kind:'move.request',module:'84-basic310-universal',reason:stallEscape?'move_stall_escape_to_310':'moving_to_310',result:'moveTo'});}catch(_){}mover.moveTo(x,y);S.moves++;S.lastMoveAt=Date.now();}
   }
   // Walking back out to the ring used to cost every cast in this window, so the
   // character visibly alternated walk / attack / walk. Keep casting while it is
@@ -172,7 +200,7 @@ __esmLocal10=tick;
 function stop(reason='stop'){S.enabled=false;releaseCrystalGuard();const clear=__getKVPV10()?.timers?.clearInterval??W.clearInterval;if(S.timer!==null&&typeof clear==='function')clear(S.timer);S.timer=null;S.reason=reason;}
 __esmLocal13=stop;
 
-function status(){return {enabled:S.enabled,hpPct:S.hpPct,hpGate:{threshold:0,active:false,reason:'low_hp_wait_removed'},lastDeath:null,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:S.pollMs||16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
+function status(){return {enabled:S.enabled,hpPct:S.hpPct,hpGate:{threshold:0,active:false,reason:'low_hp_wait_removed'},lastDeath:null,skill:S.skill,crystalMap:CRYSTAL_MAP,crystalScene:CRYSTAL_SCENE,crystalSkills:[...BASIC_IDS,...(W.KVPV_SKILL_CATALOG?.activeIds??[])],crystalMode:'native range, skill thuong plus tuyet hoc',crystalCasts:S.crystalCasts,crystalBlockedNonBasic:S.crystalBlocked,goal:crystalScope()?null:310,tolerance:crystalScope()?null:5,pollMs:S.pollMs||16,insideExcludedEvent:excluded(),distance:S.distance,casts:S.casts,moves:S.moves,moveStallStops:S.moveStall.stops,moveStallRetries:S.moveStall.retries,moveStallAngleDeg:Math.round((S.moveStall.angle||0)*180/Math.PI),lastCastAt:S.lastCastAt,reason:S.reason,error:S.error,nativeCooldown:false,nativeRange:true};}
 __esmLocal14=status;
 
 function start(){S.enabled=true;S.reason='waiting';const schedule=__getKVPV10()?.timers?.setInterval??W.setInterval;if(S.timer===null&&typeof W.setInterval==='function'&&typeof schedule==='function'){S.pollMs=16;S.timer=schedule(tick,16);}tick();return status();}
