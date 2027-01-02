@@ -181,7 +181,11 @@ function schedulerPill(row) {
   if (sch.coalescedSkips) bits.push('gộp ' + sch.coalescedSkips);
   const head = sch.enabled === false ? 'Lập lịch: TẮT' : 'Lập lịch' + (bits.length ? ' ' + bits.join(' · ') : ': BẬT');
   const cls = sch.enabled === false || sch.overBudget > 0 ? 'warn' : sch.deferred > 0 ? 'warn' : 'ok';
-  const bandText = sch.bands ? ' · bands ' + JSON.stringify(sch.bands).slice(0, 160) : '';
+  const bandText = sch.bands && typeof sch.bands === 'object'
+    ? ' · bands ' + Object.entries(sch.bands)
+      .filter(([, v]) => v === null || typeof v !== 'object')
+      .map(([k, v]) => k + ': ' + (v === null ? 'chưa có' : v)).join(', ').slice(0, 160)
+    : '';
   return { cls, text: head + driftBit, title: 'KVPV_V1.timers.status().scheduler' + bandText + (drift === null ? ' · probeDrift chưa có' : ' · probeDrift ' + drift + 'ms') };
 }
 
@@ -1511,7 +1515,13 @@ function fmtV2(v){
   if(v===false)return 'TẮT';
   if(typeof v==='number')return Number.isInteger(v)?v.toLocaleString('vi-VN'):String(Math.round(v*10)/10);
   if(Array.isArray(v))return v.length?v.map(fmtV2).join(', '):'không có';
-  if(typeof v==='object')return JSON.stringify(v).slice(0,240);
+  if(typeof v==='object'){
+    // Never print raw JSON/object on the UI: human key: value pairs only.
+    const parts=Object.entries(v)
+      .filter(([k,val])=>k!=='available'&&val!==null&&val!==undefined&&typeof val!=='object')
+      .map(([k,val])=>k+': '+fmtV2(val));
+    return parts.length?parts.join(' · ').slice(0,240):'chưa có';
+  }
   return String(v);
 }
 function fmtAgeMs(ms){
@@ -1521,17 +1531,22 @@ function fmtAgeMs(ms){
   return (Math.round(n/360000)/10)+' giờ';
 }
 function kvHtml(pairs){
-  const rows=pairs.filter(p=>p&&p[0]).map(p=>'<dt>'+esc(p[0])+'</dt><dd>'+esc(fmtV2(p[1]))+'</dd>').join('');
+  const rows=pairs.filter(p=>p&&p[0]&&p[1]!==null&&p[1]!==undefined&&p[1]!=='')
+    .map(p=>'<dt>'+esc(p[0])+'</dt><dd>'+esc(fmtV2(p[1]))+'</dd>').join('');
   return rows?'<dl class="kv">'+rows+'</dl>':'<div class="empty">chưa có</div>';
 }
 function scalarPairs(obj,labels){
   if(!obj||typeof obj!=='object')return [];
   const seen=new Set(),out=[];
   for(const key of Object.keys(labels||{})){
-    if(key in obj){seen.add(key);out.push([labels[key],obj[key]]);}
+    // Objects/nulls never render as raw JSON or "chưa có" noise rows;
+    // panels that need them (watchdog) render a human label explicitly.
+    if(key in obj&&obj[key]!==null&&obj[key]!==undefined&&typeof obj[key]!=='object'){
+      seen.add(key);out.push([labels[key],obj[key]]);
+    }
   }
   for(const [key,value] of Object.entries(obj)){
-    if(seen.has(key)||value===null||typeof value==='object')continue;
+    if(seen.has(key)||key==='available'||value===null||typeof value==='object')continue;
     out.push([key,value]);
     if(out.length>=14)break;
   }
@@ -1582,18 +1597,25 @@ function renderIncidents(v2){
     const title=it.title||it.label||it.kind||it.type||'Sự cố';
     const reason=it.reasonVi||it.reason||it.message||it.detail||it.description||'';
     const who=it.actorName||it.name||(it.actor||it.actorId?('ID '+(it.actor||it.actorId)):'');
+    const count=numOrNull(it.count)||1;
+    const moduleNames=Array.isArray(it.modules)&&it.modules.length
+      ?it.modules
+      :(it.moduleName||it.module?[it.moduleName||it.module]:[]);
     let stuck=numOrNull(it.stuckMs??it.durationMs??it.ageMs??it.elapsedMs);
-    const since=numOrNull(it.since??it.startedAt);
+    const since=numOrNull(it.since??it.startedAt??it.sinceMs);
     if(stuck===null&&since!==null&&since>0)stuck=Date.now()-since;
     const hint=it.suggestion||it.hint||it.action||'';
     return '<div class="incident '+sevClass(sev)+'"><span class="sev">'+esc(SEV_LABEL[sev.toLowerCase()]||sev)+'</span> · <b>'+esc(title)+'</b>'
+      +(count>1?' <b>×'+count+'</b>':'')
       +(who?' · '+esc(who):'')
       +(reason?'<div>'+esc(reason)+'</div>':'')
+      +(moduleNames.length?'<div class="legend">Module: '+esc(moduleNames.join(', '))+'</div>':'')
       +(stuck!==null&&stuck>=0?'<div class="legend">Đã kẹt: '+esc(fmtAgeMs(stuck))+'</div>':'')
       +(hint?'<div class="legend">Gợi ý: '+esc(hint)+'</div>':'')
       +'</div>';
   }).join('');
-  el.innerHTML='<h2>Trung tâm sự cố'+(items?' ('+items.length+')':'')+'</h2>'+body;
+  const rawTotal=items?items.reduce((n,it)=>n+(numOrNull(it&&it.count)||1),0):0;
+  el.innerHTML='<h2>Trung tâm sự cố'+(items?' ('+rawTotal+' · '+items.length+' nhóm)':'')+'</h2>'+body;
 }
 function healthPoint(){
   const s=lastData&&lastData.v2?lastData.v2.healthSample:null;
@@ -1688,8 +1710,17 @@ function renderKnb(v2){
   else{
     const watchdog=data.watchdog&&typeof data.watchdog==='object'?data.watchdog:null;
     const items=asList(data,['entries','transactions','ledger','items','list']);
-    body=kvHtml(scalarPairs(data,{balance:'Số dư KNB',knb:'KNB',spent:'Đã tiêu',spentToday:'Tiêu hôm nay',earned:'Đã nhận',watchdog:'Watchdog'}))
-      +(watchdog?'<div class="sec-title">Watchdog chi tiêu</div>'+kvHtml(scalarPairs(watchdog,{enabled:'Trạng thái',on:'Trạng thái',state:'Trạng thái',limit:'Hạn mức',spent:'Đã tiêu'})):'<div class="legend">Watchdog: chưa có</div>')
+    const watchdogLabel=watchdog
+      ?(watchdog.label||(watchdog.enabled===true?'BẬT':watchdog.enabled===false?'Tắt':'Tắt (chưa có API điều khiển)'))
+      :null;
+    body=kvHtml([['Tiêu hôm nay',data.spentToday??'chưa có']]
+        .concat(scalarPairs(data,{balance:'Số dư KNB',knb:'KNB',spent:'Đã tiêu',earned:'Đã nhận'})))
+      +(watchdogLabel?'<div class="sec-title">Watchdog chi tiêu</div>'+kvHtml([
+        ['Trạng thái',watchdogLabel],
+        ['Lý do',watchdog.reason&&watchdog.reason!=='disabled'?watchdog.reason:null],
+        ['Hạn mức',watchdog.limit],
+        ['Đã tiêu',watchdog.spent],
+      ]):'<div class="legend">Watchdog: chưa có</div>')
       +(items?listHtml(items,10):'');
   }
   el.innerHTML='<h2>Sổ KNB (chỉ đọc)</h2>'+body
@@ -1738,7 +1769,24 @@ function renderAlerts(v2){
 }
 function renderV2ActorOptions(){
   const sel=document.getElementById('v2ActorSel');if(!sel)return;
-  const rows=((lastData&&lastData.rows)||[]).filter(c=>/^[1-9]\d{4,24}$/.test(String(c.actor)));
+  // Actors come from every status source on the page — rows first (they
+  // carry names), then incidents and the daily report — so the selector
+  // never says "chưa có nhân vật" while incidents already carry an ID.
+  const byActor=new Map();
+  const add=(actor,name)=>{
+    const id=String(actor??'');
+    if(!/^[1-9]\d{4,24}$/.test(id))return;
+    if(!byActor.has(id))byActor.set(id,{actor:id,name:name||''});
+    else if(name&&!byActor.get(id).name)byActor.get(id).name=name;
+  };
+  for(const c of (lastData&&lastData.rows)||[])add(c.actor,c.name);
+  const v2=lastData?lastData.v2:null;
+  for(const it of asList(v2&&v2.incidents,['incidents','items','list'])||[]){
+    if(it&&typeof it==='object')add(it.actor||it.actorId,it.actorName||it.name);
+  }
+  const reportActors=v2&&v2.dailyReport&&Array.isArray(v2.dailyReport.actors)?v2.dailyReport.actors:[];
+  for(const a of reportActors)add(a.actor||a.actorId,a.name);
+  const rows=[...byActor.values()];
   const current=sel.value;
   sel.innerHTML=rows.length
     ?rows.map(c=>'<option value="'+esc(c.actor)+'">'+esc((c.name?c.name+' · ':'')+'ID '+c.actor)+'</option>').join('')
