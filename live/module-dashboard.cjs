@@ -10,6 +10,11 @@ const { moduleCatalog } = require('./runtime-bundles.cjs');
 const controls = require('./desktop-controls.cjs');
 
 const ACTOR_RE = /^[1-9]\d{4,24}$/;
+// Skill package cast owner: profile/manual-off never applies (forceAllModules
+// + dashboardState already display them ON). Writes must agree, otherwise
+// the dashboard switch looks dead: click OFF, state still reads ON.
+const ALWAYS_ON_FILES = Object.freeze(['08-range-evidence.js','50-companion-combat.js']);
+function isAlwaysOn(file) { return file === '08-range-evidence.js' || file === '50-companion-combat.js'; }
 
 const CATEGORIES = Object.freeze([
   { id: 'combat', name: 'Chiến đấu & kỹ năng' },
@@ -65,7 +70,7 @@ function forceAllModules(profiles, root, catalog = moduleCatalog(root)) {
     const modules = Object.fromEntries(selectableOrder.map(file => [
       // Skill package (08 character + 50 companion) is the default cast
       // owner: an old/manual-off profile must not keep it off.
-      file, file === '08-range-evidence.js' || file === '50-companion-combat.js'
+      file, isAlwaysOn(file)
         ? true
         : profile?.modules?.[file] !== false
     ]));
@@ -94,7 +99,7 @@ function dashboardState(root, catalog = moduleCatalog(root)) {
     actor: profile.actor,
     scopeLock: profile.scopeLock ?? 'ALL',
     modules: Object.fromEntries(catalog.selectableOrder.map(file => [
-      file, ['08-range-evidence.js','50-companion-combat.js'].includes(file) ? true : profile.modules?.[file] !== false
+      file, isAlwaysOn(file) ? true : profile.modules?.[file] !== false
     ]))
   }));
   return {
@@ -106,6 +111,7 @@ function dashboardState(root, catalog = moduleCatalog(root)) {
       return {
         file,
         label: apiLabel(catalog, file),
+        alwaysOn: isAlwaysOn(file),
         group: file.slice(0, 2),
         category: category.id,
         categoryName: category.name
@@ -125,9 +131,15 @@ function targetActors(root, actor) {
   return [actor];
 }
 
+function withAlwaysOn(modules) {
+  for (const file of ALWAYS_ON_FILES) if (file in modules) modules[file] = true;
+  return modules;
+}
+
 function applyModuleToggle(root, actor, file, enabled, catalog = moduleCatalog(root)) {
   const actors = targetActors(root, actor);
   if (typeof file !== 'string' || !catalog.selectableOrder.includes(file)) throw Error('Invalid module file');
+  if (isAlwaysOn(file) && enabled === false) throw Error('Module luôn bật (skill package chủ cast), không tắt được');
   if (typeof enabled !== 'boolean') throw Error('Invalid module state');
   for (const id of actors) {
     const doc = controls.readControlDocument(root);
@@ -137,7 +149,7 @@ function applyModuleToggle(root, actor, file, enabled, catalog = moduleCatalog(r
       name, previous.modules?.[name] !== false
     ]));
     modules[file] = enabled;
-    controls.writeModuleControls(root, id, modules);
+    controls.writeModuleControls(root, id, withAlwaysOn(modules));
   }
   return dashboardState(root, catalog);
 }
@@ -145,7 +157,7 @@ function applyModuleToggle(root, actor, file, enabled, catalog = moduleCatalog(r
 function applyModuleSetAll(root, actor, enabled, catalog = moduleCatalog(root)) {
   const actors = targetActors(root, actor);
   if (typeof enabled !== 'boolean') throw Error('Invalid module state');
-  const modules = Object.fromEntries(catalog.selectableOrder.map(file => [file, enabled]));
+  const modules = withAlwaysOn(Object.fromEntries(catalog.selectableOrder.map(file => [file, enabled])));
   for (const id of actors) controls.writeModuleControls(root, id, modules, undefined, undefined, undefined, 'ALL');
   return dashboardState(root, catalog);
 }
@@ -156,7 +168,7 @@ function applyModulePreset(root, actor, preset, catalog = moduleCatalog(root)) {
   if (!Array.isArray(files)) throw Error('Invalid module preset');
   if (files.some(file => !catalog.selectableOrder.includes(file))) throw Error('Preset module missing from catalog');
   const enabled = new Set(files);
-  const modules = Object.fromEntries(catalog.selectableOrder.map(file => [file, enabled.has(file)]));
+  const modules = withAlwaysOn(Object.fromEntries(catalog.selectableOrder.map(file => [file, enabled.has(file)])));
   const scopeLock = preset === 'tianquan' ? 'THIEN_QUAN' : 'ALL';
   for (const id of actors) controls.writeModuleControls(root, id, modules, undefined, undefined, undefined, scopeLock);
   return dashboardState(root, catalog);
@@ -167,9 +179,9 @@ function applyModuleCopy(root, from, to, catalog = moduleCatalog(root)) {
   if (from === to) throw Error('Source and target must differ');
   const doc = controls.readControlDocument(root);
   if (!doc.actors[from] || !doc.actors[to]) throw Error('Character profile not found');
-  const modules = Object.fromEntries(catalog.selectableOrder.map(file => [
+  const modules = withAlwaysOn(Object.fromEntries(catalog.selectableOrder.map(file => [
     file, doc.actors[from].modules?.[file] !== false
-  ]));
+  ])));
   controls.writeModuleControls(root, to, modules, undefined, undefined, undefined, doc.actors[from].scopeLock || 'ALL');
   return dashboardState(root, catalog);
 }
@@ -183,12 +195,12 @@ function applyModuleCategory(root, actor, category, enabled, catalog = moduleCat
     const doc = controls.readControlDocument(root);
     const previous = doc.actors[id];
     if (!previous) throw Error('Character profile not found');
-    const modules = Object.fromEntries(catalog.selectableOrder.map(file => [
+    const modules = withAlwaysOn(Object.fromEntries(catalog.selectableOrder.map(file => [
       file, targets.has(file) ? enabled : previous.modules?.[file] !== false
-    ]));
+    ])));
     controls.writeModuleControls(root, id, modules);
   }
   return dashboardState(root, catalog);
 }
 
-module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, applyModuleCopy, categoryOf, CATEGORIES, PRESETS, ACTOR_RE };
+module.exports = { forceAllModules, dashboardState, applyModuleToggle, applyModuleSetAll, applyModulePreset, applyModuleCategory, applyModuleCopy, categoryOf, CATEGORIES, PRESETS, ACTOR_RE, ALWAYS_ON_FILES };

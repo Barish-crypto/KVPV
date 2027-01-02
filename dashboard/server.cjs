@@ -72,9 +72,9 @@ function renderOps(){var p=el("ops"),o=state&&state.build&&state.build.ops;if(!p
 var h=o.health||{level:"warn",line:"không đọc được health"};
 p.className="pill "+(h.level==="ok"?"ok":h.level==="bad"?"bad":"warn");
 p.textContent="ops "+(h.level==="ok"?"ổn":h.level==="bad"?"lỗi":"cảnh báo");
-var lines=["Health: "+h.line,"Auto-update: "+(o.autoOptIn===false?"TẮT (kill-switch)":"bật")];if(o.extensionStamp)lines.push("Extension: "+String(o.extensionStamp).slice(0,12));if(o.lastGitCheck)lines.push("Git check: "+new Date(o.lastGitCheck).toLocaleString("vi-VN"));if(o.spawnError)lines.push("Spawn lỗi: "+o.spawnError);
+var lines=["Health: "+h.line,"Auto-update: "+(o.autoOptIn===true?"bật":o.autoOptIn===false?"TẮT (kill-switch)":"chưa rõ")];if(o.extensionStamp)lines.push("Extension: "+String(o.extensionStamp).slice(0,12));if(o.lastGitCheck&&(o.lastGitCheck.status||o.lastGitCheck.at))lines.push("Git check: "+(o.lastGitCheck.status||"")+(o.lastGitCheck.at?" · "+new Date(o.lastGitCheck.at).toLocaleString("vi-VN"):""));if(o.spawnError)lines.push("Spawn lỗi: "+o.spawnError);
 if(o.planner){var d=o.plannerDecision;lines.push("Planner: "+(d&&d.enable?"LIVE":"shadow"+(d&&d.reasons&&d.reasons.length?" ("+d.reasons[0]+")":"")))}
-if(o.at)lines.push("Snapshot: "+new Date(o.at).toLocaleString("vi-VN"));
+if(o.at)lines.push("Snapshot: "+new Date(o.at).toLocaleString("vi-VN")+(Number.isFinite(o.ageMs)?" (cách đây "+(o.ageMs<0?"từ tương lai — đồng hồ lệch":o.ageMs<90000?Math.round(o.ageMs/1000)+"s":Math.round(o.ageMs/60000)+" phút")+")":""));
 p.title=lines.join("\n")}
 function renderBuild(){var box=el("build"),b=state&&state.build;if(!box||!b)return;var full=String(b.buildId||""),ext=String(b.extensionBuildId||"");box.textContent="đĩa full "+(full?full.slice(0,12):"—")+(ext?" · ext "+ext.slice(0,12):"")+(b.pending?" · ⏳ chờ duyệt "+b.pending:"")+(b.failed?" · ⛔ quarantine "+b.failed.sha:"");box.title="Build TRÊN ĐĨA (MANIFEST), chưa chắc là build đang chạy trong tab — xem popup extension.\nFULL build: "+(full||"—")+"\nESM build: "+(ext||"—")+"\n"+(b.file||"")+(b.pending?"\nChờ phê duyệt commit "+b.pending+" — chạy DUYET_CAP_NHAT.bat":"")+(b.failed?"\nCommit "+b.failed.sha+" fail/quarantine: "+b.failed.reason:"")}
 function renderHistory(){var h=state&&state.history,sum=el("histSum"),undo=el("undo"),good=el("restoreGood");if(sum)sum.textContent=h?(h.entries?h.entries+" bước undo · gần nhất: "+(h.lastLabel||"—"):"chưa có undo")+(h.good?" · có bản tốt":""):"…";if(undo)undo.disabled=busy||!h||!h.canUndo;if(good)good.disabled=busy||!h||!h.good}
@@ -90,7 +90,7 @@ function render(){if(!state)return;el("actor").disabled=el("all").checked;var m=
 var sortMode=el("sort").value;if(sortMode==="on")rows.sort(function(a,b){var xa=m[a.file]===true?0:1,xb=m[b.file]===true?0:1;return xa-xb||a.file.localeCompare(b.file)});else if(sortMode==="az")rows.sort(function(a,b){return a.file.localeCompare(b.file)});
 var totalOn=state.modules.filter(function(x){return m[x.file]===true}).length;el("sum").textContent=state.modules.length+" module · "+totalOn+" bật · "+(state.modules.length-totalOn)+" tắt";
 var list=el("list");if(!rows.length){list.innerHTML='<div class="empty">Không có module phù hợp.</div>';return}
-var nodes=categories().map(function(c){return {category:c,items:rows.filter(function(x){return (x.category||"system")===c.id})}}).filter(function(g){return g.items.length>0}).map(function(g){var sec=document.createElement("section");sec.className="grp";var head=document.createElement("div");head.className="grp-head";var h=document.createElement("h2");h.textContent=g.category.name+" · "+g.items.length;sec.classList.toggle("collapsed",!!collapsed[g.category.id]);h.title="Bấm để thu gọn / mở rộng nhóm";h.onclick=function(){collapsed[g.category.id]=!collapsed[g.category.id];sec.classList.toggle("collapsed",collapsed[g.category.id])};var act=document.createElement("div");act.className="grp-act";var b1=document.createElement("button");b1.className="mini";b1.type="button";b1.textContent="Bật";b1.disabled=busy||!target();b1.onclick=function(){setCategory(g.category.id,true)};var b2=document.createElement("button");b2.className="mini";b2.type="button";b2.textContent="Tắt";b2.disabled=busy||!target();b2.onclick=function(){setCategory(g.category.id,false)};act.append(b1,b2);head.append(h,act);var grid=document.createElement("div");grid.className="grid";g.items.forEach(function(x){var enabled=m[x.file]===true,d=document.createElement("div");d.className="item"+(enabled?"":" off");var n=document.createElement("div");n.className="n";var a=document.createElement("strong");a.textContent=x.file;var b=document.createElement("span");b.textContent=x.label;n.append(a,b);var btn=document.createElement("button");btn.className="sw";btn.type="button";btn.setAttribute("aria-pressed",String(enabled));btn.disabled=busy||!actor;btn.onclick=function(){toggle(x.file,!enabled)};d.append(n,btn);grid.append(d)});sec.append(head,grid);return sec});list.replaceChildren.apply(list,nodes)}
+var nodes=categories().map(function(c){return {category:c,items:rows.filter(function(x){return (x.category||"system")===c.id})}}).filter(function(g){return g.items.length>0}).map(function(g){var sec=document.createElement("section");sec.className="grp";var head=document.createElement("div");head.className="grp-head";var h=document.createElement("h2");h.textContent=g.category.name+" · "+g.items.length;sec.classList.toggle("collapsed",!!collapsed[g.category.id]);h.title="Bấm để thu gọn / mở rộng nhóm";h.onclick=function(){collapsed[g.category.id]=!collapsed[g.category.id];sec.classList.toggle("collapsed",collapsed[g.category.id])};var act=document.createElement("div");act.className="grp-act";var b1=document.createElement("button");b1.className="mini";b1.type="button";b1.textContent="Bật";b1.disabled=busy||!target();b1.onclick=function(){setCategory(g.category.id,true)};var b2=document.createElement("button");b2.className="mini";b2.type="button";b2.textContent="Tắt";b2.disabled=busy||!target();b2.onclick=function(){setCategory(g.category.id,false)};act.append(b1,b2);head.append(h,act);var grid=document.createElement("div");grid.className="grid";g.items.forEach(function(x){var enabled=m[x.file]===true,d=document.createElement("div");d.className="item"+(enabled?"":" off");var n=document.createElement("div");n.className="n";var a=document.createElement("strong");a.textContent=x.file;var b=document.createElement("span");b.textContent=x.label;n.append(a,b);var btn=document.createElement("button");btn.className="sw";btn.type="button";btn.setAttribute("aria-pressed",String(enabled));btn.disabled=busy||!actor||x.alwaysOn===true;if(x.alwaysOn){btn.title="LUÔN BẬT — skill package chủ cast, hồ sơ không tắt được";b.textContent=x.label+" · LUÔN BẬT"}btn.onclick=function(){toggle(x.file,!enabled)};d.append(n,btn);grid.append(d)});sec.append(head,grid);return sec});list.replaceChildren.apply(list,nodes)}
 function scenarios(){return state&&state.scenarios?state.scenarios:null}
 function scnLock(on){scnBusy=on;var box=el("scn");if(!box)return;box.style.pointerEvents=on?"none":"";Array.prototype.forEach.call(box.querySelectorAll("button,input"),function(x){x.disabled=on})}
 function renderScenarios(){var cfg=scenarios(),box=el("scn");if(!cfg||!box)return;var sum=el("scnSum"),by=el("scnBypass"),kind=el("scnKind"),q=el("scnQ"),list=el("scnList");if(!sum||!by||!kind||!q||!list)return;
@@ -159,6 +159,27 @@ function buildInfo(root) {
   // last git check. Absent on machines where the host has not run yet.
   let ops = null;
   try { ops = JSON.parse(fs.readFileSync(path.join(root, '.kvpv-live', 'ops-status.json'), 'utf8').replace(/^\uFEFF/, '')); } catch (_) {}
+  // Ops is computed independently of MANIFEST: a corrupt manifest used to
+  // null the ops pill too, hiding a live host behind "ops: chưa có".
+  const opsInfo = ops && typeof ops === 'object' ? {
+    autoOptIn: ops.autoOptIn === true ? true : ops.autoOptIn === false ? false : null,
+    extensionStamp: String(ops.extensionStamp || ''),
+    lastGitCheck: ops.lastGitCheck && typeof ops.lastGitCheck === 'object'
+      ? { status: String(ops.lastGitCheck.status || '').slice(0, 40), at: Number.isFinite(ops.lastGitCheck.at) ? ops.lastGitCheck.at : null }
+      : null,
+    spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
+    at: Number.isFinite(ops.at) ? ops.at : null,
+    ageMs: Number.isFinite(ops.at) ? Date.now() - ops.at : null,
+    health: (() => { try { return require('../live/ops-state.cjs').opsHealthSummary({ ...ops, now: Date.now() }); } catch (_) { return null; } })(),
+    planner: ops.planner && typeof ops.planner === 'object' ? {
+      at: Number.isFinite(ops.planner.at) ? ops.planner.at : null,
+      effectiveSamples: Math.min(1000000, Math.max(0, Number(ops.planner.effectiveSamples) || 0)),
+      maeSamples: Math.min(1000000, Math.max(0, Number(ops.planner.maeSamples) || 0)),
+      maeMinutes: Number.isFinite(ops.planner.maeMinutes) ? Math.min(10080, Math.max(0, ops.planner.maeMinutes)) : null,
+      evDelta: Number.isFinite(ops.planner.evDelta) ? Math.min(1000000, Math.max(-1000000, ops.planner.evDelta)) : null
+    } : null,
+    plannerDecision: (() => { try { return ops.planner ? require('../live/ops-state.cjs').plannerLiveDecision({ ...ops.planner, quarantined: !!ops.failed, autoUpdateOff: ops.autoOptIn === false, now: Date.now() }) : null; } catch (_) { return null; } })()
+  } : null;
   try {
     const manifest = JSON.parse(fs.readFileSync(path.join(root, 'MANIFEST.json'), 'utf8').replace(/^\uFEFF/, ''));
     return {
@@ -167,19 +188,10 @@ function buildInfo(root) {
       file: String(manifest.file || ''),
       pending: sync.pending ? sync.pending.sha.slice(0, 12) : null,
       failed: sync.failed ? { sha: sync.failed.sha.slice(0, 12), reason: sync.failed.reason, failures: sync.failed.failures } : null,
-      ops: ops && typeof ops === 'object' ? {
-        autoOptIn: ops.autoOptIn === true,
-        extensionStamp: String(ops.extensionStamp || ''),
-        lastGitCheck: ops.lastGitCheck || null,
-        spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
-        at: Number.isFinite(ops.at) ? ops.at : null,
-        health: (() => { try { return require('../live/ops-state.cjs').opsHealthSummary({ ...ops, now: Date.now() }); } catch (_) { return null; } })(),
-        planner: ops.planner || null,
-        plannerDecision: (() => { try { return ops.planner ? require('../live/ops-state.cjs').plannerLiveDecision({ ...ops.planner, quarantined: !!ops.failed, autoUpdateOff: ops.autoOptIn === false, now: Date.now() }) : null; } catch (_) { return null; } })()
-      } : null
+      ops: opsInfo
     };
   } catch (_) {
-    return { buildId: '', extensionBuildId: '', file: '', pending: null, failed: null, ops: null };
+    return { buildId: '', extensionBuildId: '', file: '', pending: sync.pending ? sync.pending.sha.slice(0, 12) : null, failed: sync.failed ? { sha: sync.failed.sha.slice(0, 12), reason: sync.failed.reason, failures: sync.failed.failures } : null, ops: opsInfo };
   }
 }
 
@@ -286,4 +298,4 @@ function start() {
 
 if (require.main === module) start();
 
-module.exports = { createDashboardServer, start };
+module.exports = { createDashboardServer, start, buildInfo };
