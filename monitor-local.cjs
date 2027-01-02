@@ -11,6 +11,61 @@ const { createLocalGuard } = require('./live/local-http-guard.cjs');
 const { gameURL } = require('./live/core.cjs');
 const guard = createLocalGuard();
 
+// Dashboard v2 (Cụm A: live/dashboard-v2.cjs) is optional at runtime: when it
+// has not landed yet (or throws on load) every v2 panel must read "chưa có"
+// instead of taking the whole monitor down with it.
+let dashboardV2 = null;
+let dashboardV2Error = '';
+try {
+  dashboardV2 = require('./live/dashboard-v2.cjs');
+} catch (e) {
+  dashboardV2Error = e && e.code === 'MODULE_NOT_FOUND'
+    ? 'chưa có live/dashboard-v2.cjs (Cụm A chưa nạp)'
+    : String((e && e.message) || e);
+}
+function v2Fn(name, override) {
+  const mod = override !== undefined ? override : dashboardV2;
+  return mod && typeof mod[name] === 'function' ? mod[name].bind(mod) : null;
+}
+function safeV2(name, args, override) {
+  const fn = v2Fn(name, override);
+  if (!fn) return null;
+  try {
+    const out = fn(...args);
+    return out === undefined ? null : out;
+  } catch (_) { return null; }
+}
+
+// Trace bundles leave the machine (copy/paste to chat, file download), so
+// redaction is enforced here even when Cụm A's redact() exists: its output
+// still passes through this local scrub for credential-shaped keys/values.
+const REDACT_KEY = /(token|password|passwd|secret|authorization|cookie|session|gg_?id|api[_-]?key|private[_-]?key)/i;
+function localRedact(value, seen = new WeakMap(), depth = 0) {
+  if (typeof value === 'string') {
+    return value
+      .replace(/([?&](?:gg_?id|token|access_token|session|auth)=)[^&\s"']+/gi, '$1[đã ẩn]')
+      .replace(/\bBearer\s+[A-Za-z0-9._-]+/g, 'Bearer [đã ẩn]')
+      .replace(/\b[0-9a-f]{64}\b/gi, '[đã ẩn]')
+      .slice(0, 4000);
+  }
+  if (!value || typeof value !== 'object') return value;
+  if (depth > 12) return '[quá sâu]';
+  if (seen.has(value)) return '[vòng lặp]';
+  seen.set(value, true);
+  if (Array.isArray(value)) return value.slice(0, 500).map(item => localRedact(item, seen, depth + 1));
+  const out = {};
+  for (const [key, item] of Object.entries(value).slice(0, 200)) {
+    out[key] = REDACT_KEY.test(key) ? '[đã ẩn]' : localRedact(item, seen, depth + 1);
+  }
+  return out;
+}
+function redactTrace(value, override) {
+  const fn = v2Fn('redact', override);
+  let out = value;
+  if (fn) { try { out = fn(value); } catch (_) { out = value; } }
+  return localRedact(out);
+}
+
 // Module toggles must go through the profile the desktop host owns, exactly like
 // the extension dashboard. Calling start()/stop() straight in the page only
 // lasted until the next receive()/tick(), and modules that are installed from
@@ -68,8 +123,16 @@ function readOpsStatus(now = Date.now()) {
       ageMs: at === null ? null : now - at,
       // Tri-state: a snapshot without the field is "unknown", not kill-switch.
       autoOptIn: ops.autoOptIn === true ? true : ops.autoOptIn === false ? false : null,
+      // Auto-update panel (chỉ đọc): commit/build/quarantine detail, bounded
+      // exactly like ops-state wrote them; absent stays null = "chưa có".
+      commit: /^[0-9a-f]{7,40}$/i.test(String(ops.commit || '')) ? String(ops.commit).toLowerCase().slice(0, 12) : null,
+      diskBuild: /^[0-9a-f]{12}$/i.test(String(ops.diskBuild || '')) ? String(ops.diskBuild).toLowerCase() : null,
       pending: ops.pending?.sha ? String(ops.pending.sha).slice(0, 12) : null,
+      pendingAt: ops.pending?.at ? String(ops.pending.at).slice(0, 40) : null,
       failed: ops.failed?.sha ? String(ops.failed.sha).slice(0, 12) : null,
+      failedReason: ops.failed?.reason ? String(ops.failed.reason).replace(/[\r\n]+/g, ' ').slice(0, 300) : null,
+      failedCount: Number.isSafeInteger(ops.failed?.failures) && ops.failed.failures > 0 ? Math.min(ops.failed.failures, 1000) : null,
+      failedAt: ops.failed?.at ? String(ops.failed.at).slice(0, 40) : null,
       spawnError: ops.spawnError ? String(ops.spawnError).slice(0, 80) : null,
       lastGitCheck: ops.lastGitCheck && typeof ops.lastGitCheck === 'object'
         ? { status: String(ops.lastGitCheck.status || '').slice(0, 40), at: Number.isFinite(ops.lastGitCheck.at) ? ops.lastGitCheck.at : null }
@@ -738,6 +801,182 @@ async function redDotManual(actor) {
   return runInActorTab(actor, buildRedDotManualExpr(actor));
 }
 
+// ---- Dashboard v2 tầng 1+2 (Cụm B UI trên contract của Cụm A) ----
+// Every panel is computed server-side from the same status payload the cards
+// use; a missing/throwing v2 function yields null and the UI prints
+// "chưa có" for that panel only. Nothing here touches gameplay gates:
+// rp63 stays manual-only, the spend watchdog is read-only (no safe toggle
+// API exists in the tab, so no button is offered), alerts never send.
+const ACTOR_RE = /^[1-9]\d{4,24}$/;
+function buildV2Panels(status, alertConfig, override) {
+  const mod = override !== undefined ? override : dashboardV2;
+  const cfg = alertConfig && typeof alertConfig === 'object' ? alertConfig : { channel: 'none' };
+  const at = Number.isFinite(status?.at) ? status.at : Date.now();
+  const dailyText = safeV2('dailyReportText', [status], override);
+  const available = Boolean(mod) && ['buildIncidents', 'healthSample', 'redDotCenter', 'knbLedger', 'alertCenter']
+    .some(name => typeof mod[name] === 'function');
+  return {
+    available,
+    error: available ? '' : (override !== undefined ? 'chưa có live/dashboard-v2.cjs (Cụm A chưa nạp)' : dashboardV2Error),
+    incidents: safeV2('buildIncidents', [status], override),
+    healthSample: safeV2('healthSample', [status, at], override),
+    topExpensive: safeV2('topExpensive', [status, 5], override),
+    redDot: safeV2('redDotCenter', [status], override),
+    knb: safeV2('knbLedger', [status], override),
+    alerts: safeV2('alertCenter', [status, cfg], override),
+    timeline: safeV2('timeline', [status], override),
+    dailyReport: safeV2('dailyReport', [status], override),
+    dailyReportText: typeof dailyText === 'string' ? dailyText.slice(0, 4000) : null
+  };
+}
+
+const SCHEDULER_PRESETS = Object.freeze(['smooth', 'balanced', 'fast']);
+// Fallback presets mirror runtime-v1 timers.configure() clamps; Cụm A's
+// schedulerPreset(name) wins when present, output is whitelisted either way
+// so a preset can never smuggle arbitrary configure() keys into the tab.
+const SCHEDULER_PRESET_FALLBACK = Object.freeze({
+  smooth: Object.freeze({ scheduler: true, budgetMs: 4, windowMs: 8, pumpDelayMs: 4, maxDeferMs: null }),
+  balanced: Object.freeze({ scheduler: true, budgetMs: 6, windowMs: 12, pumpDelayMs: 4, maxDeferMs: 400 }),
+  fast: Object.freeze({ scheduler: true, budgetMs: 8, windowMs: 16, pumpDelayMs: 2, maxDeferMs: 250 })
+});
+function normalizeSchedulerConfig(raw) {
+  if (!raw || typeof raw !== 'object') return null;
+  const out = {};
+  const enabled = raw.scheduler !== undefined ? raw.scheduler : raw.enabled;
+  if (enabled !== undefined) out.scheduler = enabled === true;
+  const clamp = (v, lo, hi) => Number.isFinite(v) ? Math.min(hi, Math.max(lo, v)) : undefined;
+  const budgetMs = clamp(raw.budgetMs, 1, 16);
+  if (budgetMs !== undefined) out.budgetMs = budgetMs;
+  const windowMs = clamp(raw.windowMs, 4, 33);
+  if (windowMs !== undefined) out.windowMs = windowMs;
+  const pumpDelayMs = clamp(raw.pumpDelayMs, 0, 50);
+  if (pumpDelayMs !== undefined) out.pumpDelayMs = pumpDelayMs;
+  if (raw.maxDeferMs === null) out.maxDeferMs = null;
+  else {
+    const maxDeferMs = clamp(raw.maxDeferMs, 25, 5000);
+    if (maxDeferMs !== undefined) out.maxDeferMs = maxDeferMs;
+  }
+  return Object.keys(out).length ? out : null;
+}
+function resolveSchedulerConfig(action, preset, override) {
+  if (action === 'on') return { config: { scheduler: true } };
+  if (action === 'off') return { config: { scheduler: false } };
+  if (action !== 'preset') return { error: 'Hành động lập lịch không hợp lệ (chỉ on/off/preset)' };
+  if (!SCHEDULER_PRESETS.includes(String(preset))) {
+    return { error: 'Preset lập lịch không hợp lệ (chỉ smooth/balanced/fast)' };
+  }
+  const fromV2 = safeV2('schedulerPreset', [String(preset)], override);
+  const config = normalizeSchedulerConfig(fromV2) || { ...SCHEDULER_PRESET_FALLBACK[preset] };
+  if (config.scheduler === undefined) config.scheduler = true;
+  return { config };
+}
+function buildSchedulerExpr(actor, config) {
+  const a = JSON.stringify(String(actor));
+  const cfg = JSON.stringify(config);
+  return `(()=>{const W=window;const cur=String(W._Ba?._rJ?._O$?.ins?.actorId??'');if(cur!==${a})return null;if(!W.KVPV_V1)return {ok:false,error:'Chưa nạp KVPV_V1 trong tab này'};const timers=W.KVPV_V1.timers;if(!timers||typeof timers.configure!=='function')return {ok:false,error:'Tab build cũ, thiếu timers.configure — F5 tab game'};try{const applied=timers.configure(${cfg});const st=typeof timers.status==='function'?timers.status():null;return {ok:true,actor:cur,config:${cfg},scheduler:(st&&st.scheduler)||applied||null};}catch(e){return {ok:false,error:String(e?.message||e)};}})()`;
+}
+function normalizeSchedulerFull(raw) {
+  const base = normalizeScheduler(raw);
+  if (!base) return null;
+  const num = v => Number.isFinite(v) && v >= 0 ? Math.round(v * 10) / 10 : null;
+  return {
+    ...base,
+    budgetMs: num(raw.budgetMs),
+    effectiveBudgetMs: num(raw.effectiveBudgetMs),
+    windowMs: num(raw.windowMs),
+    pumpDelayMs: num(raw.pumpDelayMs),
+    maxDeferMs: raw.maxDeferMs === null ? null : num(raw.maxDeferMs),
+    queueDepth: num(raw.queueDepth),
+    agedRuns: num(raw.agedRuns),
+    stretchedSkips: num(raw.stretchedSkips),
+    admitted: num(raw.admitted),
+    probeDriftEmaMs: num(raw.probeDriftEmaMs)
+  };
+}
+async function controlScheduler(actor, action, preset, override) {
+  if (!ACTOR_RE.test(String(actor))) return { ok: false, invalid: true, error: 'Mã nhân vật không hợp lệ' };
+  const resolved = resolveSchedulerConfig(String(action), preset, override);
+  if (resolved.error) return { ok: false, invalid: true, error: resolved.error };
+  const out = await runInActorTab(actor, buildSchedulerExpr(actor, resolved.config));
+  if (!out || out.ok !== true) return out || { ok: false, error: 'Không gọi được tab nhân vật' };
+  // Report the scheduler state read back from the tab, not the request.
+  return {
+    ok: true,
+    actor: String(out.actor || actor),
+    action: String(action),
+    preset: action === 'preset' ? String(preset) : null,
+    config: resolved.config,
+    scheduler: normalizeSchedulerFull(out.scheduler)
+  };
+}
+
+function buildTraceResponse(status, actor, override) {
+  const who = actor === undefined || actor === null || actor === '' ? '*' : String(actor);
+  if (who !== '*' && !ACTOR_RE.test(who)) {
+    return { ok: false, invalid: true, error: 'Mã nhân vật không hợp lệ' };
+  }
+  const rows = Array.isArray(status?.rows) ? status.rows : [];
+  const scopedRows = who === '*' ? rows : rows.filter(row => String(row?.actor) === who);
+  if (who !== '*' && !scopedRows.length) {
+    return { ok: false, notFound: true, error: 'Không tìm thấy nhân vật ' + who + ' trong snapshot hiện tại' };
+  }
+  const at = Number.isFinite(status?.at) ? status.at : Date.now();
+  const scoped = { ...status, rows: scopedRows };
+  const fromV2 = safeV2('buildTraceBundle', [scoped, { actor: who, at }], override);
+  const bundle = fromV2 && typeof fromV2 === 'object' ? fromV2 : {
+    kind: 'kvpv-trace',
+    version: 1,
+    at,
+    actor: who,
+    ok: status?.ok === true,
+    latestBuildId: status?.latestBuildId || '',
+    diag: status?.diag || null,
+    ops: status?.ops || null,
+    rows: scopedRows
+  };
+  return {
+    ok: true,
+    actor: who,
+    filename: 'kvpv-trace-' + (who === '*' ? 'all' : who) + '-' + at + '.json',
+    bundle: redactTrace(bundle, override)
+  };
+}
+
+const ALERT_CHANNELS = Object.freeze(['none', 'windows', 'telegram']);
+function evaluateAlerts(status, config, override) {
+  const cfg = config && typeof config === 'object' ? config : {};
+  // Channel choice only: a token/chat id must never be typed into this
+  // dashboard, so any extra key is rejected instead of stored or forwarded.
+  const extra = Object.keys(cfg).filter(key => key !== 'channel');
+  if (extra.length) {
+    return { ok: false, invalid: true, error: 'Chỉ nhận kênh cảnh báo, không nhận token/khóa (' + extra.join(', ') + ')' };
+  }
+  const channel = String(cfg.channel || 'none');
+  if (!ALERT_CHANNELS.includes(channel)) {
+    return { ok: false, invalid: true, error: 'Kênh cảnh báo không hợp lệ (chỉ none/windows/telegram)' };
+  }
+  const clean = { channel };
+  const validation = safeV2('validateAlertConfig', [clean], override);
+  const validationOk = validation === null ? null
+    : validation === true ? true
+      : typeof validation === 'object' ? validation.ok !== false && !(Array.isArray(validation.errors) && validation.errors.length)
+        : Boolean(validation);
+  if (validationOk === false) {
+    const errs = Array.isArray(validation?.errors) ? validation.errors.map(String).slice(0, 5) : [];
+    return { ok: false, invalid: true, error: 'Cấu hình cảnh báo chưa hợp lệ' + (errs.length ? ': ' + errs.join('; ') : ''), validation };
+  }
+  const center = safeV2('alertCenter', [status, clean], override);
+  return {
+    ok: true,
+    config: clean,
+    validation,
+    alerts: center,
+    configured: channel !== 'none' && Boolean(center && center.configured === true),
+    sent: false,
+    note: 'Chưa cấu hình gửi thật — lựa chọn kênh chỉ lưu trên trình duyệt này, không gửi cảnh báo, không nhập token.'
+  };
+}
+
 async function healActor(actor) {
   if (!/^[1-9]\d{4,24}$/.test(String(actor))) return { ok: false, error: 'Mã nhân vật không hợp lệ' };
   return runInActorTab(actor, buildHealExpr(actor));
@@ -942,6 +1181,32 @@ button.pill:disabled{opacity:.5;cursor:wait}
 .loglist div:first-child{border-top:0}
 .loglist b{color:#e2e8f0;font-weight:600}
 .toast{position:fixed;right:16px;bottom:16px;background:var(--panel2);border:1px solid #475569;color:#f8fafc;padding:8px 14px;border-radius:8px;font-size:12.5px;display:none;box-shadow:0 8px 24px rgba(0,0,0,.4)}
+.v2grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(340px,100%),1fr));gap:12px;margin-bottom:12px}
+.panel{background:var(--panel);border:1px solid var(--line);border-radius:11px;padding:11px 12px;min-width:0}
+.panel h2{margin:0 0 8px;font-size:13px;color:#f8fafc}
+.panel .empty{color:var(--mut);font-size:12px}
+.panel select{background:var(--panel2);border:1px solid var(--line);color:#cbd5e1;padding:5px 8px;border-radius:7px;font:12px/1.3 inherit;max-width:100%}
+.panel .row{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:6px 0}
+.kv{display:grid;grid-template-columns:minmax(110px,auto) 1fr;gap:3px 10px;font-size:12px}
+.kv dt{color:var(--mut)}
+.kv dd{margin:0;color:#e2e8f0;overflow-wrap:anywhere}
+.incident{border-left:3px solid var(--line);padding:5px 8px;margin:6px 0;background:var(--panel2);border-radius:0 7px 7px 0;font-size:12px}
+.incident.crit{border-left-color:#ef4444}
+.incident.high{border-left-color:#f97316}
+.incident.warn{border-left-color:#eab308}
+.incident.info{border-left-color:#38bdf8}
+.incident .sev{font-weight:700}
+.incident.crit .sev{color:#fda4af}
+.incident.high .sev{color:#fdba74}
+.incident.warn .sev{color:#fcd34d}
+.incident.info .sev{color:#7dd3fc}
+.chips{display:flex;flex-wrap:wrap;gap:5px;margin:6px 0}
+.mini-list{margin:6px 0;padding-left:16px;font-size:12px;color:#cbd5e1}
+.mini-list li{overflow-wrap:anywhere}
+.spark{width:100%;height:90px;display:block;background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+.legend{font-size:11.5px;color:var(--mut);margin-top:5px}
+.readonly-note{font-size:11.5px;color:#c4b5fd;margin-top:6px}
+@media (max-width:640px){body{padding:10px}.grid{grid-template-columns:1fr}.kv{grid-template-columns:1fr}.kv dt{margin-top:4px}}
 </style></head><body>
 <div class="top">
   <h1>KVPV Monitor (Local)</h1>
@@ -976,6 +1241,26 @@ button.pill:disabled{opacity:.5;cursor:wait}
 </div>
 <div id="alerts" class="alerts"></div>
 <div id="opsLine" class="sub" style="margin-bottom:10px"></div>
+<div id="v2Panels" class="v2grid">
+  <section class="panel" id="panelIncidents"><h2>Trung tâm sự cố</h2><div class="empty">chưa có</div></section>
+  <section class="panel" id="panelControl"><h2>Lập lịch &amp; chụp trace</h2>
+    <div class="row"><label for="v2ActorSel">Nhân vật</label><select id="v2ActorSel"><option value="">chưa có nhân vật</option></select></div>
+    <div class="row">
+      <button class="btn" onclick="schedulerCtl(this,'on')">Bật lập lịch</button>
+      <button class="btn" onclick="schedulerCtl(this,'off')">Tắt lập lịch</button>
+      <button class="btn" title="Preset smooth: ngân sách nhỏ, mượt" onclick="schedulerCtl(this,'preset','smooth')">Mượt (smooth)</button>
+      <button class="btn" title="Preset balanced: mặc định" onclick="schedulerCtl(this,'preset','balanced')">Cân bằng (balanced)</button>
+      <button class="btn" title="Preset fast: ngân sách lớn, nhanh" onclick="schedulerCtl(this,'preset','fast')">Nhanh (fast)</button>
+    </div>
+    <div class="row"><button class="btn" title="Tải JSON trace đã ẩn thông tin nhạy cảm của mọi nhân vật" onclick="captureTrace(this,'*')">Chụp trace toàn cục</button></div>
+    <div id="schedulerResult" class="legend">Trạng thái lập lịch thật sẽ hiện sau khi áp.</div>
+  </section>
+  <section class="panel" id="panelHealth"><h2>Sức khoẻ (tick / drift / hàng đợi)</h2><div class="empty">chưa có</div></section>
+  <section class="panel" id="panelRedDot"><h2>Trung tâm chấm đỏ</h2><div class="empty">chưa có</div></section>
+  <section class="panel" id="panelKnb"><h2>Sổ KNB</h2><div class="empty">chưa có</div></section>
+  <section class="panel" id="panelAutoUpdate"><h2>Auto-update (chỉ đọc)</h2><div class="empty">chưa có</div></section>
+  <section class="panel" id="panelAlerts"><h2>Cảnh báo</h2><div class="empty">chưa có</div></section>
+</div>
 <div id="root" class="grid"></div>
 <details id="logBox" class="logbox"><summary><span id="logTitle">Nhật ký thay đổi gần đây (0)</span><span style="display:flex;gap:6px"><button class="btn" type="button" onclick="event.preventDefault();exportLogs()">Xuất log</button><button class="btn" type="button" onclick="event.preventDefault();exportAllSnapshots()">Xuất snapshot</button><button class="btn" type="button" onclick="event.preventDefault();clearLogs()">Xóa log</button></span></summary><div id="logList" class="loglist">Chưa có sự kiện nào.</div></details>
 <div id="toast" class="toast"></div>
@@ -1191,6 +1476,319 @@ async function pressSkill(btn,actor,code){
   }catch(e){showToast('Lỗi: '+e.message);}
   finally{btn.disabled=false;}
 }
+// ---- Dashboard v2 panels (tầng 1+2). Dữ liệu do server tính qua
+// live/dashboard-v2.cjs; panel nào thiếu dữ liệu hiện "chưa có", không bịa số.
+const healthSamples=[];
+let alertOverride=null;
+const ALERT_CHANNEL_KEY='kvpv_alert_channel_v1';
+function alertChannel(){try{const v=localStorage.getItem(ALERT_CHANNEL_KEY);return ['none','windows','telegram'].includes(v)?v:'none';}catch(_){return 'none';}}
+function numOrNull(v){if(v===null||v===undefined||v==='')return null;const n=Number(v);return Number.isFinite(n)?n:null;}
+function fmtV2(v){
+  if(v===null||v===undefined||v==='')return 'chưa có';
+  if(v===true)return 'BẬT';
+  if(v===false)return 'TẮT';
+  if(typeof v==='number')return Number.isInteger(v)?v.toLocaleString('vi-VN'):String(Math.round(v*10)/10);
+  if(Array.isArray(v))return v.length?v.map(fmtV2).join(', '):'không có';
+  if(typeof v==='object')return JSON.stringify(v).slice(0,240);
+  return String(v);
+}
+function fmtAgeMs(ms){
+  const n=numOrNull(ms);if(n===null||n<0)return '';
+  if(n<60000)return Math.round(n/1000)+' giây';
+  if(n<3600000)return Math.round(n/60000)+' phút';
+  return (Math.round(n/360000)/10)+' giờ';
+}
+function kvHtml(pairs){
+  const rows=pairs.filter(p=>p&&p[0]).map(p=>'<dt>'+esc(p[0])+'</dt><dd>'+esc(fmtV2(p[1]))+'</dd>').join('');
+  return rows?'<dl class="kv">'+rows+'</dl>':'<div class="empty">chưa có</div>';
+}
+function scalarPairs(obj,labels){
+  if(!obj||typeof obj!=='object')return [];
+  const seen=new Set(),out=[];
+  for(const key of Object.keys(labels||{})){
+    if(key in obj){seen.add(key);out.push([labels[key],obj[key]]);}
+  }
+  for(const [key,value] of Object.entries(obj)){
+    if(seen.has(key)||value===null||typeof value==='object')continue;
+    out.push([key,value]);
+    if(out.length>=14)break;
+  }
+  return out;
+}
+function itemLabel(item){
+  if(item===null||item===undefined)return 'chưa có';
+  if(typeof item!=='object')return fmtV2(item);
+  const head=item.name||item.label||item.title||item.id||item.redId||item.module||item.file||item.kind||item.type||'mục';
+  const bits=[];
+  if(item.id!==undefined&&String(item.id)!==String(head))bits.push('id '+item.id);
+  for(const key of ['mode','status','state','reason','costMs','ms','p95Ms','count','amount','knb','at']){
+    if(item[key]!==undefined&&item[key]!==null&&item[key]!=='')bits.push(key+': '+fmtV2(item[key]));
+  }
+  return String(head)+(bits.length?' · '+bits.join(' · '):'');
+}
+function listHtml(items,limit){
+  if(!Array.isArray(items)||!items.length)return '';
+  return '<ul class="mini-list">'+items.slice(0,limit||12).map(item=>'<li>'+esc(itemLabel(item))+'</li>').join('')+'</ul>'
+    +(items.length>(limit||12)?'<div class="legend">… còn '+(items.length-(limit||12))+' mục</div>':'');
+}
+function asList(value,keys){
+  if(Array.isArray(value))return value;
+  if(value&&typeof value==='object'){
+    for(const key of keys||['items','list','entries','rows','alerts','incidents']){
+      if(Array.isArray(value[key]))return value[key];
+    }
+  }
+  return null;
+}
+const SEV_LABEL={critical:'Nghiêm trọng',fatal:'Nghiêm trọng',severe:'Nghiêm trọng',high:'Cao',error:'Cao',warn:'Trung bình',warning:'Trung bình',medium:'Trung bình',low:'Thấp',info:'Thông tin',ok:'Ổn'};
+function sevClass(sev){
+  const s=String(sev||'').toLowerCase();
+  if(['critical','fatal','severe'].includes(s))return 'crit';
+  if(['high','error'].includes(s))return 'high';
+  if(['warn','warning','medium'].includes(s))return 'warn';
+  return 'info';
+}
+function renderIncidents(v2){
+  const el=document.getElementById('panelIncidents');if(!el)return;
+  const items=asList(v2&&v2.incidents,['incidents','items','list']);
+  let body='';
+  if(!items)body='<div class="empty">chưa có'+(v2&&v2.error?' ('+esc(v2.error)+')':'')+'</div>';
+  else if(!items.length)body='<div class="empty">Không có sự cố nào.</div>';
+  else body=items.slice(0,20).map(item=>{
+    const it=item&&typeof item==='object'?item:{reason:String(item)};
+    const sev=String(it.severity||it.level||'info');
+    const title=it.title||it.label||it.kind||it.type||'Sự cố';
+    const reason=it.reasonVi||it.reason||it.message||it.detail||it.description||'';
+    const who=it.actorName||it.name||(it.actor||it.actorId?('ID '+(it.actor||it.actorId)):'');
+    let stuck=numOrNull(it.stuckMs??it.durationMs??it.ageMs??it.elapsedMs);
+    const since=numOrNull(it.since??it.startedAt);
+    if(stuck===null&&since!==null&&since>0)stuck=Date.now()-since;
+    const hint=it.suggestion||it.hint||it.action||'';
+    return '<div class="incident '+sevClass(sev)+'"><span class="sev">'+esc(SEV_LABEL[sev.toLowerCase()]||sev)+'</span> · <b>'+esc(title)+'</b>'
+      +(who?' · '+esc(who):'')
+      +(reason?'<div>'+esc(reason)+'</div>':'')
+      +(stuck!==null&&stuck>=0?'<div class="legend">Đã kẹt: '+esc(fmtAgeMs(stuck))+'</div>':'')
+      +(hint?'<div class="legend">Gợi ý: '+esc(hint)+'</div>':'')
+      +'</div>';
+  }).join('');
+  el.innerHTML='<h2>Trung tâm sự cố'+(items?' ('+items.length+')':'')+'</h2>'+body;
+}
+function healthPoint(){
+  const s=lastData&&lastData.v2?lastData.v2.healthSample:null;
+  let p95=numOrNull(s&&(s.tickP95Ms??s.p95Ms??s.p95??s.tickP95));
+  let drift=numOrNull(s&&(s.probeDriftMs??s.driftMs??s.drift??s.probeDriftEmaMs));
+  let queue=numOrNull(s&&(s.queueDepth??s.queue??s.deferred));
+  for(const row of (lastData&&lastData.rows)||[]){
+    if(p95===null)p95=numOrNull(row.scheduler&&row.scheduler.tickP95Ms);
+    if(drift===null)drift=numOrNull(row.perf&&row.perf.probeDrift);
+    if(queue===null)queue=numOrNull(row.scheduler&&(row.scheduler.queueDepth??row.scheduler.deferred));
+  }
+  return {at:(lastData&&lastData.at)||Date.now(),p95,drift,queue};
+}
+function collectHealthSample(){
+  if(!lastData)return;
+  const point=healthPoint();
+  if(healthSamples.length&&healthSamples[healthSamples.length-1].at===point.at)return;
+  healthSamples.push(point);
+  if(healthSamples.length>120)healthSamples.splice(0,healthSamples.length-120);
+}
+function drawSparkline(){
+  const canvas=document.getElementById('healthSpark');
+  if(!canvas||!canvas.getContext)return;
+  const ctx=canvas.getContext('2d');
+  const w=canvas.width,h=canvas.height;
+  ctx.clearRect(0,0,w,h);
+  const series=[['p95','#38bdf8'],['drift','#f59e0b'],['queue','#a78bfa']];
+  for(const [key,color] of series){
+    const values=healthSamples.map(s=>s[key]).filter(v=>v!==null);
+    if(values.length<2)continue;
+    const max=Math.max.apply(null,values.concat([1]));
+    ctx.beginPath();ctx.strokeStyle=color;ctx.lineWidth=1.6;
+    let started=false;
+    healthSamples.forEach((sample,i)=>{
+      if(sample[key]===null){started=false;return;}
+      const x=healthSamples.length<2?0:i*(w-8)/(healthSamples.length-1)+4;
+      const y=h-6-(sample[key]/max)*(h-14);
+      if(!started){ctx.moveTo(x,y);started=true;}else ctx.lineTo(x,y);
+    });
+    ctx.stroke();
+  }
+}
+function renderHealth(v2){
+  const el=document.getElementById('panelHealth');if(!el)return;
+  const latest=healthSamples.length?healthSamples[healthSamples.length-1]:null;
+  const top=asList(v2&&v2.topExpensive,['items','modules','list','rows']);
+  const hasSample=latest&&(latest.p95!==null||latest.drift!==null||latest.queue!==null);
+  let body='';
+  if(!hasSample&&!top)body='<div class="empty">chưa có mẫu sức khoẻ</div>';
+  else{
+    body='<canvas id="healthSpark" class="spark" width="640" height="90"></canvas>'
+      +'<div class="legend">tick p95: '+esc(latest?fmtV2(latest.p95):'chưa có')+'ms · drift: '+esc(latest?fmtV2(latest.drift):'chưa có')+'ms · hàng đợi: '+esc(latest?fmtV2(latest.queue):'chưa có')
+      +' · '+healthSamples.length+'/120 mẫu trong bộ nhớ trang</div>'
+      +(top&&top.length?'<div class="sec-title">Module đắt nhất</div>'+listHtml(top,5):'<div class="legend">Module đắt nhất: chưa có</div>');
+  }
+  el.innerHTML='<h2>Sức khoẻ (tick / drift / hàng đợi)</h2>'+body;
+  drawSparkline();
+}
+function renderRedDot(v2){
+  const el=document.getElementById('panelRedDot');if(!el)return;
+  const data=v2&&v2.redDot;
+  let body='';
+  if(!data||typeof data!=='object')body='<div class="empty">chưa có</div>';
+  else{
+    const groups=[['lit','Đang sáng'],['sang','Đang sáng'],['on','Đang sáng'],['automatic','Tự động'],['auto','Tự động'],['manual','Thủ công'],['catalogOnly','Chỉ catalog'],['catalog_only','Chỉ catalog'],['waitingTrace','Chờ trace'],['waiting_trace','Chờ trace'],['pendingTrace','Chờ trace']];
+    const chips=[],seenLabel=new Set();
+    for(const [key,label] of groups){
+      if(!(key in data)||seenLabel.has(label))continue;
+      const value=data[key];
+      const count=Array.isArray(value)?value.length:numOrNull(value);
+      if(count===null)continue;
+      seenLabel.add(label);
+      chips.push('<span class="badge'+(label==='Đang sáng'&&count>0?' warn':'')+'">'+esc(label)+': '+count+'</span>');
+    }
+    const counts=data.counts&&typeof data.counts==='object'?data.counts:null;
+    if(counts)for(const [key,value] of Object.entries(counts).slice(0,8)){
+      if(numOrNull(value)!==null)chips.push('<span class="badge">'+esc(key)+': '+esc(fmtV2(value))+'</span>');
+    }
+    const items=asList(data,['items','list','entries','dots']);
+    body=(chips.length?'<div class="chips">'+chips.join('')+'</div>':'')
+      +kvHtml(scalarPairs(data,{lit:'Đang sáng',automatic:'Tự động',manual:'Thủ công',catalogOnly:'Chỉ catalog',waitingTrace:'Chờ trace',total:'Tổng'}))
+      +(items?listHtml(items,12):'');
+  }
+  el.innerHTML='<h2>Trung tâm chấm đỏ</h2>'+body
+    +'<div class="readonly-note">Rã Phù Văn (rp63) giữ thủ công — nút ở thẻ nhân vật, panel này không tự chạy.</div>';
+}
+function renderKnb(v2){
+  const el=document.getElementById('panelKnb');if(!el)return;
+  const data=v2&&v2.knb;
+  let body='';
+  if(!data||typeof data!=='object')body='<div class="empty">chưa có</div>';
+  else{
+    const watchdog=data.watchdog&&typeof data.watchdog==='object'?data.watchdog:null;
+    const items=asList(data,['entries','transactions','ledger','items','list']);
+    body=kvHtml(scalarPairs(data,{balance:'Số dư KNB',knb:'KNB',spent:'Đã tiêu',spentToday:'Tiêu hôm nay',earned:'Đã nhận',watchdog:'Watchdog'}))
+      +(watchdog?'<div class="sec-title">Watchdog chi tiêu</div>'+kvHtml(scalarPairs(watchdog,{enabled:'Trạng thái',on:'Trạng thái',state:'Trạng thái',limit:'Hạn mức',spent:'Đã tiêu'})):'<div class="legend">Watchdog: chưa có</div>')
+      +(items?listHtml(items,10):'');
+  }
+  el.innerHTML='<h2>Sổ KNB (chỉ đọc)</h2>'+body
+    +'<div class="readonly-note">Chỉ đọc: chưa có API an toàn để bật/tắt watchdog từ dashboard nên không có nút điều khiển, và dashboard không tự bật watchdog.</div>';
+}
+function renderAutoUpdate(){
+  const el=document.getElementById('panelAutoUpdate');if(!el)return;
+  const ops=lastData&&lastData.ops;
+  let body='';
+  if(!ops)body='<div class="empty">chưa có snapshot ops</div>';
+  else{
+    const ageMs=numOrNull(ops.ageMs);
+    const git=ops.lastGitCheck;
+    body=kvHtml([
+      ['Commit',ops.commit],
+      ['Build trên đĩa',ops.diskBuild||(lastData&&lastData.latestBuildId)||null],
+      ['Auto-update',ops.autoOptIn===true?'bật':ops.autoOptIn===false?'TẮT (kill-switch)':null],
+      ['Chờ duyệt (pending)',ops.pending?(ops.pending+(ops.pendingAt?' · '+ops.pendingAt:'')):null],
+      ['Quarantine',ops.failed?(ops.failed+(ops.failedCount?' · '+ops.failedCount+' lần':'')+(ops.failedReason?' · '+ops.failedReason:'')):null],
+      ['Git check',git&&git.status?(git.status+(git.at?' · '+new Date(git.at).toLocaleTimeString('vi-VN'):'')):null],
+      ['Tuổi snapshot',ageMs===null?null:fmtAgeMs(Math.max(0,ageMs))+' trước'],
+      ['Health',ops.health?ops.health.line:null]
+    ]);
+  }
+  el.innerHTML='<h2>Auto-update (chỉ đọc)</h2>'+body;
+}
+function renderAlerts(v2){
+  const el=document.getElementById('panelAlerts');if(!el)return;
+  const channel=alertChannel();
+  const state=alertOverride||(v2?{alerts:v2.alerts,configured:false}:null);
+  const center=state&&state.alerts;
+  const items=asList(center,['alerts','items','pending','list']);
+  const configured=Boolean(state&&state.configured)||Boolean(center&&center.configured===true&&channel!=='none');
+  let body='<div class="row"><label for="alertChannelSel">Kênh</label>'
+    +'<select id="alertChannelSel" onchange="setAlertChannel(this.value)">'
+    +'<option value="none"'+(channel==='none'?' selected':'')+'>Không gửi (none)</option>'
+    +'<option value="windows"'+(channel==='windows'?' selected':'')+'>Windows</option>'
+    +'<option value="telegram"'+(channel==='telegram'?' selected':'')+'>Telegram</option>'
+    +'</select></div>'
+    +'<div class="legend">'+(configured?'Đã chọn kênh '+esc(channel):'chưa cấu hình')+' — không gửi thật, không nhập token; lựa chọn chỉ lưu trên trình duyệt này.</div>';
+  if(state&&state.error)body+='<div class="legend">'+esc(state.error)+'</div>';
+  if(center&&typeof center==='object')body+=kvHtml(scalarPairs(center,{channel:'Kênh',configured:'Đã cấu hình',pending:'Đang chờ',count:'Số cảnh báo',message:'Thông báo',reason:'Lý do'}));
+  else body+='<div class="empty">chưa có dữ liệu cảnh báo</div>';
+  if(items&&items.length)body+=listHtml(items,10);
+  el.innerHTML='<h2>Cảnh báo</h2>'+body;
+}
+function renderV2ActorOptions(){
+  const sel=document.getElementById('v2ActorSel');if(!sel)return;
+  const rows=((lastData&&lastData.rows)||[]).filter(c=>/^[1-9]\d{4,24}$/.test(String(c.actor)));
+  const current=sel.value;
+  sel.innerHTML=rows.length
+    ?rows.map(c=>'<option value="'+esc(c.actor)+'">'+esc((c.name?c.name+' · ':'')+'ID '+c.actor)+'</option>').join('')
+    :'<option value="">chưa có nhân vật</option>';
+  if(rows.some(c=>String(c.actor)===current))sel.value=current;
+}
+function renderV2(){
+  const v2=lastData?lastData.v2:null;
+  renderIncidents(v2);
+  renderHealth(v2);
+  renderRedDot(v2);
+  renderKnb(v2);
+  renderAutoUpdate();
+  renderAlerts(v2);
+  renderV2ActorOptions();
+}
+async function schedulerCtl(btn,action,preset){
+  const sel=document.getElementById('v2ActorSel');
+  const actor=sel?sel.value:'';
+  if(!actor){showToast('Chưa có nhân vật để điều khiển lập lịch');return;}
+  btn.disabled=true;
+  try{
+    const payload={actor,action};
+    if(action==='preset')payload.preset=preset;
+    const r=await fetch('/api/scheduler',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify(payload)}).then(x=>x.json());
+    const out=document.getElementById('schedulerResult');
+    if(!r.ok){showToast('Lập lịch: '+(r.error||'không rõ'));if(out)out.textContent='Lập lịch: '+(r.error||'không rõ');}
+    else{
+      const sch=r.scheduler||{};
+      const text='Lập lịch ID '+actor+': '+(sch.enabled===false?'TẮT':sch.enabled===true?'BẬT':'chưa có')
+        +' · ngân sách '+fmtV2(sch.effectiveBudgetMs??sch.budgetMs)+'ms'
+        +' · hàng đợi '+fmtV2(sch.queueDepth)
+        +' · p95 '+fmtV2(sch.tickP95Ms)+'ms'
+        +(r.preset?' · preset '+r.preset:'');
+      showToast(text);pushLog('ID '+actor,text);
+      if(out)out.textContent=text;
+    }
+    await refresh(false);
+  }catch(e){showToast('Lỗi: '+e.message);}
+  finally{btn.disabled=false;}
+}
+async function captureTrace(btn,actor){
+  btn.disabled=true;
+  try{
+    const r=await fetch('/api/trace',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify({actor})}).then(x=>x.json());
+    if(!r.ok){showToast('Chụp trace: '+(r.error||'không rõ'));return;}
+    downloadJson(r.filename||('kvpv-trace-'+Date.now()+'.json'),r.bundle);
+    let copied=false;
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){
+        await navigator.clipboard.writeText(JSON.stringify(r.bundle,null,2));
+        copied=true;
+      }
+    }catch(_){}
+    showToast('Đã chụp trace '+(actor==='*'?'toàn cục':'ID '+actor)+' (đã ẩn thông tin nhạy cảm)'+(copied?', đã copy':''));
+    pushLog(actor==='*'?'Tất cả acc':'ID '+actor,'Chụp trace '+(r.filename||''));
+  }catch(e){showToast('Lỗi: '+e.message);}
+  finally{btn.disabled=false;}
+}
+async function setAlertChannel(channel){
+  try{localStorage.setItem(ALERT_CHANNEL_KEY,channel);}catch(_){}
+  try{
+    const r=await fetch('/api/alerts',{method:'POST',headers:{'Content-Type':'application/json','X-KVPV-Token':KVPV_TOKEN},body:JSON.stringify({config:{channel}})}).then(x=>x.json());
+    alertOverride=r;
+    if(!r.ok)showToast('Cảnh báo: '+(r.error||'không rõ'));
+    else showToast('Kênh cảnh báo: '+channel+' (chưa cấu hình gửi thật)');
+  }catch(e){
+    alertOverride={ok:false,error:e.message};
+    showToast('Lỗi: '+e.message);
+  }
+  renderAlerts(lastData?lastData.v2:null);
+}
 const REASON_LABEL={
   ring_self_recovery_too_close:'Đang tự lùi ra vòng 305 (sát boss quá)',
   ring_self_recovery_too_far:'Đang tự về vòng 305 (xa boss quá)',
@@ -1264,6 +1862,7 @@ function renderOpsLine(){
 function render(){
   const r=lastData;if(!r)return;
   renderOpsLine();
+  renderV2();
   const root=document.getElementById('root');
   root.querySelectorAll('.scroll[data-actor]').forEach(el=>{scrollByActor.set(el.dataset.actor,el.scrollTop);});
   const allAct=document.getElementById('allAct');
@@ -1429,6 +2028,7 @@ function render(){
       +'<button class="qbtn" title="Sửa ngay đơ cast / treo map (dùng API của module sở hữu)" onclick="healNow(this,\\''+esc(c.actor)+'\\')">Sửa đơ</button>'
       +'<button class="qbtn" title="Rã Phù Văn thủ công (rp63) — tiêu vật phẩm, guard rune thần giữ nguyên, hỏi xác nhận trước" onclick="runRedDot63(this,\\''+esc(c.actor)+'\\')">Rã Phù Văn (rp63)</button>'
       +'<button class="qbtn" title="Copy JSON trạng thái nhân vật" onclick="copySnapshot(\\''+esc(c.actor)+'\\')">Copy</button>'
+      +'<button class="qbtn" title="Chụp trace 1 click: tải + copy JSON đã ẩn thông tin nhạy cảm" onclick="captureTrace(this,\\''+esc(c.actor)+'\\')">Chụp trace</button>'
       +'</div>';
     return '<div class="card">'
       +'<div class="card-head"><div class="who"><strong>'+esc(c.name||'Nhân vật')+'</strong><span class="aid">ID '+esc(c.actor)+'</span></div>'+actions+'</div>'
@@ -1466,6 +2066,7 @@ async function refresh(manual){
   if(manual&&btn)btn.disabled=true;
   try{
     lastData=await fetch('/api/status').then(x=>x.json());
+    collectHealthSample();
     if(lastData?.ok)trackChanges(lastData.rows);
     if(autoRefresh)nextRefreshAt=Date.now()+intervalMs;
     updateMeta();
@@ -1516,8 +2117,50 @@ const server = http.createServer(async (req, res) => {
   }
   if (pathname === '/api/status' && req.method === 'GET') {
     const data=await cachedPollCharacters(); // cache stamped after the CDP poll; one shared in-flight sweep
+    const status={...data,ops:readOpsStatus()};
+    status.v2=buildV2Panels(status);
     res.writeHead(200, JSON_HEADERS);
-    res.end(JSON.stringify({...data,ops:readOpsStatus()}));
+    res.end(JSON.stringify(status));
+    return;
+  }
+  if (pathname === '/api/trace' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const data=await cachedPollCharacters();
+      const status={...data,ops:readOpsStatus()};
+      const out = buildTraceResponse(status, body.actor);
+      res.writeHead(out.ok ? 200 : out.notFound ? 404 : 400, JSON_HEADERS);
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      res.writeHead(400, JSON_HEADERS);
+      res.end(JSON.stringify({ ok: false, error: e.message }));
+    }
+    return;
+  }
+  if (pathname === '/api/scheduler' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const out = await controlScheduler(body.actor, body.action, body.preset);
+      res.writeHead(out.invalid ? 400 : 200, JSON_HEADERS);
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      res.writeHead(400, JSON_HEADERS);
+      res.end(JSON.stringify({ ok: false, error: e.message }));
+    }
+    return;
+  }
+  if (pathname === '/api/alerts' && req.method === 'POST') {
+    try {
+      const body = await readBody(req);
+      const data=await cachedPollCharacters();
+      const status={...data,ops:readOpsStatus()};
+      const out = evaluateAlerts(status, body.config);
+      res.writeHead(out.invalid ? 400 : 200, JSON_HEADERS);
+      res.end(JSON.stringify(out));
+    } catch (e) {
+      res.writeHead(400, JSON_HEADERS);
+      res.end(JSON.stringify({ ok: false, error: e.message }));
+    }
     return;
   }
   if (pathname === '/api/toggle' && req.method === 'POST') {
@@ -1607,5 +2250,6 @@ module.exports = {
   CDP_PORT, PRESET_DEFS, EVAL_EXPR,
   fetchJson, evalExprInTab, pollCharacters, cachedPollCharacters, runInActorTab,
   toggleModule, applyPreset, pressActorSkill, healActor, redDotManual, RED_DOT_MANUAL_ID,
-  buildAllOffExpr, buildToggleExpr, buildProfilePushExpr, buildHealExpr, buildSkillExpr, buildPresetExpr, buildRedDotManualExpr, readLatestBuildId, readOpsStatus, normalizeScheduler, schedulerPill, applyProfileState, NO_TOUCH_FILE, NO_TOUCH_LABEL
+  buildAllOffExpr, buildToggleExpr, buildProfilePushExpr, buildHealExpr, buildSkillExpr, buildPresetExpr, buildRedDotManualExpr, readLatestBuildId, readOpsStatus, normalizeScheduler, schedulerPill, applyProfileState, NO_TOUCH_FILE, NO_TOUCH_LABEL,
+  buildV2Panels, buildTraceResponse, redactTrace, localRedact, controlScheduler, buildSchedulerExpr, resolveSchedulerConfig, normalizeSchedulerConfig, normalizeSchedulerFull, evaluateAlerts, SCHEDULER_PRESETS, ALERT_CHANNELS
 };
