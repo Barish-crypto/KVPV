@@ -289,7 +289,7 @@ test('knbLedger: no ledger in real status -> nulls; explicit fields pass', () =>
   assert.equal(none.available, false);
   assert.equal(none.spentToday, null);
   assert.equal(none.bySource, null);
-  assert.deepEqual(none.watchdog, { enabled: null, reason: null });
+  assert.deepEqual(none.watchdog, { enabled: null, reason: null, label: 'Tắt (chưa có API điều khiển)' });
   assert.equal(v2.knbLedger(null).available, false);
 
   // 02-scene checkSpendWatchdog() disabled shape + no-touch status fields

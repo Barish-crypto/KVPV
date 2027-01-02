@@ -283,13 +283,14 @@ function reasonVi(reason) {
 const SEVERITY_RANK = { critical: 0, warn: 1, info: 2 };
 function buildIncidents(status) {
   const out = [];
-  const push = (severity, actor, module, reason, detail, sinceMs) => {
+  const push = (severity, actor, module, reason, detail, sinceMs, moduleName) => {
     if (out.length >= 200) return;
     const r = str(reason, 200) || 'unknown';
     out.push({
       severity,
       actor: actor === null || actor === undefined ? null : str(actor, 40),
       module: module === null || module === undefined ? null : str(module, 120),
+      moduleName: moduleName === null || moduleName === undefined ? null : str(moduleName, 120),
       reason: r,
       reasonVi: reasonVi(r),
       sinceMs: num(sinceMs),
@@ -343,15 +344,18 @@ function buildIncidents(status) {
           const r = str(safeGet(m, 'r') ?? safeGet(m, 'reason'), 300);
           if (!r) continue;
           const mod = str(safeGet(m, 'g') ?? safeGet(m, 'id') ?? safeGet(m, 'k'), 120);
+          // Human module name from the same status row: label (k) first,
+          // then the profile file, then the global name. Never invented.
+          const modName = str(safeGet(m, 'k') ?? safeGet(m, 'file') ?? safeGet(m, 'name'), 120) || mod;
           const since = numOr(safeGet(m, 'sinceMs'), safeGet(m, 'since'), safeGet(m, 'at'));
           if (/spend_decrease|universal_halted|\bhalted\b/i.test(r)) {
-            push('critical', actor, mod, r.split(/[\s·]/)[0], r, since);
+            push('critical', actor, mod, r.split(/[\s·]/)[0], r, since, modName);
           } else if (/hồ sơ BẬT, chưa chạy/.test(r)) {
-            push('warn', actor, mod, 'module_not_running', r, since);
+            push('warn', actor, mod, 'module_not_running', r, since, modName);
           } else if (/chưa nạp|build cũ|cần F5|thiếu runManual/i.test(r)) {
-            push('warn', actor, mod, 'old_build', r, since);
+            push('warn', actor, mod, 'old_build', r, since, modName);
           } else if (/\berror\b|exception|failed|lỗi/i.test(r)) {
-            push('warn', actor, mod, 'module_error', r, since);
+            push('warn', actor, mod, 'module_error', r, since, modName);
           }
           // Ordinary wait reasons and manual-off are not incidents.
         }
@@ -380,7 +384,33 @@ function buildIncidents(status) {
   out.sort((a, b) => SEVERITY_RANK[a.severity] - SEVERITY_RANK[b.severity]
     || String(a.actor || '').localeCompare(String(b.actor || ''))
     || String(a.module || '').localeCompare(String(b.module || '')));
-  return out;
+  // Group duplicates (same actor + severity + reason) into one row with a
+  // count and the concrete module names, so 11 "profile ON, not running"
+  // modules read as one incident ×11 instead of 11 identical lines.
+  // Sum of `count` is the raw incident total; array length is group count.
+  const groups = [];
+  const byKey = new Map();
+  for (const item of out) {
+    const key = [item.severity, item.actor || '', item.reason].join('|');
+    let group = byKey.get(key);
+    if (!group) {
+      group = { ...item, count: 0, modules: [] };
+      byKey.set(key, group);
+      groups.push(group);
+    }
+    group.count++;
+    const name = item.moduleName || item.module;
+    if (name && !group.modules.includes(name) && group.modules.length < 30) {
+      group.modules.push(name);
+    }
+    if (item.sinceMs !== null && (group.sinceMs === null || item.sinceMs < group.sinceMs)) {
+      group.sinceMs = item.sinceMs;
+    }
+  }
+  for (const group of groups) {
+    group.modules.sort((a, b) => a.localeCompare(b, 'vi', { numeric: true }));
+  }
+  return groups;
 }
 
 /* ---------------- scheduler preset / health / expensive ---------------- */
@@ -675,10 +705,18 @@ function knbLedger(status) {
   } catch (_) { /* keep partial */ }
   // No ledger exists in the real status today: spentToday/bySource stay
   // null and available stays false unless a caller supplied real fields.
+  // Human label so the UI never prints the raw watchdog object. enabled
+  // null + no ledger data means the status carries no watchdog control
+  // surface at all (read-only panel), not "unknown JSON".
+  const watchdogLabel = watchdogEnabled === true
+    ? 'BẬT'
+    : watchdogEnabled === false
+      ? (watchdogReason === 'disabled' ? 'Tắt (đang tắt chủ đích)' : 'Tắt')
+      : 'Tắt (chưa có API điều khiển)';
   return {
     spentToday,
     bySource,
-    watchdog: { enabled: watchdogEnabled, reason: watchdogReason },
+    watchdog: { enabled: watchdogEnabled, reason: watchdogReason, label: watchdogLabel },
     halt,
     excused,
     available,
@@ -989,13 +1027,16 @@ function dailyReportText(status) {
       + ', map ' + (a.map || 'chưa có') + ']').join('; ')
     : 'chưa có'));
   const counts = { critical: 0, warn: 0, info: 0 };
-  for (const i of r.incidents) counts[i.severity]++;
-  lines.push('Sự cố: ' + r.incidents.length
-    + ' (critical ' + counts.critical + ', warn ' + counts.warn + ', info ' + counts.info + ')');
+  let rawTotal = 0;
+  for (const i of r.incidents) { counts[i.severity] += i.count || 1; rawTotal += i.count || 1; }
+  lines.push('Sự cố: ' + rawTotal + ' (' + r.incidents.length + ' nhóm'
+    + ', critical ' + counts.critical + ', warn ' + counts.warn + ', info ' + counts.info + ')');
   for (const i of r.incidents.slice(0, 20)) {
     lines.push('- [' + i.severity + '] ' + (i.actor || 'hệ thống')
-      + (i.module ? ' · ' + i.module : '') + ': ' + i.reasonVi
-      + (i.detail && i.detail !== i.reasonVi ? ' (' + i.detail + ')' : ''));
+      + ((i.count || 1) > 1 ? ' ×' + i.count : '')
+      + (i.modules && i.modules.length ? ' · ' + i.modules.join(', ') : i.module ? ' · ' + i.module : '')
+      + ': ' + i.reasonVi
+      + (i.detail && i.detail !== i.reasonVi && (i.count || 1) === 1 ? ' (' + i.detail + ')' : ''));
   }
   lines.push('Sức khỏe lập lịch: tick p95 ' + fmtNum(r.health.tickP95, 'ms')
     + ', drift ' + fmtNum(r.health.driftMs, 'ms')
@@ -1010,8 +1051,8 @@ function dailyReportText(status) {
     : 'Chấm đỏ: chưa có dữ liệu');
   lines.push(r.knb.available
     ? 'KNB: đã tiêu hôm nay ' + fmtNum(r.knb.spentToday)
-      + ', watchdog ' + (r.knb.watchdog.enabled === null ? 'chưa có' : r.knb.watchdog.enabled ? 'BẬT' : 'TẮT')
-      + (r.knb.watchdog.reason ? ' (' + r.knb.watchdog.reason + ')' : '')
+      + ', watchdog ' + r.knb.watchdog.label
+      + (r.knb.watchdog.reason && r.knb.watchdog.reason !== 'disabled' ? ' (' + r.knb.watchdog.reason + ')' : '')
     : 'KNB: chưa có dữ liệu (status hiện tại không có sổ KNB)');
   const opsHealth = r.ops && isObj(r.ops.health) ? r.ops.health : null;
   lines.push('Ops: ' + (opsHealth
