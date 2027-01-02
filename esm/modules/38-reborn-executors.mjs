@@ -143,7 +143,8 @@ export function initialize(){
 
   function idle(arena=false){if(Date.now()<Number(W.__KVPV_USER_UI_UNTIL||0))return false;const d=__getKVPV2()?.quickState?.(),lease=arb()?.status?.();
 
-    return owned()&&common()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&d?.running===true&&['rảnh','ranh'].includes(d.job)&&
+    // Red-dot-only mode reports running=false, owner='red-dot' (03 quickState).
+    return owned()&&common()&&W._Ba?._rJ?._O$?.ins?.isDead!==true&&(d?.running===true||d?.owner==='red-dot')&&['rảnh','ranh'].includes(d.job)&&
 
       (!lease?.owner||arena&&lease.tag==='reborn-arena')&&!null?.running;
 

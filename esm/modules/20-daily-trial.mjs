@@ -802,13 +802,10 @@ __esmLocal45=sync;
 
     if(!__getKVPV5()?.manual&&S.pending&&!S.lease)reserve();
 
-    if(centrallyManaged()){
-      if(S.timer!=null){(__getKVPV14()?.timers?.clearInterval??W.clearInterval)(S.timer);S.timer=null;}
-      sync();
-    }else{
-      if(S.timer==null)S.timer=(__getKVPV14()?.timers?.setInterval??W.setInterval)(tick,C.pollMs);
-      tick();
-    }
+    // No module calls sync(): dropping the timer when centrally managed
+    // killed the trial loop after any restart while red-dot was on.
+    if(S.timer==null)S.timer=(__getKVPV14()?.timers?.setInterval??W.setInterval)(tick,C.pollMs);
+    tick();
     return status();}
 __esmLocal46=start;
 

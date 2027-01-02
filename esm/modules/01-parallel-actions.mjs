@@ -378,9 +378,14 @@ __esmLocal17=watchGlobal;
   let directFrame, quickFrame, activityFrame;
   
 /* ---- [5] Được chạy trực tiếp khi PvE (canDirectDuringPve) ---- */
+  // 03 quickState in red-dot-only mode: running=!!dailyTimer (false),
+  // owner='red-dot'. Requiring running && owner!=='red-dot' made every
+  // captured definition dead; progression is active in either mode.
+  const progressionActive = q => !!q && (q.running === true || q.owner === 'red-dot');
+
   function canDirectDuringPve(q = __getKVPV4()?.quickState?.()) {
-    
-    if (q?.running !== true || q.owner === 'red-dot' || BLOCKED_STEPS.has(q.step)) return false;
+
+    if (!progressionActive(q) || BLOCKED_STEPS.has(q.step)) return false;
     if (W._Ba?._rJ?._O$?.ins?.isDead === true) return false;
 
     // One activity snapshot per tick, like directFrame below: dispatch
@@ -405,7 +410,7 @@ __esmLocal21=canDirectDuringPve;
     // quickState is a per-tick snapshot: dispatch asks once per definition.
     if (S.busy && quickFrame === undefined) quickFrame = __getKVPV4()?.quickState?.();
     const q = S.busy ? quickFrame : __getKVPV4()?.quickState?.();
-    if (q?.running !== true || q.owner === 'red-dot') return false;
+    if (!progressionActive(q)) return false;
 
     if (BLOCKED_STEPS.has(q.step)) return false;
 
@@ -553,9 +558,9 @@ __esmLocal29=legacy;
       if (!owned()) { stop(); return; }
       wrapV8(__getKVPV16()); wrapUpgrades(__getKVPV14());
       
-      if (!S.v8 || !S.upgrades) { S.reason = 'waiting_core'; return; }
+      if (!S.v8) { S.reason = 'waiting_core'; return; }
       
-      if (!S.taken) { if (S.upgrades.busy.call(S.upgrades.object)) { S.reason = 'finishing_previous_shared_request'; return; } S.taken = true; }
+      if (!S.taken) { if (S.upgrades?.busy.call(S.upgrades.object)) { S.reason = 'finishing_previous_shared_request'; return; } S.taken = true; }
       
       // One reserve snapshot for the whole tick (config, dispatch, legacy,
       // run/reason below all read the same value).
@@ -638,6 +643,33 @@ __esmLocal36=stop;
 __esmLocal37=start;
 
   
+  // KVPV_V8/KVPV_UPGRADES have no provider module (see 05-event-manager):
+  // tick() sat in waiting_core forever and registrants (28/31/34/38) could
+  // never register. Publish a minimal registry so captured definitions
+  // dispatch here; provide() stays null so there is no legacy second
+  // sender and no-touch definitions remain inert. A real provider
+  // installed later replaces it through watchGlobal.
+  if (!W.KVPV_V8?.register || !W.KVPV_V8?.toggle) {
+    const registry = new Map();
+    W.KVPV_V8 = {
+      __kvpvParallelFallback: true,
+      config: {enabled: true, autoExecuteVerified: true},
+      register(d) {
+        if (!d?.id) throw Error('module id required');
+        if (registry.has(d.id)) throw Error('Trung module ID ' + d.id);
+        registry.set(d.id, {...d});
+        return true;
+      },
+      toggle(id, on) { const d = registry.get(id); if (!d) return false; d.enabled = !!on; return d.enabled; },
+      provide: () => null,
+      report: () => ({plugins: [...registry.values()].map(d => ({
+        id: d.id, name: d.name, enabled: d.enabled === true, verified: d.verified === true,
+        spend: d.spend, kind: d.kind, redIds: d.redIds ?? []}))}),
+    };
+  }
+  // Deliberately no KVPV_UPGRADES fallback: 05-event-manager treats
+  // V8+UPGRADES presence as the legacy queue returning and would revive
+  // its legacy IIFEs on re-init. Parallel runs without upgrades instead.
   watchGlobal('KVPV_V8', wrapV8); watchGlobal('KVPV_UPGRADES', wrapUpgrades);
   
   // Cheap quest-first leaf (Abigail, 2026-12-17): maintained definitions/
@@ -724,7 +756,7 @@ __esmLocal37=start;
       if (!seen.has(id)) items.push(item(id, id, 'actionable', pending.reason || 'waiting_server'));
     let quality = 'ok', unknownReason = null;
     if (!S.enabled && manualOff !== true) { quality = 'unknown'; unknownReason = 'parallel_disabled_unproven'; }
-    else if (S.enabled && (!S.v8 || !S.upgrades)) { quality = 'unknown'; unknownReason = 'parallel_waiting_core'; }
+    else if (S.enabled && !S.v8) { quality = 'unknown'; unknownReason = 'parallel_waiting_core'; }
     else if (S.legacyBlocked)
       items.push(item('parallel_legacy', 'Hàng đợi legacy', 'unknown', 'legacy_provider_blocked'));
     if (!items.length) items.push(quality !== 'ok'
@@ -736,7 +768,7 @@ __esmLocal37=start;
   }
 
   W.KVPV_PARALLEL_ACTIONS = Object.freeze({
-    start, stop, sync: tick, canDirectDuringPve, remainingWork, legacyBusy: __captureESMFunction((__esmLocal38=(() => S.upgrades?.busy.call(S.upgrades.object) ?? true)),"legacyBusy"), get independent() {
+    start, stop, sync: tick, canDirectDuringPve, remainingWork, legacyBusy: __captureESMFunction((__esmLocal38=(() => S.upgrades ? S.upgrades.busy.call(S.upgrades.object) : false)),"legacyBusy"), get independent() {
 __esmLocal39=__captureESMMethod(this,"independent","get");
  return S.enabled && S.taken; },
     

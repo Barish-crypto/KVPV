@@ -74,7 +74,7 @@ export function initialize(){
   const actor=String(W.__KVPV_OWN_ACTOR_ID||''),same=c?.actor===actor;
   const redActive=__captureESMFunction((__esmLocal1=(id=>__getKVPV4()?.isActive?.(id)===true||W._Ba?._Xo?._Ko?.instance?.getRpKeyState?.(id)===true)),"redActive");
 
-  const S={timer:null,enabled:true,opened:same?c.opened:null,pending:same?c.pending:null,pendingAt:same?Number(c.pendingAt||0):0,confirmed:same?c.confirmed:0,reason:'waiting',error:'',hierarchy:null,uiLease:false,leaseBlocked:false,leasePanelId:null,leaseRenewAt:0};
+  const S={timer:null,enabled:true,opened:same?c.opened:null,openedAt:same?Number(c.openedAt||0):0,pending:same?c.pending:null,pendingAt:same?Number(c.pendingAt||0):0,confirmed:same?c.confirmed:0,reason:'waiting',error:'',hierarchy:null,uiLease:false,leaseBlocked:false,leasePanelId:null,leaseRenewAt:0};
 
   const owned=__captureESMFunction((__esmLocal2=(()=>actor&&actor===String(W._Ba?._rJ?._O$?.ins?.actorId??'')&&!W.__KVPV_UNIVERSAL_HALTED)),"owned");
 
@@ -182,6 +182,7 @@ __esmLocal13=openRedPanel;
     if(__getKVPV1()?.beforeTask?.()===true)return;
 
     if(worker.config?.enabled?.gearCraft===true&&!state.halted?.gearCraft&&redActive(249)){
+      S.reason='waiting_gear_craft_candidate';
 
       __getKVPV2()?.sync?.();
 
@@ -201,7 +202,9 @@ __esmLocal13=openRedPanel;
 
             if(cfg?.[2]!==Type||Number(cfg?.[5])!==249){S.reason='unverified_craft_route';return;}
 
-            if(S.opened!==key){
+            // Bounded open latch: a failed/closed panel must not wedge
+            // route 249 for the session (opened was never cleared).
+            if(S.opened!==key||Date.now()-S.openedAt>15000){
               if(!openRedPanel(249)){
                 // Lease held by someone else: defer, do not bypass via
                 // openByActionId and do not mark opened, so a later tick
@@ -209,11 +212,12 @@ __esmLocal13=openRedPanel;
                 if(S.leaseBlocked){S.reason='ui_lease_held_defer';return;}
                 ui.openByActionId?.(249);
               }
-              S.opened=key;
+              S.opened=key;S.openedAt=Date.now();
             }S.reason='opening_craft_branch';return;
 
           }
 
+          S.opened=null;S.openedAt=0; // panel is up: release the latch so a later close reopens
           const panel=ui.getPanelById?.(413),m=W._Ba?._k6?._rRt?.ins;
 
           if(!(panel instanceof Type)||!panel.parent||panel.visible===false){S.reason='waiting_craft_panel';return;}
@@ -246,10 +250,10 @@ __esmLocal14=tick;
 __esmLocal16=stop;
 
 
-  W.KVPV_RED_NAVIGATOR=Object.freeze({sync:tick,stop,hierarchyFor,openRedPanel,status:__captureESMFunction((__esmLocal17=(()=>({enabled:S.enabled,route:'native-panel-chain-parent-child; action249/gearCraft;red15/action17/strength;red16/action18/soulStone;red156/action192/soulForge',hierarchy:S.hierarchy,reason:S.reason,pending:!!S.pending,confirmed:S.confirmed,error:S.error,uiLease:S.uiLease,leaseBlocked:S.leaseBlocked,leasePanelId:S.leasePanelId}))),"status"),
+  W.KVPV_RED_NAVIGATOR=Object.freeze({sync:tick,stop,hierarchyFor,openRedPanel,status:__captureESMFunction((__esmLocal17=(()=>({enabled:S.enabled,route:'native-panel-chain-parent-child; action249/gearCraft only (red15/16/156 are direct handlers in 01)',hierarchy:S.hierarchy,reason:S.reason,pending:!!S.pending,confirmed:S.confirmed,error:S.error,uiLease:S.uiLease,leaseBlocked:S.leaseBlocked,leasePanelId:S.leasePanelId}))),"status"),
 
     statusLite:()=>({enabled:S.enabled,reason:S.reason,pending:!!S.pending}),
-    _handoff:__captureESMFunction((__esmLocal18=(()=>({actor,opened:S.opened,pending:S.pending,pendingAt:S.pendingAt,confirmed:S.confirmed}))),"_handoff")});
+    _handoff:__captureESMFunction((__esmLocal18=(()=>({actor,opened:S.opened,openedAt:S.openedAt,pending:S.pending,pendingAt:S.pendingAt,confirmed:S.confirmed}))),"_handoff")});
 
   tick();
 

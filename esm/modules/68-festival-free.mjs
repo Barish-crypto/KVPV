@@ -149,7 +149,7 @@ function stop(){S.enabled=false;if(S.timer!==null)(__getKVPV4()?.timers?.clearIn
 __esmLocal16=stop;
 
 
-W.KVPV_FESTIVAL_FREE=Object.freeze({sync:tick,busy:__captureESMFunction((__esmLocal17=(()=>!!S.pending)),"busy"),stop,status:__captureESMFunction((__esmLocal18=(()=>({enabled:true,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending?{kind:S.pending.kind,act:S.pending.act,type:S.pending.type,at:S.pending.at}:null,retryAttempts:Object.fromEntries(S.attempts),allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,sent:[...S.sent],attempts:[...S.attempts],requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
+W.KVPV_FESTIVAL_FREE=Object.freeze({sync:tick,busy:__captureESMFunction((__esmLocal17=(()=>!!S.pending)),"busy"),stop,status:__captureESMFunction((__esmLocal18=(()=>({enabled:S.enabled,reason:S.reason,lastError:S.error,requests:S.requests,confirmed:S.confirmed,pending:S.pending?{kind:S.pending.kind,act:S.pending.act,type:S.pending.type,at:S.pending.at}:null,retryAttempts:Object.fromEntries(S.attempts),allowKNB:false}))),"status"),_handoff:__captureESMFunction((__esmLocal19=(()=>({actor,pending:S.pending,sent:[...S.sent],attempts:[...S.attempts],requests:S.requests,confirmed:S.confirmed}))),"_handoff")});
 
 S.timer=(__getKVPV4()?.timers?.setInterval??W.setInterval)(tick,30000);tick();
  try{W.KVPV_RED_DOT_BUS?.subscribe?.(()=>{try{tick();}catch(_ ){}});}catch(_ ){} // red-dot-driven wake (Abigail 2026-12-25); 30s timer is resync fallback only

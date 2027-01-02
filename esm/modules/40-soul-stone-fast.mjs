@@ -81,6 +81,9 @@ __esmLocal3=signature;
 
 
   function tick(){try{
+    // initialize() samples ownsProgression before 99 starts the red-dot
+    // module; re-check per tick or this scanner double-sends with core 16.
+    if(__getKVPV5()?.ownsProgression?.()){S.reason='red_dot_owns_progression';return;}
     if(__getKVPV3()?.active===true){if(__getKVPV7()?.config)__getKVPV7().config.daHon=false;S.reason='automatic_upgrades_disabled_by_user';stop('user_upgrade_disabled');return;}
 
     if(!S.enabled)return;

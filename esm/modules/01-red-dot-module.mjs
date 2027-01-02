@@ -3,18 +3,11 @@
  * Mỗi handler một pending. Gửi một lượt, chờ server ACK, hết giờ thì không gửi lại cùng trạng thái. Không mua và không tiêu KNB.
  * Quét mỗi 10 giây. Red dot có handler mặc định bật. Tăng cấp Thần Binh, Thời Trang, Linh Tí, Linh Dực, Phi Phong và Bồi Dưỡng Linh Thú, Ngự Thú tắt cứng (levelUpOff): cả ảo hóa/phụ hồn/tiến cấp, catalog-only, không handler nào chạy.
  *
- * Linh Thú, cooldown vòng 1500 ms, runLinhThu:
- *   3 Chúc Phúc: rankPet sau khi tắt cờ nuôi hàng loạt, chỉ khi đủ vật liệu một lượt.
- *   4 Ảo Hóa: riseMgcShow trên mục đã mở. 5 Tu Luyện: riseRefet([type,0]).
- *   102-104 Pháp Trận: mgcLv trên trận đã kích hoạt, đủ vật liệu và SVIP.
- *   Bồi Dưỡng 0/1 và ảo hóa cũ 10 không bật.
- * Ngự Thú, cooldown vòng 1800 ms, runMount:
- *   12 Chúc Phúc: rankRide, cờ hàng loạt tắt nên gửi một lượt.
- *   8 và 105-107: riseRideRefine([type,0]) trên mục đã có, đủ vật liệu và SVIP.
- *   13 Tu Luyện cùng riseRideRefine([type,0]). Bồi Dưỡng 7 không bật.
- * Phụ Hồn, refLv / refineLev / addFashRefine / addHandRefine, chờ ACK cấp:
- *   27 Thần Binh, 33 Linh Dực, 148 Thời Trang, 155 Linh Tí, 646 Phi Phong.
- *   646 là Phi Phong, không phải Thần Binh. Nâng cấp thường 22 và 641 không bật.
+ * Bảy hệ no-touch (Thần Binh, Thời Trang, Linh Dực, Linh Tí, Phi Phong,
+ * bồi dưỡng Linh Thú, bồi dưỡng Ngự Thú): handler cũ (runLinhThu/runMount/
+ * phụ hồn 27/33/148/155/646, ảo hóa) còn trong file nhưng levelUpOff +
+ * register() bỏ handler, catalog-only, không bao giờ dispatch.
+ * 646 là Phi Phong, không phải Thần Binh.
  * Pháp Thuật 19: addSkillLevelOfAll khi còn skill dưới max và đủ tiền chi phí gốc.
  * Pháp Bảo 14: TXio [0] khi Pháp Bảo đã kích hoạt, chưa max, đủ mảnh.
  * 20 Tiên Thể rfSoul theo bậc thấp. 167 Tiên Đơn oneKUseXD theo nhóm và hạn ngày.
@@ -1223,7 +1216,7 @@ export function initialize() {
       tienThe: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       xianwei: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting', claimed: 0 },
       tienDan: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
-      runeResolve: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
+      runeResolve: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'manual_only' },
       weaponSoul: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       wingSoul: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
       fashionSoul: { pending: null, blocked: null, lastSend: 0, blocking: false, reason: 'waiting' },
@@ -1371,7 +1364,7 @@ export function initialize() {
       [1050, { name: 'Còn lượt xem quảng cáo', module: '', route: 'tính năng 1139 mở, còn lượt xem và đã hết thời gian chờ; không tự xem', automatic: false }],
       [1051, { name: 'Hộp chuyển tiếp TP', module: '', route: 'bật khi nhận tin server tpbox; không tự nhảy', automatic: false }],
       [1052, { name: 'Tháp Ma – Nhận thưởng tầng', module: 'esm/01-red-dot-module.mjs', route: 'chỉ nhận phần thưởng tầng khi canReceiveRwd đúng bằng reqGetDemonTowerLevelReward(1); không vào phó bản, không mua lượt/KNB', automatic: true }],
-      [1423, { name: 'Quà Đăng Nhập – Thưởng ngày', module: 'esm/01-red-dot-module.mjs', route: 'native getFestivalLoginReward(id) for state-1 rewards; wait for login-award state ACK; no purchases', automatic: true }],
+      [1423, { name: 'Quà Đăng Nhập – Thưởng ngày', module: '', route: 'chưa xác minh ánh xạ act trong loginAwardDefs/FitActIdToDatas — catalog-only, cần live trace; không tự nhận', automatic: false }],
       [1495, { name: 'Cộng đồng WeChat chưa tắt dấu trong ngày', module: '', route: 'weiXinCommunity, cờ lưu theo ngày còn bật; không tự bấm', automatic: false }],
       [3, { name: 'Linh Thú – Chúc Phúc tiến cấp', module: 'esm/01-red-dot-module.mjs', route: 'ưu tiên red dot 3; ép cờ _bolZD=false trước khi gọi rankPet để game không tự mua đá bằng KNB; chỉ chạy khi đủ vật liệu miễn phí trong túi; chờ ACK', automatic: true }],
       [4, { name: 'Linh Thú – Ảo Hóa tăng bậc', module: 'esm/01-red-dot-module.mjs', route: 'native riseMgcShow([id]) trên mục đã mở; kiểm tra vật liệu/SVIP và chờ ACK', automatic: true }],
@@ -8371,6 +8364,10 @@ export function initialize() {
           automatic: true, handler: __captureESMFunction((__esmLocal391 = (() => runThanhVanMeditation(id))), "handler")
         });
       }
+      if (!dispatch) for (const id of [36, 37, 44]) register(id, {
+        name: ({ 36: 'Boss Nhóm', 37: 'Yêu Vương', 44: 'Boss Mãn Hoang' })[id],
+        module: '', route: 'chưa có dispatch của 03-daily-core — catalog-only, không tự dispatch', automatic: false
+      });
       if (dispatch) for (const id of [36, 37, 44]) register(id, {
         name: ({ 36: 'Boss Nhóm', 37: 'Yêu Vương', 44: 'Boss Mãn Hoang', 53: 'Phó bản EXP', 377: 'Phó Bản Tiên Duyên' })[id],
         module: 'esm/03-daily-core.mjs', route: id === 44 ? 'red dot 44; game getMaxCCEnter() chọn tầng cao nhất đã mở, chỉ dùng thể lực sẵn có, đánh boss còn sống rồi thoát; không mua lượt/KNB' : id === 377 ? 'red dot 377; tối đa hai lượt server đang cấp, không gộp và không mua lượt; chờ xác nhận mỗi lượt' : 'red-dot dispatch through verified task handler', automatic: true,
@@ -8389,7 +8386,7 @@ export function initialize() {
       register(376, { name: 'Tiên Duyên – Nhiệm vụ ngày', module: 'esm/01-red-dot-module.mjs', route: 'nhận từng nhiệm vụ loại 1 ở trạng thái hoàn thành; chờ task-list ACK', automatic: true, handler: __captureESMFunction((__esmLocal394 = (() => runMarriage(376))), "handler") });
       register(46, { name: 'Thiên Kiếp – Nhận mảnh Cổ Bảo', module: 'esm/01-red-dot-module.mjs', route: 'chỉ gọi getCpAward(mapId, level) khi panel Thiên Kiếp báo Nhấp Nhận; chờ awardLvs server ACK', automatic: true, handler: __captureESMFunction((__esmLocal395 = (() => runCoBao(46))), "handler") });
       register(159, { name: 'Cổ Bảo – Đặt mảnh đang sở hữu', module: 'esm/01-red-dot-module.mjs', route: 'mở action 189 rồi gọi epFragment([id]) cho mảnh chưa đặt thuộc Cổ Bảo kế tiếp; chờ epFrgmtsDic server ACK', automatic: true, handler: __captureESMFunction((__esmLocal396 = (() => runCoBao(159))), "handler") });
-      register(377, { name: 'Tiên Duyên – Phó Bản (tối đa 2 lượt)', module: 'esm/03-daily-core.mjs', route: 'mở Phó Bản qua Nhẫn Cưới, dùng lượt miễn phí còn lại từng lượt và xác nhận server trước lượt tiếp theo; không mua lượt hoặc KNB', automatic: true, handler: __captureESMFunction((__esmLocal397 = (() => dispatch?.call(tasks?.dispatch === dispatch ? tasks : daily, 377))), "handler") });
+      register(377, dispatch ? { name: 'Tiên Duyên – Phó Bản (tối đa 2 lượt)', module: 'esm/03-daily-core.mjs', route: 'mở Phó Bản qua Nhẫn Cưới, dùng lượt miễn phí còn lại từng lượt và xác nhận server trước lượt tiếp theo; không mua lượt hoặc KNB', automatic: true, handler: __captureESMFunction((__esmLocal397 = (() => dispatch.call(tasks?.dispatch === dispatch ? tasks : daily, 377))), "handler") } : { name: 'Tiên Duyên – Phó Bản (tối đa 2 lượt)', module: '', route: 'chưa có dispatch của 03-daily-core — catalog-only, không tự dispatch', automatic: false });
       register(378, { name: 'Tiên Duyên – Bồi dưỡng Nhẫn Cưới', module: 'esm/01-red-dot-module.mjs', route: 'AddMarryRingExp only when checkRingUPRP and owned item 81016 are available; wait for level/exp/inventory ACK', automatic: true, handler: __captureESMFunction((__esmLocal398 = (() => runMarriage(378))), "handler") });
       register(379, { name: 'Tiên Duyên – Bồi dưỡng thân mật', module: 'esm/01-red-dot-module.mjs', route: 'AddMarryIntimacyExp only while native eligibility and owned item 81015 are confirmed; never purchase', automatic: true, handler: __captureESMFunction((__esmLocal399 = (() => runMarriage(379))), "handler") });
       register(380, { name: 'Tiên Duyên – Nhận thưởng thân mật', module: 'esm/01-red-dot-module.mjs', route: 'GetMarryIntimacyLevelReward only for reached levels; wait for reward-level ACK', automatic: true, handler: __captureESMFunction((__esmLocal400 = (() => runMarriage(380))), "handler") });
@@ -8433,6 +8430,11 @@ export function initialize() {
       for (const id of [260, 261, 262, 263, 264, 265, 266, 267, 680]) register(id, { name: redCatalog.get(id)?.name || 'Tầm Bảo miễn phí hằng ngày', module: 'esm/01-red-dot-module.mjs', route: 'chấm đỏ chỉ nhận diện thay đổi; opcode TWeX [type,0,false,false] gọi khi isFirst(type) && isFcOpenByType(type) (kể cả chấm đỏ tắt); chờ server ACK xbRep; không dùng vật phẩm hoặc tiền', automatic: true, handler: runTreasureFree });
       for (const id of [234, 235, 230, 231, 232, 233, 238]) register(id, { name: ({ 234: 'Nâng cấp Biến Thân', 235: 'Kỹ năng Biến Thân', 230: 'Ảo Hóa Biến Thân loại 4', 231: 'Ảo Hóa Biến Thân loại 3', 232: 'Ảo Hóa Biến Thân loại 5', 233: 'Ảo Hóa Biến Thân loại 6', 238: 'Tăng cấp Lôi Đình' })[id], module: 'esm/01-red-dot-module.mjs', route: id === 238 ? 'native ThunderEquipUpgrade(id, pos); kiểm tra vật phẩm, điều kiện vị trí và chờ ACK' : 'native transformation level/skill/illusion; kiểm tra nguyên liệu và chờ server ACK', automatic: true, handler: runTransform });
       register(20, { name: 'Tiên Thể', module: 'esm/01-red-dot-module.mjs', route: 'native rfSoul; tuần tự ưu tiên bậc thấp; chờ ACK và vàng; không mua', automatic: true, handler: runTienThe });
+      // rp63 tiêu vật phẩm: Rivera chốt 2027-01-02 giữ THỦ CÔNG. Handler
+      // đăng ký automatic:false nên scan 10s không bao giờ dispatch và
+      // controls không bật lại được (isDirectAction đòi automatic:true);
+      // chỉ chạy khi người dùng bấm runManual(63). Guard rune thần giữ nguyên.
+      register(63, { name: 'Rã Phù Văn', module: 'esm/01-red-dot-module.mjs', route: 'thủ công theo quyết định người dùng — tiêu vật phẩm, scan tự động không dispatch, chỉ chạy khi bấm runManual(63); native resolveRune chỉ cho rune đủ điều kiện native, bỏ qua rune được bảo vệ (subtype>=90/thần); chờ bag ACK', automatic: false, handler: runRuneResolve });
       register(167, { name: 'Tiên Đơn', module: 'esm/01-red-dot-module.mjs', route: 'native oneKUseXD theo nhóm, giới hạn ngày và từng loại thuốc; chờ server ACK', automatic: true, handler: runTienDan });
       register(657, { name: 'Ma Thần – Huyết Mạch', module: 'esm/01-red-dot-module.mjs', route: 'native SpiritEquipBloodLineage; chỉ tăng khi đủ vật phẩm, còn cấp kế và chờ server ACK', automatic: true, handler: __captureESMFunction((__esmLocal421 = (() => runMoshen(657))), "handler") });
       register(656, { name: 'Ma Thần – Phệ Hồn', module: 'esm/01-red-dot-module.mjs', route: 'chờ Hồn Lực được server cập nhật và red dot đủ điều kiện, sau đó gọi native SpiritEquipOneKeySoulEatingUP; chờ ACK', automatic: true, handler: __captureESMFunction((__esmLocal422 = (() => runMoshen(656))), "handler") });
@@ -8478,7 +8480,7 @@ export function initialize() {
       ['navigation-only', [34,38,41,42,43,79,81,82,111,129,135,136,138,139,166,322,345,374,381,395,404,409,411,429,436,470,555,556,558,601,608,625,633,692,795,812,826,843,847,852,865,868,870,959,1001,1008,1037,1038,1040,1041,1044,1046,1048,1061,1064,1068,1069,1420,1421,1443,1445,1466,1556,1561,1565]],
       ['KNB-or-ticket', [67,120,122,162,164,268,269,270,271,272,273,274,275,280,307,390,454,455,639,666,681,1045,1419,1460,1478,1490]],
       ['seasonal-dead', [59,126,323,402,469,472,475,683,694,848,863,867,1427,1430,1433,1436,1437,1439,1440,1442,1446,1448,1449,1452,1458,1474,1480,1568]],
-      ['item-use', [39,61,63,128,140,191,192,194,212,213,215,216,227,277,330,344,412,697,783,827,849,981,1002,1411]],
+      ['item-use', [39,61,128,140,191,192,194,212,213,215,216,227,277,330,344,412,697,783,827,849,981,1002,1411]],
       ['unknown', [18,157,170,254,312,327,405,477,478,557,684,685,696,866,895,896,1006,1009,1434,1451,8011,8013,8014,8015,8016,8017,8018,8019,8020,8021,8022,8023,8024,8025,8026,8027,8028,8029,8030,8031,8032]],
       ]) {
         for (const id of ids) {
@@ -8657,6 +8659,7 @@ export function initialize() {
         }
         const meta = redCatalog.get(id), label = meta?.name || 'Chấm đỏ chưa ánh xạ ' + id, owner = meta?.module || 'red_dot';
         if (levelUpOff.has(id)) { items.push(rwItem(id, label, 'excluded', 'no_touch', owner)); continue; }
+        if (id === 63) { items.push(rwItem(id, label, 'excluded', 'manual_only', owner)); continue; }
         if (id === 606) {
           const st = weekWelfareState();
           if (st.ready) items.push(rwItem(id, label, 'actionable', 'week_card_reward_ready', owner));
@@ -8893,6 +8896,20 @@ export function initialize() {
       }
     }
 
+    // Manual-only lane (rp63): the ONLY way a registered non-automatic
+    // handler runs. Automatic scan filters automatic===true, controls
+    // cannot re-enable non-automatic ids, levelUpOff stays refused.
+    function runManual(id) {
+      const n = Number(id);
+      syncBuiltInHandlers();
+      const meta = redCatalog.get(n), handler = registeredHandlers.get(n);
+      if (!Number.isSafeInteger(n) || levelUpOff.has(n) || !handler || meta?.automatic === true)
+        return { ok: false, id: n, reason: 'not_manual_handler' };
+      if (!S.enabled) return { ok: false, id: n, reason: 'red_dot_disabled' };
+      if (!api.isActive(n)) return { ok: false, id: n, reason: 'red_dot_clear' };
+      dispatchRegisteredHandler(n, handler);
+      return { ok: true, id: n, reason: 'manual_dispatched' };
+    }
     const api = Object.freeze({
       isActive(id) {
         __esmLocal461 = __captureESMMethod(this, "isActive", "init");
@@ -8911,7 +8928,7 @@ export function initialize() {
     });
     W.KVPV_RED_DOT = api;
     W.KVPV_RED_DOT_MODULE = Object.freeze({
-      start, stop, sync: tick, register, setControls,
+      start, stop, sync: tick, register, setControls, runManual,
       controlSettings() {
         return { groups: { ...redDotControls.groups }, ids: { ...redDotControls.ids } };
       },
@@ -9172,7 +9189,7 @@ export function initialize() {
           stageReward: (__captureESMFunction((__esmLocal486 = (() => { const p = coBaoStageReward(); return { ready: !!p, level: p?.level ?? null, mapId: p?.mapId ?? null, panel: coBaoThienKiepPanel().open }; })), ""))(),
           fragments: (__captureESMFunction((__esmLocal487 = (() => { const p = coBaoFragments(); return { ready: p.ready, reason: p.reason, count: p.count, owned: p.own, rows: p.rows }; })), ""))()
         },
-        runeResolve: { reason: S.runeResolve.reason, pending: !!S.runeResolve.pending, blocked: !!S.runeResolve.blocked },
+        runeResolve: { reason: S.runeResolve.reason, pending: !!S.runeResolve.pending, blocked: !!S.runeResolve.blocked, automatic: false, manual: true },
         weaponSoul: { reason: S.weaponSoul.reason, pending: !!S.weaponSoul.pending, blocked: !!S.weaponSoul.blocked },
         wingSoul: { reason: S.wingSoul.reason, pending: !!S.wingSoul.pending, blocked: !!S.wingSoul.blocked },
         fashionSoul: { reason: S.fashionSoul.reason, pending: !!S.fashionSoul.pending, blocked: !!S.fashionSoul.blocked },
