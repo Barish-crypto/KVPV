@@ -9,7 +9,7 @@ Chính sách hiện tại: **không tự tiêu KNB**. Quyền càn quét/cổ v�
 **Dùng tab Edge đã đăng nhập:** chạy `CAI_DONG_BO_EDGE.bat`, tải thư mục `edge-addon` ở `edge://extensions`, rồi bấm tiện ích → **Bật đồng bộ tab này**.
 Xem [AI_CONTEXT/DONG_BO_TAB_EDGE.md](AI_CONTEXT/DONG_BO_TAB_EDGE.md). Cách này không cần chuyển cửa sổ hoặc đăng nhập lại.
 
-**Dùng tab Chrome đã đăng nhập:** chạy `CAI_DONG_BO_CHROME.bat`, mở `chrome://extensions`, bật **Developer mode**, rồi chọn **Load unpacked** và thư mục `edge-addon`. Sau đó bấm biểu tượng tiện ích → **Bật đồng bộ tab này**.
+**Chrome là trình duyệt chính:** mở game bằng `MO_CHROME_CHONG_THROTTLE.bat` (cờ chống throttle + CDP cổng 9222 cho monitor). Launcher dùng profile game riêng `%USERPROFILE%\.kvpv-chrome`, không đụng Chrome cá nhân nên Chrome cá nhân mở song song được; lần đầu phải đăng nhập lại 2 acc và Load unpacked `edge-addon` một lần trong mỗi profile game (`Default` + `Profile 1`) qua `chrome://extensions` → **Developer mode** (chạy `CAI_DONG_BO_CHROME.bat` để cài native host và mở sẵn trang extensions của profile game). Sau đó bấm biểu tượng tiện ích → **Bật đồng bộ tab này**. Monitor tự nhận diện Chrome/Edge qua CDP `/json/version` và hiện đúng tên trình duyệt.
 Xem [AI_CONTEXT/DONG_BO_TAB_CHROME.md](AI_CONTEXT/DONG_BO_TAB_CHROME.md). Chrome 125 trở lên được hỗ trợ; Edge và Chrome dùng chung addon và bundle, nhưng mỗi trình duyệt phải được cài host riêng.
 
 Cách tự cập nhật hiện tại: cài native host cho Edge/Chrome (`CAI_DONG_BO_EDGE.bat` / `CAI_DONG_BO_CHROME.bat`), rồi bật **đồng bộ tab này** trong tiện ích. Native Host đẩy bundle mới sang tab game sau mỗi lần build; không cần watcher, Snippet hay copy/paste. GitHub auto-sync dùng `CAI_GITHUB_AUTO_SYNC.bat`.

@@ -547,6 +547,24 @@ function isCandidatePage(t) {
   return gameURL(String(t.url || '')) && isLocalCdpWs(t.webSocketDebuggerUrl);
 }
 
+// CDP is Chromium-wide: Chrome and Edge both answer /json/version, but the
+// Browser field differs ("Chrome/131..." vs "Edg/131..."). Name the actual
+// browser on the UI instead of assuming Edge (Rivera switched to Chrome).
+function parseBrowserVersion(v) {
+  if (!v || typeof v !== 'object') return null;
+  const browser = String(v.Browser || '');
+  const ua = String(v['User-Agent'] || '');
+  const m = browser.match(/^([A-Za-z]+)\/([\d.]+)/);
+  const ver = m ? m[2] : '';
+  if (/^Edg\//.test(browser) || /\bEdg\//.test(ua)) return { name: 'Edge', version: ver };
+  if (/^Chrome\//.test(browser) || /\bChrome\//.test(ua)) return { name: 'Chrome', version: ver };
+  if (/^Chromium\//.test(browser)) return { name: 'Chromium', version: ver };
+  return browser ? { name: browser.split('/')[0], version: ver } : null;
+}
+function cdpErrorMessage(port, detail) {
+  return `Không kết nối được CDP cổng ${port} (${detail}). Mở game bằng MO_CHROME_CHONG_THROTTLE.bat (Chrome) hoặc MO_EDGE_CHONG_THROTTLE.bat (Edge) — cả hai đều mở --remote-debugging-port=${port}; đóng hết cửa sổ của trình duyệt game đó trước khi chạy file tương ứng.`;
+}
+
 function fetchJson(url) {
   return new Promise((resolve, reject) => {
     const req = http.get(url, { timeout: 2000 }, res => {
@@ -631,7 +649,11 @@ const LIGHT_EXPR = `(()=>{const W=window;const a=W._Ba?._rJ?._O$?.ins;const acto
 
 async function pollCharacters() {
   try {
-    const targets = await fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`);
+    const [targets, version] = await Promise.all([
+      fetchJson(`http://127.0.0.1:${CDP_PORT}/json/list`),
+      fetchJson(`http://127.0.0.1:${CDP_PORT}/json/version`).catch(() => null),
+    ]);
+    const browser = parseBrowserVersion(version);
     const all = Array.isArray(targets) ? targets : [];
     const pages = all.filter(isCandidatePage).slice(0, 32);
     let profiles = [];
@@ -650,11 +672,11 @@ async function pollCharacters() {
     }));
     const seenActors = new Set();
     const rows = results.filter(r => r && !seenActors.has(String(r.actor)) && seenActors.add(String(r.actor)));
-    return { ok: true, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(), rows,
-      diag: { targets: all.length, gamePages: pages.length, actors: rows.length } };
+    return { ok: true, cdpPort: CDP_PORT, browser, latestBuildId: readLatestBuildId(), at: Date.now(), rows,
+      diag: { targets: all.length, gamePages: pages.length, actors: rows.length, browser: browser ? browser.name : null } };
   } catch (e) {
-    return { ok: false, cdpPort: CDP_PORT, latestBuildId: readLatestBuildId(), at: Date.now(),
-      error: `Không kết nối được Edge CDP cổng ${CDP_PORT} (${e.message}). Edge phải được mở bằng MO_EDGE_CHONG_THROTTLE.bat (có --remote-debugging-port=${CDP_PORT}); đóng hết Edge trước khi chạy file đó.`, rows: [] };
+    return { ok: false, cdpPort: CDP_PORT, browser: null, latestBuildId: readLatestBuildId(), at: Date.now(),
+      error: cdpErrorMessage(CDP_PORT, e.message), rows: [] };
   }
 }
 
@@ -1382,7 +1404,7 @@ function updateMeta(){
   // name the age instead of letting stale rows read as live.
   const ageMs=Date.now()-(lastData.at||Date.now());
   const stale=ageMs>Math.max(30000,intervalMs*2)?' · ⚠ DỮ LIỆU CŨ '+fmtDur(ageMs):'';
-  document.getElementById('meta').textContent='Cập nhật: '+t+' · CDP cổng '+lastData.cdpPort+' · Nhân vật: '+(lastData.rows?.length||0)+tail+stale;
+  document.getElementById('meta').textContent='Cập nhật: '+t+' · CDP cổng '+lastData.cdpPort+(lastData.browser?.name?' ('+lastData.browser.name+(lastData.browser.version?' '+lastData.browser.version:'')+')':'')+' · Nhân vật: '+(lastData.rows?.length||0)+tail+stale;
 }
 function setIntervalMs(ms){
   intervalMs=Number.isFinite(ms)&&ms>=2000?ms:2000;
@@ -1880,7 +1902,7 @@ function render(){
     const d=r.diag||{};
     root.innerHTML='<div class="sub">Chưa thấy nhân vật nào. CDP cổng '+esc(r.cdpPort)+': '+esc(d.targets??'?')+' target, '+esc(d.gamePages??'?')+' tab game. '
       +((d.gamePages||0)===0
-        ? 'Không có tab game (play.choingay.vn/1046) trên cổng CDP này — Edge có thể đang chạy không có --remote-debugging-port, hoặc game mở ở profile/cửa sổ Edge khác. Đóng hết Edge rồi mở bằng MO_EDGE_CHONG_THROTTLE.bat.'
+        ? 'Không có tab game (play.choingay.vn/1046) trên cổng CDP này — trình duyệt game có thể đang chạy không có --remote-debugging-port, hoặc game mở ở profile/cửa sổ khác. Đóng hết cửa sổ trình duyệt game rồi mở bằng MO_CHROME_CHONG_THROTTLE.bat (Chrome) hoặc MO_EDGE_CHONG_THROTTLE.bat (Edge).'
         : 'Có tab game nhưng chưa đọc được nhân vật — đợi game load xong, F5 tab, và kiểm tra extension đã attach (popup hiện build).')
       +'</div>';return;
   }
@@ -2246,7 +2268,7 @@ if (require.main === module) {
 // Bridge (bridge/server.cjs) reuses these frozen expressions and control paths
 // instead of duplicating CDP logic. Exporting them changes no monitor behavior.
 module.exports = {
-  isCandidatePage, isLocalCdpWs, server, guard,
+  isCandidatePage, isLocalCdpWs, parseBrowserVersion, cdpErrorMessage, server, guard,
   CDP_PORT, PRESET_DEFS, EVAL_EXPR,
   fetchJson, evalExprInTab, pollCharacters, cachedPollCharacters, runInActorTab,
   toggleModule, applyPreset, pressActorSkill, healActor, redDotManual, RED_DOT_MANUAL_ID,
